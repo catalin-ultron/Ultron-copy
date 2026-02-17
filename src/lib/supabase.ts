@@ -1,0 +1,157 @@
+import { createClient } from "@supabase/supabase-js";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+export function createServerClient() {
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceRoleKey) {
+    throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
+  }
+  return createClient(supabaseUrl, serviceRoleKey);
+}
+
+export type Profile = {
+  id: string;
+  full_name: string | null;
+  business_name: string | null;
+  business_description: string | null;
+  icp_description: string | null;
+  platforms: string[] | null;
+  voice_tone: string | null;
+  voice_samples: string[] | null;
+  business_profile: Record<string, unknown> | null;
+  workspace_code: string | null;
+  plan: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Integration = {
+  id: string;
+  user_id: string;
+  provider: string;
+  api_key_encrypted: string | null;
+  status: string;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Conversation = {
+  id: string;
+  user_id: string;
+  title: string | null;
+  skill_type: string | null;
+  department: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Message = {
+  id: string;
+  conversation_id: string;
+  role: "user" | "assistant";
+  content: string;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type Lead = {
+  id: string;
+  user_id: string;
+  name: string | null;
+  email: string | null;
+  title: string | null;
+  company: string | null;
+  company_domain: string | null;
+  linkedin_url: string | null;
+  company_size: string | null;
+  industry: string | null;
+  location: string | null;
+  score: number;
+  status: string;
+  research_summary: string | null;
+  enrichment_data: Record<string, unknown> | null;
+  outreach_history: Record<string, unknown>[];
+  created_at: string;
+  updated_at: string;
+};
+
+export type Campaign = {
+  id: string;
+  user_id: string;
+  name: string;
+  status: string;
+  target_description: string | null;
+  leads_count: number;
+  emails_sent: number;
+  opens: number;
+  replies: number;
+  meetings_booked: number;
+  metrics: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Content = {
+  id: string;
+  user_id: string;
+  title: string | null;
+  platform: string | null;
+  content_type: string | null;
+  body: string | null;
+  hook: string | null;
+  status: string;
+  engagement_prediction: string | null;
+  scheduled_date: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Deal = {
+  id: string;
+  user_id: string;
+  company: string | null;
+  contact_name: string | null;
+  contact_email: string | null;
+  value: number | null;
+  stage: string;
+  probability: number;
+  next_action: string | null;
+  last_contact_date: string | null;
+  notes: string | null;
+  loss_reason: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Agent = {
+  id: string;
+  user_id: string;
+  name: string;
+  agent_type: string;
+  status: string;
+  schedule: Record<string, unknown> | null;
+  tasks_completed: number;
+  tasks_assigned: number;
+  performance_score: number | null;
+  last_active: string | null;
+  config: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ChannelConnection = {
+  id: string;
+  user_id: string;
+  channel: string;
+  channel_user_id: string | null;
+  status: string;
+  connected_at: string | null;
+  created_at: string;
+};

@@ -1,0 +1,337 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { supabase } from "@/lib/supabase";
+import { Profile } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
+import {
+  Save,
+  Loader2,
+  User,
+  Building2,
+  CreditCard,
+  AlertTriangle,
+  Check,
+  Zap,
+  Crown,
+  Rocket,
+} from "lucide-react";
+
+export default function SettingsPage() {
+  const router = useRouter();
+  const [profile, setProfile] = useState<Partial<Profile>>({});
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [email, setEmail] = useState("");
+
+  useEffect(() => {
+    async function fetchProfile() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      setEmail(session.user.email || "");
+
+      const { data } = await supabase
+        .from("profiles")
+        .select("*")
+        .eq("id", session.user.id)
+        .single();
+
+      if (data) setProfile(data);
+      setLoading(false);
+    }
+    fetchProfile();
+  }, []);
+
+  async function handleSave() {
+    setSaving(true);
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
+
+    await supabase
+      .from("profiles")
+      .upsert({
+        id: session.user.id,
+        full_name: profile.full_name,
+        business_name: profile.business_name,
+        business_description: profile.business_description,
+        icp_description: profile.icp_description,
+        platforms: profile.platforms,
+        voice_tone: profile.voice_tone,
+        updated_at: new Date().toISOString(),
+      });
+
+    setSaving(false);
+    setSaved(true);
+    setTimeout(() => setSaved(false), 2000);
+  }
+
+  async function handleDeleteAccount() {
+    if (!confirm("Are you sure you want to delete your account? This action cannot be undone.")) {
+      return;
+    }
+    await supabase.auth.signOut();
+    router.push("/login");
+  }
+
+  const plans = [
+    {
+      name: "Free",
+      price: "$0",
+      features: ["Chat only", "1 skill (Ghost Writer)", "BYOK"],
+      icon: Zap,
+      current: profile.plan === "free" || !profile.plan,
+    },
+    {
+      name: "Pro",
+      price: "$19",
+      period: "/mo",
+      features: ["All 5 skills", "Leads table & campaigns", "Agent deployments", "BYOK"],
+      icon: Crown,
+      current: profile.plan === "pro",
+      recommended: true,
+    },
+    {
+      name: "Business",
+      price: "$49",
+      period: "/mo",
+      features: ["Everything in Pro", "Priority support", "Team seats", "Custom skills"],
+      icon: Rocket,
+      current: profile.plan === "business",
+    },
+  ];
+
+  if (loading) {
+    return (
+      <div className="p-6 lg:p-8">
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-surface rounded w-32" />
+          <div className="h-64 bg-surface rounded-xl" />
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6 lg:p-8 space-y-8 max-w-4xl">
+      <div>
+        <h1 className="text-2xl font-heading font-bold text-text-primary">Settings</h1>
+        <p className="text-text-secondary text-sm mt-1">
+          Manage your account and business profile
+        </p>
+      </div>
+
+      {/* Account info */}
+      <section className="glass-card rounded-xl p-6">
+        <div className="flex items-center gap-3 mb-6">
+          <User className="w-5 h-5 text-primary" />
+          <h2 className="text-lg font-heading font-semibold text-text-primary">Account</h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+              Full name
+            </label>
+            <input
+              type="text"
+              value={profile.full_name || ""}
+              onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
+              className="input-field w-full"
+              placeholder="Your full name"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+              Email
+            </label>
+            <input
+              type="email"
+              value={email}
+              className="input-field w-full opacity-60"
+              disabled
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Business profile */}
+      <section className="glass-card rounded-xl p-6">
+        <div className="flex items-center gap-3 mb-6">
+          <Building2 className="w-5 h-5 text-secondary" />
+          <h2 className="text-lg font-heading font-semibold text-text-primary">Business Profile</h2>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+              Business name
+            </label>
+            <input
+              type="text"
+              value={profile.business_name || ""}
+              onChange={(e) => setProfile({ ...profile, business_name: e.target.value })}
+              className="input-field w-full"
+              placeholder="Your company name"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+              Business description
+            </label>
+            <textarea
+              value={profile.business_description || ""}
+              onChange={(e) => setProfile({ ...profile, business_description: e.target.value })}
+              className="input-field w-full h-24 resize-none"
+              placeholder="What does your business do?"
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+              Ideal Customer Profile (ICP)
+            </label>
+            <textarea
+              value={profile.icp_description || ""}
+              onChange={(e) => setProfile({ ...profile, icp_description: e.target.value })}
+              className="input-field w-full h-24 resize-none"
+              placeholder="Describe your ideal customer: industry, company size, role, pain points..."
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+              Voice / Tone
+            </label>
+            <input
+              type="text"
+              value={profile.voice_tone || ""}
+              onChange={(e) => setProfile({ ...profile, voice_tone: e.target.value })}
+              className="input-field w-full"
+              placeholder="e.g., Professional, conversational, witty, authoritative..."
+            />
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+              Active platforms
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {["linkedin", "twitter", "instagram", "substack", "blog", "email"].map((platform) => {
+                const isActive = profile.platforms?.includes(platform);
+                return (
+                  <button
+                    key={platform}
+                    onClick={() => {
+                      const current = profile.platforms || [];
+                      setProfile({
+                        ...profile,
+                        platforms: isActive
+                          ? current.filter((p) => p !== platform)
+                          : [...current, platform],
+                      });
+                    }}
+                    className={cn(
+                      "px-3 py-1.5 rounded-lg text-sm font-medium capitalize transition-colors border",
+                      isActive
+                        ? "bg-primary/10 text-primary border-primary/20"
+                        : "bg-surface text-text-tertiary border-border hover:text-text-secondary"
+                    )}
+                  >
+                    {platform}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 mt-6 pt-6 border-t border-border">
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="btn-primary flex items-center gap-2 text-sm"
+          >
+            {saving ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : saved ? (
+              <Check className="w-4 h-4" />
+            ) : (
+              <Save className="w-4 h-4" />
+            )}
+            {saved ? "Saved" : "Save changes"}
+          </button>
+        </div>
+      </section>
+
+      {/* Plans & billing */}
+      <section className="glass-card rounded-xl p-6">
+        <div className="flex items-center gap-3 mb-6">
+          <CreditCard className="w-5 h-5 text-warning" />
+          <h2 className="text-lg font-heading font-semibold text-text-primary">Plan & Billing</h2>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {plans.map((plan) => {
+            const Icon = plan.icon;
+            return (
+              <div
+                key={plan.name}
+                className={cn(
+                  "rounded-xl p-5 border transition-all",
+                  plan.current
+                    ? "border-primary/30 bg-primary/5"
+                    : "border-border bg-surface hover:border-border-light"
+                )}
+              >
+                <div className="flex items-center gap-2 mb-3">
+                  <Icon className={cn("w-5 h-5", plan.current ? "text-primary" : "text-text-tertiary")} />
+                  <h3 className="font-heading font-semibold text-text-primary">{plan.name}</h3>
+                </div>
+                <div className="mb-4">
+                  <span className="text-2xl font-heading font-bold text-text-primary">
+                    {plan.price}
+                  </span>
+                  {plan.period && (
+                    <span className="text-sm text-text-tertiary">{plan.period}</span>
+                  )}
+                </div>
+                <ul className="space-y-2 mb-4">
+                  {plan.features.map((f) => (
+                    <li key={f} className="flex items-center gap-2 text-sm text-text-secondary">
+                      <Check className="w-3.5 h-3.5 text-success flex-shrink-0" />
+                      {f}
+                    </li>
+                  ))}
+                </ul>
+                {plan.current ? (
+                  <span className="badge-primary">Current plan</span>
+                ) : (
+                  <button className="btn-secondary w-full text-sm">
+                    Upgrade
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Danger zone */}
+      <section className="rounded-xl p-6 border border-danger/20 bg-danger/5">
+        <div className="flex items-center gap-3 mb-4">
+          <AlertTriangle className="w-5 h-5 text-danger" />
+          <h2 className="text-lg font-heading font-semibold text-text-primary">Danger Zone</h2>
+        </div>
+        <p className="text-sm text-text-secondary mb-4">
+          Permanently delete your account and all associated data. This action cannot be undone.
+        </p>
+        <button
+          onClick={handleDeleteAccount}
+          className="px-4 py-2 rounded-lg bg-danger/10 text-danger border border-danger/20 hover:bg-danger/20 transition-colors text-sm font-medium"
+        >
+          Delete account
+        </button>
+      </section>
+    </div>
+  );
+}
