@@ -106,6 +106,17 @@ export default function ChatInterface({
 
       if (!response.ok) {
         const errorData = await response.json().catch(() => ({}));
+        if (errorData.upsell) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsg.id
+                ? { ...m, content: errorData.error + "\n\n[Go to Settings to upgrade →](/dashboard/settings)" }
+                : m
+            )
+          );
+          setStreaming(false);
+          return;
+        }
         throw new Error(errorData.error || "Failed to send message");
       }
 

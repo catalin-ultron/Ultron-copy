@@ -5,6 +5,15 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
 
+function generateWorkspaceCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "UTR-";
+  for (let i = 0; i < 6; i++) {
+    code += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return code;
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const [isSignUp, setIsSignUp] = useState(false);
@@ -21,11 +30,21 @@ export default function LoginPage() {
     setError(null);
     try {
       if (isSignUp) {
-        const { error: signUpError } = await supabase.auth.signUp({
+        const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
           email, password,
           options: { data: { full_name: fullName } },
         });
         if (signUpError) throw signUpError;
+
+        // Auto-create profile for new user
+        if (signUpData.user) {
+          await supabase.from("profiles").insert({
+            id: signUpData.user.id,
+            full_name: fullName || null,
+            plan: "free",
+            workspace_code: generateWorkspaceCode(),
+          });
+        }
       } else {
         const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) throw signInError;

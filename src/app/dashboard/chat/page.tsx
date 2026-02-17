@@ -13,11 +13,12 @@ import { Plus, MessageSquare, Trash2 } from "lucide-react";
 function ChatPageInner() {
   const searchParams = useSearchParams();
   const [department, setDepartment] = useState<Department>(
-    (searchParams.get("department") as Department) || "sales"
+    (searchParams.get("department") as Department) || "creates"
   );
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [userPlan, setUserPlan] = useState("free");
 
   const loadConversations = useCallback(async () => {
     const { data } = await supabase
@@ -28,6 +29,21 @@ function ChatPageInner() {
     if (data) {
       setConversations(data);
     }
+  }, []);
+
+  useEffect(() => {
+    async function loadPlan() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("plan")
+          .eq("id", session.user.id)
+          .single();
+        if (profile?.plan) setUserPlan(profile.plan);
+      }
+    }
+    loadPlan();
   }, []);
 
   useEffect(() => {
@@ -125,7 +141,7 @@ function ChatPageInner() {
             >
               <MessageSquare className="w-4 h-4" />
             </button>
-            <SkillSelector selected={department} onChange={setDepartment} />
+            <SkillSelector selected={department} onChange={setDepartment} userPlan={userPlan} />
           </div>
         </div>
 
