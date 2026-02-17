@@ -26,7 +26,7 @@ export default function ChannelCard(props: ChannelCardProps) {
 
   return (
     <div className={cn(
-      "glass-card rounded-xl p-6 transition-all duration-300",
+      "card p-6",
       connected && "border-success/20"
     )}>
       <div className="flex items-start gap-4 mb-4">

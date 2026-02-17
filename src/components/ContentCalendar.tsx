@@ -103,7 +103,7 @@ export default function ContentCalendar({ content }: ContentCalendarProps) {
 
   return (
     <>
-      <div className="glass-card rounded-xl p-4">
+      <div className="card p-4">
         <div className="flex items-center justify-between mb-4">
           <h3 className="font-heading font-semibold text-text-primary">{monthName}</h3>
           <div className="flex items-center gap-1">

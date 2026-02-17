@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { Send, Bot, User, Loader2, StopCircle } from "lucide-react";
+import { Send, User, Loader2, StopCircle } from "lucide-react";
 
 type ChatMessage = {
   id: string;
@@ -54,9 +54,7 @@ export default function ChatInterface({
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: true });
 
-      if (data) {
-        setMessages(data);
-      }
+      if (data) setMessages(data);
       setLoading(false);
     }
 
@@ -77,9 +75,7 @@ export default function ChatInterface({
 
     const userMessage = input.trim();
     setInput("");
-    if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-    }
+    if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
@@ -87,7 +83,6 @@ export default function ChatInterface({
       content: userMessage,
       created_at: new Date().toISOString(),
     };
-
     setMessages((prev) => [...prev, userMsg]);
 
     const assistantMsg: ChatMessage = {
@@ -96,7 +91,6 @@ export default function ChatInterface({
       content: "",
       created_at: new Date().toISOString(),
     };
-
     setMessages((prev) => [...prev, assistantMsg]);
     setStreaming(true);
 
@@ -106,11 +100,7 @@ export default function ChatInterface({
       const response = await fetch("/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: userMessage,
-          department,
-          conversationId,
-        }),
+        body: JSON.stringify({ message: userMessage, department, conversationId }),
         signal: abortControllerRef.current.signal,
       });
 
@@ -132,55 +122,35 @@ export default function ChatInterface({
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-
           const chunk = decoder.decode(value, { stream: true });
           const lines = chunk.split("\n");
-
           for (const line of lines) {
             if (line.startsWith("data: ")) {
               const data = line.slice(6);
               if (data === "[DONE]") continue;
-
               try {
                 const parsed = JSON.parse(data);
                 if (parsed.text) {
                   fullContent += parsed.text;
                   setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantMsg.id
-                        ? { ...m, content: fullContent }
-                        : m
-                    )
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent } : m)
                   );
                 }
                 if (parsed.error) {
-                  fullContent = "Error: " + parsed.error;
                   setMessages((prev) =>
-                    prev.map((m) =>
-                      m.id === assistantMsg.id
-                        ? { ...m, content: fullContent }
-                        : m
-                    )
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: "Error: " + parsed.error } : m)
                   );
                 }
-              } catch {
-                // Skip malformed JSON
-              }
+              } catch { /* skip */ }
             }
           }
         }
       }
     } catch (err) {
-      if (err instanceof Error && err.name === "AbortError") {
-        // User cancelled
-      } else {
+      if (err instanceof Error && err.name !== "AbortError") {
         const errorMessage = err instanceof Error ? err.message : "Failed to get response";
         setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantMsg.id
-              ? { ...m, content: `Error: ${errorMessage}` }
-              : m
-          )
+          prev.map((m) => m.id === assistantMsg.id ? { ...m, content: `Error: ${errorMessage}` } : m)
         );
       }
     } finally {
@@ -200,12 +170,6 @@ export default function ChatInterface({
     }
   }
 
-  const departmentColors: Record<Department, string> = {
-    sales: "text-primary",
-    creates: "text-secondary",
-    builds: "text-success",
-  };
-
   if (loading) {
     return (
       <div className="flex-1 flex items-center justify-center">
@@ -217,24 +181,19 @@ export default function ChatInterface({
   return (
     <div className="flex flex-col h-full">
       {/* Messages */}
-      <div className="flex-1 overflow-y-auto px-4 py-6 space-y-6">
+      <div className="flex-1 overflow-y-auto px-4 py-6 space-y-5">
         {messages.length === 0 && (
           <div className="flex flex-col items-center justify-center h-full text-center px-4">
-            <div className="w-16 h-16 rounded-2xl glass-card flex items-center justify-center mb-6 glow-primary">
-              <Bot className={cn("w-8 h-8", departmentColors[department])} />
-            </div>
+            <div className="ai-star mb-6" style={{ width: 48, height: 48 }} />
             <h2 className="text-xl font-heading font-semibold text-text-primary mb-2">
               {department === "sales" && "Ultron Sales"}
               {department === "creates" && "Ultron Creates"}
               {department === "builds" && "Ultron Builds"}
             </h2>
             <p className="text-text-secondary text-sm max-w-md">
-              {department === "sales" &&
-                "Find prospects, enrich leads, craft personalized outreach, and close deals with AI-powered sales intelligence."}
-              {department === "creates" &&
-                "Generate voice-matched content for any platform. Posts, threads, carousels, newsletters, and full content calendars."}
-              {department === "builds" &&
-                "Deploy AI agents to automate your business operations. SDRs, content managers, account managers, and more."}
+              {department === "sales" && "Find prospects, enrich leads, craft personalized outreach, and close deals."}
+              {department === "creates" && "Generate voice-matched content for any platform. Posts, threads, carousels, and calendars."}
+              {department === "builds" && "Deploy AI agents to automate your business. SDRs, content managers, and more."}
             </p>
           </div>
         )}
@@ -242,36 +201,36 @@ export default function ChatInterface({
         {messages.map((msg) => (
           <div
             key={msg.id}
-            className={cn(
-              "flex gap-3 max-w-3xl mx-auto",
-              msg.role === "user" ? "justify-end" : ""
-            )}
+            className={cn("flex gap-3 max-w-3xl mx-auto", msg.role === "user" ? "justify-end" : "")}
           >
+            {/* AI avatar */}
             {msg.role === "assistant" && (
-              <div className="w-8 h-8 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center flex-shrink-0 mt-1">
-                <Bot className={cn("w-4 h-4", departmentColors[department])} />
+              <div className="flex-shrink-0 mt-1">
+                <div className="ai-star-sm" />
               </div>
             )}
-            <div
-              className={cn(
-                "rounded-xl px-4 py-3 max-w-[80%]",
-                msg.role === "user"
-                  ? "bg-primary text-white"
-                  : "bg-surface border border-border"
-              )}
-            >
+
+            {/* Message bubble */}
+            <div className={cn(
+              "rounded-2xl px-4 py-3 max-w-[80%]",
+              msg.role === "user"
+                ? "bg-surface-elevated border border-border text-text-primary"
+                : "bg-transparent"
+            )}>
               <div className="text-sm whitespace-pre-wrap break-words leading-relaxed">
                 {msg.content || (
-                  <span className="inline-flex items-center gap-1">
-                    <span className="w-1.5 h-1.5 bg-text-tertiary rounded-full animate-pulse" />
-                    <span className="w-1.5 h-1.5 bg-text-tertiary rounded-full animate-pulse [animation-delay:150ms]" />
-                    <span className="w-1.5 h-1.5 bg-text-tertiary rounded-full animate-pulse [animation-delay:300ms]" />
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
+                    <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
                   </span>
                 )}
               </div>
             </div>
+
+            {/* User avatar */}
             {msg.role === "user" && (
-              <div className="w-8 h-8 rounded-lg bg-surface border border-border flex items-center justify-center flex-shrink-0 mt-1">
+              <div className="w-8 h-8 rounded-full bg-surface-elevated border border-border flex items-center justify-center flex-shrink-0 mt-1">
                 <User className="w-4 h-4 text-text-secondary" />
               </div>
             )}
@@ -280,48 +239,43 @@ export default function ChatInterface({
         <div ref={messagesEndRef} />
       </div>
 
-      {/* Input */}
+      {/* Input bar */}
       <div className="border-t border-border p-4">
-        <form
-          onSubmit={handleSubmit}
-          className="max-w-3xl mx-auto flex items-end gap-3"
-        >
-          <div className="flex-1 relative">
+        <form onSubmit={handleSubmit} className="max-w-3xl mx-auto">
+          <div className="flex items-end gap-3 bg-surface border border-border rounded-2xl px-4 py-2">
             <textarea
               ref={textareaRef}
               value={input}
-              onChange={(e) => {
-                setInput(e.target.value);
-                autoResizeTextarea();
-              }}
+              onChange={(e) => { setInput(e.target.value); autoResizeTextarea(); }}
               onKeyDown={handleKeyDown}
               placeholder="Message Ultron..."
               rows={1}
-              className="input-field w-full resize-none pr-4 py-3 min-h-[44px] max-h-[160px]"
+              className="flex-1 bg-transparent text-text-primary placeholder-text-tertiary resize-none py-2 text-sm outline-none min-h-[36px] max-h-[160px]"
               disabled={streaming}
             />
+            {streaming ? (
+              <button type="button" onClick={handleStop} className="p-2 rounded-lg hover:bg-surface-hover transition-colors">
+                <StopCircle className="w-5 h-5 text-danger" />
+              </button>
+            ) : (
+              <button
+                type="submit"
+                disabled={!input.trim()}
+                className={cn(
+                  "p-2 rounded-lg transition-all duration-200",
+                  input.trim()
+                    ? "bg-primary text-white hover:bg-primary-hover"
+                    : "bg-surface-hover text-text-tertiary"
+                )}
+              >
+                <Send className="w-5 h-5" />
+              </button>
+            )}
           </div>
-          {streaming ? (
-            <button
-              type="button"
-              onClick={handleStop}
-              className="btn-secondary flex items-center justify-center p-3"
-            >
-              <StopCircle className="w-5 h-5 text-danger" />
-            </button>
-          ) : (
-            <button
-              type="submit"
-              disabled={!input.trim()}
-              className="btn-primary flex items-center justify-center p-3 disabled:opacity-30 disabled:cursor-not-allowed"
-            >
-              <Send className="w-5 h-5" />
-            </button>
-          )}
+          <p className="text-center text-xs text-text-tertiary mt-2">
+            Ultron uses your API key. Connect one on the Integrations page.
+          </p>
         </form>
-        <p className="text-center text-xs text-text-tertiary mt-2 max-w-3xl mx-auto">
-          Ultron uses your API key to generate responses. Connect one on the Integrations page.
-        </p>
       </div>
     </div>
   );

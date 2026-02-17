@@ -33,7 +33,7 @@ export default function AgentCard({ agent }: AgentCardProps) {
       : 0;
 
   return (
-    <div className="glass-card rounded-xl p-5 transition-all duration-300">
+    <div className="card p-5">
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3">
           <div className="p-2.5 rounded-lg bg-primary/10 border border-primary/20">

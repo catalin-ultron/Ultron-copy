@@ -4,6 +4,7 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { Integration } from "@/lib/supabase";
 import IntegrationCard from "@/components/IntegrationCard";
+import { cn } from "@/lib/utils";
 import { Bot, Globe, Users, Shield, Search, Mail } from "lucide-react";
 
 type IntegrationDef = {
@@ -13,108 +14,53 @@ type IntegrationDef = {
   icon: React.ReactNode;
   required?: boolean;
   isOAuth?: boolean;
+  category: string;
 };
 
 const integrationDefs: IntegrationDef[] = [
-  {
-    provider: "anthropic",
-    name: "Claude API",
-    description: "Power Ultron's AI brain with Anthropic Claude",
-    icon: <Bot className="w-5 h-5 text-primary" />,
-    required: true,
-  },
-  {
-    provider: "openrouter",
-    name: "OpenRouter",
-    description: "Alternative AI provider with multiple model access",
-    icon: <Globe className="w-5 h-5 text-secondary" />,
-  },
-  {
-    provider: "apollo",
-    name: "Apollo.io",
-    description: "Unlock verified lead data and contact info",
-    icon: <Users className="w-5 h-5 text-warning" />,
-  },
-  {
-    provider: "google",
-    name: "Google Workspace",
-    description: "Send emails, schedule calls, create docs",
-    icon: <Mail className="w-5 h-5 text-danger" />,
-    isOAuth: true,
-  },
-  {
-    provider: "apify",
-    name: "Apify",
-    description: "Deep social media scraping and web automation",
-    icon: <Search className="w-5 h-5 text-success" />,
-  },
-  {
-    provider: "zerobounce",
-    name: "ZeroBounce",
-    description: "Email verification and deliverability",
-    icon: <Shield className="w-5 h-5 text-primary-hover" />,
-  },
+  { provider: "anthropic", name: "Claude API", description: "Power Ultron's AI brain with Anthropic Claude", icon: <Bot className="w-5 h-5 text-primary" />, required: true, category: "AI Tools" },
+  { provider: "openrouter", name: "OpenRouter", description: "Alternative AI provider with multiple model access", icon: <Globe className="w-5 h-5 text-secondary" />, category: "AI Tools" },
+  { provider: "apollo", name: "Apollo.io", description: "Unlock verified lead data and contact info", icon: <Users className="w-5 h-5 text-warning" />, category: "CRM" },
+  { provider: "google", name: "Google Workspace", description: "Send emails, schedule calls, create docs", icon: <Mail className="w-5 h-5 text-danger" />, isOAuth: true, category: "Communication" },
+  { provider: "apify", name: "Apify", description: "Deep social media scraping and web automation", icon: <Search className="w-5 h-5 text-success" />, category: "Automation" },
+  { provider: "zerobounce", name: "ZeroBounce", description: "Email verification and deliverability", icon: <Shield className="w-5 h-5 text-secondary" />, category: "Communication" },
 ];
+
+const categories = ["All", "AI Tools", "Communication", "CRM", "Automation"];
 
 export default function IntegrationsPage() {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeFilter, setActiveFilter] = useState("All");
 
   const fetchIntegrations = useCallback(async () => {
-    const { data } = await supabase
-      .from("integrations")
-      .select("*");
-
+    const { data } = await supabase.from("integrations").select("*");
     if (data) setIntegrations(data);
     setLoading(false);
   }, []);
 
-  useEffect(() => {
-    fetchIntegrations();
-  }, [fetchIntegrations]);
+  useEffect(() => { fetchIntegrations(); }, [fetchIntegrations]);
 
   function isConnected(provider: string): boolean {
-    return integrations.some(
-      (i) => i.provider === provider && i.status === "active"
-    );
+    return integrations.some((i) => i.provider === provider && i.status === "active");
   }
 
   async function handleConnect(provider: string, apiKey: string) {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
-
     const existing = integrations.find((i) => i.provider === provider);
-
     if (existing) {
-      await supabase
-        .from("integrations")
-        .update({
-          api_key_encrypted: apiKey,
-          status: "active",
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", existing.id);
+      await supabase.from("integrations").update({ api_key_encrypted: apiKey, status: "active", updated_at: new Date().toISOString() }).eq("id", existing.id);
     } else {
-      await supabase.from("integrations").insert({
-        user_id: session.user.id,
-        provider,
-        api_key_encrypted: apiKey,
-        status: "active",
-      });
+      await supabase.from("integrations").insert({ user_id: session.user.id, provider, api_key_encrypted: apiKey, status: "active" });
     }
-
     fetchIntegrations();
   }
 
   async function handleDisconnect(provider: string) {
     const integration = integrations.find((i) => i.provider === provider);
     if (!integration) return;
-
-    await supabase
-      .from("integrations")
-      .update({ status: "invalid", api_key_encrypted: null })
-      .eq("id", integration.id);
-
+    await supabase.from("integrations").update({ status: "invalid", api_key_encrypted: null }).eq("id", integration.id);
     fetchIntegrations();
   }
 
@@ -128,15 +74,17 @@ export default function IntegrationsPage() {
     });
   }
 
+  const filtered = activeFilter === "All"
+    ? integrationDefs
+    : integrationDefs.filter((d) => d.category === activeFilter);
+
   if (loading) {
     return (
       <div className="p-6 lg:p-8">
         <div className="animate-pulse space-y-4">
           <div className="h-8 bg-surface rounded w-40" />
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-40 bg-surface rounded-xl" />
-            ))}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {[...Array(6)].map((_, i) => <div key={i} className="h-40 bg-surface rounded-xl" />)}
           </div>
         </div>
       </div>
@@ -146,28 +94,26 @@ export default function IntegrationsPage() {
   return (
     <div className="p-6 lg:p-8 space-y-6">
       <div>
-        <h1 className="text-2xl font-heading font-bold text-text-primary">Integrations</h1>
-        <p className="text-text-secondary text-sm mt-1">
-          Connect your API keys and services to power Ultron
-        </p>
+        <h1 className="text-2xl font-heading font-bold text-text-primary">Available Integrations</h1>
+        <p className="text-text-secondary text-sm mt-1">Connect your services to power Ultron</p>
       </div>
 
-      <div className="glass-card rounded-xl p-4 border-primary/20 bg-primary/5">
-        <div className="flex items-start gap-3">
-          <Bot className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
-          <div>
-            <p className="text-sm text-text-primary font-medium">
-              Bring Your Own Key (BYOK)
-            </p>
-            <p className="text-xs text-text-secondary mt-0.5">
-              Ultron uses your API keys to make calls. Your keys are stored securely and never used for anything else. Connect a Claude API or OpenRouter key to get started.
-            </p>
-          </div>
-        </div>
+      {/* Filter pills */}
+      <div className="flex items-center gap-2 flex-wrap">
+        {categories.map((cat) => (
+          <button
+            key={cat}
+            onClick={() => setActiveFilter(cat)}
+            className={cn(activeFilter === cat ? "pill-active" : "pill")}
+          >
+            {cat}
+          </button>
+        ))}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {integrationDefs.map((def) => (
+      {/* Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {filtered.map((def) => (
           <IntegrationCard
             key={def.provider}
             provider={def.provider}

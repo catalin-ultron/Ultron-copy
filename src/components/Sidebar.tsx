@@ -21,6 +21,7 @@ import {
   ChevronRight,
   Menu,
   X,
+  Sparkles,
 } from "lucide-react";
 
 const navItems = [
@@ -56,11 +57,10 @@ export default function Sidebar() {
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="flex items-center gap-3 px-4 py-5 border-b border-border">
-        <div className="flex-shrink-0 w-9 h-9 rounded-lg bg-primary/10 border border-primary/20 flex items-center justify-center glow-primary">
-          <svg width="20" height="20" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M12 14L20 10L28 14V22L20 30L12 22V14Z" stroke="#6366F1" strokeWidth="2" fill="none"/>
-            <circle cx="20" cy="19" r="2.5" fill="#22D3EE"/>
-          </svg>
+        <div className="flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: "linear-gradient(135deg, #E8622C, #3B82F6)" }}>
+          <div className="w-7 h-7 rounded-lg bg-surface flex items-center justify-center">
+            <div className="ai-star-sm" />
+          </div>
         </div>
         {!collapsed && (
           <div className="flex-1 min-w-0">
@@ -70,8 +70,21 @@ export default function Sidebar() {
         )}
       </div>
 
+      {/* Quick action */}
+      {!collapsed && (
+        <div className="px-3 pt-4 pb-2">
+          <Link
+            href="/dashboard/chat"
+            className="btn-primary w-full flex items-center justify-center gap-2 text-sm py-2.5"
+          >
+            <Sparkles className="w-4 h-4" />
+            New Chat
+          </Link>
+        </div>
+      )}
+
       {/* Navigation */}
-      <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+      <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = isActive(item.href);
@@ -81,29 +94,26 @@ export default function Sidebar() {
               href={item.href}
               onClick={() => setMobileOpen(false)}
               className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 group relative",
+                "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200",
                 active
-                  ? "bg-primary/10 text-primary border border-primary/20"
-                  : "text-text-secondary hover:text-text-primary hover:bg-surface-hover border border-transparent"
+                  ? "bg-surface-hover text-text-primary"
+                  : "text-text-secondary hover:text-text-primary hover:bg-surface-hover/50"
               )}
             >
               <Icon className={cn("w-[18px] h-[18px] flex-shrink-0", active && "text-primary")} />
               {!collapsed && (
                 <span className="text-sm font-medium">{item.label}</span>
               )}
-              {active && (
-                <div className="absolute left-0 top-1/2 -translate-y-1/2 w-0.5 h-5 bg-primary rounded-r" />
-              )}
             </Link>
           );
         })}
       </nav>
 
-      {/* Bottom section */}
-      <div className="px-3 py-4 border-t border-border space-y-1">
+      {/* Bottom */}
+      <div className="px-3 py-4 border-t border-border space-y-0.5">
         <button
           onClick={() => setCollapsed(!collapsed)}
-          className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-lg text-text-tertiary hover:text-text-secondary hover:bg-surface-hover transition-all duration-200 w-full"
+          className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-lg text-text-tertiary hover:text-text-secondary hover:bg-surface-hover/50 transition-all duration-200 w-full"
         >
           {collapsed ? (
             <ChevronRight className="w-[18px] h-[18px]" />
@@ -127,45 +137,31 @@ export default function Sidebar() {
 
   return (
     <>
-      {/* Mobile hamburger */}
       <button
         onClick={() => setMobileOpen(true)}
-        className="lg:hidden fixed top-4 left-4 z-50 p-2 rounded-lg glass"
+        className="lg:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-surface border border-border"
       >
         <Menu className="w-5 h-5 text-text-primary" />
       </button>
 
-      {/* Mobile overlay */}
       {mobileOpen && (
-        <div
-          className="lg:hidden fixed inset-0 bg-black/60 z-40"
-          onClick={() => setMobileOpen(false)}
-        />
+        <div className="lg:hidden fixed inset-0 bg-black/60 z-40" onClick={() => setMobileOpen(false)} />
       )}
 
-      {/* Mobile drawer */}
-      <div
-        className={cn(
-          "lg:hidden fixed inset-y-0 left-0 z-50 w-64 bg-surface border-r border-border transform transition-transform duration-300",
-          mobileOpen ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
-        <button
-          onClick={() => setMobileOpen(false)}
-          className="absolute top-4 right-4 p-1 rounded text-text-tertiary hover:text-text-primary"
-        >
+      <div className={cn(
+        "lg:hidden fixed inset-y-0 left-0 z-50 w-64 bg-surface border-r border-border transform transition-transform duration-300",
+        mobileOpen ? "translate-x-0" : "-translate-x-full"
+      )}>
+        <button onClick={() => setMobileOpen(false)} className="absolute top-4 right-4 p-1 rounded text-text-tertiary hover:text-text-primary">
           <X className="w-5 h-5" />
         </button>
         {sidebarContent}
       </div>
 
-      {/* Desktop sidebar */}
-      <aside
-        className={cn(
-          "hidden lg:flex flex-col bg-surface border-r border-border transition-all duration-300 flex-shrink-0",
-          collapsed ? "w-[68px]" : "w-60"
-        )}
-      >
+      <aside className={cn(
+        "hidden lg:flex flex-col bg-surface border-r border-border transition-all duration-300 flex-shrink-0",
+        collapsed ? "w-[68px]" : "w-60"
+      )}>
         {sidebarContent}
       </aside>
     </>

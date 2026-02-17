@@ -99,7 +99,7 @@ export default function LeadsTable({ leads }: LeadsTableProps) {
       </div>
 
       {/* Table */}
-      <div className="glass-card rounded-xl overflow-hidden">
+      <div className="card overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>

@@ -65,7 +65,7 @@ export default function DealsPage() {
       </div>
 
       {deals.length === 0 ? (
-        <div className="glass-card rounded-xl p-12 text-center">
+        <div className="card p-12 text-center">
           <Handshake className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
           <h2 className="text-lg font-heading font-semibold text-text-primary mb-2">
             No deals yet
@@ -86,7 +86,7 @@ export default function DealsPage() {
         <>
           {/* Pipeline summary */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="glass-card rounded-xl p-4 flex items-center gap-4">
+            <div className="card p-4 flex items-center gap-4">
               <div className="p-2.5 rounded-lg bg-primary/10 border border-primary/20">
                 <DollarSign className="w-5 h-5 text-primary" />
               </div>
@@ -97,7 +97,7 @@ export default function DealsPage() {
                 </p>
               </div>
             </div>
-            <div className="glass-card rounded-xl p-4 flex items-center gap-4">
+            <div className="card p-4 flex items-center gap-4">
               <div className="p-2.5 rounded-lg bg-secondary/10 border border-secondary/20">
                 <TrendingUp className="w-5 h-5 text-secondary" />
               </div>
@@ -108,7 +108,7 @@ export default function DealsPage() {
                 </p>
               </div>
             </div>
-            <div className="glass-card rounded-xl p-4 flex items-center gap-4">
+            <div className="card p-4 flex items-center gap-4">
               <div className="p-2.5 rounded-lg bg-success/10 border border-success/20">
                 <Target className="w-5 h-5 text-success" />
               </div>

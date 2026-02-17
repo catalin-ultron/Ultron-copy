@@ -65,7 +65,7 @@ export default function AgentsPage() {
       </div>
 
       {agents.length === 0 ? (
-        <div className="glass-card rounded-xl p-12 text-center">
+        <div className="card p-12 text-center">
           <Bot className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
           <h2 className="text-lg font-heading font-semibold text-text-primary mb-2">
             No agents deployed

@@ -58,7 +58,7 @@ export default function ChannelsPage() {
         </p>
       </div>
 
-      <div className="glass-card rounded-xl p-4 border-secondary/20 bg-secondary/5">
+      <div className="card p-4 border-secondary/20 bg-secondary/5">
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm text-text-primary font-medium">Your Workspace Code</p>

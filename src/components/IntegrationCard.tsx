@@ -45,26 +45,19 @@ export default function IntegrationCard(props: IntegrationCardProps) {
   }
 
   return (
-    <div className={cn(
-      "glass-card rounded-xl p-5 transition-all duration-300",
-      connected && "border-success/20"
-    )}>
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-surface border border-border flex items-center justify-center">
-            {icon}
+    <div className={cn("card p-5", connected && "border-success/20")}>
+      <div className="flex items-start gap-4 mb-4">
+        <div className="w-10 h-10 rounded-xl bg-surface-elevated border border-border flex items-center justify-center flex-shrink-0">
+          {icon}
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2">
+            <h3 className="font-heading font-semibold text-text-primary text-sm">{name}</h3>
+            {required && (
+              <span className="text-[10px] text-danger uppercase font-bold">Required</span>
+            )}
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h3 className="font-heading font-semibold text-text-primary text-sm">
-                {name}
-              </h3>
-              {required && (
-                <span className="text-[10px] text-danger uppercase font-bold">Required</span>
-              )}
-            </div>
-            <p className="text-xs text-text-tertiary">{description}</p>
-          </div>
+          <p className="text-xs text-text-secondary mt-0.5">{description}</p>
         </div>
         {connected ? (
           <CheckCircle2 className="w-5 h-5 text-success flex-shrink-0" />
@@ -89,7 +82,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
           {isOAuth ? (
             <button
               onClick={onOAuthConnect}
-              className="btn-secondary w-full flex items-center justify-center gap-2 text-sm"
+              className="btn-secondary w-full flex items-center justify-center gap-2 text-sm py-2"
             >
               <ExternalLink className="w-4 h-4" />
               Connect with OAuth
@@ -101,14 +94,14 @@ export default function IntegrationCard(props: IntegrationCardProps) {
                 value={apiKey}
                 onChange={(e) => setApiKey(e.target.value)}
                 placeholder="Enter API key"
-                className="input-field w-full text-sm"
+                className="input-field text-sm"
                 onKeyDown={(e) => e.key === "Enter" && handleConnect()}
               />
               <div className="flex gap-2">
                 <button
                   onClick={handleConnect}
                   disabled={loading || !apiKey.trim()}
-                  className="btn-primary flex-1 text-sm py-1.5 disabled:opacity-50"
+                  className="btn-primary flex-1 text-sm py-2 disabled:opacity-50"
                 >
                   {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Save"}
                 </button>
@@ -123,7 +116,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
           ) : (
             <button
               onClick={() => setShowKeyInput(true)}
-              className="btn-secondary w-full flex items-center justify-center gap-2 text-sm"
+              className="btn-secondary w-full flex items-center justify-center gap-2 text-sm py-2"
             >
               <Key className="w-4 h-4" />
               Enter API Key

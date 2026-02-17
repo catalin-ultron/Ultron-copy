@@ -19,22 +19,15 @@ export default function LoginPage() {
     e.preventDefault();
     setLoading(true);
     setError(null);
-
     try {
       if (isSignUp) {
         const { error: signUpError } = await supabase.auth.signUp({
-          email,
-          password,
-          options: {
-            data: { full_name: fullName },
-          },
+          email, password,
+          options: { data: { full_name: fullName } },
         });
         if (signUpError) throw signUpError;
       } else {
-        const { error: signInError } = await supabase.auth.signInWithPassword({
-          email,
-          password,
-        });
+        const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
         if (signInError) throw signInError;
       }
       router.push("/dashboard");
@@ -64,37 +57,30 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background bg-grid flex items-center justify-center px-4">
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-primary/5 rounded-full blur-3xl" />
-        <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-secondary/5 rounded-full blur-3xl" />
-      </div>
+    <div className="min-h-screen bg-background flex items-center justify-center px-4 relative">
+      {/* Ambient glow */}
+      <div className="ambient-glow" />
 
       <div className="w-full max-w-md relative z-10">
+        {/* Logo */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl glass-card mb-6 glow-primary">
-            <svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-              <path d="M12 14L20 10L28 14V22L20 30L12 22V14Z" stroke="#6366F1" strokeWidth="1.5" fill="none"/>
-              <path d="M16 17L20 15L24 17V21L20 25L16 21V17Z" fill="#6366F1" opacity="0.3"/>
-              <circle cx="20" cy="19" r="2" fill="#22D3EE"/>
-              <line x1="20" y1="21" x2="20" y2="25" stroke="#22D3EE" strokeWidth="1" opacity="0.6"/>
-            </svg>
+          <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-6" style={{ background: "linear-gradient(135deg, #E8622C, #3B82F6)" }}>
+            <div className="w-12 h-12 rounded-xl bg-background flex items-center justify-center">
+              <div className="ai-star" />
+            </div>
           </div>
-          <h1 className="text-3xl font-heading font-bold text-text-primary mb-2">
-            ULTRON
-          </h1>
-          <p className="text-text-secondary font-body text-sm">
-            AI Business Operating System
-          </p>
+          <h1 className="text-3xl font-heading font-bold text-text-primary mb-2">ULTRON</h1>
+          <p className="text-text-secondary font-body text-sm">AI Business Operating System</p>
         </div>
 
-        <div className="glass-card rounded-2xl p-8">
+        {/* Card */}
+        <div className="card p-8">
           <h2 className="text-xl font-heading font-semibold text-text-primary mb-6">
             {isSignUp ? "Create your account" : "Sign in to your workspace"}
           </h2>
 
           {error && (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-danger/10 border border-danger/20 mb-4">
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-danger-muted border border-danger/20 mb-4">
               <AlertCircle className="w-4 h-4 text-danger flex-shrink-0" />
               <p className="text-sm text-danger">{error}</p>
             </div>
@@ -103,88 +89,47 @@ export default function LoginPage() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {isSignUp && (
               <div>
-                <label className="block text-sm font-medium text-text-secondary mb-1.5">
-                  Full name
-                </label>
-                <input
-                  type="text"
-                  value={fullName}
-                  onChange={(e) => setFullName(e.target.value)}
-                  className="input-field w-full"
-                  placeholder="Your full name"
-                  required={isSignUp}
-                />
+                <label className="block text-sm font-medium text-text-secondary mb-1.5">Full name</label>
+                <input type="text" value={fullName} onChange={(e) => setFullName(e.target.value)}
+                  className="input-field" placeholder="Your full name" required={isSignUp} />
               </div>
             )}
-
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">
-                Email
-              </label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="input-field w-full"
-                placeholder="you@company.com"
-                required
-              />
+              <label className="block text-sm font-medium text-text-secondary mb-1.5">Email</label>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
+                className="input-field" placeholder="you@company.com" required />
             </div>
-
             <div>
-              <label className="block text-sm font-medium text-text-secondary mb-1.5">
-                Password
-              </label>
+              <label className="block text-sm font-medium text-text-secondary mb-1.5">Password</label>
               <div className="relative">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="input-field w-full pr-10"
-                  placeholder="Min 6 characters"
-                  required
-                  minLength={6}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-secondary transition-colors"
-                >
+                <input type={showPassword ? "text" : "password"} value={password}
+                  onChange={(e) => setPassword(e.target.value)} className="input-field pr-10"
+                  placeholder="Min 6 characters" required minLength={6} />
+                <button type="button" onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-secondary transition-colors">
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
             </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <button type="submit" disabled={loading}
+              className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed">
               {loading ? (
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
               ) : (
-                <>
-                  {isSignUp ? "Create account" : "Sign in"}
-                  <ArrowRight className="w-4 h-4" />
-                </>
+                <>{isSignUp ? "Create account" : "Sign in"}<ArrowRight className="w-4 h-4" /></>
               )}
             </button>
           </form>
 
           <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border" />
-            </div>
+            <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-border" /></div>
             <div className="relative flex justify-center text-xs">
               <span className="px-3 bg-surface text-text-tertiary">or</span>
             </div>
           </div>
 
-          <button
-            onClick={handleGoogleSignIn}
-            disabled={loading}
-            className="btn-secondary w-full flex items-center justify-center gap-3 py-2.5 disabled:opacity-50"
-          >
+          <button onClick={handleGoogleSignIn} disabled={loading}
+            className="btn-secondary w-full flex items-center justify-center gap-3 py-2.5 disabled:opacity-50">
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
               <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
@@ -196,13 +141,8 @@ export default function LoginPage() {
 
           <p className="text-center text-sm text-text-tertiary mt-6">
             {isSignUp ? "Already have an account?" : "Don't have an account?"}{" "}
-            <button
-              onClick={() => {
-                setIsSignUp(!isSignUp);
-                setError(null);
-              }}
-              className="text-primary hover:text-primary-hover transition-colors font-medium"
-            >
+            <button onClick={() => { setIsSignUp(!isSignUp); setError(null); }}
+              className="text-primary hover:text-primary-hover transition-colors font-medium">
               {isSignUp ? "Sign in" : "Create one"}
             </button>
           </p>

@@ -124,7 +124,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Account info */}
-      <section className="glass-card rounded-xl p-6">
+      <section className="card p-6">
         <div className="flex items-center gap-3 mb-6">
           <User className="w-5 h-5 text-primary" />
           <h2 className="text-lg font-heading font-semibold text-text-primary">Account</h2>
@@ -158,7 +158,7 @@ export default function SettingsPage() {
       </section>
 
       {/* Business profile */}
-      <section className="glass-card rounded-xl p-6">
+      <section className="card p-6">
         <div className="flex items-center gap-3 mb-6">
           <Building2 className="w-5 h-5 text-secondary" />
           <h2 className="text-lg font-heading font-semibold text-text-primary">Business Profile</h2>
@@ -264,7 +264,7 @@ export default function SettingsPage() {
       </section>
 
       {/* Plans & billing */}
-      <section className="glass-card rounded-xl p-6">
+      <section className="card p-6">
         <div className="flex items-center gap-3 mb-6">
           <CreditCard className="w-5 h-5 text-warning" />
           <h2 className="text-lg font-heading font-semibold text-text-primary">Plan & Billing</h2>

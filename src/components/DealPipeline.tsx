@@ -114,7 +114,7 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                     onDragStart={() => handleDragStart(deal.id)}
                     onClick={() => setSelectedDeal(deal)}
                     className={cn(
-                      "glass-card rounded-lg p-3 cursor-grab active:cursor-grabbing transition-all",
+                      "card p-3 cursor-grab active:cursor-grabbing",
                       draggedDeal === deal.id && "opacity-50"
                     )}
                   >

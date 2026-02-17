@@ -79,7 +79,7 @@ export default function ContentPage() {
       </div>
 
       {content.length === 0 ? (
-        <div className="glass-card rounded-xl p-12 text-center">
+        <div className="card p-12 text-center">
           <FileText className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
           <h2 className="text-lg font-heading font-semibold text-text-primary mb-2">
             No content yet
@@ -99,7 +99,7 @@ export default function ContentPage() {
       ) : view === "calendar" ? (
         <ContentCalendar content={content} />
       ) : (
-        <div className="glass-card rounded-xl overflow-hidden">
+        <div className="card overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>

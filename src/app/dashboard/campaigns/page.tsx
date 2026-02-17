@@ -58,7 +58,7 @@ export default function CampaignsPage() {
       </div>
 
       {campaigns.length === 0 ? (
-        <div className="glass-card rounded-xl p-12 text-center">
+        <div className="card p-12 text-center">
           <Send className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
           <h2 className="text-lg font-heading font-semibold text-text-primary mb-2">
             No campaigns yet
@@ -86,7 +86,7 @@ export default function CampaignsPage() {
               : "0.0";
 
             return (
-              <div key={campaign.id} className="glass-card rounded-xl p-5">
+              <div key={campaign.id} className="card p-5">
                 <div className="flex items-start justify-between mb-4">
                   <div>
                     <h3 className="font-heading font-semibold text-text-primary">
