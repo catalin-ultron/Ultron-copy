@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Department } from "@/lib/skills";
@@ -10,7 +10,7 @@ import SkillSelector from "@/components/SkillSelector";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { Plus, MessageSquare, Trash2 } from "lucide-react";
 
-export default function ChatPage() {
+function ChatPageInner() {
   const searchParams = useSearchParams();
   const [department, setDepartment] = useState<Department>(
     (searchParams.get("department") as Department) || "sales"
@@ -137,5 +137,19 @@ export default function ChatPage() {
         />
       </div>
     </div>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex items-center justify-center h-full">
+          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+        </div>
+      }
+    >
+      <ChatPageInner />
+    </Suspense>
   );
 }
