@@ -43,47 +43,6 @@ async function ensureProfile(
   return newProfile;
 }
 
-/**
- * Clean messages for OpenClaw:
- * - Only user/assistant roles
- * - No empty content
- * - Must start with user
- * - Must alternate user/assistant/user
- */
-function cleanMessages(
-  raw: Array<{ role: string; content: string }>
-): Array<{ role: string; content: string }> {
-  // Filter to only user/assistant with non-empty content
-  const filtered = raw.filter(
-    (m) =>
-      (m.role === "user" || m.role === "assistant") &&
-      m.content &&
-      m.content.trim().length > 0
-  );
-
-  // Ensure alternation: skip consecutive same-role messages (keep last of each run)
-  const cleaned: Array<{ role: string; content: string }> = [];
-  for (const msg of filtered) {
-    if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === msg.role) {
-      // Same role as previous — replace with this one (keep latest)
-      cleaned[cleaned.length - 1] = { role: msg.role, content: msg.content };
-    } else {
-      cleaned.push({ role: msg.role, content: msg.content });
-    }
-  }
-
-  // Must start with user
-  while (cleaned.length > 0 && cleaned[0].role !== "user") {
-    cleaned.shift();
-  }
-
-  // Must end with user (the current message)
-  while (cleaned.length > 0 && cleaned[cleaned.length - 1].role !== "user") {
-    cleaned.pop();
-  }
-
-  return cleaned;
-}
 
 export async function POST(req: Request) {
   try {
@@ -160,18 +119,25 @@ export async function POST(req: Request) {
       content: message,
     });
 
-    // Get conversation history
+    // Get conversation history — only user and assistant, no empties
     const { data: history } = await supabase
       .from("messages")
       .select("role, content")
       .eq("conversation_id", convId)
+      .in("role", ["user", "assistant"])
+      .neq("content", "")
       .order("created_at", { ascending: true })
       .limit(50);
 
-    // Clean messages: ensure alternating user/assistant, no empties, starts with user
-    const messages = cleanMessages(
-      (history || []).map((m) => ({ role: m.role, content: m.content }))
-    );
+    let messages = (history || []).map((m) => ({
+      role: m.role,
+      content: m.content,
+    }));
+
+    // Fallback: if history is empty or broken, just send the current message
+    if (messages.length === 0 || messages[0].role !== "user") {
+      messages = [{ role: "user", content: message }];
+    }
 
     // Call OpenClaw
     const openclawUrl = process.env.OPENCLAW_API_URL;
