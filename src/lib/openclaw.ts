@@ -4,6 +4,7 @@ export function getOpenClawClient() {
   return new OpenAI({
     baseURL: process.env.OPENCLAW_API_URL,
     apiKey: process.env.OPENCLAW_AUTH_TOKEN,
+    timeout: 30_000, // 30s connection timeout
   });
 }
 

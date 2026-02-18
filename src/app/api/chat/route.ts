@@ -3,6 +3,9 @@ import { getSystemPrompt, Department } from "@/lib/skills";
 import { streamChat } from "@/lib/openclaw";
 import { NextResponse } from "next/server";
 
+// Allow up to 60s for streaming AI responses (Vercel Pro/Enterprise)
+export const maxDuration = 60;
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
