@@ -2,7 +2,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { Department } from "@/lib/skills";
 
 export const runtime = "edge";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -42,7 +42,6 @@ async function ensureProfile(
 
   return newProfile;
 }
-
 
 export async function POST(req: Request) {
   try {
@@ -127,24 +126,20 @@ export async function POST(req: Request) {
       .order("created_at", { ascending: true })
       .limit(50);
 
-    // Build clean messages array: only user/assistant, no nulls, no error messages
+    // Only user/assistant, no nulls, no error leftovers
     const messages: Array<{ role: string; content: string }> = [];
     for (const m of history || []) {
       if (m.role !== "user" && m.role !== "assistant") continue;
       if (!m.content || m.content.trim() === "") continue;
       if (m.content.startsWith("Error:")) continue;
-      if (m.content === "No response") continue;
       messages.push({ role: m.role, content: m.content });
     }
 
-    // Fallback: always ensure at least the current user message
     if (messages.length === 0) {
       messages.push({ role: "user", content: message });
     }
 
-    console.log("Messages before send:", messages.length, messages.map(m => m.role + ": " + m.content.slice(0, 30)));
-
-    // Call OpenClaw
+    // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
 
@@ -152,21 +147,17 @@ export async function POST(req: Request) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
     }
 
-    const payload = {
-      model: "openrouter/anthropic/claude-sonnet-4",
-      messages: messages,
-    };
-
-    // Log the exact payload on every request
-    console.log("OpenClaw payload:", JSON.stringify(payload));
-
     const response = await fetch(openclawUrl + "/chat/completions", {
       method: "POST",
       headers: {
         "Authorization": "Bearer " + openclawToken,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        model: "openrouter/anthropic/claude-sonnet-4",
+        messages: messages,
+        stream: true,
+      }),
     });
 
     if (!response.ok) {
@@ -178,29 +169,77 @@ export async function POST(req: Request) {
       );
     }
 
-    const data = await response.json();
-    console.log("OpenClaw response:", JSON.stringify(data).slice(0, 500));
+    if (!response.body) {
+      return Response.json({ error: "No response body" }, { status: 502 });
+    }
 
-    const aiContent = data.choices?.[0]?.message?.content || "No response";
-
-    // Save assistant message
-    await supabase.from("messages").insert({
-      conversation_id: convId,
-      role: "assistant",
-      content: aiContent,
-    });
-    await supabase
-      .from("conversations")
-      .update({ updated_at: new Date().toISOString() })
-      .eq("id", convId);
-
-    // Return as SSE so frontend's existing reader works
+    // Pipe OpenClaw SSE stream → transform to our format → send to frontend
     const encoder = new TextEncoder();
-    const sseBody =
-      `data: ${JSON.stringify({ text: aiContent })}\n\n` +
-      `data: [DONE]\n\n`;
+    const decoder = new TextDecoder();
+    const reader = response.body.getReader();
 
-    return new Response(encoder.encode(sseBody), {
+    const stream = new ReadableStream({
+      async start(controller) {
+        let fullResponse = "";
+        let buffer = "";
+
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop() || "";
+
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              const data = line.slice(6).trim();
+              if (data === "[DONE]") continue;
+
+              try {
+                const parsed = JSON.parse(data);
+                const text = parsed.choices?.[0]?.delta?.content;
+                if (text) {
+                  fullResponse += text;
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ text })}\n\n`)
+                  );
+                }
+              } catch {
+                // skip unparseable
+              }
+            }
+          }
+
+          // Save full response to Supabase
+          if (fullResponse) {
+            await supabase.from("messages").insert({
+              conversation_id: convId,
+              role: "assistant",
+              content: fullResponse,
+            });
+            await supabase
+              .from("conversations")
+              .update({ updated_at: new Date().toISOString() })
+              .eq("id", convId);
+          }
+
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Stream error";
+          console.error("Stream error:", msg);
+          controller.enqueue(
+            encoder.encode(`data: ${JSON.stringify({ error: msg })}\n\n`)
+          );
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(stream, {
       headers: {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
