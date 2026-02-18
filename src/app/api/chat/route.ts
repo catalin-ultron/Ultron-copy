@@ -163,24 +163,36 @@ export async function POST(req: Request) {
     // Build message array for OpenClaw
     const messages: Array<{ role: string; content: string }> = [];
 
-    // Inject cross-channel context + memory as a preamble
-    const contextParts: string[] = [];
-    if (crossChannelSummary) {
-      contextParts.push(`## Recent activity across all channels:\n${crossChannelSummary}`);
-    }
+    // Inject user profile + cross-channel context + memory as a preamble
+    const contextLines: string[] = [];
+
+    // Profile context
+    const name = profile?.full_name || "Unknown";
+    const biz = profile?.business_name || "Not specified";
+    const icp = profile?.icp_description || "Not specified";
+    const voice = profile?.voice_tone || "Professional and clear";
+    const plats = profile?.platforms?.join(", ") || "None";
+    const bizDesc = profile?.business_description || "";
+    contextLines.push(`User is ${name} from ${biz}.${bizDesc ? ` Business: ${bizDesc}.` : ""} ICP: ${icp}. Voice: ${voice}. Platforms: ${plats}.`);
+
+    // Memory
     if (memoryPairs) {
-      contextParts.push(`## Remembered facts about this user:\n${memoryPairs}`);
+      contextLines.push(`Recent memory:\n${memoryPairs}`);
     }
-    if (contextParts.length > 0) {
-      messages.push({
-        role: "user",
-        content: `[CONTEXT - DO NOT REPEAT THIS TO THE USER]\n${contextParts.join("\n\n")}`,
-      });
-      messages.push({
-        role: "assistant",
-        content: "Understood, I have this context loaded. How can I help?",
-      });
+
+    // Cross-channel history
+    if (crossChannelSummary) {
+      contextLines.push(`Recent activity across channels:\n${crossChannelSummary}`);
     }
+
+    messages.push({
+      role: "user",
+      content: `CONTEXT (do not respond to this): ${contextLines.join("\n\n")} Continue the conversation naturally.`,
+    });
+    messages.push({
+      role: "assistant",
+      content: "Understood.",
+    });
 
     // Add current conversation history
     for (const m of currentHistoryRes.data || []) {
