@@ -182,8 +182,30 @@ export async function POST(req: Request) {
       business_profile: profile?.business_profile,
     });
 
+    // Validate OpenClaw env vars before attempting to stream
+    if (!process.env.OPENCLAW_API_URL || !process.env.OPENCLAW_AUTH_TOKEN) {
+      console.error("Missing OpenClaw env vars:", {
+        OPENCLAW_API_URL: !!process.env.OPENCLAW_API_URL,
+        OPENCLAW_AUTH_TOKEN: !!process.env.OPENCLAW_AUTH_TOKEN,
+      });
+      return NextResponse.json(
+        { error: "AI service not configured. OPENCLAW_API_URL and OPENCLAW_AUTH_TOKEN must be set." },
+        { status: 503 }
+      );
+    }
+
     // Stream response via OpenClaw gateway
-    const openClawStream = await streamChat(systemPrompt, chatMessages);
+    let openClawStream;
+    try {
+      openClawStream = await streamChat(systemPrompt, chatMessages);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("OpenClaw connection error:", msg);
+      return NextResponse.json(
+        { error: `AI service error: ${msg}` },
+        { status: 502 }
+      );
+    }
 
     const encoder = new TextEncoder();
 
@@ -275,9 +297,10 @@ export async function POST(req: Request) {
       },
     });
   } catch (error) {
-    console.error("Chat API error:", error);
+    const errorDetail = error instanceof Error ? error.message : String(error);
+    console.error("Chat API error:", errorDetail);
     return NextResponse.json(
-      { error: "Internal server error" },
+      { error: `Server error: ${errorDetail}` },
       { status: 500 }
     );
   }
