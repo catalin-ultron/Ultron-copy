@@ -34,15 +34,8 @@ export default function Sidebar() {
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
-      {/* Traffic light dots */}
-      <div className="flex items-center gap-2 px-5 pt-5 pb-2">
-        <div className="w-3 h-3 rounded-full bg-[#FF5F57]" />
-        <div className="w-3 h-3 rounded-full bg-[#FEBC2E]" />
-        <div className="w-3 h-3 rounded-full bg-[#28C840]" />
-      </div>
-
       {/* Logo */}
-      <div className="flex items-center gap-3 px-5 py-4">
+      <div className="flex items-center gap-3 px-5 pt-6 pb-4">
         <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center"
           style={{ background: "linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%)" }}
         >
@@ -64,7 +57,7 @@ export default function Sidebar() {
         </Link>
       </div>
 
-      {/* Navigation — plain text, no icons */}
+      {/* Navigation */}
       <nav className="flex-1 px-4 py-2 space-y-0.5 overflow-y-auto">
         {navItems.map((item) => {
           const active = isActive(item.href);

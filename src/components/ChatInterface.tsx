@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, ChevronDown, Globe } from "lucide-react";
+import { StopCircle } from "lucide-react";
 
 type ChatMessage = {
   id: string;
@@ -20,7 +20,7 @@ type ChatInterfaceProps = {
   onDepartmentChange?: (department: Department) => void;
 };
 
-/* --- Demo messages shown before any real conversation --- */
+/* Demo messages shown before any real conversation */
 const DEMO_MESSAGES: ChatMessage[] = [
   {
     id: "demo-1",
@@ -32,7 +32,7 @@ const DEMO_MESSAGES: ChatMessage[] = [
     id: "demo-2",
     role: "assistant",
     content:
-      "I'll scan your connected inbox and extract new contacts. Here's what I found:\n\n**12 new contacts identified**\n\n• Sarah Chen — VP of Marketing, Acme Corp\n• Marcus Rivera — CTO, Bloom Health\n• Priya Patel — Head of Partnerships, NovaTech\n• James O'Brien — Director of Sales, Meridian Labs\n• Aisha Johnson — CEO, Kite Dynamics\n• Thomas Weber — Engineering Lead, Stratos AI\n• Diana Flores — CMO, Vantage Media\n• Raj Gupta — Product Manager, Helios Cloud\n• Elena Kowalski — BD Manager, Pulse Analytics\n• Nathan Park — COO, Summit Robotics\n• Lisa Chang — VP Engineering, Orbit Systems\n• Omar Hassan — Growth Lead, Nexus Finance\n\nAll contacts have been enriched with LinkedIn data, company size, and estimated revenue. Want me to score them and add them to your pipeline?",
+      "I'll scan your connected inbox and extract new contacts. Here's what I found:\n\n**12 new contacts identified**\n\nSarah Chen, VP of Marketing at Acme Corp\nMarcus Rivera, CTO at Bloom Health\nPriya Patel, Head of Partnerships at NovaTech\nJames O'Brien, Director of Sales at Meridian Labs\nAisha Johnson, CEO at Kite Dynamics\nThomas Weber, Engineering Lead at Stratos AI\nDiana Flores, CMO at Vantage Media\nRaj Gupta, Product Manager at Helios Cloud\nElena Kowalski, BD Manager at Pulse Analytics\nNathan Park, COO at Summit Robotics\nLisa Chang, VP Engineering at Orbit Systems\nOmar Hassan, Growth Lead at Nexus Finance\n\nAll contacts have been enriched with LinkedIn data, company size, and estimated revenue. Want me to score them and add them to your pipeline?",
     created_at: new Date().toISOString(),
   },
   {
@@ -45,7 +45,7 @@ const DEMO_MESSAGES: ChatMessage[] = [
     id: "demo-4",
     role: "assistant",
     content:
-      "Done. Here are your high-priority leads (score 80+):\n\n🔥 **Sarah Chen** — 94/100\nVP Marketing at Acme Corp (Series C, 200+ employees). Opened 3 of your emails. Strong ICP match.\n\n🔥 **Marcus Rivera** — 91/100\nCTO at Bloom Health (Series B, 85 employees). Engaged with your LinkedIn content twice this week.\n\n🔥 **Aisha Johnson** — 87/100\nCEO at Kite Dynamics (Seed, 30 employees). Replied to your cold email last month.\n\n🔥 **Diana Flores** — 83/100\nCMO at Vantage Media (Series A, 60 employees). Downloaded your whitepaper.\n\nAll 12 contacts are now in your CRM. These 4 have been flagged as hot leads. Want me to draft personalized outreach sequences for them?",
+      "Done. Here are your high-priority leads (score 80+):\n\n**Sarah Chen** / 94 out of 100\nVP Marketing at Acme Corp (Series C, 200+ employees). Opened 3 of your emails. Strong ICP match.\n\n**Marcus Rivera** / 91 out of 100\nCTO at Bloom Health (Series B, 85 employees). Engaged with your LinkedIn content twice this week.\n\n**Aisha Johnson** / 87 out of 100\nCEO at Kite Dynamics (Seed, 30 employees). Replied to your cold email last month.\n\n**Diana Flores** / 83 out of 100\nCMO at Vantage Media (Series A, 60 employees). Downloaded your whitepaper.\n\nAll 12 contacts are now in your CRM. These 4 have been flagged as hot leads. Want me to draft personalized outreach sequences for them?",
     created_at: new Date().toISOString(),
   },
 ];
@@ -147,7 +147,7 @@ export default function ChatInterface({
           setMessages((prev) =>
             prev.map((m) =>
               m.id === assistantMsg.id
-                ? { ...m, content: errorData.error + "\n\n[Go to Settings to upgrade →](/dashboard/settings)" }
+                ? { ...m, content: errorData.error + "\n\n[Go to Settings to upgrade](/dashboard/settings)" }
                 : m
             )
           );
@@ -245,7 +245,7 @@ export default function ChatInterface({
                 </div>
               )}
 
-              {/* Message bubble — outline only */}
+              {/* Message bubble */}
               <div className={cn(
                 "message-bubble max-w-[85%]",
                 msg.role === "user" ? "order-first" : ""
@@ -278,29 +278,15 @@ export default function ChatInterface({
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
         <div className="max-w-2xl mx-auto">
-          {/* Input container */}
           <div className="border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden">
-            {/* Top row: model selector + globe */}
-            <div className="flex items-center gap-2 px-4 pt-3 pb-1">
-              <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[rgba(255,255,255,0.08)] text-xs text-[rgba(255,255,255,0.5)] hover:border-[rgba(255,255,255,0.15)] transition-all">
-                <div className="ai-star-xs" style={{ width: 10, height: 10 }} />
-                <span>Opus 4.6</span>
-                <ChevronDown className="w-3 h-3" />
-              </button>
-              <button className="p-1.5 rounded-full text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors">
-                <Globe className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Text input */}
             <form onSubmit={handleSubmit}>
-              <div className="px-4 py-2">
+              <div className="px-4 pt-4 pb-2">
                 <textarea
                   ref={textareaRef}
                   value={input}
                   onChange={(e) => { setInput(e.target.value); autoResizeTextarea(); }}
                   onKeyDown={handleKeyDown}
-                  placeholder="Create CRM contact from emails"
+                  placeholder="Message Ultron..."
                   rows={1}
                   className="w-full bg-transparent text-white placeholder-[rgba(255,255,255,0.2)] resize-none text-sm outline-none min-h-[32px] max-h-[160px] leading-relaxed"
                   disabled={streaming}
