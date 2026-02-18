@@ -1,8 +1,8 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { getSystemPrompt, Department } from "@/lib/skills";
+import { Department } from "@/lib/skills";
 
 export const runtime = "edge";
-export const maxDuration = 60;
+export const maxDuration = 30;
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -63,7 +63,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // Get user from the authorization header (Bearer token)
+    // Auth
     const authHeader = req.headers.get("authorization");
     const accessToken = authHeader?.replace("Bearer ", "");
 
@@ -77,29 +77,20 @@ export async function POST(req: Request) {
     let userMetadata: { full_name?: string | null } = {};
 
     if (accessToken) {
-      const {
-        data: { user },
-        error,
-      } = await supabase.auth.getUser(accessToken);
+      const { data: { user }, error } = await supabase.auth.getUser(accessToken);
       if (user && !error) {
         userId = user.id;
         userMetadata = { full_name: user.user_metadata?.full_name };
       }
     }
 
-    // Fallback: try cookie-based auth
     if (!userId) {
       const cookieHeader = req.headers.get("cookie");
       if (cookieHeader) {
         const cookieClient = createClient(supabaseUrl, supabaseAnonKey, {
-          global: {
-            headers: { Cookie: cookieHeader },
-          },
+          global: { headers: { Cookie: cookieHeader } },
         });
-        const {
-          data: { user },
-          error,
-        } = await cookieClient.auth.getUser();
+        const { data: { user }, error } = await cookieClient.auth.getUser();
         if (user && !error) {
           userId = user.id;
           userMetadata = { full_name: user.user_metadata?.full_name };
@@ -111,18 +102,15 @@ export async function POST(req: Request) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    // Get or create user profile
     const profile = await ensureProfile(supabase, userId, userMetadata);
-
     const userPlan = profile?.plan || "free";
     const isFree = userPlan === "free";
     const hasFullAccess = userPlan === "max" || userPlan === "custom";
 
-    // Free plan: check daily conversation limit (only when starting a new conversation)
+    // Free plan daily limit
     if (isFree && !conversationId) {
       const todayStart = new Date();
       todayStart.setHours(0, 0, 0, 0);
-
       const { count } = await supabase
         .from("conversations")
         .select("id", { count: "exact", head: true })
@@ -137,7 +125,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // Handle conversation
+    // Conversation management
     let convId = conversationId;
     if (!convId) {
       const { data: newConv } = await supabase
@@ -150,18 +138,16 @@ export async function POST(req: Request) {
         })
         .select("id")
         .single();
-
       convId = newConv?.id;
     }
 
-    // Save user message
     await supabase.from("messages").insert({
       conversation_id: convId,
       role: "user",
       content: message,
     });
 
-    // Get conversation history
+    // Get conversation history — only user and assistant messages
     const { data: history } = await supabase
       .from("messages")
       .select("role, content")
@@ -169,90 +155,47 @@ export async function POST(req: Request) {
       .order("created_at", { ascending: true })
       .limit(50);
 
-    const chatMessages = (history || []).map((m) => ({
-      role: m.role as "user" | "assistant",
-      content: m.content,
-    }));
+    const messages = (history || [])
+      .filter((m) => m.role === "user" || m.role === "assistant")
+      .map((m) => ({ role: m.role, content: m.content }));
 
-    // Build system prompt
-    const systemPrompt = getSystemPrompt(department as Department, {
-      full_name: profile?.full_name,
-      business_name: profile?.business_name,
-      business_description: profile?.business_description,
-      icp_description: profile?.icp_description,
-      platforms: profile?.platforms,
-      voice_tone: profile?.voice_tone,
-      voice_samples: profile?.voice_samples,
-      business_profile: profile?.business_profile,
-    });
-
-    // Validate OpenClaw env vars
+    // Call OpenClaw — plain fetch, no SDK, no system prompt
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
 
     if (!openclawUrl || !openclawToken) {
-      console.error("Missing OpenClaw env vars:", {
-        OPENCLAW_API_URL: !!openclawUrl,
-        OPENCLAW_AUTH_TOKEN: !!openclawToken,
-      });
-      return Response.json(
-        { error: "AI service not configured." },
-        { status: 503 }
-      );
+      return Response.json({ error: "AI service not configured." }, { status: 503 });
     }
 
-    // Non-streaming fetch to OpenClaw (plain fetch, no SDK)
-    // Prepend system prompt as a user message since OpenClaw may not support "system" role
-    const allMessages = [
-      { role: "user", content: "[SYSTEM INSTRUCTIONS]\n" + systemPrompt },
-      { role: "assistant", content: "Understood. I will follow these instructions." },
-      ...chatMessages,
-    ];
+    console.log("OpenClaw call:", { url: openclawUrl, messageCount: messages.length });
 
-    const openclawPayload = {
-      model: process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4",
-      messages: allMessages,
-    };
+    const response = await fetch(openclawUrl + "/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": "Bearer " + openclawToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "openrouter/anthropic/claude-sonnet-4",
+        messages: messages,
+      }),
+    });
 
-    console.log("OpenClaw request URL:", openclawUrl + "/chat/completions");
-    console.log("OpenClaw payload:", JSON.stringify(openclawPayload).slice(0, 1000));
-
-    let openClawResponse: Response;
-    try {
-      openClawResponse = await fetch(openclawUrl + "/chat/completions", {
-        method: "POST",
-        headers: {
-          "Authorization": "Bearer " + openclawToken,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(openclawPayload),
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.error("OpenClaw fetch error:", msg);
-      return Response.json({ error: "AI service error: " + msg }, { status: 502 });
-    }
-
-    if (!openClawResponse.ok) {
-      const errorText = await openClawResponse.text().catch(() => "unknown");
-      console.error("OpenClaw error:", openClawResponse.status, errorText);
+    if (!response.ok) {
+      const err = await response.text();
+      console.error("OpenClaw error:", response.status, err);
       return Response.json(
-        { error: "AI service error (" + openClawResponse.status + "): " + errorText },
+        { error: "AI service error (" + response.status + "): " + err },
         { status: 502 }
       );
     }
 
-    const data = await openClawResponse.json();
+    const data = await response.json();
     console.log("OpenClaw response:", JSON.stringify(data).slice(0, 500));
 
-    const aiContent = data.choices?.[0]?.message?.content || "";
+    const aiContent = data.choices?.[0]?.message?.content || "No response";
 
-    if (!aiContent) {
-      console.error("OpenClaw returned empty content:", JSON.stringify(data));
-      return Response.json({ error: "AI returned empty response" }, { status: 502 });
-    }
-
-    // Free plan: truncate response
+    // Free plan: truncate
     let finalContent = aiContent;
     if (isFree && !hasFullAccess && aiContent.length > FREE_PREVIEW_CHAR_LIMIT) {
       finalContent = aiContent.slice(0, FREE_PREVIEW_CHAR_LIMIT) + UPSELL_TRUNCATION_MESSAGE;
@@ -269,7 +212,7 @@ export async function POST(req: Request) {
       .update({ updated_at: new Date().toISOString() })
       .eq("id", convId);
 
-    // Return as SSE so the frontend's existing streaming reader works
+    // Return as SSE so frontend's existing reader works
     const encoder = new TextEncoder();
     const sseBody =
       `data: ${JSON.stringify({ text: finalContent })}\n\n` +
