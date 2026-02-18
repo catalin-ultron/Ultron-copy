@@ -7,15 +7,6 @@ export const maxDuration = 30;
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-const FREE_PREVIEW_CHAR_LIMIT = 500;
-const FREE_DAILY_CONVERSATION_LIMIT = 5;
-
-const UPSELL_TRUNCATION_MESSAGE =
-  "\n\n---\n\nUpgrade to Max ($19/mo) to unlock full responses, unlimited conversations, and execution capabilities. [Go to Settings to upgrade](/dashboard/settings)";
-
-const UPSELL_DAILY_LIMIT_MESSAGE =
-  "You've reached your daily limit. Upgrade to Max for unlimited access. [Go to Settings to upgrade](/dashboard/settings)";
-
 function generateWorkspaceCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "UTR-";
@@ -50,6 +41,48 @@ async function ensureProfile(
     .single();
 
   return newProfile;
+}
+
+/**
+ * Clean messages for OpenClaw:
+ * - Only user/assistant roles
+ * - No empty content
+ * - Must start with user
+ * - Must alternate user/assistant/user
+ */
+function cleanMessages(
+  raw: Array<{ role: string; content: string }>
+): Array<{ role: string; content: string }> {
+  // Filter to only user/assistant with non-empty content
+  const filtered = raw.filter(
+    (m) =>
+      (m.role === "user" || m.role === "assistant") &&
+      m.content &&
+      m.content.trim().length > 0
+  );
+
+  // Ensure alternation: skip consecutive same-role messages (keep last of each run)
+  const cleaned: Array<{ role: string; content: string }> = [];
+  for (const msg of filtered) {
+    if (cleaned.length > 0 && cleaned[cleaned.length - 1].role === msg.role) {
+      // Same role as previous — replace with this one (keep latest)
+      cleaned[cleaned.length - 1] = { role: msg.role, content: msg.content };
+    } else {
+      cleaned.push({ role: msg.role, content: msg.content });
+    }
+  }
+
+  // Must start with user
+  while (cleaned.length > 0 && cleaned[0].role !== "user") {
+    cleaned.shift();
+  }
+
+  // Must end with user (the current message)
+  while (cleaned.length > 0 && cleaned[cleaned.length - 1].role !== "user") {
+    cleaned.pop();
+  }
+
+  return cleaned;
 }
 
 export async function POST(req: Request) {
@@ -104,26 +137,6 @@ export async function POST(req: Request) {
 
     const profile = await ensureProfile(supabase, userId, userMetadata);
     const userPlan = profile?.plan || "free";
-    const isFree = userPlan === "free";
-    const hasFullAccess = userPlan === "max" || userPlan === "custom";
-
-    // Free plan daily limit
-    if (isFree && !conversationId) {
-      const todayStart = new Date();
-      todayStart.setHours(0, 0, 0, 0);
-      const { count } = await supabase
-        .from("conversations")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId)
-        .gte("created_at", todayStart.toISOString());
-
-      if ((count ?? 0) >= FREE_DAILY_CONVERSATION_LIMIT) {
-        return Response.json(
-          { error: UPSELL_DAILY_LIMIT_MESSAGE, upsell: true },
-          { status: 403 }
-        );
-      }
-    }
 
     // Conversation management
     let convId = conversationId;
@@ -147,7 +160,7 @@ export async function POST(req: Request) {
       content: message,
     });
 
-    // Get conversation history — only user and assistant messages
+    // Get conversation history
     const { data: history } = await supabase
       .from("messages")
       .select("role, content")
@@ -155,11 +168,12 @@ export async function POST(req: Request) {
       .order("created_at", { ascending: true })
       .limit(50);
 
-    const messages = (history || [])
-      .filter((m) => m.role === "user" || m.role === "assistant")
-      .map((m) => ({ role: m.role, content: m.content }));
+    // Clean messages: ensure alternating user/assistant, no empties, starts with user
+    const messages = cleanMessages(
+      (history || []).map((m) => ({ role: m.role, content: m.content }))
+    );
 
-    // Call OpenClaw — plain fetch, no SDK, no system prompt
+    // Call OpenClaw
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
 
@@ -167,7 +181,13 @@ export async function POST(req: Request) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
     }
 
-    console.log("OpenClaw call:", { url: openclawUrl, messageCount: messages.length });
+    const payload = {
+      model: "openrouter/anthropic/claude-sonnet-4",
+      messages: messages,
+    };
+
+    // Log the exact payload on every request
+    console.log("OpenClaw payload:", JSON.stringify(payload));
 
     const response = await fetch(openclawUrl + "/chat/completions", {
       method: "POST",
@@ -175,10 +195,7 @@ export async function POST(req: Request) {
         "Authorization": "Bearer " + openclawToken,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model: "openrouter/anthropic/claude-sonnet-4",
-        messages: messages,
-      }),
+      body: JSON.stringify(payload),
     });
 
     if (!response.ok) {
@@ -195,17 +212,11 @@ export async function POST(req: Request) {
 
     const aiContent = data.choices?.[0]?.message?.content || "No response";
 
-    // Free plan: truncate
-    let finalContent = aiContent;
-    if (isFree && !hasFullAccess && aiContent.length > FREE_PREVIEW_CHAR_LIMIT) {
-      finalContent = aiContent.slice(0, FREE_PREVIEW_CHAR_LIMIT) + UPSELL_TRUNCATION_MESSAGE;
-    }
-
     // Save assistant message
     await supabase.from("messages").insert({
       conversation_id: convId,
       role: "assistant",
-      content: finalContent,
+      content: aiContent,
     });
     await supabase
       .from("conversations")
@@ -215,7 +226,7 @@ export async function POST(req: Request) {
     // Return as SSE so frontend's existing reader works
     const encoder = new TextEncoder();
     const sseBody =
-      `data: ${JSON.stringify({ text: finalContent })}\n\n` +
+      `data: ${JSON.stringify({ text: aiContent })}\n\n` +
       `data: [DONE]\n\n`;
 
     return new Response(encoder.encode(sseBody), {
