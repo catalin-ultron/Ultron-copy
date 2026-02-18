@@ -55,6 +55,7 @@ export type Message = {
   conversation_id: string;
   role: "user" | "assistant";
   content: string;
+  channel: string | null;
   metadata: Record<string, unknown> | null;
   created_at: string;
 };
@@ -151,7 +152,17 @@ export type ChannelConnection = {
   user_id: string;
   channel: string;
   channel_user_id: string | null;
+  channel_username: string | null;
   status: string;
   connected_at: string | null;
   created_at: string;
+};
+
+export type UserMemory = {
+  id: string;
+  user_id: string;
+  key: string;
+  value: string;
+  created_at: string;
+  updated_at: string;
 };

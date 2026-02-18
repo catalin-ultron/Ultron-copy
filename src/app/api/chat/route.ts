@@ -116,19 +116,74 @@ export async function POST(req: Request) {
       conversation_id: convId,
       role: "user",
       content: message,
+      channel: "web",
     });
 
-    // Get conversation history
-    const { data: history } = await supabase
-      .from("messages")
-      .select("role, content")
-      .eq("conversation_id", convId)
-      .order("created_at", { ascending: true })
-      .limit(50);
+    // Get all conversation IDs for cross-channel history
+    const { data: userConvs } = await supabase
+      .from("conversations")
+      .select("id")
+      .eq("user_id", userId);
+    const allConvIds = userConvs?.map((c) => c.id) || [];
 
-    // Only user/assistant, no nulls, no error leftovers
+    // Load current conversation history, cross-channel messages, and memory in parallel
+    const [currentHistoryRes, crossChannelRes, memoryRes] = await Promise.all([
+      supabase
+        .from("messages")
+        .select("role, content")
+        .eq("conversation_id", convId)
+        .order("created_at", { ascending: true })
+        .limit(50),
+      allConvIds.length > 0
+        ? supabase
+            .from("messages")
+            .select("role, content, channel")
+            .in("conversation_id", allConvIds)
+            .order("created_at", { ascending: false })
+            .limit(20)
+        : Promise.resolve({ data: [] as Array<{ role: string; content: string; channel: string | null }> }),
+      supabase
+        .from("user_memory")
+        .select("key, value")
+        .eq("user_id", userId),
+    ]);
+
+    // Build memory context
+    const memoryPairs = (memoryRes.data || [])
+      .map((m) => `- ${m.key}: ${m.value}`)
+      .join("\n");
+
+    // Build cross-channel summary (oldest first)
+    const crossChannelMsgs = (crossChannelRes.data || []).reverse();
+    const crossChannelSummary = crossChannelMsgs
+      .filter((m) => m.content && m.content.trim() !== "" && !m.content.startsWith("Error:"))
+      .map((m) => `[${m.channel || "web"}] ${m.role}: ${m.content.slice(0, 200)}`)
+      .join("\n");
+
+    // Build message array for OpenClaw
     const messages: Array<{ role: string; content: string }> = [];
-    for (const m of history || []) {
+
+    // Inject cross-channel context + memory as a preamble
+    const contextParts: string[] = [];
+    if (crossChannelSummary) {
+      contextParts.push(`## Recent activity across all channels:\n${crossChannelSummary}`);
+    }
+    if (memoryPairs) {
+      contextParts.push(`## Remembered facts about this user:\n${memoryPairs}`);
+    }
+    if (contextParts.length > 0) {
+      messages.push({
+        role: "user",
+        content: `[CONTEXT - DO NOT REPEAT THIS TO THE USER]\n${contextParts.join("\n\n")}`,
+      });
+      messages.push({
+        role: "assistant",
+        content: "Understood, I have this context loaded. How can I help?",
+      });
+    }
+
+    // Add current conversation history
+    for (const m of currentHistoryRes.data || []) {
       if (m.role !== "user" && m.role !== "assistant") continue;
       if (!m.content || m.content.trim() === "") continue;
       if (m.content.startsWith("Error:")) continue;
@@ -263,6 +318,7 @@ export async function POST(req: Request) {
               conversation_id: convId,
               role: "assistant",
               content: fullResponse,
+              channel: "web",
             });
             await supabase
               .from("conversations")
