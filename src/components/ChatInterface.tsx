@@ -10,6 +10,7 @@ type ChatMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  status?: string;
   created_at: string;
 };
 
@@ -180,15 +181,20 @@ export default function ChatInterface({
               if (data === "[DONE]") continue;
               try {
                 const parsed = JSON.parse(data);
+                if (parsed.status) {
+                  setMessages((prev) =>
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, status: parsed.status } : m)
+                  );
+                }
                 if (parsed.text) {
                   fullContent += parsed.text;
                   setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent } : m)
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
                   );
                 }
                 if (parsed.error) {
                   setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: "Error: " + parsed.error } : m)
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: "Error: " + parsed.error, status: undefined } : m)
                   );
                 }
               } catch { /* skip */ }
@@ -254,11 +260,18 @@ export default function ChatInterface({
               )}>
                 <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
                   {msg.content || (
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
-                      <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
-                      <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
-                    </span>
+                    msg.status ? (
+                      <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.5)]">
+                        <span className="w-3 h-3 border border-primary border-t-transparent rounded-full animate-spin" />
+                        <span className="text-xs">{msg.status}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
+                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
+                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
+                      </span>
+                    )
                   )}
                 </div>
               </div>

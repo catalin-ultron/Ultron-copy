@@ -182,6 +182,7 @@ export async function POST(req: Request) {
       async start(controller) {
         let fullResponse = "";
         let buffer = "";
+        let currentEventType = "";
 
         try {
           while (true) {
@@ -193,12 +194,34 @@ export async function POST(req: Request) {
             buffer = lines.pop() || "";
 
             for (const line of lines) {
+              // Track SSE event types (e.g. "event: status")
+              if (line.startsWith("event: ")) {
+                currentEventType = line.slice(7).trim();
+                console.log("[OpenClaw SSE] event type:", currentEventType);
+                continue;
+              }
+
               if (!line.startsWith("data: ")) continue;
               const data = line.slice(6).trim();
               if (data === "[DONE]") continue;
 
+              // Log raw SSE data for debugging
+              console.log("[OpenClaw SSE]", currentEventType || "message", "→", data.slice(0, 300));
+
               try {
                 const parsed = JSON.parse(data);
+
+                // Forward custom event types as status
+                if (currentEventType && currentEventType !== "message" && currentEventType !== "delta") {
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ status: parsed.message || parsed.status || parsed.text || currentEventType })}\n\n`)
+                  );
+                  currentEventType = "";
+                  continue;
+                }
+                currentEventType = "";
+
+                // Standard content tokens
                 const text = parsed.choices?.[0]?.delta?.content;
                 if (text) {
                   fullResponse += text;
@@ -206,8 +229,30 @@ export async function POST(req: Request) {
                     encoder.encode(`data: ${JSON.stringify({ text })}\n\n`)
                   );
                 }
+
+                // Tool calls → show as status updates
+                const toolCalls = parsed.choices?.[0]?.delta?.tool_calls;
+                if (toolCalls && Array.isArray(toolCalls)) {
+                  for (const tc of toolCalls) {
+                    const fnName = tc.function?.name;
+                    if (fnName) {
+                      console.log("[OpenClaw SSE] tool_call:", fnName);
+                      controller.enqueue(
+                        encoder.encode(`data: ${JSON.stringify({ status: fnName })}\n\n`)
+                      );
+                    }
+                  }
+                }
+
+                // Top-level status fields some APIs use
+                if (parsed.status) {
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ status: parsed.status })}\n\n`)
+                  );
+                }
               } catch {
-                // skip unparseable
+                // Log unparseable data for debugging
+                console.log("[OpenClaw SSE] unparseable:", data.slice(0, 200));
               }
             }
           }
