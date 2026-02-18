@@ -6,19 +6,17 @@ import { supabase } from "@/lib/supabase";
 import { Department } from "@/lib/skills";
 import { Conversation } from "@/lib/supabase";
 import ChatInterface from "@/components/ChatInterface";
-import SkillSelector from "@/components/SkillSelector";
 import { cn, formatRelativeTime } from "@/lib/utils";
-import { Plus, MessageSquare, Trash2 } from "lucide-react";
+import { Plus, MessageSquare, Trash2, PanelLeftClose, PanelLeft } from "lucide-react";
 
 function ChatPageInner() {
   const searchParams = useSearchParams();
   const [department, setDepartment] = useState<Department>(
-    (searchParams.get("department") as Department) || "creates"
+    (searchParams.get("department") as Department) || "sales"
   );
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
-  const [userPlan, setUserPlan] = useState("free");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const loadConversations = useCallback(async () => {
     const { data } = await supabase
@@ -29,21 +27,6 @@ function ChatPageInner() {
     if (data) {
       setConversations(data);
     }
-  }, []);
-
-  useEffect(() => {
-    async function loadPlan() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("plan")
-          .eq("id", session.user.id)
-          .single();
-        if (profile?.plan) setUserPlan(profile.plan);
-      }
-    }
-    loadPlan();
   }, []);
 
   useEffect(() => {
@@ -68,27 +51,21 @@ function ChatPageInner() {
     loadConversations();
   }
 
-  const departmentAccents: Record<Department, string> = {
-    sales: "border-primary/30",
-    creates: "border-secondary/30",
-    builds: "border-success/30",
-  };
-
   return (
     <div className="flex h-full">
-      {/* Conversation sidebar */}
+      {/* Conversation history sidebar */}
       <div
         className={cn(
-          "border-r border-border bg-surface flex flex-col transition-all duration-300",
-          sidebarOpen ? "w-72" : "w-0 overflow-hidden"
+          "border-r border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex flex-col transition-all duration-300 overflow-hidden",
+          sidebarOpen ? "w-64" : "w-0"
         )}
       >
-        <div className="p-3 border-b border-border">
+        <div className="p-3 border-b border-[rgba(255,255,255,0.06)]">
           <button
             onClick={handleNewConversation}
-            className="btn-primary w-full flex items-center justify-center gap-2 text-sm py-2"
+            className="w-full flex items-center justify-center gap-2 text-xs font-medium py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
           >
-            <Plus className="w-4 h-4" />
+            <Plus className="w-3.5 h-3.5" />
             New conversation
           </button>
         </div>
@@ -101,55 +78,50 @@ function ChatPageInner() {
                 if (conv.department) setDepartment(conv.department as Department);
               }}
               className={cn(
-                "w-full px-3 py-3 text-left border-b border-border/50 hover:bg-surface-hover transition-colors group flex items-start gap-2",
-                activeConversation === conv.id && "bg-surface-hover"
+                "w-full px-3 py-3 text-left border-b border-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.03)] transition-colors group flex items-start gap-2",
+                activeConversation === conv.id && "bg-[rgba(255,255,255,0.04)]"
               )}
             >
-              <MessageSquare className="w-4 h-4 text-text-tertiary flex-shrink-0 mt-0.5" />
+              <MessageSquare className="w-3.5 h-3.5 text-[rgba(255,255,255,0.25)] flex-shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
-                <p className="text-sm text-text-primary truncate">
+                <p className="text-xs text-white truncate">
                   {conv.title || "New conversation"}
                 </p>
-                <p className="text-xs text-text-tertiary mt-0.5">
+                <p className="text-[10px] text-[rgba(255,255,255,0.3)] mt-0.5">
                   {formatRelativeTime(conv.updated_at)}
                 </p>
               </div>
               <button
                 onClick={(e) => handleDeleteConversation(conv.id, e)}
-                className="opacity-0 group-hover:opacity-100 p-1 text-text-tertiary hover:text-danger transition-all"
+                className="opacity-0 group-hover:opacity-100 p-1 text-[rgba(255,255,255,0.25)] hover:text-danger transition-all"
               >
-                <Trash2 className="w-3.5 h-3.5" />
+                <Trash2 className="w-3 h-3" />
               </button>
             </button>
           ))}
           {conversations.length === 0 && (
             <div className="p-4 text-center">
-              <p className="text-sm text-text-tertiary">No conversations yet</p>
+              <p className="text-[11px] text-[rgba(255,255,255,0.25)]">No conversations yet</p>
             </div>
           )}
         </div>
       </div>
 
       {/* Chat area */}
-      <div className="flex-1 flex flex-col">
-        {/* Top bar with skill selector */}
-        <div className={cn("flex items-center justify-between px-4 py-3 border-b", departmentAccents[department])}>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="btn-ghost p-1.5"
-            >
-              <MessageSquare className="w-4 h-4" />
-            </button>
-            <SkillSelector selected={department} onChange={setDepartment} userPlan={userPlan} />
-          </div>
-        </div>
+      <div className="flex-1 flex flex-col relative">
+        {/* Subtle toggle button */}
+        <button
+          onClick={() => setSidebarOpen(!sidebarOpen)}
+          className="absolute top-4 left-4 z-10 p-2 rounded-lg text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] transition-all"
+        >
+          {sidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeft className="w-4 h-4" />}
+        </button>
 
-        {/* Chat interface */}
         <ChatInterface
           conversationId={activeConversation}
           department={department}
           onConversationCreated={handleConversationCreated}
+          onDepartmentChange={setDepartment}
         />
       </div>
     </div>
@@ -161,7 +133,7 @@ export default function ChatPage() {
     <Suspense
       fallback={
         <div className="flex items-center justify-center h-full">
-          <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
         </div>
       }
     >

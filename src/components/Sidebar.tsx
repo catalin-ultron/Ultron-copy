@@ -5,42 +5,21 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
-import {
-  LayoutDashboard,
-  MessageSquare,
-  Users,
-  Send,
-  FileText,
-  Handshake,
-  Bot,
-  Plug,
-  Radio,
-  Settings,
-  LogOut,
-  ChevronLeft,
-  ChevronRight,
-  Menu,
-  X,
-  Sparkles,
-} from "lucide-react";
+import { Menu, X, Sparkles } from "lucide-react";
 
 const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/dashboard/chat", label: "Chat", icon: MessageSquare },
-  { href: "/dashboard/leads", label: "Leads", icon: Users },
-  { href: "/dashboard/campaigns", label: "Campaigns", icon: Send },
-  { href: "/dashboard/content", label: "Content", icon: FileText },
-  { href: "/dashboard/deals", label: "Deals", icon: Handshake },
-  { href: "/dashboard/agents", label: "Agents", icon: Bot },
-  { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
-  { href: "/dashboard/channels", label: "Channels", icon: Radio },
-  { href: "/dashboard/settings", label: "Settings", icon: Settings },
+  { href: "/dashboard", label: "Dashboard" },
+  { href: "/dashboard/chat", label: "Command Center" },
+  { href: "/dashboard/leads", label: "Leads" },
+  { href: "/dashboard/campaigns", label: "Campaigns" },
+  { href: "/dashboard/agents", label: "Agents" },
+  { href: "/dashboard/integrations", label: "Integrations" },
+  { href: "/dashboard/settings", label: "Settings" },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   async function handleSignOut() {
@@ -55,38 +34,39 @@ export default function Sidebar() {
 
   const sidebarContent = (
     <div className="flex flex-col h-full">
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-4 py-5 border-b border-border">
-        <div className="flex-shrink-0 w-9 h-9 rounded-xl flex items-center justify-center" style={{ background: "linear-gradient(135deg, #E8622C, #3B82F6)" }}>
-          <div className="w-7 h-7 rounded-lg bg-surface flex items-center justify-center">
-            <div className="ai-star-sm" />
-          </div>
-        </div>
-        {!collapsed && (
-          <div className="flex-1 min-w-0">
-            <h1 className="text-base font-heading font-bold text-text-primary tracking-wide">ULTRON</h1>
-            <p className="text-[10px] text-text-tertiary uppercase tracking-widest">Operating System</p>
-          </div>
-        )}
+      {/* Traffic light dots */}
+      <div className="flex items-center gap-2 px-5 pt-5 pb-2">
+        <div className="w-3 h-3 rounded-full bg-[#FF5F57]" />
+        <div className="w-3 h-3 rounded-full bg-[#FEBC2E]" />
+        <div className="w-3 h-3 rounded-full bg-[#28C840]" />
       </div>
 
-      {/* Quick action */}
-      {!collapsed && (
-        <div className="px-3 pt-4 pb-2">
-          <Link
-            href="/dashboard/chat"
-            className="btn-primary w-full flex items-center justify-center gap-2 text-sm py-2.5"
-          >
-            <Sparkles className="w-4 h-4" />
-            New Chat
-          </Link>
+      {/* Logo */}
+      <div className="flex items-center gap-3 px-5 py-4">
+        <div className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center"
+          style={{ background: "linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%)" }}
+        >
+          <div className="w-6 h-6 rounded-full bg-black flex items-center justify-center">
+            <div className="ai-star-xs" />
+          </div>
         </div>
-      )}
+        <span className="text-base font-heading font-semibold text-white tracking-wide">Ultron AI</span>
+      </div>
 
-      {/* Navigation */}
-      <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
+      {/* Deploy me button */}
+      <div className="px-4 pb-4">
+        <Link
+          href="/dashboard/chat"
+          className="w-full flex items-center justify-center gap-2 text-sm font-medium py-2.5 px-4 rounded-xl border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all duration-200"
+        >
+          <Sparkles className="w-4 h-4" />
+          Deploy me
+        </Link>
+      </div>
+
+      {/* Navigation — plain text, no icons */}
+      <nav className="flex-1 px-4 py-2 space-y-0.5 overflow-y-auto">
         {navItems.map((item) => {
-          const Icon = item.icon;
           const active = isActive(item.href);
           return (
             <Link
@@ -94,42 +74,31 @@ export default function Sidebar() {
               href={item.href}
               onClick={() => setMobileOpen(false)}
               className={cn(
-                "flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200",
+                "block px-3 py-2.5 rounded-lg text-sm transition-all duration-200",
                 active
-                  ? "bg-surface-hover text-text-primary"
-                  : "text-text-secondary hover:text-text-primary hover:bg-surface-hover/50"
+                  ? "text-white font-medium"
+                  : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)]"
               )}
             >
-              <Icon className={cn("w-[18px] h-[18px] flex-shrink-0", active && "text-primary")} />
-              {!collapsed && (
-                <span className="text-sm font-medium">{item.label}</span>
-              )}
+              {item.label}
             </Link>
           );
         })}
       </nav>
 
-      {/* Bottom */}
-      <div className="px-3 py-4 border-t border-border space-y-0.5">
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className="hidden lg:flex items-center gap-3 px-3 py-2.5 rounded-lg text-text-tertiary hover:text-text-secondary hover:bg-surface-hover/50 transition-all duration-200 w-full"
+      {/* Bottom links */}
+      <div className="px-4 py-5 space-y-0.5">
+        <Link
+          href="/dashboard/settings"
+          className="block px-3 py-2.5 rounded-lg text-sm text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] transition-all duration-200"
         >
-          {collapsed ? (
-            <ChevronRight className="w-[18px] h-[18px]" />
-          ) : (
-            <>
-              <ChevronLeft className="w-[18px] h-[18px]" />
-              <span className="text-sm">Collapse</span>
-            </>
-          )}
-        </button>
+          My account
+        </Link>
         <button
           onClick={handleSignOut}
-          className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-text-tertiary hover:text-danger hover:bg-danger/5 transition-all duration-200 w-full"
+          className="block w-full text-left px-3 py-2.5 rounded-lg text-sm text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] transition-all duration-200"
         >
-          <LogOut className="w-[18px] h-[18px]" />
-          {!collapsed && <span className="text-sm">Sign out</span>}
+          Log out
         </button>
       </div>
     </div>
@@ -137,31 +106,32 @@ export default function Sidebar() {
 
   return (
     <>
+      {/* Mobile hamburger */}
       <button
         onClick={() => setMobileOpen(true)}
         className="lg:hidden fixed top-4 left-4 z-50 p-2 rounded-lg bg-surface border border-border"
       >
-        <Menu className="w-5 h-5 text-text-primary" />
+        <Menu className="w-5 h-5 text-white" />
       </button>
 
+      {/* Mobile overlay */}
       {mobileOpen && (
         <div className="lg:hidden fixed inset-0 bg-black/60 z-40" onClick={() => setMobileOpen(false)} />
       )}
 
+      {/* Mobile sidebar */}
       <div className={cn(
-        "lg:hidden fixed inset-y-0 left-0 z-50 w-64 bg-surface border-r border-border transform transition-transform duration-300",
+        "lg:hidden fixed inset-y-0 left-0 z-50 w-60 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] transform transition-transform duration-300",
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       )}>
-        <button onClick={() => setMobileOpen(false)} className="absolute top-4 right-4 p-1 rounded text-text-tertiary hover:text-text-primary">
+        <button onClick={() => setMobileOpen(false)} className="absolute top-4 right-4 p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white">
           <X className="w-5 h-5" />
         </button>
         {sidebarContent}
       </div>
 
-      <aside className={cn(
-        "hidden lg:flex flex-col bg-surface border-r border-border transition-all duration-300 flex-shrink-0",
-        collapsed ? "w-[68px]" : "w-60"
-      )}>
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:flex flex-col w-56 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] flex-shrink-0">
         {sidebarContent}
       </aside>
     </>
