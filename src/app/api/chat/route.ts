@@ -2,7 +2,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { getSystemPrompt, Department } from "@/lib/skills";
 
 export const runtime = "edge";
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -52,21 +52,14 @@ async function ensureProfile(
   return newProfile;
 }
 
-function jsonResponse(body: Record<string, unknown>, status = 200) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "Content-Type": "application/json" },
-  });
-}
-
 export async function POST(req: Request) {
   try {
     const { message, department, conversationId } = await req.json();
 
     if (!message || !department) {
-      return jsonResponse(
+      return Response.json(
         { error: "Message and department are required" },
-        400
+        { status: 400 }
       );
     }
 
@@ -115,7 +108,7 @@ export async function POST(req: Request) {
     }
 
     if (!userId) {
-      return jsonResponse({ error: "Unauthorized" }, 401);
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
     // Get or create user profile
@@ -137,9 +130,9 @@ export async function POST(req: Request) {
         .gte("created_at", todayStart.toISOString());
 
       if ((count ?? 0) >= FREE_DAILY_CONVERSATION_LIMIT) {
-        return jsonResponse(
+        return Response.json(
           { error: UPSELL_DAILY_LIMIT_MESSAGE, upsell: true },
-          403
+          { status: 403 }
         );
       }
     }
@@ -194,175 +187,93 @@ export async function POST(req: Request) {
     });
 
     // Validate OpenClaw env vars
-    if (!process.env.OPENCLAW_API_URL || !process.env.OPENCLAW_AUTH_TOKEN) {
+    const openclawUrl = process.env.OPENCLAW_API_URL;
+    const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
+
+    if (!openclawUrl || !openclawToken) {
       console.error("Missing OpenClaw env vars:", {
-        OPENCLAW_API_URL: !!process.env.OPENCLAW_API_URL,
-        OPENCLAW_AUTH_TOKEN: !!process.env.OPENCLAW_AUTH_TOKEN,
+        OPENCLAW_API_URL: !!openclawUrl,
+        OPENCLAW_AUTH_TOKEN: !!openclawToken,
       });
-      return jsonResponse(
-        {
-          error:
-            "AI service not configured. OPENCLAW_API_URL and OPENCLAW_AUTH_TOKEN must be set.",
-        },
-        503
+      return Response.json(
+        { error: "AI service not configured." },
+        { status: 503 }
       );
     }
 
-    // Stream response via OpenClaw gateway using raw fetch (Edge-compatible)
-    let openClawResponse: Response;
-    try {
-      openClawResponse = await fetch(
-        `${process.env.OPENCLAW_API_URL}/chat/completions`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${process.env.OPENCLAW_AUTH_TOKEN}`,
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify({
-            model:
-              process.env.OPENCLAW_MODEL ||
-              "openrouter/anthropic/claude-sonnet-4",
-            messages: [
-              { role: "system", content: systemPrompt },
-              ...chatMessages,
-            ],
-            stream: true,
-          }),
-        }
-      );
+    // Non-streaming fetch to OpenClaw (plain fetch, no SDK)
+    const openclawPayload = {
+      model: process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4",
+      messages: [
+        { role: "system", content: systemPrompt },
+        ...chatMessages,
+      ],
+    };
 
-      if (!openClawResponse.ok) {
-        const errText = await openClawResponse.text().catch(() => "unknown");
-        console.error("OpenClaw error:", openClawResponse.status, errText);
-        return jsonResponse(
-          { error: `AI service error (${openClawResponse.status})` },
-          502
-        );
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      console.error("OpenClaw connection error:", msg);
-      return jsonResponse({ error: `AI service error: ${msg}` }, 502);
-    }
-
-    if (!openClawResponse.body) {
-      return jsonResponse({ error: "No response body from AI service" }, 502);
-    }
-
-    const encoder = new TextEncoder();
-    const decoder = new TextDecoder();
-    const reader = openClawResponse.body.getReader();
-
-    // Parse OpenAI-compatible SSE and re-emit in our format
-    const sseStream = new ReadableStream({
-      async start(controller) {
-        let fullResponse = "";
-        let buffer = "";
-
-        try {
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
-
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            // Keep the last potentially incomplete line in the buffer
-            buffer = lines.pop() || "";
-
-            for (const line of lines) {
-              if (!line.startsWith("data: ")) continue;
-              const data = line.slice(6).trim();
-              if (data === "[DONE]") continue;
-
-              try {
-                const parsed = JSON.parse(data);
-                const text = parsed.choices?.[0]?.delta?.content;
-                if (!text) continue;
-
-                fullResponse += text;
-
-                // Free plan: truncate at ~500 chars and append upsell
-                if (
-                  isFree &&
-                  !hasFullAccess &&
-                  fullResponse.length > FREE_PREVIEW_CHAR_LIMIT
-                ) {
-                  const overshoot =
-                    fullResponse.length - FREE_PREVIEW_CHAR_LIMIT;
-                  const remaining = text.slice(0, text.length - overshoot);
-                  if (remaining) {
-                    controller.enqueue(
-                      encoder.encode(
-                        `data: ${JSON.stringify({ text: remaining })}\n\n`
-                      )
-                    );
-                  }
-                  controller.enqueue(
-                    encoder.encode(
-                      `data: ${JSON.stringify({ text: UPSELL_TRUNCATION_MESSAGE })}\n\n`
-                    )
-                  );
-
-                  // Save truncated response
-                  const savedContent =
-                    fullResponse.slice(0, FREE_PREVIEW_CHAR_LIMIT) +
-                    UPSELL_TRUNCATION_MESSAGE;
-                  await supabase.from("messages").insert({
-                    conversation_id: convId,
-                    role: "assistant",
-                    content: savedContent,
-                  });
-                  await supabase
-                    .from("conversations")
-                    .update({ updated_at: new Date().toISOString() })
-                    .eq("id", convId);
-
-                  controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-                  controller.close();
-                  return;
-                }
-
-                controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify({ text })}\n\n`)
-                );
-              } catch {
-                /* skip unparseable chunks */
-              }
-            }
-          }
-
-          // Stream complete: save full response
-          if (fullResponse) {
-            await supabase.from("messages").insert({
-              conversation_id: convId,
-              role: "assistant",
-              content: fullResponse,
-            });
-            await supabase
-              .from("conversations")
-              .update({ updated_at: new Date().toISOString() })
-              .eq("id", convId);
-          }
-
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-          controller.close();
-        } catch (error) {
-          const errorMessage =
-            error instanceof Error ? error.message : "Unknown error";
-          console.error("OpenClaw stream error:", errorMessage);
-          controller.enqueue(
-            encoder.encode(
-              `data: ${JSON.stringify({ error: errorMessage })}\n\n`
-            )
-          );
-          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-          controller.close();
-        }
-      },
+    console.log("OpenClaw request:", openclawUrl + "/chat/completions", {
+      model: openclawPayload.model,
+      messageCount: openclawPayload.messages.length,
     });
 
-    return new Response(sseStream, {
+    let openClawResponse: Response;
+    try {
+      openClawResponse = await fetch(openclawUrl + "/chat/completions", {
+        method: "POST",
+        headers: {
+          "Authorization": "Bearer " + openclawToken,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(openclawPayload),
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("OpenClaw fetch error:", msg);
+      return Response.json({ error: "AI service error: " + msg }, { status: 502 });
+    }
+
+    if (!openClawResponse.ok) {
+      const errorText = await openClawResponse.text().catch(() => "unknown");
+      console.error("OpenClaw error:", openClawResponse.status, errorText);
+      return Response.json(
+        { error: "AI service error (" + openClawResponse.status + "): " + errorText },
+        { status: 502 }
+      );
+    }
+
+    const data = await openClawResponse.json();
+    console.log("OpenClaw response:", JSON.stringify(data).slice(0, 500));
+
+    const aiContent = data.choices?.[0]?.message?.content || "";
+
+    if (!aiContent) {
+      console.error("OpenClaw returned empty content:", JSON.stringify(data));
+      return Response.json({ error: "AI returned empty response" }, { status: 502 });
+    }
+
+    // Free plan: truncate response
+    let finalContent = aiContent;
+    if (isFree && !hasFullAccess && aiContent.length > FREE_PREVIEW_CHAR_LIMIT) {
+      finalContent = aiContent.slice(0, FREE_PREVIEW_CHAR_LIMIT) + UPSELL_TRUNCATION_MESSAGE;
+    }
+
+    // Save assistant message
+    await supabase.from("messages").insert({
+      conversation_id: convId,
+      role: "assistant",
+      content: finalContent,
+    });
+    await supabase
+      .from("conversations")
+      .update({ updated_at: new Date().toISOString() })
+      .eq("id", convId);
+
+    // Return as SSE so the frontend's existing streaming reader works
+    const encoder = new TextEncoder();
+    const sseBody =
+      `data: ${JSON.stringify({ text: finalContent })}\n\n` +
+      `data: [DONE]\n\n`;
+
+    return new Response(encoder.encode(sseBody), {
       headers: {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
@@ -374,6 +285,6 @@ export async function POST(req: Request) {
   } catch (error) {
     const errorDetail = error instanceof Error ? error.message : String(error);
     console.error("Chat API error:", errorDetail);
-    return jsonResponse({ error: `Server error: ${errorDetail}` }, 500);
+    return Response.json({ error: "Server error: " + errorDetail }, { status: 500 });
   }
 }
