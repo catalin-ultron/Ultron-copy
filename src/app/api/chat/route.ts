@@ -59,33 +59,42 @@ export async function POST(req: Request) {
       );
     }
 
-    // Get user session from the authorization header or cookie
+    // Get user from the authorization header (Bearer token)
     const authHeader = req.headers.get("authorization");
+    const accessToken = authHeader?.replace("Bearer ", "");
+
     const supabase = createClient(supabaseUrl, supabaseAnonKey, {
       global: {
         headers: authHeader ? { Authorization: authHeader } : {},
       },
     });
 
-    const {
-      data: { session },
-    } = await supabase.auth.getSession();
-
-    // For cookie-based auth, create client with cookies
-    const cookieHeader = req.headers.get("cookie");
     let userId: string | null = null;
+    let userMetadata: { full_name?: string | null } = {};
 
-    if (session?.user) {
-      userId = session.user.id;
-    } else {
-      // Try to get user from cookie-based session
-      const cookieClient = createClient(supabaseUrl, supabaseAnonKey, {
-        global: {
-          headers: cookieHeader ? { Cookie: cookieHeader } : {},
-        },
-      });
-      const { data } = await cookieClient.auth.getSession();
-      userId = data.session?.user?.id || null;
+    if (accessToken) {
+      const { data: { user }, error } = await supabase.auth.getUser(accessToken);
+      if (user && !error) {
+        userId = user.id;
+        userMetadata = { full_name: user.user_metadata?.full_name };
+      }
+    }
+
+    // Fallback: try cookie-based auth
+    if (!userId) {
+      const cookieHeader = req.headers.get("cookie");
+      if (cookieHeader) {
+        const cookieClient = createClient(supabaseUrl, supabaseAnonKey, {
+          global: {
+            headers: { Cookie: cookieHeader },
+          },
+        });
+        const { data: { user }, error } = await cookieClient.auth.getUser();
+        if (user && !error) {
+          userId = user.id;
+          userMetadata = { full_name: user.user_metadata?.full_name };
+        }
+      }
     }
 
     if (!userId) {
@@ -93,9 +102,7 @@ export async function POST(req: Request) {
     }
 
     // Get or create user profile
-    const profile = await ensureProfile(supabase, userId, {
-      full_name: session?.user?.user_metadata?.full_name,
-    });
+    const profile = await ensureProfile(supabase, userId, userMetadata);
 
     const userPlan = profile?.plan || "free";
     const isFree = userPlan === "free";
