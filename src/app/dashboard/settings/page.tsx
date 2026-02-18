@@ -107,32 +107,32 @@ export default function SettingsPage() {
     return (
       <div className="p-6 lg:p-8">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-surface rounded w-32" />
-          <div className="h-64 bg-surface rounded-xl" />
+          <div className="h-8 bg-[rgba(255,255,255,0.04)] rounded w-32" />
+          <div className="h-64 bg-[rgba(255,255,255,0.04)] rounded-xl" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-6 lg:p-8 space-y-8 max-w-4xl">
+    <div className="p-6 lg:p-8 space-y-6 max-w-4xl">
       <div>
-        <h1 className="text-2xl font-heading font-bold text-text-primary">Settings</h1>
-        <p className="text-text-secondary text-sm mt-1">
+        <h1 className="text-2xl font-heading font-bold text-white">Settings</h1>
+        <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">
           Manage your account and business profile
         </p>
       </div>
 
       {/* Account info */}
-      <section className="card p-6">
+      <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
         <div className="flex items-center gap-3 mb-6">
-          <User className="w-5 h-5 text-primary" />
-          <h2 className="text-lg font-heading font-semibold text-text-primary">Account</h2>
+          <User className="w-5 h-5 text-[#DA4E24]" />
+          <h2 className="text-base font-heading font-semibold text-white">Account</h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
               Full name
             </label>
             <input
@@ -144,7 +144,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
               Email
             </label>
             <input
@@ -158,15 +158,15 @@ export default function SettingsPage() {
       </section>
 
       {/* Business profile */}
-      <section className="card p-6">
+      <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
         <div className="flex items-center gap-3 mb-6">
-          <Building2 className="w-5 h-5 text-secondary" />
-          <h2 className="text-lg font-heading font-semibold text-text-primary">Business Profile</h2>
+          <Building2 className="w-5 h-5 text-[#0098F3]" />
+          <h2 className="text-base font-heading font-semibold text-white">Business Profile</h2>
         </div>
 
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
               Business name
             </label>
             <input
@@ -178,7 +178,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
               Business description
             </label>
             <textarea
@@ -189,7 +189,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
               Ideal Customer Profile (ICP)
             </label>
             <textarea
@@ -200,7 +200,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
               Voice / Tone
             </label>
             <input
@@ -212,7 +212,7 @@ export default function SettingsPage() {
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-text-secondary mb-1.5">
+            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
               Active platforms
             </label>
             <div className="flex flex-wrap gap-2">
@@ -233,8 +233,8 @@ export default function SettingsPage() {
                     className={cn(
                       "px-3 py-1.5 rounded-lg text-sm font-medium capitalize transition-colors border",
                       isActive
-                        ? "bg-primary/10 text-primary border-primary/20"
-                        : "bg-surface text-text-tertiary border-border hover:text-text-secondary"
+                        ? "bg-[rgba(218,78,36,0.1)] text-[#DA4E24] border-[rgba(218,78,36,0.2)]"
+                        : "bg-transparent text-[rgba(255,255,255,0.3)] border-[rgba(255,255,255,0.08)] hover:text-[rgba(255,255,255,0.5)]"
                     )}
                   >
                     {platform}
@@ -245,7 +245,7 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-3 mt-6 pt-6 border-t border-border">
+        <div className="flex items-center gap-3 mt-6 pt-6 border-t border-[rgba(255,255,255,0.06)]">
           <button
             onClick={handleSave}
             disabled={saving}
@@ -264,10 +264,10 @@ export default function SettingsPage() {
       </section>
 
       {/* Plans & billing */}
-      <section className="card p-6">
+      <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
         <div className="flex items-center gap-3 mb-6">
-          <CreditCard className="w-5 h-5 text-warning" />
-          <h2 className="text-lg font-heading font-semibold text-text-primary">Plan & Billing</h2>
+          <CreditCard className="w-5 h-5 text-[#FFD60A]" />
+          <h2 className="text-base font-heading font-semibold text-white">Plan & Billing</h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -279,26 +279,26 @@ export default function SettingsPage() {
                 className={cn(
                   "rounded-xl p-5 border transition-all",
                   plan.current
-                    ? "border-primary/30 bg-primary/5"
-                    : "border-border bg-surface hover:border-border-light"
+                    ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]"
+                    : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.12)]"
                 )}
               >
                 <div className="flex items-center gap-2 mb-3">
-                  <Icon className={cn("w-5 h-5", plan.current ? "text-primary" : "text-text-tertiary")} />
-                  <h3 className="font-heading font-semibold text-text-primary">{plan.name}</h3>
+                  <Icon className={cn("w-5 h-5", plan.current ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+                  <h3 className="font-heading font-semibold text-white">{plan.name}</h3>
                 </div>
                 <div className="mb-4">
-                  <span className="text-2xl font-heading font-bold text-text-primary">
+                  <span className="text-2xl font-heading font-bold text-white">
                     {plan.price}
                   </span>
                   {plan.period && (
-                    <span className="text-sm text-text-tertiary">{plan.period}</span>
+                    <span className="text-sm text-[rgba(255,255,255,0.3)]">{plan.period}</span>
                   )}
                 </div>
                 <ul className="space-y-2 mb-4">
                   {plan.features.map((f) => (
-                    <li key={f} className="flex items-center gap-2 text-sm text-text-secondary">
-                      <Check className="w-3.5 h-3.5 text-success flex-shrink-0" />
+                    <li key={f} className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.5)]">
+                      <Check className="w-3.5 h-3.5 text-[#34C759] flex-shrink-0" />
                       {f}
                     </li>
                   ))}
@@ -306,7 +306,7 @@ export default function SettingsPage() {
                 {plan.current ? (
                   <span className="badge-primary">Current plan</span>
                 ) : (
-                  <button className="btn-secondary w-full text-sm">
+                  <button className="w-full text-sm py-2 rounded-xl border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] transition-all font-medium">
                     Upgrade
                   </button>
                 )}
@@ -317,17 +317,17 @@ export default function SettingsPage() {
       </section>
 
       {/* Danger zone */}
-      <section className="rounded-xl p-6 border border-danger/20 bg-danger/5">
+      <section className="rounded-xl p-6 border border-[rgba(255,69,58,0.2)] bg-[rgba(255,69,58,0.03)]">
         <div className="flex items-center gap-3 mb-4">
-          <AlertTriangle className="w-5 h-5 text-danger" />
-          <h2 className="text-lg font-heading font-semibold text-text-primary">Danger Zone</h2>
+          <AlertTriangle className="w-5 h-5 text-[#FF453A]" />
+          <h2 className="text-base font-heading font-semibold text-white">Danger Zone</h2>
         </div>
-        <p className="text-sm text-text-secondary mb-4">
+        <p className="text-sm text-[rgba(255,255,255,0.45)] mb-4">
           Permanently delete your account and all associated data. This action cannot be undone.
         </p>
         <button
           onClick={handleDeleteAccount}
-          className="px-4 py-2 rounded-lg bg-danger/10 text-danger border border-danger/20 hover:bg-danger/20 transition-colors text-sm font-medium"
+          className="px-4 py-2 rounded-lg bg-[rgba(255,69,58,0.1)] text-[#FF453A] border border-[rgba(255,69,58,0.2)] hover:bg-[rgba(255,69,58,0.15)] transition-colors text-sm font-medium"
         >
           Delete account
         </button>

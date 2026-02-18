@@ -18,10 +18,10 @@ const typeLabels: Record<string, string> = {
   custom: "Custom Agent",
 };
 
-const statusConfig: Record<string, { icon: typeof Bot; color: string; bg: string }> = {
-  active: { icon: CheckCircle2, color: "text-success", bg: "bg-success" },
-  paused: { icon: PauseCircle, color: "text-warning", bg: "bg-warning" },
-  retired: { icon: Power, color: "text-text-tertiary", bg: "bg-text-tertiary" },
+const statusConfig: Record<string, { icon: typeof Bot; color: string; dotColor: string }> = {
+  active: { icon: CheckCircle2, color: "text-[#34C759]", dotColor: "bg-[#34C759]" },
+  paused: { icon: PauseCircle, color: "text-[#FFD60A]", dotColor: "bg-[#FFD60A]" },
+  retired: { icon: Power, color: "text-[rgba(255,255,255,0.3)]", dotColor: "bg-[rgba(255,255,255,0.3)]" },
 };
 
 export default function AgentCard({ agent }: AgentCardProps) {
@@ -33,23 +33,23 @@ export default function AgentCard({ agent }: AgentCardProps) {
       : 0;
 
   return (
-    <div className="card p-5">
+    <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 transition-colors hover:border-[rgba(255,255,255,0.12)]">
       <div className="flex items-start justify-between mb-4">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-lg bg-primary/10 border border-primary/20">
-            <Bot className="w-5 h-5 text-primary" />
+          <div className="w-10 h-10 rounded-xl bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] flex items-center justify-center">
+            <Bot className="w-5 h-5 text-[#DA4E24]" />
           </div>
           <div>
-            <h3 className="font-heading font-semibold text-text-primary text-sm">
+            <h3 className="font-heading font-semibold text-white text-sm">
               {agent.name}
             </h3>
-            <p className="text-xs text-text-tertiary">
+            <p className="text-xs text-[rgba(255,255,255,0.35)]">
               {typeLabels[agent.agent_type] || agent.agent_type}
             </p>
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          <div className={cn("w-2 h-2 rounded-full", status.bg, agent.status === "active" && "animate-pulse-glow")} />
+          <div className={cn("w-2 h-2 rounded-full", status.dotColor, agent.status === "active" && "animate-pulse-glow")} />
           <span className={cn("text-xs font-medium capitalize", status.color)}>
             {agent.status}
           </span>
@@ -57,35 +57,35 @@ export default function AgentCard({ agent }: AgentCardProps) {
       </div>
 
       <div className="grid grid-cols-2 gap-3 mb-4">
-        <div className="p-2 rounded-lg bg-surface text-center">
-          <p className="text-lg font-heading font-bold text-text-primary">
+        <div className="p-2.5 rounded-lg bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.04)] text-center">
+          <p className="text-lg font-heading font-bold text-white">
             {agent.tasks_completed}
           </p>
-          <p className="text-[10px] text-text-tertiary uppercase">Completed</p>
+          <p className="text-[10px] text-[rgba(255,255,255,0.3)] uppercase">Completed</p>
         </div>
-        <div className="p-2 rounded-lg bg-surface text-center">
-          <p className="text-lg font-heading font-bold text-text-primary">
+        <div className="p-2.5 rounded-lg bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.04)] text-center">
+          <p className="text-lg font-heading font-bold text-white">
             {completionRate}%
           </p>
-          <p className="text-[10px] text-text-tertiary uppercase">Success</p>
+          <p className="text-[10px] text-[rgba(255,255,255,0.3)] uppercase">Success</p>
         </div>
       </div>
 
       {agent.performance_score != null && (
         <div className="mb-4">
-          <div className="flex items-center justify-between text-xs mb-1">
-            <span className="text-text-tertiary">Performance</span>
-            <span className="text-text-secondary font-mono">{agent.performance_score}/100</span>
+          <div className="flex items-center justify-between text-xs mb-1.5">
+            <span className="text-[rgba(255,255,255,0.35)]">Performance</span>
+            <span className="text-[rgba(255,255,255,0.5)] font-mono">{agent.performance_score}/100</span>
           </div>
-          <div className="h-1.5 bg-background rounded-full overflow-hidden">
+          <div className="h-1.5 bg-[rgba(255,255,255,0.06)] rounded-full overflow-hidden">
             <div
               className={cn(
                 "h-full rounded-full transition-all",
                 Number(agent.performance_score) >= 80
-                  ? "bg-success"
+                  ? "bg-[#34C759]"
                   : Number(agent.performance_score) >= 50
-                  ? "bg-warning"
-                  : "bg-danger"
+                  ? "bg-[#FFD60A]"
+                  : "bg-[#FF453A]"
               )}
               style={{ width: `${agent.performance_score}%` }}
             />
@@ -93,7 +93,7 @@ export default function AgentCard({ agent }: AgentCardProps) {
         </div>
       )}
 
-      <div className="text-xs text-text-tertiary pt-3 border-t border-border">
+      <div className="text-xs text-[rgba(255,255,255,0.3)] pt-3 border-t border-[rgba(255,255,255,0.06)]">
         {agent.last_active
           ? `Last active ${formatRelativeTime(agent.last_active)}`
           : "Never active"}

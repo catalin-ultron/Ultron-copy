@@ -51,7 +51,7 @@ export default function CampaignsPage() {
   return (
     <div className="p-6 lg:p-8 space-y-6">
       <div>
-        <h1 className="text-2xl font-heading font-bold text-text-primary">Campaigns</h1>
+        <h1 className="text-2xl font-heading font-bold text-white">Campaigns</h1>
         <p className="text-text-secondary text-sm mt-1">
           Track your outreach campaigns and engagement metrics
         </p>
@@ -60,7 +60,7 @@ export default function CampaignsPage() {
       {campaigns.length === 0 ? (
         <div className="card p-12 text-center">
           <Send className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
-          <h2 className="text-lg font-heading font-semibold text-text-primary mb-2">
+          <h2 className="text-lg font-heading font-semibold text-white mb-2">
             No campaigns yet
           </h2>
           <p className="text-text-secondary text-sm max-w-md mx-auto mb-6">
@@ -89,7 +89,7 @@ export default function CampaignsPage() {
               <div key={campaign.id} className="card p-5">
                 <div className="flex items-start justify-between mb-4">
                   <div>
-                    <h3 className="font-heading font-semibold text-text-primary">
+                    <h3 className="font-heading font-semibold text-white">
                       {campaign.name}
                     </h3>
                     {campaign.target_description && (
@@ -106,28 +106,28 @@ export default function CampaignsPage() {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
                   <div className="text-center p-2 rounded-lg bg-surface">
                     <Users className="w-4 h-4 text-text-tertiary mx-auto mb-1" />
-                    <p className="text-lg font-heading font-bold text-text-primary">
+                    <p className="text-lg font-heading font-bold text-white">
                       {campaign.leads_count}
                     </p>
                     <p className="text-[10px] text-text-tertiary uppercase">Leads</p>
                   </div>
                   <div className="text-center p-2 rounded-lg bg-surface">
                     <Mail className="w-4 h-4 text-text-tertiary mx-auto mb-1" />
-                    <p className="text-lg font-heading font-bold text-text-primary">
+                    <p className="text-lg font-heading font-bold text-white">
                       {campaign.emails_sent}
                     </p>
                     <p className="text-[10px] text-text-tertiary uppercase">Sent</p>
                   </div>
                   <div className="text-center p-2 rounded-lg bg-surface">
                     <Eye className="w-4 h-4 text-text-tertiary mx-auto mb-1" />
-                    <p className="text-lg font-heading font-bold text-text-primary">
+                    <p className="text-lg font-heading font-bold text-white">
                       {openRate}%
                     </p>
                     <p className="text-[10px] text-text-tertiary uppercase">Open Rate</p>
                   </div>
                   <div className="text-center p-2 rounded-lg bg-surface">
                     <MessageCircle className="w-4 h-4 text-text-tertiary mx-auto mb-1" />
-                    <p className="text-lg font-heading font-bold text-text-primary">
+                    <p className="text-lg font-heading font-bold text-white">
                       {replyRate}%
                     </p>
                     <p className="text-[10px] text-text-tertiary uppercase">Reply Rate</p>

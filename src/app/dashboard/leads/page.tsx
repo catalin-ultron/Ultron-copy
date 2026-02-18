@@ -61,7 +61,7 @@ export default function LeadsPage() {
     <div className="p-6 lg:p-8 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-heading font-bold text-text-primary">Leads</h1>
+          <h1 className="text-2xl font-heading font-bold text-white">Leads</h1>
           <p className="text-text-secondary text-sm mt-1">
             Your prospect database powered by ProspectIQ
           </p>
@@ -77,7 +77,7 @@ export default function LeadsPage() {
       {leads.length === 0 ? (
         <div className="card p-12 text-center">
           <Users className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
-          <h2 className="text-lg font-heading font-semibold text-text-primary mb-2">
+          <h2 className="text-lg font-heading font-semibold text-white mb-2">
             No leads yet
           </h2>
           <p className="text-text-secondary text-sm max-w-md mx-auto mb-6">

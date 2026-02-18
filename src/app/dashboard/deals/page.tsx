@@ -58,7 +58,7 @@ export default function DealsPage() {
   return (
     <div className="p-6 lg:p-8 space-y-6">
       <div>
-        <h1 className="text-2xl font-heading font-bold text-text-primary">Deal Pipeline</h1>
+        <h1 className="text-2xl font-heading font-bold text-white">Deal Pipeline</h1>
         <p className="text-text-secondary text-sm mt-1">
           Track and manage your sales pipeline with Deal Closer
         </p>
@@ -67,7 +67,7 @@ export default function DealsPage() {
       {deals.length === 0 ? (
         <div className="card p-12 text-center">
           <Handshake className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
-          <h2 className="text-lg font-heading font-semibold text-text-primary mb-2">
+          <h2 className="text-lg font-heading font-semibold text-white mb-2">
             No deals yet
           </h2>
           <p className="text-text-secondary text-sm max-w-md mx-auto mb-6">
@@ -92,7 +92,7 @@ export default function DealsPage() {
               </div>
               <div>
                 <p className="text-xs text-text-tertiary uppercase">Total Pipeline</p>
-                <p className="text-lg font-heading font-bold text-text-primary">
+                <p className="text-lg font-heading font-bold text-white">
                   {formatCurrency(totalPipeline)}
                 </p>
               </div>
@@ -103,7 +103,7 @@ export default function DealsPage() {
               </div>
               <div>
                 <p className="text-xs text-text-tertiary uppercase">Weighted Pipeline</p>
-                <p className="text-lg font-heading font-bold text-text-primary">
+                <p className="text-lg font-heading font-bold text-white">
                   {formatCurrency(weightedPipeline)}
                 </p>
               </div>
@@ -114,7 +114,7 @@ export default function DealsPage() {
               </div>
               <div>
                 <p className="text-xs text-text-tertiary uppercase">Won</p>
-                <p className="text-lg font-heading font-bold text-text-primary">
+                <p className="text-lg font-heading font-bold text-white">
                   {formatCurrency(wonValue)} ({wonDeals.length})
                 </p>
               </div>

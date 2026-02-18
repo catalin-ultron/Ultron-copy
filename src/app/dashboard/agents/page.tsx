@@ -48,7 +48,7 @@ export default function AgentsPage() {
     <div className="p-6 lg:p-8 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-heading font-bold text-text-primary">Agents</h1>
+          <h1 className="text-2xl font-heading font-bold text-white">Agents</h1>
           <p className="text-text-secondary text-sm mt-1">
             Your AI agent registry powered by Clone Army
           </p>
@@ -67,7 +67,7 @@ export default function AgentsPage() {
       {agents.length === 0 ? (
         <div className="card p-12 text-center">
           <Bot className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
-          <h2 className="text-lg font-heading font-semibold text-text-primary mb-2">
+          <h2 className="text-lg font-heading font-semibold text-white mb-2">
             No agents deployed
           </h2>
           <p className="text-text-secondary text-sm max-w-md mx-auto mb-6">
