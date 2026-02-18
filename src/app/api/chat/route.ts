@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { getSystemPrompt, Department } from "@/lib/skills";
-import { streamChatResponse } from "@/lib/claude";
+import { streamChat } from "@/lib/openclaw";
 import { NextResponse } from "next/server";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -10,7 +10,7 @@ const FREE_PREVIEW_CHAR_LIMIT = 500;
 const FREE_ALLOWED_DEPARTMENTS: Department[] = ["creates"];
 
 const UPSELL_MESSAGE =
-  "\n\n---\n\n**You've reached the Free plan preview limit.** Upgrade to Pro to unlock full AI responses, all 5 skills (Sales, Creates, Builds), lead tables, campaigns, and agent deployments.\n\n[Upgrade to Pro →](/dashboard/settings)";
+  "\n\n---\n\n**You've reached the Free plan preview limit.** Upgrade to Pro to unlock full AI responses, all 5 skills (Sales, Creates, Builds), lead tables, campaigns, and agent deployments.\n\n[Upgrade to Pro](/dashboard/settings)";
 
 function generateWorkspaceCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -111,25 +111,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Get user's API key
-    const { data: integration } = await supabase
-      .from("integrations")
-      .select("api_key_encrypted")
-      .eq("user_id", userId)
-      .in("provider", ["anthropic", "openrouter"])
-      .eq("status", "active")
-      .single();
-
-    if (!integration?.api_key_encrypted) {
-      return NextResponse.json(
-        {
-          error:
-            "No AI API key configured. Go to Integrations to connect your Claude or OpenRouter API key.",
-        },
-        { status: 400 }
-      );
-    }
-
     // Handle conversation
     let convId = conversationId;
     if (!convId) {
@@ -179,163 +160,90 @@ export async function POST(req: Request) {
       business_profile: profile?.business_profile,
     });
 
-    // Stream response
-    const stream = await streamChatResponse(
-      integration.api_key_encrypted,
-      systemPrompt,
-      chatMessages
-    );
+    // Stream response via OpenClaw gateway
+    const openClawStream = await streamChat(systemPrompt, chatMessages);
 
-    // For free users: truncate the stream after the preview limit
-    if (isFree) {
-      const encoder = new TextEncoder();
-      let charCount = 0;
-      let truncated = false;
+    const encoder = new TextEncoder();
 
-      const truncatedStream = new ReadableStream({
-        async start(controller) {
-          const reader = stream.getReader();
-          const decoder = new TextDecoder();
-          let fullResponse = "";
+    // Convert OpenAI stream to our SSE format
+    const sseStream = new ReadableStream({
+      async start(controller) {
+        let fullResponse = "";
 
-          try {
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) break;
+        try {
+          for await (const chunk of openClawStream) {
+            const text = chunk.choices?.[0]?.delta?.content;
+            if (text) {
+              fullResponse += text;
 
-              const chunk = decoder.decode(value, { stream: true });
-              const lines = chunk.split("\n");
-
-              for (const line of lines) {
-                if (line.startsWith("data: ")) {
-                  const data = line.slice(6);
-                  if (data === "[DONE]") continue;
-                  try {
-                    const parsed = JSON.parse(data);
-                    if (parsed.text) {
-                      fullResponse += parsed.text;
-                      charCount += parsed.text.length;
-
-                      if (charCount <= FREE_PREVIEW_CHAR_LIMIT) {
-                        controller.enqueue(
-                          encoder.encode(`data: ${JSON.stringify({ text: parsed.text })}\n\n`)
-                        );
-                      } else if (!truncated) {
-                        // Send remaining chars up to the limit
-                        const overshoot = charCount - FREE_PREVIEW_CHAR_LIMIT;
-                        const remaining = parsed.text.slice(0, parsed.text.length - overshoot);
-                        if (remaining) {
-                          controller.enqueue(
-                            encoder.encode(`data: ${JSON.stringify({ text: remaining })}\n\n`)
-                          );
-                        }
-                        // Append upsell message
-                        controller.enqueue(
-                          encoder.encode(`data: ${JSON.stringify({ text: UPSELL_MESSAGE })}\n\n`)
-                        );
-                        truncated = true;
-                        reader.cancel();
-                        break;
-                      }
-                    }
-                    if (parsed.error) {
-                      controller.enqueue(
-                        encoder.encode(`data: ${JSON.stringify({ error: parsed.error })}\n\n`)
-                      );
-                    }
-                  } catch {
-                    // skip
-                  }
+              if (isFree && fullResponse.length > FREE_PREVIEW_CHAR_LIMIT) {
+                // Truncate: send only up to the limit
+                const overshoot = fullResponse.length - FREE_PREVIEW_CHAR_LIMIT;
+                const remaining = text.slice(0, text.length - overshoot);
+                if (remaining) {
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ text: remaining })}\n\n`)
+                  );
                 }
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ text: UPSELL_MESSAGE })}\n\n`)
+                );
+
+                // Save truncated response
+                const savedContent =
+                  fullResponse.slice(0, FREE_PREVIEW_CHAR_LIMIT) + UPSELL_MESSAGE;
+                await supabase.from("messages").insert({
+                  conversation_id: convId,
+                  role: "assistant",
+                  content: savedContent,
+                });
+                await supabase
+                  .from("conversations")
+                  .update({ updated_at: new Date().toISOString() })
+                  .eq("id", convId);
+
+                controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+                controller.close();
+                return;
               }
 
-              if (truncated) break;
-            }
-
-            const savedContent = truncated
-              ? fullResponse.slice(0, FREE_PREVIEW_CHAR_LIMIT) + UPSELL_MESSAGE
-              : fullResponse;
-
-            if (savedContent) {
-              await supabase.from("messages").insert({
-                conversation_id: convId,
-                role: "assistant",
-                content: savedContent,
-              });
-              await supabase
-                .from("conversations")
-                .update({ updated_at: new Date().toISOString() })
-                .eq("id", convId);
-            }
-
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            controller.close();
-          } catch (err) {
-            console.error("Free stream error:", err);
-            controller.close();
-          }
-        },
-      });
-
-      return new Response(truncatedStream, {
-        headers: {
-          "Content-Type": "text/event-stream",
-          "Cache-Control": "no-cache",
-          Connection: "keep-alive",
-          "X-Conversation-Id": convId || "",
-          "X-Plan": "free",
-        },
-      });
-    }
-
-    // Paid users: full streaming
-    const [clientStream, saveStream] = stream.tee();
-
-    // Save assistant response in background
-    const reader = saveStream.getReader();
-    const decoder = new TextDecoder();
-    let fullResponse = "";
-
-    (async () => {
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split("\n");
-          for (const line of lines) {
-            if (line.startsWith("data: ")) {
-              const data = line.slice(6);
-              if (data === "[DONE]") continue;
-              try {
-                const parsed = JSON.parse(data);
-                if (parsed.text) fullResponse += parsed.text;
-              } catch {
-                // skip
-              }
+              controller.enqueue(
+                encoder.encode(`data: ${JSON.stringify({ text })}\n\n`)
+              );
             }
           }
+
+          // Stream complete: save full response
+          if (fullResponse) {
+            await supabase.from("messages").insert({
+              conversation_id: convId,
+              role: "assistant",
+              content: fullResponse,
+            });
+            await supabase
+              .from("conversations")
+              .update({ updated_at: new Date().toISOString() })
+              .eq("id", convId);
+          }
+
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        } catch (error) {
+          const errorMessage =
+            error instanceof Error ? error.message : "Unknown error";
+          console.error("OpenClaw stream error:", errorMessage);
+          controller.enqueue(
+            encoder.encode(
+              `data: ${JSON.stringify({ error: errorMessage })}\n\n`
+            )
+          );
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
         }
+      },
+    });
 
-        if (fullResponse) {
-          await supabase.from("messages").insert({
-            conversation_id: convId,
-            role: "assistant",
-            content: fullResponse,
-          });
-
-          await supabase
-            .from("conversations")
-            .update({ updated_at: new Date().toISOString() })
-            .eq("id", convId);
-        }
-      } catch (err) {
-        console.error("Failed to save assistant message:", err);
-      }
-    })();
-
-    return new Response(clientStream, {
+    return new Response(sseStream, {
       headers: {
         "Content-Type": "text/event-stream",
         "Cache-Control": "no-cache",
