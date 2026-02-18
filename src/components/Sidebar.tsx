@@ -8,10 +8,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard,
   MessageSquare,
-  Users,
-  Megaphone,
-  Bot,
-  Puzzle,
+  Plug,
   Settings,
   Sparkles,
   User,
@@ -23,10 +20,7 @@ import {
 const navItems = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/dashboard/chat", label: "Chat", icon: MessageSquare },
-  { href: "/dashboard/leads", label: "Leads", icon: Users },
-  { href: "/dashboard/campaigns", label: "Campaigns", icon: Megaphone },
-  { href: "/dashboard/agents", label: "Agents", icon: Bot },
-  { href: "/dashboard/integrations", label: "Integrations", icon: Puzzle },
+  { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 

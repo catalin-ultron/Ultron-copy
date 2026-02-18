@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { Profile } from "@/lib/supabase";
+import { Profile, ChannelConnection } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import {
   Save,
@@ -15,7 +15,12 @@ import {
   Check,
   Zap,
   Crown,
-  Rocket,
+  Send,
+  MessageCircle,
+  Hash,
+  Copy,
+  ExternalLink,
+  LogOut,
 } from "lucide-react";
 
 export default function SettingsPage() {
@@ -25,24 +30,26 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [email, setEmail] = useState("");
+  const [channels, setChannels] = useState<ChannelConnection[]>([]);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    async function fetchProfile() {
+    async function fetchData() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
 
       setEmail(session.user.email || "");
 
-      const { data } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", session.user.id)
-        .single();
+      const [profileRes, channelsRes] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", session.user.id).single(),
+        supabase.from("channel_connections").select("*").eq("user_id", session.user.id),
+      ]);
 
-      if (data) setProfile(data);
+      if (profileRes.data) setProfile(profileRes.data);
+      if (channelsRes.data) setChannels(channelsRes.data);
       setLoading(false);
     }
-    fetchProfile();
+    fetchData();
   }, []);
 
   async function handleSave() {
@@ -68,6 +75,11 @@ export default function SettingsPage() {
     setTimeout(() => setSaved(false), 2000);
   }
 
+  async function handleSignOut() {
+    await supabase.auth.signOut();
+    router.push("/login");
+  }
+
   async function handleDeleteAccount() {
     if (!confirm("Are you sure you want to delete your account? This action cannot be undone.")) {
       return;
@@ -75,6 +87,25 @@ export default function SettingsPage() {
     await supabase.auth.signOut();
     router.push("/login");
   }
+
+  function handleCopyCode() {
+    if (!profile.workspace_code) return;
+    navigator.clipboard.writeText(profile.workspace_code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  function getChannelStatus(channel: string): "connected" | "not_connected" {
+    return channels.some((c) => c.channel === channel && c.status === "connected")
+      ? "connected"
+      : "not_connected";
+  }
+
+  const channelDefs = [
+    { key: "telegram", label: "Telegram", icon: Send, link: "https://t.me/ultron_biz_bot", linkLabel: "Open Telegram Bot" },
+    { key: "whatsapp", label: "WhatsApp", icon: MessageCircle, link: "#", linkLabel: "Open WhatsApp Bot" },
+    { key: "slack", label: "Slack", icon: Hash, link: "#", linkLabel: "Open Slack App" },
+  ];
 
   const plans = [
     {
@@ -92,13 +123,6 @@ export default function SettingsPage() {
       icon: Crown,
       current: profile.plan === "max",
       recommended: true,
-    },
-    {
-      name: "Custom",
-      price: "Contact us",
-      features: ["Everything in Max", "Priority support", "Team seats", "Custom integrations"],
-      icon: Rocket,
-      current: profile.plan === "custom",
     },
   ];
 
@@ -122,48 +146,45 @@ export default function SettingsPage() {
         </p>
       </div>
 
-      {/* Account info */}
+      {/* Section 1: Profile */}
       <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
         <div className="flex items-center gap-3 mb-6">
           <User className="w-5 h-5 text-[#DA4E24]" />
-          <h2 className="text-base font-heading font-semibold text-white">Account</h2>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
-              Full name
-            </label>
-            <input
-              type="text"
-              value={profile.full_name || ""}
-              onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
-              className="input-field w-full"
-              placeholder="Your full name"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              className="input-field w-full opacity-60"
-              disabled
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Business profile */}
-      <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <Building2 className="w-5 h-5 text-[#0098F3]" />
-          <h2 className="text-base font-heading font-semibold text-white">Business Profile</h2>
+          <h2 className="text-base font-heading font-semibold text-white">Profile</h2>
         </div>
 
         <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
+                Full name
+              </label>
+              <input
+                type="text"
+                value={profile.full_name || ""}
+                onChange={(e) => setProfile({ ...profile, full_name: e.target.value })}
+                className="input-field w-full"
+                placeholder="Your full name"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
+                Email
+              </label>
+              <input
+                type="email"
+                value={email}
+                className="input-field w-full opacity-60"
+                disabled
+              />
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 mb-6">
+            <Building2 className="w-5 h-5 text-[#0098F3]" />
+            <h3 className="text-sm font-heading font-semibold text-white">Business Profile</h3>
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
               Business name
@@ -262,14 +283,14 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Plans & billing */}
+      {/* Section 2: Plan & Billing */}
       <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
         <div className="flex items-center gap-3 mb-6">
           <CreditCard className="w-5 h-5 text-[#FFD60A]" />
           <h2 className="text-base font-heading font-semibold text-white">Plan & Billing</h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {plans.map((plan) => {
             const Icon = plan.icon;
             return (
@@ -303,9 +324,16 @@ export default function SettingsPage() {
                   ))}
                 </ul>
                 {plan.current ? (
-                  <span className="badge-primary">Current plan</span>
+                  <div className="flex items-center gap-2">
+                    <span className="badge-primary">Current plan</span>
+                    {plan.name === "Max" && (
+                      <button className="text-xs text-[rgba(255,255,255,0.35)] hover:text-white transition-colors">
+                        Manage subscription
+                      </button>
+                    )}
+                  </div>
                 ) : (
-                  <button className="w-full text-sm py-2 rounded-xl border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] transition-all font-medium">
+                  <button className="w-full text-sm py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium">
                     Upgrade
                   </button>
                 )}
@@ -315,21 +343,88 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Danger zone */}
+      {/* Section 3: Connected Channels */}
+      <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
+        <div className="flex items-center gap-3 mb-6">
+          <Send className="w-5 h-5 text-[#DA4E24]" />
+          <h2 className="text-base font-heading font-semibold text-white">Connected Channels</h2>
+        </div>
+
+        {/* Workspace code */}
+        {profile.workspace_code && (
+          <div className="mb-6 p-4 rounded-xl bg-[rgba(218,78,36,0.05)] border border-[rgba(218,78,36,0.15)]">
+            <p className="text-xs text-[rgba(255,255,255,0.5)] mb-2">Your workspace code:</p>
+            <div className="flex items-center gap-3 mb-3">
+              <code className="text-lg font-mono font-bold text-[#DA4E24]">
+                {profile.workspace_code}
+              </code>
+              <button
+                onClick={handleCopyCode}
+                className="p-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+              >
+                {copied ? <Check className="w-4 h-4 text-[#34C759]" /> : <Copy className="w-4 h-4" />}
+              </button>
+            </div>
+            <p className="text-xs text-[rgba(255,255,255,0.4)]">
+              Send <span className="font-medium text-[rgba(255,255,255,0.6)]">/connect {profile.workspace_code}</span> in Telegram or WhatsApp to link your account
+            </p>
+          </div>
+        )}
+
+        {/* Channel status list */}
+        <div className="space-y-3">
+          {channelDefs.map((ch) => {
+            const status = getChannelStatus(ch.key);
+            const Icon = ch.icon;
+            return (
+              <div key={ch.key} className="flex items-center justify-between py-3 border-b border-[rgba(255,255,255,0.04)] last:border-b-0">
+                <div className="flex items-center gap-3">
+                  <Icon className="w-4 h-4 text-[rgba(255,255,255,0.4)]" />
+                  <span className="text-sm text-white">{ch.label}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  {status === "connected" ? (
+                    <span className="badge-success">Connected</span>
+                  ) : (
+                    <span className="text-xs text-[rgba(255,255,255,0.3)]">Not connected</span>
+                  )}
+                  <a
+                    href={ch.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="p-1.5 rounded-lg text-[rgba(255,255,255,0.25)] hover:text-white transition-colors"
+                    title={ch.linkLabel}
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Section 4: Danger Zone */}
       <section className="rounded-xl p-6 border border-[rgba(255,69,58,0.2)] bg-[rgba(255,69,58,0.03)]">
         <div className="flex items-center gap-3 mb-4">
           <AlertTriangle className="w-5 h-5 text-[#FF453A]" />
           <h2 className="text-base font-heading font-semibold text-white">Danger Zone</h2>
         </div>
-        <p className="text-sm text-[rgba(255,255,255,0.45)] mb-4">
-          Permanently delete your account and all associated data. This action cannot be undone.
-        </p>
-        <button
-          onClick={handleDeleteAccount}
-          className="px-4 py-2 rounded-lg bg-[rgba(255,69,58,0.1)] text-[#FF453A] border border-[rgba(255,69,58,0.2)] hover:bg-[rgba(255,69,58,0.15)] transition-colors text-sm font-medium"
-        >
-          Delete account
-        </button>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleSignOut}
+            className="px-4 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors text-sm font-medium flex items-center gap-2"
+          >
+            <LogOut className="w-4 h-4" />
+            Log out
+          </button>
+          <button
+            onClick={handleDeleteAccount}
+            className="px-4 py-2 rounded-lg bg-[rgba(255,69,58,0.1)] text-[#FF453A] border border-[rgba(255,69,58,0.2)] hover:bg-[rgba(255,69,58,0.15)] transition-colors text-sm font-medium"
+          >
+            Delete account
+          </button>
+        </div>
       </section>
     </div>
   );

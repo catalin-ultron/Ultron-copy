@@ -4,34 +4,60 @@ import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { Integration } from "@/lib/supabase";
 import IntegrationCard from "@/components/IntegrationCard";
-import { cn } from "@/lib/utils";
-import { Bot, Globe, Users, Shield, Search, Mail } from "lucide-react";
+import { Mail, Calendar, Users, Search, Shield } from "lucide-react";
 
 type IntegrationDef = {
   provider: string;
   name: string;
   description: string;
+  missingMessage: string;
   icon: React.ReactNode;
-  required?: boolean;
   isOAuth?: boolean;
-  category: string;
 };
 
 const integrationDefs: IntegrationDef[] = [
-  { provider: "anthropic", name: "Claude API", description: "Power Ultron's AI brain with Anthropic Claude", icon: <Bot className="w-5 h-5 text-primary" />, required: true, category: "AI Tools" },
-  { provider: "openrouter", name: "OpenRouter", description: "Alternative AI provider with multiple model access", icon: <Globe className="w-5 h-5 text-secondary" />, category: "AI Tools" },
-  { provider: "apollo", name: "Apollo.io", description: "Unlock verified lead data and contact info", icon: <Users className="w-5 h-5 text-warning" />, category: "CRM" },
-  { provider: "google", name: "Google Workspace", description: "Send emails, schedule calls, create docs", icon: <Mail className="w-5 h-5 text-danger" />, isOAuth: true, category: "Communication" },
-  { provider: "apify", name: "Apify", description: "Deep social media scraping and web automation", icon: <Search className="w-5 h-5 text-success" />, category: "Automation" },
-  { provider: "zerobounce", name: "ZeroBounce", description: "Email verification and deliverability", icon: <Shield className="w-5 h-5 text-secondary" />, category: "Communication" },
+  {
+    provider: "google",
+    name: "Google Gmail",
+    description: "Let Ultron send emails on your behalf",
+    missingMessage: "Without Gmail connected, Ultron can find leads but can't send outreach emails for you.",
+    icon: <Mail className="w-5 h-5 text-[#DA4E24]" />,
+    isOAuth: true,
+  },
+  {
+    provider: "google_calendar",
+    name: "Google Calendar",
+    description: "Let Ultron schedule meetings",
+    missingMessage: "Without Calendar connected, Ultron can't book meetings or check your availability.",
+    icon: <Calendar className="w-5 h-5 text-[#0098F3]" />,
+    isOAuth: true,
+  },
+  {
+    provider: "apollo",
+    name: "Apollo.io",
+    description: "Unlock verified lead data and contact info",
+    missingMessage: "Without Apollo, Ultron can't look up verified emails or company data for your prospects.",
+    icon: <Users className="w-5 h-5 text-[#FFD60A]" />,
+  },
+  {
+    provider: "apify",
+    name: "Apify",
+    description: "Deep social media scraping and research",
+    missingMessage: "Without Apify, Ultron can't scrape LinkedIn profiles, company pages, or social media data.",
+    icon: <Search className="w-5 h-5 text-[#34C759]" />,
+  },
+  {
+    provider: "zerobounce",
+    name: "ZeroBounce",
+    description: "Email verification before outreach",
+    missingMessage: "Without ZeroBounce, Ultron can't verify emails before sending, risking bounces and hurting your domain reputation.",
+    icon: <Shield className="w-5 h-5 text-[#0098F3]" />,
+  },
 ];
-
-const categories = ["All", "AI Tools", "Communication", "CRM", "Automation"];
 
 export default function IntegrationsPage() {
   const [integrations, setIntegrations] = useState<Integration[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeFilter, setActiveFilter] = useState("All");
 
   const fetchIntegrations = useCallback(async () => {
     const { data } = await supabase.from("integrations").select("*");
@@ -74,17 +100,13 @@ export default function IntegrationsPage() {
     });
   }
 
-  const filtered = activeFilter === "All"
-    ? integrationDefs
-    : integrationDefs.filter((d) => d.category === activeFilter);
-
   if (loading) {
     return (
       <div className="p-6 lg:p-8">
         <div className="animate-pulse space-y-4">
-          <div className="h-8 bg-surface rounded w-40" />
+          <div className="h-8 bg-[rgba(255,255,255,0.04)] rounded w-40" />
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {[...Array(6)].map((_, i) => <div key={i} className="h-40 bg-surface rounded-xl" />)}
+            {[...Array(5)].map((_, i) => <div key={i} className="h-40 bg-[rgba(255,255,255,0.04)] rounded-xl" />)}
           </div>
         </div>
       </div>
@@ -94,40 +116,36 @@ export default function IntegrationsPage() {
   return (
     <div className="p-6 lg:p-8 space-y-6">
       <div>
-        <h1 className="text-2xl font-heading font-bold text-text-primary">Available Integrations</h1>
-        <p className="text-text-secondary text-sm mt-1">Connect your services to power Ultron</p>
+        <h1 className="text-2xl font-heading font-bold text-white">Integrations</h1>
+        <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">
+          Connect your tools so Ultron can act autonomously from Telegram and WhatsApp
+        </p>
       </div>
 
-      {/* Filter pills */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setActiveFilter(cat)}
-            className={cn(activeFilter === cat ? "pill-active" : "pill")}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
-
-      {/* Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filtered.map((def) => (
-          <IntegrationCard
-            key={def.provider}
-            provider={def.provider}
-            name={def.name}
-            description={def.description}
-            icon={def.icon}
-            connected={isConnected(def.provider)}
-            required={def.required}
-            isOAuth={def.isOAuth}
-            onConnect={(key) => handleConnect(def.provider, key)}
-            onDisconnect={() => handleDisconnect(def.provider)}
-            onOAuthConnect={def.isOAuth ? handleGoogleOAuth : undefined}
-          />
-        ))}
+        {integrationDefs.map((def) => {
+          const connected = isConnected(def.provider);
+          return (
+            <div key={def.provider}>
+              <IntegrationCard
+                provider={def.provider}
+                name={def.name}
+                description={def.description}
+                icon={def.icon}
+                connected={connected}
+                isOAuth={def.isOAuth}
+                onConnect={(key) => handleConnect(def.provider, key)}
+                onDisconnect={() => handleDisconnect(def.provider)}
+                onOAuthConnect={def.isOAuth ? handleGoogleOAuth : undefined}
+              />
+              {!connected && (
+                <p className="text-[11px] text-[rgba(255,255,255,0.3)] mt-2 px-1">
+                  {def.missingMessage}
+                </p>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );
