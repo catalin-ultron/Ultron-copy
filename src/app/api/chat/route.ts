@@ -119,25 +119,30 @@ export async function POST(req: Request) {
       content: message,
     });
 
-    // Get conversation history — only user and assistant, no empties
+    // Get conversation history
     const { data: history } = await supabase
       .from("messages")
       .select("role, content")
       .eq("conversation_id", convId)
-      .in("role", ["user", "assistant"])
-      .neq("content", "")
       .order("created_at", { ascending: true })
       .limit(50);
 
-    let messages = (history || []).map((m) => ({
-      role: m.role,
-      content: m.content,
-    }));
-
-    // Fallback: if history is empty or broken, just send the current message
-    if (messages.length === 0 || messages[0].role !== "user") {
-      messages = [{ role: "user", content: message }];
+    // Build clean messages array: only user/assistant, no nulls, no error messages
+    const messages: Array<{ role: string; content: string }> = [];
+    for (const m of history || []) {
+      if (m.role !== "user" && m.role !== "assistant") continue;
+      if (!m.content || m.content.trim() === "") continue;
+      if (m.content.startsWith("Error:")) continue;
+      if (m.content === "No response") continue;
+      messages.push({ role: m.role, content: m.content });
     }
+
+    // Fallback: always ensure at least the current user message
+    if (messages.length === 0) {
+      messages.push({ role: "user", content: message });
+    }
+
+    console.log("Messages before send:", messages.length, messages.map(m => m.role + ": " + m.content.slice(0, 30)));
 
     // Call OpenClaw
     const openclawUrl = process.env.OPENCLAW_API_URL;

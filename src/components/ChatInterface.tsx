@@ -148,8 +148,15 @@ export default function ChatInterface({
       });
 
       if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error || "Failed to send message");
+        const errorText = await response.text().catch(() => "");
+        let errorMsg = "Failed to send message";
+        try {
+          const errorData = JSON.parse(errorText);
+          errorMsg = errorData.error || errorMsg;
+        } catch {
+          errorMsg = errorText || errorMsg;
+        }
+        throw new Error(errorMsg);
       }
 
       const newConversationId = response.headers.get("X-Conversation-Id");
