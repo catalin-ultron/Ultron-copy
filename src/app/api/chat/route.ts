@@ -7,10 +7,13 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 const FREE_PREVIEW_CHAR_LIMIT = 500;
-const FREE_ALLOWED_DEPARTMENTS: Department[] = ["creates"];
+const FREE_DAILY_CONVERSATION_LIMIT = 5;
 
-const UPSELL_MESSAGE =
-  "\n\n---\n\n**You've reached the Free plan preview limit.** Upgrade to Pro to unlock full AI responses, all 5 skills (Sales, Creates, Builds), lead tables, campaigns, and agent deployments.\n\n[Upgrade to Pro](/dashboard/settings)";
+const UPSELL_TRUNCATION_MESSAGE =
+  "\n\n---\n\nUpgrade to Max ($19/mo) to unlock full responses, unlimited conversations, and execution capabilities. [Go to Settings to upgrade](/dashboard/settings)";
+
+const UPSELL_DAILY_LIMIT_MESSAGE =
+  "You've reached your daily limit. Upgrade to Max for unlimited access. [Go to Settings to upgrade](/dashboard/settings)";
 
 function generateWorkspaceCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -106,16 +109,28 @@ export async function POST(req: Request) {
 
     const userPlan = profile?.plan || "free";
     const isFree = userPlan === "free";
+    const hasFullAccess = userPlan === "max" || userPlan === "custom";
 
-    // Enforce department access for free users
-    if (isFree && !FREE_ALLOWED_DEPARTMENTS.includes(department as Department)) {
-      return NextResponse.json(
-        {
-          error: `The ${department === "sales" ? "Ultron Sales" : "Ultron Builds"} department requires a Pro plan. Upgrade in Settings to unlock all skills.`,
-          upsell: true,
-        },
-        { status: 403 }
-      );
+    // Free plan: check daily conversation limit (only when starting a new conversation)
+    if (isFree && !conversationId) {
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+
+      const { count } = await supabase
+        .from("conversations")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .gte("created_at", todayStart.toISOString());
+
+      if ((count ?? 0) >= FREE_DAILY_CONVERSATION_LIMIT) {
+        return NextResponse.json(
+          {
+            error: UPSELL_DAILY_LIMIT_MESSAGE,
+            upsell: true,
+          },
+          { status: 403 }
+        );
+      }
     }
 
     // Handle conversation
@@ -183,8 +198,8 @@ export async function POST(req: Request) {
             if (text) {
               fullResponse += text;
 
-              if (isFree && fullResponse.length > FREE_PREVIEW_CHAR_LIMIT) {
-                // Truncate: send only up to the limit
+              // Free plan: truncate at ~500 chars and append upsell
+              if (isFree && !hasFullAccess && fullResponse.length > FREE_PREVIEW_CHAR_LIMIT) {
                 const overshoot = fullResponse.length - FREE_PREVIEW_CHAR_LIMIT;
                 const remaining = text.slice(0, text.length - overshoot);
                 if (remaining) {
@@ -193,12 +208,12 @@ export async function POST(req: Request) {
                   );
                 }
                 controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify({ text: UPSELL_MESSAGE })}\n\n`)
+                  encoder.encode(`data: ${JSON.stringify({ text: UPSELL_TRUNCATION_MESSAGE })}\n\n`)
                 );
 
                 // Save truncated response
                 const savedContent =
-                  fullResponse.slice(0, FREE_PREVIEW_CHAR_LIMIT) + UPSELL_MESSAGE;
+                  fullResponse.slice(0, FREE_PREVIEW_CHAR_LIMIT) + UPSELL_TRUNCATION_MESSAGE;
                 await supabase.from("messages").insert({
                   conversation_id: convId,
                   role: "assistant",
