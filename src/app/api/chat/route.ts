@@ -202,18 +202,20 @@ export async function POST(req: Request) {
     }
 
     // Non-streaming fetch to OpenClaw (plain fetch, no SDK)
+    // Prepend system prompt as a user message since OpenClaw may not support "system" role
+    const allMessages = [
+      { role: "user", content: "[SYSTEM INSTRUCTIONS]\n" + systemPrompt },
+      { role: "assistant", content: "Understood. I will follow these instructions." },
+      ...chatMessages,
+    ];
+
     const openclawPayload = {
       model: process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4",
-      messages: [
-        { role: "system", content: systemPrompt },
-        ...chatMessages,
-      ],
+      messages: allMessages,
     };
 
-    console.log("OpenClaw request:", openclawUrl + "/chat/completions", {
-      model: openclawPayload.model,
-      messageCount: openclawPayload.messages.length,
-    });
+    console.log("OpenClaw request URL:", openclawUrl + "/chat/completions");
+    console.log("OpenClaw payload:", JSON.stringify(openclawPayload).slice(0, 1000));
 
     let openClawResponse: Response;
     try {
