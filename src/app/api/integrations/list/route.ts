@@ -7,6 +7,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User } | null> {
   const authHeader = req.headers.get("authorization");
@@ -37,9 +38,13 @@ export async function GET(req: Request) {
     const auth = await getAuth(req);
     if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { db, user } = auth;
+    const { user } = auth;
 
-    const { data: integrations, error: intErr } = await db
+    // Use service role to bypass RLS - google_tokens and google integration rows
+    // were written server-side by the OAuth callback
+    const adminDb = createClient(supabaseUrl, supabaseServiceKey);
+
+    const { data: integrations, error: intErr } = await adminDb
       .from("integrations")
       .select("provider, status")
       .eq("user_id", user.id);
@@ -47,7 +52,7 @@ export async function GET(req: Request) {
     if (intErr) console.error("[Integrations List] Error fetching integrations:", intErr.message);
 
     // Check if google is connected by looking for google_tokens
-    const { data: googleToken, error: gtErr } = await db
+    const { data: googleToken, error: gtErr } = await adminDb
       .from("google_tokens")
       .select("google_email")
       .eq("user_id", user.id)
