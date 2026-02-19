@@ -39,20 +39,28 @@ export async function GET(req: Request) {
 
     const { db, user } = auth;
 
-    const { data: integrations } = await db
+    const { data: integrations, error: intErr } = await db
       .from("integrations")
       .select("provider, status")
       .eq("user_id", user.id);
 
+    if (intErr) console.error("[Integrations List] Error fetching integrations:", intErr.message);
+
     // Check if google is connected by looking for google_tokens
-    const { data: googleToken } = await db
+    const { data: googleToken, error: gtErr } = await db
       .from("google_tokens")
       .select("google_email")
       .eq("user_id", user.id)
       .single();
 
+    if (gtErr && gtErr.code !== "PGRST116") {
+      console.error("[Integrations List] Error fetching google_tokens:", gtErr.message);
+    }
+
     const googleConnected = !!googleToken;
     const googleEmail = googleToken?.google_email || null;
+
+    console.log("[Integrations List] user:", user.id, "google_connected:", googleConnected, "google_email:", googleEmail, "integrations:", integrations?.length || 0);
 
     const result = (integrations || []).map((i) => ({
       provider: i.provider,

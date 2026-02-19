@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { encrypt } from "@/lib/encryption";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 const GOOGLE_SERVICES = [
   "gmail",
@@ -64,7 +64,8 @@ export async function GET(request: Request) {
       console.error("[Google Callback] Failed to get userinfo:", e);
     }
 
-    const db = createClient(supabaseUrl, supabaseAnonKey);
+    // Use service role to bypass RLS - this is a server-side callback with no user session
+    const db = createClient(supabaseUrl, supabaseServiceKey);
 
     // Encrypt tokens
     let encryptedAccessToken: string;
@@ -81,11 +82,15 @@ export async function GET(request: Request) {
     const tokenExpiry = new Date(Date.now() + (tokens.expires_in || 3600) * 1000).toISOString();
 
     // Upsert into google_tokens
-    const { data: existingToken } = await db
+    const { data: existingToken, error: fetchErr } = await db
       .from("google_tokens")
       .select("id")
       .eq("user_id", userId)
       .single();
+
+    if (fetchErr && fetchErr.code !== "PGRST116") {
+      console.error("[Google Callback] Error fetching existing token:", fetchErr.message);
+    }
 
     if (existingToken) {
       const updateData: Record<string, unknown> = {
@@ -95,16 +100,16 @@ export async function GET(request: Request) {
         google_email: googleEmail,
         updated_at: new Date().toISOString(),
       };
-      // Only update refresh_token if we got a new one
       if (encryptedRefreshToken) {
         updateData.refresh_token = encryptedRefreshToken;
       }
-      await db
+      const { error: updateErr } = await db
         .from("google_tokens")
         .update(updateData)
         .eq("id", existingToken.id);
+      if (updateErr) console.error("[Google Callback] Error updating google_tokens:", updateErr.message);
     } else {
-      await db.from("google_tokens").insert({
+      const { error: insertErr } = await db.from("google_tokens").insert({
         user_id: userId,
         access_token: encryptedAccessToken,
         refresh_token: encryptedRefreshToken || "",
@@ -112,6 +117,7 @@ export async function GET(request: Request) {
         scopes: tokens.scope || "",
         google_email: googleEmail,
       });
+      if (insertErr) console.error("[Google Callback] Error inserting google_tokens:", insertErr.message);
     }
 
     // Upsert integrations for each Google service
@@ -124,16 +130,18 @@ export async function GET(request: Request) {
         .single();
 
       if (existing) {
-        await db
+        const { error: upErr } = await db
           .from("integrations")
           .update({ status: "active", updated_at: new Date().toISOString() })
           .eq("id", existing.id);
+        if (upErr) console.error(`[Google Callback] Error updating integration ${provider}:`, upErr.message);
       } else {
-        await db.from("integrations").insert({
+        const { error: inErr } = await db.from("integrations").insert({
           user_id: userId,
           provider,
           status: "active",
         });
+        if (inErr) console.error(`[Google Callback] Error inserting integration ${provider}:`, inErr.message);
       }
     }
 

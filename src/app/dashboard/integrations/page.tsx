@@ -80,13 +80,15 @@ export default function IntegrationsPage() {
       setShowGoogleSuccess(true);
       window.history.replaceState({}, "", "/dashboard/integrations");
       setTimeout(() => setShowGoogleSuccess(false), 5000);
+      // Refetch integrations to pick up the newly connected Google status
+      fetchIntegrations();
     }
     if (searchParams.get("google") === "error") {
       setShowGoogleError(true);
       window.history.replaceState({}, "", "/dashboard/integrations");
       setTimeout(() => setShowGoogleError(false), 5000);
     }
-  }, [searchParams]);
+  }, [searchParams, fetchIntegrations]);
 
   const fetchIntegrations = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
