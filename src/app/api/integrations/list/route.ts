@@ -1,0 +1,75 @@
+export const dynamic = 'force-dynamic';
+
+import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User } | null> {
+  const authHeader = req.headers.get("authorization");
+  const accessToken = authHeader?.replace("Bearer ", "");
+
+  if (accessToken) {
+    const client = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    });
+    const { data: { user }, error } = await client.auth.getUser(accessToken);
+    if (user && !error) return { db: client, user };
+  }
+
+  const cookieStore = await cookies();
+  const client = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() { return cookieStore.getAll(); },
+      setAll() {},
+    },
+  });
+  const { data: { user }, error } = await client.auth.getUser();
+  if (user && !error) return { db: client, user };
+  return null;
+}
+
+export async function GET(req: Request) {
+  try {
+    const auth = await getAuth(req);
+    if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
+
+    const { db, user } = auth;
+
+    const { data: integrations } = await db
+      .from("integrations")
+      .select("provider, status")
+      .eq("user_id", user.id);
+
+    // Check if google is connected by looking for google_tokens
+    const { data: googleToken } = await db
+      .from("google_tokens")
+      .select("google_email")
+      .eq("user_id", user.id)
+      .single();
+
+    const googleConnected = !!googleToken;
+    const googleEmail = googleToken?.google_email || null;
+
+    const result = (integrations || []).map((i) => ({
+      provider: i.provider,
+      status: i.status,
+      google_email: ["gmail", "google_calendar", "google_drive", "google_docs", "google_sheets", "google_contacts"].includes(i.provider)
+        ? googleEmail
+        : undefined,
+    }));
+
+    return Response.json({
+      integrations: result,
+      google_connected: googleConnected,
+      google_email: googleEmail,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[Integrations List] Error:", msg);
+    return Response.json({ error: msg }, { status: 500 });
+  }
+}

@@ -1,76 +1,140 @@
+export const dynamic = 'force-dynamic';
+
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { encrypt } from "@/lib/encryption";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+const GOOGLE_SERVICES = [
+  "gmail",
+  "google_calendar",
+  "google_drive",
+  "google_docs",
+  "google_sheets",
+  "google_contacts",
+];
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
+  const userId = requestUrl.searchParams.get("state");
 
-  if (code) {
-    // Exchange the authorization code for tokens
+  if (!code || !userId) {
+    console.error("[Google Callback] Missing code or state");
+    return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error");
+  }
+
+  try {
+    const clientId = process.env.GOOGLE_WORKSPACE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID!;
+    const clientSecret = process.env.GOOGLE_WORKSPACE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET!;
+
+    // Exchange code for tokens
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,
-        client_id: process.env.GOOGLE_CLIENT_ID!,
-        client_secret: process.env.GOOGLE_CLIENT_SECRET!,
-        redirect_uri: `${requestUrl.origin}/api/google/callback`,
+        client_id: clientId,
+        client_secret: clientSecret,
+        redirect_uri: "https://app.51ultron.com/api/google/callback",
         grant_type: "authorization_code",
       }),
     });
 
     const tokens = await tokenResponse.json();
 
-    if (tokens.refresh_token) {
-      // Get the user's session
-      const supabase = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-        {
-          global: {
-            headers: {
-              Cookie: request.headers.get("cookie") || "",
-            },
-          },
-        }
-      );
+    if (!tokens.access_token) {
+      console.error("[Google Callback] No access_token in response:", JSON.stringify(tokens));
+      return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error");
+    }
 
-      const { data: { session } } = await supabase.auth.getSession();
+    // Get the user's Google email
+    let googleEmail: string | null = null;
+    try {
+      const userinfoRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+        headers: { Authorization: `Bearer ${tokens.access_token}` },
+      });
+      if (userinfoRes.ok) {
+        const userinfo = await userinfoRes.json();
+        googleEmail = userinfo.email || null;
+      }
+    } catch (e) {
+      console.error("[Google Callback] Failed to get userinfo:", e);
+    }
 
-      if (session?.user) {
-        // Store the Google tokens in the integrations table
-        const existing = await supabase
+    const db = createClient(supabaseUrl, supabaseAnonKey);
+
+    // Encrypt tokens
+    const encryptedAccessToken = encrypt(tokens.access_token);
+    const encryptedRefreshToken = tokens.refresh_token ? encrypt(tokens.refresh_token) : null;
+
+    const tokenExpiry = new Date(Date.now() + (tokens.expires_in || 3600) * 1000).toISOString();
+
+    // Upsert into google_tokens
+    const { data: existingToken } = await db
+      .from("google_tokens")
+      .select("id")
+      .eq("user_id", userId)
+      .single();
+
+    if (existingToken) {
+      const updateData: Record<string, unknown> = {
+        access_token: encryptedAccessToken,
+        token_expiry: tokenExpiry,
+        scopes: tokens.scope || "",
+        google_email: googleEmail,
+        updated_at: new Date().toISOString(),
+      };
+      // Only update refresh_token if we got a new one
+      if (encryptedRefreshToken) {
+        updateData.refresh_token = encryptedRefreshToken;
+      }
+      await db
+        .from("google_tokens")
+        .update(updateData)
+        .eq("id", existingToken.id);
+    } else {
+      await db.from("google_tokens").insert({
+        user_id: userId,
+        access_token: encryptedAccessToken,
+        refresh_token: encryptedRefreshToken || "",
+        token_expiry: tokenExpiry,
+        scopes: tokens.scope || "",
+        google_email: googleEmail,
+      });
+    }
+
+    // Upsert integrations for each Google service
+    for (const provider of GOOGLE_SERVICES) {
+      const { data: existing } = await db
+        .from("integrations")
+        .select("id")
+        .eq("user_id", userId)
+        .eq("provider", provider)
+        .single();
+
+      if (existing) {
+        await db
           .from("integrations")
-          .select("id")
-          .eq("user_id", session.user.id)
-          .eq("provider", "google")
-          .single();
-
-        const integrationData = {
-          user_id: session.user.id,
-          provider: "google",
+          .update({ status: "active", updated_at: new Date().toISOString() })
+          .eq("id", existing.id);
+      } else {
+        await db.from("integrations").insert({
+          user_id: userId,
+          provider,
           status: "active",
-          metadata: {
-            access_token: tokens.access_token,
-            refresh_token: tokens.refresh_token,
-            expires_in: tokens.expires_in,
-            token_type: tokens.token_type,
-            scope: tokens.scope,
-          },
-          updated_at: new Date().toISOString(),
-        };
-
-        if (existing.data) {
-          await supabase
-            .from("integrations")
-            .update(integrationData)
-            .eq("id", existing.data.id);
-        } else {
-          await supabase.from("integrations").insert(integrationData);
-        }
+        });
       }
     }
-  }
 
-  return NextResponse.redirect(new URL("/dashboard/integrations", request.url));
+    console.log("[Google Callback] Connected Google Workspace for user:", userId, "email:", googleEmail);
+
+    return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=connected");
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[Google Callback] Error:", msg);
+    return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error");
+  }
 }

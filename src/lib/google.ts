@@ -1,0 +1,81 @@
+import { createClient } from "@supabase/supabase-js";
+import { encrypt, decrypt } from "@/lib/encryption";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+/**
+ * Refreshes a user's Google access token if expired.
+ * Returns the current (or refreshed) access token.
+ */
+export async function refreshGoogleToken(userId: string): Promise<string | null> {
+  const db = createClient(supabaseUrl, supabaseAnonKey);
+
+  const { data: tokenRow } = await db
+    .from("google_tokens")
+    .select("*")
+    .eq("user_id", userId)
+    .single();
+
+  if (!tokenRow) return null;
+
+  const expiry = new Date(tokenRow.token_expiry);
+  const now = new Date();
+
+  // If token is still valid (with 5min buffer), return it
+  if (expiry.getTime() - now.getTime() > 5 * 60 * 1000) {
+    try {
+      return decrypt(tokenRow.access_token);
+    } catch {
+      return tokenRow.access_token;
+    }
+  }
+
+  // Token expired — refresh it
+  let refreshToken: string;
+  try {
+    refreshToken = decrypt(tokenRow.refresh_token);
+  } catch {
+    refreshToken = tokenRow.refresh_token;
+  }
+
+  const clientId = process.env.GOOGLE_WORKSPACE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_WORKSPACE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET;
+
+  if (!clientId || !clientSecret) {
+    console.error("[Google Refresh] Missing client credentials");
+    return null;
+  }
+
+  const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      refresh_token: refreshToken,
+      client_id: clientId,
+      client_secret: clientSecret,
+      grant_type: "refresh_token",
+    }),
+  });
+
+  if (!tokenResponse.ok) {
+    const errText = await tokenResponse.text();
+    console.error("[Google Refresh] Token refresh failed:", tokenResponse.status, errText);
+    return null;
+  }
+
+  const tokens = await tokenResponse.json();
+
+  const newExpiry = new Date(Date.now() + (tokens.expires_in || 3600) * 1000).toISOString();
+
+  await db
+    .from("google_tokens")
+    .update({
+      access_token: encrypt(tokens.access_token),
+      token_expiry: newExpiry,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("user_id", userId);
+
+  return tokens.access_token;
+}
