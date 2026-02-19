@@ -119,15 +119,19 @@ export async function POST(req: Request) {
       channel: "web",
     });
 
-    // Load current conversation history
-    const { data: history } = await supabase
+    // Load FULL conversation history — this IS the memory.
+    // OpenClaw is stateless; it only remembers what we send.
+    const { data: history, error: historyError } = await supabase
       .from("messages")
       .select("role, content")
       .eq("conversation_id", convId)
-      .order("created_at", { ascending: true })
-      .limit(50);
+      .order("created_at", { ascending: true });
 
-    // Build message array — raw conversation history only
+    if (historyError) {
+      console.error("[Chat] Failed to load history:", historyError.message);
+    }
+
+    // Build message array — every user + assistant message in chronological order
     const messages: Array<{ role: string; content: string }> = [];
     for (const m of history || []) {
       if (m.role !== "user" && m.role !== "assistant") continue;
@@ -136,11 +140,12 @@ export async function POST(req: Request) {
       messages.push({ role: m.role, content: m.content });
     }
 
+    // Fallback: if history query failed or returned nothing, at least send current message
     if (messages.length === 0) {
       messages.push({ role: "user", content: message });
     }
 
-    console.log(`[Chat] conversation=${convId} messages=${messages.length}`);
+    console.log(`[Chat] conversation=${convId} sending ${messages.length} messages to OpenClaw`);
 
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;

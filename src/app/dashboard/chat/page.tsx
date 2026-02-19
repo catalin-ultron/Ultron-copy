@@ -17,28 +17,33 @@ function ChatPageInner() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [userId, setUserId] = useState<string | null>(null);
 
-  const [initialLoaded, setInitialLoaded] = useState(false);
-
-  const loadConversations = useCallback(async () => {
+  // Load conversations — called on mount and after creating/deleting
+  const loadConversations = useCallback(async (uid: string, autoSelect?: boolean) => {
     const { data } = await supabase
       .from("conversations")
       .select("*")
+      .eq("user_id", uid)
       .order("updated_at", { ascending: false });
 
     if (data) {
       setConversations(data);
       // Auto-select most recent conversation on first load
-      if (!initialLoaded && data.length > 0 && !activeConversation) {
+      if (autoSelect && data.length > 0) {
         setActiveConversation(data[0].id);
         if (data[0].department) setDepartment(data[0].department as Department);
       }
-      setInitialLoaded(true);
     }
-  }, [initialLoaded, activeConversation]);
+  }, []);
 
+  // On mount: get session, load conversations, auto-select the most recent
   useEffect(() => {
-    loadConversations();
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) return;
+      setUserId(session.user.id);
+      loadConversations(session.user.id, true);
+    });
   }, [loadConversations]);
 
   function handleNewConversation() {
@@ -47,7 +52,7 @@ function ChatPageInner() {
 
   function handleConversationCreated(id: string) {
     setActiveConversation(id);
-    loadConversations();
+    if (userId) loadConversations(userId);
   }
 
   async function handleDeleteConversation(id: string, e: React.MouseEvent) {
@@ -56,7 +61,7 @@ function ChatPageInner() {
     if (activeConversation === id) {
       setActiveConversation(null);
     }
-    loadConversations();
+    if (userId) loadConversations(userId);
   }
 
   return (
