@@ -59,7 +59,9 @@ export default function DashboardPage() {
           : Promise.resolve({ count: 0 }),
         supabase.from("integrations").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "active"),
         supabase.from("channel_connections").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "connected"),
-        supabase.from("profiles").select("workspace_code").eq("id", userId).single(),
+        fetch("/api/profile", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        }).then(r => r.ok ? r.json() : { profile: null }),
         supabase.from("activity_feed").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(10),
       ]);
 
@@ -70,7 +72,7 @@ export default function DashboardPage() {
         { label: "Channels Linked", value: chanRes.count ?? 0, icon: Radio },
       ]);
 
-      setWorkspaceCode(profileRes.data?.workspace_code || "");
+      setWorkspaceCode(profileRes.profile?.workspace_code || "");
       setActivity(activityRes.data || []);
       setLoading(false);
     }

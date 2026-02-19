@@ -28,6 +28,8 @@ export type Profile = {
   workspace_code: string | null;
   plan: string;
   onboarding_completed: boolean;
+  stripe_customer_id: string | null;
+  stripe_subscription_id: string | null;
   created_at: string;
   updated_at: string;
 };

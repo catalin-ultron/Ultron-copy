@@ -1,0 +1,173 @@
+import Stripe from "stripe";
+import { createClient } from "@supabase/supabase-js";
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+  apiVersion: "2026-01-28.clover",
+});
+
+function getServiceClient() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
+  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key);
+}
+
+async function logBillingEvent(
+  admin: ReturnType<typeof getServiceClient>,
+  event: Stripe.Event,
+  userId: string | null,
+  amount: number | null,
+  status: string
+) {
+  await admin.from("billing_events").insert({
+    stripe_event_id: event.id,
+    event_type: event.type,
+    user_id: userId,
+    amount,
+    status,
+  }).then(({ error }) => {
+    if (error) console.error("[Stripe Webhook] billing_events insert error:", error.message);
+  });
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.text();
+    const signature = req.headers.get("stripe-signature");
+
+    if (!signature) {
+      return Response.json({ error: "Missing stripe-signature" }, { status: 400 });
+    }
+
+    const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
+    if (!webhookSecret) {
+      console.error("[Stripe Webhook] STRIPE_WEBHOOK_SECRET not set");
+      return Response.json({ error: "Webhook secret not configured" }, { status: 503 });
+    }
+
+    let event: Stripe.Event;
+    try {
+      event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[Stripe Webhook] Signature verification failed:", msg);
+      return Response.json({ error: "Invalid signature" }, { status: 400 });
+    }
+
+    const admin = getServiceClient();
+
+    switch (event.type) {
+      case "checkout.session.completed": {
+        const session = event.data.object as Stripe.Checkout.Session;
+        const userId = session.metadata?.user_id;
+        const subscriptionId = typeof session.subscription === "string"
+          ? session.subscription
+          : session.subscription?.id;
+
+        if (userId && subscriptionId) {
+          const { error } = await admin
+            .from("profiles")
+            .update({
+              plan: "max",
+              stripe_subscription_id: subscriptionId,
+            })
+            .eq("id", userId);
+
+          if (error) {
+            console.error("[Stripe Webhook] checkout.session.completed update error:", error.message);
+          } else {
+            console.log("[Stripe Webhook] User upgraded to max:", userId);
+          }
+        }
+
+        await logBillingEvent(admin, event, userId || null, session.amount_total, "completed");
+        break;
+      }
+
+      case "customer.subscription.updated": {
+        const subscription = event.data.object as Stripe.Subscription;
+        const customerId = typeof subscription.customer === "string"
+          ? subscription.customer
+          : subscription.customer?.id;
+
+        // Find user by stripe_customer_id
+        const { data: profile } = await admin
+          .from("profiles")
+          .select("id")
+          .eq("stripe_customer_id", customerId)
+          .single();
+
+        if (profile) {
+          if (subscription.status === "active") {
+            await admin
+              .from("profiles")
+              .update({ plan: "max" })
+              .eq("id", profile.id);
+          }
+          // past_due / unpaid — keep max but could flag later
+        }
+
+        await logBillingEvent(admin, event, profile?.id || null, null, subscription.status);
+        break;
+      }
+
+      case "customer.subscription.deleted": {
+        const subscription = event.data.object as Stripe.Subscription;
+        const customerId = typeof subscription.customer === "string"
+          ? subscription.customer
+          : subscription.customer?.id;
+
+        const { data: profile } = await admin
+          .from("profiles")
+          .select("id")
+          .eq("stripe_customer_id", customerId)
+          .single();
+
+        if (profile) {
+          await admin
+            .from("profiles")
+            .update({
+              plan: "free",
+              stripe_subscription_id: null,
+            })
+            .eq("id", profile.id);
+          console.log("[Stripe Webhook] User downgraded to free:", profile.id);
+        }
+
+        await logBillingEvent(admin, event, profile?.id || null, null, "canceled");
+        break;
+      }
+
+      case "invoice.payment_failed": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const customerId = typeof invoice.customer === "string"
+          ? invoice.customer
+          : invoice.customer?.id;
+
+        const { data: profile } = await admin
+          .from("profiles")
+          .select("id")
+          .eq("stripe_customer_id", customerId)
+          .single();
+
+        await logBillingEvent(
+          admin,
+          event,
+          profile?.id || null,
+          invoice.amount_due,
+          "payment_failed"
+        );
+        console.error("[Stripe Webhook] Payment failed for customer:", customerId);
+        break;
+      }
+
+      default:
+        console.log("[Stripe Webhook] Unhandled event type:", event.type);
+    }
+
+    return Response.json({ received: true });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[Stripe Webhook] Error:", msg);
+    return Response.json({ error: msg }, { status: 500 });
+  }
+}

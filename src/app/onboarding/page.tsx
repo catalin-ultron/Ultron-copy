@@ -46,30 +46,36 @@ export default function OnboardingPage() {
   const [workspaceCode, setWorkspaceCode] = useState("");
 
   useEffect(() => {
-    // Middleware enforces auth + onboarding status — just load profile data
     supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) return; // middleware will redirect
 
       setUserId(session.user.id);
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("*")
-        .eq("id", session.user.id)
-        .single();
-
-      if (profile) {
-        setFullName(
-          profile.full_name || session.user.user_metadata?.full_name || ""
-        );
-        setBusinessName(profile.business_name || "");
-        setBusinessDescription(profile.business_description || "");
-        setIcpDescription(profile.icp_description || "");
-        setVoiceTone(profile.voice_tone || "");
-        setPlatforms(profile.platforms || []);
-        setWorkspaceCode(profile.workspace_code || "");
-      } else {
-        // Pre-fill name from auth metadata if no profile yet
+      try {
+        const res = await fetch("/api/profile", {
+          headers: {
+            Authorization: `Bearer ${session.access_token}`,
+          },
+        });
+        if (res.ok) {
+          const { profile } = await res.json();
+          if (profile) {
+            setFullName(
+              profile.full_name || session.user.user_metadata?.full_name || ""
+            );
+            setBusinessName(profile.business_name || "");
+            setBusinessDescription(profile.business_description || "");
+            setIcpDescription(profile.icp_description || "");
+            setVoiceTone(profile.voice_tone || "");
+            setPlatforms(profile.platforms || []);
+            setWorkspaceCode(profile.workspace_code || "");
+          } else {
+            setFullName(session.user.user_metadata?.full_name || "");
+          }
+        } else {
+          setFullName(session.user.user_metadata?.full_name || "");
+        }
+      } catch {
         setFullName(session.user.user_metadata?.full_name || "");
       }
 

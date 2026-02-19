@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Profile, ChannelConnection } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 
 export default function SettingsPage() {
-  const router = useRouter();
+  const searchParams = useSearchParams();
   const [profile, setProfile] = useState<Partial<Profile>>({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -31,6 +31,19 @@ export default function SettingsPage() {
   const [email, setEmail] = useState("");
   const [channels, setChannels] = useState<ChannelConnection[]>([]);
   const [copied, setCopied] = useState(false);
+  const [upgradeLoading, setUpgradeLoading] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [showUpgradeSuccess, setShowUpgradeSuccess] = useState(false);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (searchParams.get("upgraded") === "true") {
+      setShowUpgradeSuccess(true);
+      // Clean the URL
+      window.history.replaceState({}, "", "/dashboard/settings");
+      setTimeout(() => setShowUpgradeSuccess(false), 5000);
+    }
+  }, [searchParams]);
 
   useEffect(() => {
     async function fetchData() {
@@ -38,13 +51,16 @@ export default function SettingsPage() {
       if (!session) return;
 
       setEmail(session.user.email || "");
+      setAccessToken(session.access_token);
 
       const [profileRes, channelsRes] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", session.user.id).single(),
+        fetch("/api/profile", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        }).then(r => r.ok ? r.json() : { profile: null }),
         supabase.from("channel_connections").select("*").eq("user_id", session.user.id),
       ]);
 
-      if (profileRes.data) setProfile(profileRes.data);
+      if (profileRes.profile) setProfile(profileRes.profile);
       if (channelsRes.data) setChannels(channelsRes.data);
       setLoading(false);
     }
@@ -53,12 +69,15 @@ export default function SettingsPage() {
 
   async function handleSave() {
     setSaving(true);
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) { setSaving(false); return; }
+    if (!accessToken) { setSaving(false); return; }
 
-    const { error } = await supabase
-      .from("profiles")
-      .update({
+    const res = await fetch("/api/profile", {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
         full_name: profile.full_name || null,
         business_name: profile.business_name || null,
         business_description: profile.business_description || null,
@@ -66,11 +85,14 @@ export default function SettingsPage() {
         platforms: profile.platforms || null,
         voice_tone: profile.voice_tone || null,
         updated_at: new Date().toISOString(),
-      })
-      .eq("id", session.user.id);
+      }),
+    });
 
-    if (error) {
-      console.error("Profile save error:", error);
+    if (res.ok) {
+      const { profile: updated } = await res.json();
+      if (updated) setProfile(updated);
+    } else {
+      console.error("Profile save error:", await res.text());
     }
 
     setSaving(false);
@@ -78,9 +100,55 @@ export default function SettingsPage() {
     setTimeout(() => setSaved(false), 2000);
   }
 
+  async function handleUpgrade() {
+    setUpgradeLoading(true);
+    try {
+      const res = await fetch("/api/stripe/checkout", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        console.error("Checkout error:", data.error);
+        setUpgradeLoading(false);
+      }
+    } catch (err) {
+      console.error("Checkout error:", err);
+      setUpgradeLoading(false);
+    }
+  }
+
+  async function handleManageSubscription() {
+    setPortalLoading(true);
+    try {
+      const res = await fetch("/api/stripe/portal", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        console.error("Portal error:", data.error);
+        setPortalLoading(false);
+      }
+    } catch (err) {
+      console.error("Portal error:", err);
+      setPortalLoading(false);
+    }
+  }
+
   async function handleSignOut() {
     await supabase.auth.signOut();
-    router.push("/login");
+    window.location.href = "/login";
   }
 
   async function handleDeleteAccount() {
@@ -88,7 +156,7 @@ export default function SettingsPage() {
       return;
     }
     await supabase.auth.signOut();
-    router.push("/login");
+    window.location.href = "/login";
   }
 
   function handleCopyCode() {
@@ -109,33 +177,8 @@ export default function SettingsPage() {
     { key: "whatsapp", label: "WhatsApp", icon: MessageCircle, link: "#", linkLabel: "Open WhatsApp Bot" },
   ];
 
-  const plans = [
-    {
-      name: "Free (Starter)",
-      price: "$0",
-      features: [
-        "Telegram & WhatsApp access",
-        "5 conversations per day",
-        "Web dashboard",
-        "BYOK (Bring Your Own AI Key)",
-      ],
-      icon: Zap,
-      current: profile.plan === "free" || !profile.plan,
-    },
-    {
-      name: "Max",
-      price: "$19",
-      period: "/mo per user",
-      features: [
-        "Everything in Free",
-        "Execution & deployment",
-        "Access all 5 departments",
-        "Unlimited conversations",
-      ],
-      icon: Crown,
-      current: profile.plan === "max",
-    },
-  ];
+  const isMax = profile.plan === "max";
+  const isFree = profile.plan === "free" || !profile.plan;
 
   if (loading) {
     return (
@@ -156,6 +199,17 @@ export default function SettingsPage() {
           Manage your account and business profile
         </p>
       </div>
+
+      {/* Upgrade success toast */}
+      {showUpgradeSuccess && (
+        <div className="flex items-center gap-3 p-4 rounded-xl bg-[rgba(52,199,89,0.08)] border border-[rgba(52,199,89,0.2)]">
+          <Check className="w-5 h-5 text-[#34C759] flex-shrink-0" />
+          <div>
+            <p className="text-sm font-medium text-white">Welcome to Max!</p>
+            <p className="text-xs text-[rgba(255,255,255,0.5)]">You now have full access to all features.</p>
+          </div>
+        </div>
+      )}
 
       {/* Section 1: Profile */}
       <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
@@ -302,56 +356,101 @@ export default function SettingsPage() {
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {plans.map((plan) => {
-            const Icon = plan.icon;
-            return (
-              <div
-                key={plan.name}
-                className={cn(
-                  "rounded-xl p-5 border transition-all",
-                  plan.current
-                    ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]"
-                    : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.12)]"
-                )}
-              >
-                <div className="flex items-center gap-2 mb-3">
-                  <Icon className={cn("w-5 h-5", plan.current ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
-                  <h3 className="font-heading font-semibold text-white">{plan.name}</h3>
-                </div>
-                <div className="mb-4">
-                  <span className="text-2xl font-heading font-bold text-white">
-                    {plan.price}
-                  </span>
-                  {plan.period && (
-                    <span className="text-sm text-[rgba(255,255,255,0.3)]">{plan.period}</span>
-                  )}
-                </div>
-                <ul className="space-y-2 mb-4">
-                  {plan.features.map((f) => (
-                    <li key={f} className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.5)]">
-                      <Check className="w-3.5 h-3.5 text-[#34C759] flex-shrink-0" />
-                      {f}
-                    </li>
-                  ))}
-                </ul>
-                {plan.current ? (
-                  <div className="flex items-center gap-2">
-                    <span className="badge-primary">Current plan</span>
-                    {plan.name === "Max" && (
-                      <button className="text-xs text-[rgba(255,255,255,0.35)] hover:text-white transition-colors">
-                        Manage subscription
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  <button className="w-full text-sm py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium">
-                    Upgrade
-                  </button>
-                )}
+          {/* Free plan card */}
+          <div
+            className={cn(
+              "rounded-xl p-5 border transition-all",
+              isFree
+                ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]"
+                : "border-[rgba(255,255,255,0.08)]"
+            )}
+          >
+            <div className="flex items-center gap-2 mb-3">
+              <Zap className={cn("w-5 h-5", isFree ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+              <h3 className="font-heading font-semibold text-white">Starter (Free)</h3>
+            </div>
+            <div className="mb-4">
+              <span className="text-2xl font-heading font-bold text-white">$0</span>
+            </div>
+            <ul className="space-y-2 mb-4">
+              {["Telegram & WhatsApp access", "5 conversations per day", "Web dashboard", "BYOK (Bring Your Own AI Key)"].map((f) => (
+                <li key={f} className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.5)]">
+                  <Check className="w-3.5 h-3.5 text-[#34C759] flex-shrink-0" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            {isFree && <span className="badge-primary">Current plan</span>}
+          </div>
+
+          {/* Max plan card */}
+          <div
+            className={cn(
+              "rounded-xl p-5 border transition-all",
+              isMax
+                ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]"
+                : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.12)]"
+            )}
+          >
+            <div className="flex items-center gap-2 mb-3">
+              <Crown className={cn("w-5 h-5", isMax ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+              <h3 className="font-heading font-semibold text-white">Max</h3>
+              {isMax && (
+                <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-[rgba(52,199,89,0.1)] text-[#34C759] border border-[rgba(52,199,89,0.2)]">
+                  Active
+                </span>
+              )}
+            </div>
+            <div className="mb-4">
+              <span className="text-2xl font-heading font-bold text-white">$19</span>
+              <span className="text-sm text-[rgba(255,255,255,0.3)]">/mo per user</span>
+            </div>
+            <ul className="space-y-2 mb-4">
+              {["Everything in Free", "Execution & deployment", "Access all 5 departments", "Unlimited conversations"].map((f) => (
+                <li key={f} className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.5)]">
+                  <Check className="w-3.5 h-3.5 text-[#34C759] flex-shrink-0" />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            {isMax ? (
+              <div className="flex items-center gap-3">
+                <span className="badge-primary">Current plan</span>
+                <button
+                  onClick={handleManageSubscription}
+                  disabled={portalLoading}
+                  className="text-xs text-[rgba(255,255,255,0.35)] hover:text-white transition-colors"
+                >
+                  {portalLoading ? "Loading..." : "Manage subscription"}
+                </button>
               </div>
-            );
-          })}
+            ) : (
+              <button
+                onClick={handleUpgrade}
+                disabled={upgradeLoading}
+                className="w-full text-sm py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium flex items-center justify-center gap-2 disabled:opacity-40"
+              >
+                {upgradeLoading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  "Upgrade"
+                )}
+              </button>
+            )}
+          </div>
         </div>
+
+        {isMax && (
+          <div className="mt-4 pt-4 border-t border-[rgba(255,255,255,0.06)]">
+            <button
+              onClick={handleManageSubscription}
+              disabled={portalLoading}
+              className="text-sm text-[rgba(255,255,255,0.35)] hover:text-[#FF453A] transition-colors"
+            >
+              Cancel subscription
+            </button>
+          </div>
+        )}
       </section>
 
       {/* Section 3: Connected Channels */}

@@ -13,13 +13,18 @@ export default function ChannelsPage() {
 
   useEffect(() => {
     async function fetchChannels() {
+      const { data: { session } } = await supabase.auth.getSession();
       const [channelsRes, profileRes] = await Promise.all([
         supabase.from("channel_connections").select("*"),
-        supabase.from("profiles").select("workspace_code").single(),
+        fetch("/api/profile", {
+          headers: session?.access_token
+            ? { Authorization: `Bearer ${session.access_token}` }
+            : {},
+        }).then(r => r.ok ? r.json() : { profile: null }),
       ]);
 
       if (channelsRes.data) setChannels(channelsRes.data);
-      if (profileRes.data?.workspace_code) setWorkspaceCode(profileRes.data.workspace_code);
+      if (profileRes.profile?.workspace_code) setWorkspaceCode(profileRes.profile.workspace_code);
       setLoading(false);
     }
     fetchChannels();
