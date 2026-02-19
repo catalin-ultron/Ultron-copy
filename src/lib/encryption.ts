@@ -6,7 +6,8 @@ const IV_LENGTH = 16;
 function getKey(): Buffer {
   const secret = process.env.ENCRYPTION_SECRET;
   if (!secret) throw new Error("ENCRYPTION_SECRET not set");
-  return Buffer.from(secret, "hex");
+  // Normalize any key to exactly 32 bytes for AES-256
+  return crypto.createHash("sha256").update(secret).digest();
 }
 
 export function encrypt(text: string): string {

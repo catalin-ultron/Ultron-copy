@@ -67,8 +67,16 @@ export async function GET(request: Request) {
     const db = createClient(supabaseUrl, supabaseAnonKey);
 
     // Encrypt tokens
-    const encryptedAccessToken = encrypt(tokens.access_token);
-    const encryptedRefreshToken = tokens.refresh_token ? encrypt(tokens.refresh_token) : null;
+    let encryptedAccessToken: string;
+    let encryptedRefreshToken: string | null = null;
+    try {
+      encryptedAccessToken = encrypt(tokens.access_token);
+      encryptedRefreshToken = tokens.refresh_token ? encrypt(tokens.refresh_token) : null;
+    } catch (encErr) {
+      const encMsg = encErr instanceof Error ? encErr.message : String(encErr);
+      console.error("[Google Callback] Encryption failed:", encMsg);
+      return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error");
+    }
 
     const tokenExpiry = new Date(Date.now() + (tokens.expires_in || 3600) * 1000).toISOString();
 
