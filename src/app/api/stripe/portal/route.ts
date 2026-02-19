@@ -40,19 +40,9 @@ export async function POST(req: Request) {
     const auth = await getAuthClient(req);
     if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { client: db, user } = auth;
-    const { data: profile, error: profileError } = await db
-      .from("profiles")
-      .select("stripe_customer_id")
-      .eq("id", user.id)
-      .single();
+    const meta = auth.user.user_metadata || {};
 
-    if (profileError) {
-      console.error("[Stripe Portal] Profile error:", profileError.message);
-      return Response.json({ error: profileError.message }, { status: 500 });
-    }
-
-    if (!profile?.stripe_customer_id) {
+    if (!meta.stripe_customer_id) {
       return Response.json(
         { error: "No subscription found. Please upgrade first." },
         { status: 400 }
@@ -60,7 +50,7 @@ export async function POST(req: Request) {
     }
 
     const session = await stripe.billingPortal.sessions.create({
-      customer: profile.stripe_customer_id,
+      customer: meta.stripe_customer_id,
       return_url: "https://app.51ultron.com/dashboard/settings",
     });
 

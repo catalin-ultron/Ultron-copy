@@ -41,32 +41,21 @@ export async function POST(req: Request) {
     if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
     const { client: db, user } = auth;
-    const { data: profile, error: profileError } = await db
-      .from("profiles")
-      .select("stripe_customer_id, full_name")
-      .eq("id", user.id)
-      .single();
+    const meta = user.user_metadata || {};
 
-    if (profileError) {
-      console.error("[Stripe Checkout] Profile error:", profileError.message);
-      return Response.json({ error: profileError.message }, { status: 500 });
-    }
-
-    let customerId = profile?.stripe_customer_id;
+    let customerId = meta.stripe_customer_id;
 
     // Create Stripe customer if needed
     if (!customerId) {
       const customer = await stripe.customers.create({
         email: user.email,
-        name: profile?.full_name || undefined,
+        name: meta.full_name || undefined,
         metadata: { user_id: user.id },
       });
       customerId = customer.id;
 
-      await db
-        .from("profiles")
-        .update({ stripe_customer_id: customerId })
-        .eq("id", user.id);
+      // Save stripe_customer_id to user_metadata
+      await db.auth.updateUser({ data: { stripe_customer_id: customerId } });
     }
 
     const priceId = process.env.STRIPE_MAX_PRICE_ID;

@@ -52,15 +52,8 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // --- AUTHENTICATED — check onboarding ---
-  let onboardingDone = false;
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("onboarding_completed")
-    .eq("id", user.id)
-    .single();
-  onboardingDone = profile?.onboarding_completed === true;
+  // --- AUTHENTICATED — check onboarding via user metadata (no table query) ---
+  const onboardingDone = user.user_metadata?.onboarding_completed === true;
 
   // On auth pages (login/signup/forgot) → redirect away
   if (isAuthRoute) {
