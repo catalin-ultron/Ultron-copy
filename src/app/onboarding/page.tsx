@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import {
+  AlertCircle,
   ArrowRight,
   Check,
   ChevronDown,
@@ -29,6 +30,7 @@ export default function OnboardingPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [voiceOpen, setVoiceOpen] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   // Step 1
   const [fullName, setFullName] = useState("");
@@ -136,6 +138,7 @@ export default function OnboardingPage() {
   async function handleFinish() {
     if (!userId) return;
     setSaving(true);
+    setError(null);
     try {
       const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch("/api/onboarding", {
@@ -150,13 +153,17 @@ export default function OnboardingPage() {
       if (!res.ok) {
         const err = await res.json();
         console.error("Failed to complete onboarding:", err.error);
+        setError(err.error || "Failed to complete onboarding");
+        setSaving(false);
+        return;
       }
+      // Only navigate on success
+      window.location.href = "/dashboard";
     } catch (err) {
       console.error("Failed to complete onboarding:", err);
+      setError("Network error. Please try again.");
+      setSaving(false);
     }
-    setSaving(false);
-    // Full page navigation so middleware re-evaluates with fresh cookie state
-    window.location.href = "/dashboard";
   }
 
   function handleCopyCode() {
@@ -492,6 +499,13 @@ export default function OnboardingPage() {
                     </span>{" "}
                     in the chat to link your account
                   </p>
+                </div>
+              )}
+
+              {error && (
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-[rgba(255,69,58,0.08)] border border-[rgba(255,69,58,0.2)]">
+                  <AlertCircle className="w-4 h-4 text-[#FF453A] flex-shrink-0" />
+                  <p className="text-sm text-[#FF453A]">{error}</p>
                 </div>
               )}
 
