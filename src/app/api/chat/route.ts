@@ -95,6 +95,34 @@ export async function POST(req: Request) {
 
     const profile = await ensureProfile(supabase, userId, userMetadata);
     const userPlan = profile?.plan || "free";
+    const creditBalance = profile?.credit_balance ?? 0;
+
+    // Credit check: count total messages across all conversations for free trial threshold
+    const { data: userConvs } = await supabase
+      .from("conversations")
+      .select("id")
+      .eq("user_id", userId);
+
+    let totalUserMessages = 0;
+    if (userConvs && userConvs.length > 0) {
+      const convIds = userConvs.map((c: { id: string }) => c.id);
+      const { count } = await supabase
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .in("conversation_id", convIds)
+        .eq("role", "user");
+      totalUserMessages = count || 0;
+    }
+
+    const isFreeTrial = creditBalance <= 0 && totalUserMessages < 5;
+    const needsCredits = creditBalance <= 0 && totalUserMessages >= 5;
+
+    if (needsCredits) {
+      return Response.json(
+        { error: "You're out of AI credits. Add more in Settings to keep chatting." },
+        { status: 402 }
+      );
+    }
 
     // Conversation management
     let convId = conversationId;
@@ -277,6 +305,39 @@ export async function POST(req: Request) {
               .from("conversations")
               .update({ updated_at: new Date().toISOString() })
               .eq("id", convId);
+
+            // Deduct credits if not on free trial
+            if (!isFreeTrial && creditBalance > 0) {
+              const inputChars = messages.reduce((sum, m) => sum + (m.content?.length || 0), 0);
+              const outputChars = fullResponse.length;
+              const inputTokens = inputChars / 4;
+              const outputTokens = outputChars / 4;
+              const inputCost = inputTokens * 0.000003;
+              const outputCost = outputTokens * 0.000015;
+              const totalCost = Math.max(inputCost + outputCost, 0.001); // min $0.001
+
+              const newBalance = Math.max(creditBalance - totalCost, 0);
+
+              await supabase
+                .from("profiles")
+                .update({ credit_balance: newBalance })
+                .eq("id", userId);
+
+              await supabase.from("credit_transactions").insert({
+                user_id: userId,
+                amount: -totalCost,
+                type: "usage",
+                description: "Chat message",
+              });
+
+              // Warn if balance is low
+              if (newBalance < 1 && newBalance > 0) {
+                const warning = `\n\n---\n*Your AI credits are running low ($${newBalance.toFixed(2)} remaining). [Add more in Settings](/dashboard/settings).*`;
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ text: warning })}\n\n`)
+                );
+              }
+            }
           }
 
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));

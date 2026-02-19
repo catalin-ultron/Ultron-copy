@@ -4,7 +4,8 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, Sparkles } from "lucide-react";
+import { StopCircle, Sparkles, AlertCircle } from "lucide-react";
+import Link from "next/link";
 
 type ChatMessage = {
   id: string;
@@ -37,6 +38,7 @@ export default function ChatInterface({
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [lowBalance, setLowBalance] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -69,6 +71,24 @@ export default function ChatInterface({
 
     loadMessages();
   }, [conversationId]);
+
+  // Check credit balance on mount
+  useEffect(() => {
+    async function checkBalance() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      try {
+        const res = await fetch("/api/credits/balance", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setLowBalance(data.balance > 0 && data.balance < 1);
+        }
+      } catch { /* ignore */ }
+    }
+    checkBalance();
+  }, []);
 
   function autoResizeTextarea() {
     const textarea = textareaRef.current;
@@ -127,6 +147,25 @@ export default function ChatInterface({
           errorMsg = errorData.error || errorMsg;
         } catch {
           errorMsg = errorText || errorMsg;
+        }
+        // Handle credit errors as system messages
+        if (response.status === 402) {
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === assistantMsg.id
+                ? { ...m, content: "", status: undefined }
+                : m
+            ).filter((m) => m.id !== assistantMsg.id)
+          );
+          const creditMsg: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: `__CREDIT_ERROR__${errorMsg}`,
+            created_at: new Date().toISOString(),
+          };
+          setMessages((prev) => [...prev, creditMsg]);
+          setStreaming(false);
+          return;
         }
         throw new Error(errorMsg);
       }
@@ -242,51 +281,75 @@ export default function ChatInterface({
           </div>
         ) : (
         <div className="max-w-2xl mx-auto space-y-6">
-          {messages.map((msg) => (
-            <div
-              key={msg.id}
-              className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}
-            >
-              {/* AI star avatar */}
-              {msg.role === "assistant" && (
-                <div className="flex-shrink-0 mt-2">
-                  <div className="ai-star-sm" />
-                </div>
-              )}
+          {messages.map((msg) => {
+            const isCreditError = msg.content.startsWith("__CREDIT_ERROR__");
+            const creditErrorText = isCreditError ? msg.content.replace("__CREDIT_ERROR__", "") : "";
 
-              {/* Message bubble */}
-              <div className={cn(
-                "message-bubble max-w-[85%]",
-                msg.role === "user" ? "order-first" : ""
-              )}>
-                <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
-                  {msg.content || (
-                    msg.status ? (
-                      <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.5)]">
-                        <span className="w-3 h-3 border border-primary border-t-transparent rounded-full animate-spin" />
-                        <span className="text-xs">{msg.status}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
-                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
-                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
-                      </span>
-                    )
-                  )}
-                </div>
-              </div>
-
-              {/* User avatar */}
-              {msg.role === "user" && (
-                <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 mt-2 border border-[rgba(255,255,255,0.1)]">
-                  <div className="w-full h-full bg-gradient-to-br from-[#DA4E24] to-[#0098F3] flex items-center justify-center">
-                    <span className="text-xs font-bold text-white">U</span>
+            if (isCreditError) {
+              return (
+                <div key={msg.id} className="flex justify-center">
+                  <div className="flex items-start gap-3 p-4 rounded-xl bg-[rgba(255,159,10,0.08)] border border-[rgba(255,159,10,0.2)] max-w-[90%]">
+                    <AlertCircle className="w-5 h-5 text-[#FF9F0A] flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm text-white">{creditErrorText}</p>
+                      <Link
+                        href="/dashboard/settings"
+                        className="text-sm text-[#FF9F0A] hover:text-[#FFB340] transition-colors mt-1 inline-block font-medium"
+                      >
+                        Add Credits
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              )}
-            </div>
-          ))}
+              );
+            }
+
+            return (
+              <div
+                key={msg.id}
+                className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}
+              >
+                {/* AI star avatar */}
+                {msg.role === "assistant" && (
+                  <div className="flex-shrink-0 mt-2">
+                    <div className="ai-star-sm" />
+                  </div>
+                )}
+
+                {/* Message bubble */}
+                <div className={cn(
+                  "message-bubble max-w-[85%]",
+                  msg.role === "user" ? "order-first" : ""
+                )}>
+                  <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
+                    {msg.content || (
+                      msg.status ? (
+                        <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.5)]">
+                          <span className="w-3 h-3 border border-primary border-t-transparent rounded-full animate-spin" />
+                          <span className="text-xs">{msg.status}</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
+                          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
+                          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
+                        </span>
+                      )
+                    )}
+                  </div>
+                </div>
+
+                {/* User avatar */}
+                {msg.role === "user" && (
+                  <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 mt-2 border border-[rgba(255,255,255,0.1)]">
+                    <div className="w-full h-full bg-gradient-to-br from-[#DA4E24] to-[#0098F3] flex items-center justify-center">
+                      <span className="text-xs font-bold text-white">U</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
           <div ref={messagesEndRef} />
         </div>
         )}
@@ -295,6 +358,18 @@ export default function ChatInterface({
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
         <div className="max-w-2xl mx-auto">
+          {/* Low balance warning banner */}
+          {lowBalance && (
+            <div className="mb-2 flex items-center gap-2 px-4 py-2 rounded-xl bg-[rgba(255,159,10,0.06)] border border-[rgba(255,159,10,0.15)]">
+              <AlertCircle className="w-3.5 h-3.5 text-[#FF9F0A] flex-shrink-0" />
+              <span className="text-xs text-[rgba(255,255,255,0.5)]">
+                Credits running low.{" "}
+                <Link href="/dashboard/settings" className="text-[#FF9F0A] hover:underline">
+                  Add more in Settings
+                </Link>
+              </span>
+            </div>
+          )}
           <div className="border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden">
             <form onSubmit={handleSubmit}>
               <div className="px-4 pt-4 pb-2">

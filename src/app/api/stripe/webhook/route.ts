@@ -62,23 +62,81 @@ export async function POST(req: Request) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
         const userId = session.metadata?.user_id;
-        const subscriptionId = typeof session.subscription === "string"
-          ? session.subscription
-          : session.subscription?.id;
+        const creditAmount = session.metadata?.credit_amount
+          ? parseFloat(session.metadata.credit_amount)
+          : null;
 
-        if (userId && subscriptionId) {
-          const { error } = await admin
+        if (userId && creditAmount) {
+          // --- Credit purchase ---
+          // Get current balance
+          const { data: creditProfile } = await admin
             .from("profiles")
-            .update({
-              plan: "max",
-              stripe_subscription_id: subscriptionId,
-            })
+            .select("credit_balance, openrouter_key_id")
+            .eq("id", userId)
+            .single();
+
+          const currentBalance = creditProfile?.credit_balance ?? 0;
+          const newBalance = currentBalance + creditAmount;
+
+          // Add credits to balance
+          const { error: creditError } = await admin
+            .from("profiles")
+            .update({ credit_balance: newBalance })
             .eq("id", userId);
 
-          if (error) {
-            console.error("[Stripe Webhook] checkout.session.completed update error:", error.message);
+          if (creditError) {
+            console.error("[Stripe Webhook] credit balance update error:", creditError.message);
           } else {
-            console.log("[Stripe Webhook] User upgraded to max:", userId);
+            console.log("[Stripe Webhook] Credits added:", creditAmount, "for user:", userId, "new balance:", newBalance);
+          }
+
+          // Log credit transaction
+          await admin.from("credit_transactions").insert({
+            user_id: userId,
+            amount: creditAmount,
+            type: "purchase",
+            description: `Purchased $${creditAmount} credits`,
+            stripe_payment_id: session.payment_intent as string || session.id,
+          });
+
+          // Update OpenRouter key limit if provisioned
+          if (creditProfile?.openrouter_key_id) {
+            const provisioningKey = process.env.OPENROUTER_PROVISIONING_KEY;
+            if (provisioningKey) {
+              try {
+                await fetch(`https://openrouter.ai/api/v1/keys/${creditProfile.openrouter_key_id}`, {
+                  method: "PUT",
+                  headers: {
+                    "Authorization": `Bearer ${provisioningKey}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({ limit: newBalance }),
+                });
+              } catch (orErr) {
+                console.error("[Stripe Webhook] OpenRouter key update error:", orErr);
+              }
+            }
+          }
+        } else {
+          // --- Subscription purchase (existing logic) ---
+          const subscriptionId = typeof session.subscription === "string"
+            ? session.subscription
+            : session.subscription?.id;
+
+          if (userId && subscriptionId) {
+            const { error } = await admin
+              .from("profiles")
+              .update({
+                plan: "max",
+                stripe_subscription_id: subscriptionId,
+              })
+              .eq("id", userId);
+
+            if (error) {
+              console.error("[Stripe Webhook] checkout.session.completed update error:", error.message);
+            } else {
+              console.log("[Stripe Webhook] User upgraded to max:", userId);
+            }
           }
         }
 

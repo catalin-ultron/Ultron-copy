@@ -20,7 +20,11 @@ import {
   Copy,
   ExternalLink,
   LogOut,
+  Coins,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
+import type { CreditTransaction } from "@/lib/supabase";
 
 export default function SettingsPage() {
   const searchParams = useSearchParams();
@@ -35,14 +39,23 @@ export default function SettingsPage() {
   const [upgradeError, setUpgradeError] = useState<string | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
   const [showUpgradeSuccess, setShowUpgradeSuccess] = useState(false);
+  const [showCreditsSuccess, setShowCreditsSuccess] = useState(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [creditBalance, setCreditBalance] = useState(0);
+  const [creditLoading, setCreditLoading] = useState<number | null>(null);
+  const [creditTransactions, setCreditTransactions] = useState<CreditTransaction[]>([]);
+  const [showUsageHistory, setShowUsageHistory] = useState(false);
 
   useEffect(() => {
     if (searchParams.get("upgraded") === "true") {
       setShowUpgradeSuccess(true);
-      // Clean the URL
       window.history.replaceState({}, "", "/dashboard/settings");
       setTimeout(() => setShowUpgradeSuccess(false), 5000);
+    }
+    if (searchParams.get("credits") === "added") {
+      setShowCreditsSuccess(true);
+      window.history.replaceState({}, "", "/dashboard/settings");
+      setTimeout(() => setShowCreditsSuccess(false), 5000);
     }
   }, [searchParams]);
 
@@ -54,15 +67,21 @@ export default function SettingsPage() {
       setEmail(session.user.email || "");
       setAccessToken(session.access_token);
 
-      const [profileRes, channelsRes] = await Promise.all([
+      const [profileRes, channelsRes, creditsRes, txRes] = await Promise.all([
         fetch("/api/profile", {
           headers: { Authorization: `Bearer ${session.access_token}` },
         }).then(r => r.ok ? r.json() : { profile: null }),
         supabase.from("channel_connections").select("*").eq("user_id", session.user.id),
+        fetch("/api/credits/balance", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        }).then(r => r.ok ? r.json() : { balance: 0 }),
+        supabase.from("credit_transactions").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20),
       ]);
 
       if (profileRes.profile) setProfile(profileRes.profile);
       if (channelsRes.data) setChannels(channelsRes.data);
+      setCreditBalance(creditsRes.balance ?? 0);
+      if (txRes.data) setCreditTransactions(txRes.data);
       setLoading(false);
     }
     fetchData();
@@ -151,6 +170,30 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleBuyCredits(amount: number) {
+    setCreditLoading(amount);
+    try {
+      const res = await fetch("/api/credits/buy", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({ amount }),
+      });
+      const data = await res.json();
+      if (data.url) {
+        window.location.href = data.url;
+      } else {
+        console.error("Credits checkout error:", data.error);
+        setCreditLoading(null);
+      }
+    } catch (err) {
+      console.error("Credits checkout error:", err);
+      setCreditLoading(null);
+    }
+  }
+
   async function handleSignOut() {
     await supabase.auth.signOut();
     window.location.href = "/login";
@@ -204,6 +247,17 @@ export default function SettingsPage() {
           Manage your account and business profile
         </p>
       </div>
+
+      {/* Credits added success toast */}
+      {showCreditsSuccess && (
+        <div className="flex items-center gap-3 p-4 rounded-xl bg-[rgba(52,199,89,0.08)] border border-[rgba(52,199,89,0.2)]">
+          <Check className="w-5 h-5 text-[#34C759] flex-shrink-0" />
+          <div>
+            <p className="text-sm font-medium text-white">Credits added to your account!</p>
+            <p className="text-xs text-[rgba(255,255,255,0.5)]">Your AI credits are ready to use.</p>
+          </div>
+        </div>
+      )}
 
       {/* Upgrade success toast */}
       {showUpgradeSuccess && (
@@ -461,6 +515,85 @@ export default function SettingsPage() {
             </button>
           </div>
         )}
+      </section>
+
+      {/* Section 2.5: AI Credits */}
+      <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
+        <div className="flex items-center gap-3 mb-6">
+          <Coins className="w-5 h-5 text-[#34C759]" />
+          <h2 className="text-base font-heading font-semibold text-white">AI Credits</h2>
+        </div>
+
+        {/* Balance display */}
+        <div className="mb-6">
+          <div className="text-3xl font-heading font-bold text-white mb-1">
+            ${creditBalance.toFixed(2)} <span className="text-sm font-normal text-[rgba(255,255,255,0.4)]">remaining</span>
+          </div>
+          <p className="text-sm text-[rgba(255,255,255,0.4)]">
+            Approximately {Math.floor(creditBalance / 0.03)} messages remaining
+          </p>
+        </div>
+
+        {/* Buy buttons */}
+        <div className="grid grid-cols-3 gap-3 mb-4">
+          {[10, 25, 50].map((amount) => (
+            <button
+              key={amount}
+              onClick={() => handleBuyCredits(amount)}
+              disabled={creditLoading !== null}
+              className="py-3 px-4 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)] transition-all text-center disabled:opacity-40"
+            >
+              {creditLoading === amount ? (
+                <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+              ) : (
+                <>
+                  <div className="text-lg font-heading font-bold text-white">${amount}</div>
+                  <div className="text-xs text-[rgba(255,255,255,0.4)]">Add credits</div>
+                </>
+              )}
+            </button>
+          ))}
+        </div>
+
+        <p className="text-xs text-[rgba(255,255,255,0.3)] mb-4">
+          Credits power Ultron&apos;s AI. Each message costs approximately $0.01–0.05 depending on complexity. Credits never expire.
+        </p>
+
+        {/* Usage History */}
+        <div className="border-t border-[rgba(255,255,255,0.06)] pt-4">
+          <button
+            onClick={() => setShowUsageHistory(!showUsageHistory)}
+            className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+          >
+            {showUsageHistory ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            Usage History
+          </button>
+
+          {showUsageHistory && (
+            <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
+              {creditTransactions.length === 0 ? (
+                <p className="text-xs text-[rgba(255,255,255,0.3)]">No transactions yet</p>
+              ) : (
+                creditTransactions.map((tx) => (
+                  <div key={tx.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div>
+                      <p className="text-xs text-white">{tx.description || tx.type}</p>
+                      <p className="text-[10px] text-[rgba(255,255,255,0.3)]">
+                        {new Date(tx.created_at).toLocaleDateString()} {new Date(tx.created_at).toLocaleTimeString()}
+                      </p>
+                    </div>
+                    <span className={cn(
+                      "text-sm font-mono font-medium",
+                      tx.amount > 0 ? "text-[#34C759]" : "text-[rgba(255,255,255,0.5)]"
+                    )}>
+                      {tx.amount > 0 ? "+" : ""}{tx.amount < 0 ? "-" : ""}${Math.abs(tx.amount).toFixed(4)}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          )}
+        </div>
       </section>
 
       {/* Section 3: Connected Channels */}

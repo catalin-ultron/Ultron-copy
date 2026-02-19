@@ -21,8 +21,21 @@ export type Profile = {
   onboarding_completed: boolean;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
+  credit_balance: number;
+  openrouter_key_id: string | null;
+  openrouter_api_key: string | null;
   created_at: string;
   updated_at: string;
+};
+
+export type CreditTransaction = {
+  id: string;
+  user_id: string;
+  amount: number;
+  type: "purchase" | "usage";
+  description: string | null;
+  stripe_payment_id: string | null;
+  created_at: string;
 };
 
 export type Integration = {
