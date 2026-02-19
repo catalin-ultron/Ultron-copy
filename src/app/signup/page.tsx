@@ -5,15 +5,6 @@ import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 
-function generateWorkspaceCode(): string {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "UTR-";
-  for (let i = 0; i < 6; i++) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
-
 export default function SignUpPage() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -42,25 +33,17 @@ export default function SignUpPage() {
         });
       if (signUpError) throw signUpError;
 
-      // If session exists → auto-confirmed, set up profile and go to onboarding
+      // If session exists → auto-confirmed, set up profile via API and go to onboarding
       if (signUpData.session) {
-        const userId = signUpData.user!.id;
-        // Use upsert in case DB trigger already created the profile row
-        await supabase.from("profiles").upsert(
-          {
-            id: userId,
-            full_name: fullName || null,
-            plan: "free",
-            workspace_code: generateWorkspaceCode(),
-            onboarding_completed: false,
+        // Use server API route with service role to bypass RLS
+        await fetch("/api/onboarding", {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${signUpData.session.access_token}`,
           },
-          { onConflict: "id", ignoreDuplicates: true }
-        );
-        // Ensure full_name is set even if trigger already created the row
-        await supabase
-          .from("profiles")
-          .update({ full_name: fullName || null, onboarding_completed: false })
-          .eq("id", userId);
+          body: JSON.stringify({ full_name: fullName || null }),
+        });
         window.location.href = "/onboarding";
       } else {
         // Email confirmation required — show check-email state

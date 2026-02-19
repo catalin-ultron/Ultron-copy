@@ -78,11 +78,25 @@ export default function OnboardingPage() {
   async function handleStep1Continue() {
     if (!fullName.trim() || !userId) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ full_name: fullName.trim() })
-      .eq("id", userId);
-    if (error) console.error("Step 1 save failed:", error.message);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch("/api/onboarding", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token
+            ? { Authorization: `Bearer ${session.access_token}` }
+            : {}),
+        },
+        body: JSON.stringify({ full_name: fullName.trim() }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        console.error("Step 1 save failed:", err.error);
+      }
+    } catch (err) {
+      console.error("Step 1 save failed:", err);
+    }
     setSaving(false);
     setStep(2);
   }
@@ -90,17 +104,31 @@ export default function OnboardingPage() {
   async function handleStep2Continue() {
     if (!userId) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({
-        business_name: businessName || null,
-        business_description: businessDescription || null,
-        icp_description: icpDescription || null,
-        voice_tone: voiceTone || null,
-        platforms: platforms.length > 0 ? platforms : null,
-      })
-      .eq("id", userId);
-    if (error) console.error("Step 2 save failed:", error.message);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch("/api/onboarding", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token
+            ? { Authorization: `Bearer ${session.access_token}` }
+            : {}),
+        },
+        body: JSON.stringify({
+          business_name: businessName || null,
+          business_description: businessDescription || null,
+          icp_description: icpDescription || null,
+          voice_tone: voiceTone || null,
+          platforms: platforms.length > 0 ? platforms : null,
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        console.error("Step 2 save failed:", err.error);
+      }
+    } catch (err) {
+      console.error("Step 2 save failed:", err);
+    }
     setSaving(false);
     setStep(3);
   }
@@ -108,16 +136,25 @@ export default function OnboardingPage() {
   async function handleFinish() {
     if (!userId) return;
     setSaving(true);
-    const { error } = await supabase
-      .from("profiles")
-      .update({ onboarding_completed: true })
-      .eq("id", userId);
-    setSaving(false);
-
-    if (error) {
-      console.error("Failed to complete onboarding:", error.message);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const res = await fetch("/api/onboarding", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(session?.access_token
+            ? { Authorization: `Bearer ${session.access_token}` }
+            : {}),
+        },
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        console.error("Failed to complete onboarding:", err.error);
+      }
+    } catch (err) {
+      console.error("Failed to complete onboarding:", err);
     }
-
+    setSaving(false);
     // Full page navigation so middleware re-evaluates with fresh cookie state
     window.location.href = "/dashboard";
   }
