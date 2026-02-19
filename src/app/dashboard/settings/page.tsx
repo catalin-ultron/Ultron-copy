@@ -17,7 +17,6 @@ import {
   Crown,
   Send,
   MessageCircle,
-  Hash,
   Copy,
   ExternalLink,
   LogOut,
@@ -55,20 +54,24 @@ export default function SettingsPage() {
   async function handleSave() {
     setSaving(true);
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
+    if (!session) { setSaving(false); return; }
 
-    await supabase
+    const { error } = await supabase
       .from("profiles")
-      .upsert({
-        id: session.user.id,
-        full_name: profile.full_name,
-        business_name: profile.business_name,
-        business_description: profile.business_description,
-        icp_description: profile.icp_description,
-        platforms: profile.platforms,
-        voice_tone: profile.voice_tone,
+      .update({
+        full_name: profile.full_name || null,
+        business_name: profile.business_name || null,
+        business_description: profile.business_description || null,
+        icp_description: profile.icp_description || null,
+        platforms: profile.platforms || null,
+        voice_tone: profile.voice_tone || null,
         updated_at: new Date().toISOString(),
-      });
+      })
+      .eq("id", session.user.id);
+
+    if (error) {
+      console.error("Profile save error:", error);
+    }
 
     setSaving(false);
     setSaved(true);
@@ -104,25 +107,33 @@ export default function SettingsPage() {
   const channelDefs = [
     { key: "telegram", label: "Telegram", icon: Send, link: "https://t.me/ultron_biz_bot", linkLabel: "Open Telegram Bot" },
     { key: "whatsapp", label: "WhatsApp", icon: MessageCircle, link: "#", linkLabel: "Open WhatsApp Bot" },
-    { key: "slack", label: "Slack", icon: Hash, link: "#", linkLabel: "Open Slack App" },
   ];
 
   const plans = [
     {
-      name: "Free",
+      name: "Free (Starter)",
       price: "$0",
-      features: ["All 3 departments", "5 conversations per day", "Responses truncated at 500 chars"],
+      features: [
+        "Telegram & WhatsApp access",
+        "5 conversations per day",
+        "Web dashboard",
+        "BYOK (Bring Your Own AI Key)",
+      ],
       icon: Zap,
       current: profile.plan === "free" || !profile.plan,
     },
     {
       name: "Max",
       price: "$19",
-      period: "/mo",
-      features: ["All 3 departments", "Unlimited conversations", "Full-length responses", "Execution capabilities"],
+      period: "/mo per user",
+      features: [
+        "Everything in Free",
+        "Execution & deployment",
+        "Access all 5 departments",
+        "Unlimited conversations",
+      ],
       icon: Crown,
       current: profile.plan === "max",
-      recommended: true,
     },
   ];
 

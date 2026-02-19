@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle } from "lucide-react";
+import { StopCircle, Sparkles } from "lucide-react";
 
 type ChatMessage = {
   id: string;
@@ -21,34 +21,10 @@ type ChatInterfaceProps = {
   onDepartmentChange?: (department: Department) => void;
 };
 
-/* Demo messages shown before any real conversation */
-const DEMO_MESSAGES: ChatMessage[] = [
-  {
-    id: "demo-1",
-    role: "user",
-    content: "Create CRM contacts from my last 50 emails",
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: "demo-2",
-    role: "assistant",
-    content:
-      "I'll scan your connected inbox and extract new contacts. Here's what I found:\n\n**12 new contacts identified**\n\nSarah Chen, VP of Marketing at Acme Corp\nMarcus Rivera, CTO at Bloom Health\nPriya Patel, Head of Partnerships at NovaTech\nJames O'Brien, Director of Sales at Meridian Labs\nAisha Johnson, CEO at Kite Dynamics\nThomas Weber, Engineering Lead at Stratos AI\nDiana Flores, CMO at Vantage Media\nRaj Gupta, Product Manager at Helios Cloud\nElena Kowalski, BD Manager at Pulse Analytics\nNathan Park, COO at Summit Robotics\nLisa Chang, VP Engineering at Orbit Systems\nOmar Hassan, Growth Lead at Nexus Finance\n\nAll contacts have been enriched with LinkedIn data, company size, and estimated revenue. Want me to score them and add them to your pipeline?",
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: "demo-3",
-    role: "user",
-    content: "Yes, score them and flag anyone above 80",
-    created_at: new Date().toISOString(),
-  },
-  {
-    id: "demo-4",
-    role: "assistant",
-    content:
-      "Done. Here are your high-priority leads (score 80+):\n\n**Sarah Chen** / 94 out of 100\nVP Marketing at Acme Corp (Series C, 200+ employees). Opened 3 of your emails. Strong ICP match.\n\n**Marcus Rivera** / 91 out of 100\nCTO at Bloom Health (Series B, 85 employees). Engaged with your LinkedIn content twice this week.\n\n**Aisha Johnson** / 87 out of 100\nCEO at Kite Dynamics (Seed, 30 employees). Replied to your cold email last month.\n\n**Diana Flores** / 83 out of 100\nCMO at Vantage Media (Series A, 60 employees). Downloaded your whitepaper.\n\nAll 12 contacts are now in your CRM. These 4 have been flagged as hot leads. Want me to draft personalized outreach sequences for them?",
-    created_at: new Date().toISOString(),
-  },
+const SUGGESTION_CHIPS = [
+  "Find me leads in SaaS",
+  "Write a LinkedIn post about AI automation",
+  "Deploy an SDR agent",
 ];
 
 export default function ChatInterface({
@@ -61,7 +37,6 @@ export default function ChatInterface({
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [showDemo, setShowDemo] = useState(true);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -77,11 +52,9 @@ export default function ChatInterface({
   useEffect(() => {
     if (!conversationId) {
       setMessages([]);
-      setShowDemo(true);
       return;
     }
 
-    setShowDemo(false);
     async function loadMessages() {
       setLoading(true);
       const { data } = await supabase
@@ -108,8 +81,6 @@ export default function ChatInterface({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!input.trim() || streaming) return;
-
-    if (showDemo) setShowDemo(false);
 
     const userMessage = input.trim();
     setInput("");
@@ -226,7 +197,16 @@ export default function ChatInterface({
     }
   }
 
-  const displayMessages = showDemo && messages.length === 0 ? DEMO_MESSAGES : messages;
+  function handleChipClick(text: string) {
+    setInput(text);
+    // Auto-submit after setting input
+    setTimeout(() => {
+      const form = document.querySelector("form");
+      if (form) form.requestSubmit();
+    }, 0);
+  }
+
+  const isEmpty = messages.length === 0 && !loading;
 
   if (loading) {
     return (
@@ -238,10 +218,31 @@ export default function ChatInterface({
 
   return (
     <div className="flex flex-col h-full">
-      {/* Messages */}
+      {/* Messages or Empty State */}
       <div className="flex-1 overflow-y-auto px-6 py-8">
+        {isEmpty ? (
+          <div className="flex flex-col items-center justify-center h-full gap-6">
+            <div className="ai-star" />
+            <div className="text-center">
+              <h2 className="text-lg font-heading font-semibold text-white mb-1">Start a conversation with Ultron</h2>
+              <p className="text-sm text-[rgba(255,255,255,0.35)]">Ask anything about sales, content, or automation</p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2">
+              {SUGGESTION_CHIPS.map((chip) => (
+                <button
+                  key={chip}
+                  onClick={() => handleChipClick(chip)}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-[rgba(255,255,255,0.08)] text-sm text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  {chip}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
         <div className="max-w-2xl mx-auto space-y-6">
-          {displayMessages.map((msg) => (
+          {messages.map((msg) => (
             <div
               key={msg.id}
               className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}
@@ -288,6 +289,7 @@ export default function ChatInterface({
           ))}
           <div ref={messagesEndRef} />
         </div>
+        )}
       </div>
 
       {/* Input bar */}

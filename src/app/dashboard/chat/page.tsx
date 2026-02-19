@@ -18,6 +18,8 @@ function ChatPageInner() {
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const [initialLoaded, setInitialLoaded] = useState(false);
+
   const loadConversations = useCallback(async () => {
     const { data } = await supabase
       .from("conversations")
@@ -26,8 +28,14 @@ function ChatPageInner() {
 
     if (data) {
       setConversations(data);
+      // Auto-select most recent conversation on first load
+      if (!initialLoaded && data.length > 0 && !activeConversation) {
+        setActiveConversation(data[0].id);
+        if (data[0].department) setDepartment(data[0].department as Department);
+      }
+      setInitialLoaded(true);
     }
-  }, []);
+  }, [initialLoaded, activeConversation]);
 
   useEffect(() => {
     loadConversations();
