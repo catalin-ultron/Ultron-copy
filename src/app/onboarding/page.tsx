@@ -46,11 +46,9 @@ export default function OnboardingPage() {
   const [workspaceCode, setWorkspaceCode] = useState("");
 
   useEffect(() => {
+    // Middleware enforces auth + onboarding status — just load profile data
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (!session) {
-        router.replace("/login");
-        return;
-      }
+      if (!session) return; // middleware will redirect
 
       setUserId(session.user.id);
 
@@ -59,11 +57,6 @@ export default function OnboardingPage() {
         .select("*")
         .eq("id", session.user.id)
         .single();
-
-      if (profile?.onboarding_completed) {
-        router.replace("/dashboard");
-        return;
-      }
 
       if (profile) {
         setFullName(
@@ -75,11 +68,14 @@ export default function OnboardingPage() {
         setVoiceTone(profile.voice_tone || "");
         setPlatforms(profile.platforms || []);
         setWorkspaceCode(profile.workspace_code || "");
+      } else {
+        // Pre-fill name from auth metadata if no profile yet
+        setFullName(session.user.user_metadata?.full_name || "");
       }
 
       setLoading(false);
     });
-  }, [router]);
+  }, []);
 
   async function handleStep1Continue() {
     if (!fullName.trim() || !userId) return;
@@ -118,6 +114,7 @@ export default function OnboardingPage() {
       .eq("id", userId);
     setSaving(false);
     router.push("/dashboard");
+    router.refresh();
   }
 
   function handleCopyCode() {

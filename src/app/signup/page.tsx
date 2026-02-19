@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
@@ -22,29 +22,10 @@ export default function SignUpPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [emailSent, setEmailSent] = useState(false);
 
   const passwordValid = password.length >= 8;
-
-  useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("onboarding_completed")
-          .eq("id", session.user.id)
-          .single();
-        if (profile?.onboarding_completed) {
-          router.replace("/dashboard");
-        } else {
-          router.replace("/onboarding");
-        }
-      } else {
-        setChecking(false);
-      }
-    });
-  }, [router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -63,17 +44,30 @@ export default function SignUpPage() {
         });
       if (signUpError) throw signUpError;
 
-      if (signUpData.user) {
-        await supabase.from("profiles").insert({
-          id: signUpData.user.id,
-          full_name: fullName || null,
-          plan: "free",
-          workspace_code: generateWorkspaceCode(),
-          onboarding_completed: false,
-        });
+      // If session exists → auto-confirmed, set up profile and go to onboarding
+      if (signUpData.session) {
+        const userId = signUpData.user!.id;
+        // Use upsert in case DB trigger already created the profile row
+        await supabase.from("profiles").upsert(
+          {
+            id: userId,
+            full_name: fullName || null,
+            plan: "free",
+            workspace_code: generateWorkspaceCode(),
+            onboarding_completed: false,
+          },
+          { onConflict: "id", ignoreDuplicates: true }
+        );
+        // Ensure full_name is set even if trigger already created the row
+        await supabase
+          .from("profiles")
+          .update({ full_name: fullName || null, onboarding_completed: false })
+          .eq("id", userId);
+        router.push("/onboarding");
+      } else {
+        // Email confirmation required — show check-email state
+        setEmailSent(true);
       }
-
-      router.push("/onboarding");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Sign up failed");
     } finally {
@@ -98,14 +92,6 @@ export default function SignUpPage() {
       setError(err instanceof Error ? err.message : "Google sign-in failed");
       setLoading(false);
     }
-  }
-
-  if (checking) {
-    return (
-      <div className="min-h-screen bg-[#000000] flex items-center justify-center">
-        <div className="w-10 h-10 border-2 border-[#DA4E24] border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
   }
 
   return (
@@ -136,6 +122,31 @@ export default function SignUpPage() {
 
         {/* Card */}
         <div className="bg-[#0A0A0A] border border-[rgba(255,255,255,0.08)] rounded-xl p-8">
+          {emailSent ? (
+            <div className="text-center space-y-4">
+              <div className="w-12 h-12 rounded-xl bg-[rgba(52,199,89,0.1)] border border-[rgba(52,199,89,0.2)] flex items-center justify-center mx-auto">
+                <AlertCircle className="w-6 h-6 text-[#34C759]" />
+              </div>
+              <h2 className="text-xl font-heading font-semibold text-white">
+                Check your email
+              </h2>
+              <p className="text-sm text-[rgba(255,255,255,0.4)]">
+                We sent a confirmation link to{" "}
+                <span className="text-white font-medium">{email}</span>
+              </p>
+              <p className="text-xs text-[rgba(255,255,255,0.3)]">
+                Click the link in the email, then come back and sign in.
+              </p>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2 text-sm text-[#DA4E24] hover:text-[#E8622C] transition-colors font-medium mt-2"
+              >
+                Go to sign in
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          ) : (
+          <>
           <h2 className="text-xl font-heading font-semibold text-white mb-6">
             Create your account
           </h2>
@@ -275,6 +286,8 @@ export default function SignUpPage() {
               Sign in
             </Link>
           </p>
+          </>
+          )}
         </div>
 
         {/* Footer */}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
@@ -12,27 +12,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [checking, setChecking] = useState(true);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      if (session) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("onboarding_completed")
-          .eq("id", session.user.id)
-          .single();
-        if (profile?.onboarding_completed) {
-          router.replace("/dashboard");
-        } else {
-          router.replace("/onboarding");
-        }
-      } else {
-        setChecking(false);
-      }
-    });
-  }, [router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -45,26 +25,11 @@ export default function LoginPage() {
       });
       if (signInError) throw signInError;
 
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session) {
-        const { data: profile } = await supabase
-          .from("profiles")
-          .select("onboarding_completed")
-          .eq("id", session.user.id)
-          .single();
-        if (profile?.onboarding_completed) {
-          router.push("/dashboard");
-        } else {
-          router.push("/onboarding");
-        }
-      } else {
-        router.push("/dashboard");
-      }
+      // Middleware will redirect to /onboarding or /dashboard on next navigation
+      router.push("/dashboard");
+      router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
-    } finally {
       setLoading(false);
     }
   }
@@ -86,14 +51,6 @@ export default function LoginPage() {
       setError(err instanceof Error ? err.message : "Google sign-in failed");
       setLoading(false);
     }
-  }
-
-  if (checking) {
-    return (
-      <div className="min-h-screen bg-[#000000] flex items-center justify-center">
-        <div className="w-10 h-10 border-2 border-[#DA4E24] border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
   }
 
   return (

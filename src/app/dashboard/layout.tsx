@@ -14,24 +14,13 @@ export default function DashboardLayout({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
+    // Middleware handles auth + onboarding server-side.
+    // This is a lightweight client-side fallback.
+    supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) {
         router.push("/login");
         return;
       }
-
-      // Check onboarding status
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("onboarding_completed")
-        .eq("id", session.user.id)
-        .single();
-
-      if (!profile?.onboarding_completed) {
-        router.push("/onboarding");
-        return;
-      }
-
       setLoading(false);
     });
 
