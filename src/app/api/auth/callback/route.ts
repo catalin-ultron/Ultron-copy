@@ -21,16 +21,16 @@ export async function GET(request: Request) {
     );
     const { data } = await supabase.auth.exchangeCodeForSession(code);
 
-    // Auto-create profile for new users
     if (data?.session?.user) {
       const userId = data.session.user.id;
       const { data: existing } = await supabase
         .from("profiles")
-        .select("id")
+        .select("id, onboarding_completed")
         .eq("id", userId)
         .single();
 
       if (!existing) {
+        // New user — create profile, send to onboarding
         await supabase.from("profiles").insert({
           id: userId,
           full_name:
@@ -39,7 +39,15 @@ export async function GET(request: Request) {
             null,
           plan: "free",
           workspace_code: generateWorkspaceCode(),
+          onboarding_completed: false,
         });
+        return NextResponse.redirect(new URL("/onboarding", request.url));
+      }
+
+      if (existing.onboarding_completed) {
+        return NextResponse.redirect(new URL("/dashboard", request.url));
+      } else {
+        return NextResponse.redirect(new URL("/onboarding", request.url));
       }
     }
   }

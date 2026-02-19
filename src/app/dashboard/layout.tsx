@@ -14,12 +14,25 @@ export default function DashboardLayout({
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       if (!session) {
         router.push("/login");
-      } else {
-        setLoading(false);
+        return;
       }
+
+      // Check onboarding status
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("onboarding_completed")
+        .eq("id", session.user.id)
+        .single();
+
+      if (!profile?.onboarding_completed) {
+        router.push("/onboarding");
+        return;
+      }
+
+      setLoading(false);
     });
 
     const {

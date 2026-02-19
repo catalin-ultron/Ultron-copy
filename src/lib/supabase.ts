@@ -25,6 +25,7 @@ export type Profile = {
   business_profile: Record<string, unknown> | null;
   workspace_code: string | null;
   plan: string;
+  onboarding_completed: boolean;
   created_at: string;
   updated_at: string;
 };
