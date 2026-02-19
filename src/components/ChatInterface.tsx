@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
 import { StopCircle, Sparkles, AlertCircle } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 
 type ChatMessage = {
@@ -261,7 +262,7 @@ export default function ChatInterface({
       <div className="flex-1 overflow-y-auto px-6 py-8">
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full gap-6">
-            <div className="ai-star" />
+            <Image src="/logo/ultron-logo.svg" alt="Ultron" width={28} height={28} />
             <div className="text-center">
               <h2 className="text-lg font-heading font-semibold text-white mb-1">Start a conversation with Ultron</h2>
               <p className="text-sm text-[rgba(255,255,255,0.35)]">Ask anything about sales, content, or automation</p>
@@ -288,13 +289,13 @@ export default function ChatInterface({
             if (isCreditError) {
               return (
                 <div key={msg.id} className="flex justify-center">
-                  <div className="flex items-start gap-3 p-4 rounded-xl bg-[rgba(255,159,10,0.08)] border border-[rgba(255,159,10,0.2)] max-w-[90%]">
-                    <AlertCircle className="w-5 h-5 text-[#FF9F0A] flex-shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-[#EF4444] max-w-[90%]">
+                    <AlertCircle className="w-5 h-5 text-white flex-shrink-0 mt-0.5" />
                     <div>
-                      <p className="text-sm text-white">{creditErrorText}</p>
+                      <p className="text-sm font-medium text-white">{creditErrorText}</p>
                       <Link
                         href="/dashboard/settings"
-                        className="text-sm text-[#FF9F0A] hover:text-[#FFB340] transition-colors mt-1 inline-block font-medium"
+                        className="text-sm text-white/80 hover:text-white transition-colors mt-1 inline-block font-medium underline"
                       >
                         Add Credits
                       </Link>
@@ -312,7 +313,7 @@ export default function ChatInterface({
                 {/* AI star avatar */}
                 {msg.role === "assistant" && (
                   <div className="flex-shrink-0 mt-2">
-                    <div className="ai-star-sm" />
+                    <Image src="/logo/ultron-logo.svg" alt="Ultron" width={20} height={20} />
                   </div>
                 )}
 
@@ -360,11 +361,11 @@ export default function ChatInterface({
         <div className="max-w-2xl mx-auto">
           {/* Low balance warning banner */}
           {lowBalance && (
-            <div className="mb-2 flex items-center gap-2 px-4 py-2 rounded-xl bg-[rgba(255,159,10,0.06)] border border-[rgba(255,159,10,0.15)]">
-              <AlertCircle className="w-3.5 h-3.5 text-[#FF9F0A] flex-shrink-0" />
-              <span className="text-xs text-[rgba(255,255,255,0.5)]">
+            <div className="mb-2 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EF4444]">
+              <AlertCircle className="w-3.5 h-3.5 text-white flex-shrink-0" />
+              <span className="text-xs font-medium text-white">
                 Credits running low.{" "}
-                <Link href="/dashboard/settings" className="text-[#FF9F0A] hover:underline">
+                <Link href="/dashboard/settings" className="text-white underline hover:text-white/80">
                   Add more in Settings
                 </Link>
               </span>
@@ -420,14 +421,13 @@ export default function ChatInterface({
                         : "bg-[rgba(255,255,255,0.04)]"
                     )}
                   >
-                    <div
-                      className="ai-star-xs"
+                    <Image
+                      src="/logo/ultron-logo.svg"
+                      alt="Send"
+                      width={14}
+                      height={14}
                       style={{
-                        width: 14,
-                        height: 14,
-                        background: input.trim()
-                          ? "linear-gradient(180deg, #fff 0%, rgba(255,255,255,0.6) 100%)"
-                          : "linear-gradient(180deg, rgba(255,255,255,0.2) 0%, rgba(255,255,255,0.08) 100%)",
+                        opacity: input.trim() ? 1 : 0.3,
                       }}
                     />
                   </button>

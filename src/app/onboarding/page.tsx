@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import { supabase } from "@/lib/supabase";
 import {
   AlertCircle,
@@ -202,17 +203,13 @@ export default function OnboardingPage() {
       <div className="w-full max-w-[480px] relative z-10">
         {/* Logo */}
         <div className="text-center mb-6">
-          <div
-            className="inline-flex items-center justify-center w-12 h-12 rounded-xl mb-4"
-            style={{
-              background:
-                "linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%)",
-            }}
-          >
-            <div className="w-9 h-9 rounded-lg bg-[#000000] flex items-center justify-center">
-              <div className="ai-star-sm" />
-            </div>
-          </div>
+          <Image
+            src="/logo/ultron-logo.svg"
+            alt="Ultron"
+            width={48}
+            height={48}
+            className="mx-auto mb-4"
+          />
         </div>
 
         {/* Progress bar */}
@@ -509,9 +506,9 @@ export default function OnboardingPage() {
               )}
 
               {error && (
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-[rgba(255,69,58,0.08)] border border-[rgba(255,69,58,0.2)]">
-                  <AlertCircle className="w-4 h-4 text-[#FF453A] flex-shrink-0" />
-                  <p className="text-sm text-[#FF453A]">{error}</p>
+                <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#EF4444]">
+                  <AlertCircle className="w-4 h-4 text-white flex-shrink-0" />
+                  <p className="text-sm font-medium text-white">{error}</p>
                 </div>
               )}
 

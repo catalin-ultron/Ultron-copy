@@ -288,22 +288,16 @@ export default function IntegrationsPage() {
 
       {/* Toast notifications */}
       {showGoogleSuccess && (
-        <div className="flex items-center gap-3 p-4 rounded-xl bg-[rgba(52,199,89,0.08)] border border-[rgba(52,199,89,0.2)]">
-          <Check className="w-5 h-5 text-[#34C759] flex-shrink-0" />
-          <div>
-            <p className="text-sm font-medium text-white">Google Workspace connected!</p>
-            <p className="text-xs text-[rgba(255,255,255,0.5)]">Ultron can now access Gmail, Calendar, Drive, Docs, Sheets, and Contacts.</p>
-          </div>
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#22C55E]">
+          <Check className="w-5 h-5 text-white flex-shrink-0" />
+          <p className="text-sm font-medium text-white">Google Workspace connected successfully.</p>
         </div>
       )}
 
       {showGoogleError && (
-        <div className="flex items-center gap-3 p-4 rounded-xl bg-[rgba(255,69,58,0.08)] border border-[rgba(255,69,58,0.2)]">
-          <Shield className="w-5 h-5 text-[#FF453A] flex-shrink-0" />
-          <div>
-            <p className="text-sm font-medium text-white">Google connection failed</p>
-            <p className="text-xs text-[rgba(255,255,255,0.5)]">Please try again. Make sure to approve all permissions.</p>
-          </div>
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#EF4444]">
+          <Shield className="w-5 h-5 text-white flex-shrink-0" />
+          <p className="text-sm font-medium text-white">Google connection failed. Please try again.</p>
         </div>
       )}
 

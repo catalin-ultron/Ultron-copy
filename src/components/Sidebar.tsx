@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -15,6 +16,7 @@ import {
   LogOut,
   Menu,
   X,
+  PanelLeftClose,
 } from "lucide-react";
 
 const navItems = [
@@ -43,27 +45,27 @@ export default function Sidebar() {
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className="flex items-center gap-3 px-5 pt-6 pb-5">
-        <div
-          className="flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center"
-          style={{ background: "linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%)" }}
-        >
-          <div className="w-6 h-6 rounded-full bg-black flex items-center justify-center">
-            <div className="ai-star-xs" />
-          </div>
-        </div>
+        <Image
+          src="/logo/ultron-logo.svg"
+          alt="Ultron"
+          width={32}
+          height={32}
+          className="flex-shrink-0"
+        />
         <span className="text-base font-heading font-semibold text-white tracking-wide">
-          Ultron AI
+          Ultron
         </span>
+        <PanelLeftClose className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto flex-shrink-0 hidden lg:block" />
       </div>
 
-      {/* Deploy me button */}
+      {/* New Chat button */}
       <div className="px-4 pb-5">
         <Link
           href="/dashboard/chat"
           className="w-full flex items-center justify-center gap-2 text-sm font-medium py-2.5 px-4 rounded-xl border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all duration-200"
         >
           <Sparkles className="w-4 h-4" />
-          Deploy me
+          New Chat
         </Link>
       </div>
 
@@ -131,7 +133,7 @@ export default function Sidebar() {
 
       {/* Mobile sidebar */}
       <div className={cn(
-        "lg:hidden fixed inset-y-0 left-0 z-50 w-56 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] transform transition-transform duration-300",
+        "lg:hidden fixed inset-y-0 left-0 z-50 w-60 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] transform transition-transform duration-300",
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <button onClick={() => setMobileOpen(false)} className="absolute top-5 right-4 p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white">
@@ -141,8 +143,14 @@ export default function Sidebar() {
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex flex-col w-52 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] flex-shrink-0">
-        {sidebarContent}
+      <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 relative">
+        {/* Sidebar background */}
+        <div className="absolute inset-0 bg-[#0A0A0A]" />
+        {/* Gradient right border */}
+        <div className="absolute top-0 right-0 bottom-0 w-px bg-gradient-to-b from-[rgba(255,255,255,0.06)] via-[rgba(255,255,255,0.06)] to-[rgba(218,78,36,0.4)]" />
+        <div className="relative z-10 flex flex-col h-full">
+          {sidebarContent}
+        </div>
       </aside>
     </>
   );

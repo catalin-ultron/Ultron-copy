@@ -250,23 +250,17 @@ export default function SettingsPage() {
 
       {/* Credits added success toast */}
       {showCreditsSuccess && (
-        <div className="flex items-center gap-3 p-4 rounded-xl bg-[rgba(52,199,89,0.08)] border border-[rgba(52,199,89,0.2)]">
-          <Check className="w-5 h-5 text-[#34C759] flex-shrink-0" />
-          <div>
-            <p className="text-sm font-medium text-white">Credits added to your account!</p>
-            <p className="text-xs text-[rgba(255,255,255,0.5)]">Your AI credits are ready to use.</p>
-          </div>
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#22C55E]">
+          <Check className="w-5 h-5 text-white flex-shrink-0" />
+          <p className="text-sm font-medium text-white">Credits added to your account!</p>
         </div>
       )}
 
       {/* Upgrade success toast */}
       {showUpgradeSuccess && (
-        <div className="flex items-center gap-3 p-4 rounded-xl bg-[rgba(52,199,89,0.08)] border border-[rgba(52,199,89,0.2)]">
-          <Check className="w-5 h-5 text-[#34C759] flex-shrink-0" />
-          <div>
-            <p className="text-sm font-medium text-white">Welcome to Max!</p>
-            <p className="text-xs text-[rgba(255,255,255,0.5)]">You now have full access to all features.</p>
-          </div>
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#22C55E]">
+          <Check className="w-5 h-5 text-white flex-shrink-0" />
+          <p className="text-sm font-medium text-white">Welcome to Max! You now have full access.</p>
         </div>
       )}
 
