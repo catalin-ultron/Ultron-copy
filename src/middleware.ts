@@ -1,5 +1,4 @@
 import { createServerClient } from "@supabase/ssr";
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 const AUTH_ROUTES = ["/login", "/signup", "/forgot-password"];
@@ -54,20 +53,13 @@ export async function middleware(request: NextRequest) {
   }
 
   // --- AUTHENTICATED — check onboarding from profiles table ---
-  let onboardingDone = false;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (serviceRoleKey) {
-    const admin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      serviceRoleKey
-    );
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("onboarding_completed")
-      .eq("id", user.id)
-      .single();
-    onboardingDone = profile?.onboarding_completed === true;
-  }
+  // Uses the authenticated session client (GRANTs applied on profiles)
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("onboarding_completed")
+    .eq("id", user.id)
+    .single();
+  const onboardingDone = profile?.onboarding_completed === true;
 
   // On auth pages (login/signup/forgot) → redirect away
   if (isAuthRoute) {
