@@ -119,83 +119,17 @@ export async function POST(req: Request) {
       channel: "web",
     });
 
-    // Get all conversation IDs for cross-channel history
-    const { data: userConvs } = await supabase
-      .from("conversations")
-      .select("id")
-      .eq("user_id", userId);
-    const allConvIds = userConvs?.map((c) => c.id) || [];
+    // Load current conversation history
+    const { data: history } = await supabase
+      .from("messages")
+      .select("role, content")
+      .eq("conversation_id", convId)
+      .order("created_at", { ascending: true })
+      .limit(50);
 
-    // Load current conversation history, cross-channel messages, and memory in parallel
-    const [currentHistoryRes, crossChannelRes, memoryRes] = await Promise.all([
-      supabase
-        .from("messages")
-        .select("role, content")
-        .eq("conversation_id", convId)
-        .order("created_at", { ascending: true })
-        .limit(50),
-      allConvIds.length > 0
-        ? supabase
-            .from("messages")
-            .select("role, content, channel")
-            .in("conversation_id", allConvIds)
-            .order("created_at", { ascending: false })
-            .limit(20)
-        : Promise.resolve({ data: [] as Array<{ role: string; content: string; channel: string | null }> }),
-      supabase
-        .from("user_memory")
-        .select("key, value")
-        .eq("user_id", userId),
-    ]);
-
-    // Build memory context
-    const memoryPairs = (memoryRes.data || [])
-      .map((m) => `- ${m.key}: ${m.value}`)
-      .join("\n");
-
-    // Build cross-channel summary (oldest first)
-    const crossChannelMsgs = (crossChannelRes.data || []).reverse();
-    const crossChannelSummary = crossChannelMsgs
-      .filter((m) => m.content && m.content.trim() !== "" && !m.content.startsWith("Error:"))
-      .map((m) => `[${m.channel || "web"}] ${m.role}: ${m.content.slice(0, 200)}`)
-      .join("\n");
-
-    // Build message array for OpenClaw
+    // Build message array — raw conversation history only
     const messages: Array<{ role: string; content: string }> = [];
-
-    // Inject user profile + cross-channel context + memory as a preamble
-    const contextLines: string[] = [];
-
-    // Profile context
-    const name = profile?.full_name || "Unknown";
-    const biz = profile?.business_name || "Not specified";
-    const icp = profile?.icp_description || "Not specified";
-    const voice = profile?.voice_tone || "Professional and clear";
-    const plats = profile?.platforms?.join(", ") || "None";
-    const bizDesc = profile?.business_description || "";
-    contextLines.push(`User is ${name} from ${biz}.${bizDesc ? ` Business: ${bizDesc}.` : ""} ICP: ${icp}. Voice: ${voice}. Platforms: ${plats}.`);
-
-    // Memory
-    if (memoryPairs) {
-      contextLines.push(`Recent memory:\n${memoryPairs}`);
-    }
-
-    // Cross-channel history
-    if (crossChannelSummary) {
-      contextLines.push(`Recent activity across channels:\n${crossChannelSummary}`);
-    }
-
-    messages.push({
-      role: "user",
-      content: `CONTEXT (do not respond to this): ${contextLines.join("\n\n")} Continue the conversation naturally.`,
-    });
-    messages.push({
-      role: "assistant",
-      content: "Understood.",
-    });
-
-    // Add current conversation history
-    for (const m of currentHistoryRes.data || []) {
+    for (const m of history || []) {
       if (m.role !== "user" && m.role !== "assistant") continue;
       if (!m.content || m.content.trim() === "") continue;
       if (m.content.startsWith("Error:")) continue;
@@ -205,6 +139,8 @@ export async function POST(req: Request) {
     if (messages.length === 0) {
       messages.push({ role: "user", content: message });
     }
+
+    console.log(`[Chat] conversation=${convId} messages=${messages.length}`);
 
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
