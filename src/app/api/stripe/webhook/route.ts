@@ -1,18 +1,19 @@
 import Stripe from "stripe";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-01-28.clover",
 });
 
-function getServiceClient() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
-  return createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, key);
+function getSupabaseClient() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  );
 }
 
 async function logBillingEvent(
-  admin: ReturnType<typeof getServiceClient>,
+  admin: SupabaseClient,
   event: Stripe.Event,
   userId: string | null,
   amount: number | null,
@@ -53,7 +54,7 @@ export async function POST(req: Request) {
       return Response.json({ error: "Invalid signature" }, { status: 400 });
     }
 
-    const admin = getServiceClient();
+    const admin = getSupabaseClient();
 
     switch (event.type) {
       case "checkout.session.completed": {

@@ -1,4 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
@@ -12,21 +11,11 @@ function generateWorkspaceCode(): string {
   return code;
 }
 
-function getServiceClient() {
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!serviceRoleKey) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
-  return createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    serviceRoleKey
-  );
-}
-
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
 
   if (code) {
-    // Use SSR client to exchange code and set cookies properly
     const cookieStore = await cookies();
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -48,10 +37,9 @@ export async function GET(request: Request) {
 
     if (data?.session?.user) {
       const userId = data.session.user.id;
-      // Use service role for profile operations (bypasses RLS)
-      const admin = getServiceClient();
 
-      const { data: existing } = await admin
+      // Use the authenticated SSR client (has user session after exchangeCodeForSession)
+      const { data: existing } = await supabase
         .from("profiles")
         .select("id, onboarding_completed")
         .eq("id", userId)
@@ -59,7 +47,7 @@ export async function GET(request: Request) {
 
       if (!existing) {
         // New user — create profile, send to onboarding
-        await admin.from("profiles").insert({
+        await supabase.from("profiles").insert({
           id: userId,
           full_name:
             data.session.user.user_metadata?.full_name ||
