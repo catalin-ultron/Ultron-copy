@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
@@ -16,7 +15,6 @@ function generateWorkspaceCode(): string {
 }
 
 export default function SignUpPage() {
-  const router = useRouter();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -63,7 +61,7 @@ export default function SignUpPage() {
           .from("profiles")
           .update({ full_name: fullName || null, onboarding_completed: false })
           .eq("id", userId);
-        router.push("/onboarding");
+        window.location.href = "/onboarding";
       } else {
         // Email confirmation required — show check-email state
         setEmailSent(true);

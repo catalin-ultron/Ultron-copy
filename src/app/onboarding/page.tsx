@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import {
   ArrowRight,
@@ -24,7 +23,6 @@ const PLATFORM_OPTIONS = [
 ];
 
 export default function OnboardingPage() {
-  const router = useRouter();
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -80,10 +78,11 @@ export default function OnboardingPage() {
   async function handleStep1Continue() {
     if (!fullName.trim() || !userId) return;
     setSaving(true);
-    await supabase
+    const { error } = await supabase
       .from("profiles")
       .update({ full_name: fullName.trim() })
       .eq("id", userId);
+    if (error) console.error("Step 1 save failed:", error.message);
     setSaving(false);
     setStep(2);
   }
@@ -91,7 +90,7 @@ export default function OnboardingPage() {
   async function handleStep2Continue() {
     if (!userId) return;
     setSaving(true);
-    await supabase
+    const { error } = await supabase
       .from("profiles")
       .update({
         business_name: businessName || null,
@@ -101,6 +100,7 @@ export default function OnboardingPage() {
         platforms: platforms.length > 0 ? platforms : null,
       })
       .eq("id", userId);
+    if (error) console.error("Step 2 save failed:", error.message);
     setSaving(false);
     setStep(3);
   }
@@ -108,13 +108,18 @@ export default function OnboardingPage() {
   async function handleFinish() {
     if (!userId) return;
     setSaving(true);
-    await supabase
+    const { error } = await supabase
       .from("profiles")
       .update({ onboarding_completed: true })
       .eq("id", userId);
     setSaving(false);
-    router.push("/dashboard");
-    router.refresh();
+
+    if (error) {
+      console.error("Failed to complete onboarding:", error.message);
+    }
+
+    // Full page navigation so middleware re-evaluates with fresh cookie state
+    window.location.href = "/dashboard";
   }
 
   function handleCopyCode() {
