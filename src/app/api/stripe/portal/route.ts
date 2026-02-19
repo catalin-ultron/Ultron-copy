@@ -1,8 +1,7 @@
 import Stripe from "stripe";
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { User } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -11,7 +10,7 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
   apiVersion: "2026-01-28.clover",
 });
 
-async function getAuthClient(req: Request): Promise<{ client: SupabaseClient; user: User } | null> {
+async function getAuthUser(req: Request) {
   const authHeader = req.headers.get("authorization");
   const accessToken = authHeader?.replace("Bearer ", "");
 
@@ -20,29 +19,45 @@ async function getAuthClient(req: Request): Promise<{ client: SupabaseClient; us
       global: { headers: { Authorization: `Bearer ${accessToken}` } },
     });
     const { data: { user }, error } = await client.auth.getUser(accessToken);
-    if (user && !error) return { client, user };
+    if (user && !error) return user;
   }
 
   const cookieStore = await cookies();
-  const client = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() { return cookieStore.getAll(); },
       setAll() {},
     },
   });
-  const { data: { user }, error } = await client.auth.getUser();
-  if (user && !error) return { client, user };
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (user && !error) return user;
   return null;
+}
+
+function getServiceClient() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
+  return createClient(supabaseUrl, key);
 }
 
 export async function POST(req: Request) {
   try {
-    const auth = await getAuthClient(req);
-    if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    const user = await getAuthUser(req);
+    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-    const meta = auth.user.user_metadata || {};
+    const admin = getServiceClient();
+    const { data: profile, error: profileError } = await admin
+      .from("profiles")
+      .select("stripe_customer_id")
+      .eq("id", user.id)
+      .single();
 
-    if (!meta.stripe_customer_id) {
+    if (profileError) {
+      console.error("[Stripe Portal] Profile error:", profileError.message);
+      return Response.json({ error: profileError.message }, { status: 500 });
+    }
+
+    if (!profile?.stripe_customer_id) {
       return Response.json(
         { error: "No subscription found. Please upgrade first." },
         { status: 400 }
@@ -50,7 +65,7 @@ export async function POST(req: Request) {
     }
 
     const session = await stripe.billingPortal.sessions.create({
-      customer: meta.stripe_customer_id,
+      customer: profile.stripe_customer_id,
       return_url: "https://app.51ultron.com/dashboard/settings",
     });
 

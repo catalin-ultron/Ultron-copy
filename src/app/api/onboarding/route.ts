@@ -1,7 +1,6 @@
-import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { User } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -15,7 +14,7 @@ function generateWorkspaceCode(): string {
   return code;
 }
 
-async function getAuthClient(req: Request): Promise<{ client: SupabaseClient; user: User } | null> {
+async function getAuthUser(req: Request) {
   const authHeader = req.headers.get("authorization");
   const accessToken = authHeader?.replace("Bearer ", "");
 
@@ -24,31 +23,37 @@ async function getAuthClient(req: Request): Promise<{ client: SupabaseClient; us
       global: { headers: { Authorization: `Bearer ${accessToken}` } },
     });
     const { data: { user }, error } = await client.auth.getUser(accessToken);
-    if (user && !error) return { client, user };
+    if (user && !error) return user;
   }
 
   const cookieStore = await cookies();
-  const client = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
     cookies: {
       getAll() { return cookieStore.getAll(); },
       setAll() {},
     },
   });
-  const { data: { user }, error } = await client.auth.getUser();
-  if (user && !error) return { client, user };
+  const { data: { user }, error } = await supabase.auth.getUser();
+  if (user && !error) return user;
   return null;
 }
 
-// PATCH — update profile fields during onboarding steps (stored in user_metadata)
+function getServiceClient() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!key) throw new Error("SUPABASE_SERVICE_ROLE_KEY is not set");
+  return createClient(supabaseUrl, key);
+}
+
+// PATCH — update profile fields during onboarding steps
 export async function PATCH(req: Request) {
   try {
-    const auth = await getAuthClient(req);
-    if (!auth) {
+    const user = await getAuthUser(req);
+    if (!user) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const { client: db } = auth;
 
     const body = await req.json();
+    const admin = getServiceClient();
 
     const allowed = [
       "full_name",
@@ -67,10 +72,36 @@ export async function PATCH(req: Request) {
       return Response.json({ error: "No valid fields" }, { status: 400 });
     }
 
-    // Store in user_metadata via Auth API (bypasses table permissions)
-    const { error } = await db.auth.updateUser({ data: updates });
+    // Ensure profile exists (upsert)
+    const { data: existing } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("id", user.id)
+      .single();
+
+    if (!existing) {
+      const { error: insertError } = await admin.from("profiles").insert({
+        id: user.id,
+        full_name: user.user_metadata?.full_name || null,
+        plan: "free",
+        workspace_code: generateWorkspaceCode(),
+        onboarding_completed: false,
+        ...updates,
+      });
+      if (insertError) {
+        console.error("[Onboarding PATCH] Insert failed:", insertError.message);
+        return Response.json({ error: insertError.message }, { status: 500 });
+      }
+      return Response.json({ ok: true });
+    }
+
+    const { error } = await admin
+      .from("profiles")
+      .update(updates)
+      .eq("id", user.id);
+
     if (error) {
-      console.error("[Onboarding PATCH] updateUser failed:", error.message);
+      console.error("[Onboarding PATCH] Update failed:", error.message);
       return Response.json({ error: error.message }, { status: 500 });
     }
 
@@ -85,26 +116,42 @@ export async function PATCH(req: Request) {
 // POST — complete onboarding
 export async function POST(req: Request) {
   try {
-    const auth = await getAuthClient(req);
-    if (!auth) {
+    const user = await getAuthUser(req);
+    if (!user) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const { client: db, user } = auth;
 
-    // Generate workspace code if not already set
-    const workspaceCode = user.user_metadata?.workspace_code || generateWorkspaceCode();
+    const admin = getServiceClient();
 
-    // Mark onboarding complete in user_metadata (bypasses table permissions)
-    const { error } = await db.auth.updateUser({
-      data: {
+    // Ensure profile exists
+    const { data: existing } = await admin
+      .from("profiles")
+      .select("id")
+      .eq("id", user.id)
+      .single();
+
+    if (!existing) {
+      const { error: insertError } = await admin.from("profiles").insert({
+        id: user.id,
+        full_name: user.user_metadata?.full_name || null,
+        plan: "free",
+        workspace_code: generateWorkspaceCode(),
         onboarding_completed: true,
-        workspace_code: workspaceCode,
-        plan: user.user_metadata?.plan || "free",
-      },
-    });
+      });
+      if (insertError) {
+        console.error("[Onboarding POST] Insert failed:", insertError.message);
+        return Response.json({ error: insertError.message }, { status: 500 });
+      }
+      return Response.json({ ok: true });
+    }
+
+    const { error } = await admin
+      .from("profiles")
+      .update({ onboarding_completed: true })
+      .eq("id", user.id);
 
     if (error) {
-      console.error("[Onboarding POST] updateUser failed:", error.message);
+      console.error("[Onboarding POST] Complete failed:", error.message);
       return Response.json({ error: error.message }, { status: 500 });
     }
 
