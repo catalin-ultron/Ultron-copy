@@ -7,10 +7,6 @@ import { User } from "@supabase/supabase-js";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: "2026-01-28.clover",
-});
-
 async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User } | null> {
   const authHeader = req.headers.get("authorization");
   const accessToken = authHeader?.replace("Bearer ", "");
@@ -37,6 +33,10 @@ async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User }
 
 export async function POST(req: Request) {
   try {
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+      apiVersion: "2026-01-28.clover",
+    });
+
     const auth = await getAuth(req);
     if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
