@@ -32,48 +32,48 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4 relative">
+    <div className="min-h-screen bg-[#000000] flex items-center justify-center px-4 relative">
       <div className="ambient-glow" />
 
-      <div className="w-full max-w-md relative z-10">
+      <div className="w-full max-w-[420px] relative z-10">
         {/* Logo */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-10">
           <div
-            className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-6"
+            className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-5"
             style={{
               background:
                 "linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%)",
             }}
           >
-            <div className="w-12 h-12 rounded-xl bg-background flex items-center justify-center">
+            <div className="w-12 h-12 rounded-xl bg-[#000000] flex items-center justify-center">
               <div className="ai-star" />
             </div>
           </div>
-          <h1 className="text-3xl font-heading font-bold text-text-primary mb-2">
+          <h1 className="text-3xl font-heading font-bold text-white tracking-tight">
             ULTRON
           </h1>
-          <p className="text-text-secondary font-body text-sm">
+          <p className="text-[rgba(255,255,255,0.4)] text-sm mt-2">
             The Growth Engine Behind Founder-Led Businesses
           </p>
         </div>
 
         {/* Card */}
-        <div className="card p-8">
+        <div className="bg-[#0A0A0A] border border-[rgba(255,255,255,0.08)] rounded-xl p-8">
           {sent ? (
             <div className="text-center space-y-4">
               <div className="w-12 h-12 rounded-xl bg-[rgba(52,199,89,0.1)] border border-[rgba(52,199,89,0.2)] flex items-center justify-center mx-auto">
                 <Mail className="w-6 h-6 text-[#34C759]" />
               </div>
-              <h2 className="text-xl font-heading font-semibold text-text-primary">
+              <h2 className="text-xl font-heading font-semibold text-white">
                 Check your email
               </h2>
-              <p className="text-sm text-[rgba(255,255,255,0.5)]">
+              <p className="text-sm text-[rgba(255,255,255,0.4)]">
                 We sent a password reset link to{" "}
                 <span className="text-white font-medium">{email}</span>
               </p>
               <Link
                 href="/login"
-                className="inline-flex items-center gap-2 text-sm text-primary hover:text-primary-hover transition-colors font-medium mt-4"
+                className="inline-flex items-center gap-2 text-sm text-[#DA4E24] hover:text-[#E8622C] transition-colors font-medium mt-4"
               >
                 <ArrowLeft className="w-4 h-4" />
                 Back to sign in
@@ -81,7 +81,7 @@ export default function ForgotPasswordPage() {
             </div>
           ) : (
             <>
-              <h2 className="text-xl font-heading font-semibold text-text-primary mb-2">
+              <h2 className="text-xl font-heading font-semibold text-white mb-2">
                 Reset your password
               </h2>
               <p className="text-sm text-[rgba(255,255,255,0.4)] mb-6">
@@ -89,9 +89,9 @@ export default function ForgotPasswordPage() {
               </p>
 
               {error && (
-                <div className="flex items-center gap-2 p-3 rounded-lg bg-danger-muted border border-danger/20 mb-4">
-                  <AlertCircle className="w-4 h-4 text-danger flex-shrink-0" />
-                  <p className="text-sm text-danger">{error}</p>
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-[rgba(255,69,58,0.08)] border border-[rgba(255,69,58,0.2)] mb-5">
+                  <AlertCircle className="w-4 h-4 text-[#FF453A] flex-shrink-0" />
+                  <p className="text-sm text-[#FF453A]">{error}</p>
                 </div>
               )}
 
@@ -104,7 +104,7 @@ export default function ForgotPasswordPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="input-field w-full"
+                    className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
                     placeholder="you@company.com"
                     required
                   />
@@ -112,7 +112,7 @@ export default function ForgotPasswordPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full py-2.5 px-5 rounded-xl font-medium text-white transition-all duration-200 flex items-center justify-center gap-2 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:bg-[#DA4E24]"
                 >
                   {loading ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -128,7 +128,7 @@ export default function ForgotPasswordPage() {
               <div className="mt-6 text-center">
                 <Link
                   href="/login"
-                  className="inline-flex items-center gap-2 text-sm text-text-tertiary hover:text-text-secondary transition-colors"
+                  className="inline-flex items-center gap-2 text-sm text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Back to sign in

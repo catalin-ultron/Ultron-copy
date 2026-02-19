@@ -102,50 +102,48 @@ export default function SignUpPage() {
 
   if (checking) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-        </div>
+      <div className="min-h-screen bg-[#000000] flex items-center justify-center">
+        <div className="w-10 h-10 border-2 border-[#DA4E24] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4 relative">
+    <div className="min-h-screen bg-[#000000] flex items-center justify-center px-4 relative">
       <div className="ambient-glow" />
 
-      <div className="w-full max-w-md relative z-10">
+      <div className="w-full max-w-[420px] relative z-10">
         {/* Logo */}
-        <div className="text-center mb-8">
+        <div className="text-center mb-10">
           <div
-            className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-6"
+            className="inline-flex items-center justify-center w-16 h-16 rounded-2xl mb-5"
             style={{
               background:
                 "linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%)",
             }}
           >
-            <div className="w-12 h-12 rounded-xl bg-background flex items-center justify-center">
+            <div className="w-12 h-12 rounded-xl bg-[#000000] flex items-center justify-center">
               <div className="ai-star" />
             </div>
           </div>
-          <h1 className="text-3xl font-heading font-bold text-text-primary mb-2">
+          <h1 className="text-3xl font-heading font-bold text-white tracking-tight">
             ULTRON
           </h1>
-          <p className="text-text-secondary font-body text-sm">
+          <p className="text-[rgba(255,255,255,0.4)] text-sm mt-2">
             The Growth Engine Behind Founder-Led Businesses
           </p>
         </div>
 
         {/* Card */}
-        <div className="card p-8">
-          <h2 className="text-xl font-heading font-semibold text-text-primary mb-6">
+        <div className="bg-[#0A0A0A] border border-[rgba(255,255,255,0.08)] rounded-xl p-8">
+          <h2 className="text-xl font-heading font-semibold text-white mb-6">
             Create your account
           </h2>
 
           {error && (
-            <div className="flex items-center gap-2 p-3 rounded-lg bg-danger-muted border border-danger/20 mb-4">
-              <AlertCircle className="w-4 h-4 text-danger flex-shrink-0" />
-              <p className="text-sm text-danger">{error}</p>
+            <div className="flex items-center gap-2 p-3 rounded-lg bg-[rgba(255,69,58,0.08)] border border-[rgba(255,69,58,0.2)] mb-5">
+              <AlertCircle className="w-4 h-4 text-[#FF453A] flex-shrink-0" />
+              <p className="text-sm text-[#FF453A]">{error}</p>
             </div>
           )}
 
@@ -158,7 +156,7 @@ export default function SignUpPage() {
                 type="text"
                 value={fullName}
                 onChange={(e) => setFullName(e.target.value)}
-                className="input-field w-full"
+                className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
                 placeholder="Your full name"
                 required
               />
@@ -171,7 +169,7 @@ export default function SignUpPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="input-field w-full"
+                className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
                 placeholder="you@company.com"
                 required
               />
@@ -185,7 +183,7 @@ export default function SignUpPage() {
                   type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="input-field w-full pr-10"
+                  className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 pr-10 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
                   placeholder="Min 8 characters"
                   required
                   minLength={8}
@@ -193,7 +191,7 @@ export default function SignUpPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-text-tertiary hover:text-text-secondary transition-colors"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors"
                 >
                   {showPassword ? (
                     <EyeOff className="w-4 h-4" />
@@ -212,10 +210,11 @@ export default function SignUpPage() {
                 </p>
               )}
             </div>
+
             <button
               type="submit"
               disabled={loading}
-              className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-2.5 px-5 rounded-xl font-medium text-white transition-all duration-200 flex items-center justify-center gap-2 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:bg-[#DA4E24]"
             >
               {loading ? (
                 <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -228,19 +227,23 @@ export default function SignUpPage() {
             </button>
           </form>
 
+          {/* Divider */}
           <div className="relative my-6">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-border" />
+              <div className="w-full border-t border-[rgba(255,255,255,0.08)]" />
             </div>
             <div className="relative flex justify-center text-xs">
-              <span className="px-3 bg-surface text-text-tertiary">or</span>
+              <span className="px-3 bg-[#0A0A0A] text-[rgba(255,255,255,0.3)]">
+                or
+              </span>
             </div>
           </div>
 
+          {/* Google button */}
           <button
             onClick={handleGoogleSignIn}
             disabled={loading}
-            className="btn-secondary w-full flex items-center justify-center gap-3 py-2.5 disabled:opacity-50"
+            className="w-full py-2.5 px-5 rounded-xl font-medium text-white transition-all duration-200 flex items-center justify-center gap-3 bg-transparent border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] disabled:opacity-40"
           >
             <svg className="w-4 h-4" viewBox="0 0 24 24">
               <path
@@ -263,24 +266,25 @@ export default function SignUpPage() {
             Continue with Google
           </button>
 
-          <p className="text-center text-sm text-text-tertiary mt-6">
+          <p className="text-center text-sm text-[rgba(255,255,255,0.3)] mt-6">
             Already have an account?{" "}
             <Link
               href="/login"
-              className="text-primary hover:text-primary-hover transition-colors font-medium"
+              className="text-[#DA4E24] hover:text-[#E8622C] transition-colors font-medium"
             >
               Sign in
             </Link>
           </p>
         </div>
 
-        <p className="text-center text-xs text-text-tertiary mt-6">
+        {/* Footer */}
+        <p className="text-center text-xs text-[rgba(255,255,255,0.25)] mt-6 leading-relaxed">
           By creating an account, you agree to Ultron&apos;s{" "}
           <a
             href="https://51ultron.com/terms-conditions"
             target="_blank"
             rel="noopener noreferrer"
-            className="underline hover:text-text-secondary transition-colors"
+            className="underline hover:text-[rgba(255,255,255,0.5)] transition-colors"
           >
             Terms of Service
           </a>{" "}
@@ -289,7 +293,7 @@ export default function SignUpPage() {
             href="https://51ultron.com/privacy-policy"
             target="_blank"
             rel="noopener noreferrer"
-            className="underline hover:text-text-secondary transition-colors"
+            className="underline hover:text-[rgba(255,255,255,0.5)] transition-colors"
           >
             Privacy Policy
           </a>

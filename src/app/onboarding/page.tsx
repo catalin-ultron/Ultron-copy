@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { cn } from "@/lib/utils";
 import {
   ArrowRight,
   Check,
@@ -67,7 +66,9 @@ export default function OnboardingPage() {
       }
 
       if (profile) {
-        setFullName(profile.full_name || session.user.user_metadata?.full_name || "");
+        setFullName(
+          profile.full_name || session.user.user_metadata?.full_name || ""
+        );
         setBusinessName(profile.business_name || "");
         setBusinessDescription(profile.business_description || "");
         setIcpDescription(profile.icp_description || "");
@@ -136,19 +137,17 @@ export default function OnboardingPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="w-10 h-10 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-        </div>
+      <div className="min-h-screen bg-[#000000] flex items-center justify-center">
+        <div className="w-10 h-10 border-2 border-[#DA4E24] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center px-4 relative">
+    <div className="min-h-screen bg-[#000000] flex items-center justify-center px-4 py-12 relative">
       <div className="ambient-glow" />
 
-      <div className="w-full max-w-lg relative z-10">
+      <div className="w-full max-w-[480px] relative z-10">
         {/* Logo */}
         <div className="text-center mb-6">
           <div
@@ -158,34 +157,30 @@ export default function OnboardingPage() {
                 "linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%)",
             }}
           >
-            <div className="w-9 h-9 rounded-lg bg-background flex items-center justify-center">
+            <div className="w-9 h-9 rounded-lg bg-[#000000] flex items-center justify-center">
               <div className="ai-star-sm" />
             </div>
           </div>
         </div>
 
         {/* Progress bar */}
-        <div className="flex items-center gap-2 mb-8 max-w-xs mx-auto">
+        <div className="flex items-center gap-2 mb-2 max-w-[200px] mx-auto">
           {[1, 2, 3].map((s) => (
-            <div key={s} className="flex-1 flex items-center gap-2">
-              <div
-                className={cn(
-                  "h-1.5 rounded-full flex-1 transition-all duration-300",
-                  s <= step
-                    ? "bg-[#DA4E24]"
-                    : "bg-[rgba(255,255,255,0.08)]"
-                )}
-              />
-            </div>
+            <div
+              key={s}
+              className={`h-1 rounded-full flex-1 transition-all duration-300 ${
+                s <= step ? "bg-[#DA4E24]" : "bg-[rgba(255,255,255,0.08)]"
+              }`}
+            />
           ))}
         </div>
-
-        <div className="text-center text-xs text-[rgba(255,255,255,0.3)] mb-6">
+        <p className="text-center text-xs text-[rgba(255,255,255,0.25)] mb-8">
           Step {step} of 3
-        </div>
+        </p>
 
-        {/* Step content */}
-        <div className="card p-8">
+        {/* Card */}
+        <div className="bg-[#0A0A0A] border border-[rgba(255,255,255,0.08)] rounded-xl p-8">
+          {/* === STEP 1: Welcome === */}
           {step === 1 && (
             <div className="space-y-6">
               <div className="text-center">
@@ -206,7 +201,7 @@ export default function OnboardingPage() {
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  className="input-field w-full"
+                  className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
                   placeholder="Your name"
                   autoFocus
                   onKeyDown={(e) => {
@@ -218,7 +213,7 @@ export default function OnboardingPage() {
               <button
                 onClick={handleStep1Continue}
                 disabled={!fullName.trim() || saving}
-                className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-2.5 px-5 rounded-xl font-medium text-white transition-all duration-200 flex items-center justify-center gap-2 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:bg-[#DA4E24]"
               >
                 {saving ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -232,6 +227,7 @@ export default function OnboardingPage() {
             </div>
           )}
 
+          {/* === STEP 2: Business === */}
           {step === 2 && (
             <div className="space-y-5">
               <div className="text-center">
@@ -252,7 +248,7 @@ export default function OnboardingPage() {
                   type="text"
                   value={businessName}
                   onChange={(e) => setBusinessName(e.target.value)}
-                  className="input-field w-full"
+                  className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
                   placeholder="Your company name"
                 />
               </div>
@@ -264,7 +260,7 @@ export default function OnboardingPage() {
                 <textarea
                   value={businessDescription}
                   onChange={(e) => setBusinessDescription(e.target.value)}
-                  className="input-field w-full h-20 resize-none"
+                  className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)] h-20 resize-none"
                   placeholder="e.g. We sell automation tools to marketing agencies"
                 />
               </div>
@@ -276,7 +272,7 @@ export default function OnboardingPage() {
                 <textarea
                   value={icpDescription}
                   onChange={(e) => setIcpDescription(e.target.value)}
-                  className="input-field w-full h-20 resize-none"
+                  className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)] h-20 resize-none"
                   placeholder="e.g. Marketing agency owners doing $500K-$5M revenue"
                 />
               </div>
@@ -289,7 +285,7 @@ export default function OnboardingPage() {
                   <button
                     type="button"
                     onClick={() => setVoiceOpen(!voiceOpen)}
-                    className="input-field w-full text-left flex items-center justify-between"
+                    className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-left flex items-center justify-between outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
                   >
                     <span
                       className={
@@ -301,10 +297,7 @@ export default function OnboardingPage() {
                       {voiceTone || "Select a tone"}
                     </span>
                     <ChevronDown
-                      className={cn(
-                        "w-4 h-4 text-[rgba(255,255,255,0.3)] transition-transform",
-                        voiceOpen && "rotate-180"
-                      )}
+                      className={`w-4 h-4 text-[rgba(255,255,255,0.3)] transition-transform ${voiceOpen ? "rotate-180" : ""}`}
                     />
                   </button>
                   {voiceOpen && (
@@ -316,12 +309,11 @@ export default function OnboardingPage() {
                             setVoiceTone(option);
                             setVoiceOpen(false);
                           }}
-                          className={cn(
-                            "w-full text-left px-4 py-2.5 text-sm transition-colors",
+                          className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${
                             voiceTone === option
                               ? "text-[#DA4E24] bg-[rgba(218,78,36,0.05)]"
                               : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
-                          )}
+                          }`}
                         >
                           {option}
                         </button>
@@ -342,12 +334,11 @@ export default function OnboardingPage() {
                       <button
                         key={platform}
                         onClick={() => togglePlatform(platform)}
-                        className={cn(
-                          "px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border",
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors border ${
                           isActive
                             ? "bg-[rgba(218,78,36,0.1)] text-[#DA4E24] border-[rgba(218,78,36,0.2)]"
                             : "bg-transparent text-[rgba(255,255,255,0.3)] border-[rgba(255,255,255,0.08)] hover:text-[rgba(255,255,255,0.5)]"
-                        )}
+                        }`}
                       >
                         {platform}
                       </button>
@@ -359,7 +350,7 @@ export default function OnboardingPage() {
               <button
                 onClick={handleStep2Continue}
                 disabled={saving}
-                className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="w-full py-2.5 px-5 rounded-xl font-medium text-white transition-all duration-200 flex items-center justify-center gap-2 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:bg-[#DA4E24]"
               >
                 {saving ? (
                   <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -373,6 +364,7 @@ export default function OnboardingPage() {
             </div>
           )}
 
+          {/* === STEP 3: Connect Channel === */}
           {step === 3 && (
             <div className="space-y-6">
               <div className="text-center">
@@ -385,7 +377,7 @@ export default function OnboardingPage() {
                 </p>
               </div>
 
-              {/* Channel cards */}
+              {/* Channel cards — same pattern as dashboard Get Started cards */}
               <div className="grid grid-cols-2 gap-3">
                 {/* Telegram */}
                 <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 space-y-3">
@@ -433,7 +425,7 @@ export default function OnboardingPage() {
                 </div>
               </div>
 
-              {/* Workspace code */}
+              {/* Workspace code — same styling as dashboard + settings */}
               {workspaceCode && (
                 <div className="p-4 rounded-xl bg-[rgba(218,78,36,0.05)] border border-[rgba(218,78,36,0.15)]">
                   <p className="text-xs text-[rgba(255,255,255,0.5)] mb-2">
@@ -468,7 +460,7 @@ export default function OnboardingPage() {
                 <button
                   onClick={handleFinish}
                   disabled={saving}
-                  className="btn-primary w-full flex items-center justify-center gap-2 py-2.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full py-2.5 px-5 rounded-xl font-medium text-white transition-all duration-200 flex items-center justify-center gap-2 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:bg-[#DA4E24]"
                 >
                   {saving ? (
                     <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -482,7 +474,7 @@ export default function OnboardingPage() {
                 <button
                   onClick={handleFinish}
                   disabled={saving}
-                  className="w-full text-center text-sm text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.6)] transition-colors py-2"
+                  className="w-full text-center text-sm text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors py-2"
                 >
                   Skip, I&apos;ll chat on the web
                 </button>
