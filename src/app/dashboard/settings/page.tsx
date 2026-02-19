@@ -32,6 +32,7 @@ export default function SettingsPage() {
   const [channels, setChannels] = useState<ChannelConnection[]>([]);
   const [copied, setCopied] = useState(false);
   const [upgradeLoading, setUpgradeLoading] = useState(false);
+  const [upgradeError, setUpgradeError] = useState<string | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
   const [showUpgradeSuccess, setShowUpgradeSuccess] = useState(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -102,6 +103,7 @@ export default function SettingsPage() {
 
   async function handleUpgrade() {
     setUpgradeLoading(true);
+    setUpgradeError(null);
     try {
       const res = await fetch("/api/stripe/checkout", {
         method: "POST",
@@ -115,10 +117,13 @@ export default function SettingsPage() {
         window.location.href = data.url;
       } else {
         console.error("Checkout error:", data.error);
+        setUpgradeError(data.error || "Checkout failed");
         setUpgradeLoading(false);
       }
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       console.error("Checkout error:", err);
+      setUpgradeError(msg);
       setUpgradeLoading(false);
     }
   }
@@ -425,17 +430,22 @@ export default function SettingsPage() {
                 </button>
               </div>
             ) : (
-              <button
-                onClick={handleUpgrade}
-                disabled={upgradeLoading}
-                className="w-full text-sm py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium flex items-center justify-center gap-2 disabled:opacity-40"
-              >
-                {upgradeLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  "Upgrade"
+              <>
+                <button
+                  onClick={handleUpgrade}
+                  disabled={upgradeLoading}
+                  className="w-full text-sm py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium flex items-center justify-center gap-2 disabled:opacity-40"
+                >
+                  {upgradeLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    "Upgrade"
+                  )}
+                </button>
+                {upgradeError && (
+                  <p className="text-xs text-[#FF453A] mt-2">{upgradeError}</p>
                 )}
-              </button>
+              </>
             )}
           </div>
         </div>
