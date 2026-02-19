@@ -75,21 +75,6 @@ export default function IntegrationsPage() {
   const [showGoogleError, setShowGoogleError] = useState(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (searchParams.get("google") === "connected") {
-      setShowGoogleSuccess(true);
-      window.history.replaceState({}, "", "/dashboard/integrations");
-      setTimeout(() => setShowGoogleSuccess(false), 5000);
-      // Refetch integrations to pick up the newly connected Google status
-      fetchIntegrations();
-    }
-    if (searchParams.get("google") === "error") {
-      setShowGoogleError(true);
-      window.history.replaceState({}, "", "/dashboard/integrations");
-      setTimeout(() => setShowGoogleError(false), 5000);
-    }
-  }, [searchParams, fetchIntegrations]);
-
   const fetchIntegrations = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) { setLoading(false); return; }
@@ -115,6 +100,21 @@ export default function IntegrationsPage() {
     if (data) setIntegrations(data);
     setLoading(false);
   }, []);
+
+  useEffect(() => {
+    if (searchParams.get("google") === "connected") {
+      setShowGoogleSuccess(true);
+      window.history.replaceState({}, "", "/dashboard/integrations");
+      setTimeout(() => setShowGoogleSuccess(false), 5000);
+      // Refetch integrations to pick up the newly connected Google status
+      fetchIntegrations();
+    }
+    if (searchParams.get("google") === "error") {
+      setShowGoogleError(true);
+      window.history.replaceState({}, "", "/dashboard/integrations");
+      setTimeout(() => setShowGoogleError(false), 5000);
+    }
+  }, [searchParams, fetchIntegrations]);
 
   useEffect(() => { fetchIntegrations(); }, [fetchIntegrations]);
 
