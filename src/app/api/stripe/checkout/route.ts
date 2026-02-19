@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import Stripe from "stripe";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
