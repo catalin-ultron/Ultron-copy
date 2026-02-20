@@ -16,7 +16,6 @@ type IntegrationCardProps = {
   onDisconnect: () => Promise<void>;
   onOAuthConnect?: () => void;
   comingSoon?: boolean;
-  accentColor?: string;
   statusLabel?: string;
 };
 
@@ -24,7 +23,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
   const {
     name, description, icon, connected, isOAuth,
     onConnect, onDisconnect, onOAuthConnect,
-    comingSoon, accentColor, statusLabel,
+    comingSoon, statusLabel,
   } = props;
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [apiKey, setApiKey] = useState("");
@@ -54,23 +53,17 @@ export default function IntegrationCard(props: IntegrationCardProps) {
   return (
     <div
       className={cn(
-        "relative overflow-hidden border rounded-xl p-5 transition-all duration-200 flex flex-col min-h-[180px]",
+        "border rounded-xl p-5 transition-all duration-200 flex flex-col min-h-[180px]",
         comingSoon
           ? "border-[rgba(255,255,255,0.05)] opacity-50 pointer-events-none"
           : connected
-            ? "border-[rgba(52,199,89,0.15)] hover:border-[rgba(52,199,89,0.25)]"
-            : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.15)]"
+            ? "border-[rgba(255,255,255,0.12)]"
+            : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.12)]"
       )}
     >
       {/* Top: Icon + Name + Description */}
       <div className="flex items-start gap-4 mb-4">
-        <div
-          className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 border"
-          style={{
-            backgroundColor: accentColor ? `${accentColor}10` : "rgba(255,255,255,0.04)",
-            borderColor: accentColor ? `${accentColor}20` : "rgba(255,255,255,0.06)",
-          }}
-        >
+        <div className="w-11 h-11 rounded-xl flex items-center justify-center flex-shrink-0 border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.04)]">
           {icon}
         </div>
         <div className="flex-1 min-w-0">
@@ -86,12 +79,9 @@ export default function IntegrationCard(props: IntegrationCardProps) {
       <div className="flex items-center justify-between pt-3 border-t border-[rgba(255,255,255,0.06)]">
         <div className="flex items-center gap-2">
           {connected ? (
-            <>
-              <div className="w-2 h-2 rounded-full bg-[#34C759] animate-pulse-glow" />
-              <span className="text-xs text-[#34C759] font-medium truncate max-w-[180px]">
-                {statusLabel || "Connected"}
-              </span>
-            </>
+            <span className="text-xs text-[rgba(255,255,255,0.5)] font-medium truncate max-w-[180px]">
+              {statusLabel || "Connected"}
+            </span>
           ) : comingSoon ? (
             <span className="text-xs text-[rgba(255,255,255,0.25)] font-medium">Coming soon</span>
           ) : (
@@ -154,16 +144,6 @@ export default function IntegrationCard(props: IntegrationCardProps) {
           </div>
         </div>
       )}
-
-      {/* Subtle bottom gradient glow */}
-      <div
-        className="absolute bottom-0 left-0 right-0 h-16 pointer-events-none"
-        style={{
-          background: accentColor
-            ? `linear-gradient(to top, ${accentColor}08, transparent)`
-            : "linear-gradient(to top, rgba(255,255,255,0.01), transparent)",
-        }}
-      />
     </div>
   );
 }

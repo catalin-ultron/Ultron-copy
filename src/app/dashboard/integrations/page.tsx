@@ -16,6 +16,7 @@ import {
   CreditCard,
   Zap,
   Database,
+  AlertCircle,
 } from "lucide-react";
 
 type IntegrationDef = {
@@ -25,7 +26,6 @@ type IntegrationDef = {
   missingMessage: string;
   icon: React.ReactNode;
   category: string;
-  accentColor: string;
 };
 
 // Non-Google integrations that use API keys
@@ -35,27 +35,24 @@ const apiKeyIntegrations: IntegrationDef[] = [
     name: "Apollo.io",
     description: "Unlock verified lead data and contact info",
     missingMessage: "Without Apollo, Ultron can't look up verified emails or company data for your prospects.",
-    icon: <Users className="w-5 h-5 text-[#FFD60A]" />,
+    icon: <Users className="w-5 h-5 text-white" />,
     category: "AI Tools",
-    accentColor: "#FFD60A",
   },
   {
     provider: "apify",
     name: "Apify",
     description: "Deep social media scraping and research",
     missingMessage: "Without Apify, Ultron can't scrape LinkedIn profiles, company pages, or social media data.",
-    icon: <Search className="w-5 h-5 text-[#34C759]" />,
+    icon: <Search className="w-5 h-5 text-white" />,
     category: "AI Tools",
-    accentColor: "#34C759",
   },
   {
     provider: "zerobounce",
     name: "ZeroBounce",
     description: "Email verification before outreach",
     missingMessage: "Without ZeroBounce, Ultron can't verify emails before sending, risking bounces and hurting your domain reputation.",
-    icon: <Shield className="w-5 h-5 text-[#0098F3]" />,
+    icon: <Shield className="w-5 h-5 text-white" />,
     category: "AI Tools",
-    accentColor: "#0098F3",
   },
 ];
 
@@ -66,7 +63,6 @@ type PlaceholderDef = {
   description: string;
   icon: React.ReactNode;
   category: string;
-  accentColor: string;
 };
 
 const placeholderIntegrations: PlaceholderDef[] = [
@@ -74,16 +70,14 @@ const placeholderIntegrations: PlaceholderDef[] = [
     provider: "slack",
     name: "Slack",
     description: "Send messages and get notifications in Slack channels",
-    icon: <Hash className="w-5 h-5 text-[#E01E5A]" />,
-    accentColor: "#E01E5A",
+    icon: <Hash className="w-5 h-5 text-white" />,
     category: "Communication",
   },
   {
     provider: "hubspot",
     name: "HubSpot",
     description: "Sync contacts, deals, and activities with HubSpot CRM",
-    icon: <Database className="w-5 h-5 text-[#FF7A59]" />,
-    accentColor: "#FF7A59",
+    icon: <Database className="w-5 h-5 text-white" />,
     category: "CRM",
   },
   {
@@ -91,31 +85,27 @@ const placeholderIntegrations: PlaceholderDef[] = [
     name: "Notion",
     description: "Create and manage docs and databases in Notion",
     icon: <FileText className="w-5 h-5 text-white" />,
-    accentColor: "#FFFFFF",
     category: "Storage",
   },
   {
     provider: "salesforce",
     name: "Salesforce",
     description: "Connect your Salesforce CRM for deal and contact sync",
-    icon: <Users className="w-5 h-5 text-[#00A1E0]" />,
-    accentColor: "#00A1E0",
+    icon: <Users className="w-5 h-5 text-white" />,
     category: "CRM",
   },
   {
     provider: "zapier",
     name: "Zapier",
     description: "Automate workflows by connecting to 5,000+ apps",
-    icon: <Zap className="w-5 h-5 text-[#FF4A00]" />,
-    accentColor: "#FF4A00",
+    icon: <Zap className="w-5 h-5 text-white" />,
     category: "Automation",
   },
   {
     provider: "stripe",
     name: "Stripe",
     description: "Track payments, invoices, and subscription data",
-    icon: <CreditCard className="w-5 h-5 text-[#635BFF]" />,
-    accentColor: "#635BFF",
+    icon: <CreditCard className="w-5 h-5 text-white" />,
     category: "Automation",
   },
 ];
@@ -296,7 +286,7 @@ export default function IntegrationsPage() {
 
       {showGoogleError && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#EF4444]">
-          <Shield className="w-5 h-5 text-white flex-shrink-0" />
+          <AlertCircle className="w-5 h-5 text-white flex-shrink-0" />
           <p className="text-sm font-medium text-white">Google connection failed. Please try again.</p>
         </div>
       )}
@@ -326,15 +316,14 @@ export default function IntegrationsPage() {
             description="Gmail, Calendar, Drive, Docs, Sheets & Contacts in one connection"
             icon={
               <svg className="w-5 h-5" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" />
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                <path fill="white" fillOpacity="0.9" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" />
+                <path fill="white" fillOpacity="0.7" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                <path fill="white" fillOpacity="0.5" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                <path fill="white" fillOpacity="0.6" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
               </svg>
             }
             connected={googleConnected}
             isOAuth={true}
-            accentColor="#4285F4"
             statusLabel={googleConnected && googleEmail ? googleEmail : undefined}
             onConnect={async () => {}}
             onDisconnect={handleGoogleDisconnect}
@@ -353,7 +342,6 @@ export default function IntegrationsPage() {
               description={def.description}
               icon={def.icon}
               connected={connected}
-              accentColor={def.accentColor}
               onConnect={(key) => handleConnect(def.provider, key)}
               onDisconnect={() => handleDisconnect(def.provider)}
             />
@@ -370,7 +358,6 @@ export default function IntegrationsPage() {
             icon={def.icon}
             connected={false}
             comingSoon={true}
-            accentColor={def.accentColor}
             onConnect={async () => {}}
             onDisconnect={async () => {}}
           />
