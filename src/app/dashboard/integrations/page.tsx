@@ -12,29 +12,28 @@ import {
   Shield,
   FileText,
   Check,
-  Hash,
   CreditCard,
-  Zap,
   Database,
   AlertCircle,
+  Mail,
+  Workflow,
 } from "lucide-react";
 
 type IntegrationDef = {
   provider: string;
   name: string;
   description: string;
-  missingMessage: string;
   icon: React.ReactNode;
   category: string;
+  inputPlaceholder?: string;
 };
 
-// Non-Google integrations that use API keys
+// API key integrations — validated on save
 const apiKeyIntegrations: IntegrationDef[] = [
   {
     provider: "apollo",
     name: "Apollo.io",
     description: "Unlock verified lead data and contact info",
-    missingMessage: "Without Apollo, Ultron can't look up verified emails or company data for your prospects.",
     icon: <Users className="w-5 h-5 text-white" />,
     category: "AI Tools",
   },
@@ -42,7 +41,6 @@ const apiKeyIntegrations: IntegrationDef[] = [
     provider: "apify",
     name: "Apify",
     description: "Deep social media scraping and research",
-    missingMessage: "Without Apify, Ultron can't scrape LinkedIn profiles, company pages, or social media data.",
     icon: <Search className="w-5 h-5 text-white" />,
     category: "AI Tools",
   },
@@ -50,9 +48,32 @@ const apiKeyIntegrations: IntegrationDef[] = [
     provider: "zerobounce",
     name: "ZeroBounce",
     description: "Email verification before outreach",
-    missingMessage: "Without ZeroBounce, Ultron can't verify emails before sending, risking bounces and hurting your domain reputation.",
     icon: <Shield className="w-5 h-5 text-white" />,
     category: "AI Tools",
+  },
+  {
+    provider: "hubspot",
+    name: "HubSpot",
+    description: "Sync contacts, deals, and activities with HubSpot CRM",
+    icon: <Database className="w-5 h-5 text-white" />,
+    category: "CRM",
+    inputPlaceholder: "Enter private app access token",
+  },
+  {
+    provider: "mailchimp",
+    name: "Mailchimp",
+    description: "Email campaigns, audiences, and automation",
+    icon: <Mail className="w-5 h-5 text-white" />,
+    category: "Communication",
+    inputPlaceholder: "Enter API key (e.g. abc123-us21)",
+  },
+  {
+    provider: "n8n",
+    name: "n8n",
+    description: "Connect your n8n workflows via webhook",
+    icon: <Workflow className="w-5 h-5 text-white" />,
+    category: "Automation",
+    inputPlaceholder: "Enter webhook URL",
   },
 ];
 
@@ -67,20 +88,6 @@ type PlaceholderDef = {
 
 const placeholderIntegrations: PlaceholderDef[] = [
   {
-    provider: "slack",
-    name: "Slack",
-    description: "Send messages and get notifications in Slack channels",
-    icon: <Hash className="w-5 h-5 text-white" />,
-    category: "Communication",
-  },
-  {
-    provider: "hubspot",
-    name: "HubSpot",
-    description: "Sync contacts, deals, and activities with HubSpot CRM",
-    icon: <Database className="w-5 h-5 text-white" />,
-    category: "CRM",
-  },
-  {
     provider: "notion",
     name: "Notion",
     description: "Create and manage docs and databases in Notion",
@@ -93,13 +100,6 @@ const placeholderIntegrations: PlaceholderDef[] = [
     description: "Connect your Salesforce CRM for deal and contact sync",
     icon: <Users className="w-5 h-5 text-white" />,
     category: "CRM",
-  },
-  {
-    provider: "zapier",
-    name: "Zapier",
-    description: "Automate workflows by connecting to 5,000+ apps",
-    icon: <Zap className="w-5 h-5 text-white" />,
-    category: "Automation",
   },
   {
     provider: "stripe",
@@ -158,7 +158,6 @@ export default function IntegrationsPage() {
       setShowGoogleSuccess(true);
       window.history.replaceState({}, "", "/dashboard/integrations");
       setTimeout(() => setShowGoogleSuccess(false), 5000);
-      // Refetch integrations to pick up the newly connected Google status
       fetchIntegrations();
     }
     if (searchParams.get("google") === "error") {
@@ -174,14 +173,14 @@ export default function IntegrationsPage() {
     return integrations.some((i) => i.provider === provider && i.status === "active");
   }
 
-  async function handleConnect(provider: string, apiKey: string) {
+  async function handleConnect(provider: string, apiKey: string, metadata?: Record<string, unknown>) {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session) return;
     const existing = integrations.find((i) => i.provider === provider);
     if (existing) {
-      await supabase.from("integrations").update({ api_key_encrypted: apiKey, status: "active", updated_at: new Date().toISOString() }).eq("id", existing.id);
+      await supabase.from("integrations").update({ api_key_encrypted: apiKey, status: "active", metadata: metadata || null, updated_at: new Date().toISOString() }).eq("id", existing.id);
     } else {
-      await supabase.from("integrations").insert({ user_id: session.user.id, provider, api_key_encrypted: apiKey, status: "active" });
+      await supabase.from("integrations").insert({ user_id: session.user.id, provider, api_key_encrypted: apiKey, status: "active", metadata: metadata || null });
     }
     fetchIntegrations();
   }
@@ -231,7 +230,7 @@ export default function IntegrationsPage() {
     setDisconnectLoading(false);
   }
 
-  // Category filtering (visual only)
+  // Category filtering
   const googleCategory = "Communication";
   const showGoogle = activeCategory === "All" || activeCategory === googleCategory;
   const filteredApiKey = apiKeyIntegrations.filter(
@@ -342,7 +341,8 @@ export default function IntegrationsPage() {
               description={def.description}
               icon={def.icon}
               connected={connected}
-              onConnect={(key) => handleConnect(def.provider, key)}
+              inputPlaceholder={def.inputPlaceholder}
+              onConnect={(key, metadata) => handleConnect(def.provider, key, metadata)}
               onDisconnect={() => handleDisconnect(def.provider)}
             />
           );

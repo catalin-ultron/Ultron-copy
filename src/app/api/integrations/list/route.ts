@@ -46,7 +46,7 @@ export async function GET(req: Request) {
 
     const { data: integrations, error: intErr } = await adminDb
       .from("integrations")
-      .select("provider, status")
+      .select("provider, status, metadata")
       .eq("user_id", user.id);
 
     if (intErr) console.error("[Integrations List] Error fetching integrations:", intErr.message);
@@ -70,6 +70,7 @@ export async function GET(req: Request) {
     const result = (integrations || []).map((i) => ({
       provider: i.provider,
       status: i.status,
+      metadata: i.metadata || null,
       google_email: ["gmail", "google_calendar", "google_drive", "google_docs", "google_sheets", "google_contacts"].includes(i.provider)
         ? googleEmail
         : undefined,

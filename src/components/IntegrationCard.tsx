@@ -12,30 +12,53 @@ type IntegrationCardProps = {
   connected: boolean;
   required?: boolean;
   isOAuth?: boolean;
-  onConnect: (apiKey: string) => Promise<void>;
+  onConnect: (apiKey: string, metadata?: Record<string, unknown>) => Promise<void>;
   onDisconnect: () => Promise<void>;
   onOAuthConnect?: () => void;
   comingSoon?: boolean;
   statusLabel?: string;
+  inputPlaceholder?: string;
 };
 
 export default function IntegrationCard(props: IntegrationCardProps) {
   const {
-    name, description, icon, connected, isOAuth,
+    provider, name, description, icon, connected, isOAuth,
     onConnect, onDisconnect, onOAuthConnect,
-    comingSoon, statusLabel,
+    comingSoon, statusLabel, inputPlaceholder,
   } = props;
   const [showKeyInput, setShowKeyInput] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [loading, setLoading] = useState(false);
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   async function handleConnect() {
     if (!apiKey.trim()) return;
     setLoading(true);
+    setValidationError(null);
+
     try {
-      await onConnect(apiKey);
+      // Validate the key first
+      const res = await fetch("/api/integrations/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ provider, api_key: apiKey }),
+      });
+
+      const result = await res.json();
+
+      if (!result.valid) {
+        setValidationError(result.error || "Invalid key");
+        setLoading(false);
+        return;
+      }
+
+      // Key is valid — save it with metadata
+      await onConnect(apiKey, result.details || undefined);
       setApiKey("");
       setShowKeyInput(false);
+      setValidationError(null);
+    } catch {
+      setValidationError("Validation failed. Try again.");
     } finally {
       setLoading(false);
     }
@@ -122,21 +145,29 @@ export default function IntegrationCard(props: IntegrationCardProps) {
           <input
             type="password"
             value={apiKey}
-            onChange={(e) => setApiKey(e.target.value)}
-            placeholder="Enter API key"
+            onChange={(e) => { setApiKey(e.target.value); setValidationError(null); }}
+            placeholder={inputPlaceholder || "Enter API key"}
             className="input-field text-sm"
             onKeyDown={(e) => e.key === "Enter" && handleConnect()}
           />
+          {validationError && (
+            <p className="text-xs text-[rgba(255,255,255,0.5)]">{validationError}</p>
+          )}
           <div className="flex gap-2">
             <button
               onClick={handleConnect}
               disabled={loading || !apiKey.trim()}
               className="btn-primary flex-1 text-sm py-2 disabled:opacity-50"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : "Save"}
+              {loading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Validating...
+                </span>
+              ) : "Save"}
             </button>
             <button
-              onClick={() => { setShowKeyInput(false); setApiKey(""); }}
+              onClick={() => { setShowKeyInput(false); setApiKey(""); setValidationError(null); }}
               className="btn-ghost text-sm"
             >
               Cancel
