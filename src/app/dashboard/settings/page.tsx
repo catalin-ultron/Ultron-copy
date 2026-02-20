@@ -25,6 +25,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import type { CreditTransaction } from "@/lib/supabase";
+import { AgentManager } from "@/components/mission-control/AgentManager";
 
 export default function SettingsPage() {
   const searchParams = useSearchParams();
@@ -400,6 +401,9 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+
+      {/* Agent Squad Management */}
+      <AgentManager />
 
       {/* Section 2: Plan & Billing */}
       <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">

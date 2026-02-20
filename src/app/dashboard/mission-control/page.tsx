@@ -3,63 +3,82 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import type { McTask, McActionLog, McBuildQueueItem, McMetric } from "@/lib/supabase";
+import type { McTask, McActionLog, McBuildQueueItem, McMetric, Agent, Content } from "@/lib/supabase";
 import KPICard from "@/components/KPICard";
 import { TaskBoard } from "@/components/mission-control/TaskBoard";
 import { TaskCreator } from "@/components/mission-control/TaskCreator";
 import { ActivityFeed } from "@/components/mission-control/ActivityFeed";
 import { MetricsBar } from "@/components/mission-control/MetricsBar";
+import { SystemHeader } from "@/components/mission-control/SystemHeader";
+import { SeedButton } from "@/components/mission-control/SeedButton";
 import {
   ListTodo,
   CheckCircle,
   Layers,
   Zap,
   ArrowRight,
+  DollarSign,
+  FileText,
+  Sunrise,
 } from "lucide-react";
 
 type ActivityEntry = { id: string; description: string; created_at: string };
 
 export default function MissionControlPage() {
+  const [userId, setUserId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<McTask[]>([]);
   const [actions, setActions] = useState<McActionLog[]>([]);
   const [queueItems, setQueueItems] = useState<McBuildQueueItem[]>([]);
   const [metrics, setMetrics] = useState<McMetric[]>([]);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [contentDrops, setContentDrops] = useState<Content[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     async function load() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
-      const userId = session.user.id;
+      const uid = session.user.id;
+      setUserId(uid);
 
-      const [tasksRes, actionsRes, queueRes, metricsRes, activityRes] = await Promise.all([
+      const [tasksRes, actionsRes, queueRes, metricsRes, activityRes, agentsRes, contentRes] = await Promise.all([
         supabase
           .from("mc_tasks")
           .select("*")
-          .eq("user_id", userId)
+          .eq("user_id", uid)
           .order("created_at", { ascending: false }),
         supabase
           .from("mc_action_logs")
           .select("*")
-          .eq("user_id", userId)
+          .eq("user_id", uid)
           .order("created_at", { ascending: false })
           .limit(5),
         supabase
           .from("mc_build_queue")
           .select("*")
-          .eq("user_id", userId)
+          .eq("user_id", uid)
           .order("sort_order", { ascending: true }),
         supabase
           .from("mc_metrics")
           .select("*")
-          .eq("user_id", userId),
+          .eq("user_id", uid),
         supabase
           .from("activity_feed")
           .select("*")
-          .eq("user_id", userId)
+          .eq("user_id", uid)
           .order("created_at", { ascending: false })
           .limit(20),
+        supabase
+          .from("agents")
+          .select("*")
+          .eq("user_id", uid),
+        supabase
+          .from("content")
+          .select("*")
+          .eq("user_id", uid)
+          .order("created_at", { ascending: false })
+          .limit(5),
       ]);
 
       setTasks(tasksRes.data || []);
@@ -67,6 +86,8 @@ export default function MissionControlPage() {
       setQueueItems(queueRes.data || []);
       setMetrics(metricsRes.data || []);
       setActivity(activityRes.data || []);
+      setAgents(agentsRes.data || []);
+      setContentDrops(contentRes.data || []);
       setLoading(false);
     }
     load();
@@ -111,6 +132,29 @@ export default function MissionControlPage() {
     : 0;
   const queuedCount = queueItems.filter((q) => q.status === "queued").length;
   const recentActions = actions.length;
+  const activeAgents = agents.filter((a) => a.status === "active").length;
+
+  // Daily Briefing generator
+  const briefing = (() => {
+    const lines: string[] = [];
+    const doneTasks = tasks.filter((t) => t.status === "done").length;
+    const inProgress = tasks.filter((t) => t.status === "in_progress").length;
+    const pendingReview = tasks.filter((t) => t.status === "review").length;
+    if (agents.length > 0) lines.push(`${activeAgents}/${agents.length} agents online.`);
+    if (tasks.length > 0) lines.push(`${doneTasks} tasks done, ${inProgress} in progress, ${pendingReview} in review.`);
+    if (actions.length > 0) {
+      const successCount = actions.filter((a) => a.status === "success").length;
+      lines.push(`${successCount}/${actions.length} recent actions succeeded.`);
+    }
+    if (queueItems.length > 0) {
+      const qd = queueItems.filter((q) => q.status === "queued").length;
+      lines.push(`${qd} items queued for build.`);
+    }
+    const revMetric = metrics.find((m) => m.key === "revenue");
+    if (revMetric) lines.push(`Revenue tracked: $${(revMetric.value).toLocaleString()}.`);
+    if (lines.length === 0) lines.push("No data yet. Seed demo data or connect your agents to get started.");
+    return lines;
+  })();
 
   if (loading) {
     return (
@@ -129,9 +173,23 @@ export default function MissionControlPage() {
   return (
     <div className="flex flex-col min-h-full">
       <div className="flex-1 p-6 lg:p-8 space-y-6">
-        <div>
-          <h1 className="text-2xl font-heading font-bold text-white">Mission Control</h1>
-          <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">Operational intelligence hub</p>
+        {/* System Header — live clock, agent count, SYS: NOMINAL pulse */}
+        <div className="flex items-center justify-between gap-4">
+          <SystemHeader agentCount={agents.length} activeCount={activeAgents} />
+          {userId && <SeedButton userId={userId} onSeeded={() => window.location.reload()} />}
+        </div>
+
+        {/* Daily Briefing */}
+        <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Sunrise className="w-4 h-4 text-[#DA4E24]" />
+            <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Daily Briefing</h3>
+          </div>
+          <div className="space-y-1">
+            {briefing.map((line, i) => (
+              <p key={i} className="text-xs text-[rgba(255,255,255,0.5)]">{line}</p>
+            ))}
+          </div>
         </div>
 
         {/* KPI Row */}
@@ -148,7 +206,7 @@ export default function MissionControlPage() {
           <TaskBoard tasks={tasks.slice(0, 12)} agents={[]} />
         </div>
 
-        {/* Bottom: Action Log Summary + Build Queue Summary + Quick Task */}
+        {/* Bottom Row: Action Log Summary + Build Queue Summary + Quick Task */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Action Log Summary */}
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
@@ -221,6 +279,79 @@ export default function MissionControlPage() {
 
           {/* Quick Task Creator */}
           <TaskCreator agents={[]} onTaskCreated={handleTaskCreated} />
+        </div>
+
+        {/* Extra Row: Content Drops + Revenue Summary */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Content Drops Summary */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Content Drops</h3>
+              <Link href="/dashboard/mission-control/content" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                View all <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="space-y-2">
+              {contentDrops.slice(0, 4).map((c) => (
+                <div key={c.id} className="flex items-start justify-between gap-2 py-1.5">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-white truncate">{c.title || "Untitled"}</p>
+                    <p className="text-[10px] text-[rgba(255,255,255,0.3)]">{c.content_type || c.platform || "\u2014"}</p>
+                  </div>
+                  <span className="text-[10px] text-[rgba(255,255,255,0.2)] shrink-0 font-heading">
+                    {c.status}
+                  </span>
+                </div>
+              ))}
+              {contentDrops.length === 0 && (
+                <div className="text-center py-4">
+                  <FileText className="w-5 h-5 text-[rgba(255,255,255,0.15)] mx-auto mb-1" />
+                  <p className="text-xs text-[rgba(255,255,255,0.2)]">No content drops yet</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Revenue Summary */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Revenue</h3>
+              <Link href="/dashboard/mission-control/revenue" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                View all <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            {(() => {
+              const revMetric = metrics.find((m) => m.key === "revenue");
+              const emailsSent = metrics.find((m) => m.key === "emails_sent");
+              const tweetsPosted = metrics.find((m) => m.key === "tweets_posted");
+              const shipped = metrics.find((m) => m.key === "products_shipped");
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <DollarSign className="w-4 h-4 text-white" />
+                    <span className="text-lg font-heading font-bold text-white">
+                      ${revMetric ? revMetric.value.toLocaleString() : "0"}
+                    </span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.3)]">tracked</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                      <div className="font-heading text-sm text-white">{emailsSent?.value ?? 0}</div>
+                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Emails</div>
+                    </div>
+                    <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                      <div className="font-heading text-sm text-white">{tweetsPosted?.value ?? 0}</div>
+                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Tweets</div>
+                    </div>
+                    <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                      <div className="font-heading text-sm text-white">{shipped?.value ?? 0}</div>
+                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Shipped</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
         </div>
       </div>
 
