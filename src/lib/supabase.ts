@@ -240,3 +240,15 @@ export type McMetric = {
   value: number;
   updated_at: string;
 };
+
+export type McRevenue = {
+  id: string;
+  user_id: string;
+  date: string;
+  amount: number;
+  product: string;
+  source: string;
+  stripe_payment_id: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+};
