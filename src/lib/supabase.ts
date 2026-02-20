@@ -187,3 +187,56 @@ export type UserMemory = {
   created_at: string;
   updated_at: string;
 };
+
+// Mission Control types
+
+export type McTask = {
+  id: string;
+  user_id: string;
+  title: string;
+  description: string;
+  status: "inbox" | "in_progress" | "review" | "done" | "blocked";
+  assignee: string | null;
+  priority: "P0" | "P1" | "P2";
+  created_at: string;
+  updated_at: string;
+};
+
+export type McActionLog = {
+  id: string;
+  user_id: string;
+  agent: string;
+  action: string;
+  prediction: string | null;
+  category: "outreach" | "content" | "code" | "research" | "other";
+  status: "pending" | "success" | "failure" | "partial" | "unknown";
+  outcome: string | null;
+  lessons_learned: string | null;
+  verified_at: string | null;
+  auto_verify: { type: string; checkAfterMs: number } | null;
+  created_at: string;
+};
+
+export type McBuildQueueItem = {
+  id: string;
+  user_id: string;
+  source_id: string;
+  title: string;
+  description: string;
+  priority: "P0" | "P1" | "P2";
+  status: "queued" | "in_progress" | "shipped";
+  sort_order: number;
+  source_section: string | null;
+  priority_overridden: boolean;
+  status_overridden: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type McMetric = {
+  id: string;
+  user_id: string;
+  key: string;
+  value: number;
+  updated_at: string;
+};

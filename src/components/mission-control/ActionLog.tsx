@@ -1,0 +1,303 @@
+"use client";
+
+import { useEffect, useState, useMemo } from "react";
+import { supabase } from "@/lib/supabase";
+import type { McActionLog } from "@/lib/supabase";
+import { formatRelativeTime } from "@/lib/utils";
+
+type Category = McActionLog["category"];
+type Status = McActionLog["status"];
+
+const categoryColors: Record<Category, { bg: string; text: string }> = {
+  outreach: { bg: "rgba(0,152,243,0.12)", text: "#0098F3" },
+  content: { bg: "rgba(218,78,36,0.12)", text: "#DA4E24" },
+  code: { bg: "rgba(255,255,255,0.08)", text: "rgba(255,255,255,0.7)" },
+  research: { bg: "rgba(255,137,24,0.12)", text: "#FF8918" },
+  other: { bg: "rgba(255,255,255,0.06)", text: "rgba(255,255,255,0.4)" },
+};
+
+const statusColors: Record<Status, { bg: string; text: string }> = {
+  pending: { bg: "rgba(255,214,10,0.12)", text: "#FFD60A" },
+  success: { bg: "rgba(52,199,89,0.12)", text: "#34C759" },
+  failure: { bg: "rgba(255,69,58,0.12)", text: "#FF453A" },
+  partial: { bg: "rgba(255,137,24,0.12)", text: "#FF8918" },
+  unknown: { bg: "rgba(255,255,255,0.06)", text: "rgba(255,255,255,0.4)" },
+};
+
+export function ActionLog() {
+  const [actions, setActions] = useState<McActionLog[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filterCategory, setFilterCategory] = useState<Category | "all">("all");
+  const [filterStatus, setFilterStatus] = useState<Status | "all">("all");
+  const [filterAgent, setFilterAgent] = useState<string>("all");
+
+  useEffect(() => {
+    async function load() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+
+      let query = supabase
+        .from("mc_action_logs")
+        .select("*")
+        .eq("user_id", session.user.id)
+        .order("created_at", { ascending: false })
+        .limit(100);
+
+      if (filterCategory !== "all") query = query.eq("category", filterCategory);
+      if (filterStatus !== "all") query = query.eq("status", filterStatus);
+      if (filterAgent !== "all") query = query.eq("agent", filterAgent);
+
+      const { data } = await query;
+      setActions(data || []);
+      setLoading(false);
+    }
+    load();
+  }, [filterCategory, filterStatus, filterAgent]);
+
+  // Real-time subscription
+  useEffect(() => {
+    const channel = supabase
+      .channel("mc_action_logs_changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "mc_action_logs" },
+        (payload) => {
+          if (payload.eventType === "INSERT") {
+            setActions((prev) => [payload.new as McActionLog, ...prev].slice(0, 100));
+          } else if (payload.eventType === "UPDATE") {
+            setActions((prev) =>
+              prev.map((a) => (a.id === (payload.new as McActionLog).id ? (payload.new as McActionLog) : a))
+            );
+          }
+        }
+      )
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
+  const agents = useMemo(
+    () => Array.from(new Set(actions.map((a) => a.agent))),
+    [actions]
+  );
+
+  const stats = useMemo(() => {
+    const total = actions.length;
+    const byStatus: Record<string, number> = { pending: 0, success: 0, failure: 0, partial: 0, unknown: 0 };
+    actions.forEach((a) => { byStatus[a.status] = (byStatus[a.status] || 0) + 1; });
+    const successRate = total > 0 ? ((byStatus.success || 0) / total) * 100 : 0;
+    return { total, byStatus, successRate };
+  }, [actions]);
+
+  const pendingCount = stats.byStatus.pending || 0;
+
+  const handleVerify = async (actionId: string, status: Status, outcome: string) => {
+    const { error } = await supabase
+      .from("mc_action_logs")
+      .update({ status, outcome, verified_at: new Date().toISOString() })
+      .eq("id", actionId);
+
+    if (!error) {
+      setActions((prev) =>
+        prev.map((a) =>
+          a.id === actionId ? { ...a, status, outcome, verified_at: new Date().toISOString() } : a
+        )
+      );
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="font-heading text-sm text-[#DA4E24] tracking-widest uppercase">Action Log</h2>
+          <div className="text-xs text-[rgba(255,255,255,0.2)] font-heading">LOADING...</div>
+        </div>
+        <div className="animate-pulse space-y-3">
+          {[...Array(5)].map((_, i) => (
+            <div key={i} className="h-16 bg-[rgba(255,255,255,0.04)] rounded-lg" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Header with stats */}
+      <div className="flex items-center justify-between">
+        <h2 className="font-heading text-sm text-[#DA4E24] tracking-widest uppercase">Action Log</h2>
+        <div className="flex gap-4 items-center">
+          <div className="text-right">
+            <div className="text-xs text-[rgba(255,255,255,0.3)] font-heading">SUCCESS RATE</div>
+            <div className="font-heading text-lg text-[#DA4E24]">{stats.successRate.toFixed(1)}%</div>
+          </div>
+          <div className="text-right">
+            <div className="text-xs text-[rgba(255,255,255,0.3)] font-heading">TOTAL</div>
+            <div className="font-heading text-lg text-white">{stats.total}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="flex gap-2 flex-wrap">
+        <select
+          value={filterAgent}
+          onChange={(e) => setFilterAgent(e.target.value)}
+          className="input-field text-xs"
+        >
+          <option value="all">All Agents</option>
+          {agents.map((agent) => (
+            <option key={agent} value={agent}>{agent}</option>
+          ))}
+        </select>
+
+        <select
+          value={filterCategory}
+          onChange={(e) => setFilterCategory(e.target.value as Category | "all")}
+          className="input-field text-xs"
+        >
+          <option value="all">All Categories</option>
+          <option value="outreach">Outreach</option>
+          <option value="content">Content</option>
+          <option value="code">Code</option>
+          <option value="research">Research</option>
+          <option value="other">Other</option>
+        </select>
+
+        <select
+          value={filterStatus}
+          onChange={(e) => setFilterStatus(e.target.value as Status | "all")}
+          className="input-field text-xs"
+        >
+          <option value="all">All Status</option>
+          <option value="pending">Pending</option>
+          <option value="success">Success</option>
+          <option value="failure">Failure</option>
+          <option value="partial">Partial</option>
+          <option value="unknown">Unknown</option>
+        </select>
+      </div>
+
+      {/* Pending verification alert */}
+      {pendingCount > 0 && filterStatus === "all" && (
+        <div className="bg-[rgba(255,214,10,0.08)] border border-[rgba(255,214,10,0.15)] rounded-lg p-3">
+          <div className="flex items-center gap-2 mb-1">
+            <div className="w-2 h-2 rounded-full bg-[#FFD60A] animate-pulse" />
+            <span className="font-heading text-xs text-[#FFD60A] uppercase tracking-wider">
+              {pendingCount} Pending Verification
+            </span>
+          </div>
+          <p className="text-xs text-[rgba(255,255,255,0.4)]">
+            Actions waiting for outcome verification
+          </p>
+        </div>
+      )}
+
+      {/* Stats breakdown */}
+      <div className="grid grid-cols-5 gap-2">
+        {(["pending", "success", "failure", "partial", "unknown"] as Status[]).map((status) => {
+          const sc = statusColors[status];
+          return (
+            <div key={status} className="border border-[rgba(255,255,255,0.08)] rounded-lg p-3 bg-[#0A0A0A]">
+              <div className="text-2xl font-heading mb-1" style={{ color: sc.text }}>
+                {stats.byStatus[status] || 0}
+              </div>
+              <div className="text-xs text-[rgba(255,255,255,0.3)] font-heading uppercase">
+                {status}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Action feed */}
+      <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] max-h-[600px] overflow-y-auto">
+        <div className="divide-y divide-[rgba(255,255,255,0.06)]">
+          {actions.map((action) => {
+            const cc = categoryColors[action.category];
+            const sc = statusColors[action.status];
+
+            return (
+              <div key={action.id} className="p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+                <div className="flex items-start justify-between mb-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-heading text-sm text-[#DA4E24]">{action.agent}</span>
+                    <span
+                      className="text-xs font-heading px-2 py-0.5 rounded"
+                      style={{ background: cc.bg, color: cc.text }}
+                    >
+                      {action.category}
+                    </span>
+                    <span
+                      className="text-xs font-heading px-2 py-0.5 rounded"
+                      style={{ background: sc.bg, color: sc.text }}
+                    >
+                      {action.status}
+                    </span>
+                  </div>
+                  <div className="text-xs text-[rgba(255,255,255,0.3)] font-heading shrink-0">
+                    {formatRelativeTime(action.created_at)}
+                  </div>
+                </div>
+
+                <div className="text-sm text-white mb-2">{action.action}</div>
+
+                {action.prediction && (
+                  <div className="text-xs text-[rgba(255,255,255,0.5)] mb-2">
+                    Predicted: <span className="italic">{action.prediction}</span>
+                  </div>
+                )}
+
+                {action.outcome && (
+                  <div className="text-xs text-[#0098F3] mb-2">{action.outcome}</div>
+                )}
+
+                {action.lessons_learned && (
+                  <div className="bg-[rgba(218,78,36,0.08)] border border-[rgba(218,78,36,0.15)] rounded-lg p-2 mt-2">
+                    <div className="text-xs text-[#DA4E24] font-heading mb-1">LESSON LEARNED</div>
+                    <div className="text-xs text-[rgba(255,255,255,0.5)]">{action.lessons_learned}</div>
+                  </div>
+                )}
+
+                {action.status === "pending" && (
+                  <div className="mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleVerify(action.id, "success", "Verified successful")}
+                        className="px-2 py-1 bg-[rgba(52,199,89,0.12)] border border-[rgba(52,199,89,0.2)] rounded text-xs font-heading text-[#34C759] hover:bg-[rgba(52,199,89,0.2)] transition-colors"
+                      >
+                        SUCCESS
+                      </button>
+                      <button
+                        onClick={() => handleVerify(action.id, "failure", "Verified failed")}
+                        className="px-2 py-1 bg-[rgba(255,69,58,0.12)] border border-[rgba(255,69,58,0.2)] rounded text-xs font-heading text-[#FF453A] hover:bg-[rgba(255,69,58,0.2)] transition-colors"
+                      >
+                        FAILED
+                      </button>
+                      <button
+                        onClick={() => handleVerify(action.id, "partial", "Partially successful")}
+                        className="px-2 py-1 bg-[rgba(255,137,24,0.12)] border border-[rgba(255,137,24,0.2)] rounded text-xs font-heading text-[#FF8918] hover:bg-[rgba(255,137,24,0.2)] transition-colors"
+                      >
+                        PARTIAL
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {actions.length === 0 && (
+            <div className="p-8 text-center">
+              <p className="text-sm text-[rgba(255,255,255,0.3)]">No actions logged yet.</p>
+              <p className="text-xs text-[rgba(255,255,255,0.2)] mt-1">
+                Actions from your agents will appear here.
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
