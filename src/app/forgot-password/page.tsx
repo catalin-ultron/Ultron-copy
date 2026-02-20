@@ -58,8 +58,8 @@ export default function ForgotPasswordPage() {
         <div className="bg-[#0A0A0A] border border-[rgba(255,255,255,0.08)] rounded-xl p-8">
           {sent ? (
             <div className="text-center space-y-4">
-              <div className="w-12 h-12 rounded-xl bg-[rgba(52,199,89,0.1)] border border-[rgba(52,199,89,0.2)] flex items-center justify-center mx-auto">
-                <Mail className="w-6 h-6 text-[#34C759]" />
+              <div className="w-12 h-12 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center mx-auto">
+                <Mail className="w-6 h-6 text-white" />
               </div>
               <h2 className="text-xl font-heading font-semibold text-white">
                 Check your email

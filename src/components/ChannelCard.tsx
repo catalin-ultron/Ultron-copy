@@ -27,7 +27,7 @@ export default function ChannelCard(props: ChannelCardProps) {
   return (
     <div className={cn(
       "border rounded-xl p-5 transition-colors",
-      connected ? "border-[rgba(52,199,89,0.2)]" : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.12)]"
+      connected ? "border-[rgba(255,255,255,0.12)]" : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.12)]"
     )}>
       <div className="flex items-start gap-4 mb-4">
         <div className="w-11 h-11 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] flex items-center justify-center">
@@ -40,10 +40,10 @@ export default function ChannelCard(props: ChannelCardProps) {
       </div>
 
       {connected ? (
-        <div className="p-3 rounded-lg border border-[rgba(52,199,89,0.15)]">
+        <div className="p-3 rounded-lg border border-[rgba(255,255,255,0.1)]">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-[#34C759]" />
-            <span className="text-sm text-[#34C759] font-medium">Connected</span>
+            <CheckCircle2 className="w-4 h-4 text-white" />
+            <span className="text-sm text-white font-medium">Connected</span>
           </div>
           {channelUserId && (
             <p className="text-xs text-[rgba(255,255,255,0.3)] mt-1">
@@ -67,7 +67,7 @@ export default function ChannelCard(props: ChannelCardProps) {
                 title="Copy command"
               >
                 {copied ? (
-                  <CheckCircle2 className="w-4 h-4 text-[#34C759]" />
+                  <CheckCircle2 className="w-4 h-4 text-white" />
                 ) : (
                   <Copy className="w-4 h-4" />
                 )}

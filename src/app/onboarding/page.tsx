@@ -430,8 +430,8 @@ export default function OnboardingPage() {
               <div className="grid grid-cols-2 gap-3">
                 {/* Telegram */}
                 <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 space-y-3">
-                  <div className="w-10 h-10 rounded-xl bg-[rgba(0,152,243,0.1)] border border-[rgba(0,152,243,0.2)] flex items-center justify-center">
-                    <Send className="w-5 h-5 text-[#0098F3]" />
+                  <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center">
+                    <Send className="w-5 h-5 text-white" />
                   </div>
                   <div>
                     <h3 className="text-sm font-heading font-semibold text-white">
@@ -445,7 +445,7 @@ export default function OnboardingPage() {
                     href="https://t.me/ultron_biz_bot"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 w-full text-xs font-medium py-2 rounded-lg bg-[rgba(0,152,243,0.1)] text-[#0098F3] border border-[rgba(0,152,243,0.2)] hover:bg-[rgba(0,152,243,0.15)] transition-colors"
+                    className="flex items-center justify-center gap-1.5 w-full text-xs font-medium py-2 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors"
                   >
                     Open Telegram
                     <ExternalLink className="w-3 h-3" />
@@ -454,8 +454,8 @@ export default function OnboardingPage() {
 
                 {/* WhatsApp */}
                 <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 space-y-3 opacity-50">
-                  <div className="w-10 h-10 rounded-xl bg-[rgba(52,199,89,0.1)] border border-[rgba(52,199,89,0.2)] flex items-center justify-center">
-                    <MessageCircle className="w-5 h-5 text-[#34C759]" />
+                  <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center">
+                    <MessageCircle className="w-5 h-5 text-white" />
                   </div>
                   <div>
                     <h3 className="text-sm font-heading font-semibold text-white">
@@ -489,7 +489,7 @@ export default function OnboardingPage() {
                       className="p-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
                     >
                       {copied ? (
-                        <Check className="w-4 h-4 text-[#34C759]" />
+                        <Check className="w-4 h-4 text-white" />
                       ) : (
                         <Copy className="w-4 h-4" />
                       )}

@@ -43,12 +43,12 @@ export default function ContentCalendar({ content }: ContentCalendarProps) {
   }
 
   const platformColors: Record<string, string> = {
-    linkedin: "bg-blue-500/20 text-blue-400 border-blue-500/30",
-    twitter: "bg-sky-500/20 text-sky-400 border-sky-500/30",
-    instagram: "bg-pink-500/20 text-pink-400 border-pink-500/30",
-    substack: "bg-orange-500/20 text-orange-400 border-orange-500/30",
-    blog: "bg-purple-500/20 text-purple-400 border-purple-500/30",
-    email: "bg-green-500/20 text-green-400 border-green-500/30",
+    linkedin: "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.6)] border-[rgba(255,255,255,0.1)]",
+    twitter: "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.6)] border-[rgba(255,255,255,0.1)]",
+    instagram: "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.6)] border-[rgba(255,255,255,0.1)]",
+    substack: "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.6)] border-[rgba(255,255,255,0.1)]",
+    blog: "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.6)] border-[rgba(255,255,255,0.1)]",
+    email: "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.6)] border-[rgba(255,255,255,0.1)]",
   };
 
   const days = [];

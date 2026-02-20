@@ -171,7 +171,7 @@ export default function DashboardPage() {
                       onClick={handleCopy}
                       className="p-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
                     >
-                      {copied ? <Check className="w-3.5 h-3.5 text-[#34C759]" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
                     </button>
                   </div>
                   <p className="text-[11px] text-[rgba(255,255,255,0.3)]">
@@ -183,8 +183,8 @@ export default function DashboardPage() {
 
             {/* Card 2: Connect Your Tools */}
             <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-[rgba(0,152,243,0.1)] border border-[rgba(0,152,243,0.2)] flex items-center justify-center">
-                <Wrench className="w-5 h-5 text-[#0098F3]" />
+              <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center">
+                <Wrench className="w-5 h-5 text-white" />
               </div>
               <div>
                 <h3 className="font-heading font-semibold text-white text-sm">Connect Your Tools</h3>
@@ -203,8 +203,8 @@ export default function DashboardPage() {
 
             {/* Card 3: Chat from the Web */}
             <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-[rgba(52,199,89,0.1)] border border-[rgba(52,199,89,0.2)] flex items-center justify-center">
-                <MessageSquare className="w-5 h-5 text-[#34C759]" />
+              <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center">
+                <MessageSquare className="w-5 h-5 text-white" />
               </div>
               <div>
                 <h3 className="font-heading font-semibold text-white text-sm">Chat from the Web</h3>

@@ -250,7 +250,7 @@ export default function SettingsPage() {
 
       {/* Credits added success toast */}
       {showCreditsSuccess && (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#22C55E]">
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.12)]">
           <Check className="w-5 h-5 text-white flex-shrink-0" />
           <p className="text-sm font-medium text-white">Credits added to your account!</p>
         </div>
@@ -258,7 +258,7 @@ export default function SettingsPage() {
 
       {/* Upgrade success toast */}
       {showUpgradeSuccess && (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#22C55E]">
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.12)]">
           <Check className="w-5 h-5 text-white flex-shrink-0" />
           <p className="text-sm font-medium text-white">Welcome to Max! You now have full access.</p>
         </div>
@@ -299,7 +299,7 @@ export default function SettingsPage() {
           </div>
 
           <div className="flex items-center gap-3 mb-6">
-            <Building2 className="w-5 h-5 text-[#0098F3]" />
+            <Building2 className="w-5 h-5 text-white" />
             <h3 className="text-sm font-heading font-semibold text-white">Business Profile</h3>
           </div>
 
@@ -404,7 +404,7 @@ export default function SettingsPage() {
       {/* Section 2: Plan & Billing */}
       <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
         <div className="flex items-center gap-3 mb-6">
-          <CreditCard className="w-5 h-5 text-[#FFD60A]" />
+          <CreditCard className="w-5 h-5 text-white" />
           <h2 className="text-base font-heading font-semibold text-white">Plan & Billing</h2>
         </div>
 
@@ -428,7 +428,7 @@ export default function SettingsPage() {
             <ul className="space-y-2 mb-4">
               {["Telegram & WhatsApp access", "5 conversations per day", "Web dashboard", "BYOK (Bring Your Own AI Key)"].map((f) => (
                 <li key={f} className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.5)]">
-                  <Check className="w-3.5 h-3.5 text-[#34C759] flex-shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-white flex-shrink-0" />
                   {f}
                 </li>
               ))}
@@ -449,7 +449,7 @@ export default function SettingsPage() {
               <Crown className={cn("w-5 h-5", isMax ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
               <h3 className="font-heading font-semibold text-white">Max</h3>
               {isMax && (
-                <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-[rgba(52,199,89,0.1)] text-[#34C759] border border-[rgba(52,199,89,0.2)]">
+                <span className="ml-auto text-xs px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)]">
                   Active
                 </span>
               )}
@@ -461,7 +461,7 @@ export default function SettingsPage() {
             <ul className="space-y-2 mb-4">
               {["Everything in Free", "Execution & deployment", "Access all 5 departments", "Unlimited conversations"].map((f) => (
                 <li key={f} className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.5)]">
-                  <Check className="w-3.5 h-3.5 text-[#34C759] flex-shrink-0" />
+                  <Check className="w-3.5 h-3.5 text-white flex-shrink-0" />
                   {f}
                 </li>
               ))}
@@ -491,7 +491,7 @@ export default function SettingsPage() {
                   )}
                 </button>
                 {upgradeError && (
-                  <p className="text-xs text-[#FF453A] mt-2">{upgradeError}</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.5)] mt-2">{upgradeError}</p>
                 )}
               </>
             )}
@@ -503,7 +503,7 @@ export default function SettingsPage() {
             <button
               onClick={handleManageSubscription}
               disabled={portalLoading}
-              className="text-sm text-[rgba(255,255,255,0.35)] hover:text-[#FF453A] transition-colors"
+              className="text-sm text-[rgba(255,255,255,0.35)] hover:text-white transition-colors"
             >
               Cancel subscription
             </button>
@@ -514,7 +514,7 @@ export default function SettingsPage() {
       {/* Section 2.5: AI Credits */}
       <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
         <div className="flex items-center gap-3 mb-6">
-          <Coins className="w-5 h-5 text-[#34C759]" />
+          <Coins className="w-5 h-5 text-white" />
           <h2 className="text-base font-heading font-semibold text-white">AI Credits</h2>
         </div>
 
@@ -578,7 +578,7 @@ export default function SettingsPage() {
                     </div>
                     <span className={cn(
                       "text-sm font-mono font-medium",
-                      tx.amount > 0 ? "text-[#34C759]" : "text-[rgba(255,255,255,0.5)]"
+                      tx.amount > 0 ? "text-white" : "text-[rgba(255,255,255,0.5)]"
                     )}>
                       {tx.amount > 0 ? "+" : ""}{tx.amount < 0 ? "-" : ""}${Math.abs(tx.amount).toFixed(4)}
                     </span>
@@ -609,7 +609,7 @@ export default function SettingsPage() {
                 onClick={handleCopyCode}
                 className="p-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
               >
-                {copied ? <Check className="w-4 h-4 text-[#34C759]" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
             <p className="text-xs text-[rgba(255,255,255,0.4)]">
@@ -652,9 +652,9 @@ export default function SettingsPage() {
       </section>
 
       {/* Section 4: Danger Zone */}
-      <section className="rounded-xl p-6 border border-[rgba(255,69,58,0.2)] bg-[rgba(255,69,58,0.03)]">
+      <section className="rounded-xl p-6 border border-[rgba(255,255,255,0.08)]">
         <div className="flex items-center gap-3 mb-4">
-          <AlertTriangle className="w-5 h-5 text-[#FF453A]" />
+          <AlertTriangle className="w-5 h-5 text-[rgba(255,255,255,0.5)]" />
           <h2 className="text-base font-heading font-semibold text-white">Danger Zone</h2>
         </div>
         <div className="flex items-center gap-3">
@@ -667,7 +667,7 @@ export default function SettingsPage() {
           </button>
           <button
             onClick={handleDeleteAccount}
-            className="px-4 py-2 rounded-lg bg-[rgba(255,69,58,0.1)] text-[#FF453A] border border-[rgba(255,69,58,0.2)] hover:bg-[rgba(255,69,58,0.15)] transition-colors text-sm font-medium"
+            className="px-4 py-2 rounded-lg bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.5)] border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.08)] transition-colors text-sm font-medium"
           >
             Delete account
           </button>

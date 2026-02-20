@@ -19,8 +19,8 @@ const typeLabels: Record<string, string> = {
 };
 
 const statusConfig: Record<string, { icon: typeof Bot; color: string; dotColor: string }> = {
-  active: { icon: CheckCircle2, color: "text-[#34C759]", dotColor: "bg-[#34C759]" },
-  paused: { icon: PauseCircle, color: "text-[#FFD60A]", dotColor: "bg-[#FFD60A]" },
+  active: { icon: CheckCircle2, color: "text-white", dotColor: "bg-white" },
+  paused: { icon: PauseCircle, color: "text-[rgba(255,255,255,0.5)]", dotColor: "bg-[rgba(255,255,255,0.5)]" },
   retired: { icon: Power, color: "text-[rgba(255,255,255,0.3)]", dotColor: "bg-[rgba(255,255,255,0.3)]" },
 };
 
@@ -82,10 +82,10 @@ export default function AgentCard({ agent }: AgentCardProps) {
               className={cn(
                 "h-full rounded-full transition-all",
                 Number(agent.performance_score) >= 80
-                  ? "bg-[#34C759]"
+                  ? "bg-white"
                   : Number(agent.performance_score) >= 50
-                  ? "bg-[#FFD60A]"
-                  : "bg-[#FF453A]"
+                  ? "bg-[rgba(255,255,255,0.5)]"
+                  : "bg-[rgba(255,255,255,0.3)]"
               )}
               style={{ width: `${agent.performance_score}%` }}
             />

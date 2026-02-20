@@ -343,7 +343,7 @@ export default function ChatInterface({
                 {/* User avatar */}
                 {msg.role === "user" && (
                   <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 mt-2 border border-[rgba(255,255,255,0.1)]">
-                    <div className="w-full h-full bg-gradient-to-br from-[#DA4E24] to-[#0098F3] flex items-center justify-center">
+                    <div className="w-full h-full bg-[rgba(255,255,255,0.1)] flex items-center justify-center">
                       <span className="text-xs font-bold text-white">U</span>
                     </div>
                   </div>

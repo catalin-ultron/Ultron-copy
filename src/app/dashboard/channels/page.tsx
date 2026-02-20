@@ -82,7 +82,7 @@ export default function ChannelsPage() {
           channel="telegram"
           name="Telegram"
           description="Access Ultron through Telegram bot"
-          icon={<MessageCircle className="w-6 h-6 text-blue-400" />}
+          icon={<MessageCircle className="w-6 h-6 text-white" />}
           connected={isConnected("telegram")}
           channelUserId={getChannelUserId("telegram")}
           workspaceCode={workspaceCode}
@@ -91,7 +91,7 @@ export default function ChannelsPage() {
           channel="slack"
           name="Slack"
           description="Add Ultron to your Slack workspace"
-          icon={<Hash className="w-6 h-6 text-purple-400" />}
+          icon={<Hash className="w-6 h-6 text-white" />}
           connected={isConnected("slack")}
           channelUserId={getChannelUserId("slack")}
           workspaceCode={workspaceCode}
@@ -100,7 +100,7 @@ export default function ChannelsPage() {
           channel="whatsapp"
           name="WhatsApp"
           description="Chat with Ultron on WhatsApp"
-          icon={<Phone className="w-6 h-6 text-green-400" />}
+          icon={<Phone className="w-6 h-6 text-white" />}
           connected={isConnected("whatsapp")}
           channelUserId={getChannelUserId("whatsapp")}
           workspaceCode={workspaceCode}

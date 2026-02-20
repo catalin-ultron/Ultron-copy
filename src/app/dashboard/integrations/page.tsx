@@ -278,7 +278,7 @@ export default function IntegrationsPage() {
 
       {/* Toast notifications */}
       {showGoogleSuccess && (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#22C55E]">
+        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.12)]">
           <Check className="w-5 h-5 text-white flex-shrink-0" />
           <p className="text-sm font-medium text-white">Google Workspace connected successfully.</p>
         </div>

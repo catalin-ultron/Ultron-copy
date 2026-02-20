@@ -82,11 +82,11 @@ h1, h2, h3, h4, h5, h6 {
 
   /* --- Badges --- */
   .badge { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium; }
-  .badge-success { @apply badge; background: rgba(52,199,89,0.12); color: #34C759; border: 1px solid rgba(52,199,89,0.2); }
-  .badge-warning { @apply badge; background: rgba(255,214,10,0.12); color: #FFD60A; border: 1px solid rgba(255,214,10,0.2); }
-  .badge-danger  { @apply badge; background: rgba(255,69,58,0.12); color: #FF453A; border: 1px solid rgba(255,69,58,0.2); }
+  .badge-success { @apply badge; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.7); border: 1px solid rgba(255,255,255,0.1); }
+  .badge-warning { @apply badge; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.1); }
+  .badge-danger  { @apply badge; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.1); }
   .badge-primary { @apply badge; background: rgba(218,78,36,0.12); color: #DA4E24; border: 1px solid rgba(218,78,36,0.2); }
-  .badge-secondary { @apply badge; background: rgba(0,152,243,0.12); color: #0098F3; border: 1px solid rgba(0,152,243,0.2); }
+  .badge-secondary { @apply badge; background: rgba(255,255,255,0.06); color: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.1); }
   .badge-neutral { @apply badge; background: rgba(255,255,255,0.04); color: rgba(255,255,255,0.5); border: 1px solid rgba(255,255,255,0.08); }
 
   /* --- Filter pills --- */
@@ -115,7 +115,7 @@ h1, h2, h3, h4, h5, h6 {
 .ambient-glow::after {
   content: ""; position: absolute; bottom: -15%; right: -10%;
   width: 45%; height: 50%;
-  background: radial-gradient(ellipse at center, rgba(0, 152, 243, 0.04) 0%, transparent 70%);
+  background: radial-gradient(ellipse at center, rgba(218, 78, 36, 0.03) 0%, transparent 70%);
   filter: blur(80px);
 }
 
@@ -132,24 +132,24 @@ h1, h2, h3, h4, h5, h6 {
 
 /* ========== GRADIENT TEXT ========== */
 .gradient-text {
-  background: linear-gradient(135deg, #FF8918, #0098F3);
+  background: linear-gradient(135deg, #FF8918, #DA4E24);
   -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
 }
 
 /* ========== 4-POINTED STAR ICON (Figma gradient) ========== */
 .ai-star {
   width: 28px; height: 28px;
-  background: linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%);
+  background: linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #DA4E24 100%);
   clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
 }
 .ai-star-sm {
   width: 20px; height: 20px;
-  background: linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%);
+  background: linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #DA4E24 100%);
   clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
 }
 .ai-star-xs {
   width: 14px; height: 14px;
-  background: linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #0098F3 100%);
+  background: linear-gradient(180deg, #FF8918 0%, #A22904 30%, #000000 50%, #DA4E24 100%);
   clip-path: polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%);
 }
 
@@ -182,5 +182,5 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .glow-primary { box-shadow: 0 0 20px rgba(218, 78, 36, 0.15); }
-.glow-secondary { box-shadow: 0 0 20px rgba(0, 152, 243, 0.15); }
-.glow-success { box-shadow: 0 0 20px rgba(52, 199, 89, 0.15); }
+.glow-secondary { box-shadow: 0 0 20px rgba(255, 255, 255, 0.05); }
+.glow-success { box-shadow: 0 0 20px rgba(255, 255, 255, 0.05); }
