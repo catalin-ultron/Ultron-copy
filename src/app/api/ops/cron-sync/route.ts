@@ -142,28 +142,23 @@ export async function POST(req: Request) {
         );
 
         const job = await createCronJob({
+          name: `${agent.name} — ${profile.workspace_code}`,
           schedule,
           model: cronModel,
           message,
-          metadata: {
-            workspace_code: profile.workspace_code,
-            archetype,
-            agent_id: agent.id,
-            user_id,
-          },
-          enabled: true,
         });
 
         // Store the job ID in the agent's config so we can delete it later
+        const jobId = job.jobId;
         await supabase
           .from("agents")
           .update({
-            config: { ...config, cronJobId: job.id },
+            config: { ...config, cronJobId: jobId },
             updated_at: new Date().toISOString(),
           })
           .eq("id", agent.id);
 
-        results.push({ agent: agent.name, action: "created", jobId: job.id });
+        results.push({ agent: agent.name, action: "created", jobId });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         console.error(`Failed to create cron for ${agent.name}:`, msg);

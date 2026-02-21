@@ -30,53 +30,75 @@ export async function streamChat(
 }
 
 // ---------------------------------------------------------------------------
-// OpenClaw Cron REST API helpers
+// OpenClaw Gateway /tools/invoke helpers for cron management
 // ---------------------------------------------------------------------------
 
-/** Base URL for the OpenClaw instance (strips /v1 suffix for cron endpoints) */
-function cronBaseUrl(): string {
+/**
+ * Gateway base URL — strip the /v1 suffix from OPENCLAW_API_URL.
+ * OPENCLAW_API_URL is the OpenAI-compat endpoint (e.g. http://host:18789/v1)
+ * but /tools/invoke lives at the root (e.g. http://host:18789/tools/invoke).
+ */
+function gatewayBaseUrl(): string {
   const raw = process.env.OPENCLAW_API_URL || "";
-  // /v1/cron/jobs lives under the same /v1 prefix
-  return raw.replace(/\/+$/, "");
+  return raw.replace(/\/v1\/?$/, "").replace(/\/+$/, "");
 }
 
-function cronHeaders(): Record<string, string> {
+function gatewayHeaders(): Record<string, string> {
   return {
     "Content-Type": "application/json",
     Authorization: `Bearer ${process.env.OPENCLAW_AUTH_TOKEN}`,
   };
 }
 
-export type CronJobPayload = {
-  schedule: string;
-  model: string;
-  message: string;
-  metadata?: Record<string, string>;
-  enabled?: boolean;
-};
-
-export type CronJob = CronJobPayload & { id: string };
-
-export async function createCronJob(payload: CronJobPayload): Promise<CronJob> {
-  const res = await fetch(`${cronBaseUrl()}/cron/jobs`, {
+/**
+ * Invoke a gateway tool via the HTTP bridge.
+ * See: https://docs.openclaw.ai/gateway/tools-invoke-http-api.md
+ */
+async function invokeGatewayTool(tool: string, args: Record<string, unknown>): Promise<unknown> {
+  const res = await fetch(`${gatewayBaseUrl()}/tools/invoke`, {
     method: "POST",
-    headers: cronHeaders(),
-    body: JSON.stringify(payload),
+    headers: gatewayHeaders(),
+    body: JSON.stringify({ tool, action: "json", args }),
   });
   if (!res.ok) {
     const text = await res.text();
-    throw new Error(`OpenClaw create cron failed (${res.status}): ${text}`);
+    throw new Error(`OpenClaw ${tool} failed (${res.status}): ${text}`);
   }
   return res.json();
 }
 
-export async function deleteCronJob(jobId: string): Promise<void> {
-  const res = await fetch(`${cronBaseUrl()}/cron/jobs/${jobId}`, {
-    method: "DELETE",
-    headers: cronHeaders(),
+export type CronAddParams = {
+  name: string;
+  schedule: string; // 5-field cron expression
+  model: string;
+  message: string;
+};
+
+export type CronAddResult = { jobId: string; [key: string]: unknown };
+
+/**
+ * Create a cron job on the OpenClaw gateway.
+ * Uses delivery.mode "none" to suppress the announce step that causes
+ * "pairing required" errors when no channel is configured.
+ */
+export async function createCronJob(params: CronAddParams): Promise<CronAddResult> {
+  const result = await invokeGatewayTool("cron.add", {
+    name: params.name,
+    schedule: { kind: "cron", expr: params.schedule },
+    sessionTarget: "isolated",
+    payload: {
+      kind: "agentTurn",
+      message: params.message,
+      model: params.model,
+    },
+    delivery: { mode: "none" },
   });
-  if (!res.ok && res.status !== 404) {
-    const text = await res.text();
-    throw new Error(`OpenClaw delete cron failed (${res.status}): ${text}`);
-  }
+  return result as CronAddResult;
+}
+
+/**
+ * Delete a cron job from the OpenClaw gateway.
+ */
+export async function deleteCronJob(jobId: string): Promise<void> {
+  await invokeGatewayTool("cron.remove", { jobId });
 }
