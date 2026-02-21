@@ -1,0 +1,31 @@
+[Unit]
+Description=OpenClaw Gateway (WebSocket agent runtime)
+Documentation=https://github.com/nichochar/openclaw
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/openclaw-gateway
+Restart=always
+RestartSec=5
+Environment=OPENCLAW_CONFIG=/root/.openclaw/openclaw.json
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/root/.openclaw /tmp
+PrivateTmp=true
+
+# Logging — use `journalctl -u openclaw-gateway -f` to tail
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=openclaw-gateway
+
+# Auto-restart backoff: after 5 consecutive failures within 60s, wait 30s
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Install]
+WantedBy=multi-user.target

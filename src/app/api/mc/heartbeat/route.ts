@@ -52,9 +52,11 @@ export async function POST(req: Request) {
       );
     }
 
+    const now = new Date().toISOString();
+
     const updatePayload: Record<string, unknown> = {
       status,
-      last_active: new Date().toISOString(),
+      last_active: now,
     };
 
     if (currentTask !== undefined) {
@@ -72,6 +74,17 @@ export async function POST(req: Request) {
         { status: 500, headers: corsHeaders }
       );
     }
+
+    // Stale-status cleanup: reset agents stuck in "active" for >10 minutes.
+    // If a run crashes mid-execution, the agent never sends the "sleeping"
+    // heartbeat, leaving it ghost-active forever. This catches those.
+    const staleThreshold = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    await supabase
+      .from("agents")
+      .update({ status: "idle", last_active: now })
+      .eq("user_id", userId)
+      .eq("status", "active")
+      .lt("last_active", staleThreshold);
 
     return Response.json({ ok: true }, { headers: corsHeaders });
   } catch (err) {

@@ -133,6 +133,7 @@ export interface OpsHeartbeatSummary {
   kernelEnabled: boolean;
   policy: OpsPolicy;
   staleRecovered: number;
+  staleAgentsRecovered: number;
   triggers: TriggerEvaluationResult[];
   processed: ProcessQueuedSummary;
   queueDepth: {
@@ -638,6 +639,44 @@ async function evaluateTriggers(
   return results;
 }
 
+/**
+ * Reset agents stuck in "active" for >10 minutes without a heartbeat update.
+ * When a cron run crashes (e.g. gateway timeout), the agent never sends its
+ * "sleeping" heartbeat, leaving it ghost-active forever. This catches those.
+ */
+async function recoverStaleActiveAgents(): Promise<number> {
+  const cutoff = new Date(Date.now() - 10 * 60_000).toISOString();
+  const staleAgents = await selectRows<{ id: string; name: string }>("agents", {
+    select: "id,name",
+    status: eq("active"),
+    last_active: lt(cutoff),
+    order: "last_active.asc",
+    limit: 50,
+  });
+
+  if (staleAgents.length === 0) return 0;
+
+  const now = new Date().toISOString();
+  for (const agent of staleAgents) {
+    await patchRows("agents", { status: "idle", last_active: now }, {
+      id: eq(agent.id),
+      status: eq("active"),
+    });
+  }
+
+  if (staleAgents.length > 0) {
+    await createEvent({
+      kind: "agents_recovered_stale",
+      title: "Recovered stale active agents",
+      summary: `Reset ${staleAgents.length} agent(s) from "active" to "idle" after 10+ min without heartbeat: ${staleAgents.map((a) => a.name).join(", ")}.`,
+      tags: ["ops", "agents", "recovery"],
+      meta: { agents: staleAgents.map((a) => a.name) },
+    });
+  }
+
+  return staleAgents.length;
+}
+
 async function recoverStaleRunningSteps(): Promise<number> {
   const cutoff = new Date(Date.now() - 30 * 60_000).toISOString();
   const staleSteps = await selectRows<OpsStepRow>("ops_steps", {
@@ -809,6 +848,7 @@ export async function runOpsHeartbeat(): Promise<OpsHeartbeatSummary> {
       kernelEnabled: false,
       policy: DEFAULT_OPS_POLICY,
       staleRecovered: 0,
+      staleAgentsRecovered: 0,
       triggers: [],
       processed: {
         attempted: 0,
@@ -824,6 +864,10 @@ export async function runOpsHeartbeat(): Promise<OpsHeartbeatSummary> {
     };
   }
 
+  // Always recover stale agents, even when the ops kernel is disabled.
+  // This prevents ghost-active agents caused by gateway timeouts or crashes.
+  const staleAgentsRecovered = await recoverStaleActiveAgents();
+
   const policy = await bootstrapPolicyDefaults();
   if (!policy.ops_kernel_enabled) {
     const summary: OpsHeartbeatSummary = {
@@ -831,6 +875,7 @@ export async function runOpsHeartbeat(): Promise<OpsHeartbeatSummary> {
       kernelEnabled: false,
       policy,
       staleRecovered: 0,
+      staleAgentsRecovered,
       triggers: [],
       processed: {
         attempted: 0,
@@ -852,6 +897,7 @@ export async function runOpsHeartbeat(): Promise<OpsHeartbeatSummary> {
       tags: ["ops", "heartbeat"],
       meta: {
         kernel_enabled: summary.kernelEnabled,
+        stale_agents_recovered: summary.staleAgentsRecovered,
         queue_depth: summary.queueDepth,
       },
     });
@@ -871,6 +917,7 @@ export async function runOpsHeartbeat(): Promise<OpsHeartbeatSummary> {
     kernelEnabled: true,
     policy,
     staleRecovered,
+    staleAgentsRecovered,
     triggers,
     processed,
     queueDepth: {
@@ -884,11 +931,12 @@ export async function runOpsHeartbeat(): Promise<OpsHeartbeatSummary> {
     kind: "heartbeat",
     title: "Ops heartbeat executed",
     summary:
-      "Heartbeat evaluated triggers, recovered stale steps, and processed queued work.",
+      "Heartbeat evaluated triggers, recovered stale steps/agents, and processed queued work.",
     tags: ["ops", "heartbeat"],
     meta: {
       kernel_enabled: summary.kernelEnabled,
       stale_recovered: summary.staleRecovered,
+      stale_agents_recovered: summary.staleAgentsRecovered,
       queue_depth: summary.queueDepth,
       processed: summary.processed,
       trigger_statuses: summary.triggers.map((trigger) => ({

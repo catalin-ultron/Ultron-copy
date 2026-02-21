@@ -1,0 +1,37 @@
+[Unit]
+Description=Ultron Cron Bridge (HTTP wrapper for openclaw cron CLI)
+Documentation=https://github.com/NexityNetwork/ultron
+After=network-online.target openclaw-gateway.service
+Wants=network-online.target
+Requires=openclaw-gateway.service
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/ultron-cron-bridge
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+
+# Environment — WEBHOOK_SECRET is loaded from the env file
+EnvironmentFile=/opt/ultron-cron-bridge/.env
+Environment=PORT=3033
+Environment=OPENCLAW_BIN=/usr/local/bin/openclaw
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/tmp
+PrivateTmp=true
+
+# Logging — use `journalctl -u ultron-cron-bridge -f` to tail
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=ultron-cron-bridge
+
+# Auto-restart backoff
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Install]
+WantedBy=multi-user.target
