@@ -33,42 +33,17 @@ export async function authenticateMcRequest(req: Request): Promise<McAuthResult>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase: UntypedSupabaseClient = createClient<any>(supabaseUrl, serviceRoleKey);
 
-  // Query all profiles to see what exists — temporary debug
-  const allRes = await fetch(
-    `${supabaseUrl}/rest/v1/profiles?select=id,workspace_code&limit=10`,
-    {
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
-    },
-  );
-  const allRows = await allRes.json();
+  const { data: profiles, error: dbError } = await supabase
+    .from("profiles")
+    .select("id")
+    .eq("workspace_code", workspace_code)
+    .limit(1);
 
-  // Also try the specific lookup
-  const res = await fetch(
-    `${supabaseUrl}/rest/v1/profiles?workspace_code=eq.${encodeURIComponent(workspace_code)}&select=id&limit=1`,
-    {
-      headers: {
-        apikey: serviceRoleKey,
-        Authorization: `Bearer ${serviceRoleKey}`,
-      },
-    },
-  );
-  const rows = await res.json();
+  const profile = profiles?.[0];
 
-  if (!res.ok || !Array.isArray(rows) || rows.length === 0) {
-    return {
-      error: "Invalid workspace code",
-      status: 401,
-      _diag: {
-        dbUrl: supabaseUrl,
-        allProfiles: Array.isArray(allRows) ? allRows.map((r: Record<string, string>) => r.workspace_code) : allRows,
-        matchedRows: rows,
-        ws: workspace_code,
-      },
-    } as McAuthResult;
+  if (dbError || !profile) {
+    return { error: "Invalid workspace code", status: 401 };
   }
 
-  return { userId: rows[0].id, supabase, body };
+  return { userId: profile.id, supabase, body };
 }
