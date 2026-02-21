@@ -10,6 +10,7 @@ export type Profile = {
   id: string;
   full_name: string | null;
   business_name: string | null;
+  website_url: string | null;
   business_description: string | null;
   icp_description: string | null;
   platforms: string[] | null;

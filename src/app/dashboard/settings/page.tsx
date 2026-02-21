@@ -25,7 +25,7 @@ import {
   ChevronUp,
 } from "lucide-react";
 import type { CreditTransaction } from "@/lib/supabase";
-import { AgentManager } from "@/components/mission-control/AgentManager";
+import { Globe } from "lucide-react";
 
 export default function SettingsPage() {
   const searchParams = useSearchParams();
@@ -101,6 +101,7 @@ export default function SettingsPage() {
       body: JSON.stringify({
         full_name: profile.full_name || null,
         business_name: profile.business_name || null,
+        website_url: profile.website_url || null,
         business_description: profile.business_description || null,
         icp_description: profile.icp_description || null,
         platforms: profile.platforms || null,
@@ -304,17 +305,32 @@ export default function SettingsPage() {
             <h3 className="text-sm font-heading font-semibold text-white">Business Profile</h3>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
-              Business name
-            </label>
-            <input
-              type="text"
-              value={profile.business_name || ""}
-              onChange={(e) => setProfile({ ...profile, business_name: e.target.value })}
-              className="input-field w-full"
-              placeholder="Your company name"
-            />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
+                Business name
+              </label>
+              <input
+                type="text"
+                value={profile.business_name || ""}
+                onChange={(e) => setProfile({ ...profile, business_name: e.target.value })}
+                className="input-field w-full"
+                placeholder="Your company name"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
+                <Globe className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />
+                Website URL
+              </label>
+              <input
+                type="url"
+                value={profile.website_url || ""}
+                onChange={(e) => setProfile({ ...profile, website_url: e.target.value })}
+                className="input-field w-full"
+                placeholder="https://yoursite.com"
+              />
+            </div>
           </div>
           <div>
             <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
@@ -401,9 +417,6 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
-
-      {/* Agent Squad Management */}
-      <AgentManager />
 
       {/* Section 2: Plan & Billing */}
       <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">

@@ -64,7 +64,7 @@ export async function PATCH(req: Request) {
     const body = await req.json();
 
     const allowed = [
-      "full_name", "business_name", "business_description",
+      "full_name", "business_name", "website_url", "business_description",
       "icp_description", "voice_tone", "platforms", "updated_at",
     ];
     const updates: Record<string, unknown> = {};

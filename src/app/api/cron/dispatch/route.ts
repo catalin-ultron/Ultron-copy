@@ -80,7 +80,7 @@ export async function POST(req: Request) {
     const { data: profiles, error: profilesError } = await supabase
       .from("profiles")
       .select(
-        "id, workspace_code, full_name, business_name, business_description, icp_description, platforms, voice_tone"
+        "id, workspace_code, full_name, business_name, website_url, business_description, icp_description, platforms, voice_tone"
       )
       .in("id", userIds);
 
@@ -110,6 +110,7 @@ export async function POST(req: Request) {
           business_context: {
             owner_name: profile.full_name || null,
             business_name: profile.business_name || null,
+            website_url: profile.website_url || null,
             business_description: profile.business_description || null,
             icp_description: profile.icp_description || null,
             platforms: profile.platforms || null,

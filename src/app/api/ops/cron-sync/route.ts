@@ -31,6 +31,7 @@ function buildCronMessage(agent: {
 }, user: {
   workspace_code: string;
   business_name: string | null;
+  website_url: string | null;
   business_description: string | null;
   full_name: string | null;
 }): string {
@@ -40,6 +41,7 @@ function buildCronMessage(agent: {
 Workspace code: ${user.workspace_code}
 Owner: ${user.full_name || "Unknown"}
 Business: ${user.business_name || "Not specified"}
+${user.website_url ? `Website: ${user.website_url}` : ""}
 ${user.business_description ? `Description: ${user.business_description}` : ""}
 
 ## Instructions
@@ -92,7 +94,7 @@ export async function POST(req: Request) {
     // Fetch user profile for workspace_code + business context
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("id, workspace_code, full_name, business_name, business_description")
+      .select("id, workspace_code, full_name, business_name, website_url, business_description")
       .eq("id", user_id)
       .single();
 
@@ -136,6 +138,7 @@ export async function POST(req: Request) {
           {
             workspace_code: profile.workspace_code,
             business_name: profile.business_name,
+            website_url: profile.website_url,
             business_description: profile.business_description,
             full_name: profile.full_name,
           }
