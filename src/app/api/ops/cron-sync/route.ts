@@ -221,10 +221,12 @@ export async function DELETE(req: Request) {
       try {
         await deleteCronJob(jobId);
         // Clear the cronJobId from config
-        const { cronJobId: _, ...rest } = config;
+        const cleanedConfig = Object.fromEntries(
+          Object.entries(config).filter(([k]) => k !== "cronJobId")
+        );
         await supabase
           .from("agents")
-          .update({ config: rest, updated_at: new Date().toISOString() })
+          .update({ config: cleanedConfig, updated_at: new Date().toISOString() })
           .eq("id", agent.id);
         results.push({ agent: agent.name, action: "deleted" });
       } catch (err) {
