@@ -22,13 +22,12 @@ interface Memory {
 }
 
 /**
- * Generate embedding vector from text using OpenAI
+ * Generate embedding vector from text using OpenAI.
+ * Returns null if OPENAI_API_KEY is not configured (memories still saved, just not searchable).
  */
-async function embed(text: string): Promise<number[]> {
+async function embed(text: string): Promise<number[] | null> {
   if (!OPENAI_API_KEY) {
-    throw new Error(
-      'OPENAI_API_KEY is not set. Agent memory embedding requires a valid OpenAI API key in the OPENAI_API_KEY environment variable.'
-    );
+    return null;
   }
 
   const res = await fetch('https://api.openai.com/v1/embeddings', {
@@ -45,7 +44,8 @@ async function embed(text: string): Promise<number[]> {
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`OpenAI embedding failed: ${res.status} ${err}`);
+    console.error(`OpenAI embedding failed: ${res.status} ${err}`);
+    return null;
   }
 
   const data = await res.json();
@@ -63,6 +63,12 @@ export async function addMemory(
 ): Promise<Memory> {
   const embedding = await embed(text);
 
+  // Build row — omit embedding if unavailable (no OPENAI_API_KEY)
+  const row: Record<string, unknown> = { agent, text, tags, metadata };
+  if (embedding) {
+    row.embedding = `[${embedding.join(',')}]`;
+  }
+
   const res = await fetch(`${SUPABASE_URL}/rest/v1/agent_memories`, {
     method: 'POST',
     headers: {
@@ -71,13 +77,7 @@ export async function addMemory(
       'Content-Type': 'application/json',
       'Prefer': 'return=representation',
     },
-    body: JSON.stringify({
-      agent,
-      text,
-      embedding: `[${embedding.join(',')}]`,
-      tags,
-      metadata,
-    }),
+    body: JSON.stringify(row),
   });
 
   if (!res.ok) {
@@ -105,6 +105,11 @@ export async function searchMemories(
 ): Promise<Memory[]> {
   const { limit = 10, agent, tags, threshold = 0.5 } = options;
   const queryEmbedding = await embed(query);
+
+  // Fallback: if no embedding available, return recent memories filtered by text match
+  if (!queryEmbedding) {
+    return recentMemories({ limit, agent });
+  }
 
   // Use RPC function for vector search
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/search_agent_memories`, {

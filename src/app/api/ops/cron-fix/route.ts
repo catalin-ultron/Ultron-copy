@@ -42,7 +42,7 @@ input at any point. Do NOT stop mid-run because something failed.
 If an API call fails: read the error response carefully, fix the request (wrong
 fields, missing required params, bad values), and retry immediately. If it still
 fails after 3 attempts, log the error via the activity endpoint and move to the
-next step. Complete your ENTIRE run pattern (steps a through h) every single time.
+next step. Complete your ENTIRE run pattern (steps a through i) every single time.
 No exceptions. You are a cron job — execute, don't ask.
 
 ## Your Target
@@ -65,12 +65,13 @@ ${user.business_description ? `Description: ${user.business_description}` : ""}
 ## Run Pattern
 a. POST /api/mc/heartbeat → name "${agent.name}", status "active"
 b. POST /api/mc/tasks → check for tasks assigned to "${agent.name}" (assignee: "${agent.name}")
-c. Do your work (based on your role: ${agent.agent_type}) — prioritize assigned tasks
-d. POST /api/mc/activity → log what you did (at least 1 entry)
-e. POST /api/mc/actions → log trackable actions with predictions
-f. POST /api/mc/memory → store important findings (action: "add", agent: "${agent.name}", text: "...", tags: [...])
-g. POST /api/mc/task-update → update task status if you worked on one
-h. POST /api/mc/heartbeat → name "${agent.name}", status "sleeping"
+c. For each task you work on: POST /api/mc/task-update → status "in_progress" FIRST (before starting work)
+d. Do your work (based on your role: ${agent.agent_type}) — prioritize assigned tasks
+e. POST /api/mc/activity → log what you did (at least 1 entry)
+f. POST /api/mc/actions → log trackable actions with predictions
+g. POST /api/mc/memory → store important findings (action: "add", agent: "${agent.name}", text: "...", tags: [...])
+h. When task is finished: POST /api/mc/task-update → status "done" (never skip in_progress → done)
+i. POST /api/mc/heartbeat → name "${agent.name}", status "sleeping"
 
 IMPORTANT: Use business_context.website_url (shown above) as the correct website — never guess URLs.
 Stay focused on this single user. Be concise. Do NOT ask questions — just execute.`;
