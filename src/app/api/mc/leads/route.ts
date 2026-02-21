@@ -29,7 +29,13 @@ export async function POST(req: Request) {
     const { error: insertError } = await supabase.from("leads").insert({
       ...rest,
       user_id: userId,
+      name,
       source,
+      // Provide defaults for NOT NULL columns the agent may omit
+      score: rest.score ?? 0,
+      status: rest.status ?? "new",
+      outreach_history: rest.outreach_history ?? [],
+      enrichment_data: rest.enrichment_data ?? {},
     });
 
     if (insertError) {
