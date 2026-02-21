@@ -5,7 +5,9 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const webhookSecret = process.env.WEBHOOK_SECRET!;
 const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
-const cronModel = process.env.OPENCLAW_CRON_MODEL || "openai/gpt-4o-mini";
+// Strip openrouter/ prefix if present — OpenClaw doesn't accept it
+const rawCronModel = process.env.OPENCLAW_CRON_MODEL || "openai/gpt-4o-mini";
+const cronModel = rawCronModel.replace(/^openrouter\//, "");
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -111,36 +113,67 @@ export async function POST(req: Request) {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    // Fetch user profile for workspace_code + business context
-    const { data: profile, error: profileError } = await supabase
+    // Fetch user profile — profiles.id may differ from auth.users.id,
+    // so try by id first, then look up via agents → workspace_code fallback.
+    const profileFields = "id, workspace_code, full_name, business_name, website_url, business_description";
+
+    let profile: Record<string, unknown> | null = null;
+
+    // Try 1: direct id match
+    const { data: profileById } = await supabase
       .from("profiles")
-      .select("id, workspace_code, full_name, business_name, website_url, business_description")
+      .select(profileFields)
       .eq("id", user_id)
       .maybeSingle();
 
-    if (profileError) {
-      console.error("[cron-sync] Profile query error:", profileError.message, profileError.code, profileError.details);
-      return Response.json(
-        { error: `Profile query failed: ${profileError.message}` },
-        { status: 500 }
-      );
+    if (profileById?.workspace_code) {
+      profile = profileById;
+      console.log("[cron-sync] Profile found by id. workspace:", profile.workspace_code);
+    } else {
+      // Try 2: find the profile that owns the agents for this user_id
+      // (agents.user_id = profiles.id, but the caller may pass auth.users.id)
+      const { data: agentRow } = await supabase
+        .from("agents")
+        .select("user_id")
+        .eq("user_id", user_id)
+        .limit(1)
+        .maybeSingle();
+
+      // Try 3: if no agents matched the caller's id, try using user_id as
+      // a profile lookup (some setups store auth uid there)
+      const lookupIds = new Set<string>([user_id]);
+      if (agentRow?.user_id) lookupIds.add(agentRow.user_id as string);
+
+      for (const pid of lookupIds) {
+        if (profile) break;
+        const { data: p } = await supabase
+          .from("profiles")
+          .select(profileFields)
+          .eq("id", pid)
+          .maybeSingle();
+        if (p?.workspace_code) {
+          profile = p;
+          console.log(`[cron-sync] Profile found by id=${pid}. workspace:`, p.workspace_code);
+        }
+      }
     }
 
     if (!profile || !profile.workspace_code) {
-      console.error("[cron-sync] Profile not found or no workspace_code. profile:", JSON.stringify(profile));
+      console.error("[cron-sync] Profile not found for user_id:", user_id);
       return Response.json(
         { error: "User profile or workspace code not found" },
         { status: 404 }
       );
     }
 
-    console.log("[cron-sync] Profile loaded. workspace:", profile.workspace_code);
+    // profile.id is the REAL FK that agents.user_id references
+    const profileId = profile.id as string;
 
-    // Fetch all current agents for this user
+    // Fetch all current agents for this user (by profile.id)
     const { data: agents, error: agentsError } = await supabase
       .from("agents")
       .select("id, name, agent_type, config")
-      .eq("user_id", user_id);
+      .eq("user_id", profileId);
 
     if (agentsError) {
       console.error("[cron-sync] Agents query error:", agentsError.message);

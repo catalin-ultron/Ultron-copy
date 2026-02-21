@@ -5,13 +5,14 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const webhookSecret = process.env.WEBHOOK_SECRET!;
 const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
-const cronModel = process.env.OPENCLAW_CRON_MODEL || "openai/gpt-4o-mini";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-// Same schedules as cron-sync
+// Hardcoded — never use the env var which has the wrong openrouter/ prefix
+const CRON_MODEL = "openai/gpt-4o-mini";
+
 const DEFAULT_SCHEDULES: Record<string, string> = {
   sentinel: "0 */2 * * *",
   cortex: "15 */4 * * *",
@@ -64,225 +65,221 @@ IMPORTANT: Use business_context.website_url (shown above) as the correct website
 Stay focused on this single user. Be concise.`;
 }
 
+function getSupabase() {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return createClient<any>(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+}
+
+/**
+ * Resolve a profile — try by id first, fall back to workspace_code.
+ * profiles.id is NOT auth.users.id — they're separate UUIDs.
+ */
+async function resolveProfile(supabase: ReturnType<typeof getSupabase>, opts: { user_id?: string; workspace_code?: string }) {
+  const fields = "id, workspace_code, full_name, business_name, website_url, business_description";
+
+  // Try by workspace_code first (most reliable)
+  if (opts.workspace_code) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select(fields)
+      .eq("workspace_code", opts.workspace_code)
+      .maybeSingle();
+    if (data) return { profile: data, error: null, method: "workspace_code" };
+    if (error) console.error("[cron-fix] Profile by workspace_code error:", error.message);
+  }
+
+  // Fall back to id
+  if (opts.user_id) {
+    const { data, error } = await supabase
+      .from("profiles")
+      .select(fields)
+      .eq("id", opts.user_id)
+      .maybeSingle();
+    if (data) return { profile: data, error: null, method: "id" };
+    if (error) console.error("[cron-fix] Profile by id error:", error.message);
+  }
+
+  return { profile: null, error: "Profile not found by workspace_code or id", method: "none" };
+}
+
+/**
+ * Core logic: delete stale cron jobs, recreate them with correct model.
+ * Uses profile.id (NOT auth user id) for all agents queries.
+ */
+async function runCronFix(opts: { user_id?: string; workspace_code?: string }) {
+  const supabase = getSupabase();
+
+  // ── Resolve profile ──
+  const { profile, error: profileError, method } = await resolveProfile(supabase, opts);
+
+  if (!profile || !profile.workspace_code) {
+    return {
+      ok: false,
+      error: profileError || "Profile not found or workspace_code is null",
+      resolution_method: method,
+      searched: { user_id: opts.user_id, workspace_code: opts.workspace_code },
+    };
+  }
+
+  // profile.id is the REAL user ID that agents reference
+  const profileId = profile.id as string;
+  console.log(`[cron-fix] Profile resolved via ${method}: id=${profileId}, ws=${profile.workspace_code}`);
+
+  // ── Find agents by profile.id ──
+  const { data: agents, error: agentsError } = await supabase
+    .from("agents")
+    .select("id, name, agent_type, config")
+    .eq("user_id", profileId);
+
+  if (agentsError) {
+    return { ok: false, error: `Agents query failed: ${agentsError.message}`, profileId };
+  }
+
+  console.log(`[cron-fix] Found ${(agents || []).length} agents for profile ${profileId}`);
+
+  const deleteResults: Array<{ agent: string; jobId: string; action: string; error?: string }> = [];
+
+  // ── Delete existing cron jobs and clear cronJobId ──
+  for (const agent of agents || []) {
+    const config = (agent.config || {}) as Record<string, string>;
+    if (!config.cronJobId) continue;
+
+    try {
+      await deleteCronJob(config.cronJobId);
+      deleteResults.push({ agent: agent.name, jobId: config.cronJobId, action: "deleted" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      deleteResults.push({ agent: agent.name, jobId: config.cronJobId, action: "delete_failed", error: msg });
+    }
+
+    const cleanedConfig = Object.fromEntries(
+      Object.entries(config).filter(([k]) => k !== "cronJobId")
+    );
+    await supabase
+      .from("agents")
+      .update({ config: cleanedConfig, updated_at: new Date().toISOString() })
+      .eq("id", agent.id);
+  }
+
+  // ── Re-read agents and create new cron jobs ──
+  const { data: freshAgents } = await supabase
+    .from("agents")
+    .select("id, name, agent_type, config")
+    .eq("user_id", profileId);
+
+  const createResults: Array<{ agent: string; action: string; jobId?: string; error?: string }> = [];
+
+  for (const agent of freshAgents || []) {
+    const config = (agent.config || {}) as Record<string, string>;
+    const archetype = config.archetype;
+
+    if (!archetype) {
+      createResults.push({ agent: agent.name, action: "skipped", error: "no archetype" });
+      continue;
+    }
+
+    try {
+      const schedule = DEFAULT_SCHEDULES[archetype] || "0 */4 * * *";
+      const message = buildCronMessage(
+        { name: agent.name, agent_type: agent.agent_type, archetype },
+        {
+          workspace_code: profile.workspace_code,
+          business_name: profile.business_name,
+          website_url: profile.website_url,
+          business_description: profile.business_description,
+          full_name: profile.full_name,
+        }
+      );
+
+      const job = await createCronJob({
+        name: `${agent.name} — ${profile.workspace_code}`,
+        schedule,
+        model: CRON_MODEL,
+        message,
+      });
+
+      const jobId = ((job as Record<string, unknown>).jobId || (job as Record<string, unknown>).id) as string | undefined;
+
+      if (jobId) {
+        await supabase
+          .from("agents")
+          .update({ config: { ...config, cronJobId: jobId }, updated_at: new Date().toISOString() })
+          .eq("id", agent.id);
+        createResults.push({ agent: agent.name, action: "created", jobId });
+      } else {
+        createResults.push({ agent: agent.name, action: "error", error: "No jobId in response" });
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      createResults.push({ agent: agent.name, action: "error", error: msg });
+    }
+  }
+
+  const created = createResults.filter(r => r.action === "created").length;
+  return {
+    ok: true,
+    model: CRON_MODEL,
+    profileId,
+    workspace_code: profile.workspace_code,
+    resolution_method: method,
+    message: `Deleted ${deleteResults.length} old jobs, created ${created} new jobs`,
+    deleteResults,
+    createResults,
+  };
+}
+
+/**
+ * GET /api/ops/cron-fix?secret=<webhook_secret>&ws=<workspace_code>
+ *
+ * Easy trigger — no curl, no JSON body. Just visit the URL.
+ */
+export async function GET(req: Request) {
+  try {
+    const url = new URL(req.url);
+    const secret = url.searchParams.get("secret");
+    const ws = url.searchParams.get("ws");
+
+    if (secret !== webhookSecret) {
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    }
+    if (!ws) {
+      return Response.json({ error: "ws query param required" }, { status: 400 });
+    }
+
+    console.log(`[cron-fix] GET trigger for workspace ${ws}`);
+    const result = await runCronFix({ workspace_code: ws });
+    return Response.json(result, { status: result.ok ? 200 : 500 });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return Response.json({ error: msg }, { status: 500 });
+  }
+}
+
 /**
  * POST /api/ops/cron-fix
  *
- * Self-contained fix: deletes stale cron jobs, clears cronJobId from agents,
- * then immediately recreates all cron jobs for the affected user.
- * No separate cron-sync call needed.
- *
- * Body: { webhook_secret: string, user_id: string }
+ * Body: { webhook_secret, workspace_code } or { webhook_secret, user_id }
  */
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    if (body.webhook_secret !== process.env.WEBHOOK_SECRET) {
+    if (body.webhook_secret !== webhookSecret) {
       return Response.json({ error: "unauthorized" }, { status: 401 });
     }
 
-    const userId = body.user_id as string;
-    if (!userId) {
-      return Response.json({ error: "user_id is required" }, { status: 400 });
+    const ws = body.workspace_code as string | undefined;
+    const userId = body.user_id as string | undefined;
+    if (!ws && !userId) {
+      return Response.json({ error: "workspace_code or user_id required" }, { status: 400 });
     }
 
-    // ── Diagnostics: log env state ──
-    const diagnostics: Record<string, unknown> = {
-      supabaseUrl,
-      serviceRoleKeySet: !!serviceRoleKey,
-      serviceRoleKeyLength: serviceRoleKey?.length || 0,
-      serviceRoleKeyPrefix: serviceRoleKey?.substring(0, 10) || "MISSING",
-      userId,
-    };
-    console.log("[cron-fix] Diagnostics:", JSON.stringify(diagnostics));
-
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const supabase = createClient<any>(supabaseUrl, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-
-    console.log("[cron-fix] === Starting for user", userId, "===");
-
-    // ── Diagnostic: can we reach the profiles table at all? ──
-    const { count: profileCount, error: countError } = await supabase
-      .from("profiles")
-      .select("*", { count: "exact", head: true });
-
-    diagnostics.profileTableCount = profileCount;
-    diagnostics.profileTableCountError = countError?.message || null;
-    diagnostics.profileTableCountCode = countError?.code || null;
-    console.log("[cron-fix] Profile table count:", profileCount, "error:", countError?.message);
-
-    // ── Diagnostic: query by id (the main query) ──
-    const { data: profileById, error: profileByIdError } = await supabase
-      .from("profiles")
-      .select("id, workspace_code, full_name, business_name, website_url, business_description")
-      .eq("id", userId)
-      .maybeSingle();
-
-    diagnostics.profileByIdResult = profileById;
-    diagnostics.profileByIdError = profileByIdError
-      ? { message: profileByIdError.message, code: profileByIdError.code, details: profileByIdError.details, hint: profileByIdError.hint }
-      : null;
-    console.log("[cron-fix] Profile by id:", JSON.stringify(profileById), "error:", JSON.stringify(profileByIdError));
-
-    // ── Diagnostic: query by workspace_code as fallback ──
-    const { data: profileByWs, error: profileByWsError } = await supabase
-      .from("profiles")
-      .select("id, workspace_code, full_name, business_name, website_url, business_description")
-      .eq("workspace_code", "UTR-G2X9Q2")
-      .maybeSingle();
-
-    diagnostics.profileByWorkspaceResult = profileByWs;
-    diagnostics.profileByWorkspaceError = profileByWsError
-      ? { message: profileByWsError.message, code: profileByWsError.code, details: profileByWsError.details, hint: profileByWsError.hint }
-      : null;
-    console.log("[cron-fix] Profile by workspace_code:", JSON.stringify(profileByWs), "error:", JSON.stringify(profileByWsError));
-
-    // Use whichever query returned data
-    const profile = profileById || profileByWs;
-    const profileError = profileById ? null : (profileByIdError || profileByWsError);
-
-    // ── Step 1: Find all agents for this user with existing cronJobIds ──
-    const { data: agents, error: agentsError } = await supabase
-      .from("agents")
-      .select("id, name, agent_type, config")
-      .eq("user_id", userId);
-
-    if (agentsError) {
-      console.error("[cron-fix] Agents query failed:", agentsError.message);
-      return Response.json({ error: agentsError.message, diagnostics }, { status: 500 });
-    }
-
-    diagnostics.agentCount = (agents || []).length;
-    diagnostics.agentNames = (agents || []).map((a: { name: string }) => a.name);
-    console.log("[cron-fix] Found", (agents || []).length, "agents");
-
-    const deleteResults: Array<{ jobId: string; agent: string; action: string; error?: string }> = [];
-
-    // ── Step 2: Delete any existing cron jobs and clear cronJobId ──
-    for (const agent of agents || []) {
-      const config = (agent.config || {}) as Record<string, string>;
-      if (!config.cronJobId) continue;
-
-      try {
-        console.log(`[cron-fix] Deleting job ${config.cronJobId} for ${agent.name}`);
-        await deleteCronJob(config.cronJobId);
-        deleteResults.push({ jobId: config.cronJobId, agent: agent.name, action: "deleted" });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.error(`[cron-fix] Delete failed for ${config.cronJobId}:`, msg);
-        deleteResults.push({ jobId: config.cronJobId, agent: agent.name, action: "delete_failed", error: msg });
-      }
-
-      // Clear cronJobId regardless (job may already be gone)
-      const cleanedConfig = Object.fromEntries(
-        Object.entries(config).filter(([k]) => k !== "cronJobId")
-      );
-      await supabase
-        .from("agents")
-        .update({ config: cleanedConfig, updated_at: new Date().toISOString() })
-        .eq("id", agent.id);
-    }
-
-    // ── Step 3: Check profile result ──
-    if (profileError && !profile) {
-      return Response.json({
-        ok: false,
-        phase: "profile_lookup",
-        deleteResults,
-        diagnostics,
-        error: `Profile query failed: ${profileError.message} (code: ${profileError.code})`,
-      }, { status: 500 });
-    }
-
-    if (!profile || !profile.workspace_code) {
-      return Response.json({
-        ok: false,
-        phase: "profile_lookup",
-        deleteResults,
-        diagnostics,
-        error: "Profile not found or workspace_code is null — see diagnostics",
-      }, { status: 404 });
-    }
-
-    console.log("[cron-fix] Profile loaded. workspace:", profile.workspace_code);
-
-    // ── Step 4: Re-read agents (config was updated above) and recreate cron jobs ──
-    const { data: freshAgents } = await supabase
-      .from("agents")
-      .select("id, name, agent_type, config")
-      .eq("user_id", userId);
-
-    const createResults: Array<{ agent: string; action: string; jobId?: string; error?: string }> = [];
-
-    for (const agent of freshAgents || []) {
-      const config = (agent.config || {}) as Record<string, string>;
-      const archetype = config.archetype;
-
-      if (!archetype) {
-        createResults.push({ agent: agent.name, action: "skipped", error: "no archetype" });
-        continue;
-      }
-
-      try {
-        const schedule = DEFAULT_SCHEDULES[archetype] || "0 */4 * * *";
-        console.log(`[cron-fix] Creating cron for ${agent.name}: schedule=${schedule}, model=${cronModel}`);
-
-        const message = buildCronMessage(
-          { name: agent.name, agent_type: agent.agent_type, archetype },
-          {
-            workspace_code: profile.workspace_code,
-            business_name: profile.business_name,
-            website_url: profile.website_url,
-            business_description: profile.business_description,
-            full_name: profile.full_name,
-          }
-        );
-
-        const job = await createCronJob({
-          name: `${agent.name} — ${profile.workspace_code}`,
-          schedule,
-          model: cronModel,
-          message,
-        });
-
-        const jobRaw = job as Record<string, unknown>;
-        const jobId = (jobRaw.jobId || jobRaw.id) as string | undefined;
-
-        if (jobId) {
-          await supabase
-            .from("agents")
-            .update({
-              config: { ...config, cronJobId: jobId },
-              updated_at: new Date().toISOString(),
-            })
-            .eq("id", agent.id);
-          console.log(`[cron-fix] SUCCESS: ${agent.name} → jobId=${jobId}`);
-          createResults.push({ agent: agent.name, action: "created", jobId });
-        } else {
-          console.error(`[cron-fix] No jobId in response for ${agent.name}:`, JSON.stringify(job));
-          createResults.push({ agent: agent.name, action: "error", error: "No jobId in response" });
-        }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        console.error(`[cron-fix] Failed to create cron for ${agent.name}:`, msg);
-        createResults.push({ agent: agent.name, action: "error", error: msg });
-      }
-    }
-
-    const created = createResults.filter(r => r.action === "created").length;
-    console.log(`[cron-fix] === Done. Deleted: ${deleteResults.length}, Created: ${created} ===`);
-
-    return Response.json({
-      ok: true,
-      message: `Deleted ${deleteResults.length} old jobs, created ${created} new jobs with model ${cronModel}`,
-      deleteResults,
-      createResults,
-      diagnostics,
-    });
+    console.log(`[cron-fix] POST trigger: ws=${ws}, user_id=${userId?.substring(0, 8)}`);
+    const result = await runCronFix({ workspace_code: ws, user_id: userId });
+    return Response.json(result, { status: result.ok ? 200 : 500 });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("[cron-fix] EXCEPTION:", msg);
     return Response.json({ error: msg }, { status: 500 });
   }
 }
