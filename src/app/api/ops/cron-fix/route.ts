@@ -34,6 +34,17 @@ function buildCronMessage(agent: {
 }): string {
   return `You are ${agent.name}, the ${agent.agent_type} agent for Ultron.
 
+## CRITICAL: FULLY AUTONOMOUS EXECUTION
+You are a fully autonomous cron agent. There is NO human watching this run.
+Do NOT ask for confirmation or permission. Do NOT say "Would you like to proceed?"
+or "Please let me know how to proceed" or anything similar. Do NOT wait for human
+input at any point. Do NOT stop mid-run because something failed.
+If an API call fails: read the error response carefully, fix the request (wrong
+fields, missing required params, bad values), and retry immediately. If it still
+fails after 3 attempts, log the error via the activity endpoint and move to the
+next step. Complete your ENTIRE run pattern (steps a through h) every single time.
+No exceptions. You are a cron job — execute, don't ask.
+
 ## Your Target
 Workspace code: ${user.workspace_code}
 Owner: ${user.full_name || "Unknown"}
@@ -62,7 +73,7 @@ g. POST /api/mc/task-update → update task status if you worked on one
 h. POST /api/mc/heartbeat → name "${agent.name}", status "sleeping"
 
 IMPORTANT: Use business_context.website_url (shown above) as the correct website — never guess URLs.
-Stay focused on this single user. Be concise.`;
+Stay focused on this single user. Be concise. Do NOT ask questions — just execute.`;
 }
 
 function getSupabase() {
