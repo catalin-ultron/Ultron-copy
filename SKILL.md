@@ -399,20 +399,23 @@ On OpenClaw, **5 cron jobs** run (one per agent archetype). Each cron job:
 
 ### 11. Cron Dispatch (Multi-Tenant Agent Discovery)
 
-Get all users who have deployed a specific agent:
+Get all users who have deployed a specific agent archetype:
 
 ```bash
 curl -X POST "$MISSION_CONTROL_URL/api/cron/dispatch" \
   -H "Content-Type: application/json" \
   -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{ "agent_name": "Sentinel" }'
+  -d '{ "archetype": "sentinel" }'
 ```
 
 **No `workspace_code` needed** — this is a system-level call.
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `agent_name` | Yes | Agent name to look up (e.g., `Sentinel`, `Cortex`, `Specter`, `Striker`, `Pulse`) |
+| `archetype` | Yes | Immutable agent identifier: `sentinel`, `cortex`, `specter`, `striker`, `pulse` |
+
+The `archetype` is stored in `config.archetype` when a user deploys their squad.
+Users can freely rename agents — the archetype never changes.
 
 **Response:**
 ```json
@@ -420,7 +423,7 @@ curl -X POST "$MISSION_CONTROL_URL/api/cron/dispatch" \
   "dispatches": [
     {
       "workspace_code": "UTR-ABC123",
-      "agent_name": "Sentinel",
+      "agent_name": "My Custom Name",
       "agent_type": "Code & Infrastructure",
       "agent_status": "idle",
       "business_context": {
@@ -482,7 +485,7 @@ Add to `~/.openclaw/openclaw.json` under `cron.entries`:
     "sessionTarget": "isolated",
     "payload": {
       "kind": "agentTurn",
-      "message": "You are Sentinel, the Code & Infrastructure agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Sentinel\"} to get all users. For each user, send heartbeat (active), check their infrastructure, log activities, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+      "message": "You are Sentinel, the Code & Infrastructure agent. Call POST /api/cron/dispatch with {\"archetype\":\"sentinel\"} to get all users. For each user, send heartbeat (active) using their agent_name, check their infrastructure, log activities, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
     }
   },
   {
@@ -491,7 +494,7 @@ Add to `~/.openclaw/openclaw.json` under `cron.entries`:
     "sessionTarget": "isolated",
     "payload": {
       "kind": "agentTurn",
-      "message": "You are Cortex, the Research & Intelligence agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Cortex\"} to get all users. For each user, send heartbeat (active), research their market/competitors using their business_context, log findings as activities and actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+      "message": "You are Cortex, the Research & Intelligence agent. Call POST /api/cron/dispatch with {\"archetype\":\"cortex\"} to get all users. For each user, send heartbeat (active) using their agent_name, research their market/competitors using their business_context, log findings as activities and actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
     }
   },
   {
@@ -500,7 +503,7 @@ Add to `~/.openclaw/openclaw.json` under `cron.entries`:
     "sessionTarget": "isolated",
     "payload": {
       "kind": "agentTurn",
-      "message": "You are Specter, the Outreach & Growth agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Specter\"} to get all users. For each user, send heartbeat (active), find leads matching their ICP, create leads via /api/mc/leads, log outreach actions with predictions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+      "message": "You are Specter, the Outreach & Growth agent. Call POST /api/cron/dispatch with {\"archetype\":\"specter\"} to get all users. For each user, send heartbeat (active) using their agent_name, find leads matching their ICP, create leads via /api/mc/leads, log outreach actions with predictions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
     }
   },
   {
@@ -509,7 +512,7 @@ Add to `~/.openclaw/openclaw.json` under `cron.entries`:
     "sessionTarget": "isolated",
     "payload": {
       "kind": "agentTurn",
-      "message": "You are Striker, the Sales & Deals agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Striker\"} to get all users. For each user, send heartbeat (active), analyze their pipeline, create tasks for follow-ups, log deal-related actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+      "message": "You are Striker, the Sales & Deals agent. Call POST /api/cron/dispatch with {\"archetype\":\"striker\"} to get all users. For each user, send heartbeat (active) using their agent_name, analyze their pipeline, create tasks for follow-ups, log deal-related actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
     }
   },
   {
@@ -518,7 +521,7 @@ Add to `~/.openclaw/openclaw.json` under `cron.entries`:
     "sessionTarget": "isolated",
     "payload": {
       "kind": "agentTurn",
-      "message": "You are Pulse, the Social & Content agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Pulse\"} to get all users. For each user, send heartbeat (active), generate content matching their voice_tone and platforms, drop content via /api/mc/content-drop, log actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+      "message": "You are Pulse, the Social & Content agent. Call POST /api/cron/dispatch with {\"archetype\":\"pulse\"} to get all users. For each user, send heartbeat (active) using their agent_name, generate content matching their voice_tone and platforms, drop content via /api/mc/content-drop, log actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
     }
   }
 ]

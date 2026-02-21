@@ -18,11 +18,17 @@ export async function OPTIONS() {
 
 /**
  * Cron Dispatch endpoint — called by OpenClaw cron agents to discover
- * all users who have deployed a given agent.
+ * all users who have deployed a given agent archetype.
  *
  * Auth: x-webhook-secret header only (no workspace_code needed)
  *
- * Body: { agent_name: "Sentinel" }
+ * Body: { archetype: "sentinel" }
+ *
+ * The archetype is an immutable identifier stored in config.archetype
+ * when users deploy their squad. Users can freely rename agents —
+ * the archetype never changes.
+ *
+ * Valid archetypes: sentinel, cortex, specter, striker, pulse
  *
  * Returns: { dispatches: [{ workspace_code, agent_name, agent_type, business_context }] }
  */
@@ -36,11 +42,11 @@ export async function POST(req: Request) {
     }
 
     const body = await req.json();
-    const { agent_name } = body as { agent_name?: string };
+    const { archetype } = body as { archetype?: string };
 
-    if (!agent_name) {
+    if (!archetype) {
       return Response.json(
-        { error: "agent_name is required" },
+        { error: "archetype is required (sentinel, cortex, specter, striker, pulse)" },
         { status: 400, headers: corsHeaders }
       );
     }
@@ -48,11 +54,11 @@ export async function POST(req: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = createClient<any>(supabaseUrl, supabaseAnonKey);
 
-    // Find all agents matching this name across all users
+    // Find all agents with this archetype in their config JSON
     const { data: agents, error: agentsError } = await supabase
       .from("agents")
       .select("id, user_id, name, agent_type, status, config")
-      .eq("name", agent_name);
+      .eq("config->>archetype", archetype);
 
     if (agentsError) {
       return Response.json(
@@ -62,7 +68,7 @@ export async function POST(req: Request) {
     }
 
     if (!agents || agents.length === 0) {
-      return Response.json({ dispatches: [] }, { headers: corsHeaders });
+      return Response.json({ dispatches: [], count: 0 }, { headers: corsHeaders });
     }
 
     // Get unique user IDs

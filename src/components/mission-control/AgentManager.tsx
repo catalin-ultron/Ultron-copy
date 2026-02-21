@@ -34,11 +34,11 @@ const COLOR_OPTIONS = [
 ];
 
 const DEFAULT_AGENTS = [
-  { name: "Sentinel", role: "Code & Infrastructure", icon: "Shield", color: "#3b82f6" },
-  { name: "Cortex", role: "Research & Intelligence", icon: "Brain", color: "#14b8a6" },
-  { name: "Specter", role: "Outreach & Growth", icon: "Eye", color: "#8b5cf6" },
-  { name: "Striker", role: "Sales & Deals", icon: "Target", color: "#f59e0b" },
-  { name: "Pulse", role: "Social & Content", icon: "Activity", color: "#ec4899" },
+  { name: "Sentinel", role: "Code & Infrastructure", icon: "Shield", color: "#3b82f6", archetype: "sentinel" },
+  { name: "Cortex", role: "Research & Intelligence", icon: "Brain", color: "#14b8a6", archetype: "cortex" },
+  { name: "Specter", role: "Outreach & Growth", icon: "Eye", color: "#8b5cf6", archetype: "specter" },
+  { name: "Striker", role: "Sales & Deals", icon: "Target", color: "#f59e0b", archetype: "striker" },
+  { name: "Pulse", role: "Social & Content", icon: "Activity", color: "#ec4899", archetype: "pulse" },
 ];
 
 interface AgentForm {
@@ -47,6 +47,7 @@ interface AgentForm {
   agent_type: string;
   icon: string;
   color: string;
+  archetype?: string; // immutable cron identifier — set once, never changes
 }
 
 export function AgentManager() {
@@ -80,6 +81,7 @@ export function AgentManager() {
           agent_type: a.role,
           icon: a.icon,
           color: a.color,
+          archetype: a.archetype,
         })));
       } else {
         setForms(existing.map((a) => ({
@@ -88,6 +90,7 @@ export function AgentManager() {
           agent_type: a.agent_type,
           icon: (a.config as Record<string, string>)?.icon || (a.config as Record<string, string>)?.emoji || "Shield",
           color: (a.config as Record<string, string>)?.color || "#DA4E24",
+          archetype: (a.config as Record<string, string>)?.archetype,
         })));
       }
       setLoading(false);
@@ -145,7 +148,7 @@ export function AgentManager() {
           await supabase.from("agents").update({
             name: form.name.trim(),
             agent_type: form.agent_type.trim(),
-            config: { icon: form.icon, color: form.color },
+            config: { icon: form.icon, color: form.color, archetype: form.archetype },
             updated_at: now,
           }).eq("id", form.id);
         } else {
@@ -154,7 +157,7 @@ export function AgentManager() {
             name: form.name.trim(),
             agent_type: form.agent_type.trim(),
             status: "idle",
-            config: { icon: form.icon, color: form.color },
+            config: { icon: form.icon, color: form.color, archetype: form.archetype },
             tasks_completed: 0,
             tasks_assigned: 0,
             created_at: now,
