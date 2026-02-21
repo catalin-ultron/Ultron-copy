@@ -31,6 +31,7 @@ export async function POST(req: Request) {
 
     const { error: insertError } = await supabase.from("activity_feed").insert({
       user_id: userId,
+      activity_type: "agent",
       description,
       created_at: new Date().toISOString(),
     });

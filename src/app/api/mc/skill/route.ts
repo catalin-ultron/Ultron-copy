@@ -66,9 +66,9 @@ Body:
 
 agent: your name
 action: what you did
-category: "infrastructure" | "research" | "outreach" | "sales" | "content" | "security"
+category: "outreach" | "content" | "code" | "research" | "other" (MUST be one of these exact values)
 prediction (optional): your prediction or recommendation
-status (optional): "pending" | "completed" | "failed" (default: "pending")
+status (optional): "pending" | "success" | "failure" | "partial" | "unknown" (default: "pending")
 
 ---
 
