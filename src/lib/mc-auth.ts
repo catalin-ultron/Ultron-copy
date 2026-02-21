@@ -33,13 +33,19 @@ export async function authenticateMcRequest(req: Request): Promise<McAuthResult>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase: UntypedSupabaseClient = createClient<any>(supabaseUrl, serviceRoleKey);
 
-  const { data: profile } = await supabase
+  const { data: profile, error: dbError } = await supabase
     .from("profiles")
     .select("id")
     .eq("workspace_code", workspace_code)
     .single();
 
-  if (!profile) {
+  if (dbError || !profile) {
+    console.error("MC auth profile lookup failed:", {
+      workspace_code,
+      dbError: dbError?.message ?? null,
+      hint: dbError?.hint ?? null,
+      hasServiceKey: !!serviceRoleKey && serviceRoleKey !== "your-service-role-key",
+    });
     return { error: "Invalid workspace code", status: 401 };
   }
 
