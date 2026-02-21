@@ -33,7 +33,19 @@ export async function authenticateMcRequest(req: Request): Promise<McAuthResult>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase: UntypedSupabaseClient = createClient<any>(supabaseUrl, serviceRoleKey);
 
-  // Raw fetch to bypass any supabase-js quirks
+  // Query all profiles to see what exists — temporary debug
+  const allRes = await fetch(
+    `${supabaseUrl}/rest/v1/profiles?select=id,workspace_code&limit=10`,
+    {
+      headers: {
+        apikey: serviceRoleKey,
+        Authorization: `Bearer ${serviceRoleKey}`,
+      },
+    },
+  );
+  const allRows = await allRes.json();
+
+  // Also try the specific lookup
   const res = await fetch(
     `${supabaseUrl}/rest/v1/profiles?workspace_code=eq.${encodeURIComponent(workspace_code)}&select=id&limit=1`,
     {
@@ -49,7 +61,12 @@ export async function authenticateMcRequest(req: Request): Promise<McAuthResult>
     return {
       error: "Invalid workspace code",
       status: 401,
-      _diag: { httpStatus: res.status, rows, ws: workspace_code },
+      _diag: {
+        dbUrl: supabaseUrl,
+        allProfiles: Array.isArray(allRows) ? allRows.map((r: Record<string, string>) => r.workspace_code) : allRows,
+        matchedRows: rows,
+        ws: workspace_code,
+      },
     } as McAuthResult;
   }
 
