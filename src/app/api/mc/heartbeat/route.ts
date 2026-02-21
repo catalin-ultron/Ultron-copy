@@ -10,7 +10,8 @@ export async function POST(req: Request) {
   try {
     const auth = await authenticateMcRequest(req);
     if ("error" in auth) {
-      return Response.json({ error: auth.error }, { status: auth.status, headers: corsHeaders });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return Response.json({ error: auth.error, ...(auth as any)._diag && { _diag: (auth as any)._diag } }, { status: auth.status, headers: corsHeaders });
     }
     const { userId, supabase, body } = auth;
 

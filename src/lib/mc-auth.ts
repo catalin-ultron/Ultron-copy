@@ -37,17 +37,16 @@ export async function authenticateMcRequest(req: Request): Promise<McAuthResult>
     .from("profiles")
     .select("id")
     .eq("workspace_code", workspace_code)
-    .limit(1);
+    .limit(1)
+    .maybeSingle();
 
-  const profile = profiles?.[0];
-
-  if (dbError || !profile) {
-    console.error("MC auth profile lookup failed:", {
-      workspace_code,
-      dbError: dbError?.message ?? null,
-    });
-    return { error: "Invalid workspace code", status: 401 };
+  if (dbError || !profiles) {
+    return {
+      error: "Invalid workspace code",
+      status: 401,
+      _diag: { dbError: dbError?.message, code: dbError?.code, data: profiles, ws: workspace_code },
+    } as McAuthResult;
   }
 
-  return { userId: profile.id, supabase, body };
+  return { userId: profiles.id, supabase, body };
 }
