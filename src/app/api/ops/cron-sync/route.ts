@@ -141,8 +141,10 @@ export async function POST(req: Request) {
 
       // Try 3: if no agents matched the caller's id, try using user_id as
       // a profile lookup (some setups store auth uid there)
-      const lookupIds = new Set<string>([user_id]);
-      if (agentRow?.user_id) lookupIds.add(agentRow.user_id as string);
+      const lookupIds = [user_id];
+      if (agentRow?.user_id && agentRow.user_id !== user_id) {
+        lookupIds.push(agentRow.user_id as string);
+      }
 
       for (const pid of lookupIds) {
         if (profile) break;
