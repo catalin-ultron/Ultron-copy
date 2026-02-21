@@ -78,7 +78,7 @@ export function TaskBoard({ tasks, agents }: { tasks: McTask[]; agents: Agent[] 
 
   return (
     <>
-      <div className="flex-1 flex flex-col rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] min-h-0">
+      <div className="flex-1 flex flex-col rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] min-h-0 max-h-[400px]">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
           <span className="font-heading text-xs text-[rgba(255,255,255,0.4)] uppercase tracking-wider">
