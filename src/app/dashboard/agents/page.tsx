@@ -5,25 +5,34 @@ import { supabase } from "@/lib/supabase";
 import type { Agent, McActionLog } from "@/lib/supabase";
 import { AgentManager, getAgentIcon } from "@/components/mission-control/AgentManager";
 import { formatRelativeTime } from "@/lib/utils";
-import { Users, Activity, CheckCircle, Clock, Zap } from "lucide-react";
+import { getMissingIntegrations, GOOGLE_WORKSPACE_AGENTS } from "@/lib/agent-integrations";
+import { Users, Activity, CheckCircle, Clock, Zap, Link2 } from "lucide-react";
 
 export default function AgentsPage() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [recentActions, setRecentActions] = useState<McActionLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeProviders, setActiveProviders] = useState<string[]>([]);
+  const [googleConnected, setGoogleConnected] = useState(false);
 
   useEffect(() => {
     async function load() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
 
-      const [agentsRes, actionsRes] = await Promise.all([
+      const [agentsRes, actionsRes, integrationsRes] = await Promise.all([
         supabase.from("agents").select("*").eq("user_id", session.user.id).order("created_at", { ascending: true }),
         supabase.from("mc_action_logs").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20),
+        supabase.from("integrations").select("provider, status").eq("user_id", session.user.id).eq("status", "active"),
       ]);
 
       setAgents(agentsRes.data || []);
       setRecentActions(actionsRes.data || []);
+
+      const providers = (integrationsRes.data || []).map((i: { provider: string }) => i.provider);
+      setActiveProviders(providers);
+      setGoogleConnected(providers.some((p: string) => p.startsWith("google_") || p === "gmail"));
+
       setLoading(false);
     }
     load();
@@ -93,10 +102,16 @@ export default function AgentsPage() {
             const config = agent.config as Record<string, string> | null;
             const iconName = config?.icon || config?.emoji || "Shield";
             const color = config?.color || "#DA4E24";
+            const archetype = config?.archetype || "";
             const IconComponent = getAgentIcon(iconName);
             const agentActions = recentActions.filter((a) => a.agent.toLowerCase() === agent.name.toLowerCase());
             const successCount = agentActions.filter((a) => a.status === "success").length;
             const isActive = agent.status === "active";
+
+            // Missing integrations for this agent
+            const missingIntegrations = getMissingIntegrations(archetype, activeProviders);
+            const googleNeeded = GOOGLE_WORKSPACE_AGENTS[archetype];
+            const showGooglePrompt = googleNeeded && !googleConnected;
 
             return (
               <div key={agent.id} className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-5">
@@ -145,6 +160,37 @@ export default function AgentsPage() {
                         }`}>{action.status}</span>
                       </div>
                     ))}
+                  </div>
+                )}
+
+                {/* Missing integrations prompts */}
+                {(missingIntegrations.length > 0 || showGooglePrompt) && (
+                  <div className="border-t border-[rgba(255,255,255,0.04)] pt-3 mt-3 space-y-1.5">
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase flex items-center gap-1">
+                      <Link2 className="w-3 h-3" />
+                      Unlock More
+                    </div>
+                    {missingIntegrations.map((need) => (
+                      <a
+                        key={need.provider}
+                        href="/dashboard/integrations"
+                        className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[rgba(218,78,36,0.06)] border border-[rgba(218,78,36,0.12)] hover:border-[rgba(218,78,36,0.3)] transition-colors group"
+                      >
+                        <span className="text-[10px] text-[rgba(218,78,36,0.8)] group-hover:text-[#DA4E24] transition-colors">
+                          {need.connectPrompt}
+                        </span>
+                      </a>
+                    ))}
+                    {showGooglePrompt && (
+                      <a
+                        href="/dashboard/integrations"
+                        className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-[rgba(218,78,36,0.06)] border border-[rgba(218,78,36,0.12)] hover:border-[rgba(218,78,36,0.3)] transition-colors group"
+                      >
+                        <span className="text-[10px] text-[rgba(218,78,36,0.8)] group-hover:text-[#DA4E24] transition-colors">
+                          Connect Google Workspace for {googleNeeded}
+                        </span>
+                      </a>
+                    )}
                   </div>
                 )}
 

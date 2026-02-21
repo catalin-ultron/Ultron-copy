@@ -89,11 +89,20 @@ export async function GET(req: Request) {
       created_at: m.created_at,
     }));
 
+    // Build integrations with connection status and credential endpoint info
+    const activeProviders = (integrationsRes.data || []).map((i: { provider: string }) => i.provider);
+    const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
+
     return Response.json({
       user_id: userId,
       profile: profileRes.data || {},
       recent_messages: recentMessages,
-      integrations: (integrationsRes.data || []).map((i) => i.provider),
+      integrations: activeProviders,
+      integration_details: {
+        connected: activeProviders,
+        credential_endpoint: `${appBaseUrl}/api/integrations/credentials`,
+        usage: "POST with { workspace_code, provider, action, params } to execute integration actions. Never ask for raw API keys — use this endpoint.",
+      },
       memory,
     });
   } catch (err) {

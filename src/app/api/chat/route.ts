@@ -7,6 +7,94 @@ export const maxDuration = 60;
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
+// ─── Agent name detection ───────────────────────────────────────────────────
+
+/**
+ * Detect agent mentions in a user message.
+ * Matches both default names (Sentinel, Cortex, etc.) and custom agent names.
+ * Returns array of { name, archetype } for each matched agent.
+ */
+function detectAgentMentions(
+  text: string,
+  agents: Array<{ name: string; agent_type: string; config: Record<string, string> | null }>
+): Array<{ name: string; archetype: string }> {
+  const lower = text.toLowerCase();
+  const matches: Array<{ name: string; archetype: string }> = [];
+
+  for (const agent of agents) {
+    const archetype = agent.config?.archetype || "";
+    // Match by default archetype name or custom agent name
+    if (
+      lower.includes(agent.name.toLowerCase()) ||
+      (archetype && lower.includes(archetype.toLowerCase()))
+    ) {
+      matches.push({ name: agent.name, archetype });
+    }
+  }
+
+  return matches;
+}
+
+// ─── Squad context builder ──────────────────────────────────────────────────
+
+function buildSquadContext(
+  agents: Array<{
+    name: string;
+    agent_type: string;
+    status: string;
+    config: Record<string, string> | null;
+    tasks_completed: number;
+    tasks_assigned: number;
+    last_active: string | null;
+  }>,
+  recentActions: Array<{
+    agent: string;
+    action: string;
+    status: string;
+    created_at: string;
+  }>
+): string {
+  if (agents.length === 0) {
+    return "\n\n## AGENT SQUAD\nNo agents deployed yet. The user can deploy agents from the Agents page.";
+  }
+
+  let context = "\n\n## AGENT SQUAD STATUS\nYou coordinate the agent squad. When the user asks an agent to do something, create a task for that agent. The agent will pick it up on its next scheduled run.\n\n";
+
+  for (const agent of agents) {
+    const arch = agent.config?.archetype || "unknown";
+    const lastActive = agent.last_active
+      ? `Last active: ${new Date(agent.last_active).toLocaleString()}`
+      : "Never run";
+    context += `**${agent.name}** (${agent.agent_type}) — Status: ${agent.status} | Tasks done: ${agent.tasks_completed} | Assigned: ${agent.tasks_assigned} | ${lastActive}\n`;
+
+    // Show last 2 actions for this agent
+    const agentActions = recentActions
+      .filter((a) => a.agent.toLowerCase() === agent.name.toLowerCase())
+      .slice(0, 2);
+    if (agentActions.length > 0) {
+      for (const act of agentActions) {
+        context += `  → ${act.action} (${act.status})\n`;
+      }
+    }
+    context += `  Archetype: ${arch}\n\n`;
+  }
+
+  context += `### Task Dispatch Rules
+When a user mentions an agent by name (e.g., "Specter, find me leads" or "tell Striker to follow up"):
+1. Acknowledge the request
+2. Confirm you are creating a task assigned to that agent
+3. Tell the user the agent will pick it up on its next scheduled run
+4. If the agent is currently "active", note that it's already running
+5. Do NOT pretend to do the agent's work yourself — delegate via task creation
+
+The system will automatically create the task in the background when you acknowledge it.
+`;
+
+  return context;
+}
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
 function generateWorkspaceCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "UTR-";
@@ -42,6 +130,8 @@ async function ensureProfile(
 
   return newProfile;
 }
+
+// ─── Main handler ───────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
   try {
@@ -147,34 +237,86 @@ export async function POST(req: Request) {
       channel: "web",
     });
 
-    // Load FULL conversation history — this IS the memory.
-    // OpenClaw is stateless; it only remembers what we send.
-    const { data: history, error: historyError } = await supabase
-      .from("messages")
-      .select("role, content")
-      .eq("conversation_id", convId)
-      .order("created_at", { ascending: true });
+    // ── Load agent squad status (parallel with history) ─────────────────
+    const [historyResult, agentsResult, actionsResult] = await Promise.all([
+      supabase
+        .from("messages")
+        .select("role, content")
+        .eq("conversation_id", convId)
+        .order("created_at", { ascending: true }),
 
-    if (historyError) {
-      console.error("[Chat] Failed to load history:", historyError.message);
+      supabase
+        .from("agents")
+        .select("id, name, agent_type, status, config, tasks_completed, tasks_assigned, last_active")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: true }),
+
+      supabase
+        .from("mc_action_logs")
+        .select("agent, action, status, created_at")
+        .eq("user_id", userId)
+        .order("created_at", { ascending: false })
+        .limit(15),
+    ]);
+
+    if (historyResult.error) {
+      console.error("[Chat] Failed to load history:", historyResult.error.message);
     }
 
-    // Build message array — every user + assistant message in chronological order
+    const agentsList = (agentsResult.data || []).map((a) => ({
+      ...a,
+      config: (a.config || {}) as Record<string, string>,
+    }));
+
+    const recentActions = (actionsResult.data || []) as Array<{
+      agent: string;
+      action: string;
+      status: string;
+      created_at: string;
+    }>;
+
+    // ── Detect agent mentions and create tasks ──────────────────────────
+    const mentions = detectAgentMentions(message, agentsList);
+    if (mentions.length > 0) {
+      console.log(`[Chat] Agent mentions detected: ${mentions.map((m) => m.name).join(", ")}`);
+
+      // Create tasks for mentioned agents (fire-and-forget, don't block response)
+      for (const mention of mentions) {
+        supabase
+          .from("mc_tasks")
+          .insert({
+            user_id: userId,
+            title: message.slice(0, 200),
+            description: `Task from chat: ${message}`,
+            status: "pending",
+            assignee: mention.name,
+            priority: "medium",
+          })
+          .then(({ error }) => {
+            if (error) {
+              console.error(`[Chat] Failed to create task for ${mention.name}:`, error.message);
+            } else {
+              console.log(`[Chat] Created task for ${mention.name}`);
+            }
+          });
+      }
+    }
+
+    // ── Build message array ─────────────────────────────────────────────
     const messages: Array<{ role: string; content: string }> = [];
-    for (const m of history || []) {
+    for (const m of historyResult.data || []) {
       if (m.role !== "user" && m.role !== "assistant") continue;
       if (!m.content || m.content.trim() === "") continue;
       if (m.content.startsWith("Error:")) continue;
       messages.push({ role: m.role, content: m.content });
     }
 
-    // Fallback: if history query failed or returned nothing, at least send current message
     if (messages.length === 0) {
       messages.push({ role: "user", content: message });
     }
 
-    // Build system prompt with Ultron personality + user business context
-    const systemPrompt = getSystemPrompt(department as Department, {
+    // ── Build system prompt with squad context ──────────────────────────
+    const basePrompt = getSystemPrompt(department as Department, {
       full_name: profile?.full_name,
       business_name: profile?.business_name,
       business_description: profile?.business_description,
@@ -185,12 +327,15 @@ export async function POST(req: Request) {
       business_profile: profile?.business_profile,
     });
 
+    const squadContext = buildSquadContext(agentsList, recentActions);
+    const systemPrompt = basePrompt + squadContext;
+
     const fullMessages = [
       { role: "system", content: systemPrompt },
       ...messages,
     ];
 
-    console.log(`[Chat] conversation=${convId} sending ${fullMessages.length} messages to OpenClaw (${messages.length} history + system prompt)`);
+    console.log(`[Chat] conversation=${convId} sending ${fullMessages.length} messages (${messages.length} history + system), agents=${agentsList.length}, mentions=${mentions.length}`);
 
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
