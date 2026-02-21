@@ -138,8 +138,19 @@ export function AgentManager() {
     try {
       const existingIds = forms.filter((f) => f.id).map((f) => f.id!);
       const toDelete = agents.filter((a) => !existingIds.includes(a.id));
-      for (const agent of toDelete) {
-        await supabase.from("agents").delete().eq("id", agent.id);
+
+      // Delete removed agents and their cron jobs
+      if (toDelete.length > 0) {
+        const deleteIds = toDelete.map((a) => a.id);
+        // Fire-and-forget cron cleanup — best effort
+        fetch("/api/ops/cron-sync", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ agent_ids: deleteIds }),
+        }).catch(() => {});
+        for (const agent of toDelete) {
+          await supabase.from("agents").delete().eq("id", agent.id);
+        }
       }
 
       for (const form of forms) {
@@ -170,6 +181,13 @@ export function AgentManager() {
           }
         }
       }
+
+      // Sync cron jobs — creates jobs for any agents that don't have one yet
+      fetch("/api/ops/cron-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId }),
+      }).catch(() => {});
 
       const { data } = await supabase
         .from("agents")

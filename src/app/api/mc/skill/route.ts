@@ -12,7 +12,7 @@ Headers:
   x-webhook-secret: <provided in your instructions>
 
 Every request body MUST include:
-  "workspace_code": "<from dispatch>"
+  "workspace_code": "<your assigned workspace code>"
 
 Base URL: https://app.51ultron.com
 
@@ -149,15 +149,14 @@ increment: add to current value
 
 ## Standard Agent Run Pattern
 
-1. Call dispatch to get your users
-2. For EACH user (workspace_code):
-   a. POST /api/mc/heartbeat → status "active", currentTask "Starting run"
-   b. Do your work (research, scan, generate, etc.)
-   c. POST /api/mc/activity → log what you did (at least 1 entry)
-   d. POST /api/mc/actions → log actions with predictions
-   e. POST /api/mc/task-create → if follow-up needed
-   f. POST /api/mc/heartbeat → status "sleeping"
-3. Done
+Your workspace_code is provided in your instructions. Do NOT call dispatch.
+
+1. POST /api/mc/heartbeat → status "active", currentTask "Starting run"
+2. Do your work (research, scan, generate, etc.)
+3. POST /api/mc/activity → log what you did (at least 1 entry per run)
+4. POST /api/mc/actions → log trackable actions with predictions
+5. POST /api/mc/task-create → if follow-up is needed
+6. POST /api/mc/heartbeat → status "sleeping"
 `;
 
 export async function GET() {
