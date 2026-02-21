@@ -117,7 +117,15 @@ export async function POST(req: Request) {
     // so try by id first, then look up via agents → workspace_code fallback.
     const profileFields = "id, workspace_code, full_name, business_name, website_url, business_description";
 
-    let profile: Record<string, unknown> | null = null;
+    type ProfileRow = {
+      id: string;
+      workspace_code: string | null;
+      full_name: string | null;
+      business_name: string | null;
+      website_url: string | null;
+      business_description: string | null;
+    };
+    let profile: ProfileRow | null = null;
 
     // Try 1: direct id match
     const { data: profileById } = await supabase
