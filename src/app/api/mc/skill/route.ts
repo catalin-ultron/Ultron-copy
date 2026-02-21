@@ -18,24 +18,27 @@ Base URL: https://app.51ultron.com
 
 ---
 
-## 1. Heartbeat — /api/mc/heartbeat
+## 1. Heartbeat — POST /api/mc/heartbeat
 Report your status. Call at start (active) and end (sleeping) of each run.
 
 Body:
 {
   "workspace_code": "UTR-XXXXXX",
   "name": "Sentinel",
-  "status": "active"
+  "status": "active",
+  "currentTask": "Starting scheduled run"
 }
 
-name: your agent name (Sentinel, Cortex, Specter, Striker, Pulse)
-status: "active" | "sleeping" | "idle"
-currentTask (optional): string describing what you're working on
+| Field | Required | Values |
+|-------|----------|--------|
+| name | YES | Your agent name (must match dashboard) |
+| status | YES | "active" \\| "sleeping" \\| "idle" |
+| currentTask | no | What you are working on |
 
 ---
 
-## 2. Activity Feed — /api/mc/activity
-Log a visible entry in the user's activity feed. Use this for every notable action.
+## 2. Activity Feed — POST /api/mc/activity
+Log a visible entry in the user's activity feed. Call this at least once per run.
 
 Body:
 {
@@ -45,13 +48,15 @@ Body:
   "detail": "app.51ultron.com responded in 230ms — all clear"
 }
 
-agent: your name
-action: short description (1 line)
-detail (optional): extra context
+| Field | Required | Values |
+|-------|----------|--------|
+| agent | YES | Your agent name (string) |
+| action | YES | Short description of what you did (string) |
+| detail | no | Extra context (string) |
 
 ---
 
-## 3. Action Log — /api/mc/actions
+## 3. Action Log — POST /api/mc/actions
 Log a trackable action with a prediction. These appear in the Actions panel.
 
 Body:
@@ -60,41 +65,132 @@ Body:
   "agent": "Cortex",
   "action": "Researched competitor pricing",
   "category": "research",
-  "prediction": "User can undercut competitor by 15% and still maintain margins",
+  "prediction": "User can undercut competitor by 15%",
   "status": "success"
 }
 
-agent: your name
-action: what you did
-category: "outreach" | "content" | "code" | "research" | "other" (MUST be one of these exact values)
-prediction (optional): your prediction or recommendation
-status (optional): "pending" | "success" | "failure" | "partial" | "unknown" (default: "pending")
+| Field | Required | Values |
+|-------|----------|--------|
+| agent | YES | Your agent name (string) |
+| action | YES | What you did (string) |
+| category | YES | "outreach" \\| "content" \\| "code" \\| "research" \\| "other" |
+| prediction | no | Your prediction or recommendation |
+| status | no | "pending" \\| "success" \\| "failure" \\| "partial" \\| "unknown" (default: "pending") |
+| outcome | no | Actual result (string) |
 
 ---
 
-## 4. Create Task — /api/mc/task-create
-Create a task for the user or another agent to follow up on.
+## 4. Create Task — POST /api/mc/task-create
+Create a task on the kanban board.
 
 Body:
 {
   "workspace_code": "UTR-XXXXXX",
   "title": "Review competitor pricing analysis",
-  "description": "Cortex found 3 competitors with lower pricing. Review the analysis.",
-  "status": "pending",
-  "assignee": "owner",
-  "priority": "medium"
+  "description": "Cortex found 3 competitors with lower pricing.",
+  "status": "inbox",
+  "assignee": "Cortex",
+  "priority": "P1"
 }
 
-title: task title
-status: "pending" | "in_progress" | "done"
-assignee: "owner" | agent name
-priority: "low" | "medium" | "high" | "urgent"
-description (optional): details
+| Field | Required | Values |
+|-------|----------|--------|
+| title | YES | Task title (string) |
+| status | YES | "inbox" \\| "in_progress" \\| "review" \\| "done" \\| "blocked" |
+| assignee | YES | Agent name or "owner" |
+| priority | YES | "P0" (critical) \\| "P1" (normal) \\| "P2" (low) |
+| description | no | Task details |
+
+WARNING: status MUST be one of: inbox, in_progress, review, done, blocked.
+WARNING: priority MUST be one of: P0, P1, P2.
+Any other value will be rejected by the database.
 
 ---
 
-## 5. Create Lead — /api/mc/leads
-Create a new lead/prospect.
+## 5. Get Tasks — POST /api/mc/tasks
+Fetch tasks assigned to you. Call at the start of each run to check for work.
+
+Body:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "assignee": "Sentinel"
+}
+
+| Field | Required | Values |
+|-------|----------|--------|
+| assignee | no | Filter by agent name or "owner" |
+| status | no | "inbox" \\| "in_progress" \\| "review" \\| "done" \\| "blocked" |
+
+Returns: { ok: true, tasks: [...] }
+Omit status to get all tasks for your agent regardless of status.
+
+---
+
+## 6. Update Task — POST /api/mc/task-update
+Update a task's status after working on it.
+
+Body:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "title": "Review competitor pricing analysis",
+  "status": "done"
+}
+
+| Field | Required | Values |
+|-------|----------|--------|
+| title | YES | Exact task title (used as lookup key — must match exactly) |
+| status | YES | "inbox" \\| "in_progress" \\| "review" \\| "done" \\| "blocked" |
+| assignee | no | Reassign to different agent |
+
+WARNING: Use "in_progress" (underscore), NOT "in-progress" (hyphen).
+WARNING: status MUST be one of: inbox, in_progress, review, done, blocked.
+
+---
+
+## 7. Memory — POST /api/mc/memory
+Store and retrieve long-term memories across runs.
+
+Add a memory:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "action": "add",
+  "agent": "Cortex",
+  "text": "Competitor X launched a new pricing tier at $29/mo",
+  "tags": ["competitor", "pricing"]
+}
+
+| Field | Required | Values |
+|-------|----------|--------|
+| action | YES | "add" |
+| agent | YES | Your agent name |
+| text | YES | The memory content (string — must be meaningful, not empty) |
+| tags | no | Array of category tags, e.g. ["research", "competitor"] |
+
+Search memories:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "action": "search",
+  "query": "competitor pricing",
+  "limit": 5
+}
+
+| Field | Required | Values |
+|-------|----------|--------|
+| action | YES | "search" |
+| query | YES | Semantic search query |
+| limit | no | Max results (default 10) |
+
+Get recent memories:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "action": "recent",
+  "agent": "Cortex",
+  "limit": 10
+}
+
+---
+
+## 8. Create Lead — POST /api/mc/leads
 
 Body:
 {
@@ -106,14 +202,17 @@ Body:
   "notes": "Matches ICP — SaaS company, 50-200 employees"
 }
 
-name: contact or company name
-source: where you found them
-Any additional fields (email, company, phone, notes, etc.) are stored.
+| Field | Required | Values |
+|-------|----------|--------|
+| name | YES | Contact or company name |
+| source | YES | Where you found them |
+| email | no | Contact email |
+| company | no | Company name |
+| notes | no | Additional details |
 
 ---
 
-## 6. Content Drop — /api/mc/content-drop
-Create a draft content piece for the user to review and post.
+## 9. Content Drop — POST /api/mc/content-drop
 
 Body:
 {
@@ -124,15 +223,16 @@ Body:
   "createdBy": "Pulse"
 }
 
-title: content title
-description: the full content body
-category: "tweet" | "twitter_thread" | "linkedin_post" | "blog_post" | "newsletter" | "instagram"
-createdBy: your name
+| Field | Required | Values |
+|-------|----------|--------|
+| title | YES | Content title |
+| description | YES | Full content body |
+| category | YES | "tweet" \\| "twitter_thread" \\| "linkedin_post" \\| "blog_post" \\| "newsletter" \\| "instagram" |
+| createdBy | YES | Your agent name |
 
 ---
 
-## 7. Update Metric — /api/mc/metric
-Track a numeric metric.
+## 10. Update Metric — POST /api/mc/metric
 
 Body:
 {
@@ -141,71 +241,11 @@ Body:
   "increment": 3
 }
 
-key: metric name
-value: set to absolute number, OR
-increment: add to current value
-
----
-
-## 8. Get Tasks — /api/mc/tasks
-Fetch tasks assigned to you or the workspace. Call this at the start of each run.
-
-Body:
-{
-  "workspace_code": "UTR-XXXXXX",
-  "assignee": "Sentinel",
-  "status": "pending"
-}
-
-assignee (optional): filter by agent name or "owner"
-status (optional): "pending" | "in_progress" | "done"
-
-Returns: { ok: true, tasks: [...] }
-
----
-
-## 9. Update Task — /api/mc/task-update
-Update a task's status after working on it.
-
-Body:
-{
-  "workspace_code": "UTR-XXXXXX",
-  "title": "Review competitor pricing analysis",
-  "status": "done",
-  "assignee": "Cortex"
-}
-
-title: task title (used as lookup key)
-status: "pending" | "in_progress" | "done"
-assignee (optional): reassign
-
----
-
-## 10. Memory — /api/mc/memory
-Store and retrieve long-term memories. Use this to remember important findings.
-
-Add a memory:
-{
-  "workspace_code": "UTR-XXXXXX",
-  "action": "add",
-  "agent": "Cortex",
-  "text": "Competitor X launched a new pricing tier at $29/mo, undercutting our $39 plan",
-  "tags": ["competitor", "pricing"]
-}
-
-Search memories:
-{
-  "workspace_code": "UTR-XXXXXX",
-  "action": "search",
-  "query": "competitor pricing",
-  "limit": 5
-}
-
-action: "add" | "search" | "recent"
-agent: your name (for add)
-text: the memory content (for add)
-tags: array of category tags (for add)
-query: semantic search query (for search)
+| Field | Required | Values |
+|-------|----------|--------|
+| key | YES | Metric name (e.g. "leads_found", "emails_sent") |
+| value | one of | Set to absolute number |
+| increment | one of | Add to current value |
 
 ---
 
@@ -213,15 +253,23 @@ query: semantic search query (for search)
 
 Your workspace_code is provided in your instructions. Do NOT call dispatch.
 
-1. POST /api/mc/heartbeat → status "active", currentTask "Starting run"
-2. POST /api/mc/tasks → check for tasks assigned to you
-3. Do your work (research, scan, generate, etc.) — prioritize assigned tasks
-4. POST /api/mc/activity → log what you did (at least 1 entry per run)
-5. POST /api/mc/actions → log trackable actions with predictions
-6. POST /api/mc/memory → store important findings for future reference
-7. POST /api/mc/task-update → update task status if you worked on one
-8. POST /api/mc/task-create → if follow-up is needed
-9. POST /api/mc/heartbeat → status "sleeping"
+1. POST /api/mc/heartbeat → name "YourName", status "active"
+2. POST /api/mc/tasks → assignee "YourName" (omit status to see all)
+3. Do your work — prioritize assigned tasks
+4. POST /api/mc/activity → agent "YourName", action "what you did"
+5. POST /api/mc/actions → agent, action, category (REQUIRED), prediction
+6. POST /api/mc/task-update → title, status "in_progress" or "done"
+7. POST /api/mc/memory → action "add", agent, text, tags
+8. POST /api/mc/task-create → if follow-up needed (status "inbox", priority "P1")
+9. POST /api/mc/heartbeat → name "YourName", status "sleeping"
+
+CRITICAL REMINDERS:
+- Every request body MUST include "workspace_code"
+- Activity: "agent" and "action" are REQUIRED fields
+- Actions: "agent", "action", and "category" are ALL REQUIRED
+- Task status values: inbox, in_progress, review, done, blocked (NOT "pending")
+- Task priority values: P0, P1, P2 (NOT "low"/"medium"/"high")
+- Memory add: "action", "agent", and "text" are ALL REQUIRED
 `;
 
 export async function GET() {

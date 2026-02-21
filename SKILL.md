@@ -47,6 +47,7 @@ All endpoints are `POST` requests to `$MISSION_CONTROL_URL/api/mc/*`.
 
 All requests must include:
 - Header: `x-webhook-secret: $WEBHOOK_SECRET`
+- Header: `Content-Type: application/json`
 - Body field: `workspace_code` (your workspace identifier)
 
 ---
@@ -70,7 +71,7 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/heartbeat" \
 | Field | Required | Description |
 |-------|----------|-------------|
 | `name` | Yes | Agent name (must match an agent in the dashboard) |
-| `status` | Yes | `active`, `idle`, `sleeping`, `error` |
+| `status` | Yes | `active`, `idle`, `sleeping` |
 | `currentTask` | No | What the agent is currently working on |
 
 ---
@@ -93,9 +94,11 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/activity" \
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `agent` | Yes | Agent name |
-| `action` | Yes | Description of the action taken |
-| `detail` | No | Additional context |
+| `agent` | **Yes** | Agent name (string) |
+| `action` | **Yes** | Description of the action taken (string) |
+| `detail` | No | Additional context (string) |
+
+**Both `agent` and `action` are required or the call will fail.**
 
 ---
 
@@ -121,9 +124,12 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/task-create" \
 |-------|----------|-------------|
 | `title` | Yes | Task title |
 | `status` | Yes | `inbox`, `in_progress`, `review`, `done`, `blocked` |
-| `assignee` | Yes | Agent name to assign |
+| `assignee` | Yes | Agent name or "owner" |
 | `priority` | Yes | `P0` (critical), `P1` (normal), `P2` (low) |
 | `description` | No | Task details |
+
+**WARNING:** status must be exactly one of: `inbox`, `in_progress`, `review`, `done`, `blocked`. NOT "pending".
+**WARNING:** priority must be exactly one of: `P0`, `P1`, `P2`. NOT "low"/"medium"/"high".
 
 ---
 
@@ -138,22 +144,142 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/task-update" \
   -d '{
     "workspace_code": "YOUR_WORKSPACE",
     "title": "Implement feature X",
-    "status": "in_progress",
-    "assignee": "Forge"
+    "status": "in_progress"
   }'
 ```
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `title` | Yes | Exact task title to match |
-| `status` | Yes | New status: `inbox`, `in_progress`, `review`, `done`, `blocked` |
+| `title` | Yes | Exact task title to match (case-sensitive) |
+| `status` | Yes | `inbox`, `in_progress`, `review`, `done`, `blocked` |
 | `assignee` | No | Reassign to a different agent |
 
 **Gotcha:** Use `in_progress` (underscore), NOT `in-progress` (hyphen).
 
 ---
 
-### 5. Log Metric
+### 5. Get Tasks
+
+Fetch tasks assigned to you:
+
+```bash
+curl -X POST "$MISSION_CONTROL_URL/api/mc/tasks" \
+  -H "Content-Type: application/json" \
+  -H "x-webhook-secret: $WEBHOOK_SECRET" \
+  -d '{
+    "workspace_code": "YOUR_WORKSPACE",
+    "assignee": "Sentinel"
+  }'
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `assignee` | No | Filter by agent name or "owner" |
+| `status` | No | `inbox`, `in_progress`, `review`, `done`, `blocked` |
+
+Returns: `{ ok: true, tasks: [...] }`
+Omit `status` to get all tasks for your agent regardless of status.
+
+---
+
+### 6. Log Action (with prediction tracking)
+
+Record agent actions with predictions and verification:
+
+```bash
+curl -X POST "$MISSION_CONTROL_URL/api/mc/actions" \
+  -H "Content-Type: application/json" \
+  -H "x-webhook-secret: $WEBHOOK_SECRET" \
+  -d '{
+    "workspace_code": "YOUR_WORKSPACE",
+    "agent": "Specter",
+    "action": "Sent 15 personalized outreach emails",
+    "category": "outreach",
+    "prediction": "60% open rate expected",
+    "status": "pending"
+  }'
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `agent` | **Yes** | Agent name |
+| `action` | **Yes** | What was done |
+| `category` | **Yes** | `outreach`, `content`, `code`, `research`, `other` |
+| `prediction` | No | Expected outcome |
+| `status` | No | `pending`, `success`, `failure`, `partial`, `unknown` (default: `pending`) |
+| `outcome` | No | Actual result |
+
+**All three of `agent`, `action`, and `category` are required or the call will fail.**
+
+Returns `{ ok: true, id: "uuid" }` — save the `id` to update the action later.
+
+---
+
+### 7. Memory (Store & Search)
+
+Store and retrieve long-term memories across runs using semantic search.
+
+**Add a memory:**
+
+```bash
+curl -X POST "$MISSION_CONTROL_URL/api/mc/memory" \
+  -H "Content-Type: application/json" \
+  -H "x-webhook-secret: $WEBHOOK_SECRET" \
+  -d '{
+    "workspace_code": "YOUR_WORKSPACE",
+    "action": "add",
+    "agent": "Cortex",
+    "text": "Competitor X launched new pricing tier at $29/mo, undercutting our $39 plan",
+    "tags": ["competitor", "pricing"]
+  }'
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `action` | **Yes** | Must be `"add"` |
+| `agent` | **Yes** | Your agent name |
+| `text` | **Yes** | The memory content (must be meaningful, non-empty) |
+| `tags` | No | Array of category tags, e.g. `["research", "competitor"]` |
+
+**All three of `action`, `agent`, and `text` are required for adding a memory.**
+
+**Search memories:**
+
+```bash
+curl -X POST "$MISSION_CONTROL_URL/api/mc/memory" \
+  -H "Content-Type: application/json" \
+  -H "x-webhook-secret: $WEBHOOK_SECRET" \
+  -d '{
+    "workspace_code": "YOUR_WORKSPACE",
+    "action": "search",
+    "query": "competitor pricing",
+    "limit": 5
+  }'
+```
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `action` | Yes | Must be `"search"` |
+| `query` | Yes | Semantic search text |
+| `limit` | No | Max results (default 10) |
+
+**Get recent memories:**
+
+```bash
+curl -X POST "$MISSION_CONTROL_URL/api/mc/memory" \
+  -H "Content-Type: application/json" \
+  -H "x-webhook-secret: $WEBHOOK_SECRET" \
+  -d '{
+    "workspace_code": "YOUR_WORKSPACE",
+    "action": "recent",
+    "agent": "Cortex",
+    "limit": 10
+  }'
+```
+
+---
+
+### 8. Log Metric
 
 Track numerical metrics (set or increment):
 
@@ -181,71 +307,13 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/metric" \
 
 | Field | Required | Description |
 |-------|----------|-------------|
-| `key` | Yes | Metric key (e.g., `emails_sent`, `tweets_posted`, `products_shipped`, `revenue`) |
+| `key` | Yes | Metric key (e.g., `emails_sent`, `tweets_posted`, `revenue`) |
 | `value` | One of | Set the metric to this value |
 | `increment` | One of | Increment the metric by this amount |
 
 ---
 
-### 6. Log Action (with prediction tracking)
-
-Record agent actions with predictions and verification:
-
-```bash
-curl -X POST "$MISSION_CONTROL_URL/api/mc/actions" \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{
-    "workspace_code": "YOUR_WORKSPACE",
-    "agent": "Specter",
-    "action": "Sent 15 personalized outreach emails",
-    "prediction": "60% open rate expected",
-    "category": "outreach",
-    "status": "pending"
-  }'
-```
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `agent` | Yes | Agent name |
-| `action` | Yes | What was done |
-| `category` | Yes | `outreach`, `content`, `code`, `research`, `other` |
-| `prediction` | No | Expected outcome |
-| `status` | No | `pending`, `success`, `failure`, `partial`, `unknown` |
-| `outcome` | No | Actual result |
-| `autoVerify` | No | Auto-verification config (JSON) |
-
-Returns `{ ok: true, id: "uuid" }` — save the `id` to update the action later.
-
----
-
-### 7. Update Action
-
-Update an action's status and outcome:
-
-```bash
-curl -X POST "$MISSION_CONTROL_URL/api/mc/actions/update" \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{
-    "workspace_code": "YOUR_WORKSPACE",
-    "id": "action-uuid-here",
-    "status": "success",
-    "outcome": "72% open rate achieved",
-    "lessonsLearned": "Personalized subject lines outperform generic ones"
-  }'
-```
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `id` | Yes | Action ID (returned from the create call) |
-| `status` | Yes | `pending`, `success`, `failure`, `partial`, `unknown` |
-| `outcome` | No | What actually happened |
-| `lessonsLearned` | No | Insights for future reference |
-
----
-
-### 8. Create Lead
+### 9. Create Lead
 
 Add a lead to the CRM:
 
@@ -268,30 +336,7 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/leads" \
 | `source` | Yes | Where the lead came from |
 | `email` | No | Lead email |
 | `company` | No | Company name |
-| `status` | No | Lead status |
-
----
-
-### 9. Update Lead
-
-Update an existing lead:
-
-```bash
-curl -X POST "$MISSION_CONTROL_URL/api/mc/leads/update" \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{
-    "workspace_code": "YOUR_WORKSPACE",
-    "id": "lead-uuid-here",
-    "status": "qualified",
-    "company": "Acme Corp"
-  }'
-```
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `id` | Yes | Lead ID |
-| Any other field | No | Fields to update |
+| `notes` | No | Additional details |
 
 ---
 
@@ -307,65 +352,75 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/content-drop" \
     "workspace_code": "YOUR_WORKSPACE",
     "title": "Product Launch Tweet Thread",
     "description": "5-tweet thread about new feature release",
-    "category": "social",
-    "createdBy": "Pulse",
-    "files": ["tweet1.md", "tweet2.md"]
+    "category": "twitter_thread",
+    "createdBy": "Pulse"
   }'
 ```
 
 | Field | Required | Description |
 |-------|----------|-------------|
 | `title` | Yes | Content title |
-| `description` | Yes | Content description |
-| `category` | Yes | Content category |
+| `description` | Yes | Full content body |
+| `category` | Yes | `tweet`, `twitter_thread`, `linkedin_post`, `blog_post`, `newsletter`, `instagram` |
 | `createdBy` | Yes | Agent that created it |
-| `files` | No | Associated file names |
 
 ---
 
 ## Agent Behavior Rules
 
-Every agent MUST follow this lifecycle:
+Every agent MUST follow this lifecycle on every run:
 
 ### 1. Send heartbeat on start
-```bash
-curl -X POST "$MISSION_CONTROL_URL/api/mc/heartbeat" \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{"workspace_code": "YOUR_WORKSPACE", "name": "YOUR_NAME", "status": "active", "currentTask": "Starting work"}'
+```json
+POST /api/mc/heartbeat
+{"workspace_code": "...", "name": "YourName", "status": "active", "currentTask": "Starting work"}
 ```
 
-### 2. Log significant actions
-```bash
-curl -X POST "$MISSION_CONTROL_URL/api/mc/activity" \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{"workspace_code": "YOUR_WORKSPACE", "agent": "YOUR_NAME", "action": "What you did"}'
+### 2. Check for assigned tasks
+```json
+POST /api/mc/tasks
+{"workspace_code": "...", "assignee": "YourName"}
 ```
 
-### 3. Update task status when working
-```bash
-curl -X POST "$MISSION_CONTROL_URL/api/mc/task-update" \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{"workspace_code": "YOUR_WORKSPACE", "title": "Task name", "status": "in_progress"}'
+### 3. Log activity (at least one entry per run)
+```json
+POST /api/mc/activity
+{"workspace_code": "...", "agent": "YourName", "action": "What you did"}
 ```
 
-### 4. Log actions with predictions for tracking
-```bash
-curl -X POST "$MISSION_CONTROL_URL/api/mc/actions" \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{"workspace_code": "YOUR_WORKSPACE", "agent": "YOUR_NAME", "action": "What you did", "category": "code", "prediction": "Expected outcome"}'
+### 4. Log actions with predictions
+```json
+POST /api/mc/actions
+{"workspace_code": "...", "agent": "YourName", "action": "What you did", "category": "research", "prediction": "Expected outcome"}
 ```
 
-### 5. Send heartbeat when done
-```bash
-curl -X POST "$MISSION_CONTROL_URL/api/mc/heartbeat" \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{"workspace_code": "YOUR_WORKSPACE", "name": "YOUR_NAME", "status": "sleeping"}'
+### 5. Update task status when working on a task
+```json
+POST /api/mc/task-update
+{"workspace_code": "...", "title": "Exact task title", "status": "in_progress"}
 ```
+
+### 6. Store important findings in memory
+```json
+POST /api/mc/memory
+{"workspace_code": "...", "action": "add", "agent": "YourName", "text": "What you learned", "tags": ["topic"]}
+```
+
+### 7. Send heartbeat when done
+```json
+POST /api/mc/heartbeat
+{"workspace_code": "...", "name": "YourName", "status": "sleeping"}
+```
+
+## CRITICAL REMINDERS
+
+- **Every request body MUST include `workspace_code`**
+- **Activity:** `agent` and `action` are REQUIRED fields
+- **Actions:** `agent`, `action`, and `category` are ALL REQUIRED
+- **Memory add:** `action` ("add"), `agent`, and `text` are ALL REQUIRED
+- **Task status:** must be `inbox`, `in_progress`, `review`, `done`, or `blocked` — NOT "pending"
+- **Task priority:** must be `P0`, `P1`, or `P2` — NOT "low"/"medium"/"high"/"urgent"
+- **Use `in_progress`** (underscore), NOT `in-progress` (hyphen)
 
 ## Agent Names
 
@@ -375,157 +430,6 @@ Default squad (customize in your dashboard settings):
 - **Specter** — Outreach & Growth
 - **Striker** — Sales & Deals
 - **Pulse** — Social & Content
-
-## Dashboard Views
-
-- `/dashboard/mission-control` — Hub (summaries of everything)
-- `/dashboard/mission-control/tasks` — Full Task Board (kanban)
-- `/dashboard/mission-control/actions` — Action Log (predictions & verification)
-- `/dashboard/mission-control/queue` — Build Queue (priority pipeline)
-- `/dashboard/mission-control/revenue` — Revenue Tracker (Stripe sync)
-- `/dashboard/mission-control/ops` — Ops Kernel (workflow automation)
-
-## Multi-Tenant Cron Dispatch
-
-### How It Works
-
-Ultron serves multiple subscribers. Each user deploys their own agent squad from the Agents tab.
-On OpenClaw, **5 cron jobs** run (one per agent archetype). Each cron job:
-
-1. Calls the **Dispatch endpoint** to discover all users who have that agent
-2. Loops through each user's `workspace_code`
-3. Does the work using that user's `business_context`
-4. Reports results via MC endpoints using that user's `workspace_code`
-
-### 11. Cron Dispatch (Multi-Tenant Agent Discovery)
-
-Get all users who have deployed a specific agent archetype:
-
-```bash
-curl -X POST "$MISSION_CONTROL_URL/api/cron/dispatch" \
-  -H "Content-Type: application/json" \
-  -H "x-webhook-secret: $WEBHOOK_SECRET" \
-  -d '{ "archetype": "sentinel" }'
-```
-
-**No `workspace_code` needed** — this is a system-level call.
-
-| Field | Required | Description |
-|-------|----------|-------------|
-| `archetype` | Yes | Immutable agent identifier: `sentinel`, `cortex`, `specter`, `striker`, `pulse` |
-
-The `archetype` is stored in `config.archetype` when a user deploys their squad.
-Users can freely rename agents — the archetype never changes.
-
-**Response:**
-```json
-{
-  "dispatches": [
-    {
-      "workspace_code": "UTR-ABC123",
-      "agent_name": "My Custom Name",
-      "agent_type": "Code & Infrastructure",
-      "agent_status": "idle",
-      "business_context": {
-        "owner_name": "John Smith",
-        "business_name": "Acme Corp",
-        "business_description": "B2B SaaS for logistics",
-        "icp_description": "Mid-market logistics companies",
-        "platforms": ["twitter", "linkedin"],
-        "voice_tone": "Professional but approachable"
-      }
-    },
-    {
-      "workspace_code": "UTR-XYZ789",
-      "agent_name": "Sentinel",
-      "agent_type": "Code & Infrastructure",
-      "agent_status": "active",
-      "business_context": { ... }
-    }
-  ],
-  "count": 2
-}
-```
-
----
-
-## Making Agents "Real"
-
-Agents become real when they:
-
-1. **Have a cron schedule** — Run automatically via OpenClaw cron
-2. **Send heartbeats** — Show up as "active" on dashboard
-3. **Log activities** — Create visible trail of work
-4. **Complete tasks** — Move items through the pipeline
-5. **Track predictions** — Log actions with predictions, verify outcomes
-
-### Multi-Tenant Cron Pattern
-
-Each cron agent MUST follow this pattern:
-
-```
-1. POST /api/cron/dispatch  →  get list of users with this agent
-2. For each user in dispatches:
-   a. POST /api/mc/heartbeat  →  { workspace_code: user.workspace_code, name: agent_name, status: "active" }
-   b. Do the actual work (research, outreach, content, etc.) using user's business_context
-   c. POST /api/mc/activity   →  log what was done
-   d. POST /api/mc/actions    →  log action with prediction
-   e. POST /api/mc/heartbeat  →  { status: "sleeping" }
-```
-
-### OpenClaw Cron Config
-
-Add to `~/.openclaw/openclaw.json` under `cron.entries`:
-
-```json
-[
-  {
-    "name": "sentinel-ops",
-    "schedule": { "kind": "cron", "expr": "0 */4 * * *" },
-    "sessionTarget": "isolated",
-    "payload": {
-      "kind": "agentTurn",
-      "message": "You are Sentinel, the Code & Infrastructure agent. Call POST /api/cron/dispatch with {\"archetype\":\"sentinel\"} to get all users. For each user, send heartbeat (active) using their agent_name, check their infrastructure, log activities, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
-    }
-  },
-  {
-    "name": "cortex-research",
-    "schedule": { "kind": "cron", "expr": "0 6 * * *" },
-    "sessionTarget": "isolated",
-    "payload": {
-      "kind": "agentTurn",
-      "message": "You are Cortex, the Research & Intelligence agent. Call POST /api/cron/dispatch with {\"archetype\":\"cortex\"} to get all users. For each user, send heartbeat (active) using their agent_name, research their market/competitors using their business_context, log findings as activities and actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
-    }
-  },
-  {
-    "name": "specter-outreach",
-    "schedule": { "kind": "cron", "expr": "0 9 * * *" },
-    "sessionTarget": "isolated",
-    "payload": {
-      "kind": "agentTurn",
-      "message": "You are Specter, the Outreach & Growth agent. Call POST /api/cron/dispatch with {\"archetype\":\"specter\"} to get all users. For each user, send heartbeat (active) using their agent_name, find leads matching their ICP, create leads via /api/mc/leads, log outreach actions with predictions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
-    }
-  },
-  {
-    "name": "striker-sales",
-    "schedule": { "kind": "cron", "expr": "0 10 * * *" },
-    "sessionTarget": "isolated",
-    "payload": {
-      "kind": "agentTurn",
-      "message": "You are Striker, the Sales & Deals agent. Call POST /api/cron/dispatch with {\"archetype\":\"striker\"} to get all users. For each user, send heartbeat (active) using their agent_name, analyze their pipeline, create tasks for follow-ups, log deal-related actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
-    }
-  },
-  {
-    "name": "pulse-content",
-    "schedule": { "kind": "cron", "expr": "0 8,14 * * *" },
-    "sessionTarget": "isolated",
-    "payload": {
-      "kind": "agentTurn",
-      "message": "You are Pulse, the Social & Content agent. Call POST /api/cron/dispatch with {\"archetype\":\"pulse\"} to get all users. For each user, send heartbeat (active) using their agent_name, generate content matching their voice_tone and platforms, drop content via /api/mc/content-drop, log actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
-    }
-  }
-]
-```
 
 ## Troubleshooting
 
@@ -537,8 +441,17 @@ Add to `~/.openclaw/openclaw.json` under `cron.entries`:
 **Tasks not updating?**
 - Use `in_progress` not `in-progress`
 - Ensure task title matches exactly (case-sensitive)
+- Status must be: inbox, in_progress, review, done, blocked
 - Check API response for errors
 
 **Getting 401 errors?**
 - Verify `WEBHOOK_SECRET` matches the server's `WEBHOOK_SECRET` env var
 - Verify `workspace_code` exists in the `profiles` table
+
+**Activity not showing up?**
+- Both `agent` and `action` fields are required
+- Check the API response — `{ ok: true }` means it worked
+
+**Actions failing?**
+- `category` is required — must be one of: outreach, content, code, research, other
+- `agent` and `action` are also required
