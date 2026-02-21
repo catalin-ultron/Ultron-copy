@@ -61,7 +61,7 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/heartbeat" \
   -H "x-webhook-secret: $WEBHOOK_SECRET" \
   -d '{
     "workspace_code": "YOUR_WORKSPACE",
-    "name": "Forge",
+    "name": "Sentinel",
     "status": "active",
     "currentTask": "Building landing page"
   }'
@@ -85,7 +85,7 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/activity" \
   -H "x-webhook-secret: $WEBHOOK_SECRET" \
   -d '{
     "workspace_code": "YOUR_WORKSPACE",
-    "agent": "Forge",
+    "agent": "Sentinel",
     "action": "Deployed PR #42 to production",
     "detail": "Updated hero section with new copy"
   }'
@@ -112,7 +112,7 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/task-create" \
     "title": "Implement feature X",
     "description": "Details about the feature",
     "status": "inbox",
-    "assignee": "Forge",
+    "assignee": "Sentinel",
     "priority": "P1"
   }'
 ```
@@ -197,7 +197,7 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/actions" \
   -H "x-webhook-secret: $WEBHOOK_SECRET" \
   -d '{
     "workspace_code": "YOUR_WORKSPACE",
-    "agent": "Ghost",
+    "agent": "Specter",
     "action": "Sent 15 personalized outreach emails",
     "prediction": "60% open rate expected",
     "category": "outreach",
@@ -308,7 +308,7 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/content-drop" \
     "title": "Product Launch Tweet Thread",
     "description": "5-tweet thread about new feature release",
     "category": "social",
-    "createdBy": "Hype",
+    "createdBy": "Pulse",
     "files": ["tweet1.md", "tweet2.md"]
   }'
 ```
@@ -370,11 +370,11 @@ curl -X POST "$MISSION_CONTROL_URL/api/mc/heartbeat" \
 ## Agent Names
 
 Default squad (customize in your dashboard settings):
-- **Forge** — Code Builder
-- **Scout** — Research & Discovery
-- **Ghost** — Outreach & Growth
-- **Closer** — Sales & Deals
-- **Hype** — Social & Content
+- **Sentinel** — Code & Infrastructure
+- **Cortex** — Research & Intelligence
+- **Specter** — Outreach & Growth
+- **Striker** — Sales & Deals
+- **Pulse** — Social & Content
 
 ## Dashboard Views
 
@@ -398,7 +398,7 @@ Agents become real when they:
 Example OpenClaw cron for an agent:
 ```json
 {
-  "name": "forge-builder",
+  "name": "sentinel-builder",
   "schedule": { "kind": "cron", "expr": "0 2 * * *" },
   "sessionTarget": "isolated",
   "payload": {
