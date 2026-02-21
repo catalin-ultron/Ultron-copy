@@ -1,25 +1,345 @@
 "use client";
 
-import { Cpu } from "lucide-react";
+import { useEffect, useState, useCallback } from "react";
+import {
+  Cpu,
+  RefreshCw,
+  Activity,
+  CheckCircle,
+  XCircle,
+  Clock,
+  Zap,
+  FileText,
+  Brain,
+  Loader2,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+interface OpsEvent {
+  id: string;
+  kind: string;
+  title: string;
+  summary: string;
+  created_at: string;
+}
+
+interface OpsStep {
+  id: string;
+  kind: string;
+  status: string;
+  created_at: string;
+  started_at: string | null;
+}
+
+interface HealthData {
+  ok: boolean;
+  checkedAt: string;
+  tables: Record<string, { reachable: boolean; rowCount: number }>;
+}
+
+interface StandupData {
+  ok: boolean;
+  text: string;
+  highlights: string[];
+  metrics: {
+    eventsInWindow: number;
+    queueDepth: { queued: number; running: number };
+    stepsInWindow: Record<string, number>;
+    missionsInWindow: Record<string, number>;
+    memoriesInWindow: number;
+  };
+  recentEvents: OpsEvent[];
+  activeSteps: OpsStep[];
+}
 
 export default function OpsPage() {
+  const [health, setHealth] = useState<HealthData | null>(null);
+  const [standup, setStandup] = useState<StandupData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [standupLoading, setStandupLoading] = useState(false);
+  const [heartbeatLoading, setHeartbeatLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchHealth = useCallback(async () => {
+    try {
+      const res = await fetch("/api/ops/health");
+      const data = await res.json();
+      setHealth(data);
+    } catch {
+      setError("Failed to reach ops health endpoint");
+    }
+  }, []);
+
+  const fetchStandup = useCallback(async () => {
+    setStandupLoading(true);
+    try {
+      const res = await fetch("/api/ops/standup");
+      const data = await res.json();
+      if (data.ok) setStandup(data);
+      else setError(data.error);
+    } catch {
+      setError("Failed to generate standup");
+    } finally {
+      setStandupLoading(false);
+    }
+  }, []);
+
+  const runHeartbeat = async () => {
+    setHeartbeatLoading(true);
+    try {
+      const res = await fetch("/api/ops/heartbeat");
+      const data = await res.json();
+      if (data.ok) {
+        await fetchHealth();
+        await fetchStandup();
+      } else {
+        setError(data.error);
+      }
+    } catch {
+      setError("Heartbeat failed");
+    } finally {
+      setHeartbeatLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    async function init() {
+      await fetchHealth();
+      await fetchStandup();
+      setLoading(false);
+    }
+    init();
+  }, [fetchHealth, fetchStandup]);
+
+  const statusIcon = (status: string) => {
+    switch (status) {
+      case "succeeded":
+        return <CheckCircle className="w-3.5 h-3.5 text-[#34C759]" />;
+      case "failed":
+        return <XCircle className="w-3.5 h-3.5 text-[#FF453A]" />;
+      case "running":
+        return <Loader2 className="w-3.5 h-3.5 text-[#FFD60A] animate-spin" />;
+      default:
+        return <Clock className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-6 lg:p-8">
+        <div className="animate-pulse space-y-6">
+          <div className="h-8 bg-[rgba(255,255,255,0.04)] rounded w-48" />
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {[...Array(3)].map((_, i) => (
+              <div key={i} className="h-24 bg-[rgba(255,255,255,0.04)] rounded-xl" />
+            ))}
+          </div>
+          <div className="h-64 bg-[rgba(255,255,255,0.04)] rounded-xl" />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 lg:p-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-heading font-bold text-white">Ops Kernel</h1>
-        <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">Workflow automation engine</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-heading font-bold text-white">Ops Kernel</h1>
+          <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">
+            Autonomous workflow engine — proposals, missions, steps
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            onClick={runHeartbeat}
+            disabled={heartbeatLoading}
+            className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors disabled:opacity-50"
+          >
+            <Activity className={`w-3.5 h-3.5 ${heartbeatLoading ? "animate-pulse" : ""}`} />
+            {heartbeatLoading ? "Running..." : "Run Heartbeat"}
+          </button>
+          <button
+            onClick={fetchStandup}
+            disabled={standupLoading}
+            className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors disabled:opacity-50"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${standupLoading ? "animate-spin" : ""}`} />
+            {standupLoading ? "Generating..." : "Generate Standup"}
+          </button>
+        </div>
       </div>
 
-      <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
-        <div className="w-12 h-12 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center mx-auto mb-4">
-          <Cpu className="w-6 h-6 text-[rgba(255,255,255,0.3)]" />
+      {error && (
+        <div className="p-3 rounded-xl bg-[rgba(255,69,58,0.08)] border border-[rgba(255,69,58,0.2)]">
+          <p className="text-xs text-[#FF453A]">{error}</p>
         </div>
-        <h2 className="font-heading font-semibold text-white text-lg mb-2">Coming Soon</h2>
-        <p className="text-sm text-[rgba(255,255,255,0.4)] max-w-md mx-auto">
-          The Ops Kernel will automate agent workflows with proposals, missions, and execution steps.
-          Stay tuned.
-        </p>
-      </div>
+      )}
+
+      {/* Health Status Cards */}
+      {health && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {Object.entries(health.tables || {}).map(([table, info]) => (
+            <div key={table} className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <div className={`w-2 h-2 rounded-full ${info.reachable ? "bg-[#34C759]" : "bg-[#FF453A]"}`} />
+                <span className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase tracking-wider">
+                  {table.replace(/_/g, " ")}
+                </span>
+              </div>
+              <div className="text-xl font-heading font-bold text-white">{info.rowCount}</div>
+              <div className="text-[10px] text-[rgba(255,255,255,0.3)]">
+                {info.reachable ? "connected" : "unreachable"}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Standup Summary */}
+      {standup && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Highlights + Metrics */}
+          <div className="space-y-4">
+            {/* Queue Depth */}
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Queue Depth</h3>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="text-center py-3 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                  <div className="font-heading text-2xl text-white">{standup.metrics.queueDepth.queued}</div>
+                  <div className="text-[10px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Queued</div>
+                </div>
+                <div className="text-center py-3 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                  <div className="font-heading text-2xl text-[#FFD60A]">{standup.metrics.queueDepth.running}</div>
+                  <div className="text-[10px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Running</div>
+                </div>
+              </div>
+            </div>
+
+            {/* Step Stats */}
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Steps (24h)</h3>
+              <div className="grid grid-cols-4 gap-2">
+                {Object.entries(standup.metrics.stepsInWindow).map(([status, count]) => (
+                  <div key={status} className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className={cn(
+                      "font-heading text-lg",
+                      status === "succeeded" ? "text-[#34C759]" :
+                      status === "failed" ? "text-[#FF453A]" :
+                      status === "running" ? "text-[#FFD60A]" : "text-white"
+                    )}>{count}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">{status}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Mission Stats */}
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Missions (24h)</h3>
+              <div className="grid grid-cols-4 gap-2">
+                {Object.entries(standup.metrics.missionsInWindow).map(([status, count]) => (
+                  <div key={status} className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className={cn(
+                      "font-heading text-lg",
+                      status === "succeeded" ? "text-[#34C759]" :
+                      status === "failed" ? "text-[#FF453A]" :
+                      status === "running" ? "text-[#FFD60A]" : "text-white"
+                    )}>{count}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">{status}</div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Extra Metrics */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4 text-center">
+                <Zap className="w-4 h-4 text-[rgba(255,255,255,0.3)] mx-auto mb-1" />
+                <div className="font-heading text-lg text-white">{standup.metrics.eventsInWindow}</div>
+                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Events (24h)</div>
+              </div>
+              <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4 text-center">
+                <Brain className="w-4 h-4 text-[rgba(255,255,255,0.3)] mx-auto mb-1" />
+                <div className="font-heading text-lg text-white">{standup.metrics.memoriesInWindow}</div>
+                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Memories (24h)</div>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Column: Events + Active Steps + Highlights */}
+          <div className="space-y-4">
+            {/* Highlights */}
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Highlights</h3>
+              <div className="space-y-1.5">
+                {standup.highlights.map((h, i) => (
+                  <p key={i} className="text-xs text-[rgba(255,255,255,0.5)]">{h}</p>
+                ))}
+              </div>
+            </div>
+
+            {/* Recent Events */}
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Recent Events</h3>
+              <div className="space-y-2">
+                {standup.recentEvents.length === 0 ? (
+                  <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No events yet</p>
+                ) : (
+                  standup.recentEvents.slice(0, 8).map((event) => (
+                    <div key={event.id} className="flex items-start gap-2 py-1.5">
+                      <FileText className="w-3 h-3 text-[rgba(255,255,255,0.2)] mt-0.5 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-[#DA4E24] font-heading">{event.kind}</span>
+                          <span className="text-[10px] text-[rgba(255,255,255,0.15)]">
+                            {new Date(event.created_at).toLocaleTimeString()}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[rgba(255,255,255,0.5)] truncate">{event.summary || event.title}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            {/* Active Steps */}
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Active Steps</h3>
+              <div className="space-y-2">
+                {standup.activeSteps.length === 0 ? (
+                  <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No active steps</p>
+                ) : (
+                  standup.activeSteps.map((step) => (
+                    <div key={step.id} className="flex items-center gap-2 py-1.5">
+                      {statusIcon(step.status)}
+                      <span className="text-xs text-white">{step.kind}</span>
+                      <span className={cn(
+                        "text-[10px] font-heading px-1.5 py-0.5 rounded border ml-auto",
+                        step.status === "running"
+                          ? "text-[#FFD60A] border-[rgba(255,214,10,0.2)] bg-[rgba(255,214,10,0.08)]"
+                          : "text-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.08)]"
+                      )}>
+                        {step.status}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Fallback if no standup data */}
+      {!standup && !error && (
+        <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
+          <Cpu className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
+          <p className="text-sm text-[rgba(255,255,255,0.3)]">
+            Run the SQL migration, then click &quot;Run Heartbeat&quot; to initialize the Ops Kernel.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
