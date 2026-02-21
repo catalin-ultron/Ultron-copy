@@ -3,241 +3,354 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { formatRelativeTime } from "@/lib/utils";
+import type { McTask, McActionLog, McBuildQueueItem, McMetric, Agent, Content } from "@/lib/supabase";
+import KPICard from "@/components/KPICard";
+import { TaskBoard } from "@/components/mission-control/TaskBoard";
+import { TaskCreator } from "@/components/mission-control/TaskCreator";
+import { ActivityFeed } from "@/components/mission-control/ActivityFeed";
+import { MetricsBar } from "@/components/mission-control/MetricsBar";
+import { SystemHeader } from "@/components/mission-control/SystemHeader";
+import { SeedButton } from "@/components/mission-control/SeedButton";
+import { AgentStatusGrid } from "@/components/mission-control/AgentStatusGrid";
 import {
-  MessageSquare,
-  Mail,
-  Plug,
-  Radio,
-  Send,
-  Wrench,
-  MessageCircle,
-  Copy,
-  Check,
+  ListTodo,
+  CheckCircle,
+  Layers,
+  Zap,
   ArrowRight,
-  Clock,
+  DollarSign,
+  FileText,
+  Sunrise,
+  Users,
+  Brain,
+  Target,
 } from "lucide-react";
 
-type KPI = {
-  label: string;
-  value: number;
-  icon: React.ElementType;
-};
+type ActivityEntry = { id: string; description: string; created_at: string };
 
-type ActivityEntry = {
-  id: string;
-  description: string;
-  created_at: string;
-};
-
-export default function DashboardPage() {
-  const [loading, setLoading] = useState(true);
-  const [kpis, setKpis] = useState<KPI[]>([]);
+export default function CommandCenterPage() {
+  const [userId, setUserId] = useState<string | null>(null);
+  const [tasks, setTasks] = useState<McTask[]>([]);
+  const [actions, setActions] = useState<McActionLog[]>([]);
+  const [queueItems, setQueueItems] = useState<McBuildQueueItem[]>([]);
+  const [metrics, setMetrics] = useState<McMetric[]>([]);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
-  const [workspaceCode, setWorkspaceCode] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [contentDrops, setContentDrops] = useState<Content[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    async function loadData() {
+    async function load() {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { setLoading(false); return; }
+      if (!session) return;
+      const uid = session.user.id;
+      setUserId(uid);
 
-      const userId = session.user.id;
-
-      // Get conversation IDs for message count
-      const { data: userConvs } = await supabase
-        .from("conversations")
-        .select("id")
-        .eq("user_id", userId);
-      const convIds = userConvs?.map((c) => c.id) || [];
-
-      // Fetch all KPIs, profile, and activity in parallel
-      const [convRes, msgRes, intRes, chanRes, profileRes, activityRes] = await Promise.all([
-        supabase.from("conversations").select("id", { count: "exact", head: true }).eq("user_id", userId),
-        convIds.length > 0
-          ? supabase.from("messages").select("id", { count: "exact", head: true }).in("conversation_id", convIds)
-          : Promise.resolve({ count: 0 }),
-        supabase.from("integrations").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "active"),
-        supabase.from("channel_connections").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", "connected"),
-        fetch("/api/profile", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        }).then(r => r.ok ? r.json() : { profile: null }),
-        supabase.from("activity_feed").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(10),
+      const [tasksRes, actionsRes, queueRes, metricsRes, activityRes, agentsRes, contentRes] = await Promise.all([
+        supabase.from("mc_tasks").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
+        supabase.from("mc_action_logs").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(5),
+        supabase.from("mc_build_queue").select("*").eq("user_id", uid).order("sort_order", { ascending: true }),
+        supabase.from("mc_metrics").select("*").eq("user_id", uid),
+        supabase.from("activity_feed").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(20),
+        supabase.from("agents").select("*").eq("user_id", uid),
+        supabase.from("content").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(5),
       ]);
 
-      setKpis([
-        { label: "Conversations", value: convRes.count ?? 0, icon: MessageSquare },
-        { label: "Messages", value: msgRes.count ?? 0, icon: Mail },
-        { label: "Integrations Connected", value: intRes.count ?? 0, icon: Plug },
-        { label: "Channels Linked", value: chanRes.count ?? 0, icon: Radio },
-      ]);
-
-      setWorkspaceCode(profileRes.profile?.workspace_code || "");
+      setTasks(tasksRes.data || []);
+      setActions(actionsRes.data || []);
+      setQueueItems(queueRes.data || []);
+      setMetrics(metricsRes.data || []);
       setActivity(activityRes.data || []);
+      setAgents(agentsRes.data || []);
+      setContentDrops(contentRes.data || []);
       setLoading(false);
     }
-    loadData();
+    load();
   }, []);
 
-  function handleCopy() {
-    if (!workspaceCode) return;
-    navigator.clipboard.writeText(workspaceCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
+  // Real-time subscriptions
+  useEffect(() => {
+    const taskChannel = supabase
+      .channel("cc_hub_tasks")
+      .on("postgres_changes", { event: "*", schema: "public", table: "mc_tasks" }, (payload) => {
+        if (payload.eventType === "INSERT") {
+          setTasks((prev) => [payload.new as McTask, ...prev]);
+        } else if (payload.eventType === "UPDATE") {
+          setTasks((prev) => prev.map((t) => (t.id === (payload.new as McTask).id ? (payload.new as McTask) : t)));
+        } else if (payload.eventType === "DELETE") {
+          setTasks((prev) => prev.filter((t) => t.id !== (payload.old as { id: string }).id));
+        }
+      })
+      .subscribe();
 
-  const showGetStarted = kpis.every((k) => k.value === 0) || activity.length === 0;
+    const activityChannel = supabase
+      .channel("cc_hub_activity")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "activity_feed" }, (payload) => {
+        setActivity((prev) => [payload.new as ActivityEntry, ...prev].slice(0, 20));
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(taskChannel);
+      supabase.removeChannel(activityChannel);
+    };
+  }, []);
+
+  const handleTaskCreated = (task: McTask) => {
+    setTasks((prev) => [task, ...prev]);
+  };
+
+  // Computed KPIs
+  const activeTasks = tasks.filter((t) => t.status === "in_progress" || t.status === "review").length;
+  const successRate = actions.length > 0
+    ? ((actions.filter((a) => a.status === "success").length / actions.length) * 100)
+    : 0;
+  const queuedCount = queueItems.filter((q) => q.status === "queued").length;
+  const recentActions = actions.length;
+  const activeAgents = agents.filter((a) => a.status === "active").length;
+
+  // Daily Briefing
+  const briefing = (() => {
+    const lines: string[] = [];
+    const doneTasks = tasks.filter((t) => t.status === "done").length;
+    const inProgress = tasks.filter((t) => t.status === "in_progress").length;
+    const pendingReview = tasks.filter((t) => t.status === "review").length;
+    if (agents.length > 0) lines.push(`${activeAgents}/${agents.length} agents online.`);
+    if (tasks.length > 0) lines.push(`${doneTasks} tasks done, ${inProgress} in progress, ${pendingReview} in review.`);
+    if (actions.length > 0) {
+      const successCount = actions.filter((a) => a.status === "success").length;
+      lines.push(`${successCount}/${actions.length} recent actions succeeded.`);
+    }
+    if (queueItems.length > 0) {
+      const qd = queueItems.filter((q) => q.status === "queued").length;
+      lines.push(`${qd} items queued for build.`);
+    }
+    const revMetric = metrics.find((m) => m.key === "revenue");
+    if (revMetric) lines.push(`Revenue tracked: $${(revMetric.value).toLocaleString()}.`);
+    if (lines.length === 0) lines.push("No data yet. Seed demo data or connect your agents to get started.");
+    return lines;
+  })();
 
   if (loading) {
     return (
       <div className="p-6 lg:p-8">
         <div className="animate-pulse space-y-6">
-          <div className="h-8 bg-[rgba(255,255,255,0.04)] rounded w-48" />
+          <div className="h-8 bg-[rgba(255,255,255,0.04)] rounded w-56" />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {[...Array(4)].map((_, i) => <div key={i} className="h-24 bg-[rgba(255,255,255,0.04)] rounded-xl" />)}
           </div>
+          <div className="h-[400px] bg-[rgba(255,255,255,0.04)] rounded-xl" />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="p-6 lg:p-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-heading font-bold text-white">Command Center</h1>
-        <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">Your Ultron overview</p>
-      </div>
-
-      {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <div key={kpi.label} className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4">
-              <div className="flex items-center justify-between mb-3">
-                <span className="text-xs text-[rgba(255,255,255,0.4)]">{kpi.label}</span>
-                <Icon className="w-4 h-4 text-[rgba(255,255,255,0.2)]" />
-              </div>
-              <span className="text-2xl font-heading font-bold text-white">{kpi.value}</span>
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Get Started OR Recent Activity */}
-      {showGetStarted ? (
-        <div className="space-y-4">
-          <h2 className="text-lg font-heading font-semibold text-white">Get Started</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Card 1: Connect a Channel */}
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] flex items-center justify-center">
-                <Send className="w-5 h-5 text-[#DA4E24]" />
-              </div>
-              <div>
-                <h3 className="font-heading font-semibold text-white text-sm">Connect a Channel</h3>
-                <p className="text-xs text-[rgba(255,255,255,0.45)] mt-1">
-                  Chat with Ultron on Telegram or WhatsApp. Your AI business operator lives there.
-                </p>
-              </div>
-
-              <div className="flex gap-2">
-                <a
-                  href="https://t.me/ultron_biz_bot"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex-1 flex items-center justify-center gap-1.5 text-xs font-medium py-2 px-3 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  Telegram
-                </a>
-                <a
-                  href="#"
-                  className="flex-1 flex items-center justify-center gap-1.5 text-xs font-medium py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  WhatsApp
-                </a>
-              </div>
-
-              {workspaceCode && (
-                <div className="pt-3 border-t border-[rgba(255,255,255,0.06)] space-y-2">
-                  <p className="text-[11px] text-[rgba(255,255,255,0.35)]">Your workspace code:</p>
-                  <div className="flex items-center gap-2">
-                    <code className="flex-1 text-sm font-mono text-[#DA4E24] bg-[rgba(218,78,36,0.08)] border border-[rgba(218,78,36,0.15)] rounded-lg px-3 py-1.5">
-                      {workspaceCode}
-                    </code>
-                    <button
-                      onClick={handleCopy}
-                      className="p-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
-                    >
-                      {copied ? <Check className="w-3.5 h-3.5 text-white" /> : <Copy className="w-3.5 h-3.5" />}
-                    </button>
-                  </div>
-                  <p className="text-[11px] text-[rgba(255,255,255,0.3)]">
-                    Send <span className="text-[rgba(255,255,255,0.5)] font-medium">/connect {workspaceCode}</span> to link your account
-                  </p>
-                </div>
-              )}
-            </div>
-
-            {/* Card 2: Connect Your Tools */}
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center">
-                <Wrench className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h3 className="font-heading font-semibold text-white text-sm">Connect Your Tools</h3>
-                <p className="text-xs text-[rgba(255,255,255,0.45)] mt-1">
-                  Let Ultron access your Gmail, Calendar, and CRM so it can send emails, schedule meetings, and manage leads autonomously.
-                </p>
-              </div>
-              <Link
-                href="/dashboard/integrations"
-                className="flex items-center justify-center gap-1.5 text-xs font-medium py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] transition-all w-full"
-              >
-                Go to Integrations
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-
-            {/* Card 3: Chat from the Web */}
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
-              <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center">
-                <MessageSquare className="w-5 h-5 text-white" />
-              </div>
-              <div>
-                <h3 className="font-heading font-semibold text-white text-sm">Chat from the Web</h3>
-                <p className="text-xs text-[rgba(255,255,255,0.45)] mt-1">
-                  Prefer typing here? Ultron works in the browser too. Same brain, same memory.
-                </p>
-              </div>
-              <Link
-                href="/dashboard/chat"
-                className="flex items-center justify-center gap-1.5 text-xs font-medium py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] transition-all w-full"
-              >
-                Open Chat
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
+    <div className="flex flex-col min-h-full">
+      <div className="flex-1 p-6 lg:p-8 space-y-6">
+        {/* System Header */}
+        <div className="flex items-center justify-between gap-4">
+          <SystemHeader agentCount={agents.length} activeCount={activeAgents} />
+          {userId && <SeedButton userId={userId} onSeeded={() => window.location.reload()} />}
         </div>
-      ) : (
-        <div className="border border-[rgba(255,255,255,0.08)] rounded-2xl p-6">
-          <h2 className="text-lg font-heading font-semibold text-white mb-5">Recent Activity</h2>
-          <div className="space-y-0">
-            {activity.map((entry) => (
-              <div key={entry.id} className="flex items-start gap-3 py-3 border-b border-[rgba(255,255,255,0.04)] last:border-b-0">
-                <Clock className="w-4 h-4 text-[rgba(255,255,255,0.2)] mt-0.5 flex-shrink-0" />
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-[rgba(255,255,255,0.7)]">{entry.description}</p>
-                  <p className="text-xs text-[rgba(255,255,255,0.3)] mt-0.5">{formatRelativeTime(entry.created_at)}</p>
-                </div>
-              </div>
+
+        {/* Daily Briefing */}
+        <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+          <div className="flex items-center gap-2 mb-2">
+            <Sunrise className="w-4 h-4 text-[#DA4E24]" />
+            <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Daily Briefing</h3>
+          </div>
+          <div className="space-y-1">
+            {briefing.map((line, i) => (
+              <p key={i} className="text-xs text-[rgba(255,255,255,0.5)]">{line}</p>
             ))}
           </div>
         </div>
-      )}
+
+        {/* KPI Row */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <KPICard title="Active Tasks" value={activeTasks} icon={ListTodo} />
+          <KPICard title="Success Rate" value={`${successRate.toFixed(0)}%`} icon={CheckCircle} />
+          <KPICard title="Queue Depth" value={queuedCount} icon={Layers} />
+          <KPICard title="Recent Actions" value={recentActions} icon={Zap} />
+        </div>
+
+        {/* Agent Status Grid */}
+        {agents.length > 0 && <AgentStatusGrid agents={agents} />}
+
+        {/* Quick Nav Cards */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Link href="/dashboard/agents" className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+            <Users className="w-4 h-4 text-[#DA4E24] mb-2" />
+            <div className="text-xs font-heading text-white">Agents</div>
+            <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Manage squad</div>
+          </Link>
+          <Link href="/dashboard/leads" className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+            <Target className="w-4 h-4 text-[#DA4E24] mb-2" />
+            <div className="text-xs font-heading text-white">Leads</div>
+            <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Pipeline view</div>
+          </Link>
+          <Link href="/dashboard/memory" className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+            <Brain className="w-4 h-4 text-[#DA4E24] mb-2" />
+            <div className="text-xs font-heading text-white">Memory</div>
+            <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Browse memories</div>
+          </Link>
+          <Link href="/dashboard/mission-control/ops" className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+            <Zap className="w-4 h-4 text-[#DA4E24] mb-2" />
+            <div className="text-xs font-heading text-white">Ops Kernel</div>
+            <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Workflows</div>
+          </Link>
+        </div>
+
+        {/* Activity Feed + Task Board */}
+        <div className="grid grid-cols-1 xl:grid-cols-[1fr_1fr] gap-6" style={{ minHeight: "400px" }}>
+          <ActivityFeed activities={activity} />
+          <TaskBoard tasks={tasks.slice(0, 12)} agents={[]} />
+        </div>
+
+        {/* Bottom Row: Action Log + Build Queue + Quick Task */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Action Log Summary */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Recent Actions</h3>
+              <Link href="/dashboard/mission-control/actions" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                View all <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="space-y-2">
+              {actions.slice(0, 5).map((action) => (
+                <div key={action.id} className="flex items-start justify-between gap-2 py-1.5">
+                  <div className="flex-1 min-w-0">
+                    <span className="text-xs text-[#DA4E24] font-heading">{action.agent}</span>
+                    <p className="text-xs text-[rgba(255,255,255,0.6)] truncate">{action.action}</p>
+                  </div>
+                  <span className="text-[10px] text-[rgba(255,255,255,0.2)] shrink-0 font-heading">{action.status}</span>
+                </div>
+              ))}
+              {actions.length === 0 && (
+                <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No actions yet</p>
+              )}
+            </div>
+          </div>
+
+          {/* Build Queue Summary */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Build Queue</h3>
+              <Link href="/dashboard/mission-control/queue" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                View all <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-3 gap-2 mb-3">
+              <div className="text-center">
+                <div className="font-heading text-lg text-white">{queueItems.filter((q) => q.status === "queued").length}</div>
+                <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Queued</div>
+              </div>
+              <div className="text-center">
+                <div className="font-heading text-lg text-[#FFD60A]">{queueItems.filter((q) => q.status === "in_progress").length}</div>
+                <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">In Progress</div>
+              </div>
+              <div className="text-center">
+                <div className="font-heading text-lg text-[#34C759]">{queueItems.filter((q) => q.status === "shipped").length}</div>
+                <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Shipped</div>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              {queueItems.filter((q) => q.status !== "shipped").slice(0, 3).map((item) => (
+                <div key={item.id} className="flex items-center gap-2 py-1">
+                  <span className={`text-[9px] font-heading px-1.5 py-0.5 rounded border ${
+                    item.priority === "P0"
+                      ? "text-[#FF453A] border-[rgba(255,69,58,0.2)] bg-[rgba(255,69,58,0.08)]"
+                      : item.priority === "P1"
+                      ? "text-[#FFD60A] border-[rgba(255,214,10,0.2)] bg-[rgba(255,214,10,0.08)]"
+                      : "text-[#0098F3] border-[rgba(0,152,243,0.2)] bg-[rgba(0,152,243,0.08)]"
+                  }`}>{item.priority}</span>
+                  <span className="text-xs text-[rgba(255,255,255,0.6)] truncate">{item.title}</span>
+                </div>
+              ))}
+              {queueItems.length === 0 && (
+                <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">Queue empty</p>
+              )}
+            </div>
+          </div>
+
+          {/* Quick Task Creator */}
+          <TaskCreator agents={[]} onTaskCreated={handleTaskCreated} />
+        </div>
+
+        {/* Content Drops + Revenue Summary */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Content Drops</h3>
+              <Link href="/dashboard/mission-control/content" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                View all <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="space-y-2">
+              {contentDrops.slice(0, 4).map((c) => (
+                <div key={c.id} className="flex items-start justify-between gap-2 py-1.5">
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs text-white truncate">{c.title || "Untitled"}</p>
+                    <p className="text-[10px] text-[rgba(255,255,255,0.3)]">{c.content_type || c.platform || "\u2014"}</p>
+                  </div>
+                  <span className="text-[10px] text-[rgba(255,255,255,0.2)] shrink-0 font-heading">{c.status}</span>
+                </div>
+              ))}
+              {contentDrops.length === 0 && (
+                <div className="text-center py-4">
+                  <FileText className="w-5 h-5 text-[rgba(255,255,255,0.15)] mx-auto mb-1" />
+                  <p className="text-xs text-[rgba(255,255,255,0.2)]">No content drops yet</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Revenue</h3>
+              <Link href="/dashboard/mission-control/revenue" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                View all <ArrowRight className="w-3 h-3" />
+              </Link>
+            </div>
+            {(() => {
+              const revMetric = metrics.find((m) => m.key === "revenue");
+              const emailsSent = metrics.find((m) => m.key === "emails_sent");
+              const tweetsPosted = metrics.find((m) => m.key === "tweets_posted");
+              const shipped = metrics.find((m) => m.key === "products_shipped");
+              return (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <DollarSign className="w-4 h-4 text-white" />
+                    <span className="text-lg font-heading font-bold text-white">
+                      ${revMetric ? revMetric.value.toLocaleString() : "0"}
+                    </span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.3)]">tracked</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                      <div className="font-heading text-sm text-white">{emailsSent?.value ?? 0}</div>
+                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Emails</div>
+                    </div>
+                    <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                      <div className="font-heading text-sm text-white">{tweetsPosted?.value ?? 0}</div>
+                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Tweets</div>
+                    </div>
+                    <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                      <div className="font-heading text-sm text-white">{shipped?.value ?? 0}</div>
+                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Shipped</div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        </div>
+      </div>
+
+      {/* Metrics Bar Footer */}
+      <MetricsBar metrics={metrics} tasks={tasks} />
     </div>
   );
 }

@@ -21,20 +21,20 @@ export function SeedButton({ userId, onSeeded }: SeedButtonProps) {
       const now = new Date().toISOString();
 
       await supabase.from("mc_tasks").insert([
-        { user_id: userId, title: "Build landing page v2", description: "", status: "in_progress", priority: "P0", assignee: "Forge", created_at: now, updated_at: now },
-        { user_id: userId, title: "Research competitor pricing", description: "", status: "inbox", priority: "P1", assignee: "Scout", created_at: now, updated_at: now },
-        { user_id: userId, title: "Draft outreach emails batch 3", description: "", status: "review", priority: "P1", assignee: "Ghost", created_at: now, updated_at: now },
-        { user_id: userId, title: "Update social media calendar", description: "", status: "inbox", priority: "P2", assignee: "Hype", created_at: now, updated_at: now },
-        { user_id: userId, title: "Close deal with Acme Corp", description: "", status: "in_progress", priority: "P0", assignee: "Closer", created_at: now, updated_at: now },
-        { user_id: userId, title: "Optimize API response times", description: "", status: "done", priority: "P1", assignee: "Forge", created_at: now, updated_at: now },
+        { user_id: userId, title: "Build landing page v2", description: "", status: "in_progress", priority: "P0", assignee: "Sentinel", created_at: now, updated_at: now },
+        { user_id: userId, title: "Research competitor pricing", description: "", status: "inbox", priority: "P1", assignee: "Cortex", created_at: now, updated_at: now },
+        { user_id: userId, title: "Draft outreach emails batch 3", description: "", status: "review", priority: "P1", assignee: "Specter", created_at: now, updated_at: now },
+        { user_id: userId, title: "Update social media calendar", description: "", status: "inbox", priority: "P2", assignee: "Pulse", created_at: now, updated_at: now },
+        { user_id: userId, title: "Close deal with Acme Corp", description: "", status: "in_progress", priority: "P0", assignee: "Striker", created_at: now, updated_at: now },
+        { user_id: userId, title: "Optimize API response times", description: "", status: "done", priority: "P1", assignee: "Sentinel", created_at: now, updated_at: now },
       ]);
 
       await supabase.from("mc_action_logs").insert([
-        { user_id: userId, agent: "Ghost", action: "Sent 15 personalized outreach emails", category: "outreach", status: "success", prediction: "60% open rate expected", created_at: now },
-        { user_id: userId, agent: "Forge", action: "Deployed PR #42 — landing page hero section", category: "code", status: "success", created_at: now },
-        { user_id: userId, agent: "Scout", action: "Researched 5 competitor pricing models", category: "research", status: "pending", prediction: "Will find 2 pricing gaps", created_at: now },
-        { user_id: userId, agent: "Hype", action: "Published 3 tweets about product launch", category: "content", status: "partial", outcome: "2/3 gained traction", created_at: now },
-        { user_id: userId, agent: "Closer", action: "Scheduled demo with Acme Corp CTO", category: "outreach", status: "pending", created_at: now },
+        { user_id: userId, agent: "Specter", action: "Sent 15 personalized outreach emails", category: "outreach", status: "success", prediction: "60% open rate expected", created_at: now },
+        { user_id: userId, agent: "Sentinel", action: "Deployed PR #42 — landing page hero section", category: "code", status: "success", created_at: now },
+        { user_id: userId, agent: "Cortex", action: "Researched 5 competitor pricing models", category: "research", status: "pending", prediction: "Will find 2 pricing gaps", created_at: now },
+        { user_id: userId, agent: "Pulse", action: "Published 3 tweets about product launch", category: "content", status: "partial", outcome: "2/3 gained traction", created_at: now },
+        { user_id: userId, agent: "Striker", action: "Scheduled demo with Acme Corp CTO", category: "outreach", status: "pending", created_at: now },
       ]);
 
       await supabase.from("mc_build_queue").insert([
@@ -53,11 +53,11 @@ export function SeedButton({ userId, onSeeded }: SeedButtonProps) {
       ], { onConflict: "user_id,key" });
 
       await supabase.from("activity_feed").insert([
-        { user_id: userId, description: "Forge deployed PR #42 to production", created_at: now },
-        { user_id: userId, description: "Ghost sent outreach batch to 15 leads", created_at: new Date(Date.now() - 60000).toISOString() },
-        { user_id: userId, description: "Scout completed competitor analysis report", created_at: new Date(Date.now() - 120000).toISOString() },
-        { user_id: userId, description: "Hype scheduled 5 tweets for next week", created_at: new Date(Date.now() - 180000).toISOString() },
-        { user_id: userId, description: "Closer booked demo with Acme Corp", created_at: new Date(Date.now() - 240000).toISOString() },
+        { user_id: userId, description: "Sentinel deployed PR #42 to production", created_at: now },
+        { user_id: userId, description: "Specter sent outreach batch to 15 leads", created_at: new Date(Date.now() - 60000).toISOString() },
+        { user_id: userId, description: "Cortex completed competitor analysis report", created_at: new Date(Date.now() - 120000).toISOString() },
+        { user_id: userId, description: "Pulse scheduled 5 tweets for next week", created_at: new Date(Date.now() - 180000).toISOString() },
+        { user_id: userId, description: "Striker booked demo with Acme Corp", created_at: new Date(Date.now() - 240000).toISOString() },
       ]);
 
       setSeeded(true);

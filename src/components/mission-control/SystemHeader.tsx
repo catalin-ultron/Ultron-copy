@@ -27,7 +27,7 @@ export function SystemHeader({ agentCount, activeCount }: SystemHeaderProps) {
     <div className="flex items-center justify-between">
       <div className="flex items-center gap-3">
         <h1 className="text-2xl font-heading font-bold text-white">
-          Mission Control
+          Command Center
         </h1>
         <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]">
           <div className="w-1.5 h-1.5 rounded-full bg-[#34C759] animate-pulse" />

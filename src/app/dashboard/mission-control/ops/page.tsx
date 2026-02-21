@@ -12,6 +12,9 @@ import {
   FileText,
   Brain,
   Loader2,
+  Play,
+  Pause,
+  Terminal,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -58,7 +61,10 @@ export default function OpsPage() {
   const [loading, setLoading] = useState(true);
   const [standupLoading, setStandupLoading] = useState(false);
   const [heartbeatLoading, setHeartbeatLoading] = useState(false);
+  const [autoHeartbeat, setAutoHeartbeat] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [briefing, setBriefing] = useState<string | null>(null);
+  const [briefingLoading, setBriefingLoading] = useState(false);
 
   const fetchHealth = useCallback(async () => {
     try {
@@ -84,7 +90,7 @@ export default function OpsPage() {
     }
   }, []);
 
-  const runHeartbeat = async () => {
+  const runHeartbeat = useCallback(async () => {
     setHeartbeatLoading(true);
     try {
       const res = await fetch("/api/ops/heartbeat");
@@ -100,7 +106,28 @@ export default function OpsPage() {
     } finally {
       setHeartbeatLoading(false);
     }
+  }, [fetchHealth, fetchStandup]);
+
+  const fetchBriefing = async () => {
+    setBriefingLoading(true);
+    try {
+      const res = await fetch("/api/ops/briefing");
+      const data = await res.json();
+      if (data.ok) setBriefing(data.text || data.briefing || "No briefing available");
+      else setError(data.error);
+    } catch {
+      setError("Failed to generate briefing");
+    } finally {
+      setBriefingLoading(false);
+    }
   };
+
+  // Auto-heartbeat interval (every 60 seconds)
+  useEffect(() => {
+    if (!autoHeartbeat) return;
+    const interval = setInterval(runHeartbeat, 60000);
+    return () => clearInterval(interval);
+  }, [autoHeartbeat, runHeartbeat]);
 
   useEffect(() => {
     async function init() {
@@ -150,13 +177,25 @@ export default function OpsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {/* Auto-heartbeat toggle */}
+          <button
+            onClick={() => setAutoHeartbeat(!autoHeartbeat)}
+            className={`flex items-center gap-2 border rounded-xl px-3 py-2 text-xs transition-colors ${
+              autoHeartbeat
+                ? "border-[rgba(52,199,89,0.3)] bg-[rgba(52,199,89,0.08)] text-[#34C759]"
+                : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
+            }`}
+          >
+            {autoHeartbeat ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+            {autoHeartbeat ? "Auto ON" : "Auto"}
+          </button>
           <button
             onClick={runHeartbeat}
             disabled={heartbeatLoading}
             className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors disabled:opacity-50"
           >
             <Activity className={`w-3.5 h-3.5 ${heartbeatLoading ? "animate-pulse" : ""}`} />
-            {heartbeatLoading ? "Running..." : "Run Heartbeat"}
+            {heartbeatLoading ? "Running..." : "Heartbeat"}
           </button>
           <button
             onClick={fetchStandup}
@@ -164,7 +203,15 @@ export default function OpsPage() {
             className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${standupLoading ? "animate-spin" : ""}`} />
-            {standupLoading ? "Generating..." : "Generate Standup"}
+            Standup
+          </button>
+          <button
+            onClick={fetchBriefing}
+            disabled={briefingLoading}
+            className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors disabled:opacity-50"
+          >
+            <Terminal className={`w-3.5 h-3.5 ${briefingLoading ? "animate-pulse" : ""}`} />
+            Briefing
           </button>
         </div>
       </div>
@@ -172,6 +219,17 @@ export default function OpsPage() {
       {error && (
         <div className="p-3 rounded-xl bg-[rgba(255,69,58,0.08)] border border-[rgba(255,69,58,0.2)]">
           <p className="text-xs text-[#FF453A]">{error}</p>
+        </div>
+      )}
+
+      {/* Briefing */}
+      {briefing && (
+        <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Terminal className="w-4 h-4 text-[#DA4E24]" />
+            <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Ops Briefing</h3>
+          </div>
+          <p className="text-xs text-[rgba(255,255,255,0.6)] leading-relaxed whitespace-pre-wrap">{briefing}</p>
         </div>
       )}
 
@@ -198,7 +256,6 @@ export default function OpsPage() {
       {/* Standup Summary */}
       {standup && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Highlights + Metrics */}
           <div className="space-y-4">
             {/* Queue Depth */}
             <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
@@ -215,7 +272,7 @@ export default function OpsPage() {
               </div>
             </div>
 
-            {/* Step Stats */}
+            {/* Steps */}
             <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
               <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Steps (24h)</h3>
               <div className="grid grid-cols-4 gap-2">
@@ -233,7 +290,7 @@ export default function OpsPage() {
               </div>
             </div>
 
-            {/* Mission Stats */}
+            {/* Missions */}
             <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
               <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Missions (24h)</h3>
               <div className="grid grid-cols-4 gap-2">
@@ -266,7 +323,6 @@ export default function OpsPage() {
             </div>
           </div>
 
-          {/* Right Column: Events + Active Steps + Highlights */}
           <div className="space-y-4">
             {/* Highlights */}
             <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
@@ -331,12 +387,12 @@ export default function OpsPage() {
         </div>
       )}
 
-      {/* Fallback if no standup data */}
+      {/* Fallback */}
       {!standup && !error && (
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
           <Cpu className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
           <p className="text-sm text-[rgba(255,255,255,0.3)]">
-            Run the SQL migration, then click &quot;Run Heartbeat&quot; to initialize the Ops Kernel.
+            Run the SQL migration, then click &quot;Heartbeat&quot; to initialize the Ops Kernel.
           </p>
         </div>
       )}

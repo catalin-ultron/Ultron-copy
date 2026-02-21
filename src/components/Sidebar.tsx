@@ -7,7 +7,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import {
-  LayoutDashboard,
   MessageSquare,
   Plug,
   Settings,
@@ -17,13 +16,18 @@ import {
   Menu,
   X,
   PanelLeftClose,
-  Crosshair,
+  Shield,
+  Users,
+  Brain,
+  Target,
 } from "lucide-react";
 
 const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/dashboard", label: "Command Center", icon: Shield },
   { href: "/dashboard/chat", label: "Chat", icon: MessageSquare },
-  { href: "/dashboard/mission-control", label: "Mission Control", icon: Crosshair },
+  { href: "/dashboard/agents", label: "Agents", icon: Users },
+  { href: "/dashboard/leads", label: "Leads", icon: Target },
+  { href: "/dashboard/memory", label: "Memory", icon: Brain },
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
@@ -39,7 +43,9 @@ export default function Sidebar() {
   }
 
   const isActive = (href: string) => {
-    if (href === "/dashboard") return pathname === "/dashboard";
+    if (href === "/dashboard") {
+      return pathname === "/dashboard" || pathname.startsWith("/dashboard/mission-control");
+    }
     return pathname.startsWith(href);
   };
 

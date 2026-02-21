@@ -48,7 +48,7 @@ export function MetricsBar({ metrics, tasks }: { metrics: McMetric[]; tasks: McT
         </div>
 
         <div className="font-heading text-[9px] text-[rgba(255,255,255,0.1)]">
-          MISSION CONTROL v1.0
+          COMMAND CENTER v2.0
         </div>
       </div>
     </div>

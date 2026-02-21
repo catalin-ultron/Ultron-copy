@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import { DollarSign, TrendingUp, Package, RefreshCw } from "lucide-react";
+import { DollarSign, TrendingUp, Package, RefreshCw, Clock, Check } from "lucide-react";
 
 interface McRevenue {
   id: string;
@@ -20,25 +20,33 @@ interface RevenueTrackerProps {
   userId: string;
 }
 
+const AUTO_SYNC_INTERVAL = 5 * 60 * 1000; // 5 minutes
+
 export function RevenueTracker({ userId }: RevenueTrackerProps) {
   const [entries, setEntries] = useState<McRevenue[]>([]);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
+  const [autoSync, setAutoSync] = useState(false);
+  const [lastSynced, setLastSynced] = useState<Date | null>(null);
+
+  const fetchEntries = useCallback(async () => {
+    const { data } = await supabase
+      .from("mc_revenue")
+      .select("*")
+      .eq("user_id", userId)
+      .order("date", { ascending: false });
+    setEntries(data || []);
+  }, [userId]);
 
   useEffect(() => {
     async function load() {
-      const { data } = await supabase
-        .from("mc_revenue")
-        .select("*")
-        .eq("user_id", userId)
-        .order("date", { ascending: false });
-      setEntries(data || []);
+      await fetchEntries();
       setLoading(false);
     }
     load();
-  }, [userId]);
+  }, [fetchEntries]);
 
-  const handleSync = async () => {
+  const handleSync = useCallback(async () => {
     setSyncing(true);
     try {
       const res = await fetch("/api/mc/revenue/sync", {
@@ -47,33 +55,40 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
         body: JSON.stringify({ userId }),
       });
       if (res.ok) {
-        // Refetch
-        const { data } = await supabase
-          .from("mc_revenue")
-          .select("*")
-          .eq("user_id", userId)
-          .order("date", { ascending: false });
-        setEntries(data || []);
+        await fetchEntries();
+        setLastSynced(new Date());
       }
     } catch (err) {
       console.error("Sync error:", err);
     } finally {
       setSyncing(false);
     }
-  };
+  }, [userId, fetchEntries]);
+
+  // Auto-sync interval
+  useEffect(() => {
+    if (!autoSync) return;
+    const interval = setInterval(handleSync, AUTO_SYNC_INTERVAL);
+    // Sync immediately when enabled
+    handleSync();
+    return () => clearInterval(interval);
+  }, [autoSync, handleSync]);
 
   const stats = useMemo(() => {
     const total = entries.reduce((sum, e) => sum + e.amount, 0) / 100;
     const now = new Date();
     const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     const last24h = entries
       .filter((e) => new Date(e.created_at) > dayAgo)
       .reduce((sum, e) => sum + e.amount, 0) / 100;
+    const last7d = entries
+      .filter((e) => new Date(e.created_at) > weekAgo)
+      .reduce((sum, e) => sum + e.amount, 0) / 100;
     const products = new Set(entries.map((e) => e.product)).size;
-    return { total, last24h, products, transactions: entries.length };
+    return { total, last24h, last7d, products, transactions: entries.length };
   }, [entries]);
 
-  // Product breakdown
   const productBreakdown = useMemo(() => {
     const map = new Map<string, number>();
     entries.forEach((e) => {
@@ -103,7 +118,7 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
   return (
     <div className="space-y-6">
       {/* Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
           <div className="flex items-center gap-2 mb-1">
             <DollarSign className="w-3.5 h-3.5 text-white" />
@@ -117,6 +132,13 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
             <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Last 24h</span>
           </div>
           <div className="text-xl font-heading font-bold text-white">${stats.last24h.toLocaleString()}</div>
+        </div>
+        <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
+          <div className="flex items-center gap-2 mb-1">
+            <TrendingUp className="w-3.5 h-3.5 text-[#34C759]" />
+            <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Last 7d</span>
+          </div>
+          <div className="text-xl font-heading font-bold text-white">${stats.last7d.toLocaleString()}</div>
         </div>
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
           <div className="flex items-center gap-2 mb-1">
@@ -134,8 +156,29 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
         </div>
       </div>
 
-      {/* Sync Button */}
-      <div className="flex justify-end">
+      {/* Sync Controls */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          {/* Auto-sync toggle */}
+          <button
+            onClick={() => setAutoSync(!autoSync)}
+            className={`flex items-center gap-2 border rounded-xl px-4 py-2 text-xs transition-colors ${
+              autoSync
+                ? "border-[rgba(52,199,89,0.3)] bg-[rgba(52,199,89,0.08)] text-[#34C759]"
+                : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
+            }`}
+          >
+            {autoSync ? <Check className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
+            {autoSync ? "Auto-sync ON (5 min)" : "Enable Auto-sync"}
+          </button>
+
+          {lastSynced && (
+            <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
+              Last synced: {lastSynced.toLocaleTimeString()}
+            </span>
+          )}
+        </div>
+
         <button
           onClick={handleSync}
           disabled={syncing}
