@@ -48,6 +48,8 @@ interface AgentForm {
   icon: string;
   color: string;
   archetype?: string; // immutable cron identifier — set once, never changes
+  /** Preserve server-side config fields (e.g. cronJobId) so Save doesn't wipe them */
+  _existingConfig?: Record<string, unknown>;
 }
 
 export function AgentManager() {
@@ -85,14 +87,18 @@ export function AgentManager() {
           archetype: a.archetype,
         })));
       } else {
-        setForms(existing.map((a) => ({
-          id: a.id,
-          name: a.name,
-          agent_type: a.agent_type,
-          icon: (a.config as Record<string, string>)?.icon || (a.config as Record<string, string>)?.emoji || "Shield",
-          color: (a.config as Record<string, string>)?.color || "#DA4E24",
-          archetype: (a.config as Record<string, string>)?.archetype,
-        })));
+        setForms(existing.map((a) => {
+          const cfg = (a.config || {}) as Record<string, unknown>;
+          return {
+            id: a.id,
+            name: a.name,
+            agent_type: a.agent_type,
+            icon: (cfg.icon as string) || (cfg.emoji as string) || "Shield",
+            color: (cfg.color as string) || "#DA4E24",
+            archetype: cfg.archetype as string | undefined,
+            _existingConfig: cfg,
+          };
+        }));
       }
       setLoading(false);
     }
@@ -156,11 +162,19 @@ export function AgentManager() {
 
       for (const form of forms) {
         const now = new Date().toISOString();
+        // Merge UI fields into existing config so server-side fields (cronJobId) are preserved
+        const mergedConfig = {
+          ...(form._existingConfig || {}),
+          icon: form.icon,
+          color: form.color,
+          archetype: form.archetype,
+        };
+
         if (form.id) {
           await supabase.from("agents").update({
             name: form.name.trim(),
             agent_type: form.agent_type.trim(),
-            config: { icon: form.icon, color: form.color, archetype: form.archetype },
+            config: mergedConfig,
             updated_at: now,
           }).eq("id", form.id);
         } else {
@@ -169,7 +183,7 @@ export function AgentManager() {
             name: form.name.trim(),
             agent_type: form.agent_type.trim(),
             status: "idle",
-            config: { icon: form.icon, color: form.color, archetype: form.archetype },
+            config: mergedConfig,
             tasks_completed: 0,
             tasks_assigned: 0,
             created_at: now,

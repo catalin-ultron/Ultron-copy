@@ -239,6 +239,10 @@ export async function POST(req: Request) {
     });
 
     // ── Load agent squad status (parallel with history) ─────────────────
+    // Use service role for agents + mc_action_logs to bypass RLS
+    // (these tables may only allow service-role reads)
+    const adminDb = createClient(supabaseUrl, supabaseServiceKey);
+
     const [historyResult, agentsResult, actionsResult] = await Promise.all([
       supabase
         .from("messages")
@@ -246,13 +250,13 @@ export async function POST(req: Request) {
         .eq("conversation_id", convId)
         .order("created_at", { ascending: true }),
 
-      supabase
+      adminDb
         .from("agents")
         .select("id, name, agent_type, status, config, tasks_completed, tasks_assigned, last_active")
         .eq("user_id", userId)
         .order("created_at", { ascending: true }),
 
-      supabase
+      adminDb
         .from("mc_action_logs")
         .select("agent, action, status, created_at")
         .eq("user_id", userId)
@@ -292,10 +296,7 @@ export async function POST(req: Request) {
     console.log(`[Chat] Detection result: ${mentions.length} mentions: [${mentions.map((m) => m.name).join(", ")}]`);
 
     if (mentions.length > 0) {
-      // Use service role client to bypass RLS on mc_tasks
-      // (mc_tasks was designed for server-side writes via webhook auth)
-      const adminDb = createClient(supabaseUrl, supabaseServiceKey);
-
+      // adminDb (service role) already created above — reuse it to bypass RLS on mc_tasks
       for (const mention of mentions) {
         console.log(`[Chat] Creating task for ${mention.name}...`);
         const { data: taskData, error: taskError } = await adminDb
