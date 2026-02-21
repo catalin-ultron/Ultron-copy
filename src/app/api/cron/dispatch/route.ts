@@ -1,10 +1,11 @@
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const webhookSecret = process.env.WEBHOOK_SECRET!;
 
-export const runtime = "edge";
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -51,8 +52,9 @@ export async function POST(req: Request) {
       );
     }
 
+    // Service role key bypasses RLS — safe here because we authenticate via webhook secret
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const supabase = createClient<any>(supabaseUrl, supabaseAnonKey);
+    const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
 
     // Find all agents with this archetype in their config JSON
     const { data: agents, error: agentsError } = await supabase

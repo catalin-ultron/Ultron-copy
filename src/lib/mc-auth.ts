@@ -1,7 +1,7 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const webhookSecret = process.env.WEBHOOK_SECRET!;
 
 export const corsHeaders = {
@@ -29,8 +29,9 @@ export async function authenticateMcRequest(req: Request): Promise<McAuthResult>
     return { error: "workspace_code is required", status: 400 };
   }
 
+  // Service role key bypasses RLS — safe because we authenticate via webhook secret
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const supabase: UntypedSupabaseClient = createClient<any>(supabaseUrl, supabaseAnonKey);
+  const supabase: UntypedSupabaseClient = createClient<any>(supabaseUrl, serviceRoleKey);
 
   const { data: profile } = await supabase
     .from("profiles")
