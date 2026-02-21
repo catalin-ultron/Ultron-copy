@@ -1,5 +1,5 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { Department } from "@/lib/skills";
+import { Department, getSystemPrompt } from "@/lib/skills";
 
 export const runtime = "edge";
 export const maxDuration = 60;
@@ -173,11 +173,29 @@ export async function POST(req: Request) {
       messages.push({ role: "user", content: message });
     }
 
-    console.log(`[Chat] conversation=${convId} sending ${messages.length} messages to OpenClaw`);
+    // Build system prompt with Ultron personality + user business context
+    const systemPrompt = getSystemPrompt(department as Department, {
+      full_name: profile?.full_name,
+      business_name: profile?.business_name,
+      business_description: profile?.business_description,
+      icp_description: profile?.icp_description,
+      platforms: profile?.platforms,
+      voice_tone: profile?.voice_tone,
+      voice_samples: profile?.voice_samples,
+      business_profile: profile?.business_profile,
+    });
+
+    const fullMessages = [
+      { role: "system", content: systemPrompt },
+      ...messages,
+    ];
+
+    console.log(`[Chat] conversation=${convId} sending ${fullMessages.length} messages to OpenClaw (${messages.length} history + system prompt)`);
 
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
+    const openclawModel = process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4";
 
     if (!openclawUrl || !openclawToken) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
@@ -188,10 +206,11 @@ export async function POST(req: Request) {
       headers: {
         "Authorization": "Bearer " + openclawToken,
         "Content-Type": "application/json",
+        "x-openclaw-agent-id": "main",
       },
       body: JSON.stringify({
-        model: "openrouter/anthropic/claude-sonnet-4",
-        messages: messages,
+        model: openclawModel,
+        messages: fullMessages,
         stream: true,
       }),
     });
