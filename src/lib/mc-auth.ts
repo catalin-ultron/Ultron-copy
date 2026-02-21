@@ -40,13 +40,16 @@ export async function authenticateMcRequest(req: Request): Promise<McAuthResult>
     .single();
 
   if (dbError || !profile) {
-    console.error("MC auth profile lookup failed:", {
+    const diag = {
       workspace_code,
       dbError: dbError?.message ?? null,
       hint: dbError?.hint ?? null,
+      code: dbError?.code ?? null,
       hasServiceKey: !!serviceRoleKey && serviceRoleKey !== "your-service-role-key",
-    });
-    return { error: "Invalid workspace code", status: 401 };
+      keyPrefix: serviceRoleKey ? serviceRoleKey.substring(0, 10) : "MISSING",
+    };
+    console.error("MC auth profile lookup failed:", diag);
+    return { error: "Invalid workspace code", status: 401, _diag: diag } as McAuthResult;
   }
 
   return { userId: profile.id, supabase, body };
