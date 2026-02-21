@@ -49,10 +49,9 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
   const handleSync = useCallback(async () => {
     setSyncing(true);
     try {
-      const res = await fetch("/api/mc/revenue/sync", {
+      const res = await fetch("/api/revenue/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId }),
       });
       if (res.ok) {
         await fetchEntries();

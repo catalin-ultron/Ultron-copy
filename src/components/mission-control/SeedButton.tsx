@@ -60,6 +60,29 @@ export function SeedButton({ userId, onSeeded }: SeedButtonProps) {
         { user_id: userId, description: "Striker booked demo with Acme Corp", created_at: new Date(Date.now() - 240000).toISOString() },
       ]);
 
+      // Seed demo memories directly (no embedding needed for demo data)
+      try {
+        await supabase.from("agent_memories").insert([
+          { agent: "Cortex", text: "Competitor Acme Corp just launched a freemium tier at $0/mo with 1k API calls. Their paid plan starts at $49/mo. This undercuts our pricing by ~30%.", tags: ["competitor", "pricing", "acme"], metadata: { source: "web_research" }, created_at: new Date(Date.now() - 2 * 3600000).toISOString() },
+          { agent: "Specter", text: "Best performing cold email subject line this week: 'Quick question about [company] growth' — 62% open rate, 8% reply rate across 45 sends.", tags: ["outreach", "email", "metrics"], metadata: { source: "campaign_analysis" }, created_at: new Date(Date.now() - 4 * 3600000).toISOString() },
+          { agent: "Striker", text: "Acme Corp CTO (Sarah Chen) prefers async demos. She mentioned their team evaluates tools quarterly in March and September. Next eval window: March 2026.", tags: ["deal", "acme", "timing"], metadata: { source: "call_notes" }, created_at: new Date(Date.now() - 8 * 3600000).toISOString() },
+          { agent: "Pulse", text: "LinkedIn posts with short-form video (< 60s) get 3.2x more engagement than static images for our audience. Best posting times: Tue/Thu 8-9am EST.", tags: ["social", "linkedin", "strategy"], metadata: { source: "analytics" }, created_at: new Date(Date.now() - 12 * 3600000).toISOString() },
+          { agent: "Sentinel", text: "API response times degraded to 450ms avg after the new search indexer deploy. Root cause: missing compound index on (user_id, created_at). Fix deployed, now at 85ms.", tags: ["performance", "api", "fix"], metadata: { source: "monitoring" }, created_at: new Date(Date.now() - 18 * 3600000).toISOString() },
+          { agent: "Cortex", text: "Market research: 73% of SMB founders say they'd pay $50-100/mo for an AI that handles outbound sales. Key objection: trust in AI-written emails sounding 'robotic'.", tags: ["research", "market", "pricing"], metadata: { source: "survey_data" }, created_at: new Date(Date.now() - 24 * 3600000).toISOString() },
+        ]);
+      } catch {
+        // Memory table may not exist yet — that's fine
+      }
+
+      // Seed demo revenue entries
+      await supabase.from("mc_revenue").insert([
+        { user_id: userId, date: new Date(Date.now() - 1 * 86400000).toISOString(), amount: 4900, product: "Pro Plan", source: "stripe", stripe_payment_id: `demo_ch_${Date.now()}_1`, metadata: {}, created_at: new Date(Date.now() - 1 * 86400000).toISOString() },
+        { user_id: userId, date: new Date(Date.now() - 3 * 86400000).toISOString(), amount: 9900, product: "Business Plan", source: "stripe", stripe_payment_id: `demo_ch_${Date.now()}_2`, metadata: {}, created_at: new Date(Date.now() - 3 * 86400000).toISOString() },
+        { user_id: userId, date: new Date(Date.now() - 5 * 86400000).toISOString(), amount: 2900, product: "Starter Plan", source: "stripe", stripe_payment_id: `demo_ch_${Date.now()}_3`, metadata: {}, created_at: new Date(Date.now() - 5 * 86400000).toISOString() },
+        { user_id: userId, date: new Date(Date.now() - 7 * 86400000).toISOString(), amount: 4900, product: "Pro Plan", source: "stripe", stripe_payment_id: `demo_ch_${Date.now()}_4`, metadata: {}, created_at: new Date(Date.now() - 7 * 86400000).toISOString() },
+        { user_id: userId, date: new Date(Date.now() - 10 * 86400000).toISOString(), amount: 19900, product: "Enterprise", source: "manual", stripe_payment_id: `demo_ch_${Date.now()}_5`, metadata: {}, created_at: new Date(Date.now() - 10 * 86400000).toISOString() },
+      ]);
+
       setSeeded(true);
       onSeeded?.();
       setTimeout(() => setSeeded(false), 2000);
