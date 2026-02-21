@@ -53,12 +53,22 @@ function gatewayHeaders(): Record<string, string> {
 /**
  * Invoke a gateway tool via the HTTP bridge.
  * See: https://docs.openclaw.ai/gateway/tools-invoke-http-api.md
+ *
+ * The payload uses:
+ *   tool   — the tool identifier (e.g. "cron", "sessions_list")
+ *   action — sub-operation mapped into args by the tool schema
+ *            (e.g. "add", "remove" for cron; "json" for sessions_list)
+ *   args   — tool-specific parameters
  */
-async function invokeGatewayTool(tool: string, args: Record<string, unknown>): Promise<unknown> {
+async function invokeGatewayTool(
+  tool: string,
+  action: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
   const url = `${gatewayBaseUrl()}/tools/invoke`;
-  const payload = { tool, action: "json", args };
+  const payload = { tool, action, args };
 
-  console.log(`[OpenClaw] Invoking ${tool} at ${url}`);
+  console.log(`[OpenClaw] Invoking ${tool}/${action} at ${url}`);
   console.log(`[OpenClaw] Payload:`, JSON.stringify(payload, null, 2).slice(0, 500));
 
   const res = await fetch(url, {
@@ -68,10 +78,10 @@ async function invokeGatewayTool(tool: string, args: Record<string, unknown>): P
   });
 
   const text = await res.text();
-  console.log(`[OpenClaw] ${tool} response: ${res.status} ${text.slice(0, 500)}`);
+  console.log(`[OpenClaw] ${tool}/${action} response: ${res.status} ${text.slice(0, 500)}`);
 
   if (!res.ok) {
-    throw new Error(`OpenClaw ${tool} failed (${res.status}): ${text}`);
+    throw new Error(`OpenClaw ${tool}/${action} failed (${res.status}): ${text}`);
   }
 
   try {
@@ -97,7 +107,7 @@ export type CronAddResult = { jobId: string; [key: string]: unknown };
  * "pairing required" errors when no channel is configured.
  */
 export async function createCronJob(params: CronAddParams): Promise<CronAddResult> {
-  const result = await invokeGatewayTool("cron.add", {
+  const result = await invokeGatewayTool("cron", "add", {
     name: params.name,
     schedule: { kind: "cron", expr: params.schedule },
     sessionTarget: "isolated",
@@ -115,5 +125,5 @@ export async function createCronJob(params: CronAddParams): Promise<CronAddResul
  * Delete a cron job from the OpenClaw gateway.
  */
 export async function deleteCronJob(jobId: string): Promise<void> {
-  await invokeGatewayTool("cron.remove", { jobId });
+  await invokeGatewayTool("cron", "remove", { jobId });
 }
