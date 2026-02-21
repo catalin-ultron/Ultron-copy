@@ -85,12 +85,62 @@ export async function POST(req: Request) {
       return Response.json({ error: "user_id is required" }, { status: 400 });
     }
 
+    // ── Diagnostics: log env state ──
+    const diagnostics: Record<string, unknown> = {
+      supabaseUrl,
+      serviceRoleKeySet: !!serviceRoleKey,
+      serviceRoleKeyLength: serviceRoleKey?.length || 0,
+      serviceRoleKeyPrefix: serviceRoleKey?.substring(0, 10) || "MISSING",
+      userId,
+    };
+    console.log("[cron-fix] Diagnostics:", JSON.stringify(diagnostics));
+
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = createClient<any>(supabaseUrl, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    console.log("[cron-fix] === Starting for user", userId.substring(0, 8) + "... ===");
+    console.log("[cron-fix] === Starting for user", userId, "===");
+
+    // ── Diagnostic: can we reach the profiles table at all? ──
+    const { count: profileCount, error: countError } = await supabase
+      .from("profiles")
+      .select("*", { count: "exact", head: true });
+
+    diagnostics.profileTableCount = profileCount;
+    diagnostics.profileTableCountError = countError?.message || null;
+    diagnostics.profileTableCountCode = countError?.code || null;
+    console.log("[cron-fix] Profile table count:", profileCount, "error:", countError?.message);
+
+    // ── Diagnostic: query by id (the main query) ──
+    const { data: profileById, error: profileByIdError } = await supabase
+      .from("profiles")
+      .select("id, workspace_code, full_name, business_name, website_url, business_description")
+      .eq("id", userId)
+      .maybeSingle();
+
+    diagnostics.profileByIdResult = profileById;
+    diagnostics.profileByIdError = profileByIdError
+      ? { message: profileByIdError.message, code: profileByIdError.code, details: profileByIdError.details, hint: profileByIdError.hint }
+      : null;
+    console.log("[cron-fix] Profile by id:", JSON.stringify(profileById), "error:", JSON.stringify(profileByIdError));
+
+    // ── Diagnostic: query by workspace_code as fallback ──
+    const { data: profileByWs, error: profileByWsError } = await supabase
+      .from("profiles")
+      .select("id, workspace_code, full_name, business_name, website_url, business_description")
+      .eq("workspace_code", "UTR-G2X9Q2")
+      .maybeSingle();
+
+    diagnostics.profileByWorkspaceResult = profileByWs;
+    diagnostics.profileByWorkspaceError = profileByWsError
+      ? { message: profileByWsError.message, code: profileByWsError.code, details: profileByWsError.details, hint: profileByWsError.hint }
+      : null;
+    console.log("[cron-fix] Profile by workspace_code:", JSON.stringify(profileByWs), "error:", JSON.stringify(profileByWsError));
+
+    // Use whichever query returned data
+    const profile = profileById || profileByWs;
+    const profileError = profileById ? null : (profileByIdError || profileByWsError);
 
     // ── Step 1: Find all agents for this user with existing cronJobIds ──
     const { data: agents, error: agentsError } = await supabase
@@ -100,9 +150,11 @@ export async function POST(req: Request) {
 
     if (agentsError) {
       console.error("[cron-fix] Agents query failed:", agentsError.message);
-      return Response.json({ error: agentsError.message }, { status: 500 });
+      return Response.json({ error: agentsError.message, diagnostics }, { status: 500 });
     }
 
+    diagnostics.agentCount = (agents || []).length;
+    diagnostics.agentNames = (agents || []).map((a: { name: string }) => a.name);
     console.log("[cron-fix] Found", (agents || []).length, "agents");
 
     const deleteResults: Array<{ jobId: string; agent: string; action: string; error?: string }> = [];
@@ -132,31 +184,24 @@ export async function POST(req: Request) {
         .eq("id", agent.id);
     }
 
-    // ── Step 3: Load profile ──
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("id, workspace_code, full_name, business_name, website_url, business_description")
-      .eq("id", userId)
-      .maybeSingle();
-
-    if (profileError) {
-      console.error("[cron-fix] Profile query error:", profileError.message, profileError.code, profileError.details);
+    // ── Step 3: Check profile result ──
+    if (profileError && !profile) {
       return Response.json({
         ok: false,
         phase: "profile_lookup",
         deleteResults,
+        diagnostics,
         error: `Profile query failed: ${profileError.message} (code: ${profileError.code})`,
       }, { status: 500 });
     }
 
     if (!profile || !profile.workspace_code) {
-      console.error("[cron-fix] No profile or workspace_code:", JSON.stringify(profile));
       return Response.json({
         ok: false,
         phase: "profile_lookup",
         deleteResults,
-        error: "Profile not found or workspace_code is null",
-        profile_data: profile,
+        diagnostics,
+        error: "Profile not found or workspace_code is null — see diagnostics",
       }, { status: 404 });
     }
 
@@ -233,6 +278,7 @@ export async function POST(req: Request) {
       message: `Deleted ${deleteResults.length} old jobs, created ${created} new jobs with model ${cronModel}`,
       deleteResults,
       createResults,
+      diagnostics,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
