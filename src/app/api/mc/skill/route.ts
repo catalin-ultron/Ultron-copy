@@ -61,7 +61,7 @@ Body:
   "action": "Researched competitor pricing",
   "category": "research",
   "prediction": "User can undercut competitor by 15% and still maintain margins",
-  "status": "completed"
+  "status": "success"
 }
 
 agent: your name
@@ -165,7 +165,7 @@ export async function GET() {
     status: 200,
     headers: {
       "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=300",
+      "Cache-Control": "no-cache",
     },
   });
 }

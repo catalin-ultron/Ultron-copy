@@ -27,10 +27,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const description = detail ? `[${agent}] ${action} — ${detail}` : `[${agent}] ${action}`;
+    const title = `[${agent}] ${action}`;
+    const description = detail ? `${title} — ${detail}` : title;
 
     const { error: insertError } = await supabase.from("activity_feed").insert({
       user_id: userId,
+      title,
       activity_type: "agent",
       description,
       created_at: new Date().toISOString(),

@@ -53,11 +53,11 @@ export function SeedButton({ userId, onSeeded }: SeedButtonProps) {
       ], { onConflict: "user_id,key" });
 
       await supabase.from("activity_feed").insert([
-        { user_id: userId, description: "Sentinel deployed PR #42 to production", created_at: now },
-        { user_id: userId, description: "Specter sent outreach batch to 15 leads", created_at: new Date(Date.now() - 60000).toISOString() },
-        { user_id: userId, description: "Cortex completed competitor analysis report", created_at: new Date(Date.now() - 120000).toISOString() },
-        { user_id: userId, description: "Pulse scheduled 5 tweets for next week", created_at: new Date(Date.now() - 180000).toISOString() },
-        { user_id: userId, description: "Striker booked demo with Acme Corp", created_at: new Date(Date.now() - 240000).toISOString() },
+        { user_id: userId, title: "[Sentinel] Deployed PR #42", activity_type: "agent", description: "Sentinel deployed PR #42 to production", created_at: now },
+        { user_id: userId, title: "[Specter] Sent outreach batch", activity_type: "agent", description: "Specter sent outreach batch to 15 leads", created_at: new Date(Date.now() - 60000).toISOString() },
+        { user_id: userId, title: "[Cortex] Completed analysis", activity_type: "agent", description: "Cortex completed competitor analysis report", created_at: new Date(Date.now() - 120000).toISOString() },
+        { user_id: userId, title: "[Pulse] Scheduled tweets", activity_type: "agent", description: "Pulse scheduled 5 tweets for next week", created_at: new Date(Date.now() - 180000).toISOString() },
+        { user_id: userId, title: "[Striker] Booked demo", activity_type: "agent", description: "Striker booked demo with Acme Corp", created_at: new Date(Date.now() - 240000).toISOString() },
       ]);
 
       // Seed demo memories directly (no embedding needed for demo data)

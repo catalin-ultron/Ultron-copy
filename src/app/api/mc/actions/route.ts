@@ -31,15 +31,25 @@ export async function POST(req: Request) {
       );
     }
 
+    const VALID_CATEGORIES = ["outreach", "content", "code", "research", "other"] as const;
+    const VALID_STATUSES = ["pending", "success", "failure", "partial", "unknown"] as const;
+
+    const safeCategory = VALID_CATEGORIES.includes(category as typeof VALID_CATEGORIES[number])
+      ? category
+      : "other";
+    const safeStatus = VALID_STATUSES.includes((status ?? "pending") as typeof VALID_STATUSES[number])
+      ? (status ?? "pending")
+      : "pending";
+
     const { data, error: insertError } = await supabase
       .from("mc_action_logs")
       .insert({
         user_id: userId,
         agent,
         action,
-        category,
+        category: safeCategory,
         prediction: prediction ?? null,
-        status: status ?? "pending",
+        status: safeStatus,
         outcome: outcome ?? null,
         auto_verify: autoVerify ?? null,
       })
