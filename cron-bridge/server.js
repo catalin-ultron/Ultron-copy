@@ -9,6 +9,7 @@
  *   WEBHOOK_SECRET  — shared secret for auth (same as Ultron's WEBHOOK_SECRET)
  *   PORT            — listen port (default 3033)
  *   OPENCLAW_BIN    — path to openclaw binary (default "openclaw")
+ *   QUEUE_DELAY_MS  — delay between queued executions (default 30000)
  */
 
 const express = require("express");
@@ -16,6 +17,48 @@ const { execFile } = require("child_process");
 const { promisify } = require("util");
 
 const execFileAsync = promisify(execFile);
+
+// ---------------------------------------------------------------------------
+// Serial execution queue — prevents hammering the gateway with concurrent
+// openclaw processes. Each job runs one at a time with a configurable delay
+// between executions so the gateway has time to recover.
+// ---------------------------------------------------------------------------
+const QUEUE_DELAY_MS = parseInt(process.env.QUEUE_DELAY_MS || "30000", 10);
+
+const queue = [];
+let queueRunning = false;
+
+function enqueue(label, fn) {
+  return new Promise((resolve, reject) => {
+    queue.push({ label, fn, resolve, reject });
+    console.log(`[queue] Enqueued "${label}" (depth: ${queue.length})`);
+    drainQueue();
+  });
+}
+
+async function drainQueue() {
+  if (queueRunning) return;
+  queueRunning = true;
+
+  while (queue.length > 0) {
+    const { label, fn, resolve, reject } = queue.shift();
+    console.log(`[queue] Running "${label}" (remaining: ${queue.length})`);
+    try {
+      const result = await fn();
+      resolve(result);
+    } catch (err) {
+      reject(err);
+    }
+
+    // Cooldown between executions — give the gateway time to recover
+    if (queue.length > 0) {
+      console.log(`[queue] Cooling down ${QUEUE_DELAY_MS}ms before next job…`);
+      await new Promise((r) => setTimeout(r, QUEUE_DELAY_MS));
+    }
+  }
+
+  queueRunning = false;
+}
 
 const app = express();
 app.use(express.json());
@@ -76,10 +119,12 @@ app.post("/cron/create", async (req, res) => {
     console.log(`[cron-bridge] Creating cron: ${name}`);
     console.log(`[cron-bridge] Command: ${OPENCLAW_BIN} ${args.join(" ").slice(0, 200)}...`);
 
-    const { stdout, stderr } = await execFileAsync(OPENCLAW_BIN, args, {
-      timeout: 30_000,
-      env: { ...process.env },
-    });
+    const { stdout, stderr } = await enqueue(`cron-add:${name}`, () =>
+      execFileAsync(OPENCLAW_BIN, args, {
+        timeout: 30_000,
+        env: { ...process.env },
+      })
+    );
 
     console.log(`[cron-bridge] stdout: ${stdout}`);
     if (stderr) console.log(`[cron-bridge] stderr: ${stderr}`);
@@ -139,6 +184,74 @@ app.post("/cron/create", async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// POST /cron/run — manually trigger cron jobs via `openclaw cron run`
+//
+// Accepts { jobs: ["job-name-1", "job-name-2", ...] } or { job: "single" }.
+// Each run is queued serially with a delay between executions so the gateway
+// isn't overwhelmed. Returns immediately with a batch ID; results stream to
+// the journal log.
+// ---------------------------------------------------------------------------
+let batchCounter = 0;
+
+app.post("/cron/run", async (req, res) => {
+  const { jobs, job } = req.body;
+
+  // Normalize to an array
+  const jobList = jobs || (job ? [job] : []);
+  if (jobList.length === 0) {
+    return res
+      .status(400)
+      .json({ error: "jobs (array) or job (string) is required" });
+  }
+
+  const batchId = `batch-${++batchCounter}-${Date.now()}`;
+  console.log(
+    `[cron-bridge] /cron/run batch=${batchId} jobs=[${jobList.join(", ")}]`
+  );
+
+  // Fire-and-forget: enqueue all jobs, respond immediately so the caller
+  // doesn't time out waiting for N × 30s of sequential runs.
+  const results = [];
+
+  const batchPromise = (async () => {
+    for (const name of jobList) {
+      try {
+        const { stdout, stderr } = await enqueue(`cron-run:${name}`, () =>
+          execFileAsync(OPENCLAW_BIN, ["cron", "run", name], {
+            timeout: 120_000,
+            env: { ...process.env },
+          })
+        );
+        console.log(`[cron-bridge] run ${name} ok: ${stdout.trim()}`);
+        results.push({ name, ok: true, stdout: stdout.trim() });
+      } catch (err) {
+        console.error(`[cron-bridge] run ${name} failed:`, err.message);
+        results.push({ name, ok: false, error: err.message });
+      }
+    }
+    console.log(
+      `[cron-bridge] batch=${batchId} complete: ${results.filter((r) => r.ok).length}/${results.length} succeeded`
+    );
+  })();
+
+  // If only one job, wait for it and return the result synchronously.
+  // For multiple jobs, respond immediately with the batch ID.
+  if (jobList.length === 1) {
+    await batchPromise;
+    const r = results[0];
+    return res.json({ ok: r.ok, batchId, results });
+  }
+
+  // Multiple jobs — respond immediately, let them drain in the background
+  res.json({
+    ok: true,
+    batchId,
+    queued: jobList.length,
+    message: `${jobList.length} jobs queued with ${QUEUE_DELAY_MS}ms delay between each`,
+  });
+});
+
+// ---------------------------------------------------------------------------
 // DELETE /cron/remove — delete a cron job via `openclaw cron rm`
 // ---------------------------------------------------------------------------
 app.delete("/cron/remove", async (req, res) => {
@@ -193,10 +306,27 @@ app.get("/cron/list", async (_req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// GET /queue/status — inspect queue depth (useful for debugging)
+// ---------------------------------------------------------------------------
+app.get("/queue/status", (_req, res) => {
+  res.json({
+    ok: true,
+    depth: queue.length,
+    running: queueRunning,
+    delayMs: QUEUE_DELAY_MS,
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Health check
 // ---------------------------------------------------------------------------
 app.get("/health", (_req, res) => {
-  res.json({ ok: true, service: "ultron-cron-bridge" });
+  res.json({
+    ok: true,
+    service: "ultron-cron-bridge",
+    queueDepth: queue.length,
+    queueRunning,
+  });
 });
 
 // ---------------------------------------------------------------------------
