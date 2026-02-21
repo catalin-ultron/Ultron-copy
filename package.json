@@ -11,6 +11,7 @@
   "dependencies": {
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.96.0",
+    "@vercel/speed-insights": "^1.3.1",
     "ai": "^6.0.88",
     "lucide-react": "^0.574.0",
     "next": "14.2.35",
