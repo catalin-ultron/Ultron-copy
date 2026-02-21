@@ -56,6 +56,7 @@ export function AgentManager() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [deployStatus, setDeployStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
@@ -182,12 +183,38 @@ export function AgentManager() {
         }
       }
 
-      // Sync cron jobs — creates jobs for any agents that don't have one yet
-      fetch("/api/ops/cron-sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ user_id: userId }),
-      }).catch(() => {});
+      // Sync cron jobs — await the response so we know if it worked
+      setDeployStatus("Deploying cron jobs...");
+      let cronSuccess = false;
+      let cronErrors: string[] = [];
+      try {
+        const cronRes = await fetch("/api/ops/cron-sync", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_id: userId }),
+        });
+        const cronData = await cronRes.json();
+        console.log("[AgentManager] cron-sync response:", cronData);
+
+        if (cronData.ok && Array.isArray(cronData.results)) {
+          const created = cronData.results.filter((r: { action: string }) => r.action === "created").length;
+          const existing = cronData.results.filter((r: { action: string }) => r.action === "exists").length;
+          const errors = cronData.results.filter((r: { action: string }) => r.action === "error");
+          cronErrors = errors.map((e: { agent: string; error?: string }) => `${e.agent}: ${e.error}`);
+
+          if (errors.length > 0) {
+            console.error("[AgentManager] Cron errors:", cronErrors);
+          }
+          if (created > 0 || existing > 0) {
+            cronSuccess = true;
+          }
+        } else if (cronData.error) {
+          cronErrors = [cronData.error];
+        }
+      } catch (cronErr) {
+        console.error("[AgentManager] cron-sync fetch failed:", cronErr);
+        cronErrors = [cronErr instanceof Error ? cronErr.message : "Network error"];
+      }
 
       const { data } = await supabase
         .from("agents")
@@ -196,11 +223,22 @@ export function AgentManager() {
         .order("created_at", { ascending: true });
       setAgents(data || []);
 
-      setSaved(true);
-      setTimeout(() => setSaved(false), 2000);
+      if (cronErrors.length > 0) {
+        setDeployStatus(null);
+        setError(`Agents saved but cron deployment failed: ${cronErrors.join(", ")}`);
+      } else if (cronSuccess) {
+        setDeployStatus("Squad deployed");
+        setSaved(true);
+        setTimeout(() => { setSaved(false); setDeployStatus(null); }, 3000);
+      } else {
+        setSaved(true);
+        setDeployStatus(null);
+        setTimeout(() => setSaved(false), 2000);
+      }
     } catch (err) {
       console.error("Save error:", err);
       setError("Failed to save agents");
+      setDeployStatus(null);
     } finally {
       setSaving(false);
     }
@@ -354,10 +392,14 @@ export function AgentManager() {
           ) : (
             <Save className="w-4 h-4" />
           )}
-          {saved ? "Saved!" : agents.length === 0 ? "Deploy Squad" : "Save Changes"}
+          {saving && deployStatus ? deployStatus : saved ? "Squad deployed!" : agents.length === 0 ? "Deploy Squad" : "Save Changes"}
         </button>
         <p className="text-xs text-[rgba(255,255,255,0.25)]">
-          {agents.length === 0 ? "Deploy your agents to start using Command Center" : `${forms.length} agents configured`}
+          {saving && deployStatus
+            ? deployStatus
+            : agents.length === 0
+              ? "Deploy your agents to start using Command Center"
+              : `${forms.length} agents configured`}
         </p>
       </div>
     </section>

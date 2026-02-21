@@ -55,16 +55,31 @@ function gatewayHeaders(): Record<string, string> {
  * See: https://docs.openclaw.ai/gateway/tools-invoke-http-api.md
  */
 async function invokeGatewayTool(tool: string, args: Record<string, unknown>): Promise<unknown> {
-  const res = await fetch(`${gatewayBaseUrl()}/tools/invoke`, {
+  const url = `${gatewayBaseUrl()}/tools/invoke`;
+  const payload = { tool, action: "json", args };
+
+  console.log(`[OpenClaw] Invoking ${tool} at ${url}`);
+  console.log(`[OpenClaw] Payload:`, JSON.stringify(payload, null, 2).slice(0, 500));
+
+  const res = await fetch(url, {
     method: "POST",
     headers: gatewayHeaders(),
-    body: JSON.stringify({ tool, action: "json", args }),
+    body: JSON.stringify(payload),
   });
+
+  const text = await res.text();
+  console.log(`[OpenClaw] ${tool} response: ${res.status} ${text.slice(0, 500)}`);
+
   if (!res.ok) {
-    const text = await res.text();
     throw new Error(`OpenClaw ${tool} failed (${res.status}): ${text}`);
   }
-  return res.json();
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Some tools return non-JSON on success
+    return { raw: text };
+  }
 }
 
 export type CronAddParams = {

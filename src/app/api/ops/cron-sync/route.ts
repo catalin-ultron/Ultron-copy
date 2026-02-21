@@ -85,12 +85,19 @@ Stay focused on this single user. Be concise.`;
  */
 export async function POST(req: Request) {
   try {
+    console.log("[cron-sync] === POST received ===");
     const body = await req.json();
     const { user_id } = body as { user_id?: string };
 
     if (!user_id) {
+      console.error("[cron-sync] Missing user_id");
       return Response.json({ error: "user_id is required" }, { status: 400 });
     }
+
+    console.log("[cron-sync] user_id:", user_id.substring(0, 8) + "...");
+    console.log("[cron-sync] OPENCLAW_API_URL:", process.env.OPENCLAW_API_URL || "NOT SET");
+    console.log("[cron-sync] OPENCLAW_AUTH_TOKEN set:", !!process.env.OPENCLAW_AUTH_TOKEN);
+    console.log("[cron-sync] Cron model:", cronModel);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
@@ -103,11 +110,14 @@ export async function POST(req: Request) {
       .single();
 
     if (profileError || !profile?.workspace_code) {
+      console.error("[cron-sync] Profile not found:", profileError?.message || "no workspace_code");
       return Response.json(
         { error: "User profile or workspace code not found" },
         { status: 404 }
       );
     }
+
+    console.log("[cron-sync] Profile loaded. workspace:", profile.workspace_code);
 
     // Fetch all current agents for this user
     const { data: agents, error: agentsError } = await supabase
@@ -116,20 +126,30 @@ export async function POST(req: Request) {
       .eq("user_id", user_id);
 
     if (agentsError) {
+      console.error("[cron-sync] Agents query error:", agentsError.message);
       return Response.json({ error: agentsError.message }, { status: 500 });
     }
+
+    console.log("[cron-sync] Found", (agents || []).length, "agents");
 
     const results: Array<{ agent: string; action: string; jobId?: string; error?: string }> = [];
 
     for (const agent of agents || []) {
       const config = (agent.config || {}) as Record<string, string>;
       const archetype = config.archetype;
-      if (!archetype) continue; // skip agents without archetype
+
+      console.log(`[cron-sync] Processing ${agent.name}: archetype=${archetype || "NONE"}, cronJobId=${config.cronJobId || "NONE"}`);
+
+      if (!archetype) {
+        console.log(`[cron-sync] Skipping ${agent.name}: no archetype in config`);
+        results.push({ agent: agent.name, action: "skipped", error: "no archetype" });
+        continue;
+      }
 
       const existingJobId = config.cronJobId;
 
       if (existingJobId) {
-        // Already has a cron job — nothing to do
+        console.log(`[cron-sync] ${agent.name} already has cron job: ${existingJobId}`);
         results.push({ agent: agent.name, action: "exists", jobId: existingJobId });
         continue;
       }
@@ -137,6 +157,8 @@ export async function POST(req: Request) {
       // Create a new cron job scoped to this user + agent
       try {
         const schedule = DEFAULT_SCHEDULES[archetype] || "0 */4 * * *";
+        console.log(`[cron-sync] Creating cron for ${agent.name}: schedule=${schedule}, model=${cronModel}`);
+
         const message = buildCronMessage(
           { name: agent.name, agent_type: agent.agent_type, archetype },
           {
@@ -148,6 +170,7 @@ export async function POST(req: Request) {
           }
         );
 
+        console.log(`[cron-sync] Calling createCronJob for ${agent.name}...`);
         const job = await createCronJob({
           name: `${agent.name} — ${profile.workspace_code}`,
           schedule,
@@ -155,9 +178,17 @@ export async function POST(req: Request) {
           message,
         });
 
+        console.log(`[cron-sync] createCronJob returned:`, JSON.stringify(job).slice(0, 300));
+
         // Store the job ID in the agent's config so we can delete it later
         const jobId = job.jobId;
-        await supabase
+        if (!jobId) {
+          console.error(`[cron-sync] WARNING: No jobId in response for ${agent.name}. Full response:`, JSON.stringify(job));
+          results.push({ agent: agent.name, action: "error", error: "No jobId in OpenClaw response" });
+          continue;
+        }
+
+        const { error: updateErr } = await supabase
           .from("agents")
           .update({
             config: { ...config, cronJobId: jobId },
@@ -165,19 +196,27 @@ export async function POST(req: Request) {
           })
           .eq("id", agent.id);
 
+        if (updateErr) {
+          console.error(`[cron-sync] DB update error for ${agent.name}:`, updateErr.message);
+        }
+
+        console.log(`[cron-sync] SUCCESS: ${agent.name} → jobId=${jobId}`);
         results.push({ agent: agent.name, action: "created", jobId });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        console.error(`Failed to create cron for ${agent.name}:`, msg);
+        const stack = err instanceof Error ? err.stack : undefined;
+        console.error(`[cron-sync] FAILED to create cron for ${agent.name}:`, msg);
+        if (stack) console.error(`[cron-sync] Stack:`, stack);
         results.push({ agent: agent.name, action: "error", error: msg });
       }
     }
 
+    console.log("[cron-sync] === Complete ===", JSON.stringify(results));
     return Response.json({ ok: true, results });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("cron-sync error:", msg);
-    return Response.json({ error: "Server error" }, { status: 500 });
+    console.error("[cron-sync] EXCEPTION:", msg);
+    return Response.json({ error: msg }, { status: 500 });
   }
 }
 

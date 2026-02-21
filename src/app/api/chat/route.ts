@@ -6,6 +6,7 @@ export const maxDuration = 60;
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 // ─── Agent name detection ───────────────────────────────────────────────────
 
@@ -262,11 +263,21 @@ export async function POST(req: Request) {
     if (historyResult.error) {
       console.error("[Chat] Failed to load history:", historyResult.error.message);
     }
+    if (agentsResult.error) {
+      console.error("[Chat] Failed to load agents:", agentsResult.error.message);
+    }
+    if (actionsResult.error) {
+      console.error("[Chat] Failed to load actions:", actionsResult.error.message);
+    }
+
+    console.log(`[Chat] Agents query returned ${agentsResult.data?.length ?? 0} agents`);
 
     const agentsList = (agentsResult.data || []).map((a) => ({
       ...a,
       config: (a.config || {}) as Record<string, string>,
     }));
+
+    console.log(`[Chat] Agent names: [${agentsList.map((a) => `${a.name} (${a.config?.archetype || "no-archetype"})`).join(", ")}]`);
 
     const recentActions = (actionsResult.data || []) as Array<{
       agent: string;
@@ -276,13 +287,18 @@ export async function POST(req: Request) {
     }>;
 
     // ── Detect agent mentions and create tasks ──────────────────────────
+    console.log(`[Chat] Running agent detection on message: "${message.slice(0, 100)}"`);
     const mentions = detectAgentMentions(message, agentsList);
-    if (mentions.length > 0) {
-      console.log(`[Chat] Agent mentions detected: ${mentions.map((m) => m.name).join(", ")}`);
+    console.log(`[Chat] Detection result: ${mentions.length} mentions: [${mentions.map((m) => m.name).join(", ")}]`);
 
-      // Create tasks for mentioned agents (fire-and-forget, don't block response)
+    if (mentions.length > 0) {
+      // Use service role client to bypass RLS on mc_tasks
+      // (mc_tasks was designed for server-side writes via webhook auth)
+      const adminDb = createClient(supabaseUrl, supabaseServiceKey);
+
       for (const mention of mentions) {
-        supabase
+        console.log(`[Chat] Creating task for ${mention.name}...`);
+        const { data: taskData, error: taskError } = await adminDb
           .from("mc_tasks")
           .insert({
             user_id: userId,
@@ -292,13 +308,14 @@ export async function POST(req: Request) {
             assignee: mention.name,
             priority: "medium",
           })
-          .then(({ error }) => {
-            if (error) {
-              console.error(`[Chat] Failed to create task for ${mention.name}:`, error.message);
-            } else {
-              console.log(`[Chat] Created task for ${mention.name}`);
-            }
-          });
+          .select("id")
+          .single();
+
+        if (taskError) {
+          console.error(`[Chat] FAILED to create task for ${mention.name}:`, taskError.message, "code:", taskError.code, "details:", taskError.details);
+        } else {
+          console.log(`[Chat] SUCCESS: Created task ${taskData?.id} for ${mention.name}`);
+        }
       }
     }
 
