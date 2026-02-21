@@ -385,6 +385,67 @@ Default squad (customize in your dashboard settings):
 - `/dashboard/mission-control/revenue` — Revenue Tracker (Stripe sync)
 - `/dashboard/mission-control/ops` — Ops Kernel (workflow automation)
 
+## Multi-Tenant Cron Dispatch
+
+### How It Works
+
+Ultron serves multiple subscribers. Each user deploys their own agent squad from the Agents tab.
+On OpenClaw, **5 cron jobs** run (one per agent archetype). Each cron job:
+
+1. Calls the **Dispatch endpoint** to discover all users who have that agent
+2. Loops through each user's `workspace_code`
+3. Does the work using that user's `business_context`
+4. Reports results via MC endpoints using that user's `workspace_code`
+
+### 11. Cron Dispatch (Multi-Tenant Agent Discovery)
+
+Get all users who have deployed a specific agent:
+
+```bash
+curl -X POST "$MISSION_CONTROL_URL/api/cron/dispatch" \
+  -H "Content-Type: application/json" \
+  -H "x-webhook-secret: $WEBHOOK_SECRET" \
+  -d '{ "agent_name": "Sentinel" }'
+```
+
+**No `workspace_code` needed** — this is a system-level call.
+
+| Field | Required | Description |
+|-------|----------|-------------|
+| `agent_name` | Yes | Agent name to look up (e.g., `Sentinel`, `Cortex`, `Specter`, `Striker`, `Pulse`) |
+
+**Response:**
+```json
+{
+  "dispatches": [
+    {
+      "workspace_code": "UTR-ABC123",
+      "agent_name": "Sentinel",
+      "agent_type": "Code & Infrastructure",
+      "agent_status": "idle",
+      "business_context": {
+        "owner_name": "John Smith",
+        "business_name": "Acme Corp",
+        "business_description": "B2B SaaS for logistics",
+        "icp_description": "Mid-market logistics companies",
+        "platforms": ["twitter", "linkedin"],
+        "voice_tone": "Professional but approachable"
+      }
+    },
+    {
+      "workspace_code": "UTR-XYZ789",
+      "agent_name": "Sentinel",
+      "agent_type": "Code & Infrastructure",
+      "agent_status": "active",
+      "business_context": { ... }
+    }
+  ],
+  "count": 2
+}
+```
+
+---
+
 ## Making Agents "Real"
 
 Agents become real when they:
@@ -395,17 +456,72 @@ Agents become real when they:
 4. **Complete tasks** — Move items through the pipeline
 5. **Track predictions** — Log actions with predictions, verify outcomes
 
-Example OpenClaw cron for an agent:
+### Multi-Tenant Cron Pattern
+
+Each cron agent MUST follow this pattern:
+
+```
+1. POST /api/cron/dispatch  →  get list of users with this agent
+2. For each user in dispatches:
+   a. POST /api/mc/heartbeat  →  { workspace_code: user.workspace_code, name: agent_name, status: "active" }
+   b. Do the actual work (research, outreach, content, etc.) using user's business_context
+   c. POST /api/mc/activity   →  log what was done
+   d. POST /api/mc/actions    →  log action with prediction
+   e. POST /api/mc/heartbeat  →  { status: "sleeping" }
+```
+
+### OpenClaw Cron Config
+
+Add to `~/.openclaw/openclaw.json` under `cron.entries`:
+
 ```json
-{
-  "name": "sentinel-builder",
-  "schedule": { "kind": "cron", "expr": "0 2 * * *" },
-  "sessionTarget": "isolated",
-  "payload": {
-    "kind": "agentTurn",
-    "message": "Check build-queue, pick highest priority task, build it, create PR"
+[
+  {
+    "name": "sentinel-ops",
+    "schedule": { "kind": "cron", "expr": "0 */4 * * *" },
+    "sessionTarget": "isolated",
+    "payload": {
+      "kind": "agentTurn",
+      "message": "You are Sentinel, the Code & Infrastructure agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Sentinel\"} to get all users. For each user, send heartbeat (active), check their infrastructure, log activities, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+    }
+  },
+  {
+    "name": "cortex-research",
+    "schedule": { "kind": "cron", "expr": "0 6 * * *" },
+    "sessionTarget": "isolated",
+    "payload": {
+      "kind": "agentTurn",
+      "message": "You are Cortex, the Research & Intelligence agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Cortex\"} to get all users. For each user, send heartbeat (active), research their market/competitors using their business_context, log findings as activities and actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+    }
+  },
+  {
+    "name": "specter-outreach",
+    "schedule": { "kind": "cron", "expr": "0 9 * * *" },
+    "sessionTarget": "isolated",
+    "payload": {
+      "kind": "agentTurn",
+      "message": "You are Specter, the Outreach & Growth agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Specter\"} to get all users. For each user, send heartbeat (active), find leads matching their ICP, create leads via /api/mc/leads, log outreach actions with predictions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+    }
+  },
+  {
+    "name": "striker-sales",
+    "schedule": { "kind": "cron", "expr": "0 10 * * *" },
+    "sessionTarget": "isolated",
+    "payload": {
+      "kind": "agentTurn",
+      "message": "You are Striker, the Sales & Deals agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Striker\"} to get all users. For each user, send heartbeat (active), analyze their pipeline, create tasks for follow-ups, log deal-related actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+    }
+  },
+  {
+    "name": "pulse-content",
+    "schedule": { "kind": "cron", "expr": "0 8,14 * * *" },
+    "sessionTarget": "isolated",
+    "payload": {
+      "kind": "agentTurn",
+      "message": "You are Pulse, the Social & Content agent. Call POST /api/cron/dispatch with {\"agent_name\":\"Pulse\"} to get all users. For each user, send heartbeat (active), generate content matching their voice_tone and platforms, drop content via /api/mc/content-drop, log actions, then send heartbeat (sleeping). Use their workspace_code for all MC API calls."
+    }
   }
-}
+]
 ```
 
 ## Troubleshooting
