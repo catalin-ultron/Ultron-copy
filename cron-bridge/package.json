@@ -1,0 +1,12 @@
+{
+  "name": "ultron-cron-bridge",
+  "version": "1.0.0",
+  "description": "HTTP bridge that wraps the openclaw cron CLI for Vercel to call via Cloudflare tunnel",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}

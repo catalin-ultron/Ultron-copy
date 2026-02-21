@@ -95,8 +95,8 @@ export async function POST(req: Request) {
     }
 
     console.log("[cron-sync] user_id:", user_id.substring(0, 8) + "...");
-    console.log("[cron-sync] OPENCLAW_API_URL:", process.env.OPENCLAW_API_URL || "NOT SET");
-    console.log("[cron-sync] OPENCLAW_AUTH_TOKEN set:", !!process.env.OPENCLAW_AUTH_TOKEN);
+    console.log("[cron-sync] CRON_BRIDGE_URL:", process.env.CRON_BRIDGE_URL || "NOT SET");
+    console.log("[cron-sync] WEBHOOK_SECRET set:", !!process.env.WEBHOOK_SECRET);
     console.log("[cron-sync] Cron model:", cronModel);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -178,12 +178,14 @@ export async function POST(req: Request) {
           message,
         });
 
-        console.log(`[cron-sync] createCronJob returned:`, JSON.stringify(job).slice(0, 300));
+        console.log(`[cron-sync] createCronJob returned:`, JSON.stringify(job).slice(0, 500));
 
-        // Store the job ID in the agent's config so we can delete it later
-        const jobId = job.jobId;
+        // Store the job ID in the agent's config so we can delete it later.
+        // The response field may be "jobId" (canonical) or "id" (legacy).
+        const jobRaw = job as Record<string, unknown>;
+        const jobId = (jobRaw.jobId || jobRaw.id) as string | undefined;
         if (!jobId) {
-          console.error(`[cron-sync] WARNING: No jobId in response for ${agent.name}. Full response:`, JSON.stringify(job));
+          console.error(`[cron-sync] WARNING: No jobId/id in response for ${agent.name}. Full response:`, JSON.stringify(job));
           results.push({ agent: agent.name, action: "error", error: "No jobId in OpenClaw response" });
           continue;
         }

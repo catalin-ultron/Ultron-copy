@@ -30,66 +30,28 @@ export async function streamChat(
 }
 
 // ---------------------------------------------------------------------------
-// OpenClaw Gateway /tools/invoke helpers for cron management
+// Cron Bridge — calls the cron-bridge HTTP server on Hetzner
+// ---------------------------------------------------------------------------
+//
+// The OpenClaw /tools/invoke endpoint does NOT support cron management.
+// The only way to create cron jobs is via the `openclaw cron add` CLI.
+// A small Express server (cron-bridge/) runs on Hetzner alongside OpenClaw
+// and wraps the CLI commands as HTTP endpoints.
+//
+// Env: CRON_BRIDGE_URL — e.g. http://localhost:3033 or Cloudflare tunnel URL
 // ---------------------------------------------------------------------------
 
-/**
- * Gateway base URL — strip the /v1 suffix from OPENCLAW_API_URL.
- * OPENCLAW_API_URL is the OpenAI-compat endpoint (e.g. http://host:18789/v1)
- * but /tools/invoke lives at the root (e.g. http://host:18789/tools/invoke).
- */
-function gatewayBaseUrl(): string {
-  const raw = process.env.OPENCLAW_API_URL || "";
-  return raw.replace(/\/v1\/?$/, "").replace(/\/+$/, "");
+function cronBridgeUrl(): string {
+  const url = process.env.CRON_BRIDGE_URL;
+  if (!url) throw new Error("CRON_BRIDGE_URL is not set");
+  return url.replace(/\/+$/, "");
 }
 
-function gatewayHeaders(): Record<string, string> {
+function cronBridgeHeaders(): Record<string, string> {
   return {
     "Content-Type": "application/json",
-    Authorization: `Bearer ${process.env.OPENCLAW_AUTH_TOKEN}`,
+    "x-webhook-secret": process.env.WEBHOOK_SECRET || "",
   };
-}
-
-/**
- * Invoke a gateway tool via the HTTP bridge.
- * See: https://docs.openclaw.ai/gateway/tools-invoke-http-api.md
- *
- * The payload uses:
- *   tool   — the tool identifier (e.g. "cron", "sessions_list")
- *   action — sub-operation mapped into args by the tool schema
- *            (e.g. "add", "remove" for cron; "json" for sessions_list)
- *   args   — tool-specific parameters
- */
-async function invokeGatewayTool(
-  tool: string,
-  action: string,
-  args: Record<string, unknown>,
-): Promise<unknown> {
-  const url = `${gatewayBaseUrl()}/tools/invoke`;
-  const payload = { tool, action, args };
-
-  console.log(`[OpenClaw] Invoking ${tool}/${action} at ${url}`);
-  console.log(`[OpenClaw] Payload:`, JSON.stringify(payload, null, 2).slice(0, 500));
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: gatewayHeaders(),
-    body: JSON.stringify(payload),
-  });
-
-  const text = await res.text();
-  console.log(`[OpenClaw] ${tool}/${action} response: ${res.status} ${text.slice(0, 500)}`);
-
-  if (!res.ok) {
-    throw new Error(`OpenClaw ${tool}/${action} failed (${res.status}): ${text}`);
-  }
-
-  try {
-    return JSON.parse(text);
-  } catch {
-    // Some tools return non-JSON on success
-    return { raw: text };
-  }
 }
 
 export type CronAddParams = {
@@ -102,28 +64,59 @@ export type CronAddParams = {
 export type CronAddResult = { jobId: string; [key: string]: unknown };
 
 /**
- * Create a cron job on the OpenClaw gateway.
- * Uses delivery.mode "none" to suppress the announce step that causes
- * "pairing required" errors when no channel is configured.
+ * Create a cron job via the cron-bridge server.
+ * The bridge runs `openclaw cron add` on Hetzner and returns the job ID.
  */
 export async function createCronJob(params: CronAddParams): Promise<CronAddResult> {
-  const result = await invokeGatewayTool("cron", "add", {
-    name: params.name,
-    schedule: { kind: "cron", expr: params.schedule },
-    sessionTarget: "isolated",
-    payload: {
-      kind: "agentTurn",
-      message: params.message,
+  const url = `${cronBridgeUrl()}/cron/create`;
+
+  console.log(`[cron-bridge] Creating job: ${params.name}`);
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: cronBridgeHeaders(),
+    body: JSON.stringify({
+      name: params.name,
+      schedule: params.schedule,
       model: params.model,
-    },
-    delivery: { mode: "none" },
+      message: params.message,
+      sessionTarget: "isolated",
+    }),
   });
-  return result as CronAddResult;
+
+  const text = await res.text();
+  console.log(`[cron-bridge] Response: ${res.status} ${text.slice(0, 500)}`);
+
+  if (!res.ok) {
+    throw new Error(`Cron bridge create failed (${res.status}): ${text}`);
+  }
+
+  const json = JSON.parse(text);
+  return {
+    jobId: json.jobId || json.id || "",
+    stdout: json.stdout,
+  } as CronAddResult;
 }
 
 /**
- * Delete a cron job from the OpenClaw gateway.
+ * Delete a cron job via the cron-bridge server.
+ * The bridge runs `openclaw cron rm <jobId>` on Hetzner.
  */
 export async function deleteCronJob(jobId: string): Promise<void> {
-  await invokeGatewayTool("cron", "remove", { jobId });
+  const url = `${cronBridgeUrl()}/cron/remove`;
+
+  console.log(`[cron-bridge] Removing job: ${jobId}`);
+
+  const res = await fetch(url, {
+    method: "DELETE",
+    headers: cronBridgeHeaders(),
+    body: JSON.stringify({ jobId }),
+  });
+
+  const text = await res.text();
+  console.log(`[cron-bridge] Remove response: ${res.status} ${text.slice(0, 500)}`);
+
+  if (!res.ok) {
+    throw new Error(`Cron bridge remove failed (${res.status}): ${text}`);
+  }
 }
