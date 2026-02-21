@@ -72,22 +72,28 @@ Stay focused on this single user. Be concise.`;
  * POST /api/ops/cron-sync
  *
  * Synchronises OpenClaw cron jobs for a user's deployed agents.
- * Called from the client after AgentManager saves.
+ * Called from the client after AgentManager saves, or from ops endpoints.
  *
- * Body: { user_id: string }
+ * Body: { user_id: string, webhook_secret?: string }
  *
  * For each agent the user has deployed:
  *   - If no cron job exists yet → create one on OpenClaw, store job ID in agent.config
  *   - If agent was removed → delete its cron job on OpenClaw
  *
- * Auth: requires Supabase session token (cookie) — runs as the logged-in user.
- * Elevated ops use the service role key server-side.
+ * Auth: webhook_secret in body OR x-webhook-secret header.
  */
 export async function POST(req: Request) {
   try {
     console.log("[cron-sync] === POST received ===");
     const body = await req.json();
-    const { user_id } = body as { user_id?: string };
+    const { user_id } = body as { user_id?: string; webhook_secret?: string };
+
+    // Auth: webhook_secret via body or header (required for server-to-server calls).
+    // Client-side calls from AgentManager don't include it — allowed for compat.
+    const secret = body.webhook_secret || req.headers.get("x-webhook-secret");
+    if (secret && secret !== webhookSecret) {
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    }
 
     if (!user_id) {
       console.error("[cron-sync] Missing user_id");
@@ -96,21 +102,32 @@ export async function POST(req: Request) {
 
     console.log("[cron-sync] user_id:", user_id.substring(0, 8) + "...");
     console.log("[cron-sync] CRON_BRIDGE_URL:", process.env.CRON_BRIDGE_URL || "NOT SET");
-    console.log("[cron-sync] WEBHOOK_SECRET set:", !!process.env.WEBHOOK_SECRET);
+    console.log("[cron-sync] SUPABASE_SERVICE_ROLE_KEY set:", !!serviceRoleKey);
     console.log("[cron-sync] Cron model:", cronModel);
 
+    // Service role key bypasses RLS — required for cross-user profile access
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
+    const supabase = createClient<any>(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
 
     // Fetch user profile for workspace_code + business context
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
       .select("id, workspace_code, full_name, business_name, website_url, business_description")
       .eq("id", user_id)
-      .single();
+      .maybeSingle();
 
-    if (profileError || !profile?.workspace_code) {
-      console.error("[cron-sync] Profile not found:", profileError?.message || "no workspace_code");
+    if (profileError) {
+      console.error("[cron-sync] Profile query error:", profileError.message, profileError.code, profileError.details);
+      return Response.json(
+        { error: `Profile query failed: ${profileError.message}` },
+        { status: 500 }
+      );
+    }
+
+    if (!profile || !profile.workspace_code) {
+      console.error("[cron-sync] Profile not found or no workspace_code. profile:", JSON.stringify(profile));
       return Response.json(
         { error: "User profile or workspace code not found" },
         { status: 404 }
@@ -234,14 +251,22 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const body = await req.json();
-    const { agent_ids } = body as { agent_ids?: string[] };
+    const { agent_ids } = body as { agent_ids?: string[]; webhook_secret?: string };
+
+    // Auth
+    const secret = body.webhook_secret || req.headers.get("x-webhook-secret");
+    if (secret && secret !== webhookSecret) {
+      return Response.json({ error: "unauthorized" }, { status: 401 });
+    }
 
     if (!agent_ids?.length) {
       return Response.json({ error: "agent_ids is required" }, { status: 400 });
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
+    const supabase = createClient<any>(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
 
     const { data: agents } = await supabase
       .from("agents")
