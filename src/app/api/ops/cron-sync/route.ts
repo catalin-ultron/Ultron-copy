@@ -56,11 +56,15 @@ ${user.business_description ? `Description: ${user.business_description}` : ""}
 
 ## Run Pattern
 a. POST /api/mc/heartbeat → name "${agent.name}", status "active"
-b. Do your work (based on your role: ${agent.agent_type})
-c. POST /api/mc/activity → log what you did (at least 1 entry)
-d. POST /api/mc/actions → log trackable actions with predictions
-e. POST /api/mc/heartbeat → name "${agent.name}", status "sleeping"
+b. POST /api/mc/tasks → check for tasks assigned to "${agent.name}" (assignee: "${agent.name}")
+c. Do your work (based on your role: ${agent.agent_type}) — prioritize assigned tasks
+d. POST /api/mc/activity → log what you did (at least 1 entry)
+e. POST /api/mc/actions → log trackable actions with predictions
+f. POST /api/mc/memory → store important findings (action: "add", agent: "${agent.name}", text: "...", tags: [...])
+g. POST /api/mc/task-update → update task status if you worked on one
+h. POST /api/mc/heartbeat → name "${agent.name}", status "sleeping"
 
+IMPORTANT: Use business_context.website_url (shown above) as the correct website — never guess URLs.
 Stay focused on this single user. Be concise.`;
 }
 

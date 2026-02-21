@@ -204,7 +204,7 @@ export default function CommandCenterPage() {
 
         {/* Activity Feed + Task Board */}
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_1fr] gap-6" style={{ minHeight: "400px" }}>
-          <ActivityFeed activities={activity} />
+          <ActivityFeed activities={activity} agents={agents} />
           <TaskBoard tasks={tasks.slice(0, 12)} agents={[]} />
         </div>
 

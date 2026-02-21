@@ -147,16 +147,81 @@ increment: add to current value
 
 ---
 
+## 8. Get Tasks — /api/mc/tasks
+Fetch tasks assigned to you or the workspace. Call this at the start of each run.
+
+Body:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "assignee": "Sentinel",
+  "status": "pending"
+}
+
+assignee (optional): filter by agent name or "owner"
+status (optional): "pending" | "in_progress" | "done"
+
+Returns: { ok: true, tasks: [...] }
+
+---
+
+## 9. Update Task — /api/mc/task-update
+Update a task's status after working on it.
+
+Body:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "title": "Review competitor pricing analysis",
+  "status": "done",
+  "assignee": "Cortex"
+}
+
+title: task title (used as lookup key)
+status: "pending" | "in_progress" | "done"
+assignee (optional): reassign
+
+---
+
+## 10. Memory — /api/mc/memory
+Store and retrieve long-term memories. Use this to remember important findings.
+
+Add a memory:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "action": "add",
+  "agent": "Cortex",
+  "text": "Competitor X launched a new pricing tier at $29/mo, undercutting our $39 plan",
+  "tags": ["competitor", "pricing"]
+}
+
+Search memories:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "action": "search",
+  "query": "competitor pricing",
+  "limit": 5
+}
+
+action: "add" | "search" | "recent"
+agent: your name (for add)
+text: the memory content (for add)
+tags: array of category tags (for add)
+query: semantic search query (for search)
+
+---
+
 ## Standard Agent Run Pattern
 
 Your workspace_code is provided in your instructions. Do NOT call dispatch.
 
 1. POST /api/mc/heartbeat → status "active", currentTask "Starting run"
-2. Do your work (research, scan, generate, etc.)
-3. POST /api/mc/activity → log what you did (at least 1 entry per run)
-4. POST /api/mc/actions → log trackable actions with predictions
-5. POST /api/mc/task-create → if follow-up is needed
-6. POST /api/mc/heartbeat → status "sleeping"
+2. POST /api/mc/tasks → check for tasks assigned to you
+3. Do your work (research, scan, generate, etc.) — prioritize assigned tasks
+4. POST /api/mc/activity → log what you did (at least 1 entry per run)
+5. POST /api/mc/actions → log trackable actions with predictions
+6. POST /api/mc/memory → store important findings for future reference
+7. POST /api/mc/task-update → update task status if you worked on one
+8. POST /api/mc/task-create → if follow-up is needed
+9. POST /api/mc/heartbeat → status "sleeping"
 `;
 
 export async function GET() {
