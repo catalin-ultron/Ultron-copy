@@ -10,6 +10,9 @@ ExecStart=/usr/local/bin/openclaw-gateway
 Restart=always
 RestartSec=5
 Environment=OPENCLAW_CONFIG=/root/.openclaw/openclaw.json
+# Force IPv4 — gateway binds to [::1] (IPv6) on Ubuntu 24 but openclaw cron
+# connects to 127.0.0.1 (IPv4), causing a WebSocket timeout mismatch.
+Environment=NODE_OPTIONS=--dns-result-order=ipv4first
 
 # Hardening
 NoNewPrivileges=true
