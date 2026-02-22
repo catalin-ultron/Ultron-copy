@@ -106,8 +106,73 @@ export type CronJob = { id: string; name: string; [key: string]: unknown };
 export type CronListResult = { jobs: CronJob[]; [key: string]: unknown };
 
 /**
+ * Extract a usable ID from a job object that may have varying key names.
+ */
+function extractJobId(job: Record<string, unknown>): string {
+  return String(job.id || job.jobId || job.job_id || job._id || "");
+}
+
+/**
+ * Extract a usable name from a job object.
+ */
+function extractJobName(job: Record<string, unknown>): string {
+  return String(job.name || job.jobName || job.job_name || "");
+}
+
+/**
+ * Normalize whatever the bridge returns into a flat CronJob[].
+ *
+ * The bridge may return:
+ *   { ok, jobs: CronJob[] }           — happy path
+ *   { ok, jobs: { items: [...] } }    — wrapped object
+ *   { ok, raw: "CLI text output" }    — unparseable CLI output
+ */
+function normalizeJobList(parsed: Record<string, unknown>): CronJob[] {
+  // Case 1: jobs is already an array
+  if (Array.isArray(parsed.jobs)) {
+    return (parsed.jobs as Record<string, unknown>[]).map((j) => ({
+      id: extractJobId(j),
+      name: extractJobName(j),
+      ...j,
+    }));
+  }
+
+  // Case 2: jobs is an object with a nested array
+  if (parsed.jobs && typeof parsed.jobs === "object" && !Array.isArray(parsed.jobs)) {
+    const obj = parsed.jobs as Record<string, unknown>;
+    const nested = obj.items || obj.data || obj.cronJobs || obj.results;
+    if (Array.isArray(nested)) {
+      return (nested as Record<string, unknown>[]).map((j) => ({
+        id: extractJobId(j),
+        name: extractJobName(j),
+        ...j,
+      }));
+    }
+  }
+
+  // Case 3: raw CLI text — parse line-by-line for IDs and names
+  if (parsed.raw && typeof parsed.raw === "string") {
+    const jobs: CronJob[] = [];
+    for (const line of parsed.raw.split("\n")) {
+      const idMatch = line.match(/(?:id|ID)[:\s]+([a-zA-Z0-9_-]+)/);
+      const nameMatch = line.match(/(?:name|Name)[:\s]+(.+?)(?:\s*\||$)/);
+      if (idMatch) {
+        jobs.push({
+          id: idMatch[1],
+          name: nameMatch?.[1]?.trim() || idMatch[1],
+        });
+      }
+    }
+    return jobs;
+  }
+
+  return [];
+}
+
+/**
  * List all cron jobs via the cron-bridge server.
  * The bridge runs `openclaw cron list` on Hetzner and returns parsed jobs.
+ * Normalizes all possible response formats into a consistent CronJob[].
  */
 export async function listCronJobs(): Promise<CronListResult> {
   const url = `${cronBridgeUrl()}/cron/list`;
@@ -126,7 +191,11 @@ export async function listCronJobs(): Promise<CronListResult> {
     throw new Error(`Cron bridge list failed (${res.status}): ${text}`);
   }
 
-  return JSON.parse(text) as CronListResult;
+  const parsed = JSON.parse(text) as Record<string, unknown>;
+  const jobs = normalizeJobList(parsed);
+
+  console.log(`[cron-bridge] Normalized ${jobs.length} jobs`);
+  return { ...parsed, jobs };
 }
 
 /**
@@ -150,4 +219,41 @@ export async function deleteCronJob(jobId: string): Promise<void> {
   if (!res.ok) {
     throw new Error(`Cron bridge remove failed (${res.status}): ${text}`);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Run cron jobs on demand
+// ---------------------------------------------------------------------------
+
+export type CronRunResult = {
+  ok: boolean;
+  batchId?: string;
+  queued?: number;
+  results?: Array<{ name: string; ok: boolean; error?: string }>;
+  [key: string]: unknown;
+};
+
+/**
+ * Trigger cron jobs to run immediately via the bridge's /cron/run endpoint.
+ * Accepts an array of job names. The bridge queues them serially.
+ */
+export async function runCronJobs(jobNames: string[]): Promise<CronRunResult> {
+  const url = `${cronBridgeUrl()}/cron/run`;
+
+  console.log(`[cron-bridge] Triggering ${jobNames.length} jobs: ${jobNames.join(", ")}`);
+
+  const res = await fetch(url, {
+    method: "POST",
+    headers: cronBridgeHeaders(),
+    body: JSON.stringify({ jobs: jobNames }),
+  });
+
+  const text = await res.text();
+  console.log(`[cron-bridge] Run response: ${res.status} ${text.slice(0, 500)}`);
+
+  if (!res.ok) {
+    throw new Error(`Cron bridge run failed (${res.status}): ${text}`);
+  }
+
+  return JSON.parse(text) as CronRunResult;
 }

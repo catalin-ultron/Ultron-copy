@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Agent } from "@/lib/supabase";
 import {
-  Plus, Trash2, Save, Loader2, Check, Users,
+  Plus, Trash2, Loader2, Check, Users,
   Shield, Brain, Eye, Target, Activity,
-  Cpu, Zap, Flame, Crosshair, Radio,
+  Cpu, Zap, Flame, Crosshair, Radio, Rocket,
   type LucideIcon,
 } from "lucide-react";
 
@@ -224,6 +224,26 @@ export function AgentManager() {
         cronErrors = [cronErr instanceof Error ? cronErr.message : "Network error"];
       }
 
+      // Trigger all 5 global cron jobs to run NOW so users see agents activate instantly
+      if (cronSuccess && cronErrors.length === 0) {
+        setDeployStatus("Activating agents...");
+        try {
+          const triggerRes = await fetch("/api/ops/cron-trigger", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          const triggerData = await triggerRes.json();
+          console.log("[AgentManager] cron-trigger response:", triggerData);
+          if (!triggerData.ok) {
+            console.warn("[AgentManager] Trigger warning:", triggerData.error);
+          }
+        } catch (triggerErr) {
+          // Non-fatal — cron jobs are synced, they'll run on schedule
+          console.warn("[AgentManager] cron-trigger failed (non-fatal):", triggerErr);
+        }
+      }
+
       const { data } = await supabase
         .from("agents")
         .select("*")
@@ -235,9 +255,9 @@ export function AgentManager() {
         setDeployStatus(null);
         setError(`Agents saved but cron deployment failed: ${cronErrors.join(", ")}`);
       } else if (cronSuccess) {
-        setDeployStatus("Squad deployed");
+        setDeployStatus("Agents activated!");
         setSaved(true);
-        setTimeout(() => { setSaved(false); setDeployStatus(null); }, 3000);
+        setTimeout(() => { setSaved(false); setDeployStatus(null); }, 4000);
       } else {
         setSaved(true);
         setDeployStatus(null);
@@ -398,16 +418,18 @@ export function AgentManager() {
           ) : saved ? (
             <Check className="w-4 h-4" />
           ) : (
-            <Save className="w-4 h-4" />
+            <Rocket className="w-4 h-4" />
           )}
-          {saving && deployStatus ? deployStatus : saved ? "Squad deployed!" : agents.length === 0 ? "Deploy Squad" : "Save Changes"}
+          {saving && deployStatus ? deployStatus : saved ? "Agents activated!" : "Deploy Squad"}
         </button>
         <p className="text-xs text-[rgba(255,255,255,0.25)]">
           {saving && deployStatus
             ? deployStatus
-            : agents.length === 0
-              ? "Deploy your agents to start using Command Center"
-              : `${forms.length} agents configured`}
+            : saved
+              ? "All agents are running now"
+              : agents.length === 0
+                ? "Deploy your agents to start using Command Center"
+                : `${forms.length} agents configured — deploy to activate`}
         </p>
       </div>
     </section>

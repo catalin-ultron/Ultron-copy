@@ -23,6 +23,63 @@ function getSupabase() {
 }
 
 /**
+ * List all jobs from the bridge and delete every single one.
+ * Repeats up to `maxPasses` times to catch stragglers that might
+ * appear if the first list response was incomplete.
+ * Returns total number of jobs deleted.
+ */
+async function deleteAllJobs(maxPasses = 3): Promise<{
+  totalDeleted: number;
+  details: Array<{ name: string; jobId: string; action: string; error?: string }>;
+}> {
+  const details: Array<{ name: string; jobId: string; action: string; error?: string }> = [];
+  let totalDeleted = 0;
+
+  for (let pass = 0; pass < maxPasses; pass++) {
+    let jobs: Array<{ id: string; name: string }> = [];
+    try {
+      const listed = await listCronJobs();
+      jobs = listed.jobs;
+      console.log(`[cron-fix] Pass ${pass + 1}: found ${jobs.length} jobs`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[cron-fix] Pass ${pass + 1}: list failed: ${msg}`);
+      if (pass === 0) {
+        // First pass must succeed or we bail
+        throw new Error(`Failed to list cron jobs: ${msg}`);
+      }
+      break;
+    }
+
+    if (jobs.length === 0) {
+      console.log(`[cron-fix] Pass ${pass + 1}: list is empty — all clean`);
+      break;
+    }
+
+    for (const job of jobs) {
+      const jobId = job.id;
+      const jobName = job.name || jobId;
+
+      if (!jobId) {
+        details.push({ name: jobName, jobId: "unknown", action: "skipped", error: "no id" });
+        continue;
+      }
+
+      try {
+        await deleteCronJob(jobId);
+        details.push({ name: jobName, jobId, action: "deleted" });
+        totalDeleted++;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        details.push({ name: jobName, jobId, action: "delete_failed", error: msg });
+      }
+    }
+  }
+
+  return { totalDeleted, details };
+}
+
+/**
  * Nuclear reset: delete ALL existing cron jobs on the bridge, then
  * recreate the 5 global dispatch-first jobs.
  *
@@ -30,56 +87,8 @@ function getSupabase() {
  * behind by the old per-user architecture.
  */
 async function runCronFix() {
-  // ── Step 1: Delete all existing cron jobs ───────────────────────────
-  const deleteResults: Array<{
-    name: string;
-    jobId: string;
-    action: string;
-    error?: string;
-  }> = [];
-
-  let existingJobs: Array<{ id: string; name: string }> = [];
-  try {
-    const listed = await listCronJobs();
-    existingJobs = Array.isArray(listed.jobs) ? listed.jobs : [];
-    console.log(
-      `[cron-fix] Found ${existingJobs.length} existing cron jobs to delete`
-    );
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error("[cron-fix] Failed to list jobs:", msg);
-    return { ok: false, error: `Failed to list cron jobs: ${msg}` };
-  }
-
-  for (const job of existingJobs) {
-    const jobId =
-      typeof job === "object" ? job.id : String(job);
-    const jobName =
-      typeof job === "object" ? job.name || jobId : String(job);
-
-    if (!jobId) {
-      deleteResults.push({
-        name: jobName,
-        jobId: "unknown",
-        action: "skipped",
-        error: "no id",
-      });
-      continue;
-    }
-
-    try {
-      await deleteCronJob(jobId);
-      deleteResults.push({ name: jobName, jobId, action: "deleted" });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      deleteResults.push({
-        name: jobName,
-        jobId,
-        action: "delete_failed",
-        error: msg,
-      });
-    }
-  }
+  // ── Step 1: Delete ALL existing cron jobs (loop until empty) ────────
+  const { totalDeleted, details: deleteResults } = await deleteAllJobs();
 
   // ── Step 2: Clean stale cronJobId from all agent configs ────────────
   let cleanedAgents = 0;
@@ -156,13 +165,12 @@ async function runCronFix() {
     }
   }
 
-  const deleted = deleteResults.filter((r) => r.action === "deleted").length;
   const created = createResults.filter((r) => r.action === "created").length;
 
   return {
     ok: true,
     model: CRON_MODEL,
-    message: `Deleted ${deleted} old jobs, cleaned ${cleanedAgents} agent configs, created ${created}/5 global jobs`,
+    message: `Deleted ${totalDeleted} old jobs, cleaned ${cleanedAgents} agent configs, created ${created}/5 global jobs`,
     deleteResults,
     createResults,
     cleanedAgents,
