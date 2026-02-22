@@ -90,12 +90,13 @@ export async function POST(req: Request) {
       .eq("user_id", userId);
     results.content = e6 ? `error: ${e6.message}` : `deleted ${c6 ?? 0}`;
 
-    // Reset agent heartbeats — keep agents but set idle + clear heartbeat
+    // Reset agent heartbeats — keep agents but set idle + clear activity
     const { error: e7, count: c7 } = await supabase
       .from("agents")
       .update({
         status: "idle",
-        last_heartbeat: null,
+        last_active: null,
+        current_task: null,
         tasks_completed: 0,
         tasks_assigned: 0,
         updated_at: new Date().toISOString(),
