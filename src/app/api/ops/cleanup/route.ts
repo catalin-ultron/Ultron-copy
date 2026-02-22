@@ -96,7 +96,6 @@ export async function POST(req: Request) {
       .update({
         status: "idle",
         last_active: null,
-        current_task: null,
         tasks_completed: 0,
         tasks_assigned: 0,
         updated_at: new Date().toISOString(),
