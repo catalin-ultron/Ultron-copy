@@ -98,6 +98,37 @@ export async function createCronJob(params: CronAddParams): Promise<CronAddResul
   } as CronAddResult;
 }
 
+// ---------------------------------------------------------------------------
+// List cron jobs
+// ---------------------------------------------------------------------------
+
+export type CronJob = { id: string; name: string; [key: string]: unknown };
+export type CronListResult = { jobs: CronJob[]; [key: string]: unknown };
+
+/**
+ * List all cron jobs via the cron-bridge server.
+ * The bridge runs `openclaw cron list` on Hetzner and returns parsed jobs.
+ */
+export async function listCronJobs(): Promise<CronListResult> {
+  const url = `${cronBridgeUrl()}/cron/list`;
+
+  console.log("[cron-bridge] Listing jobs");
+
+  const res = await fetch(url, {
+    method: "GET",
+    headers: cronBridgeHeaders(),
+  });
+
+  const text = await res.text();
+  console.log(`[cron-bridge] List response: ${res.status} ${text.slice(0, 500)}`);
+
+  if (!res.ok) {
+    throw new Error(`Cron bridge list failed (${res.status}): ${text}`);
+  }
+
+  return JSON.parse(text) as CronListResult;
+}
+
 /**
  * Delete a cron job via the cron-bridge server.
  * The bridge runs `openclaw cron rm <jobId>` on Hetzner.

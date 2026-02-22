@@ -48,7 +48,7 @@ interface AgentForm {
   icon: string;
   color: string;
   archetype?: string; // immutable cron identifier — set once, never changes
-  /** Preserve server-side config fields (e.g. cronJobId) so Save doesn't wipe them */
+  /** Preserve server-side config fields so Save doesn't wipe them */
   _existingConfig?: Record<string, unknown>;
 }
 
@@ -146,15 +146,9 @@ export function AgentManager() {
       const existingIds = forms.filter((f) => f.id).map((f) => f.id!);
       const toDelete = agents.filter((a) => !existingIds.includes(a.id));
 
-      // Delete removed agents and their cron jobs
+      // Delete removed agents (global cron jobs are unaffected — dispatch
+      // automatically stops returning agents that no longer exist)
       if (toDelete.length > 0) {
-        const deleteIds = toDelete.map((a) => a.id);
-        // Fire-and-forget cron cleanup — best effort
-        fetch("/api/ops/cron-sync", {
-          method: "DELETE",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ agent_ids: deleteIds }),
-        }).catch(() => {});
         for (const agent of toDelete) {
           await supabase.from("agents").delete().eq("id", agent.id);
         }
@@ -162,7 +156,7 @@ export function AgentManager() {
 
       for (const form of forms) {
         const now = new Date().toISOString();
-        // Merge UI fields into existing config so server-side fields (cronJobId) are preserved
+        // Merge UI fields into existing config so server-side fields are preserved
         const mergedConfig = {
           ...(form._existingConfig || {}),
           icon: form.icon,
@@ -197,15 +191,15 @@ export function AgentManager() {
         }
       }
 
-      // Sync cron jobs — await the response so we know if it worked
-      setDeployStatus("Deploying cron jobs...");
+      // Ensure global cron jobs exist (idempotent — creates any missing)
+      setDeployStatus("Syncing cron jobs...");
       let cronSuccess = false;
       let cronErrors: string[] = [];
       try {
         const cronRes = await fetch("/api/ops/cron-sync", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ user_id: userId }),
+          body: JSON.stringify({}),
         });
         const cronData = await cronRes.json();
         console.log("[AgentManager] cron-sync response:", cronData);
@@ -214,7 +208,7 @@ export function AgentManager() {
           const created = cronData.results.filter((r: { action: string }) => r.action === "created").length;
           const existing = cronData.results.filter((r: { action: string }) => r.action === "exists").length;
           const errors = cronData.results.filter((r: { action: string }) => r.action === "error");
-          cronErrors = errors.map((e: { agent: string; error?: string }) => `${e.agent}: ${e.error}`);
+          cronErrors = errors.map((e: { archetype?: string; error?: string }) => `${e.archetype}: ${e.error}`);
 
           if (errors.length > 0) {
             console.error("[AgentManager] Cron errors:", cronErrors);

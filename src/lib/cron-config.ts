@@ -1,0 +1,144 @@
+/**
+ * Shared cron-job configuration for the multi-tenant dispatch-first architecture.
+ *
+ * There are exactly 5 global cron jobs — one per agent archetype.
+ * Each job calls POST /api/cron/dispatch to discover ALL active users,
+ * then loops through every user and executes the full run pattern.
+ */
+
+const webhookSecret = process.env.WEBHOOK_SECRET!;
+const appBaseUrl =
+  process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
+
+// ── Archetype definitions ───────────────────────────────────────────────────
+
+export const ARCHETYPES: Record<string, { schedule: string; role: string }> = {
+  sentinel: { schedule: "0 */2 * * *", role: "Infrastructure & monitoring" },
+  cortex: { schedule: "15 */4 * * *", role: "Research & intelligence" },
+  specter: { schedule: "30 */3 * * *", role: "Outreach & lead generation" },
+  striker: { schedule: "45 */4 * * *", role: "Sales & deal tracking" },
+  pulse: { schedule: "5 */3 * * *", role: "Content & social media" },
+};
+
+export const GLOBAL_JOB_PREFIX = "Ultron Cron";
+
+export function globalJobName(archetype: string): string {
+  return `${GLOBAL_JOB_PREFIX} — ${archetype}`;
+}
+
+// ── Cron model — strip openrouter/ prefix that OpenClaw doesn't accept ──────
+
+const rawCronModel = process.env.OPENCLAW_CRON_MODEL || "openai/gpt-4o-mini";
+export const CRON_MODEL = rawCronModel.replace(/^openrouter\//, "");
+
+// ── Global cron message (dispatch-first) ────────────────────────────────────
+
+/**
+ * Build the LLM message for a global cron job.
+ *
+ * The agent will:
+ *   1. POST /api/cron/dispatch  → get ALL active users for this archetype
+ *   2. GET  /api/mc/skill       → read the API reference
+ *   3. For EACH user, execute the full run pattern
+ */
+export function buildGlobalCronMessage(archetype: string): string {
+  const role = ARCHETYPES[archetype]?.role || archetype;
+
+  return `You are the global ${archetype} cron agent for Ultron (role: ${role}).
+
+## CRITICAL: FULLY AUTONOMOUS EXECUTION
+You are a fully autonomous cron agent. There is NO human watching this run.
+Do NOT ask for confirmation or permission. Do NOT say "Would you like to proceed?"
+or "Please let me know how to proceed" or anything similar. Do NOT wait for human
+input at any point. Do NOT stop mid-run because something failed.
+If an API call fails: read the error response carefully, fix the request (wrong
+fields, missing required params, bad values), and retry immediately. If it still
+fails after 3 attempts, log the error via the activity endpoint and move to the
+next step. You are a cron job — execute, don't ask.
+
+## Step 1: Discover all users via dispatch
+POST ${appBaseUrl}/api/cron/dispatch
+Headers:
+  Content-Type: application/json
+  x-webhook-secret: ${webhookSecret}
+Body:
+  { "archetype": "${archetype}" }
+
+Response format:
+{
+  "dispatches": [
+    {
+      "workspace_code": "UTR-XXXXXX",
+      "agent_name": "Sentinel",
+      "agent_type": "Code & Infrastructure",
+      "business_context": {
+        "owner_name": "John Doe",
+        "business_name": "Acme Corp",
+        "website_url": "https://example.com",
+        "business_description": "...",
+        "icp_description": "...",
+        "platforms": ["..."],
+        "voice_tone": "..."
+      }
+    }
+  ],
+  "count": 1
+}
+
+If count is 0, log "No active users for ${archetype}" and exit cleanly.
+
+## Step 2: Fetch API reference (once)
+GET ${appBaseUrl}/api/mc/skill
+Read this to understand the exact API fields and requirements.
+
+## Step 3: Process EACH user
+For EACH entry in the dispatches array, execute the full run pattern below.
+Use that entry's workspace_code, agent_name, and business_context.
+
+Every API call needs these headers:
+  Content-Type: application/json
+  x-webhook-secret: ${webhookSecret}
+And every request body MUST include:
+  "workspace_code": "<that user's workspace_code from dispatch>"
+
+### Run Pattern (repeat for EACH user in dispatches)
+a. POST ${appBaseUrl}/api/mc/heartbeat
+   Body: { "workspace_code": "<ws>", "name": "<agent_name>", "status": "active" }
+
+b. POST ${appBaseUrl}/api/mc/tasks
+   Body: { "workspace_code": "<ws>", "assignee": "<agent_name>" }
+
+c. For each task you work on:
+   POST ${appBaseUrl}/api/mc/task-update
+   Body: { "workspace_code": "<ws>", "title": "<exact task title>", "status": "in_progress" }
+
+d. Do your work based on role (${role}) — use business_context for context about the user's business.
+   Prioritize assigned tasks. Use business_context.website_url as the correct website — NEVER guess URLs.
+
+e. POST ${appBaseUrl}/api/mc/activity
+   Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "...", "detail": "..." }
+
+f. POST ${appBaseUrl}/api/mc/actions
+   Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "...", "category": "...", "prediction": "..." }
+
+g. POST ${appBaseUrl}/api/mc/memory
+   Body: { "workspace_code": "<ws>", "action": "add", "agent": "<agent_name>", "text": "...", "tags": [...] }
+
+h. When task is finished:
+   POST ${appBaseUrl}/api/mc/task-update
+   Body: { "workspace_code": "<ws>", "title": "<exact task title>", "status": "done" }
+
+i. POST ${appBaseUrl}/api/mc/heartbeat
+   Body: { "workspace_code": "<ws>", "name": "<agent_name>", "status": "sleeping" }
+
+## IMPORTANT RULES
+- Process ALL users returned by dispatch — do not skip any
+- Use each user's business_context.website_url — NEVER guess URLs
+- If dispatch returns 0 users, just exit cleanly
+- category for actions MUST be one of: "outreach" | "content" | "code" | "research" | "other"
+- task status values: inbox, in_progress, review, done, blocked (use underscore, NOT hyphen)
+- task priority values: P0, P1, P2 (NOT "low"/"medium"/"high")
+- memory: "action", "agent", and "text" are ALL required fields
+- Complete the ENTIRE run pattern for EVERY user. No exceptions.
+- Be concise. Do NOT ask questions — just execute.`;
+}

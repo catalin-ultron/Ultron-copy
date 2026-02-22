@@ -249,9 +249,47 @@ Body:
 
 ---
 
+## Cron Dispatch — POST /api/cron/dispatch
+(Used by global cron agents to discover all active users for an archetype)
+
+Headers:
+  Content-Type: application/json
+  x-webhook-secret: <provided in your instructions>
+
+Body:
+{
+  "archetype": "sentinel"
+}
+
+Returns:
+{
+  "dispatches": [
+    {
+      "workspace_code": "UTR-XXXXXX",
+      "agent_name": "Sentinel",
+      "agent_type": "Code & Infrastructure",
+      "business_context": {
+        "owner_name": "...",
+        "business_name": "...",
+        "website_url": "...",
+        "business_description": "...",
+        "icp_description": "...",
+        "platforms": ["..."],
+        "voice_tone": "..."
+      }
+    }
+  ],
+  "count": 1
+}
+
+Valid archetypes: sentinel, cortex, specter, striker, pulse
+
+---
+
 ## Standard Agent Run Pattern
 
-Your workspace_code is provided in your instructions. Do NOT call dispatch.
+Your workspace_code and agent name are provided in your instructions
+or obtained via POST /api/cron/dispatch.
 
 1. POST /api/mc/heartbeat → name "YourName", status "active"
 2. POST /api/mc/tasks → assignee "YourName" (omit status to see all)
