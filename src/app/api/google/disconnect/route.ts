@@ -47,12 +47,9 @@ export async function POST(req: Request) {
     const { error: delTokenErr } = await adminDb.from("google_tokens").delete().eq("user_id", user.id);
     if (delTokenErr) console.error("[Google Disconnect] Error deleting google_tokens:", delTokenErr.message);
 
-    // Delete all google-related integrations (matches the 6 services created by callback)
-    const googleProviders = ["gmail", "google_calendar", "google_drive", "google_docs", "google_sheets", "google_contacts"];
-    for (const provider of googleProviders) {
-      const { error: delErr } = await adminDb.from("integrations").delete().eq("user_id", user.id).eq("provider", provider);
-      if (delErr) console.error(`[Google Disconnect] Error deleting integration ${provider}:`, delErr.message);
-    }
+    // Delete gmail integration (matches the service created by callback)
+    const { error: delErr } = await adminDb.from("integrations").delete().eq("user_id", user.id).eq("provider", "gmail");
+    if (delErr) console.error("[Google Disconnect] Error deleting gmail integration:", delErr.message);
 
     return Response.json({ success: true });
   } catch (err) {

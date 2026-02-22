@@ -41,7 +41,11 @@ export default function LoginPage() {
         options: {
           redirectTo: `${window.location.origin}/api/auth/callback`,
           scopes:
-            "email profile https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/drive",
+            "openid email profile https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly",
+          queryParams: {
+            access_type: "offline",
+            prompt: "consent",
+          },
         },
       });
       if (googleError) throw googleError;

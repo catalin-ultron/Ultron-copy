@@ -276,9 +276,9 @@ export default function IntegrationsPage() {
       });
       setGoogleConnected(false);
       setGoogleEmail(null);
-      // Remove Google providers from local state
+      // Remove gmail from local state
       setConnectedProviders((prev) =>
-        prev.filter((p) => !["gmail", "google_calendar", "google_drive", "google_docs", "google_sheets", "google_contacts"].includes(p.provider))
+        prev.filter((p) => p.provider !== "gmail")
       );
     } catch (err) {
       console.error("Google disconnect error:", err);
