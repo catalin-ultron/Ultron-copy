@@ -252,7 +252,7 @@ export function TaskDetailModal({ task, agents, onClose, onDelete }: TaskDetailM
                 Copy JSON
               </button>
 
-              {task.status === "inbox" && onDelete && (
+              {onDelete && (
                 <button
                   onClick={() => onDelete(task.id)}
                   className="flex items-center gap-2 px-3 py-2 rounded-lg font-heading text-xs text-[#FF453A] bg-[rgba(255,69,58,0.08)] hover:bg-[rgba(255,69,58,0.15)] border border-[rgba(255,69,58,0.15)] hover:border-[rgba(255,69,58,0.25)] transition-colors"
