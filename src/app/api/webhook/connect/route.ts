@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 export const runtime = "edge";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const webhookSecret = process.env.WEBHOOK_SECRET!;
 
 export async function POST(req: Request) {
@@ -22,7 +22,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    // Service role key bypasses RLS — safe because we authenticate via webhook secret
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
 
     // Look up workspace code in profiles
     const { data: profile } = await supabase
