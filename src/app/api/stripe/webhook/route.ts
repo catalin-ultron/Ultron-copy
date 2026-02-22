@@ -4,9 +4,10 @@ import Stripe from "stripe";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 
 function getSupabaseClient() {
+  // Webhooks run without a user session — use service role key to bypass RLS
   return createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+    process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
 }
 

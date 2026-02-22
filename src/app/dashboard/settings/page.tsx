@@ -50,13 +50,41 @@ export default function SettingsPage() {
   useEffect(() => {
     if (searchParams.get("upgraded") === "true") {
       setShowUpgradeSuccess(true);
+      // Optimistically set plan to max while webhook propagates
+      setProfile((prev) => ({ ...prev, plan: "max" }));
       window.history.replaceState({}, "", "/dashboard/settings");
       setTimeout(() => setShowUpgradeSuccess(false), 5000);
+      // Re-fetch profile after delay to confirm webhook update
+      setTimeout(async () => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          const res = await fetch("/api/profile", {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.profile) setProfile(data.profile);
+          }
+        }
+      }, 3000);
     }
     if (searchParams.get("credits") === "added") {
       setShowCreditsSuccess(true);
       window.history.replaceState({}, "", "/dashboard/settings");
       setTimeout(() => setShowCreditsSuccess(false), 5000);
+      // Re-fetch credit balance after delay to confirm webhook update
+      setTimeout(async () => {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (session) {
+          const res = await fetch("/api/credits/balance", {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          });
+          if (res.ok) {
+            const data = await res.json();
+            setCreditBalance(data.balance ?? 0);
+          }
+        }
+      }, 3000);
     }
   }, [searchParams]);
 

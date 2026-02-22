@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { supabase } from "@/lib/supabase";
-import { DollarSign, TrendingUp, Package, RefreshCw, Clock, Check } from "lucide-react";
+import { DollarSign, TrendingUp, Package, RefreshCw, Clock } from "lucide-react";
 
 interface McRevenue {
   id: string;
@@ -20,58 +20,22 @@ interface RevenueTrackerProps {
   userId: string;
 }
 
-const AUTO_SYNC_INTERVAL = 5 * 60 * 1000; // 5 minutes
-
 export function RevenueTracker({ userId }: RevenueTrackerProps) {
   const [entries, setEntries] = useState<McRevenue[]>([]);
   const [loading, setLoading] = useState(true);
-  const [syncing, setSyncing] = useState(false);
-  const [autoSync, setAutoSync] = useState(false);
-  const [lastSynced, setLastSynced] = useState<Date | null>(null);
-
-  const fetchEntries = useCallback(async () => {
-    const { data } = await supabase
-      .from("mc_revenue")
-      .select("*")
-      .eq("user_id", userId)
-      .order("date", { ascending: false });
-    setEntries(data || []);
-  }, [userId]);
 
   useEffect(() => {
     async function load() {
-      await fetchEntries();
+      const { data } = await supabase
+        .from("mc_revenue")
+        .select("*")
+        .eq("user_id", userId)
+        .order("date", { ascending: false });
+      setEntries(data || []);
       setLoading(false);
     }
     load();
-  }, [fetchEntries]);
-
-  const handleSync = useCallback(async () => {
-    setSyncing(true);
-    try {
-      const res = await fetch("/api/revenue/sync", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-      });
-      if (res.ok) {
-        await fetchEntries();
-        setLastSynced(new Date());
-      }
-    } catch (err) {
-      console.error("Sync error:", err);
-    } finally {
-      setSyncing(false);
-    }
-  }, [userId, fetchEntries]);
-
-  // Auto-sync interval
-  useEffect(() => {
-    if (!autoSync) return;
-    const interval = setInterval(handleSync, AUTO_SYNC_INTERVAL);
-    // Sync immediately when enabled
-    handleSync();
-    return () => clearInterval(interval);
-  }, [autoSync, handleSync]);
+  }, [userId]);
 
   const stats = useMemo(() => {
     const total = entries.reduce((sum, e) => sum + e.amount, 0) / 100;
@@ -148,7 +112,7 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
         </div>
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
           <div className="flex items-center gap-2 mb-1">
-            <RefreshCw className={`w-3.5 h-3.5 text-white ${syncing ? "animate-spin" : ""}`} />
+            <RefreshCw className="w-3.5 h-3.5 text-white" />
             <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Transactions</span>
           </div>
           <div className="text-xl font-heading font-bold text-white">{stats.transactions}</div>
@@ -158,34 +122,28 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
       {/* Sync Controls */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          {/* Auto-sync toggle */}
+          {/* Auto-sync toggle — Coming Soon */}
           <button
-            onClick={() => setAutoSync(!autoSync)}
-            className={`flex items-center gap-2 border rounded-xl px-4 py-2 text-xs transition-colors ${
-              autoSync
-                ? "border-[rgba(52,199,89,0.3)] bg-[rgba(52,199,89,0.08)] text-[#34C759]"
-                : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
-            }`}
+            disabled
+            className="flex items-center gap-2 border rounded-xl px-4 py-2 text-xs transition-colors border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.25)] cursor-not-allowed"
           >
-            {autoSync ? <Check className="w-3.5 h-3.5" /> : <Clock className="w-3.5 h-3.5" />}
-            {autoSync ? "Auto-sync ON (5 min)" : "Enable Auto-sync"}
+            <Clock className="w-3.5 h-3.5" />
+            Enable Auto-sync
           </button>
-
-          {lastSynced && (
-            <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
-              Last synced: {lastSynced.toLocaleTimeString()}
-            </span>
-          )}
         </div>
 
-        <button
-          onClick={handleSync}
-          disabled={syncing}
-          className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${syncing ? "animate-spin" : ""}`} />
-          {syncing ? "Syncing..." : "Sync Stripe"}
-        </button>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] font-heading px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] border border-[rgba(255,255,255,0.08)]">
+            Coming Soon
+          </span>
+          <button
+            disabled
+            className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.25)] cursor-not-allowed opacity-50"
+          >
+            <RefreshCw className="w-3.5 h-3.5" />
+            Sync Stripe
+          </button>
+        </div>
       </div>
 
       {/* Product Breakdown */}

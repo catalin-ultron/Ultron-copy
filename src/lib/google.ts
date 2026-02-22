@@ -2,14 +2,19 @@ import { createClient } from "@supabase/supabase-js";
 import { encrypt, decrypt } from "@/lib/encryption";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+
+/** Use service role key for server-side access to google_tokens (bypasses RLS) */
+function getServiceClient() {
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+  return createClient(supabaseUrl, key);
+}
 
 /**
  * Refreshes a user's Google access token if expired.
  * Returns the current (or refreshed) access token.
  */
 export async function refreshGoogleToken(userId: string): Promise<string | null> {
-  const db = createClient(supabaseUrl, supabaseAnonKey);
+  const db = getServiceClient();
 
   const { data: tokenRow } = await db
     .from("google_tokens")
