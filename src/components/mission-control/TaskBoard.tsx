@@ -61,7 +61,15 @@ function TaskCard({
   );
 }
 
-export function TaskBoard({ tasks, agents }: { tasks: McTask[]; agents: Agent[] }) {
+export function TaskBoard({
+  tasks,
+  agents,
+  onDeleteTask,
+}: {
+  tasks: McTask[];
+  agents: Agent[];
+  onDeleteTask?: (taskId: string) => void;
+}) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const selectedTask = useMemo(
     () => tasks.find((task) => task.id === selectedTaskId) ?? null,
@@ -132,6 +140,7 @@ export function TaskBoard({ tasks, agents }: { tasks: McTask[]; agents: Agent[] 
         task={selectedTask}
         agents={agents}
         onClose={handleCloseModal}
+        onDelete={onDeleteTask ? (taskId) => { onDeleteTask(taskId); handleCloseModal(); } : undefined}
       />
     </>
   );

@@ -66,6 +66,15 @@ export default function TasksPage() {
     setTasks((prev) => [task, ...prev]);
   };
 
+  const handleDeleteTask = async (taskId: string) => {
+    const { error } = await supabase.from("mc_tasks").delete().eq("id", taskId);
+    if (error) {
+      console.error("Failed to delete task:", error.message);
+      return;
+    }
+    setTasks((prev) => prev.filter((t) => t.id !== taskId));
+  };
+
   if (loading) {
     return (
       <div className="p-6 lg:p-8">
@@ -85,7 +94,7 @@ export default function TasksPage() {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_320px] gap-6">
-        <TaskBoard tasks={tasks} agents={agents} />
+        <TaskBoard tasks={tasks} agents={agents} onDeleteTask={handleDeleteTask} />
         <TaskCreator agents={agents} onTaskCreated={handleTaskCreated} />
       </div>
     </div>

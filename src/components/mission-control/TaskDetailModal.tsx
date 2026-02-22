@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { X, Copy } from "lucide-react";
+import { X, Copy, Trash2 } from "lucide-react";
 import type { McTask, Agent } from "@/lib/supabase";
 import { formatRelativeTime } from "@/lib/utils";
 
@@ -67,9 +67,10 @@ interface TaskDetailModalProps {
   task: McTask | null;
   agents: Agent[];
   onClose: () => void;
+  onDelete?: (taskId: string) => void;
 }
 
-export function TaskDetailModal({ task, agents, onClose }: TaskDetailModalProps) {
+export function TaskDetailModal({ task, agents, onClose, onDelete }: TaskDetailModalProps) {
   const modalRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   void agents; // agents available for future use
@@ -242,13 +243,25 @@ export function TaskDetailModal({ task, agents, onClose }: TaskDetailModalProps)
 
           {/* Footer */}
           <div className="flex items-center justify-between gap-3 px-6 py-4 border-t border-[rgba(255,255,255,0.08)] bg-black">
-            <button
-              onClick={copyTaskJSON}
-              className="btn-secondary flex items-center gap-2 text-xs"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              Copy JSON
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={copyTaskJSON}
+                className="btn-secondary flex items-center gap-2 text-xs"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy JSON
+              </button>
+
+              {task.status === "inbox" && onDelete && (
+                <button
+                  onClick={() => onDelete(task.id)}
+                  className="flex items-center gap-2 px-3 py-2 rounded-lg font-heading text-xs text-[#FF453A] bg-[rgba(255,69,58,0.08)] hover:bg-[rgba(255,69,58,0.15)] border border-[rgba(255,69,58,0.15)] hover:border-[rgba(255,69,58,0.25)] transition-colors"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete
+                </button>
+              )}
+            </div>
 
             <button
               onClick={onClose}
