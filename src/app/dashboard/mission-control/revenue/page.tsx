@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { RevenueTracker } from "@/components/mission-control/RevenueTracker";
-import { SeedButton } from "@/components/mission-control/SeedButton";
 
 export default function RevenuePage() {
   const [userId, setUserId] = useState<string | null>(null);
@@ -56,7 +55,6 @@ export default function RevenuePage() {
             Stripe revenue sync and analytics
           </p>
         </div>
-        <SeedButton userId={userId} />
       </div>
 
       <RevenueTracker userId={userId} />

@@ -10,7 +10,6 @@ import { TaskCreator } from "@/components/mission-control/TaskCreator";
 import { ActivityFeed } from "@/components/mission-control/ActivityFeed";
 import { MetricsBar } from "@/components/mission-control/MetricsBar";
 import { SystemHeader } from "@/components/mission-control/SystemHeader";
-import { SeedButton } from "@/components/mission-control/SeedButton";
 import { AgentStatusGrid } from "@/components/mission-control/AgentStatusGrid";
 import {
   ListTodo,
@@ -29,7 +28,6 @@ import {
 type ActivityEntry = { id: string; description: string; created_at: string };
 
 export default function CommandCenterPage() {
-  const [userId, setUserId] = useState<string | null>(null);
   const [tasks, setTasks] = useState<McTask[]>([]);
   const [actions, setActions] = useState<McActionLog[]>([]);
   const [queueItems, setQueueItems] = useState<McBuildQueueItem[]>([]);
@@ -44,7 +42,6 @@ export default function CommandCenterPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
       const uid = session.user.id;
-      setUserId(uid);
 
       const [tasksRes, actionsRes, queueRes, metricsRes, activityRes, agentsRes, contentRes] = await Promise.all([
         supabase.from("mc_tasks").select("*").eq("user_id", uid).order("created_at", { ascending: false }),
@@ -151,7 +148,6 @@ export default function CommandCenterPage() {
         {/* System Header */}
         <div className="flex items-center justify-between gap-4">
           <SystemHeader agentCount={agents.length} activeCount={activeAgents} />
-          {userId && <SeedButton userId={userId} onSeeded={() => window.location.reload()} />}
         </div>
 
         {/* Daily Briefing */}
