@@ -44,7 +44,7 @@ export async function POST(req: Request) {
     let existingJobs: Array<{ id: string; name: string }> = [];
     try {
       const listed = await listCronJobs();
-      existingJobs = (listed.jobs || []) as Array<{ id: string; name: string }>;
+      existingJobs = Array.isArray(listed.jobs) ? listed.jobs : [];
       console.log(
         `[cron-sync] Found ${existingJobs.length} existing cron jobs on bridge`
       );
