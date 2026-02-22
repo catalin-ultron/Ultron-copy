@@ -262,7 +262,7 @@ export default function ChatInterface({
       <div className="flex-1 overflow-y-auto px-6 py-8">
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full gap-6">
-            <Image src="/logo/ultron-logo.svg" alt="Ultron" width={28} height={28} />
+            <Image src="/logo.png" alt="Ultron" width={28} height={28} />
             <div className="text-center">
               <h2 className="text-lg font-heading font-semibold text-white mb-1">Start a conversation with Ultron</h2>
               <p className="text-sm text-[rgba(255,255,255,0.35)]">Ask anything about sales, content, or automation</p>
@@ -313,7 +313,7 @@ export default function ChatInterface({
                 {/* AI star avatar */}
                 {msg.role === "assistant" && (
                   <div className="flex-shrink-0 mt-2">
-                    <Image src="/logo/ultron-logo.svg" alt="Ultron" width={20} height={20} />
+                    <Image src="/logo.png" alt="Ultron" width={20} height={20} />
                   </div>
                 )}
 
@@ -422,7 +422,7 @@ export default function ChatInterface({
                     )}
                   >
                     <Image
-                      src="/logo/ultron-logo.svg"
+                      src="/logo.png"
                       alt="Send"
                       width={14}
                       height={14}

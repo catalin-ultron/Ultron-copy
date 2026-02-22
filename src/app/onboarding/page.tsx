@@ -204,7 +204,7 @@ export default function OnboardingPage() {
         {/* Logo */}
         <div className="text-center mb-6">
           <Image
-            src="/logo/ultron-logo.svg"
+            src="/logo.png"
             alt="Ultron"
             width={48}
             height={48}

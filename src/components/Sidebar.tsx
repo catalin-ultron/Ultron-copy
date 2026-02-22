@@ -54,7 +54,7 @@ export default function Sidebar() {
       {/* Logo */}
       <div className="flex items-center gap-3 px-5 pt-6 pb-5">
         <Image
-          src="/logo/ultron-logo.svg"
+          src="/logo.png"
           alt="Ultron"
           width={32}
           height={32}
