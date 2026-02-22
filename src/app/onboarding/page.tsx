@@ -7,14 +7,11 @@ import {
   AlertCircle,
   ArrowRight,
   Check,
-  ChevronDown,
   Copy,
   ExternalLink,
   MessageCircle,
   Send,
 } from "lucide-react";
-
-const VOICE_OPTIONS = ["Professional", "Casual", "Direct", "Friendly"];
 const PLATFORM_OPTIONS = [
   "LinkedIn",
   "Twitter",
@@ -30,7 +27,6 @@ export default function OnboardingPage() {
   const [saving, setSaving] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [voiceOpen, setVoiceOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // Step 1
@@ -38,6 +34,7 @@ export default function OnboardingPage() {
 
   // Step 2
   const [businessName, setBusinessName] = useState("");
+  const [websiteUrl, setWebsiteUrl] = useState("");
   const [businessDescription, setBusinessDescription] = useState("");
   const [icpDescription, setIcpDescription] = useState("");
   const [voiceTone, setVoiceTone] = useState("");
@@ -65,6 +62,7 @@ export default function OnboardingPage() {
               profile.full_name || session.user.user_metadata?.full_name || ""
             );
             setBusinessName(profile.business_name || "");
+            setWebsiteUrl(profile.website_url || "");
             setBusinessDescription(profile.business_description || "");
             setIcpDescription(profile.icp_description || "");
             setVoiceTone(profile.voice_tone || "");
@@ -125,6 +123,7 @@ export default function OnboardingPage() {
         },
         body: JSON.stringify({
           business_name: businessName || null,
+          website_url: websiteUrl || null,
           business_description: businessDescription || null,
           icp_description: icpDescription || null,
           voice_tone: voiceTone || null,
@@ -304,6 +303,19 @@ export default function OnboardingPage() {
 
               <div>
                 <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
+                  Website URL
+                </label>
+                <input
+                  type="url"
+                  value={websiteUrl}
+                  onChange={(e) => setWebsiteUrl(e.target.value)}
+                  className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
+                  placeholder="https://yourcompany.com"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
                   What does your business do?
                 </label>
                 <textarea
@@ -330,46 +342,13 @@ export default function OnboardingPage() {
                 <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
                   What tone should Ultron use?
                 </label>
-                <div className="relative">
-                  <button
-                    type="button"
-                    onClick={() => setVoiceOpen(!voiceOpen)}
-                    className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-left flex items-center justify-between outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
-                  >
-                    <span
-                      className={
-                        voiceTone
-                          ? "text-white"
-                          : "text-[rgba(255,255,255,0.2)]"
-                      }
-                    >
-                      {voiceTone || "Select a tone"}
-                    </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-[rgba(255,255,255,0.3)] transition-transform ${voiceOpen ? "rotate-180" : ""}`}
-                    />
-                  </button>
-                  {voiceOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-1 bg-[#0A0A0A] border border-[rgba(255,255,255,0.08)] rounded-lg overflow-hidden z-10">
-                      {VOICE_OPTIONS.map((option) => (
-                        <button
-                          key={option}
-                          onClick={() => {
-                            setVoiceTone(option);
-                            setVoiceOpen(false);
-                          }}
-                          className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${
-                            voiceTone === option
-                              ? "text-[#DA4E24] bg-[rgba(218,78,36,0.05)]"
-                              : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
-                          }`}
-                        >
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
+                <input
+                  type="text"
+                  value={voiceTone}
+                  onChange={(e) => setVoiceTone(e.target.value)}
+                  className="w-full bg-[#000000] border border-[rgba(255,255,255,0.08)] rounded-[10px] px-4 py-2.5 text-white placeholder-[rgba(255,255,255,0.2)] outline-none transition-all duration-200 focus:border-[#DA4E24] focus:shadow-[0_0_0_3px_rgba(218,78,36,0.1)]"
+                  placeholder="e.g., Professional, conversational, witty, authoritative..."
+                />
               </div>
 
               <div>

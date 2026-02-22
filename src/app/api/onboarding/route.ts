@@ -57,6 +57,7 @@ export async function PATCH(req: Request) {
       "icp_description",
       "voice_tone",
       "platforms",
+      "website_url",
     ];
     const updates: Record<string, unknown> = {};
     for (const key of allowed) {
