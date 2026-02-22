@@ -16,13 +16,14 @@ type IntegrationCardProps = {
   comingSoon?: boolean;
   statusLabel?: string;
   inputPlaceholder?: string;
+  accessToken?: string | null;
 };
 
 export default function IntegrationCard(props: IntegrationCardProps) {
   const {
     provider, name, description, icon, connected, isOAuth,
     onConnect, onDisconnect, onOAuthConnect,
-    comingSoon, statusLabel, inputPlaceholder,
+    comingSoon, statusLabel, inputPlaceholder, accessToken,
   } = props;
   const [showModal, setShowModal] = useState(false);
   const [apiKey, setApiKey] = useState("");
@@ -61,9 +62,11 @@ export default function IntegrationCard(props: IntegrationCardProps) {
 
     try {
       // Validate the key first
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (accessToken) headers["Authorization"] = `Bearer ${accessToken}`;
       const res = await fetch("/api/integrations/validate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ provider, api_key: apiKey }),
       });
 

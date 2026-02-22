@@ -148,6 +148,7 @@ export default function IntegrationsPage() {
   useEffect(() => {
     if (searchParams.get("google") === "connected") {
       setShowGoogleSuccess(true);
+      setGoogleConnected(true); // Optimistic: set immediately from URL signal
       window.history.replaceState({}, "", "/dashboard/integrations");
       setTimeout(() => setShowGoogleSuccess(false), 5000);
     }
@@ -158,22 +159,35 @@ export default function IntegrationsPage() {
     }
   }, [searchParams]);
 
-  // Fetch on mount (and after Google redirect since fetchIntegrations is stable)
-  useEffect(() => { fetchIntegrations(); }, [fetchIntegrations]);
+  // Fetch on mount + listen for auth state changes (session may initialize async after redirect)
+  useEffect(() => {
+    fetchIntegrations();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") {
+        fetchIntegrations();
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [fetchIntegrations]);
 
   function isConnected(provider: string): boolean {
     return connectedProviders.some((i) => i.provider === provider && i.status === "active");
   }
 
   async function handleConnect(provider: string, apiKey: string, metadata?: Record<string, unknown>) {
-    if (!accessToken) return;
+    // Get a fresh token for the save request
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token || accessToken;
+    if (!token) throw new Error("Not authenticated");
 
     // Save via server-side endpoint which encrypts the key
     const res = await fetch("/api/integrations/save", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ provider, api_key: apiKey, metadata }),
     });
@@ -196,14 +210,16 @@ export default function IntegrationsPage() {
   }
 
   async function handleDisconnect(provider: string) {
-    if (!accessToken) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token || accessToken;
+    if (!token) return;
 
     // Disconnect via server-side endpoint
     await fetch("/api/integrations/save", {
       method: "DELETE",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({ provider }),
     });
@@ -218,27 +234,44 @@ export default function IntegrationsPage() {
 
   async function handleGoogleConnect() {
     try {
+      // Always get a fresh session token for the auth request
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token || accessToken;
+
+      if (!token) {
+        setShowGoogleError(true);
+        setTimeout(() => setShowGoogleError(false), 5000);
+        return;
+      }
+
       const res = await fetch("/api/google/auth", {
-        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
+        headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
       if (data.url) {
         window.location.href = data.url;
       } else {
         console.error("Google auth error:", data.error);
+        setShowGoogleError(true);
+        setTimeout(() => setShowGoogleError(false), 5000);
       }
     } catch (err) {
       console.error("Google auth error:", err);
+      setShowGoogleError(true);
+      setTimeout(() => setShowGoogleError(false), 5000);
     }
   }
 
   async function handleGoogleDisconnect() {
     try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token || accessToken;
+
       await fetch("/api/google/disconnect", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
       });
       setGoogleConnected(false);
@@ -334,6 +367,7 @@ export default function IntegrationsPage() {
         {/* Google Workspace card */}
         {showGoogle && (
           <IntegrationCard
+            accessToken={accessToken}
             provider="google_workspace"
             name="Google Workspace"
             description="Gmail, Calendar, Drive, Docs, Sheets & Contacts in one connection"
@@ -360,6 +394,7 @@ export default function IntegrationsPage() {
           return (
             <IntegrationCard
               key={def.provider}
+              accessToken={accessToken}
               provider={def.provider}
               name={def.name}
               description={def.description}
