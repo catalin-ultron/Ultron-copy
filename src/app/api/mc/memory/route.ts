@@ -13,11 +13,16 @@ export async function POST(req: Request) {
       return Response.json({ error: auth.error }, { status: auth.status, headers: corsHeaders });
     }
 
-    const body = await req.clone().json();
-    const { action } = body;
+    // auth.body already has the parsed JSON — req body stream was consumed
+    // by authenticateMcRequest, so req.clone().json() would fail.
+    const body = auth.body;
+    const { action } = body as { action: string };
 
     if (action === "add") {
-      const { agent, text, tags, metadata } = body;
+      const agent = body.agent as string | undefined;
+      const text = body.text as string | undefined;
+      const tags = body.tags as string[] | undefined;
+      const metadata = body.metadata as Record<string, unknown> | undefined;
       if (!agent || !text) {
         return Response.json(
           { error: "agent and text are required" },
@@ -31,7 +36,7 @@ export async function POST(req: Request) {
     }
 
     if (action === "search") {
-      const { query, limit, agent, tags, threshold } = body;
+      const { query, limit, agent, tags, threshold } = body as Record<string, unknown>;
       if (!query) {
         return Response.json(
           { error: "query is required" },
@@ -40,19 +45,27 @@ export async function POST(req: Request) {
       }
 
       const { searchMemories } = await import("@/lib/agentMemory");
-      const memories = await searchMemories(query, { limit, agent, tags, threshold });
+      const memories = await searchMemories(query as string, {
+        limit: limit as number | undefined,
+        agent: agent as string | undefined,
+        tags: tags as string[] | undefined,
+        threshold: threshold as number | undefined,
+      });
       return Response.json({ ok: true, memories }, { headers: corsHeaders });
     }
 
     if (action === "recent") {
-      const { days, limit, agent } = body;
       const { recentMemories } = await import("@/lib/agentMemory");
-      const memories = await recentMemories({ days, limit, agent });
+      const memories = await recentMemories({
+        days: body.days as number | undefined,
+        limit: body.limit as number | undefined,
+        agent: body.agent as string | undefined,
+      });
       return Response.json({ ok: true, memories }, { headers: corsHeaders });
     }
 
     if (action === "delete") {
-      const { id } = body;
+      const id = body.id as string | undefined;
       if (!id) {
         return Response.json(
           { error: "id is required" },

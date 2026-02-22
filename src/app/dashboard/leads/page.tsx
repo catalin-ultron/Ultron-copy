@@ -16,13 +16,24 @@ export default function LeadsPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { setLoading(false); return; }
 
-      const { data } = await supabase
-        .from("leads")
-        .select("*")
-        .eq("user_id", session.user.id)
-        .order("created_at", { ascending: false });
-
-      if (data) setLeads(data);
+      // Read via API route — uses service role key to bypass RLS
+      try {
+        const res = await fetch("/api/mc/leads", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (res.ok) {
+          const json = await res.json();
+          setLeads(json.leads || []);
+        }
+      } catch {
+        // Fallback to direct Supabase read
+        const { data } = await supabase
+          .from("leads")
+          .select("*")
+          .eq("user_id", session.user.id)
+          .order("created_at", { ascending: false });
+        if (data) setLeads(data);
+      }
       setLoading(false);
     }
     fetchLeads();
