@@ -3,9 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { Integration } from "@/lib/supabase";
 import IntegrationCard from "@/components/IntegrationCard";
-import { cn } from "@/lib/utils";
 import {
   Users,
   Search,
@@ -78,15 +76,7 @@ const apiKeyIntegrations: IntegrationDef[] = [
 ];
 
 // Placeholder "coming soon" integrations
-type PlaceholderDef = {
-  provider: string;
-  name: string;
-  description: string;
-  icon: React.ReactNode;
-  category: string;
-};
-
-const placeholderIntegrations: PlaceholderDef[] = [
+const placeholderIntegrations: IntegrationDef[] = [
   {
     provider: "notion",
     name: "Notion",
@@ -112,16 +102,19 @@ const placeholderIntegrations: PlaceholderDef[] = [
 
 const categories = ["All", "AI Tools", "Communication", "CRM", "Storage", "Automation"];
 
+// Connected providers state from API
+type ConnectedProvider = {
+  provider: string;
+  status: string;
+  metadata: Record<string, unknown> | null;
+};
+
 export default function IntegrationsPage() {
   const searchParams = useSearchParams();
-  const [integrations, setIntegrations] = useState<Integration[]>([]);
+  const [connectedProviders, setConnectedProviders] = useState<ConnectedProvider[]>([]);
   const [loading, setLoading] = useState(true);
   const [googleConnected, setGoogleConnected] = useState(false);
   const [googleEmail, setGoogleEmail] = useState<string | null>(null);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [googleLoading, setGoogleLoading] = useState(false);
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [disconnectLoading, setDisconnectLoading] = useState(false);
   const [showGoogleSuccess, setShowGoogleSuccess] = useState(false);
   const [showGoogleError, setShowGoogleError] = useState(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -133,7 +126,6 @@ export default function IntegrationsPage() {
 
     setAccessToken(session.access_token);
 
-    // Fetch integrations list from API
     try {
       const res = await fetch("/api/integrations/list", {
         headers: { Authorization: `Bearer ${session.access_token}` },
@@ -142,58 +134,89 @@ export default function IntegrationsPage() {
         const data = await res.json();
         setGoogleConnected(data.google_connected || false);
         setGoogleEmail(data.google_email || null);
+        // Use the API response as single source of truth for all providers
+        setConnectedProviders(data.integrations || []);
       }
-    } catch {
-      // fall back to direct query
+    } catch (err) {
+      console.error("[Integrations] Fetch error:", err);
     }
 
-    // Also get raw integrations for API-key based ones
-    const { data } = await supabase.from("integrations").select("*");
-    if (data) setIntegrations(data);
     setLoading(false);
   }, []);
 
+  // Handle Google OAuth redirect query params
   useEffect(() => {
     if (searchParams.get("google") === "connected") {
       setShowGoogleSuccess(true);
       window.history.replaceState({}, "", "/dashboard/integrations");
       setTimeout(() => setShowGoogleSuccess(false), 5000);
-      fetchIntegrations();
     }
     if (searchParams.get("google") === "error") {
       setShowGoogleError(true);
       window.history.replaceState({}, "", "/dashboard/integrations");
       setTimeout(() => setShowGoogleError(false), 5000);
     }
-  }, [searchParams, fetchIntegrations]);
+  }, [searchParams]);
 
+  // Fetch on mount (and after Google redirect since fetchIntegrations is stable)
   useEffect(() => { fetchIntegrations(); }, [fetchIntegrations]);
 
   function isConnected(provider: string): boolean {
-    return integrations.some((i) => i.provider === provider && i.status === "active");
+    return connectedProviders.some((i) => i.provider === provider && i.status === "active");
   }
 
   async function handleConnect(provider: string, apiKey: string, metadata?: Record<string, unknown>) {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session) return;
-    const existing = integrations.find((i) => i.provider === provider);
-    if (existing) {
-      await supabase.from("integrations").update({ api_key_encrypted: apiKey, status: "active", metadata: metadata || null, updated_at: new Date().toISOString() }).eq("id", existing.id);
-    } else {
-      await supabase.from("integrations").insert({ user_id: session.user.id, provider, api_key_encrypted: apiKey, status: "active", metadata: metadata || null });
+    if (!accessToken) return;
+
+    // Save via server-side endpoint which encrypts the key
+    const res = await fetch("/api/integrations/save", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ provider, api_key: apiKey, metadata }),
+    });
+
+    const data = await res.json();
+    if (!data.ok) {
+      throw new Error(data.error || "Failed to save integration");
     }
-    fetchIntegrations();
+
+    // Immediately update local state so UI reflects "Connected" without refresh
+    setConnectedProviders((prev) => {
+      const existing = prev.find((p) => p.provider === provider);
+      if (existing) {
+        return prev.map((p) =>
+          p.provider === provider ? { ...p, status: "active", metadata: metadata || null } : p
+        );
+      }
+      return [...prev, { provider, status: "active", metadata: metadata || null }];
+    });
   }
 
   async function handleDisconnect(provider: string) {
-    const integration = integrations.find((i) => i.provider === provider);
-    if (!integration) return;
-    await supabase.from("integrations").update({ status: "invalid", api_key_encrypted: null }).eq("id", integration.id);
-    fetchIntegrations();
+    if (!accessToken) return;
+
+    // Disconnect via server-side endpoint
+    await fetch("/api/integrations/save", {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ provider }),
+    });
+
+    // Immediately update local state
+    setConnectedProviders((prev) =>
+      prev.map((p) =>
+        p.provider === provider ? { ...p, status: "invalid" } : p
+      )
+    );
   }
 
   async function handleGoogleConnect() {
-    setGoogleLoading(true);
     try {
       const res = await fetch("/api/google/auth", {
         headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : {},
@@ -203,16 +226,13 @@ export default function IntegrationsPage() {
         window.location.href = data.url;
       } else {
         console.error("Google auth error:", data.error);
-        setGoogleLoading(false);
       }
     } catch (err) {
       console.error("Google auth error:", err);
-      setGoogleLoading(false);
     }
   }
 
   async function handleGoogleDisconnect() {
-    setDisconnectLoading(true);
     try {
       await fetch("/api/google/disconnect", {
         method: "POST",
@@ -223,11 +243,13 @@ export default function IntegrationsPage() {
       });
       setGoogleConnected(false);
       setGoogleEmail(null);
-      fetchIntegrations();
+      // Remove Google providers from local state
+      setConnectedProviders((prev) =>
+        prev.filter((p) => !["gmail", "google_calendar", "google_drive", "google_docs", "google_sheets", "google_contacts"].includes(p.provider))
+      );
     } catch (err) {
       console.error("Google disconnect error:", err);
     }
-    setDisconnectLoading(false);
   }
 
   // Category filtering
@@ -296,9 +318,11 @@ export default function IntegrationsPage() {
           <button
             key={cat}
             onClick={() => setActiveCategory(cat)}
-            className={cn(
-              activeCategory === cat ? "pill-active" : "pill"
-            )}
+            className={
+              activeCategory === cat
+                ? "px-4 py-2 rounded-full text-xs font-medium bg-[rgba(218,78,36,0.15)] text-[#DA4E24] border border-[rgba(218,78,36,0.3)]"
+                : "px-4 py-2 rounded-full text-xs font-medium text-[rgba(255,255,255,0.4)] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.15)] hover:text-white transition-all"
+            }
           >
             {cat}
           </button>
