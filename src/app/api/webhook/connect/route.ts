@@ -37,27 +37,56 @@ export async function POST(req: Request) {
       return Response.json({ success: false, message: "Invalid workspace code" });
     }
 
-    // Upsert channel connection
-    const { error } = await supabase
+    // Check if a connection already exists for this user + channel
+    const { data: existing } = await supabase
       .from("channel_connections")
-      .upsert(
-        {
+      .select("id")
+      .eq("user_id", profile.id)
+      .eq("channel", channel)
+      .limit(1)
+      .maybeSingle();
+
+    const now = new Date().toISOString();
+
+    if (existing) {
+      // Update existing connection
+      const { error } = await supabase
+        .from("channel_connections")
+        .update({
+          channel_user_id,
+          channel_username: channel_username || null,
+          status: "connected",
+          connected_at: now,
+        })
+        .eq("id", existing.id);
+
+      if (error) {
+        console.error("Update channel_connections error:", error);
+        return Response.json(
+          { success: false, message: "Failed to connect channel" },
+          { status: 500 }
+        );
+      }
+    } else {
+      // Insert new connection
+      const { error } = await supabase
+        .from("channel_connections")
+        .insert({
           user_id: profile.id,
           channel,
           channel_user_id,
           channel_username: channel_username || null,
           status: "connected",
-          connected_at: new Date().toISOString(),
-        },
-        { onConflict: "user_id,channel" }
-      );
+          connected_at: now,
+        });
 
-    if (error) {
-      console.error("Upsert channel_connections error:", error);
-      return Response.json(
-        { success: false, message: "Failed to connect channel" },
-        { status: 500 }
-      );
+      if (error) {
+        console.error("Insert channel_connections error:", error);
+        return Response.json(
+          { success: false, message: "Failed to connect channel" },
+          { status: 500 }
+        );
+      }
     }
 
     return Response.json({ success: true, message: "Connected" });
