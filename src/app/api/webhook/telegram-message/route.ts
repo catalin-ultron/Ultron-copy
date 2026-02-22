@@ -5,6 +5,7 @@ export const runtime = "edge";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const webhookSecret = process.env.WEBHOOK_SECRET!;
+const cronBridgeUrl = process.env.CRON_BRIDGE_URL || "";
 
 // ── Keyword → archetype routing ─────────────────────────────────────────────
 
@@ -177,7 +178,22 @@ export async function POST(req: Request) {
       status: "ok",
     });
 
-    // 8. Return confirmation payload for the bot to relay
+    // 8. Immediately trigger the agent's cron job (fire-and-forget)
+    if (cronBridgeUrl && archetype !== "unknown") {
+      const jobName = `Ultron Cron — ${archetype}`;
+      fetch(`${cronBridgeUrl.replace(/\/+$/, "")}/cron/run`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-webhook-secret": webhookSecret,
+        },
+        body: JSON.stringify({ job: jobName }),
+      }).catch((err) =>
+        console.error(`[telegram] Failed to trigger cron for ${archetype}:`, err),
+      );
+    }
+
+    // 9. Return confirmation payload for the bot to relay
     return Response.json({
       success: true,
       task: {
