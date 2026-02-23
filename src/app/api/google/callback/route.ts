@@ -140,12 +140,15 @@ export async function GET(request: Request) {
       console.error("[Google Callback] Error fetching existing token:", fetchErr.message, "code:", fetchErr.code);
     }
 
+    // Google returns scope as a space-separated string; DB column is text[]
+    const scopeArray = (tokens.scope || "").split(" ").filter(Boolean);
+
     if (existingToken) {
       console.log("[Google Callback] Updating existing google_tokens row:", existingToken.id);
       const updateData: Record<string, unknown> = {
         access_token: encryptedAccessToken,
         token_expiry: tokenExpiry,
-        scopes: tokens.scope || "",
+        scopes: scopeArray,
         google_email: googleEmail,
         updated_at: new Date().toISOString(),
       };
@@ -168,7 +171,7 @@ export async function GET(request: Request) {
         access_token: encryptedAccessToken,
         refresh_token: encryptedRefreshToken || "",
         token_expiry: tokenExpiry,
-        scopes: tokens.scope || "",
+        scopes: scopeArray,
         google_email: googleEmail,
       });
       if (insertErr) {
