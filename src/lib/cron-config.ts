@@ -28,7 +28,7 @@ export function globalJobName(archetype: string): string {
 
 // ── Cron model — strip openrouter/ prefix that OpenClaw doesn't accept ──────
 
-const rawCronModel = process.env.OPENCLAW_CRON_MODEL || "openai/gpt-4o-mini";
+const rawCronModel = process.env.OPENCLAW_CRON_MODEL || "openai/gpt-4o";
 export const CRON_MODEL = rawCronModel.replace(/^openrouter\//, "");
 
 // ── Global cron message (dispatch-first) ────────────────────────────────────

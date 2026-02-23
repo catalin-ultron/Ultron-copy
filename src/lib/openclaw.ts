@@ -66,36 +66,65 @@ export type CronAddResult = { jobId: string; [key: string]: unknown };
 /**
  * Create a cron job via the cron-bridge server.
  * The bridge runs `openclaw cron add` on Hetzner and returns the job ID.
+ * Retries up to 3 times with exponential backoff on gateway/network failures.
  */
 export async function createCronJob(params: CronAddParams): Promise<CronAddResult> {
   const url = `${cronBridgeUrl()}/cron/create`;
-
-  console.log(`[cron-bridge] Creating job: ${params.name}`);
-
-  const res = await fetch(url, {
-    method: "POST",
-    headers: cronBridgeHeaders(),
-    body: JSON.stringify({
-      name: params.name,
-      schedule: params.schedule,
-      model: params.model,
-      message: params.message,
-      sessionTarget: "isolated",
-    }),
+  const body = JSON.stringify({
+    name: params.name,
+    schedule: params.schedule,
+    model: params.model,
+    message: params.message,
+    sessionTarget: "isolated",
   });
 
-  const text = await res.text();
-  console.log(`[cron-bridge] Response: ${res.status} ${text.slice(0, 500)}`);
+  const MAX_RETRIES = 3;
+  const BACKOFF_BASE_MS = 3000;
 
-  if (!res.ok) {
-    throw new Error(`Cron bridge create failed (${res.status}): ${text}`);
+  for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+    console.log(`[cron-bridge] Creating job: ${params.name} (attempt ${attempt}/${MAX_RETRIES})`);
+
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: cronBridgeHeaders(),
+        body,
+      });
+
+      const text = await res.text();
+      console.log(`[cron-bridge] Response: ${res.status} ${text.slice(0, 500)}`);
+
+      if (!res.ok) {
+        const isRetryable = res.status >= 500 || res.status === 0;
+        if (isRetryable && attempt < MAX_RETRIES) {
+          const delay = BACKOFF_BASE_MS * Math.pow(2, attempt - 1);
+          console.warn(`[cron-bridge] Retryable error (${res.status}), waiting ${delay}ms...`);
+          await new Promise((r) => setTimeout(r, delay));
+          continue;
+        }
+        throw new Error(`Cron bridge create failed (${res.status}): ${text}`);
+      }
+
+      const json = JSON.parse(text);
+      return {
+        jobId: json.jobId || json.id || "",
+        stdout: json.stdout,
+      } as CronAddResult;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isGateway = msg.includes("1006") || msg.includes("abnormal") || msg.includes("ECONNRESET") || msg.includes("fetch failed");
+
+      if (isGateway && attempt < MAX_RETRIES) {
+        const delay = BACKOFF_BASE_MS * Math.pow(2, attempt - 1);
+        console.warn(`[cron-bridge] Gateway error: ${msg}, retrying in ${delay}ms...`);
+        await new Promise((r) => setTimeout(r, delay));
+        continue;
+      }
+      throw err;
+    }
   }
 
-  const json = JSON.parse(text);
-  return {
-    jobId: json.jobId || json.id || "",
-    stdout: json.stdout,
-  } as CronAddResult;
+  throw new Error(`createCronJob exhausted ${MAX_RETRIES} retries for ${params.name}`);
 }
 
 // ---------------------------------------------------------------------------

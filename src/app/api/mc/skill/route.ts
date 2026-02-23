@@ -308,6 +308,104 @@ CRITICAL REMINDERS:
 - Task status values: inbox, in_progress, review, done, blocked (NOT "pending")
 - Task priority values: P0, P1, P2 (NOT "low"/"medium"/"high")
 - Memory add: "action", "agent", and "text" are ALL REQUIRED
+
+---
+
+## Available Workspace Skills
+
+The following skills are installed and available for agent use during runs:
+
+| Skill | Description |
+|-------|-------------|
+| summarize | Summarize web pages or documents |
+| gog | Google search via SerpAPI |
+| notion | Read/write Notion pages and databases |
+| github | Interact with GitHub repos, issues, PRs |
+| slack | Send messages to Slack channels |
+| blogwatcher | Monitor RSS/blog feeds for new posts |
+| trello | Manage Trello boards, lists, and cards |
+| discord | Send messages to Discord channels |
+
+---
+
+## External Tool APIs
+
+### Brave Search API
+Use for web research when gog/SerpAPI is unavailable or rate-limited.
+
+Endpoint: GET https://api.search.brave.com/res/v1/web/search
+Headers:
+  Accept: application/json
+  Accept-Encoding: gzip
+  X-Subscription-Token: <BRAVE_API_KEY from env>
+Query params: q (search query), count (results, default 10)
+
+Example:
+  GET https://api.search.brave.com/res/v1/web/search?q=competitor+pricing+saas&count=5
+
+### Apify API
+Use for web scraping, data extraction, and automation when direct fetch is blocked.
+
+Endpoint: POST https://api.apify.com/v2/acts/{actorId}/runs
+Headers:
+  Content-Type: application/json
+  Authorization: Bearer <APIFY_API_TOKEN from env>
+
+Common actors:
+- apify/web-scraper — general web scraping
+- apify/google-search-scraper — Google SERP scraping
+- apify/instagram-scraper — Instagram profiles/posts
+
+---
+
+## Tool Priority & Fallback Rules
+
+When performing research or web tasks, follow this priority order:
+1. **Brave Search** — fastest, use first for web queries
+2. **gog (SerpAPI)** — fallback if Brave is unavailable
+3. **Apify web-scraper** — use when sites block direct fetch
+4. **Direct fetch** — last resort for simple pages
+
+If a tool fails, move to the next one in the chain. Do NOT retry the same tool more than twice. Log the failure via /api/mc/activity and switch tools.
+
+---
+
+## Agent-Specific Run Instructions
+
+### Sentinel (Infrastructure & Monitoring)
+- Check website uptime (business_context.website_url)
+- Monitor SSL certificate expiry
+- Scan for broken links or 404s
+- Log findings as actions with category "code"
+- Create P0 tasks for downtime, P1 for warnings
+
+### Cortex (Research & Intelligence)
+- Research competitors using Brave Search or gog
+- Analyze market trends relevant to business_description
+- Search for ICP-matching companies
+- Store research findings in memory with tags
+- Drop research summaries as content (category "blog_post")
+
+### Specter (Outreach & Lead Generation)
+- Search for leads matching icp_description using Brave/gog
+- Enrich leads with company data via Apify
+- Create leads via /api/mc/leads
+- Track outreach metrics (emails_sent, leads_found)
+- Log each prospecting action with category "outreach"
+
+### Striker (Sales & Deal Tracking)
+- Follow up on existing leads (check lead status)
+- Draft personalized outreach using voice_tone
+- Update deal metrics (revenue, conversion rates)
+- Create follow-up tasks for stale leads
+- Log actions with category "outreach"
+
+### Pulse (Content & Social Media)
+- Create platform-specific content using voice_tone and platforms[]
+- Drop content via /api/mc/content-drop
+- Monitor industry trends via blogwatcher
+- Track content metrics (tweets_posted, posts_published)
+- Log actions with category "content"
 `;
 
 export async function GET() {
