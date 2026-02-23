@@ -13,14 +13,72 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 /**
+ * Shared helper: list jobs from the bridge and determine which of the 5
+ * global archetypes are already present.
+ *
+ * Returns the raw job list plus a Set of matched archetype names.
+ * Throws on bridge errors so callers can handle them explicitly.
+ */
+async function checkExistingJobs(): Promise<{
+  existingJobs: Array<{ id: string; name: string }>;
+  presentArchetypes: Set<string>;
+}> {
+  const listed = await listCronJobs();
+  const existingJobs = Array.isArray(listed.jobs) ? listed.jobs : [];
+
+  console.log(
+    `[cron-sync] Found ${existingJobs.length} existing cron jobs on bridge`
+  );
+
+  const presentArchetypes = new Set<string>();
+  for (const job of existingJobs) {
+    const jobName = typeof job === "object" ? job.name : String(job);
+    if (!jobName?.startsWith(GLOBAL_JOB_PREFIX)) continue;
+    for (const archetype of Object.keys(ARCHETYPES)) {
+      if (jobName === globalJobName(archetype)) {
+        presentArchetypes.add(archetype);
+      }
+    }
+  }
+
+  return { existingJobs, presentArchetypes };
+}
+
+/**
+ * GET /api/ops/cron-sync
+ *
+ * Check-only — lists jobs on the bridge and reports which of the 5
+ * global archetypes already exist.  Does NOT create anything.
+ * Used by the Deploy Squad button to decide whether POST is needed.
+ */
+export async function GET() {
+  try {
+    const { existingJobs, presentArchetypes } = await checkExistingJobs();
+    const allArchetypes = Object.keys(ARCHETYPES);
+    const missing = allArchetypes.filter((a) => !presentArchetypes.has(a));
+
+    return Response.json({
+      ok: true,
+      allExist: missing.length === 0,
+      jobCount: existingJobs.length,
+      present: Array.from(presentArchetypes),
+      missing,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("[cron-sync] GET check failed:", msg);
+    return Response.json({ ok: false, error: msg }, { status: 503 });
+  }
+}
+
+/**
  * POST /api/ops/cron-sync
  *
  * Ensure the 5 global cron jobs exist (one per archetype).
  * Idempotent — safe to call multiple times.
  *
- * Each global job calls POST /api/cron/dispatch to discover ALL active
- * users for its archetype, then loops through each user and executes
- * the full agent run pattern. No workspace codes are hardcoded.
+ * IMPORTANT: If we cannot list existing jobs from the bridge, we return
+ * an error instead of blindly creating all 5 (which caused duplicates).
  *
  * Body: { webhook_secret?: string }  (user_id accepted for backwards compat but ignored)
  * Auth: webhook_secret in body OR x-webhook-secret header.
@@ -40,32 +98,32 @@ export async function POST(req: Request) {
 
     console.log("[cron-sync] Cron model:", CRON_MODEL);
 
-    // ── List existing jobs from the bridge ──────────────────────────────
-    let existingJobs: Array<{ id: string; name: string }> = [];
+    // ── List existing jobs — MUST succeed or we abort ────────────────────
+    let presentArchetypes: Set<string>;
     try {
-      const listed = await listCronJobs();
-      existingJobs = Array.isArray(listed.jobs) ? listed.jobs : [];
-      console.log(
-        `[cron-sync] Found ${existingJobs.length} existing cron jobs on bridge`
-      );
+      const check = await checkExistingJobs();
+      presentArchetypes = check.presentArchetypes;
     } catch (err) {
-      console.error("[cron-sync] Failed to list jobs:", err);
-      // Continue — we'll try to create all 5
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("[cron-sync] Cannot list jobs — aborting to prevent duplicates:", msg);
+      return Response.json(
+        { ok: false, error: `Bridge unreachable — aborting to prevent duplicates: ${msg}` },
+        { status: 503 }
+      );
     }
 
-    // ── Determine which archetypes already have a global job ────────────
-    const existingArchetypes = new Set<string>();
-    for (const job of existingJobs) {
-      const jobName = typeof job === "object" ? job.name : String(job);
-      if (!jobName?.startsWith(GLOBAL_JOB_PREFIX)) continue;
-      for (const archetype of Object.keys(ARCHETYPES)) {
-        if (jobName === globalJobName(archetype)) {
-          existingArchetypes.add(archetype);
-        }
-      }
+    // ── If all 5 exist, return immediately — no creation needed ─────────
+    const allArchetypes = Object.keys(ARCHETYPES);
+    if (allArchetypes.every((a) => presentArchetypes.has(a))) {
+      console.log("[cron-sync] All 5 global jobs already exist — nothing to do");
+      const results = allArchetypes.map((archetype) => ({
+        archetype,
+        action: "exists",
+      }));
+      return Response.json({ ok: true, allExist: true, results });
     }
 
-    // ── Create missing global jobs ──────────────────────────────────────
+    // ── Create only missing global jobs ─────────────────────────────────
     const results: Array<{
       archetype: string;
       action: string;
@@ -74,8 +132,8 @@ export async function POST(req: Request) {
     }> = [];
 
     for (const [archetype, { schedule }] of Object.entries(ARCHETYPES)) {
-      if (existingArchetypes.has(archetype)) {
-        console.log(`[cron-sync] ${archetype}: already exists`);
+      if (presentArchetypes.has(archetype)) {
+        console.log(`[cron-sync] ${archetype}: already exists — skipping`);
         results.push({ archetype, action: "exists" });
         continue;
       }

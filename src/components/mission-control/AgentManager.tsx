@@ -191,36 +191,49 @@ export function AgentManager() {
         }
       }
 
-      // Ensure global cron jobs exist (idempotent — creates any missing)
-      setDeployStatus("Syncing cron jobs...");
+      // ── Check if all 5 global cron jobs already exist ──────────────
+      setDeployStatus("Checking cron jobs...");
       let cronSuccess = false;
       let cronErrors: string[] = [];
+
       try {
-        const cronRes = await fetch("/api/ops/cron-sync", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
-        });
-        const cronData = await cronRes.json();
-        console.log("[AgentManager] cron-sync response:", cronData);
+        const checkRes = await fetch("/api/ops/cron-sync");
+        const checkData = await checkRes.json();
+        console.log("[AgentManager] cron-sync check:", checkData);
 
-        if (cronData.ok && Array.isArray(cronData.results)) {
-          const created = cronData.results.filter((r: { action: string }) => r.action === "created").length;
-          const existing = cronData.results.filter((r: { action: string }) => r.action === "exists").length;
-          const errors = cronData.results.filter((r: { action: string }) => r.action === "error");
-          cronErrors = errors.map((e: { archetype?: string; error?: string }) => `${e.archetype}: ${e.error}`);
+        if (checkData.ok && checkData.allExist) {
+          // All 5 global jobs present — skip creation, go straight to trigger
+          console.log("[AgentManager] All 5 cron jobs exist — skipping sync");
+          cronSuccess = true;
+        } else {
+          // Some jobs missing — create only the missing ones
+          setDeployStatus("Creating missing cron jobs...");
+          const syncRes = await fetch("/api/ops/cron-sync", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({}),
+          });
+          const syncData = await syncRes.json();
+          console.log("[AgentManager] cron-sync response:", syncData);
 
-          if (errors.length > 0) {
-            console.error("[AgentManager] Cron errors:", cronErrors);
+          if (syncData.ok && Array.isArray(syncData.results)) {
+            const created = syncData.results.filter((r: { action: string }) => r.action === "created").length;
+            const existing = syncData.results.filter((r: { action: string }) => r.action === "exists").length;
+            const errors = syncData.results.filter((r: { action: string }) => r.action === "error");
+            cronErrors = errors.map((e: { archetype?: string; error?: string }) => `${e.archetype}: ${e.error}`);
+
+            if (errors.length > 0) {
+              console.error("[AgentManager] Cron errors:", cronErrors);
+            }
+            if (created > 0 || existing > 0) {
+              cronSuccess = true;
+            }
+          } else if (syncData.error) {
+            cronErrors = [syncData.error];
           }
-          if (created > 0 || existing > 0) {
-            cronSuccess = true;
-          }
-        } else if (cronData.error) {
-          cronErrors = [cronData.error];
         }
       } catch (cronErr) {
-        console.error("[AgentManager] cron-sync fetch failed:", cronErr);
+        console.error("[AgentManager] cron check/sync failed:", cronErr);
         cronErrors = [cronErr instanceof Error ? cronErr.message : "Network error"];
       }
 

@@ -57,21 +57,23 @@ async function deleteAllJobs(maxPasses = 3): Promise<{
     }
 
     for (const job of jobs) {
-      const jobId = job.id;
-      const jobName = job.name || jobId;
+      // Use id if available, otherwise fall back to name — openclaw cron rm
+      // accepts either identifier.
+      const deleteKey = job.id || job.name;
+      const jobName = job.name || job.id || "unknown";
 
-      if (!jobId) {
-        details.push({ name: jobName, jobId: "unknown", action: "skipped", error: "no id" });
+      if (!deleteKey) {
+        details.push({ name: jobName, jobId: "unknown", action: "skipped", error: "no id or name" });
         continue;
       }
 
       try {
-        await deleteCronJob(jobId);
-        details.push({ name: jobName, jobId, action: "deleted" });
+        await deleteCronJob(deleteKey);
+        details.push({ name: jobName, jobId: deleteKey, action: "deleted" });
         totalDeleted++;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        details.push({ name: jobName, jobId, action: "delete_failed", error: msg });
+        details.push({ name: jobName, jobId: deleteKey, action: "delete_failed", error: msg });
       }
     }
   }
