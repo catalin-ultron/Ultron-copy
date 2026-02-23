@@ -406,6 +406,63 @@ If a tool fails, move to the next one in the chain. Do NOT retry the same tool m
 - Monitor industry trends via blogwatcher
 - Track content metrics (tweets_posted, posts_published)
 - Log actions with category "content"
+
+---
+
+## Browser Automation — POST /api/mc/browser (Paid Plans Only)
+
+Paid workspaces can use real browser automation via Browserbase.
+Free plans get 403 with an upgrade message — use Brave Search instead.
+
+Headers:
+  Content-Type: application/json
+  x-webhook-secret: <provided in your instructions>
+
+Body:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "task": "navigate | scrape | fill_form | post_content",
+  "url": "https://target-url.com",
+  "instructions": { ... }
+}
+
+### Task: navigate
+Go to a URL and return page content.
+instructions: not required
+Returns: { title, statusCode, textContent, finalUrl }
+
+### Task: scrape
+Navigate and extract data via CSS selectors.
+instructions: { "selectors": { "headline": "h1", "price": ".price", "items": "ul li" } }
+Returns: { title, finalUrl, extracted: { headline: "...", items: [...] }, textContent }
+
+### Task: fill_form
+Navigate, fill input fields, optionally submit.
+instructions: {
+  "fields": [
+    { "selector": "input[name='email']", "value": "user@example.com" },
+    { "selector": "textarea#message", "value": "Hello..." }
+  ],
+  "submitSelector": "button[type='submit']"
+}
+Returns: { title, finalUrl, fieldsFilled, submitted }
+
+### Task: post_content
+Navigate and execute a sequence of click/fill/wait steps (for LinkedIn, Twitter, etc.).
+instructions: {
+  "steps": [
+    { "action": "click", "selector": ".new-post-button" },
+    { "action": "fill", "selector": ".post-editor", "value": "My post content..." },
+    { "action": "click", "selector": ".submit-post" },
+    { "action": "wait", "ms": 2000 }
+  ]
+}
+Returns: { title, finalUrl, stepsCompleted, stepResults }
+
+### Plan Gating
+- Free plan: 403 — "Browser automation requires a paid plan."
+- Paid plan (max): Full access to all 4 task types.
+- Free plan agents: Use Brave Search API for web research instead.
 `;
 
 export async function GET() {
