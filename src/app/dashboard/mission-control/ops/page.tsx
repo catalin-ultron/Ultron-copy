@@ -15,8 +15,8 @@ import {
   Play,
   Pause,
   Terminal,
+  ListTodo,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
 
 interface OpsEvent {
   id: string;
@@ -40,6 +40,15 @@ interface HealthData {
   tables: Record<string, { reachable: boolean; rowCount: number }>;
 }
 
+interface ActionLogEntry {
+  id: string;
+  agent: string;
+  action: string;
+  status: string;
+  category: string;
+  created_at: string;
+}
+
 interface StandupData {
   ok: boolean;
   text: string;
@@ -50,9 +59,12 @@ interface StandupData {
     stepsInWindow: Record<string, number>;
     missionsInWindow: Record<string, number>;
     memoriesInWindow: number;
+    agentActions?: { total: number; success: number; failure: number; pending: number };
+    taskCounts?: { inbox: number; in_progress: number; review: number; done: number };
   };
   recentEvents: OpsEvent[];
   activeSteps: OpsStep[];
+  recentActions?: ActionLogEntry[];
 }
 
 export default function OpsPage() {
@@ -257,7 +269,57 @@ export default function OpsPage() {
       {standup && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="space-y-4">
-            {/* Queue Depth */}
+            {/* Agent Actions (24h) — primary metrics */}
+            {standup.metrics.agentActions && (
+              <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+                <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Agent Actions (24h)</h3>
+                <div className="grid grid-cols-4 gap-2">
+                  <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className="font-heading text-lg text-white">{standup.metrics.agentActions.total}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Total</div>
+                  </div>
+                  <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className="font-heading text-lg text-[#34C759]">{standup.metrics.agentActions.success}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Success</div>
+                  </div>
+                  <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className="font-heading text-lg text-[#FF453A]">{standup.metrics.agentActions.failure}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Failed</div>
+                  </div>
+                  <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className="font-heading text-lg text-[#FFD60A]">{standup.metrics.agentActions.pending}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Pending</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Task Pipeline */}
+            {standup.metrics.taskCounts && (
+              <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+                <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Task Pipeline</h3>
+                <div className="grid grid-cols-4 gap-2">
+                  <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className="font-heading text-lg text-white">{standup.metrics.taskCounts.inbox}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Inbox</div>
+                  </div>
+                  <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className="font-heading text-lg text-[#DA4E24]">{standup.metrics.taskCounts.in_progress}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Active</div>
+                  </div>
+                  <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className="font-heading text-lg text-[#FFD60A]">{standup.metrics.taskCounts.review}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Review</div>
+                  </div>
+                  <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
+                    <div className="font-heading text-lg text-[#34C759]">{standup.metrics.taskCounts.done}</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Done</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Queue Depth + Ops Metrics */}
             <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
               <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Queue Depth</h3>
               <div className="grid grid-cols-2 gap-3">
@@ -272,53 +334,24 @@ export default function OpsPage() {
               </div>
             </div>
 
-            {/* Steps */}
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
-              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Steps (24h)</h3>
-              <div className="grid grid-cols-4 gap-2">
-                {Object.entries(standup.metrics.stepsInWindow).map(([status, count]) => (
-                  <div key={status} className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
-                    <div className={cn(
-                      "font-heading text-lg",
-                      status === "succeeded" ? "text-[#34C759]" :
-                      status === "failed" ? "text-[#FF453A]" :
-                      status === "running" ? "text-[#FFD60A]" : "text-white"
-                    )}>{count}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">{status}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Missions */}
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
-              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Missions (24h)</h3>
-              <div className="grid grid-cols-4 gap-2">
-                {Object.entries(standup.metrics.missionsInWindow).map(([status, count]) => (
-                  <div key={status} className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
-                    <div className={cn(
-                      "font-heading text-lg",
-                      status === "succeeded" ? "text-[#34C759]" :
-                      status === "failed" ? "text-[#FF453A]" :
-                      status === "running" ? "text-[#FFD60A]" : "text-white"
-                    )}>{count}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">{status}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             {/* Extra Metrics */}
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-3 gap-3">
               <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4 text-center">
                 <Zap className="w-4 h-4 text-[rgba(255,255,255,0.3)] mx-auto mb-1" />
                 <div className="font-heading text-lg text-white">{standup.metrics.eventsInWindow}</div>
-                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Events (24h)</div>
+                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Events</div>
               </div>
               <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4 text-center">
                 <Brain className="w-4 h-4 text-[rgba(255,255,255,0.3)] mx-auto mb-1" />
                 <div className="font-heading text-lg text-white">{standup.metrics.memoriesInWindow}</div>
-                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Memories (24h)</div>
+                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Memories</div>
+              </div>
+              <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4 text-center">
+                <ListTodo className="w-4 h-4 text-[rgba(255,255,255,0.3)] mx-auto mb-1" />
+                <div className="font-heading text-lg text-white">
+                  {standup.metrics.taskCounts ? standup.metrics.taskCounts.inbox + standup.metrics.taskCounts.in_progress + standup.metrics.taskCounts.review + standup.metrics.taskCounts.done : 0}
+                </div>
+                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Tasks</div>
               </div>
             </div>
           </div>
@@ -334,14 +367,42 @@ export default function OpsPage() {
               </div>
             </div>
 
+            {/* Recent Agent Actions */}
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Recent Agent Actions</h3>
+              <div className="space-y-2">
+                {(!standup.recentActions || standup.recentActions.length === 0) ? (
+                  <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No agent actions yet</p>
+                ) : (
+                  standup.recentActions.slice(0, 10).map((action) => (
+                    <div key={action.id} className="flex items-start gap-2 py-1.5">
+                      {statusIcon(action.status === "success" ? "succeeded" : action.status === "failure" ? "failed" : action.status)}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] text-[#DA4E24] font-heading">{action.agent}</span>
+                          {action.category && (
+                            <span className="text-[10px] text-[rgba(255,255,255,0.2)] font-heading">{action.category}</span>
+                          )}
+                          <span className="text-[10px] text-[rgba(255,255,255,0.15)] ml-auto">
+                            {new Date(action.created_at).toLocaleTimeString()}
+                          </span>
+                        </div>
+                        <p className="text-xs text-[rgba(255,255,255,0.5)] truncate">{action.action}</p>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
             {/* Recent Events */}
             <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
-              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Recent Events</h3>
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Ops Events</h3>
               <div className="space-y-2">
                 {standup.recentEvents.length === 0 ? (
                   <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No events yet</p>
                 ) : (
-                  standup.recentEvents.slice(0, 8).map((event) => (
+                  standup.recentEvents.slice(0, 6).map((event) => (
                     <div key={event.id} className="flex items-start gap-2 py-1.5">
                       <FileText className="w-3 h-3 text-[rgba(255,255,255,0.2)] mt-0.5 shrink-0" />
                       <div className="flex-1 min-w-0">
@@ -353,31 +414,6 @@ export default function OpsPage() {
                         </div>
                         <p className="text-xs text-[rgba(255,255,255,0.5)] truncate">{event.summary || event.title}</p>
                       </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </div>
-
-            {/* Active Steps */}
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
-              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Active Steps</h3>
-              <div className="space-y-2">
-                {standup.activeSteps.length === 0 ? (
-                  <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No active steps</p>
-                ) : (
-                  standup.activeSteps.map((step) => (
-                    <div key={step.id} className="flex items-center gap-2 py-1.5">
-                      {statusIcon(step.status)}
-                      <span className="text-xs text-white">{step.kind}</span>
-                      <span className={cn(
-                        "text-[10px] font-heading px-1.5 py-0.5 rounded border ml-auto",
-                        step.status === "running"
-                          ? "text-[#FFD60A] border-[rgba(255,214,10,0.2)] bg-[rgba(255,214,10,0.08)]"
-                          : "text-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.08)]"
-                      )}>
-                        {step.status}
-                      </span>
                     </div>
                   ))
                 )}

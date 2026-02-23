@@ -97,6 +97,15 @@ export default function CommandCenterPage() {
     setTasks((prev) => [task, ...prev]);
   };
 
+  const handleDeleteTask = async (taskId: string) => {
+    const { error } = await supabase.from("mc_tasks").delete().eq("id", taskId);
+    if (error) {
+      console.error("Failed to delete task:", error.message);
+      return;
+    }
+    setTasks((prev) => prev.filter((t) => t.id !== taskId));
+  };
+
   // Computed KPIs
   const activeTasks = tasks.filter((t) => t.status === "in_progress" || t.status === "review").length;
   const successRate = actions.length > 0
@@ -201,7 +210,7 @@ export default function CommandCenterPage() {
         {/* Activity Feed + Task Board */}
         <div className="grid grid-cols-1 xl:grid-cols-[1fr_1fr] gap-6" style={{ minHeight: "400px" }}>
           <ActivityFeed activities={activity} agents={agents} />
-          <TaskBoard tasks={tasks.slice(0, 12)} agents={agents} />
+          <TaskBoard tasks={tasks.slice(0, 12)} agents={agents} onDeleteTask={handleDeleteTask} />
         </div>
 
         {/* Bottom Row: Action Log + Build Queue + Quick Task */}

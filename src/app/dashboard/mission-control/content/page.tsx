@@ -28,13 +28,21 @@ export default function ContentDropsPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
 
-      const { data } = await supabase
-        .from("content")
-        .select("*")
-        .eq("user_id", session.user.id)
-        .order("created_at", { ascending: false });
-
-      setItems(data || []);
+      try {
+        const res = await fetch("/api/mc/content-drop", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        const json = await res.json();
+        setItems(json.items || []);
+      } catch {
+        // Fallback to direct query
+        const { data } = await supabase
+          .from("content")
+          .select("*")
+          .eq("user_id", session.user.id)
+          .order("created_at", { ascending: false });
+        setItems(data || []);
+      }
       setLoading(false);
     }
     load();

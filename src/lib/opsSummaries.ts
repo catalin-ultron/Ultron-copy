@@ -31,6 +31,15 @@ interface AgentMemoryRow {
   created_at: string;
 }
 
+interface ActionLogRow {
+  id: string;
+  agent: string;
+  action: string;
+  status: string;
+  category: string;
+  created_at: string;
+}
+
 export interface OpsSummaryResponse {
   ok: true;
   generatedAt: string;
@@ -47,29 +56,32 @@ export interface OpsSummaryResponse {
     stepsInWindow: Record<StepStatus, number>;
     missionsInWindow: Record<MissionStatus, number>;
     memoriesInWindow: number;
+    agentActions?: {
+      total: number;
+      success: number;
+      failure: number;
+      pending: number;
+    };
+    taskCounts?: {
+      inbox: number;
+      in_progress: number;
+      review: number;
+      done: number;
+    };
   };
   recentEvents: OpsEventSummaryRow[];
   recentMemories: AgentMemoryRow[];
   activeSteps: OpsStepSummaryRow[];
+  recentActions?: ActionLogRow[];
 }
 
 export interface OpsHealthResponse {
   ok: true;
   checkedAt: string;
-  tables: {
-    ops_events: {
-      reachable: boolean;
-      rowCount: number;
-    };
-    ops_steps: {
-      reachable: boolean;
-      rowCount: number;
-    };
-    agent_memories: {
-      reachable: boolean;
-      rowCount: number;
-    };
-  };
+  tables: Record<string, {
+    reachable: boolean;
+    rowCount: number;
+  }>;
 }
 
 function eq(value: string): string {
@@ -185,6 +197,15 @@ export async function buildStandupSummary(windowHours = 24): Promise<OpsSummaryR
     queueDepth,
     stepsInWindow,
     missionsInWindow,
+    recentActions,
+    actionSuccessCount,
+    actionFailureCount,
+    actionPendingCount,
+    actionTotalCount,
+    tasksInbox,
+    tasksInProgress,
+    tasksReview,
+    tasksDone,
   ] = await Promise.all([
     selectRows<OpsEventSummaryRow>("ops_events", {
       select: "id,kind,title,summary,created_at",
@@ -209,20 +230,58 @@ export async function buildStandupSummary(windowHours = 24): Promise<OpsSummaryR
     countQueueDepthNow(),
     countStepStatuses(sinceIso),
     countMissionStatuses(sinceIso),
+    // Agent action logs (where actual agent activity lives)
+    selectRows<ActionLogRow>("mc_action_logs", {
+      select: "id,agent,action,status,category,created_at",
+      created_at: gte(sinceIso),
+      order: "created_at.desc",
+      limit: 15,
+    }),
+    countRows("mc_action_logs", { status: eq("success"), created_at: gte(sinceIso) }),
+    countRows("mc_action_logs", { status: eq("failure"), created_at: gte(sinceIso) }),
+    countRows("mc_action_logs", { status: eq("pending"), created_at: gte(sinceIso) }),
+    countRows("mc_action_logs", { created_at: gte(sinceIso) }),
+    // Task counts (current state, not windowed)
+    countRows("mc_tasks", { status: eq("inbox") }),
+    countRows("mc_tasks", { status: eq("in_progress") }),
+    countRows("mc_tasks", { status: eq("review") }),
+    countRows("mc_tasks", { status: eq("done") }),
   ]);
 
+  const agentActions = {
+    total: actionTotalCount,
+    success: actionSuccessCount,
+    failure: actionFailureCount,
+    pending: actionPendingCount,
+  };
+
+  const taskCounts = {
+    inbox: tasksInbox,
+    in_progress: tasksInProgress,
+    review: tasksReview,
+    done: tasksDone,
+  };
+
   const highlights = [
-    `${eventsInWindow} ops event(s) captured in the last ${boundedWindowHours}h.`,
-    `${stepsInWindow.succeeded} step(s) succeeded, ${stepsInWindow.failed} failed in that window.`,
-    `Queue depth is ${queueDepth.queued} queued / ${queueDepth.running} running.`,
-    `${memoriesInWindow} shared memory item(s) were written.`,
+    `${agentActions.total} agent action(s) in the last ${boundedWindowHours}h — ${agentActions.success} succeeded, ${agentActions.failure} failed.`,
+    `Tasks: ${taskCounts.inbox} inbox, ${taskCounts.in_progress} in progress, ${taskCounts.review} in review, ${taskCounts.done} done.`,
+    `${eventsInWindow} ops event(s) captured. ${memoriesInWindow} memory item(s) written.`,
+    `Queue depth: ${queueDepth.queued} queued / ${queueDepth.running} running.`,
   ];
+
+  const actionLines = recentActions.slice(0, 5).map((a) => {
+    return `- [${a.agent}] ${truncate(a.action, 100)} (${a.status})`;
+  });
 
   const text = [
     `Mission Control Standup (${generatedAt})`,
     `Window: last ${boundedWindowHours} hour(s)`,
-    `Ops activity: ${eventsInWindow} event(s), ${missionsInWindow.succeeded} mission(s) succeeded, ${missionsInWindow.failed} failed.`,
-    `Step queue: ${queueDepth.queued} queued, ${queueDepth.running} running.`,
+    `Agent activity: ${agentActions.total} action(s), ${agentActions.success} succeeded, ${agentActions.failure} failed.`,
+    `Tasks: ${taskCounts.inbox} inbox, ${taskCounts.in_progress} active, ${taskCounts.done} done.`,
+    `Ops events: ${eventsInWindow}. Step queue: ${queueDepth.queued} queued, ${queueDepth.running} running.`,
+    "",
+    "Recent Agent Actions:",
+    ...(actionLines.length > 0 ? actionLines : ["- No actions recorded yet"]),
     "",
     "Highlights:",
     ...buildEventLines(recentEvents, 5),
@@ -239,6 +298,8 @@ export async function buildStandupSummary(windowHours = 24): Promise<OpsSummaryR
       window_hours: boundedWindowHours,
       events_in_window: eventsInWindow,
       memories_in_window: memoriesInWindow,
+      agent_actions: agentActions,
+      task_counts: taskCounts,
     },
   );
 
@@ -255,10 +316,13 @@ export async function buildStandupSummary(windowHours = 24): Promise<OpsSummaryR
       stepsInWindow,
       missionsInWindow,
       memoriesInWindow,
+      agentActions,
+      taskCounts,
     },
     recentEvents,
     recentMemories,
     activeSteps,
+    recentActions,
   };
 }
 
@@ -387,27 +451,37 @@ export function parseStandupWindowHours(request: Request): number {
 }
 
 export async function checkOpsDbHealth(): Promise<OpsHealthResponse> {
-  const [opsEventsCount, opsStepsCount, memoriesCount] = await Promise.all([
+  const [opsEventsCount, opsStepsCount, memoriesCount, actionLogsCount, tasksCount] = await Promise.all([
     countRows("ops_events", {}),
     countRows("ops_steps", {}),
     countRows("agent_memories", {}),
+    countRows("mc_action_logs", {}),
+    countRows("mc_tasks", {}),
   ]);
 
   return {
     ok: true,
     checkedAt: new Date().toISOString(),
     tables: {
+      mc_action_logs: {
+        reachable: true,
+        rowCount: actionLogsCount,
+      },
+      mc_tasks: {
+        reachable: true,
+        rowCount: tasksCount,
+      },
       ops_events: {
         reachable: true,
         rowCount: opsEventsCount,
       },
-      ops_steps: {
-        reachable: true,
-        rowCount: opsStepsCount,
-      },
       agent_memories: {
         reachable: true,
         rowCount: memoriesCount,
+      },
+      ops_steps: {
+        reachable: true,
+        rowCount: opsStepsCount,
       },
     },
   };

@@ -58,6 +58,61 @@ function toTaskTitle(message: string): string {
   return cleaned.length > 120 ? cleaned.slice(0, 117) + "..." : cleaned;
 }
 
+// ── Intent detection ────────────────────────────────────────────────────────
+
+const CONVERSATIONAL_PATTERNS = [
+  /^(hi|hey|hello|yo|sup|good morning|good evening|gm|gn)\b/i,
+  /^(thanks|thank you|thx|ty|cheers)\b/i,
+  /^(how are you|what's up|how's it going|how do you work)\b/i,
+  /^(yes|no|ok|okay|sure|got it|cool|nice|great|awesome)\b/i,
+  /^(status|update|report|show me|what happened)\b/i,
+];
+
+const TASK_PATTERNS = [
+  /\b(find|search|scrape|generate|create|write|draft|compose|build|deploy|send|email|reach out|follow up|schedule|post)\b/i,
+  /\b(run|execute|start|launch|trigger|analyze|research|investigate|monitor|track|set up|configure)\b/i,
+  /\b(tell .+ to|ask .+ to|have .+ do|make .+ do)\b/i,
+];
+
+/**
+ * Classify message intent:
+ * - "task": user wants an agent to do something → create task
+ * - "conversational": user is chatting/asking questions → reply without task
+ */
+function classifyIntent(message: string): "task" | "conversational" {
+  const trimmed = message.trim();
+
+  // Very short messages are usually conversational
+  if (trimmed.length < 8) return "conversational";
+
+  let taskScore = 0;
+  for (const pattern of TASK_PATTERNS) {
+    if (pattern.test(trimmed)) taskScore++;
+  }
+
+  let convScore = 0;
+  for (const pattern of CONVERSATIONAL_PATTERNS) {
+    if (pattern.test(trimmed)) convScore++;
+  }
+
+  // If mentions archetype keywords, lean toward task
+  const lower = trimmed.toLowerCase();
+  for (const keywords of Object.values(ARCHETYPE_KEYWORDS)) {
+    for (const kw of keywords) {
+      if (lower.includes(kw)) {
+        taskScore += 0.5;
+        break;
+      }
+    }
+  }
+
+  if (taskScore > convScore) return "task";
+  if (convScore > 0 && taskScore === 0) return "conversational";
+
+  // Default to task for longer messages (more likely to be instructions)
+  return trimmed.length > 40 ? "task" : "conversational";
+}
+
 // ── Handler ─────────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
@@ -126,14 +181,27 @@ export async function POST(req: Request) {
       });
     }
 
-    // 5. Try explicit agent mention first, then fall back to keyword routing
+    // 5. Intent detection — conversational vs task
+    const intent = classifyIntent(message);
+    console.log(`[telegram] Intent: ${intent} for message: "${message.slice(0, 80)}"`);
+
+    // ── Conversational messages: reply without creating a task ─────────
+    if (intent === "conversational") {
+      const activeAgentNames = agents.map((a: { name: string }) => a.name).join(", ");
+      return Response.json({
+        success: true,
+        intent: "conversational",
+        reply: `Hey! Your agents (${activeAgentNames}) are standing by. Send me a task like "find leads in SaaS" or "write a LinkedIn post" and I'll route it to the right agent.`,
+      });
+    }
+
+    // ── Task messages: route to agent + create task ───────────────────
     const lowerMsg = message.toLowerCase();
     let assignedAgent = agents.find((a: { name: string }) =>
       lowerMsg.includes(a.name.toLowerCase()),
     );
 
     if (!assignedAgent) {
-      // Keyword-based archetype routing
       const targetArchetype = routeToArchetype(message);
       assignedAgent = agents.find(
         (a: { config: Record<string, string> | null }) =>
@@ -141,7 +209,6 @@ export async function POST(req: Request) {
       );
     }
 
-    // Final fallback: first available agent
     if (!assignedAgent) {
       assignedAgent = agents[0];
     }
@@ -170,13 +237,15 @@ export async function POST(req: Request) {
     }
 
     // 7. Log activity (non-critical, ignore errors)
-    await supabase.from("mc_activity").insert({
-      user_id: userId,
-      agent: agentName,
-      action: `Task created from Telegram: ${taskTitle}`,
-      detail: `Assigned to ${agentName} (${archetype}) via Telegram message`,
-      status: "ok",
-    });
+    try {
+      await supabase.from("activity_feed").insert({
+        user_id: userId,
+        title: `[${agentName}] Task from Telegram`,
+        activity_type: "agent",
+        description: `Task created from Telegram: ${taskTitle} — assigned to ${agentName} (${archetype})`,
+        created_at: new Date().toISOString(),
+      });
+    } catch { /* non-critical */ }
 
     // 8. Immediately trigger the agent's cron job (fire-and-forget)
     if (cronBridgeUrl && archetype !== "unknown") {
@@ -196,6 +265,7 @@ export async function POST(req: Request) {
     // 9. Return confirmation payload for the bot to relay
     return Response.json({
       success: true,
+      intent: "task",
       task: {
         title: taskTitle,
         agent_name: agentName,

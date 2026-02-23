@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Sidebar from "@/components/Sidebar";
+import FreePlanBanner from "@/components/FreePlanBanner";
 
 export default function DashboardLayout({
   children,
@@ -53,8 +54,11 @@ export default function DashboardLayout({
 
       {/* App content */}
       <Sidebar />
-      <main className="flex-1 overflow-y-auto relative z-10">
-        {children}
+      <main className="flex-1 overflow-y-auto relative z-10 flex flex-col">
+        <FreePlanBanner />
+        <div className="flex-1 overflow-y-auto">
+          {children}
+        </div>
       </main>
     </div>
   );

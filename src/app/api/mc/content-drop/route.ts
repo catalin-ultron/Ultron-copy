@@ -1,9 +1,59 @@
+import { createClient } from "@supabase/supabase-js";
 import { authenticateMcRequest, corsHeaders } from "@/lib/mc-auth";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders });
+}
+
+/**
+ * GET /api/mc/content-drop
+ * Reads content drops for the authenticated user (session auth).
+ * Uses service role key to bypass RLS.
+ */
+export async function GET(req: Request) {
+  try {
+    // Session auth: Bearer token or cookie
+    const authHeader = req.headers.get("authorization");
+    const accessToken = authHeader?.replace("Bearer ", "");
+
+    if (!accessToken) {
+      return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
+    }
+
+    // Verify the token to get user ID
+    const anonClient = createClient(supabaseUrl, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    });
+    const { data: { user }, error: authError } = await anonClient.auth.getUser(accessToken);
+
+    if (authError || !user) {
+      return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
+    }
+
+    // Use service role to bypass RLS
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const admin = createClient<any>(supabaseUrl, serviceRoleKey);
+    const { data, error } = await admin
+      .from("content")
+      .select("*")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      return Response.json({ error: error.message }, { status: 500, headers: corsHeaders });
+    }
+
+    return Response.json({ items: data || [] }, { headers: corsHeaders });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error("Content drop GET error:", msg);
+    return Response.json({ error: "Server error" }, { status: 500, headers: corsHeaders });
+  }
 }
 
 export async function POST(req: Request) {
