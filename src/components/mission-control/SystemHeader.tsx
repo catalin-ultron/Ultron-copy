@@ -24,19 +24,19 @@ export function SystemHeader({ agentCount, activeCount }: SystemHeaderProps) {
   });
 
   return (
-    <div className="flex items-center justify-between">
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-heading font-bold text-white">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3 min-w-0">
+        <h1 className="text-2xl font-heading font-bold text-white whitespace-nowrap">
           Command Center
         </h1>
-        <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]">
+        <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] shrink-0">
           <div className="w-1.5 h-1.5 rounded-full bg-[#34C759] animate-pulse" />
           <span className="text-[10px] font-heading text-[rgba(255,255,255,0.4)] uppercase tracking-wider">
             SYS: NOMINAL
           </span>
         </div>
       </div>
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-4 shrink-0">
         <div className="flex items-center gap-2">
           <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
           <span className="text-xs font-heading text-[rgba(255,255,255,0.5)]">

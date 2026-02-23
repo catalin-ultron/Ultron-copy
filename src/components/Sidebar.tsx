@@ -16,6 +16,7 @@ import {
   Menu,
   X,
   PanelLeftClose,
+  PanelLeftOpen,
   Shield,
   Users,
   Brain,
@@ -36,6 +37,7 @@ export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
 
   async function handleSignOut() {
     await supabase.auth.signOut();
@@ -52,7 +54,7 @@ export default function Sidebar() {
   const sidebarContent = (
     <div className="flex flex-col h-full">
       {/* Logo */}
-      <div className="flex items-center gap-3 px-5 pt-6 pb-5">
+      <div className={cn("flex items-center gap-3 pt-6 pb-5", collapsed ? "px-3 justify-center" : "px-5")}>
         <Image
           src="/logo.png"
           alt="Ultron"
@@ -60,25 +62,44 @@ export default function Sidebar() {
           height={32}
           className="flex-shrink-0"
         />
-        <span className="text-base font-heading font-semibold text-white tracking-wide">
-          Ultron
-        </span>
-        <PanelLeftClose className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto flex-shrink-0 hidden lg:block" />
+        {!collapsed && (
+          <span className="text-base font-heading font-semibold text-white tracking-wide">
+            Ultron
+          </span>
+        )}
+        <button
+          onClick={() => setCollapsed(!collapsed)}
+          className={cn(
+            "flex-shrink-0 hidden lg:block p-1 rounded hover:bg-[rgba(255,255,255,0.06)] transition-colors",
+            collapsed ? "" : "ml-auto"
+          )}
+          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {collapsed ? (
+            <PanelLeftOpen className="w-4 h-4 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
+          ) : (
+            <PanelLeftClose className="w-4 h-4 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
+          )}
+        </button>
       </div>
 
       {/* New Chat button */}
-      <div className="px-4 pb-5">
+      <div className={cn("pb-5", collapsed ? "px-2" : "px-4")}>
         <Link
           href="/dashboard/chat"
-          className="w-full flex items-center justify-center gap-2 text-sm font-medium py-2.5 px-4 rounded-xl border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all duration-200"
+          className={cn(
+            "w-full flex items-center justify-center gap-2 text-sm font-medium py-2.5 rounded-xl border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all duration-200",
+            collapsed ? "px-2" : "px-4"
+          )}
+          title="New Chat"
         >
-          <Sparkles className="w-4 h-4" />
-          New Chat
+          <Sparkles className="w-4 h-4 flex-shrink-0" />
+          {!collapsed && "New Chat"}
         </Link>
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 px-3 space-y-0.5 overflow-y-auto">
+      <nav className={cn("flex-1 space-y-0.5 overflow-y-auto", collapsed ? "px-2" : "px-3")}>
         {navItems.map((item) => {
           const active = isActive(item.href);
           const Icon = item.icon;
@@ -87,8 +108,10 @@ export default function Sidebar() {
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
+              title={collapsed ? item.label : undefined}
               className={cn(
-                "flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] transition-all duration-200",
+                "flex items-center gap-3 py-2 rounded-lg text-[13px] transition-all duration-200",
+                collapsed ? "px-2 justify-center" : "px-3",
                 active
                   ? "text-white font-medium"
                   : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)]"
@@ -98,27 +121,35 @@ export default function Sidebar() {
                 "w-[16px] h-[16px] flex-shrink-0",
                 active ? "text-white" : "text-[rgba(255,255,255,0.25)]"
               )} />
-              {item.label}
+              {!collapsed && item.label}
             </Link>
           );
         })}
       </nav>
 
       {/* Bottom */}
-      <div className="px-3 py-5 space-y-0.5 border-t border-[rgba(255,255,255,0.04)]">
+      <div className={cn("py-5 space-y-0.5 border-t border-[rgba(255,255,255,0.04)]", collapsed ? "px-2" : "px-3")}>
         <Link
           href="/dashboard/settings"
-          className="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200"
+          title={collapsed ? "My account" : undefined}
+          className={cn(
+            "flex items-center gap-3 py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200",
+            collapsed ? "px-2 justify-center" : "px-3"
+          )}
         >
           <User className="w-[16px] h-[16px] text-[rgba(255,255,255,0.25)]" />
-          My account
+          {!collapsed && "My account"}
         </Link>
         <button
           onClick={handleSignOut}
-          className="flex items-center gap-3 w-full text-left px-3 py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200"
+          title={collapsed ? "Log out" : undefined}
+          className={cn(
+            "flex items-center gap-3 w-full text-left py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200",
+            collapsed ? "px-2 justify-center" : "px-3"
+          )}
         >
           <LogOut className="w-[16px] h-[16px] text-[rgba(255,255,255,0.25)]" />
-          Log out
+          {!collapsed && "Log out"}
         </button>
       </div>
     </div>
@@ -151,7 +182,7 @@ export default function Sidebar() {
       </div>
 
       {/* Desktop sidebar */}
-      <aside className="hidden lg:flex flex-col w-60 flex-shrink-0 relative">
+      <aside className={cn("hidden lg:flex flex-col flex-shrink-0 relative transition-all duration-200", collapsed ? "w-16" : "w-60")}>
         {/* Sidebar background */}
         <div className="absolute inset-0 bg-[#0A0A0A]" />
         {/* Gradient right border */}

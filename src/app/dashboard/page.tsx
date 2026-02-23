@@ -155,9 +155,7 @@ export default function CommandCenterPage() {
     <div className="flex flex-col min-h-full">
       <div className="flex-1 p-6 lg:p-8 space-y-6">
         {/* System Header */}
-        <div className="flex items-center justify-between gap-4">
-          <SystemHeader agentCount={agents.length} activeCount={activeAgents} />
-        </div>
+        <SystemHeader agentCount={agents.length} activeCount={activeAgents} />
 
         {/* Daily Briefing */}
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">

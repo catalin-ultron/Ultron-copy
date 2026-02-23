@@ -25,9 +25,26 @@ export default function FreePlanBanner() {
       const balance = profile.credit_balance ?? 0;
       const plan = profile.plan || "free";
 
-      // Show banner if on free plan with no credits
-      if (plan === "free" && balance <= 0) {
-        setShow(true);
+      if (plan !== "free" || balance > 0) return;
+
+      // Count total user messages to determine if free trial is exhausted
+      const { data: convs } = await supabase
+        .from("conversations")
+        .select("id")
+        .eq("user_id", session.user.id);
+
+      if (convs && convs.length > 0) {
+        const convIds = convs.map((c: { id: string }) => c.id);
+        const { count } = await supabase
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .in("conversation_id", convIds)
+          .eq("role", "user");
+
+        // Only show banner after 5 free messages are used up
+        if ((count || 0) >= 5) {
+          setShow(true);
+        }
       }
     }
     check();
