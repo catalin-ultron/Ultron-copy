@@ -54,34 +54,32 @@ export default function Sidebar() {
   const sidebarContent = (
     <div className="flex flex-col h-full">
       {/* Logo */}
-      <div className={cn("flex items-center gap-3 pt-6 pb-5", collapsed ? "px-3 justify-center" : "px-5")}>
-        <Image
-          src="/logo.png"
-          alt="Ultron"
-          width={32}
-          height={32}
-          className="flex-shrink-0"
-        />
-        {!collapsed && (
+      {collapsed ? (
+        <div className="flex flex-col items-center pt-6 pb-3 gap-2">
+          <Image src="/logo.png" alt="Ultron" width={28} height={28} />
+          <button
+            onClick={() => setCollapsed(false)}
+            className="hidden lg:block p-1 rounded hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+            title="Expand sidebar"
+          >
+            <PanelLeftOpen className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
+          </button>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3 px-5 pt-6 pb-5">
+          <Image src="/logo.png" alt="Ultron" width={32} height={32} className="flex-shrink-0" />
           <span className="text-base font-heading font-semibold text-white tracking-wide">
             Ultron
           </span>
-        )}
-        <button
-          onClick={() => setCollapsed(!collapsed)}
-          className={cn(
-            "flex-shrink-0 hidden lg:block p-1 rounded hover:bg-[rgba(255,255,255,0.06)] transition-colors",
-            collapsed ? "" : "ml-auto"
-          )}
-          title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {collapsed ? (
-            <PanelLeftOpen className="w-4 h-4 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
-          ) : (
+          <button
+            onClick={() => setCollapsed(true)}
+            className="flex-shrink-0 hidden lg:block p-1 rounded hover:bg-[rgba(255,255,255,0.06)] transition-colors ml-auto"
+            title="Collapse sidebar"
+          >
             <PanelLeftClose className="w-4 h-4 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
-          )}
-        </button>
-      </div>
+          </button>
+        </div>
+      )}
 
       {/* New Chat button */}
       <div className={cn("pb-5", collapsed ? "px-2" : "px-4")}>

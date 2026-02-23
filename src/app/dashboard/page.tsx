@@ -71,7 +71,11 @@ export default function CommandCenterPage() {
       .channel("cc_hub_tasks")
       .on("postgres_changes", { event: "*", schema: "public", table: "mc_tasks" }, (payload) => {
         if (payload.eventType === "INSERT") {
-          setTasks((prev) => [payload.new as McTask, ...prev]);
+          setTasks((prev) => {
+            const newTask = payload.new as McTask;
+            if (prev.some((t) => t.id === newTask.id)) return prev;
+            return [newTask, ...prev];
+          });
         } else if (payload.eventType === "UPDATE") {
           setTasks((prev) => prev.map((t) => (t.id === (payload.new as McTask).id ? (payload.new as McTask) : t)));
         } else if (payload.eventType === "DELETE") {

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
 import type { McTask, Agent } from "@/lib/supabase";
 
 interface TaskCreatorProps {
@@ -17,12 +18,20 @@ export function TaskCreator({ agents, onTaskCreated }: TaskCreatorProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  const [agentError, setAgentError] = useState(false);
   const canSubmit = title.trim().length > 0 && description.trim().length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
 
+    if (!assignee) {
+      setAgentError(true);
+      setStatusMessage("You must select an agent to assign this task.");
+      return;
+    }
+
+    setAgentError(false);
     setIsSubmitting(true);
     setStatusMessage(null);
 
@@ -93,13 +102,15 @@ export function TaskCreator({ agents, onTaskCreated }: TaskCreatorProps) {
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block font-heading text-xs text-[rgba(255,255,255,0.4)] uppercase mb-1">Assignee</label>
+            <label className="block font-heading text-xs text-[rgba(255,255,255,0.4)] uppercase mb-1">
+              Assignee <span className="text-[#FF453A]">*</span>
+            </label>
             <select
               value={assignee}
-              onChange={(e) => setAssignee(e.target.value)}
-              className="input-field w-full"
+              onChange={(e) => { setAssignee(e.target.value); setAgentError(false); setStatusMessage(null); }}
+              className={cn("input-field w-full", agentError && "border-[#FF453A] ring-1 ring-[rgba(255,69,58,0.3)]")}
             >
-              <option value="">Unassigned</option>
+              <option value="">Select agent</option>
               {agents.map((agent) => (
                 <option key={agent.id} value={agent.name}>
                   {agent.name}
@@ -132,7 +143,7 @@ export function TaskCreator({ agents, onTaskCreated }: TaskCreatorProps) {
       </form>
 
       {statusMessage && (
-        <div className="mt-3 text-xs text-[rgba(255,255,255,0.4)]">{statusMessage}</div>
+        <div className={cn("mt-3 text-xs", agentError ? "text-[#FF453A]" : "text-[rgba(255,255,255,0.4)]")}>{statusMessage}</div>
       )}
     </div>
   );
