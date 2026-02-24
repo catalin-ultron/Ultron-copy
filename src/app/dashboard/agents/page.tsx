@@ -30,7 +30,18 @@ export default function AgentsPage() {
         supabase.from("integrations").select("provider, status").eq("user_id", session.user.id).eq("status", "active"),
       ]);
 
-      setAgents(agentsRes.data || []);
+      const now = new Date().toISOString();
+      const uid = session.user.id;
+      const base = { user_id: uid, status: "sleeping", schedule: null, tasks_completed: 0, tasks_assigned: 0, performance_score: null, last_active: null, created_at: now, updated_at: now };
+      const DEFAULT_DISPLAY_AGENTS: Agent[] = [
+        { ...base, id: "default-cortex", name: "Cortex", agent_type: "Research & Intelligence", config: { archetype: "cortex", icon: "Brain", color: "#8B5CF6" } },
+        { ...base, id: "default-specter", name: "Specter", agent_type: "Outreach & Lead Gen", config: { archetype: "specter", icon: "Ghost", color: "#06B6D4" } },
+        { ...base, id: "default-striker", name: "Striker", agent_type: "Sales & Deal Tracking", config: { archetype: "striker", icon: "Target", color: "#F59E0B" } },
+        { ...base, id: "default-pulse", name: "Pulse", agent_type: "Content & Social Media", config: { archetype: "pulse", icon: "Radio", color: "#EC4899" } },
+        { ...base, id: "default-sentinel", name: "Sentinel", agent_type: "Infrastructure & Monitoring", config: { archetype: "sentinel", icon: "Shield", color: "#DA4E24" } },
+      ];
+
+      setAgents(agentsRes.data?.length ? agentsRes.data : DEFAULT_DISPLAY_AGENTS);
       setRecentActions(actionsRes.data || []);
 
       const providers = (integrationsRes.data || []).map((i: { provider: string }) => i.provider);

@@ -387,6 +387,7 @@ async function handleEmailDirect(
 ): Promise<Response> {
   // Attempt to get a live Google access token
   const accessToken = await refreshGoogleToken(userId);
+  console.log(`[Chat] Email interceptor: refreshGoogleToken returned ${accessToken ? "token" : "null"} for user ${userId.substring(0, 8)}...`);
 
   if (!accessToken) {
     const msg = "Connect your Gmail in [Settings → Integrations](/dashboard/settings) to enable email.";
@@ -786,6 +787,7 @@ export async function POST(req: Request) {
         model: openclawModel,
         messages: fullMessages,
         stream: true,
+        max_tokens: 300,
       }),
     });
 

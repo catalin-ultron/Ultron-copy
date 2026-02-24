@@ -5,8 +5,11 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 
 /** Use service role key for server-side access to google_tokens (bypasses RLS) */
 function getServiceClient() {
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
-  return createClient(supabaseUrl, key);
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!serviceKey) {
+    console.warn("[google] SUPABASE_SERVICE_ROLE_KEY not available — falling back to anon key (RLS will block google_tokens)");
+  }
+  return createClient(supabaseUrl, serviceKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 }
 
 /**
@@ -14,13 +17,19 @@ function getServiceClient() {
  * Returns the current (or refreshed) access token.
  */
 export async function refreshGoogleToken(userId: string): Promise<string | null> {
+  console.log(`[refreshGoogleToken] userId: ${userId}`);
   const db = getServiceClient();
 
-  const { data: tokenRow } = await db
+  const { data: tokenRow, error: tokenError } = await db
     .from("google_tokens")
     .select("*")
     .eq("user_id", userId)
     .single();
+
+  if (tokenError) {
+    console.error(`[refreshGoogleToken] query error:`, tokenError.message, tokenError.code);
+  }
+  console.log(`[refreshGoogleToken] tokenRow: ${tokenRow ? "found" : "NOT FOUND"}`);
 
   if (!tokenRow) return null;
 
