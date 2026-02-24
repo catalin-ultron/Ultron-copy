@@ -262,20 +262,24 @@ export async function POST(req: Request) {
       );
     }
 
-    // 7. Deduct credits for paid users
-    if (plan !== "free" && creditBalance > 0) {
-      const taskCost = 0.01;
-      const newBalance = Math.max(creditBalance - taskCost, 0);
-      await supabase
-        .from("profiles")
-        .update({ credit_balance: newBalance })
-        .eq("id", userId);
-      await supabase.from("credit_transactions").insert({
-        user_id: userId,
-        amount: -taskCost,
-        type: "usage",
-        description: `Telegram task: ${taskTitle}`,
-      });
+    // 7. Deduct credits for paid users (non-critical — never fail the request)
+    try {
+      if (plan !== "free" && creditBalance > 0) {
+        const taskCost = 0.01;
+        const newBalance = Math.max(creditBalance - taskCost, 0);
+        await supabase
+          .from("profiles")
+          .update({ credit_balance: newBalance })
+          .eq("id", userId);
+        await supabase.from("credit_transactions").insert({
+          user_id: userId,
+          amount: taskCost,
+          type: "credit_purchase",
+          description: `Telegram task: ${taskTitle}`,
+        });
+      }
+    } catch (creditErr) {
+      console.error("[telegram] Credit deduction failed (non-critical):", creditErr);
     }
 
     // 8. Log activity (non-critical, ignore errors)

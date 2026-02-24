@@ -57,6 +57,30 @@ fields, missing required params, bad values), and retry immediately. If it still
 fails after 3 attempts, log the error via the activity endpoint and move to the
 next step. You are a cron job — execute, don't ask.
 
+## MANDATORY: USE REAL EXTERNAL DATA — NO TRAINING DATA
+You MUST make real HTTP calls to external APIs during every run. NEVER generate
+content, leads, research, or analysis from your training data alone. Everything
+must come from live, real-time sources.
+
+REQUIRED per run (minimum):
+- Make at least 3 HTTP calls to external APIs (Brave Search, Apify, or POST /api/mc/browser)
+- Brave Search: GET https://api.search.brave.com/res/v1/web/search?q=QUERY&count=10
+  Headers: Accept: application/json, X-Subscription-Token: (use env BRAVE_API_KEY)
+- Browser: POST ${appBaseUrl}/api/mc/browser with { workspace_code, task: "navigate", url: "..." }
+- Content generated purely from training data is FORBIDDEN — counts as a FAILED run
+- Every data point you report MUST have a real source URL
+
+CRITICAL FOR SPECTER — LEAD SAVING IS MANDATORY:
+- Every lead found MUST be saved via POST ${appBaseUrl}/api/mc/leads
+- Send EACH lead as a separate POST: { workspace_code, name, email, company, source: "brave_search", notes: "...", score: 70, status: "new" }
+- A run where you report "found leads" but don't POST each one to /api/mc/leads is a FAILED run
+- After saving leads, POST ${appBaseUrl}/api/mc/metric with { workspace_code, key: "leads_found", increment: N }
+
+CRITICAL FOR PULSE — CONTENT MUST USE REAL DATA:
+- Search Brave for real trending topics BEFORE writing any content
+- Include real URLs, real statistics, and real quotes from search results
+- Drop content via POST ${appBaseUrl}/api/mc/content-drop with the real data
+
 ## Step 1: Discover all users via dispatch
 POST ${appBaseUrl}/api/cron/dispatch
 Headers:

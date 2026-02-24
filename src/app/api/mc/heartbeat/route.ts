@@ -75,6 +75,38 @@ export async function POST(req: Request) {
       );
     }
 
+    // ── Build queue integration: track agent runs ─────────────────────
+    try {
+      if (status === "active") {
+        // Agent starting a run → create a queue item
+        await supabase.from("mc_build_queue").insert({
+          user_id: userId,
+          title: `${name} — ${currentTask || "Scheduled run"}`,
+          description: currentTask || `${name} agent started a scheduled run`,
+          status: "in_progress",
+          priority: "P1",
+          sort_order: Date.now(),
+        });
+      } else if (status === "sleeping" || status === "idle") {
+        // Agent finished → mark latest queue item as shipped
+        const { data: latestQueue } = await supabase
+          .from("mc_build_queue")
+          .select("id")
+          .eq("user_id", userId)
+          .eq("status", "in_progress")
+          .ilike("title", `${name}%`)
+          .order("created_at", { ascending: false })
+          .limit(1);
+
+        if (latestQueue?.[0]) {
+          await supabase
+            .from("mc_build_queue")
+            .update({ status: "shipped", updated_at: now })
+            .eq("id", latestQueue[0].id);
+        }
+      }
+    } catch { /* non-critical */ }
+
     // Stale-status cleanup: reset agents stuck in "active" for >10 minutes.
     // If a run crashes mid-execution, the agent never sends the "sleeping"
     // heartbeat, leaving it ghost-active forever. This catches those.

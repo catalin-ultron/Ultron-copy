@@ -500,9 +500,9 @@ export async function POST(req: Request) {
                     user_id: userId,
                     title: message.slice(0, 200),
                     description: `Task from chat: ${message}`,
-                    status: "pending",
+                    status: "inbox",
                     assignee: mention.name,
-                    priority: "medium",
+                    priority: "P1",
                   })
                   .select("id")
                   .single();
@@ -523,9 +523,9 @@ export async function POST(req: Request) {
                   user_id: userId,
                   title: message.slice(0, 200),
                   description: `Task from chat: ${message}`,
-                  status: "pending",
+                  status: "inbox",
                   assignee,
-                  priority: "medium",
+                  priority: "P1",
                 })
                 .select("id")
                 .single();
