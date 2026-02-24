@@ -72,6 +72,8 @@ export async function POST(req: Request) {
       files?: string[];
     };
 
+    console.log(`[mc/content-drop] hit by: ${createdBy || "unknown"}, workspace: ${body.workspace_code}, title: "${title}"`);
+
     if (!title || !description || !category || !createdBy) {
       return Response.json(
         { error: "title, description, category, and createdBy are required" },
@@ -92,12 +94,14 @@ export async function POST(req: Request) {
     });
 
     if (insertError) {
+      console.error(`[mc/content-drop] insert error:`, insertError.message);
       return Response.json(
         { error: insertError.message },
         { status: 500, headers: corsHeaders }
       );
     }
 
+    console.log(`[mc/content-drop] saved: "${title}" by ${createdBy} for user ${userId.substring(0, 8)}...`);
     return Response.json({ ok: true }, { headers: corsHeaders });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

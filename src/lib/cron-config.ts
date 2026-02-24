@@ -79,7 +79,8 @@ CRITICAL FOR SPECTER — LEAD SAVING IS MANDATORY:
 CRITICAL FOR PULSE — CONTENT MUST USE REAL DATA:
 - Search Brave for real trending topics BEFORE writing any content
 - Include real URLs, real statistics, and real quotes from search results
-- Drop content via POST ${appBaseUrl}/api/mc/content-drop with the real data
+- Save content via POST ${appBaseUrl}/api/mc/content with { workspace_code, agent: "Pulse", title: "...", content: "...", platform: "linkedin|twitter|blog" }
+- Alternative endpoint: POST ${appBaseUrl}/api/mc/content-drop with { workspace_code, title, description, category, createdBy }
 
 ## Step 1: Discover all users via dispatch
 POST ${appBaseUrl}/api/cron/dispatch
@@ -142,12 +143,20 @@ d. Do your work based on role (${role}) — use business_context for context abo
 
 e. POST ${appBaseUrl}/api/mc/activity
    Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "...", "detail": "..." }
+   THIS IS MANDATORY — every run must post at least one activity entry.
 
 f. POST ${appBaseUrl}/api/mc/actions
    Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "...", "category": "...", "prediction": "..." }
 
 g. POST ${appBaseUrl}/api/mc/memory
    Body: { "workspace_code": "<ws>", "action": "add", "agent": "<agent_name>", "text": "...", "tags": [...] }
+
+g2. If you created content: POST ${appBaseUrl}/api/mc/content
+    Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "title": "...", "content": "...", "platform": "linkedin|twitter|blog|general" }
+
+g3. If you found leads: POST ${appBaseUrl}/api/mc/leads
+    Body: { "workspace_code": "<ws>", "name": "Company Name", "company": "...", "email": "...", "score": 70, "status": "new", "source": "brave_search", "notes": "..." }
+    EACH lead is a SEPARATE POST — do NOT batch them.
 
 h. When task is finished:
    POST ${appBaseUrl}/api/mc/task-update
@@ -179,61 +188,88 @@ export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
   const cronBridgeUrl = process.env.CRON_BRIDGE_URL;
   const secret = process.env.WEBHOOK_SECRET;
 
-  if (!cronBridgeUrl || !secret) {
-    console.error(`[fireAgentCronJobs] CANNOT FIRE — missing env: CRON_BRIDGE_URL=${cronBridgeUrl ? "set" : "MISSING"} WEBHOOK_SECRET=${secret ? "set" : "MISSING"}`);
+  if (!secret) {
+    console.error(`[fireAgentCronJobs] CANNOT FIRE — missing WEBHOOK_SECRET`);
     return;
   }
 
-  const jobNames = archetypes
-    .filter((a) => ARCHETYPES[a])
-    .map((a) => globalJobName(a));
-
-  if (jobNames.length === 0) {
+  const validArchetypes = archetypes.filter((a) => ARCHETYPES[a]);
+  if (validArchetypes.length === 0) {
     console.warn("[fireAgentCronJobs] No valid archetypes to fire from:", archetypes);
     return;
   }
 
-  try {
-    console.log(`[fireAgentCronJobs] Firing ${jobNames.length} jobs via bridge: ${jobNames.join(", ")}`);
-    const res = await fetch(`${cronBridgeUrl.replace(/\/+$/, "")}/cron/run`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-webhook-secret": secret,
-      },
-      body: JSON.stringify({ jobs: jobNames }),
-    });
+  const jobNames = validArchetypes.map((a) => globalJobName(a));
 
-    const resBody = await res.text().catch(() => "");
-    console.log(`[fireAgentCronJobs] Bridge response: ${res.status} ${resBody.slice(0, 500)}`);
-
-    if (!res.ok) {
-      // Bridge failed — fall back to cron-trigger which lists jobs from the bridge directly
-      console.warn("[fireAgentCronJobs] Bridge returned error, falling back to /api/ops/cron-trigger");
-      await fireViaAppTrigger(secret);
-    }
-  } catch (err) {
-    console.error("[fireAgentCronJobs] Bridge call failed:", err);
-    // Network error — fall back to cron-trigger
+  // Strategy 1: Try cron bridge /cron/run (on-demand)
+  let bridgeWorked = false;
+  if (cronBridgeUrl) {
     try {
-      console.log("[fireAgentCronJobs] Attempting fallback via /api/ops/cron-trigger");
+      console.log(`[fireAgentCronJobs] Firing ${jobNames.length} jobs via bridge: ${jobNames.join(", ")}`);
+      const res = await fetch(`${cronBridgeUrl.replace(/\/+$/, "")}/cron/run`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-webhook-secret": secret,
+        },
+        body: JSON.stringify({ jobs: jobNames }),
+      });
+
+      const resBody = await res.text().catch(() => "");
+      console.log(`[fireAgentCronJobs] Bridge response: ${res.status} ${resBody.slice(0, 500)}`);
+      bridgeWorked = res.ok;
+    } catch (err) {
+      console.error("[fireAgentCronJobs] Bridge call failed:", err);
+    }
+  }
+
+  // Strategy 2: If bridge failed, trigger each agent directly via /api/cron/dispatch
+  // This makes each agent "wake up" immediately by pre-dispatching their work
+  if (!bridgeWorked) {
+    console.log(`[fireAgentCronJobs] Bridge failed — triggering dispatch for ${validArchetypes.length} archetypes directly`);
+    try {
+      await Promise.all(
+        validArchetypes.map(async (archetype) => {
+          try {
+            // Hit dispatch to confirm users exist, then hit cron-trigger
+            const res = await fetch(`${appBaseUrl}/api/cron/dispatch`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-webhook-secret": secret,
+              },
+              body: JSON.stringify({ archetype }),
+            });
+            const data = await res.json().catch(() => ({}));
+            console.log(`[fireAgentCronJobs] dispatch ${archetype}: ${res.status}, users: ${(data as Record<string, unknown>).count || 0}`);
+          } catch (err) {
+            console.error(`[fireAgentCronJobs] dispatch ${archetype} failed:`, err);
+          }
+        })
+      );
+
+      // Also try cron-trigger as a catch-all
       await fireViaAppTrigger(secret);
     } catch (fallbackErr) {
-      console.error("[fireAgentCronJobs] Fallback also failed:", fallbackErr);
+      console.error("[fireAgentCronJobs] Direct dispatch fallback failed:", fallbackErr);
     }
   }
 }
 
 /** Fallback: hit the app's own cron-trigger endpoint which lists + runs all global jobs */
 async function fireViaAppTrigger(secret: string): Promise<void> {
-  const res = await fetch(`${appBaseUrl}/api/ops/cron-trigger`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-webhook-secret": secret,
-    },
-    body: JSON.stringify({}),
-  });
-  const body = await res.text().catch(() => "");
-  console.log(`[fireAgentCronJobs] Fallback response: ${res.status} ${body.slice(0, 500)}`);
+  try {
+    const res = await fetch(`${appBaseUrl}/api/ops/cron-trigger`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-webhook-secret": secret,
+      },
+      body: JSON.stringify({}),
+    });
+    const body = await res.text().catch(() => "");
+    console.log(`[fireAgentCronJobs] cron-trigger response: ${res.status} ${body.slice(0, 500)}`);
+  } catch (err) {
+    console.error("[fireAgentCronJobs] cron-trigger failed:", err);
+  }
 }

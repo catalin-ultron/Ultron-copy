@@ -119,8 +119,8 @@ Only include agents that are actually needed. Do NOT duplicate work across agent
   const wordCount = msg.trim().split(/\s+/).length;
   const hasActionVerb = /\b(find|research|write|send|create|analyze|check|schedule|draft|build|deploy|search|look|get|make|run|generate|prepare|review|audit|monitor|track|scan|email|post|summarize|investigate|report)\b/i.test(msg);
 
-  if (wordCount < 5 && !hasActionVerb) {
-    console.log(`[dispatch] skipped — short message (${wordCount} words, no action verb): "${msg.slice(0, 60)}"`);
+  if (wordCount < 15 && !hasActionVerb) {
+    console.log(`[dispatch] skipped — short/conversational message (${wordCount} words, no action verb): "${msg.slice(0, 60)}"`);
     return [];
   }
 
@@ -687,7 +687,8 @@ export async function POST(req: Request) {
         .from("google_tokens")
         .select("google_email")
         .eq("user_id", userId)
-        .single(),
+        .order("updated_at", { ascending: false })
+        .limit(1),
     ]);
 
     if (historyResult.error) {
@@ -732,7 +733,7 @@ export async function POST(req: Request) {
     const connectedIntegrations = (integrationsResult.data || []).filter(
       (i) => i.status === "active" || i.status === "connected"
     );
-    const googleEmail = googleTokenResult.data?.google_email || null;
+    const googleEmail = googleTokenResult.data?.[0]?.google_email || null;
 
     // ── Email intent interceptor — bypass LLM entirely for email ──────
     const emailAction = detectEmailIntent(message);

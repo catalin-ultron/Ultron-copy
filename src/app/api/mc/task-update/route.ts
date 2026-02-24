@@ -14,11 +14,14 @@ export async function POST(req: Request) {
     }
     const { userId, supabase, body } = auth;
 
-    const { title, status, assignee } = body as {
+    const { title, status, assignee, result } = body as {
       title: string;
       status: string;
       assignee?: string;
+      result?: string;
     };
+
+    console.log(`[mc/task-update] workspace: ${body.workspace_code}, title: "${title}", status: ${status}`);
 
     if (!title || !status) {
       return Response.json(
@@ -27,10 +30,12 @@ export async function POST(req: Request) {
       );
     }
 
-    const updatePayload: Record<string, unknown> = { status };
-    if (assignee !== undefined) {
-      updatePayload.assignee = assignee;
-    }
+    const updatePayload: Record<string, unknown> = {
+      status,
+      updated_at: new Date().toISOString(),
+    };
+    if (assignee !== undefined) updatePayload.assignee = assignee;
+    if (result !== undefined) updatePayload.description = result;
 
     const { error: updateError } = await supabase
       .from("mc_tasks")
@@ -39,16 +44,18 @@ export async function POST(req: Request) {
       .eq("title", title);
 
     if (updateError) {
+      console.error(`[mc/task-update] error:`, updateError.message);
       return Response.json(
         { error: updateError.message },
         { status: 500, headers: corsHeaders }
       );
     }
 
+    console.log(`[mc/task-update] updated: "${title}" → ${status}`);
     return Response.json({ ok: true }, { headers: corsHeaders });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("MC error:", msg);
+    console.error("[mc/task-update] Error:", msg);
     return Response.json({ error: "Server error" }, { status: 500, headers: corsHeaders });
   }
 }

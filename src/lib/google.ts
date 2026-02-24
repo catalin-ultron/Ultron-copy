@@ -20,16 +20,22 @@ export async function refreshGoogleToken(userId: string): Promise<string | null>
   console.log(`[refreshGoogleToken] userId: ${userId}`);
   const db = getServiceClient();
 
-  const { data: tokenRow, error: tokenError } = await db
+  // Use .limit(1) instead of .single() — PGRST116 occurs when multiple rows
+  // exist for the same user_id (e.g. duplicate OAuth callbacks).
+  const { data: tokenRows, error: tokenError } = await db
     .from("google_tokens")
     .select("*")
     .eq("user_id", userId)
-    .single();
+    .order("updated_at", { ascending: false })
+    .limit(1);
 
   if (tokenError) {
     console.error(`[refreshGoogleToken] query error:`, tokenError.message, tokenError.code);
+    return null;
   }
-  console.log(`[refreshGoogleToken] tokenRow: ${tokenRow ? "found" : "NOT FOUND"}`);
+
+  const tokenRow = tokenRows?.[0] ?? null;
+  console.log(`[refreshGoogleToken] tokenRow: ${tokenRow ? `found (email: ${tokenRow.google_email || "?"})` : "NOT FOUND"}, total rows: ${tokenRows?.length ?? 0}`);
 
   if (!tokenRow) return null;
 
