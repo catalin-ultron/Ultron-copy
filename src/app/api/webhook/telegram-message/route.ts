@@ -217,6 +217,7 @@ export async function POST(req: Request) {
         success: true,
         intent: "conversational",
         reply: `Hey! Your agents (${activeAgentNames}) are standing by. Send me a task like "find leads in SaaS" or "write a LinkedIn post" and I'll route it to the right agent.`,
+        task: null,
       });
     }
 
@@ -261,7 +262,23 @@ export async function POST(req: Request) {
       );
     }
 
-    // 7. Log activity (non-critical, ignore errors)
+    // 7. Deduct credits for paid users
+    if (plan !== "free" && creditBalance > 0) {
+      const taskCost = 0.01;
+      const newBalance = Math.max(creditBalance - taskCost, 0);
+      await supabase
+        .from("profiles")
+        .update({ credit_balance: newBalance })
+        .eq("id", userId);
+      await supabase.from("credit_transactions").insert({
+        user_id: userId,
+        amount: -taskCost,
+        type: "usage",
+        description: `Telegram task: ${taskTitle}`,
+      });
+    }
+
+    // 8. Log activity (non-critical, ignore errors)
     try {
       await supabase.from("activity_feed").insert({
         user_id: userId,
@@ -272,7 +289,7 @@ export async function POST(req: Request) {
       });
     } catch { /* non-critical */ }
 
-    // 8. Immediately trigger the agent's cron job (fire-and-forget)
+    // 9. Immediately trigger the agent's cron job (fire-and-forget)
     if (cronBridgeUrl && archetype !== "unknown") {
       const jobName = `Ultron Cron — ${archetype}`;
       fetch(`${cronBridgeUrl.replace(/\/+$/, "")}/cron/run`, {
@@ -287,10 +304,12 @@ export async function POST(req: Request) {
       );
     }
 
-    // 9. Return confirmation payload for the bot to relay
+    // 10. Return confirmation payload for the bot to relay
+    const replyText = `Task created for ${agentName}: "${taskTitle}" — ${agentName} will pick this up on the next run.`;
     return Response.json({
       success: true,
       intent: "task",
+      reply: replyText,
       task: {
         title: taskTitle,
         agent_name: agentName,

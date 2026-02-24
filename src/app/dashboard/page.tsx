@@ -36,6 +36,7 @@ export default function CommandCenterPage() {
   const [agents, setAgents] = useState<Agent[]>([]);
   const [contentDrops, setContentDrops] = useState<Content[]>([]);
   const [loading, setLoading] = useState(true);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -60,16 +61,19 @@ export default function CommandCenterPage() {
       setActivity(activityRes.data || []);
       setAgents(agentsRes.data || []);
       setContentDrops(contentRes.data || []);
+      setUserId(uid);
       setLoading(false);
     }
     load();
   }, []);
 
-  // Real-time subscriptions
+  // Real-time subscriptions — filtered by user_id to prevent cross-user data leaks
   useEffect(() => {
+    if (!userId) return;
+
     const taskChannel = supabase
       .channel("cc_hub_tasks")
-      .on("postgres_changes", { event: "*", schema: "public", table: "mc_tasks" }, (payload) => {
+      .on("postgres_changes", { event: "*", schema: "public", table: "mc_tasks", filter: `user_id=eq.${userId}` }, (payload) => {
         if (payload.eventType === "INSERT") {
           setTasks((prev) => {
             const newTask = payload.new as McTask;
@@ -86,16 +90,36 @@ export default function CommandCenterPage() {
 
     const activityChannel = supabase
       .channel("cc_hub_activity")
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "activity_feed" }, (payload) => {
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "activity_feed", filter: `user_id=eq.${userId}` }, (payload) => {
         setActivity((prev) => [payload.new as ActivityEntry, ...prev].slice(0, 20));
       })
       .subscribe();
 
+    // Also refresh agents every 5s so status changes (heartbeats) appear fast
+    const agentChannel = supabase
+      .channel("cc_hub_agents")
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "agents", filter: `user_id=eq.${userId}` }, (payload) => {
+        setAgents((prev) => prev.map((a) => (a.id === (payload.new as Agent).id ? (payload.new as Agent) : a)));
+      })
+      .subscribe();
+
+    // 5-second polling fallback for activity + agents (real-time may miss events)
+    const pollInterval = setInterval(async () => {
+      const [activityRes, agentsRes] = await Promise.all([
+        supabase.from("activity_feed").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
+        supabase.from("agents").select("*").eq("user_id", userId),
+      ]);
+      if (activityRes.data) setActivity(activityRes.data);
+      if (agentsRes.data) setAgents(agentsRes.data);
+    }, 5000);
+
     return () => {
       supabase.removeChannel(taskChannel);
       supabase.removeChannel(activityChannel);
+      supabase.removeChannel(agentChannel);
+      clearInterval(pollInterval);
     };
-  }, []);
+  }, [userId]);
 
   const handleTaskCreated = (task: McTask) => {
     setTasks((prev) => [task, ...prev]);

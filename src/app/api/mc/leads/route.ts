@@ -14,8 +14,8 @@ const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const LEAD_COLUMNS = [
   "name", "email", "title", "company", "company_domain",
   "linkedin_url", "company_size", "industry", "location",
-  "score", "status", "research_summary", "enrichment_data",
-  "outreach_history",
+  "score", "status", "source", "notes", "research_summary",
+  "enrichment_data", "outreach_history",
 ] as const;
 
 function pickLeadFields(body: Record<string, unknown>): Record<string, unknown> {
@@ -94,36 +94,52 @@ export async function POST(req: Request) {
     }
     const { userId, supabase, body } = auth;
 
-    const { name } = body as { name: string };
+    console.log("[Leads POST] Received body keys:", Object.keys(body));
 
-    if (!name) {
-      return Response.json(
-        { error: "name is required" },
-        { status: 400, headers: corsHeaders }
-      );
+    // Support both single lead and batch: { leads: [...] }
+    const leadsArray: Record<string, unknown>[] = Array.isArray(body.leads)
+      ? (body.leads as Record<string, unknown>[])
+      : [body as Record<string, unknown>];
+
+    const inserted: string[] = [];
+    const errors: string[] = [];
+
+    for (const lead of leadsArray) {
+      const leadName = (lead.name as string) || "";
+      if (!leadName) {
+        errors.push("Skipped lead with no name");
+        continue;
+      }
+
+      const row = pickLeadFields(lead);
+
+      const { error: insertError } = await supabase.from("leads").insert({
+        ...row,
+        user_id: userId,
+        name: leadName,
+        score: (row.score as number) ?? 0,
+        status: (row.status as string) ?? "new",
+        source: (row.source as string) ?? "agent",
+        outreach_history: (row.outreach_history as unknown[]) ?? [],
+        enrichment_data: (row.enrichment_data as Record<string, unknown>) ?? {},
+      });
+
+      if (insertError) {
+        console.error("[Leads POST] Insert error for", leadName, ":", insertError.message, "code:", insertError.code, "details:", insertError.details);
+        errors.push(`${leadName}: ${insertError.message}`);
+      } else {
+        inserted.push(leadName);
+      }
     }
 
-    const row = pickLeadFields(body);
-
-    const { error: insertError } = await supabase.from("leads").insert({
-      ...row,
-      user_id: userId,
-      name,
-      score: (row.score as number) ?? 0,
-      status: (row.status as string) ?? "new",
-      outreach_history: (row.outreach_history as unknown[]) ?? [],
-      enrichment_data: (row.enrichment_data as Record<string, unknown>) ?? {},
-    });
-
-    if (insertError) {
-      console.error("[Leads POST] Insert error:", insertError.message);
+    if (inserted.length === 0 && errors.length > 0) {
       return Response.json(
-        { error: insertError.message },
+        { error: errors.join("; "), ok: false },
         { status: 500, headers: corsHeaders }
       );
     }
 
-    return Response.json({ ok: true }, { headers: corsHeaders });
+    return Response.json({ ok: true, inserted: inserted.length, errors }, { headers: corsHeaders });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("MC leads error:", msg);
