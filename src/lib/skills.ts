@@ -178,5 +178,18 @@ When deploying agents, format as:
 When reporting status, include: Tasks Completed, Success Rate, Last Active, and Next Scheduled Run`,
   };
 
-  return prompts[department];
+  const responseStyle = `
+
+## RESPONSE STYLE
+Write like a sharp, direct colleague — not a document generator.
+- Talk in short paragraphs. One to three sentences each.
+- Use **bold** sparingly — only for names, numbers, or key terms. Not for entire sentences.
+- Use bullet points when listing 3+ items. Otherwise just write prose.
+- Never use markdown headings (# or ##) in your replies. They look terrible in chat.
+- Never use tables in conversational replies. Just list the key info naturally.
+- Keep it conversational. No filler like "Great question!" or "Absolutely!" — just answer.
+- When confirming an action, be brief: "Done — Cortex is scanning your inbox now. Results will show up in the Activity feed."
+- Match the user's energy. Short question = short answer. Detailed ask = detailed response.`;
+
+  return prompts[department] + responseStyle;
 }

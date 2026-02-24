@@ -420,7 +420,9 @@ Actions: create, list
 - list: params { from?, to? } — lists upcoming events (default: next 7 days)
 All requests need: { workspace_code, action, params }
 
-IMPORTANT: These endpoints are already built and operational. When the user asks to send an email, read their inbox, draft a message, search mail, create a calendar event, or check their schedule — tell them you can do it (or confirm it's done). Never say "you need to install…" or "use the gog command…" — those do not exist.
+IMPORTANT: These endpoints are already built and operational. Never say "you need to install…" or "use the gog command…" — those do not exist.
+
+When the user asks to check, read, or scan their email/inbox: the system automatically dispatches Cortex to read the inbox, summarize every email, store results in Memory, and flag business opportunities for Striker follow-up. Respond immediately and conversationally — e.g. "On it — Cortex is scanning your inbox now. Summaries will appear in the Memory tab and any leads or opportunities will get flagged for follow-up." Do NOT wait for results. Do NOT try to call the Gmail API yourself. The background agent handles it.
 `;
     }
 
@@ -657,6 +659,48 @@ IMPORTANT: These endpoints are already built and operational. When the user asks
               }
             } else {
               console.log("[dispatch] SKIPPED — no agents deployed for this user");
+            }
+
+            // ── Gmail intent → Cortex background dispatch ──────────────
+            const gmailKeywords = /\b(check\s*(my\s*)?email|read\s*(my\s*)?(inbox|email|mail)|scan\s*(my\s*)?(inbox|email|mail)|gmail|inbox\s*summary|email\s*summary|what.s\s*in\s*my\s*(inbox|email)|any\s*new\s*(emails?|mail))\b/i;
+            if (gmailKeywords.test(message) && googleEmail) {
+              const cortex = agentsList.find((a) => a.config?.archetype === "cortex");
+              const striker = agentsList.find((a) => a.config?.archetype === "striker");
+              const cortexName = cortex?.name || "Cortex";
+              const strikerName = striker?.name || "Striker";
+
+              try {
+                const gmailTaskTitle = `Scan Gmail inbox and summarize emails`;
+                const gmailTaskDesc = `Read the user's Gmail inbox via POST /api/mc/gmail with action "read" (params: { max: 15 }).
+For each email:
+1. Summarize it in 1-2 sentences
+2. Store it as a memory entry via POST /api/mc/memory with tags ["gmail", "inbox"]
+
+After scanning all emails:
+- If any email appears to be a business opportunity, lead inquiry, partnership request, or sales-relevant thread, create a task for ${strikerName} via POST /api/mc/task-create with:
+  - title: "Follow up: [brief description of the opportunity]"
+  - status: "inbox"
+  - assignee: "${strikerName}"
+  - priority: "P1"
+
+Log your work via POST /api/mc/activity with action "Scanned Gmail inbox" and include count of emails processed.`;
+
+                await adminDb.from("mc_tasks").insert({
+                  user_id: userId,
+                  title: gmailTaskTitle,
+                  description: gmailTaskDesc,
+                  status: "inbox",
+                  assignee: cortexName,
+                  priority: "P0",
+                });
+
+                // Fire cortex immediately
+                fireAgentCronJobs(["cortex"]);
+
+                console.log(`[dispatch] Gmail intent detected — created Cortex task for user ${userId?.substring(0, 8)}...`);
+              } catch (err) {
+                console.error("[Chat] Gmail dispatch error:", err);
+              }
             }
 
             // Deduct credits if not on free trial

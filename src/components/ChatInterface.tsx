@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback } from "react";
+import { useState, useRef, useEffect, useCallback, memo } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
 import { StopCircle, Sparkles, AlertCircle } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import ReactMarkdown, { Components } from "react-markdown";
 
 type ChatMessage = {
   id: string;
@@ -28,6 +29,47 @@ const SUGGESTION_CHIPS = [
   "Write a LinkedIn post about AI automation",
   "Deploy an SDR agent",
 ];
+
+// ── Markdown renderer for assistant messages ────────────────────────────────
+
+const mdComponents: Components = {
+  p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+  strong: ({ children }) => <strong className="font-semibold text-white">{children}</strong>,
+  em: ({ children }) => <em className="text-[rgba(255,255,255,0.7)] italic">{children}</em>,
+  ul: ({ children }) => <ul className="mb-3 last:mb-0 space-y-1 pl-4">{children}</ul>,
+  ol: ({ children }) => <ol className="mb-3 last:mb-0 space-y-1 pl-4 list-decimal">{children}</ol>,
+  li: ({ children }) => <li className="text-sm leading-relaxed text-[rgba(255,255,255,0.85)] before:content-['•'] before:text-[rgba(255,255,255,0.25)] before:mr-2 list-none">{children}</li>,
+  h1: ({ children }) => <p className="font-semibold text-white mb-2">{children}</p>,
+  h2: ({ children }) => <p className="font-semibold text-white mb-2">{children}</p>,
+  h3: ({ children }) => <p className="font-medium text-white mb-1.5">{children}</p>,
+  h4: ({ children }) => <p className="font-medium text-[rgba(255,255,255,0.85)] mb-1">{children}</p>,
+  h5: ({ children }) => <p className="font-medium text-[rgba(255,255,255,0.7)] mb-1">{children}</p>,
+  h6: ({ children }) => <p className="font-medium text-[rgba(255,255,255,0.7)] mb-1">{children}</p>,
+  hr: () => <div className="my-3 border-t border-[rgba(255,255,255,0.06)]" />,
+  blockquote: ({ children }) => <blockquote className="border-l-2 border-[rgba(255,255,255,0.12)] pl-3 text-[rgba(255,255,255,0.6)] mb-3 last:mb-0">{children}</blockquote>,
+  code: ({ children, className }) => {
+    const isBlock = className?.includes("language-");
+    if (isBlock) {
+      return <code className="block bg-[rgba(255,255,255,0.04)] rounded-lg p-3 text-xs font-mono text-[rgba(255,255,255,0.8)] overflow-x-auto mb-3 last:mb-0">{children}</code>;
+    }
+    return <code className="bg-[rgba(255,255,255,0.06)] rounded px-1.5 py-0.5 text-xs font-mono text-[#DA4E24]">{children}</code>;
+  },
+  pre: ({ children }) => <pre className="mb-3 last:mb-0">{children}</pre>,
+  a: ({ href, children }) => <a href={href} className="text-[#DA4E24] hover:underline" target="_blank" rel="noopener noreferrer">{children}</a>,
+  table: ({ children }) => <div className="overflow-x-auto mb-3 last:mb-0"><table className="text-xs w-full">{children}</table></div>,
+  th: ({ children }) => <th className="text-left font-medium text-[rgba(255,255,255,0.5)] pb-1.5 pr-4 border-b border-[rgba(255,255,255,0.06)]">{children}</th>,
+  td: ({ children }) => <td className="py-1.5 pr-4 text-[rgba(255,255,255,0.8)] border-b border-[rgba(255,255,255,0.04)]">{children}</td>,
+};
+
+const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
+  return (
+    <ReactMarkdown components={mdComponents}>
+      {content}
+    </ReactMarkdown>
+  );
+});
+
+// ── Main component ──────────────────────────────────────────────────────────
 
 export default function ChatInterface({
   conversationId,
@@ -281,7 +323,7 @@ export default function ChatInterface({
             </div>
           </div>
         ) : (
-        <div className="max-w-2xl mx-auto space-y-6">
+        <div className="max-w-2xl mx-auto space-y-5">
           {messages.map((msg) => {
             const isCreditError = msg.content.startsWith("__CREDIT_ERROR__");
             const creditErrorText = isCreditError ? msg.content.replace("__CREDIT_ERROR__", "") : "";
@@ -310,34 +352,44 @@ export default function ChatInterface({
                 key={msg.id}
                 className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}
               >
-                {/* AI star avatar */}
+                {/* AI avatar */}
                 {msg.role === "assistant" && (
-                  <div className="flex-shrink-0 mt-2">
+                  <div className="flex-shrink-0 mt-1.5">
                     <Image src="/logo.png" alt="Ultron" width={20} height={20} />
                   </div>
                 )}
 
                 {/* Message bubble */}
                 <div className={cn(
-                  "message-bubble max-w-[85%]",
-                  msg.role === "user" ? "order-first" : ""
+                  "max-w-[85%]",
+                  msg.role === "user"
+                    ? "message-bubble order-first"
+                    : ""
                 )}>
-                  <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
-                    {msg.content || (
-                      msg.status ? (
-                        <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.5)]">
-                          <span className="w-3 h-3 border border-primary border-t-transparent rounded-full animate-spin" />
-                          <span className="text-xs">{msg.status}</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
-                          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
-                          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
-                        </span>
-                      )
-                    )}
-                  </div>
+                  {msg.content ? (
+                    msg.role === "assistant" ? (
+                      <div className="text-sm leading-relaxed text-[rgba(255,255,255,0.9)]">
+                        <MarkdownContent content={msg.content} />
+                      </div>
+                    ) : (
+                      <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
+                        {msg.content}
+                      </div>
+                    )
+                  ) : (
+                    msg.status ? (
+                      <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
+                        <span className="w-3 h-3 border border-[rgba(255,255,255,0.2)] border-t-primary rounded-full animate-spin" />
+                        <span className="text-xs">{msg.status}</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
+                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
+                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
+                      </span>
+                    )
+                  )}
                 </div>
 
                 {/* User avatar */}
