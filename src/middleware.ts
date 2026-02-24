@@ -54,11 +54,19 @@ export async function middleware(request: NextRequest) {
 
   // --- AUTHENTICATED — check onboarding from profiles table ---
   // Uses the authenticated session client (GRANTs applied on profiles)
-  const { data: profile } = await supabase
+  const { data: profile, error: profileError } = await supabase
     .from("profiles")
     .select("onboarding_completed")
     .eq("id", user.id)
     .single();
+
+  // If profile query failed (DB error, PostgREST schema cache reload after
+  // DDL, etc.) do NOT redirect to onboarding — let the user through.
+  if (profileError) {
+    console.warn("[middleware] profiles query failed, skipping onboarding check:", profileError.message);
+    return response;
+  }
+
   const onboardingDone = profile?.onboarding_completed === true;
 
   // On auth pages (login/signup/forgot) → redirect away
