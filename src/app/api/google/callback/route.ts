@@ -10,6 +10,7 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 // Only create integration entries for services we actually have scopes for
 const GOOGLE_SERVICES = [
   "gmail",
+  "google_calendar",
 ];
 
 export async function GET(request: Request) {

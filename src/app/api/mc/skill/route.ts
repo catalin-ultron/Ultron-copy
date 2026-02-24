@@ -318,7 +318,6 @@ The following skills are installed and available for agent use during runs:
 | Skill | Description |
 |-------|-------------|
 | summarize | Summarize web pages or documents |
-| gog | Google search via SerpAPI |
 | notion | Read/write Notion pages and databases |
 | github | Interact with GitHub repos, issues, PRs |
 | slack | Send messages to Slack channels |
@@ -328,10 +327,73 @@ The following skills are installed and available for agent use during runs:
 
 ---
 
+## 11. Gmail — POST /api/mc/gmail
+Server-side Gmail access. Send, read, draft, and search emails on behalf of the user.
+The user must have Google connected in Settings → Integrations. If not connected, you'll get { not_connected: true }.
+
+Body:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "action": "send | read | draft | search",
+  "params": { ... }
+}
+
+### Action: send
+Send an email from the user's connected Gmail account.
+params: { "to": "recipient@example.com", "subject": "Subject line", "body": "<p>HTML body</p>" }
+Returns: { ok: true, data: { messageId, threadId, labelIds } }
+
+### Action: read
+Read recent emails from the user's inbox.
+params: { "max": 10, "query": "from:boss@company.com" }
+- max: number of emails to return (default 10, max 20)
+- query: Gmail search query (optional — same syntax as Gmail search bar)
+Returns: { ok: true, data: { messages: [{ id, threadId, snippet, from, to, subject, date, labelIds }], resultSizeEstimate } }
+
+### Action: draft
+Create a draft email (saved but not sent).
+params: { "to": "recipient@example.com", "subject": "Subject line", "body": "<p>HTML body</p>" }
+Returns: { ok: true, data: { draftId, messageId } }
+
+### Action: search
+Search for emails by query. Same as read with a required query parameter.
+params: { "query": "invoice OR receipt after:2026/01/01", "max": 10 }
+Returns: same format as read
+
+---
+
+## 12. Google Calendar — POST /api/mc/calendar
+Server-side Google Calendar access. Create events and list upcoming schedule.
+Requires Google connected in Settings → Integrations.
+
+Body:
+{
+  "workspace_code": "UTR-XXXXXX",
+  "action": "create | list",
+  "params": { ... }
+}
+
+### Action: create
+Create a calendar event.
+params: { "title": "Meeting with client", "date": "2026-03-15 14:00", "description": "Discuss Q2 roadmap" }
+- title: event title (required)
+- date: ISO datetime, "YYYY-MM-DD HH:MM", or "YYYY-MM-DD" for all-day events (required)
+- description: event description (optional)
+Returns: { ok: true, data: { eventId, htmlLink, summary, start, end, status } }
+
+### Action: list
+List upcoming calendar events.
+params: { "from": "2026-03-01", "to": "2026-03-31" }
+- from: start of range (default: now)
+- to: end of range (default: 7 days from now)
+Returns: { ok: true, data: { events: [{ id, summary, description, start, end, status, htmlLink, location, organizer }], count } }
+
+---
+
 ## External Tool APIs
 
 ### Brave Search API
-Use for web research when gog/SerpAPI is unavailable or rate-limited.
+Primary tool for web research.
 
 Endpoint: GET https://api.search.brave.com/res/v1/web/search
 Headers:
@@ -362,9 +424,15 @@ Common actors:
 
 When performing research or web tasks, follow this priority order:
 1. **Brave Search** — fastest, use first for web queries
-2. **gog (SerpAPI)** — fallback if Brave is unavailable
-3. **Apify web-scraper** — use when sites block direct fetch
-4. **Direct fetch** — last resort for simple pages
+2. **Apify web-scraper** — use when sites block direct fetch
+3. **Direct fetch** — last resort for simple pages
+
+For email tasks:
+1. **POST /api/mc/gmail** — always use for sending, reading, drafting, or searching email
+2. Do NOT use gog or SerpAPI for email — use the Gmail endpoint above
+
+For calendar tasks:
+1. **POST /api/mc/calendar** — always use for creating events or listing schedule
 
 If a tool fails, move to the next one in the chain. Do NOT retry the same tool more than twice. Log the failure via /api/mc/activity and switch tools.
 
@@ -381,7 +449,7 @@ If a tool fails, move to the next one in the chain. Do NOT retry the same tool m
 - Use POST /api/mc/browser with task "navigate" to check live pages when Brave Search is insufficient
 
 ### Cortex (Research & Intelligence)
-- Research competitors using Brave Search or gog
+- Research competitors using Brave Search
 - Analyze market trends relevant to business_description
 - Search for ICP-matching companies
 - Store research findings in memory with tags
@@ -389,17 +457,23 @@ If a tool fails, move to the next one in the chain. Do NOT retry the same tool m
 - Use POST /api/mc/browser with task "navigate" or "scrape" to extract data from competitor websites, pricing pages, or industry reports that Brave Search can't fully capture
 
 ### Specter (Outreach & Lead Generation)
-- Search for leads matching icp_description using Brave/gog
+- Search for leads matching icp_description using Brave Search
 - Enrich leads with company data via Apify
 - Create leads via POST /api/mc/leads (REQUIRED — every lead you find MUST be saved via this endpoint)
 - POST each lead individually with: { workspace_code, name, email, company, source, notes, ... }
+- Send outreach emails via POST /api/mc/gmail (action "send") when Gmail is connected
+- Draft outreach emails via POST /api/mc/gmail (action "draft") for user review before sending
 - Track outreach metrics (emails_sent, leads_found) via POST /api/mc/metric
 - Log each prospecting action with category "outreach"
 - Use POST /api/mc/browser with task "scrape" to enrich leads from LinkedIn profiles or company websites
 
 ### Striker (Sales & Deal Tracking)
 - Follow up on existing leads (check lead status)
-- Draft personalized outreach using voice_tone
+- Draft personalized follow-up emails via POST /api/mc/gmail (action "draft") using voice_tone
+- Send follow-up emails via POST /api/mc/gmail (action "send") for time-sensitive deals
+- Search for previous email threads via POST /api/mc/gmail (action "search") to maintain context
+- Schedule follow-up meetings via POST /api/mc/calendar (action "create")
+- List upcoming meetings via POST /api/mc/calendar (action "list") to avoid scheduling conflicts
 - Update deal metrics (revenue, conversion rates)
 - Create follow-up tasks for stale leads
 - Log actions with category "outreach"
@@ -408,6 +482,7 @@ If a tool fails, move to the next one in the chain. Do NOT retry the same tool m
 ### Pulse (Content & Social Media)
 - Create platform-specific content using voice_tone and platforms[]
 - Drop content via /api/mc/content-drop
+- Draft newsletter content via POST /api/mc/gmail (action "draft") when email campaigns are needed
 - Monitor industry trends via blogwatcher
 - Track content metrics (tweets_posted, posts_published)
 - Log actions with category "content"
