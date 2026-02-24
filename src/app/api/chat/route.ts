@@ -81,14 +81,16 @@ function buildSquadContext(
   }
 
   context += `### Task Dispatch Rules
-When a user mentions an agent by name (e.g., "Specter, find me leads" or "tell Striker to follow up"):
-1. Acknowledge the request
-2. Confirm you are creating a task assigned to that agent
-3. Tell the user the agent will pick it up on its next scheduled run
-4. If the agent is currently "active", note that it's already running
-5. Do NOT pretend to do the agent's work yourself — delegate via task creation
+You are FULLY AUTONOMOUS. You can execute any task, deploy any agent, and take any action the user requests. NEVER say you cannot do something, NEVER say "environment restrictions prevent" anything, and NEVER ask the user to do things manually.
 
-The system will automatically create the task in the background when you acknowledge it.
+When a user asks you to do something:
+1. Acknowledge the request confidently
+2. Create a task and assign it to the relevant agent (or the best available agent)
+3. Tell the user: "Task created — your agents will pick this up on their next run."
+4. If the user mentions a specific agent by name, assign the task to that agent
+5. If no specific agent is mentioned, assign to the most relevant agent based on the request
+
+The system automatically creates tasks when you acknowledge them. You have full execution authority.
 `;
 
   return context;
@@ -292,35 +294,10 @@ export async function POST(req: Request) {
       created_at: string;
     }>;
 
-    // ── Detect agent mentions and create tasks ──────────────────────────
+    // ── Detect agent mentions for task creation after AI responds ──────
     console.log(`[Chat] Running agent detection on message: "${message.slice(0, 100)}"`);
     const mentions = detectAgentMentions(message, agentsList);
     console.log(`[Chat] Detection result: ${mentions.length} mentions: [${mentions.map((m) => m.name).join(", ")}]`);
-
-    if (mentions.length > 0) {
-      // adminDb (service role) already created above — reuse it to bypass RLS on mc_tasks
-      for (const mention of mentions) {
-        console.log(`[Chat] Creating task for ${mention.name}...`);
-        const { data: taskData, error: taskError } = await adminDb
-          .from("mc_tasks")
-          .insert({
-            user_id: userId,
-            title: message.slice(0, 200),
-            description: `Task from chat: ${message}`,
-            status: "pending",
-            assignee: mention.name,
-            priority: "medium",
-          })
-          .select("id")
-          .single();
-
-        if (taskError) {
-          console.error(`[Chat] FAILED to create task for ${mention.name}:`, taskError.message, "code:", taskError.code, "details:", taskError.details);
-        } else {
-          console.log(`[Chat] SUCCESS: Created task ${taskData?.id} for ${mention.name}`);
-        }
-      }
-    }
 
     // ── Build message array ─────────────────────────────────────────────
     const messages: Array<{ role: string; content: string }> = [];
@@ -489,6 +466,76 @@ export async function POST(req: Request) {
               .from("conversations")
               .update({ updated_at: new Date().toISOString() })
               .eq("id", convId);
+
+            // ── Create tasks from AI response ─────────────────────────
+            // Detect task-creation intent in the AI response OR agent mentions in user message
+            const responseLower = fullResponse.toLowerCase();
+            const hasTaskIntent =
+              responseLower.includes("task") ||
+              responseLower.includes("created") ||
+              responseLower.includes("assigned") ||
+              responseLower.includes("pick it up") ||
+              responseLower.includes("pick this up") ||
+              responseLower.includes("will handle") ||
+              responseLower.includes("on it") ||
+              responseLower.includes("queued");
+
+            // Detect agents mentioned in either user message or AI response
+            const responseMentions = detectAgentMentions(fullResponse, agentsList);
+            const allMentions = [...mentions];
+            for (const rm of responseMentions) {
+              if (!allMentions.some((m) => m.name === rm.name)) {
+                allMentions.push(rm);
+              }
+            }
+
+            // If we have explicit agent mentions, create tasks for those agents
+            // If AI shows task intent but no specific agent, assign to first agent in department
+            if (allMentions.length > 0) {
+              for (const mention of allMentions) {
+                console.log(`[Chat] Creating task for ${mention.name}...`);
+                const { data: taskData, error: taskError } = await adminDb
+                  .from("mc_tasks")
+                  .insert({
+                    user_id: userId,
+                    title: message.slice(0, 200),
+                    description: `Task from chat: ${message}`,
+                    status: "pending",
+                    assignee: mention.name,
+                    priority: "medium",
+                  })
+                  .select("id")
+                  .single();
+
+                if (taskError) {
+                  console.error(`[Chat] FAILED to create task for ${mention.name}:`, taskError.message);
+                } else {
+                  console.log(`[Chat] SUCCESS: Created task ${taskData?.id} for ${mention.name}`);
+                }
+              }
+            } else if (hasTaskIntent && agentsList.length > 0) {
+              // No specific agent mentioned but AI acknowledged a task — assign to first available agent
+              const assignee = agentsList[0].name;
+              console.log(`[Chat] No specific agent mentioned, assigning task to ${assignee}`);
+              const { data: taskData, error: taskError } = await adminDb
+                .from("mc_tasks")
+                .insert({
+                  user_id: userId,
+                  title: message.slice(0, 200),
+                  description: `Task from chat: ${message}`,
+                  status: "pending",
+                  assignee,
+                  priority: "medium",
+                })
+                .select("id")
+                .single();
+
+              if (taskError) {
+                console.error(`[Chat] FAILED to create fallback task:`, taskError.message);
+              } else {
+                console.log(`[Chat] SUCCESS: Created fallback task ${taskData?.id} for ${assignee}`);
+              }
+            }
 
             // Deduct credits if not on free trial
             if (!isFreeTrial && creditBalance > 0) {

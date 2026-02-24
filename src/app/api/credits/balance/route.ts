@@ -3,12 +3,13 @@ export const dynamic = 'force-dynamic';
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User } | null> {
+async function getUser(req: Request): Promise<User | null> {
   const authHeader = req.headers.get("authorization");
   const accessToken = authHeader?.replace("Bearer ", "");
 
@@ -17,7 +18,7 @@ async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User }
       global: { headers: { Authorization: `Bearer ${accessToken}` } },
     });
     const { data: { user }, error } = await client.auth.getUser(accessToken);
-    if (user && !error) return { db: client, user };
+    if (user && !error) return user;
   }
 
   const cookieStore = await cookies();
@@ -28,18 +29,18 @@ async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User }
     },
   });
   const { data: { user }, error } = await client.auth.getUser();
-  if (user && !error) return { db: client, user };
+  if (user && !error) return user;
   return null;
 }
 
 export async function GET(req: Request) {
   try {
-    const auth = await getAuth(req);
-    if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    const user = await getUser(req);
+    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-    const { db, user } = auth;
-
-    const { data: profile, error } = await db
+    // Use service role to read credit_balance — anon key may be blocked by RLS
+    const admin = createClient(supabaseUrl, supabaseServiceKey);
+    const { data: profile, error } = await admin
       .from("profiles")
       .select("credit_balance")
       .eq("id", user.id)
@@ -50,7 +51,7 @@ export async function GET(req: Request) {
     }
 
     return Response.json({
-      balance: profile?.credit_balance ?? 0,
+      balance: parseFloat(String(profile?.credit_balance ?? 0)),
       currency: "USD",
     });
   } catch (err) {
