@@ -89,6 +89,28 @@ export async function addMemory(
 
   if (!res.ok) {
     const err = await res.text();
+    // If user_id column doesn't exist yet, retry without it
+    if (userId && (err.includes('user_id') || err.includes('schema cache'))) {
+      console.warn('[agentMemory] user_id column not found, retrying without it');
+      const fallbackRow = { ...row };
+      delete fallbackRow.user_id;
+      const retryRes = await fetch(`${SUPABASE_URL}/rest/v1/agent_memories`, {
+        method: 'POST',
+        headers: {
+          'apikey': SUPABASE_SERVICE_ROLE_KEY,
+          'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+          'Content-Type': 'application/json',
+          'Prefer': 'return=representation',
+        },
+        body: JSON.stringify(fallbackRow),
+      });
+      if (!retryRes.ok) {
+        const retryErr = await retryRes.text();
+        throw new Error(`Failed to add memory (retry): ${retryRes.status} ${retryErr}`);
+      }
+      const retryRows = await retryRes.json();
+      return retryRows[0];
+    }
     throw new Error(`Failed to add memory: ${res.status} ${err}`);
   }
 
