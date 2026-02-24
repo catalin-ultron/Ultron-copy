@@ -22,7 +22,10 @@ async function extractWorkItems(
 ): Promise<Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }>> {
   const openclawUrl = process.env.OPENCLAW_API_URL;
   const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-  if (!openclawUrl || !openclawToken) return [];
+  if (!openclawUrl || !openclawToken) {
+    console.warn("[dispatch] extractWorkItems aborted — missing OPENCLAW_API_URL or OPENCLAW_AUTH_TOKEN");
+    return [];
+  }
 
   const agentList = agents
     .map((a) => `- ${a.name} (${a.config?.archetype || "general"}): ${ARCHETYPES[a.config?.archetype]?.role || "General"}`)
@@ -64,14 +67,21 @@ Rules:
       }),
     });
 
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn(`[dispatch] extractWorkItems LLM call failed: ${response.status} ${response.statusText}`);
+      return [];
+    }
 
     const data = await response.json();
     const content = data.choices?.[0]?.message?.content || "";
+    console.log("[dispatch] extractWorkItems LLM raw response:", content.slice(0, 500));
 
     // Parse JSON from the response (may be wrapped in ```json blocks)
     const jsonMatch = content.match(/\[[\s\S]*\]/);
-    if (!jsonMatch) return [];
+    if (!jsonMatch) {
+      console.log("[dispatch] extractWorkItems — no JSON array found in LLM response");
+      return [];
+    }
 
     const items = JSON.parse(jsonMatch[0]);
     if (!Array.isArray(items)) return [];
@@ -526,10 +536,12 @@ export async function POST(req: Request) {
             // ── LLM-based work item extraction + dispatch ───────────
             if (agentsList.length > 0) {
               try {
+                console.log(`[dispatch] calling extractWorkItems — agents=[${agentsList.map(a => a.name).join(",")}] message="${message.slice(0, 120)}"`);
                 const extractedTasks = await extractWorkItems(message, fullResponse, agentsList);
+                console.log("[dispatch]", JSON.stringify(extractedTasks));
 
                 if (extractedTasks.length > 0) {
-                  console.log(`[Chat] Extracted ${extractedTasks.length} work items: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
+                  console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
 
                   // Create tasks silently
                   await Promise.all(
@@ -580,6 +592,8 @@ export async function POST(req: Request) {
                 console.error("[Chat] Task extraction error:", err);
                 // Silent failure — never surface to user
               }
+            } else {
+              console.log("[dispatch] SKIPPED — no agents deployed for this user");
             }
 
             // Deduct credits if not on free trial
