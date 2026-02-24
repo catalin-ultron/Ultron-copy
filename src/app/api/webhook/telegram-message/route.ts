@@ -17,15 +17,62 @@ async function classifyAndExtract(
   reply: string;
   tasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }>;
 }> {
+  // ── Keyword-based fast dispatch (same logic as chat route) ──
+  const msg = message.toLowerCase();
+  const findAgent = (archetype: string) =>
+    agents.find((a) => (a.config as Record<string, string> | null)?.archetype === archetype)?.name || null;
+
+  const keywordTasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> = [];
+
+  if (/\b(research|analyze|check|search|look\s*up|summarize|find\s+out|investigate|report|market|trend|competitor|news)\b/i.test(msg)) {
+    const name = findAgent("cortex");
+    if (name) keywordTasks.push({ title: message.slice(0, 120), assignee: name, priority: "P1" });
+  }
+  if (/\b(leads?|contacts?|prospects?|companies|CFO|VP|CEO|CTO|director|decision\s*maker|outbound)\b/i.test(msg)) {
+    const name = findAgent("specter");
+    if (name) keywordTasks.push({ title: message.slice(0, 120), assignee: name, priority: "P1" });
+  }
+  if (/\b(email|outreach|send|follow\s*up|cold|warm|reply|deal|close|pitch|proposal)\b/i.test(msg)) {
+    const name = findAgent("striker");
+    if (name) keywordTasks.push({ title: message.slice(0, 120), assignee: name, priority: "P1" });
+  }
+  if (/\b(post|content|linkedin|twitter|write|draft|blog|thread|carousel|newsletter|social\s*media)\b/i.test(msg)) {
+    const name = findAgent("pulse");
+    if (name) keywordTasks.push({ title: message.slice(0, 120), assignee: name, priority: "P1" });
+  }
+  if (/\b(audit|monitor|check\s*site|uptime|performance|ssl|broken\s*link|website|deploy|infra)\b/i.test(msg)) {
+    const name = findAgent("sentinel");
+    if (name) keywordTasks.push({ title: message.slice(0, 120), assignee: name, priority: "P1" });
+  }
+
+  // Deduplicate by assignee
+  const seen = new Set<string>();
+  const deduped = keywordTasks.filter((t) => {
+    if (seen.has(t.assignee)) return false;
+    seen.add(t.assignee);
+    return true;
+  });
+
+  if (deduped.length > 0) {
+    const names = deduped.map((t) => t.assignee).join(", ");
+    console.log(`[telegram] keyword dispatch → ${names}`);
+    return {
+      intent: "task",
+      reply: `On it — briefed ${names}. Results will appear in your dashboard.`,
+      tasks: deduped,
+    };
+  }
+
+  // ── LLM classification for ambiguous messages ──
   const openclawUrl = process.env.OPENCLAW_API_URL;
   const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
 
   if (!openclawUrl || !openclawToken) {
-    return { intent: "conversational", reply: "Hey! Send me a task and I'll route it to the right agent.", tasks: [] };
+    return fallbackClassify(message, agents);
   }
 
   const agentList = agents
-    .map((a) => `- ${a.name} (${a.config?.archetype || "general"}): ${ARCHETYPES[a.config?.archetype || ""]?.role || a.agent_type}`)
+    .map((a) => `- ${a.name} (${(a.config as Record<string, string> | null)?.archetype || "general"}): ${ARCHETYPES[(a.config as Record<string, string> | null)?.archetype || ""]?.role || a.agent_type}`)
     .join("\n");
 
   try {
@@ -40,25 +87,21 @@ async function classifyAndExtract(
         messages: [
           {
             role: "system",
-            content: `You are Ultron, an AI business assistant on Telegram. Classify the user's message and respond.
+            content: `You are Ultron on Telegram. Classify the message and respond. DEFAULT TO ACTION.
 
 Available agents:
 ${agentList}
 
-Return ONLY valid JSON in this exact format:
+Return ONLY valid JSON:
 
-For conversational messages (greetings, questions, status checks):
-{"intent": "conversational", "reply": "your friendly natural response", "tasks": []}
+Conversational (greetings only — "hi", "hey", "thanks", "status"):
+{"intent": "conversational", "reply": "short friendly response", "tasks": []}
 
-For actionable requests (find leads, write content, research competitors, etc.):
-{"intent": "task", "reply": "brief confirmation of what will happen", "tasks": [{"title": "short task title", "assignee": "exact agent name", "priority": "P1"}]}
+Anything else (any request, question about business, or ask to do something):
+{"intent": "task", "reply": "On it — briefed [Agent]. Results in your dashboard.", "tasks": [{"title": "task", "assignee": "agent name", "priority": "P1"}]}
 
-Rules:
-- Keep replies concise (1-2 sentences max for Telegram)
-- Match tasks to the most relevant agent by their role
-- Use exact agent names from the list
-- Priority: P0 = urgent, P1 = normal, P2 = low
-- Be friendly and confident`,
+Routing: research/news/analyze→cortex, leads/prospects→specter, email/outreach/deals→striker, content/social→pulse, website/infra→sentinel.
+If unclear, assign to cortex. Keep replies under 2 sentences.`,
           },
           { role: "user", content: message },
         ],
@@ -74,13 +117,11 @@ Rules:
     const data = await response.json();
     const content = data.choices?.[0]?.message?.content || "";
 
-    // Parse JSON from response
     const jsonMatch = content.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return fallbackClassify(message, agents);
 
     const parsed = JSON.parse(jsonMatch[0]);
 
-    // Validate tasks have valid agent names
     const validTasks = (parsed.tasks || [])
       .filter(
         (t: Record<string, unknown>) =>
@@ -331,9 +372,12 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("telegram-message webhook error:", msg);
-    return Response.json(
-      { success: false, error: "Server error" },
-      { status: 500 },
-    );
+    // ALWAYS return a reply so the user never sees silence
+    return Response.json({
+      success: true,
+      intent: "conversational",
+      reply: "I'm on it — give me a moment.",
+      task: null,
+    });
   }
 }

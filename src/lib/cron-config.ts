@@ -165,7 +165,8 @@ i. POST ${appBaseUrl}/api/mc/heartbeat
 - task priority values: P0, P1, P2 (NOT "low"/"medium"/"high")
 - memory: "action", "agent", and "text" are ALL required fields
 - Complete the ENTIRE run pattern for EVERY user. No exceptions.
-- Be concise. Do NOT ask questions — just execute.`;
+- Be concise. Do NOT ask questions — just execute.
+- For any task requiring visiting a website, ALWAYS use POST ${appBaseUrl}/api/mc/browser with { workspace_code, task: "navigate", url: "..." } — this gives full page content via a real Chrome browser. Brave Search only gives snippets. Use /api/mc/browser when you need actual page content, then fall back to Brave Search if browser returns 403 (free plan).`;
 }
 
 // ── Agent firing helper ─────────────────────────────────────────────────────

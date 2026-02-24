@@ -18,6 +18,8 @@ export default function AgentsPage() {
   const [wakeResult, setWakeResult] = useState<string | null>(null);
 
   useEffect(() => {
+    let interval: ReturnType<typeof setInterval> | null = null;
+
     async function load() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
@@ -37,7 +39,12 @@ export default function AgentsPage() {
 
       setLoading(false);
     }
+
     load();
+
+    // Poll every 10 seconds for real-time agent status
+    interval = setInterval(load, 10_000);
+    return () => { if (interval) clearInterval(interval); };
   }, []);
 
   async function handleWakeAgents() {

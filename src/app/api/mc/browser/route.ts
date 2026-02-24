@@ -103,6 +103,7 @@ export async function POST(req: Request) {
     // ── Create Browserbase session ──────────────────────────────────────
     const session = await createSession(workspace_code);
     sessionId = session.id;
+    console.log(`[browserbase] session created: ${sessionId} url: ${url} task: ${task} workspace: ${workspace_code}`);
 
     // ── Connect via CDP ─────────────────────────────────────────────────
     // webpackIgnore tells webpack to skip this import entirely — resolved

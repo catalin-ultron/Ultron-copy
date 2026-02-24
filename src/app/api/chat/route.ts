@@ -18,7 +18,7 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
  */
 async function extractWorkItems(
   userMessage: string,
-  aiResponse: string,
+  _aiResponse: string,
   agents: Array<{ name: string; config: Record<string, string> }>
 ): Promise<Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }>> {
   const openclawUrl = process.env.OPENCLAW_API_URL;
@@ -28,11 +28,60 @@ async function extractWorkItems(
     return [];
   }
 
+  // ── Keyword-based fast dispatch (no LLM needed for obvious intents) ──
+  const msg = userMessage.toLowerCase();
+  const keywordTasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> = [];
+
+  const findAgent = (archetype: string) =>
+    agents.find((a) => a.config?.archetype === archetype)?.name || null;
+
+  if (/\b(research|analyze|check|search|look\s*up|summarize|find\s+out|investigate|report\s+on|market|trend|competitor|news)\b/i.test(msg)) {
+    const name = findAgent("cortex");
+    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
+  }
+  if (/\b(leads?|contacts?|prospects?|companies|CFO|VP|CEO|CTO|director|decision\s*maker|outbound|pipeline)\b/i.test(msg)) {
+    const name = findAgent("specter");
+    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
+  }
+  if (/\b(email|outreach|send|follow\s*up|cold|warm|reply|deal|close|pitch|proposal)\b/i.test(msg)) {
+    const name = findAgent("striker");
+    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
+  }
+  if (/\b(post|content|linkedin|twitter|write|draft|blog|thread|carousel|newsletter|social\s*media)\b/i.test(msg)) {
+    const name = findAgent("pulse");
+    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
+  }
+  if (/\b(audit|monitor|check\s*site|uptime|performance|ssl|broken\s*link|website|deploy|infra)\b/i.test(msg)) {
+    const name = findAgent("sentinel");
+    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
+  }
+
+  // Deduplicate by assignee
+  const seen = new Set<string>();
+  const deduped = keywordTasks.filter((t) => {
+    if (seen.has(t.assignee)) return false;
+    seen.add(t.assignee);
+    return true;
+  });
+
+  if (deduped.length > 0) {
+    console.log(`[dispatch] keyword match → ${deduped.length} tasks: ${deduped.map((t) => t.assignee).join(", ")}`);
+    return deduped;
+  }
+
+  // ── Skip greetings / trivial messages ──
+  if (/^(hi|hey|hello|thanks|ok|yes|no|how\s*are\s*you|what.s\s*up|status|update)\b/i.test(msg.trim()) && msg.trim().length < 20) {
+    console.log("[dispatch] skipped — greeting/trivial message");
+    return [];
+  }
+
+  // ── LLM fallback for ambiguous messages ──
   const agentList = agents
     .map((a) => `- ${a.name} (${a.config?.archetype || "general"}): ${ARCHETYPES[a.config?.archetype]?.role || "General"}`)
     .join("\n");
 
   try {
+    console.log("[dispatch] keyword match found nothing — falling back to LLM extraction");
     const response = await fetch(openclawUrl + "/chat/completions", {
       method: "POST",
       headers: {
@@ -44,24 +93,25 @@ async function extractWorkItems(
         messages: [
           {
             role: "system",
-            content: `You extract actionable work items from conversations. Given a user message and AI response, identify tasks that should be assigned to agents.
+            content: `You route user requests to agents. DEFAULT TO ACTION — if the user is asking for ANYTHING to be done, create a task. Only return [] for greetings, status checks, or pure questions with no actionable intent.
 
 Available agents:
 ${agentList}
 
 Return ONLY a JSON array. Each item: {"title": "short task title", "assignee": "exact agent name", "priority": "P1"}
-Priority: P0 = urgent/ASAP, P1 = normal, P2 = low/whenever.
 
-Rules:
-- Only extract items where the user is clearly requesting work to be done
-- Do NOT create tasks for questions, greetings, status checks, or general conversation
-- Return [] if no actionable work items exist
-- Use the exact agent name from the list above as assignee
-- Match the task to the most relevant agent based on their role`,
+Routing rules:
+- research/analyze/check/investigate/news/market/trend → cortex agent
+- leads/contacts/prospects/companies/people → specter agent
+- email/outreach/follow up/deal/pitch/proposal → striker agent
+- post/content/write/draft/blog/social media → pulse agent
+- audit/monitor/website/uptime/infra → sentinel agent
+- If unclear, assign to the cortex agent to research and report back
+- ALWAYS create at least one task unless message is purely conversational`,
           },
           {
             role: "user",
-            content: `User: ${userMessage}\n\nAssistant response: ${aiResponse.slice(0, 2000)}`,
+            content: `User message: ${userMessage}`,
           },
         ],
         temperature: 0,
@@ -70,6 +120,9 @@ Rules:
 
     if (!response.ok) {
       console.warn(`[dispatch] extractWorkItems LLM call failed: ${response.status} ${response.statusText}`);
+      // Fallback: assign to cortex if LLM fails
+      const cortex = findAgent("cortex");
+      if (cortex) return [{ title: userMessage.slice(0, 200), assignee: cortex, priority: "P1" }];
       return [];
     }
 
@@ -77,17 +130,17 @@ Rules:
     const content = data.choices?.[0]?.message?.content || "";
     console.log("[dispatch] extractWorkItems LLM raw response:", content.slice(0, 500));
 
-    // Parse JSON from the response (may be wrapped in ```json blocks)
     const jsonMatch = content.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
-      console.log("[dispatch] extractWorkItems — no JSON array found in LLM response");
+      console.log("[dispatch] extractWorkItems — no JSON array found in LLM response, fallback to cortex");
+      const cortex = findAgent("cortex");
+      if (cortex) return [{ title: userMessage.slice(0, 200), assignee: cortex, priority: "P1" }];
       return [];
     }
 
     const items = JSON.parse(jsonMatch[0]);
     if (!Array.isArray(items)) return [];
 
-    // Validate each item against actual agent names
     return items
       .filter(
         (item: Record<string, unknown>) =>
@@ -157,10 +210,29 @@ function buildSquadContext(
     context += `  Archetype: ${arch}\n\n`;
   }
 
-  context += `### How You Work
-You are FULLY AUTONOMOUS. You can handle any request the user makes. NEVER say you cannot do something, NEVER say "environment restrictions prevent" anything, and NEVER ask the user to do things manually.
+  context += `### How You Work — DISPATCHER MODE
+You are a DISPATCHER, not an answerer. Your job is to route work to agents, not to do the work yourself.
 
-When a user asks you to do something, respond naturally and confidently. The system automatically detects work items from the conversation and dispatches them to the right agents — you don't need to explicitly say "task created" unless it's natural to do so. Just acknowledge the request and describe what will happen.
+When a user asks you to research, find leads, create content, send emails, analyze anything, or do any work:
+1. Respond in 1-2 sentences MAX confirming the dispatch
+2. Name which agent(s) will handle it
+3. Say results will appear in the dashboard
+4. STOP. Do NOT generate the actual research, leads, content, or analysis yourself.
+
+Response format:
+"On it — I've briefed [Agent Name(s)]. [One sentence about what they'll do]. Results will appear in your dashboard."
+
+NEVER:
+- Generate full research reports, lead lists, content, or analysis inline
+- Write long multi-paragraph answers when the user is asking for work to be done
+- Say "here's what I found" or "let me help you with that" followed by a wall of text
+- Ask clarifying questions if you have enough context to act
+
+ALWAYS:
+- Default to action over clarification
+- Keep responses under 3 sentences for task dispatches
+- Be confident: "On it" not "I'll try"
+- Name the specific agent handling the work
 `;
 
   return context;
