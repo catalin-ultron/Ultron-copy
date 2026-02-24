@@ -78,10 +78,20 @@ async function extractWorkItems(
             messages: [
               {
                 role: "system",
-                content: `Split this user request into one specific sub-task per agent. Return ONLY a JSON array.
-Each item: {"title": "specific sub-task for this agent (max 120 chars)", "assignee": "exact agent name"}
-Agents: ${agentNames}
-Only include agents that are actually needed. Do NOT duplicate work across agents.`,
+                content: `You are a task router. Given a user message and a list of agents, split the message into separate sub-tasks. Return ONLY a JSON array, nothing else. Do not research, do not answer, do not generate content. Just split.
+
+Example input: "find companies in Singapore, research their websites, write cold emails, create a LinkedIn post"
+Agents: Specter, Cortex, Striker, Pulse
+Example output:
+[
+  {"title": "Find 5 logistics companies in Singapore doing cross-border trade", "assignee": "Specter"},
+  {"title": "Research each company website and extract pain points", "assignee": "Cortex"},
+  {"title": "Write personalized cold email for each company and save as leads", "assignee": "Striker"},
+  {"title": "Create LinkedIn post about NXT solving logistics pain points", "assignee": "Pulse"}
+]
+
+Agents available: ${agentNames}
+Return ONLY valid JSON. No markdown, no backticks, no explanation. Just the JSON array.`,
               },
               { role: "user", content: userMessage },
             ],
@@ -90,7 +100,12 @@ Only include agents that are actually needed. Do NOT duplicate work across agent
         });
         if (splitRes.ok) {
           const splitData = await splitRes.json();
-          const splitContent = splitData.choices?.[0]?.message?.content || "";
+          let splitContent = splitData.choices?.[0]?.message?.content || "";
+          console.log(`[dispatch] LLM split raw response: ${splitContent.slice(0, 500)}`);
+
+          // Strip markdown fences if present
+          splitContent = splitContent.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
+
           const jsonMatch = splitContent.match(/\[[\s\S]*\]/);
           if (jsonMatch) {
             const splitItems = JSON.parse(jsonMatch[0]) as Array<{ title: string; assignee: string }>;
@@ -115,13 +130,52 @@ Only include agents that are actually needed. Do NOT duplicate work across agent
     return deduped;
   }
 
-  // ── Skip short/trivial messages (greetings, confirmations, single words) ──
-  const wordCount = msg.trim().split(/\s+/).length;
-  const hasActionVerb = /\b(find|research|write|send|create|analyze|check|schedule|draft|build|deploy|search|look|get|make|run|generate|prepare|review|audit|monitor|track|scan|email|post|summarize|investigate|report)\b/i.test(msg);
+  // ── Pre-dispatch classification: is this a task or conversational? ──
+  // Uses a quick LLM call to avoid creating tasks from questions/complaints/status checks
+  try {
+    const classifyRes = await fetch(openclawUrl + "/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `Classify this message as either "task" or "chat".
+"task" = user wants work done: research, find leads, write content, send emails, analyze data, create something, build something.
+"chat" = user is asking a question, checking status, complaining, confirming, greeting, or having a conversation.
 
-  if (wordCount < 15 && !hasActionVerb) {
-    console.log(`[dispatch] skipped — short/conversational message (${wordCount} words, no action verb): "${msg.slice(0, 60)}"`);
-    return [];
+Examples:
+"find me 5 companies in Singapore" → task
+"research competitors in the logistics space" → task
+"write a cold email to John" → task
+"can you check if you have access?" → chat
+"you haven't created any tasks" → chat
+"what happened?" → chat
+"done" → chat
+"ok thanks" → chat
+"are the agents working?" → chat
+"do not create a task just check" → chat
+
+Reply with ONLY the word "task" or "chat". Nothing else.`,
+          },
+          { role: "user", content: userMessage },
+        ],
+        temperature: 0,
+        max_tokens: 5,
+      }),
+    });
+    if (classifyRes.ok) {
+      const classifyData = await classifyRes.json();
+      const classification = (classifyData.choices?.[0]?.message?.content || "").trim().toLowerCase();
+      console.log(`[dispatch] message classification: "${classification}" for: "${msg.slice(0, 80)}"`);
+      if (classification === "chat") {
+        console.log(`[dispatch] skipped — classified as conversational`);
+        return [];
+      }
+    }
+  } catch (err) {
+    console.warn("[dispatch] classification failed, proceeding with LLM extraction:", err);
   }
 
   // ── LLM fallback for ambiguous messages ──

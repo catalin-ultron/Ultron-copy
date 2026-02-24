@@ -12,6 +12,15 @@ function getServiceClient() {
   return createClient(supabaseUrl, serviceKey || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!);
 }
 
+interface GoogleTokenRow {
+  user_id: string;
+  access_token: string;
+  refresh_token: string;
+  token_expiry: string;
+  google_email?: string;
+  updated_at?: string;
+}
+
 /**
  * Refreshes a user's Google access token if expired.
  * Returns the current (or refreshed) access token.
@@ -20,24 +29,41 @@ export async function refreshGoogleToken(userId: string): Promise<string | null>
   console.log(`[refreshGoogleToken] userId: ${userId}`);
   const db = getServiceClient();
 
-  // Use .limit(1) instead of .single() — PGRST116 occurs when multiple rows
-  // exist for the same user_id (e.g. duplicate OAuth callbacks).
+  // Query without .single() — PGRST116 occurs when multiple rows exist
+  // (e.g. duplicate OAuth callbacks). Also skip .order() in case updated_at doesn't exist.
   const { data: tokenRows, error: tokenError } = await db
     .from("google_tokens")
     .select("*")
     .eq("user_id", userId)
-    .order("updated_at", { ascending: false })
-    .limit(1);
+    .limit(10);
 
   if (tokenError) {
     console.error(`[refreshGoogleToken] query error:`, tokenError.message, tokenError.code);
     return null;
   }
 
-  const tokenRow = tokenRows?.[0] ?? null;
-  console.log(`[refreshGoogleToken] tokenRow: ${tokenRow ? `found (email: ${tokenRow.google_email || "?"})` : "NOT FOUND"}, total rows: ${tokenRows?.length ?? 0}`);
+  console.log(`[refreshGoogleToken] found ${tokenRows?.length ?? 0} token rows for user ${userId.substring(0, 8)}...`);
 
-  if (!tokenRow) return null;
+  if (!tokenRows || tokenRows.length === 0) {
+    console.log(`[refreshGoogleToken] NO token rows found — user has not connected Google`);
+    return null;
+  }
+
+  // Pick the most recently updated row
+  let tokenRow: GoogleTokenRow;
+  if (tokenRows.length === 1) {
+    tokenRow = tokenRows[0] as GoogleTokenRow;
+  } else {
+    // Multiple rows — pick the one with the latest updated_at or token_expiry
+    tokenRow = (tokenRows as GoogleTokenRow[]).sort((a, b) => {
+      const aDate = a.updated_at || a.token_expiry || "1970-01-01";
+      const bDate = b.updated_at || b.token_expiry || "1970-01-01";
+      return new Date(bDate).getTime() - new Date(aDate).getTime();
+    })[0];
+    console.log(`[refreshGoogleToken] multiple rows — picked most recent (email: ${tokenRow.google_email || "?"})`);
+  }
+
+  console.log(`[refreshGoogleToken] tokenRow: found (email: ${tokenRow.google_email || "?"}, expiry: ${tokenRow.token_expiry || "?"})`);
 
   const expiry = new Date(tokenRow.token_expiry);
   const now = new Date();
