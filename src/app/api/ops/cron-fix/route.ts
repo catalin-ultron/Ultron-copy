@@ -31,16 +31,25 @@ function getSupabase() {
 async function deleteAllJobs(maxPasses = 3): Promise<{
   totalDeleted: number;
   details: Array<{ name: string; jobId: string; action: string; error?: string }>;
+  rawListResponse?: string;
 }> {
   const details: Array<{ name: string; jobId: string; action: string; error?: string }> = [];
   let totalDeleted = 0;
+  let rawListResponse: string | undefined;
 
   for (let pass = 0; pass < maxPasses; pass++) {
     let jobs: Array<{ id: string; name: string }> = [];
     try {
       const listed = await listCronJobs();
       jobs = listed.jobs;
+      // Capture raw response for debugging
+      if (pass === 0) {
+        rawListResponse = (listed._rawResponseText as string) || JSON.stringify(listed);
+      }
       console.log(`[cron-fix] Pass ${pass + 1}: found ${jobs.length} jobs`);
+      if (jobs.length > 0) {
+        console.log(`[cron-fix] Jobs found:`, jobs.map(j => `id="${j.id}" name="${j.name}"`).join(", "));
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error(`[cron-fix] Pass ${pass + 1}: list failed: ${msg}`);
@@ -57,9 +66,8 @@ async function deleteAllJobs(maxPasses = 3): Promise<{
     }
 
     for (const job of jobs) {
-      // Use id if available, otherwise fall back to name — openclaw cron rm
-      // accepts either identifier.
-      const deleteKey = job.id || job.name;
+      // Use name first (more reliable for openclaw cron rm), then id
+      const deleteKey = job.name || job.id;
       const jobName = job.name || job.id || "unknown";
 
       if (!deleteKey) {
@@ -73,12 +81,23 @@ async function deleteAllJobs(maxPasses = 3): Promise<{
         totalDeleted++;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
+        // If deleting by name failed and we have an id, try by id
+        if (job.id && deleteKey !== job.id) {
+          try {
+            await deleteCronJob(job.id);
+            details.push({ name: jobName, jobId: job.id, action: "deleted_by_id" });
+            totalDeleted++;
+            continue;
+          } catch {
+            // Both failed
+          }
+        }
         details.push({ name: jobName, jobId: deleteKey, action: "delete_failed", error: msg });
       }
     }
   }
 
-  return { totalDeleted, details };
+  return { totalDeleted, details, rawListResponse };
 }
 
 /**
@@ -90,7 +109,7 @@ async function deleteAllJobs(maxPasses = 3): Promise<{
  */
 async function runCronFix() {
   // ── Step 1: Delete ALL existing cron jobs (loop until empty) ────────
-  const { totalDeleted, details: deleteResults } = await deleteAllJobs();
+  const { totalDeleted, details: deleteResults, rawListResponse } = await deleteAllJobs();
 
   // ── Step 2: Clean stale cronJobId from all agent configs ────────────
   let cleanedAgents = 0;
@@ -176,6 +195,8 @@ async function runCronFix() {
     deleteResults,
     createResults,
     cleanedAgents,
+    // Include raw bridge response so we can debug list parsing issues
+    _bridgeListResponse: rawListResponse ? rawListResponse.slice(0, 2000) : null,
   };
 }
 

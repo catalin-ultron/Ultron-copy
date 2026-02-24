@@ -125,56 +125,86 @@ export async function POST(req: Request) {
             : session.subscription?.id;
 
           if (userId && subscriptionId) {
-            // Get current balance before upgrade
-            const { data: subProfile } = await admin
+            // Step A: Update plan + subscription (this must succeed)
+            const { error: planError } = await admin
+              .from("profiles")
+              .update({
+                plan: "max",
+                stripe_subscription_id: subscriptionId,
+              })
+              .eq("id", userId);
+
+            if (planError) {
+              console.error("[Stripe Webhook] plan update error:", planError.message);
+            } else {
+              console.log("[Stripe Webhook] User upgraded to max:", userId);
+            }
+
+            // Step B: Grant $5 welcome credits (separate update to avoid race conditions)
+            const welcomeCredits = 5.0;
+
+            const { data: beforeProfile } = await admin
               .from("profiles")
               .select("credit_balance, openrouter_key_id")
               .eq("id", userId)
               .single();
 
-            const currentBal = subProfile?.credit_balance ?? 0;
-            const welcomeCredits = 5.0;
+            const currentBal = parseFloat(String(beforeProfile?.credit_balance ?? 0));
             const newBal = currentBal + welcomeCredits;
 
-            const { error } = await admin
+            const { error: creditError } = await admin
               .from("profiles")
-              .update({
-                plan: "max",
-                stripe_subscription_id: subscriptionId,
-                credit_balance: newBal,
-              })
+              .update({ credit_balance: newBal })
               .eq("id", userId);
 
-            if (error) {
-              console.error("[Stripe Webhook] checkout.session.completed update error:", error.message);
+            if (creditError) {
+              console.error("[Stripe Webhook] credit_balance update FAILED:", creditError.message);
             } else {
-              console.log("[Stripe Webhook] User upgraded to max:", userId, "— granted $5 welcome credits, new balance:", newBal);
+              console.log("[Stripe Webhook] credit_balance updated:", currentBal, "→", newBal);
+            }
 
-              // Log the welcome credit transaction
-              await admin.from("credit_transactions").insert({
-                user_id: userId,
-                amount: welcomeCredits,
-                type: "purchase",
-                description: "Welcome credits — plan upgrade",
-                stripe_payment_id: session.id,
-              });
+            // Step C: Verify the credit_balance actually stuck
+            const { data: afterProfile } = await admin
+              .from("profiles")
+              .select("credit_balance")
+              .eq("id", userId)
+              .single();
+            const verifiedBal = parseFloat(String(afterProfile?.credit_balance ?? 0));
+            console.log("[Stripe Webhook] credit_balance VERIFIED:", verifiedBal);
 
-              // Update OpenRouter key limit if provisioned
-              if (subProfile?.openrouter_key_id) {
-                const provisioningKey = process.env.OPENROUTER_PROVISIONING_KEY;
-                if (provisioningKey) {
-                  try {
-                    await fetch(`https://openrouter.ai/api/v1/keys/${subProfile.openrouter_key_id}`, {
-                      method: "PUT",
-                      headers: {
-                        "Authorization": `Bearer ${provisioningKey}`,
-                        "Content-Type": "application/json",
-                      },
-                      body: JSON.stringify({ limit: newBal }),
-                    });
-                  } catch (orErr) {
-                    console.error("[Stripe Webhook] OpenRouter key update error:", orErr);
-                  }
+            if (verifiedBal < welcomeCredits && !creditError) {
+              // Something overwrote it — force it again
+              console.warn("[Stripe Webhook] credit_balance was overwritten! Forcing to", newBal);
+              await admin
+                .from("profiles")
+                .update({ credit_balance: newBal })
+                .eq("id", userId);
+            }
+
+            // Step D: Log the welcome credit transaction
+            await admin.from("credit_transactions").insert({
+              user_id: userId,
+              amount: welcomeCredits,
+              type: "purchase",
+              description: "Welcome credits — plan upgrade",
+              stripe_payment_id: session.id,
+            });
+
+            // Step E: Update OpenRouter key limit if provisioned
+            if (beforeProfile?.openrouter_key_id) {
+              const provisioningKey = process.env.OPENROUTER_PROVISIONING_KEY;
+              if (provisioningKey) {
+                try {
+                  await fetch(`https://openrouter.ai/api/v1/keys/${beforeProfile.openrouter_key_id}`, {
+                    method: "PUT",
+                    headers: {
+                      "Authorization": `Bearer ${provisioningKey}`,
+                      "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({ limit: newBal }),
+                  });
+                } catch (orErr) {
+                  console.error("[Stripe Webhook] OpenRouter key update error:", orErr);
                 }
               }
             }
@@ -192,23 +222,50 @@ export async function POST(req: Request) {
           : subscription.customer?.id;
 
         // Find user by stripe_customer_id
-        const { data: profile } = await admin
+        const { data: subUpdProfile } = await admin
           .from("profiles")
-          .select("id")
+          .select("id, plan, credit_balance")
           .eq("stripe_customer_id", customerId)
           .single();
 
-        if (profile) {
+        if (subUpdProfile) {
           if (subscription.status === "active") {
             await admin
               .from("profiles")
               .update({ plan: "max" })
-              .eq("id", profile.id);
+              .eq("id", subUpdProfile.id);
+
+            // Fallback: if checkout.session.completed didn't grant welcome credits,
+            // grant them here. Check if balance is still 0 and no welcome transaction exists.
+            const bal = parseFloat(String(subUpdProfile.credit_balance ?? 0));
+            if (bal <= 0) {
+              const { count } = await admin
+                .from("credit_transactions")
+                .select("id", { count: "exact", head: true })
+                .eq("user_id", subUpdProfile.id)
+                .eq("description", "Welcome credits — plan upgrade");
+
+              if ((count || 0) === 0) {
+                console.log("[Stripe Webhook] subscription.updated fallback: granting $5 welcome credits to", subUpdProfile.id);
+                await admin
+                  .from("profiles")
+                  .update({ credit_balance: 5.0 })
+                  .eq("id", subUpdProfile.id);
+
+                await admin.from("credit_transactions").insert({
+                  user_id: subUpdProfile.id,
+                  amount: 5.0,
+                  type: "purchase",
+                  description: "Welcome credits — plan upgrade",
+                  stripe_payment_id: subscription.id,
+                });
+              }
+            }
           }
           // past_due / unpaid — keep max but could flag later
         }
 
-        await logBillingEvent(admin, event, profile?.id || null, null, subscription.status);
+        await logBillingEvent(admin, event, subUpdProfile?.id || null, null, subscription.status);
         break;
       }
 

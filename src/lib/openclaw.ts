@@ -149,16 +149,62 @@ function extractJobName(job: Record<string, unknown>): string {
 }
 
 /**
+ * Try to parse CLI text output into jobs.
+ * Handles multiple formats: "id: X | name: Y", table output, etc.
+ */
+function parseCliText(text: string): CronJob[] {
+  const jobs: CronJob[] = [];
+
+  for (const line of text.split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("─") || trimmed.startsWith("=")) continue;
+
+    // Pattern 1: "id: abc123 | name: Ultron Cron — sentinel"
+    const idMatch = trimmed.match(/(?:id|ID|Id)[:\s]+([a-zA-Z0-9_-]+)/);
+    const nameMatch = trimmed.match(/(?:name|Name)[:\s]+(.+?)(?:\s*\||$)/);
+    if (idMatch) {
+      jobs.push({
+        id: idMatch[1],
+        name: nameMatch?.[1]?.trim() || idMatch[1],
+      });
+      continue;
+    }
+
+    // Pattern 2: Table row with columns separated by | or whitespace
+    // e.g. "| abc123 | Ultron Cron — sentinel | 0 */2 * * * |"
+    const cols = trimmed.split(/\s*\|\s*/).filter(Boolean);
+    if (cols.length >= 2) {
+      const maybeId = cols[0].trim();
+      const maybeName = cols[1].trim();
+      // An ID is alphanumeric with hyphens/underscores, 5+ chars
+      if (/^[a-zA-Z0-9_-]{5,}$/.test(maybeId) && maybeName.length > 0) {
+        jobs.push({ id: maybeId, name: maybeName });
+        continue;
+      }
+    }
+
+    // Pattern 3: Just a job name on its own line (like "Ultron Cron — sentinel")
+    if (trimmed.includes("Ultron Cron")) {
+      jobs.push({ id: "", name: trimmed });
+    }
+  }
+
+  return jobs;
+}
+
+/**
  * Normalize whatever the bridge returns into a flat CronJob[].
  *
  * The bridge may return:
  *   { ok, jobs: CronJob[] }           — happy path
  *   { ok, jobs: { items: [...] } }    — wrapped object
- *   { ok, raw: "CLI text output" }    — unparseable CLI output
+ *   { ok, raw: "CLI text output" }    — raw field
+ *   { ok, stdout: "CLI text output" } — stdout field
+ *   { ok, output: "CLI text output" } — output field
  */
 function normalizeJobList(parsed: Record<string, unknown>): CronJob[] {
   // Case 1: jobs is already an array
-  if (Array.isArray(parsed.jobs)) {
+  if (Array.isArray(parsed.jobs) && parsed.jobs.length > 0) {
     return (parsed.jobs as Record<string, unknown>[]).map((j) => ({
       id: extractJobId(j),
       name: extractJobName(j),
@@ -170,7 +216,7 @@ function normalizeJobList(parsed: Record<string, unknown>): CronJob[] {
   if (parsed.jobs && typeof parsed.jobs === "object" && !Array.isArray(parsed.jobs)) {
     const obj = parsed.jobs as Record<string, unknown>;
     const nested = obj.items || obj.data || obj.cronJobs || obj.results;
-    if (Array.isArray(nested)) {
+    if (Array.isArray(nested) && nested.length > 0) {
       return (nested as Record<string, unknown>[]).map((j) => ({
         id: extractJobId(j),
         name: extractJobName(j),
@@ -179,22 +225,38 @@ function normalizeJobList(parsed: Record<string, unknown>): CronJob[] {
     }
   }
 
-  // Case 3: raw CLI text — parse line-by-line for IDs and names
-  if (parsed.raw && typeof parsed.raw === "string") {
-    const jobs: CronJob[] = [];
-    for (const line of parsed.raw.split("\n")) {
-      const idMatch = line.match(/(?:id|ID)[:\s]+([a-zA-Z0-9_-]+)/);
-      const nameMatch = line.match(/(?:name|Name)[:\s]+(.+?)(?:\s*\||$)/);
-      if (idMatch) {
-        jobs.push({
-          id: idMatch[1],
-          name: nameMatch?.[1]?.trim() || idMatch[1],
-        });
-      }
+  // Case 3: Look for ANY array in top-level keys (excluding "jobs" already checked)
+  for (const [key, val] of Object.entries(parsed)) {
+    if (key === "jobs" || key === "ok") continue;
+    if (Array.isArray(val) && val.length > 0 && typeof val[0] === "object") {
+      console.log(`[cron-bridge] normalizeJobList: found array in key "${key}" with ${val.length} items`);
+      return (val as Record<string, unknown>[]).map((j) => ({
+        id: extractJobId(j),
+        name: extractJobName(j),
+        ...j,
+      }));
     }
-    return jobs;
   }
 
+  // Case 4: CLI text output — check raw, stdout, output fields
+  const textSource = (parsed.raw || parsed.stdout || parsed.output || "") as string;
+  if (typeof textSource === "string" && textSource.length > 0) {
+    console.log(`[cron-bridge] normalizeJobList: parsing CLI text (${textSource.length} chars)`);
+    const fromText = parseCliText(textSource);
+    if (fromText.length > 0) return fromText;
+  }
+
+  // Case 5: jobs is an empty array — bridge returned [] explicitly
+  if (Array.isArray(parsed.jobs) && parsed.jobs.length === 0) {
+    // Check if there's also a stdout/raw that has the real data
+    const fallback = (parsed.stdout || parsed.raw || parsed.output || "") as string;
+    if (typeof fallback === "string" && fallback.length > 0) {
+      console.log(`[cron-bridge] normalizeJobList: jobs=[] but found text in stdout, parsing...`);
+      return parseCliText(fallback);
+    }
+  }
+
+  console.warn("[cron-bridge] normalizeJobList: could not find jobs. Keys:", Object.keys(parsed).join(", "));
   return [];
 }
 
@@ -214,17 +276,19 @@ export async function listCronJobs(): Promise<CronListResult> {
   });
 
   const text = await res.text();
-  console.log(`[cron-bridge] List response: ${res.status} ${text.slice(0, 500)}`);
+  console.log(`[cron-bridge] List raw response (${res.status}): ${text.slice(0, 1000)}`);
 
   if (!res.ok) {
     throw new Error(`Cron bridge list failed (${res.status}): ${text}`);
   }
 
   const parsed = JSON.parse(text) as Record<string, unknown>;
+  console.log(`[cron-bridge] List parsed keys: ${Object.keys(parsed).join(", ")}`);
+
   const jobs = normalizeJobList(parsed);
 
-  console.log(`[cron-bridge] Normalized ${jobs.length} jobs`);
-  return { ...parsed, jobs };
+  console.log(`[cron-bridge] Normalized ${jobs.length} jobs: ${jobs.map(j => `${j.name || j.id}`).join(", ")}`);
+  return { ...parsed, jobs, _rawResponseText: text };
 }
 
 /**
@@ -236,10 +300,11 @@ export async function deleteCronJob(jobId: string): Promise<void> {
 
   console.log(`[cron-bridge] Removing job: ${jobId}`);
 
+  // Send both jobId and name — the bridge may accept either field
   const res = await fetch(url, {
     method: "DELETE",
     headers: cronBridgeHeaders(),
-    body: JSON.stringify({ jobId }),
+    body: JSON.stringify({ jobId, name: jobId }),
   });
 
   const text = await res.text();

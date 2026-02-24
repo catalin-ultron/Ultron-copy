@@ -26,10 +26,11 @@ export function globalJobName(archetype: string): string {
   return `${GLOBAL_JOB_PREFIX} — ${archetype}`;
 }
 
-// ── Cron model — strip openrouter/ prefix that OpenClaw doesn't accept ──────
+// ── Cron model ──────────────────────────────────────────────────────────────
+// Hardcoded to gpt-4o. Do NOT read from env — OPENCLAW_CRON_MODEL on Vercel
+// was stuck on the old gpt-4o-mini value and kept overriding this.
 
-const rawCronModel = process.env.OPENCLAW_CRON_MODEL || "openai/gpt-4o";
-export const CRON_MODEL = rawCronModel.replace(/^openrouter\//, "");
+export const CRON_MODEL = "openai/gpt-4o";
 
 // ── Global cron message (dispatch-first) ────────────────────────────────────
 
