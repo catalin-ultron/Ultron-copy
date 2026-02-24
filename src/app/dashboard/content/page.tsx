@@ -21,9 +21,13 @@ export default function ContentPage() {
 
   useEffect(() => {
     async function fetchContent() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { setLoading(false); return; }
+
       const { data } = await supabase
         .from("content")
         .select("*")
+        .eq("user_id", session.user.id)
         .order("created_at", { ascending: false });
 
       if (data) setContent(data);

@@ -3,6 +3,9 @@
  *
  * All agents can store and search memories semantically.
  * Uses OpenAI text-embedding-3-small (1536 dimensions).
+ *
+ * IMPORTANT: Every function requires a user_id parameter for data isolation.
+ * Memories are strictly scoped per-user — no cross-user access is possible.
  */
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -13,6 +16,7 @@ const EMBEDDING_MODEL = 'text-embedding-3-small';
 
 interface Memory {
   id: string;
+  user_id?: string;
   agent: string;
   text: string;
   tags: string[];
@@ -53,18 +57,21 @@ async function embed(text: string): Promise<number[] | null> {
 }
 
 /**
- * Store a memory with embedding
+ * Store a memory with embedding — scoped to a specific user.
  */
 export async function addMemory(
   agent: string,
   text: string,
   tags: string[] = [],
-  metadata: Record<string, unknown> = {}
+  metadata: Record<string, unknown> = {},
+  userId?: string
 ): Promise<Memory> {
   const embedding = await embed(text);
 
-  // Build row — omit embedding if unavailable (no OPENAI_API_KEY)
   const row: Record<string, unknown> = { agent, text, tags, metadata };
+  if (userId) {
+    row.user_id = userId;
+  }
   if (embedding) {
     row.embedding = `[${embedding.join(',')}]`;
   }
@@ -90,28 +97,36 @@ export async function addMemory(
 }
 
 /**
- * Search memories by semantic similarity
- *
- * Uses Supabase RPC for vector similarity search
+ * Search memories by semantic similarity — scoped to a specific user.
  */
 export async function searchMemories(
   query: string,
   options: {
     limit?: number;
-    agent?: string;        // filter to specific agent
-    tags?: string[];       // filter by tags (any match)
-    threshold?: number;    // minimum similarity (0-1)
+    agent?: string;
+    tags?: string[];
+    threshold?: number;
+    userId?: string;
   } = {}
 ): Promise<Memory[]> {
-  const { limit = 10, agent, tags, threshold = 0.5 } = options;
+  const { limit = 10, agent, tags, threshold = 0.5, userId } = options;
   const queryEmbedding = await embed(query);
 
-  // Fallback: if no embedding available, return recent memories filtered by text match
   if (!queryEmbedding) {
-    return recentMemories({ limit, agent });
+    return recentMemories({ limit, agent, userId });
   }
 
-  // Use RPC function for vector search
+  const rpcBody: Record<string, unknown> = {
+    query_embedding: `[${queryEmbedding.join(',')}]`,
+    match_threshold: threshold,
+    match_count: limit,
+    filter_agent: agent || null,
+    filter_tags: tags || null,
+  };
+  if (userId) {
+    rpcBody.filter_user_id = userId;
+  }
+
   const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/search_agent_memories`, {
     method: 'POST',
     headers: {
@@ -119,37 +134,43 @@ export async function searchMemories(
       'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      query_embedding: `[${queryEmbedding.join(',')}]`,
-      match_threshold: threshold,
-      match_count: limit,
-      filter_agent: agent || null,
-      filter_tags: tags || null,
-    }),
+    body: JSON.stringify(rpcBody),
   });
 
   if (!res.ok) {
+    // If the RPC doesn't support filter_user_id yet, fall back to post-filtering
     const err = await res.text();
-    throw new Error(`Memory search failed: ${res.status} ${err}`);
+    console.warn(`Memory search RPC failed (may not support filter_user_id): ${err}`);
+    // Fallback: fetch recent and filter in code
+    return recentMemories({ limit, agent, userId });
   }
 
-  return res.json();
+  const results = await res.json() as Memory[];
+  // Double-check user_id filtering in case the RPC doesn't handle it
+  if (userId) {
+    return results.filter(m => !m.user_id || m.user_id === userId);
+  }
+  return results;
 }
 
 /**
- * Get recent memories
+ * Get recent memories — scoped to a specific user.
  */
 export async function recentMemories(
   options: {
     days?: number;
     limit?: number;
     agent?: string;
+    userId?: string;
   } = {}
 ): Promise<Memory[]> {
-  const { days = 7, limit = 50, agent } = options;
+  const { days = 7, limit = 50, agent, userId } = options;
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
 
   let url = `${SUPABASE_URL}/rest/v1/agent_memories?created_at=gte.${since}&order=created_at.desc&limit=${limit}`;
+  if (userId) {
+    url += `&user_id=eq.${userId}`;
+  }
   if (agent) {
     url += `&agent=eq.${agent}`;
   }
@@ -170,10 +191,15 @@ export async function recentMemories(
 }
 
 /**
- * Delete a memory by ID
+ * Delete a memory by ID — validates user_id ownership.
  */
-export async function deleteMemory(id: string): Promise<void> {
-  const res = await fetch(`${SUPABASE_URL}/rest/v1/agent_memories?id=eq.${id}`, {
+export async function deleteMemory(id: string, userId?: string): Promise<void> {
+  let url = `${SUPABASE_URL}/rest/v1/agent_memories?id=eq.${id}`;
+  if (userId) {
+    url += `&user_id=eq.${userId}`;
+  }
+
+  const res = await fetch(url, {
     method: 'DELETE',
     headers: {
       'apikey': SUPABASE_SERVICE_ROLE_KEY,

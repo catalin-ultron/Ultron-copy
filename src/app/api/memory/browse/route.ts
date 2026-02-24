@@ -31,7 +31,7 @@ export async function POST(req: Request) {
       const { days = 30, limit = 100, agent } = body;
       try {
         const { recentMemories } = await import("@/lib/agentMemory");
-        const memories = await recentMemories({ days, limit, agent });
+        const memories = await recentMemories({ days, limit, agent, userId: session.user.id });
         return Response.json({ ok: true, memories });
       } catch {
         return Response.json({ ok: true, memories: [] });
@@ -45,7 +45,7 @@ export async function POST(req: Request) {
       }
       try {
         const { searchMemories } = await import("@/lib/agentMemory");
-        const memories = await searchMemories(query, { limit, agent, tags, threshold });
+        const memories = await searchMemories(query, { limit, agent, tags, threshold, userId: session.user.id });
         return Response.json({ ok: true, memories });
       } catch {
         return Response.json({ ok: true, memories: [] });
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
       }
       try {
         const { deleteMemory } = await import("@/lib/agentMemory");
-        await deleteMemory(id);
+        await deleteMemory(id, session.user.id);
         return Response.json({ ok: true });
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);

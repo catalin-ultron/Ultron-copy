@@ -14,8 +14,10 @@ export default function ChannelsPage() {
   useEffect(() => {
     async function fetchChannels() {
       const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { setLoading(false); return; }
+
       const [channelsRes, profileRes] = await Promise.all([
-        supabase.from("channel_connections").select("*"),
+        supabase.from("channel_connections").select("*").eq("user_id", session.user.id),
         fetch("/api/profile", {
           headers: session?.access_token
             ? { Authorization: `Bearer ${session.access_token}` }

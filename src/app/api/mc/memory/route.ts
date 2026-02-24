@@ -31,7 +31,7 @@ export async function POST(req: Request) {
       }
 
       const { addMemory } = await import("@/lib/agentMemory");
-      const memory = await addMemory(agent, text, tags || [], metadata || {});
+      const memory = await addMemory(agent, text, tags || [], metadata || {}, auth.userId);
       return Response.json({ ok: true, memory }, { headers: corsHeaders });
     }
 
@@ -50,6 +50,7 @@ export async function POST(req: Request) {
         agent: agent as string | undefined,
         tags: tags as string[] | undefined,
         threshold: threshold as number | undefined,
+        userId: auth.userId,
       });
       return Response.json({ ok: true, memories }, { headers: corsHeaders });
     }
@@ -60,6 +61,7 @@ export async function POST(req: Request) {
         days: body.days as number | undefined,
         limit: body.limit as number | undefined,
         agent: body.agent as string | undefined,
+        userId: auth.userId,
       });
       return Response.json({ ok: true, memories }, { headers: corsHeaders });
     }
@@ -74,7 +76,7 @@ export async function POST(req: Request) {
       }
 
       const { deleteMemory } = await import("@/lib/agentMemory");
-      await deleteMemory(id);
+      await deleteMemory(id, auth.userId);
       return Response.json({ ok: true }, { headers: corsHeaders });
     }
 

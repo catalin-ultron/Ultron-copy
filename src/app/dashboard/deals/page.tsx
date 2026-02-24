@@ -19,15 +19,26 @@ export default function DealsPage() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const [userId, setUserId] = useState<string | null>(null);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (session) setUserId(session.user.id);
+    });
+  }, []);
+
   const fetchDeals = useCallback(async () => {
+    if (!userId) { setLoading(false); return; }
+
     const { data } = await supabase
       .from("deals")
       .select("*")
+      .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
     if (data) setDeals(data);
     setLoading(false);
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     fetchDeals();
