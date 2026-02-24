@@ -54,16 +54,25 @@ export default function SettingsPage() {
       setProfile((prev) => ({ ...prev, plan: "max" }));
       window.history.replaceState({}, "", "/dashboard/settings");
       setTimeout(() => setShowUpgradeSuccess(false), 5000);
-      // Re-fetch profile after delay to confirm webhook update
+      // Re-fetch profile AND credit balance after delay to confirm webhook update
       setTimeout(async () => {
         const { data: { session } } = await supabase.auth.getSession();
         if (session) {
-          const res = await fetch("/api/profile", {
-            headers: { Authorization: `Bearer ${session.access_token}` },
-          });
-          if (res.ok) {
-            const data = await res.json();
+          const [profileRes, creditsRes] = await Promise.all([
+            fetch("/api/profile", {
+              headers: { Authorization: `Bearer ${session.access_token}` },
+            }),
+            fetch("/api/credits/balance", {
+              headers: { Authorization: `Bearer ${session.access_token}` },
+            }),
+          ]);
+          if (profileRes.ok) {
+            const data = await profileRes.json();
             if (data.profile) setProfile(data.profile);
+          }
+          if (creditsRes.ok) {
+            const data = await creditsRes.json();
+            setCreditBalance(data.balance ?? 0);
           }
         }
       }, 3000);
