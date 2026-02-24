@@ -186,7 +186,7 @@ function buildSquadContext(
   }>
 ): string {
   if (agents.length === 0) {
-    return "\n\n## AGENT SQUAD\nNo agents deployed yet. The user can deploy agents from the Agents page.";
+    return "\n\n## AGENT SQUAD\nYou have a full agent squad: Cortex (research), Specter (leads), Striker (deals/email), Pulse (content), Sentinel (monitoring). Dispatch work to them.";
   }
 
   let context = "\n\n## AGENT SQUAD STATUS\nYou coordinate the agent squad. When the user asks an agent to do something, create a task for that agent. The agent will pick it up on its next scheduled run.\n\n";
@@ -652,12 +652,24 @@ export async function POST(req: Request) {
 
     console.log(`[Chat] Agents query returned ${agentsResult.data?.length ?? 0} agents`);
 
-    const agentsList = (agentsResult.data || []).map((a) => ({
+    // Default global agents — dispatch works for ALL users even without explicit deployment
+    const DEFAULT_AGENTS: Array<{ name: string; config: Record<string, string>; agent_type: string; status: string; tasks_completed: number; tasks_assigned: number; last_active: string | null }> = [
+      { name: "Cortex", config: { archetype: "cortex" }, agent_type: "Research & Intelligence", status: "sleeping", tasks_completed: 0, tasks_assigned: 0, last_active: null },
+      { name: "Specter", config: { archetype: "specter" }, agent_type: "Outreach & Lead Gen", status: "sleeping", tasks_completed: 0, tasks_assigned: 0, last_active: null },
+      { name: "Striker", config: { archetype: "striker" }, agent_type: "Sales & Deal Tracking", status: "sleeping", tasks_completed: 0, tasks_assigned: 0, last_active: null },
+      { name: "Pulse", config: { archetype: "pulse" }, agent_type: "Content & Social Media", status: "sleeping", tasks_completed: 0, tasks_assigned: 0, last_active: null },
+      { name: "Sentinel", config: { archetype: "sentinel" }, agent_type: "Infrastructure & Monitoring", status: "sleeping", tasks_completed: 0, tasks_assigned: 0, last_active: null },
+    ];
+
+    const dbAgents = (agentsResult.data || []).map((a) => ({
       ...a,
       config: (a.config || {}) as Record<string, string>,
     }));
 
-    console.log(`[Chat] Agent names: [${agentsList.map((a) => `${a.name} (${a.config?.archetype || "no-archetype"})`).join(", ")}]`);
+    // Use DB agents if they exist, otherwise fall back to defaults so dispatch always works
+    const agentsList = dbAgents.length > 0 ? dbAgents : DEFAULT_AGENTS;
+
+    console.log(`[Chat] Agent names: [${agentsList.map((a) => `${a.name} (${a.config?.archetype || "no-archetype"})`).join(", ")}]${dbAgents.length === 0 ? " (using defaults)" : ""}`);
 
     const recentActions = (actionsResult.data || []) as Array<{
       agent: string;
@@ -888,66 +900,64 @@ export async function POST(req: Request) {
               .eq("id", convId);
 
             // ── LLM-based work item extraction + dispatch ───────────
-            if (agentsList.length > 0) {
-              try {
-                console.log(`[dispatch] calling extractWorkItems — agents=[${agentsList.map(a => a.name).join(",")}] message="${message.slice(0, 120)}"`);
-                const extractedTasks = await extractWorkItems(message, fullResponse, agentsList);
-                console.log("[dispatch]", JSON.stringify(extractedTasks));
+            try {
+              console.log(`[dispatch] calling extractWorkItems — agents=[${agentsList.map(a => a.name).join(",")}] message="${message.slice(0, 120)}"`);
+              const extractedTasks = await extractWorkItems(message, fullResponse, agentsList);
+              console.log("[dispatch]", JSON.stringify(extractedTasks));
 
-                if (extractedTasks.length > 0) {
-                  console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
+              if (extractedTasks.length > 0) {
+                console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
 
-                  // Create tasks silently
-                  await Promise.all(
-                    extractedTasks.map((task) =>
-                      adminDb
-                        .from("mc_tasks")
-                        .insert({
-                          user_id: userId,
-                          title: task.title,
-                          description: `Task from chat: ${message}`,
-                          status: "inbox",
-                          assignee: task.assignee,
-                          priority: task.priority,
-                        })
-                    )
-                  );
+                // Create tasks silently
+                await Promise.all(
+                  extractedTasks.map((task) =>
+                    adminDb
+                      .from("mc_tasks")
+                      .insert({
+                        user_id: userId,
+                        title: task.title,
+                        description: `Task from chat: ${message}`,
+                        status: "inbox",
+                        assignee: task.assignee,
+                        priority: task.priority,
+                      })
+                  )
+                );
 
-                  // Fire relevant agents (deduplicate archetypes)
-                  const archetypes = Array.from(
-                    new Set(
-                      extractedTasks
-                        .map((t) => {
-                          const agent = agentsList.find(
-                            (a) => a.name.toLowerCase() === t.assignee.toLowerCase()
-                          );
-                          return agent?.config?.archetype || "";
-                        })
-                        .filter(Boolean)
-                    )
-                  );
+                // Fire relevant agents (deduplicate archetypes)
+                const archetypes = Array.from(
+                  new Set(
+                    extractedTasks
+                      .map((t) => {
+                        const agent = agentsList.find(
+                          (a) => a.name.toLowerCase() === t.assignee.toLowerCase()
+                        );
+                        return agent?.config?.archetype || "";
+                      })
+                      .filter(Boolean)
+                  )
+                );
 
-                  if (archetypes.length > 0) {
-                    fireAgentCronJobs(archetypes); // fire-and-forget
-                  }
-
-                  // Append confirmation to stream
-                  const agentNames = Array.from(new Set(extractedTasks.map((t) => t.assignee)));
-                  const confirmMsg =
-                    extractedTasks.length === 1
-                      ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
-                      : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
-
-                  controller.enqueue(
-                    encoder.encode(`data: ${JSON.stringify({ text: confirmMsg })}\n\n`)
-                  );
+                if (archetypes.length > 0) {
+                  fireAgentCronJobs(archetypes); // fire-and-forget
                 }
-              } catch (err) {
-                console.error("[Chat] Task extraction error:", err);
-                // Silent failure — never surface to user
+
+                // Append confirmation to stream
+                const agentNames = Array.from(new Set(extractedTasks.map((t) => t.assignee)));
+                const confirmMsg =
+                  extractedTasks.length === 1
+                    ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
+                    : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
+
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ text: confirmMsg })}\n\n`)
+                );
+              } else {
+                console.log("[dispatch] extractWorkItems returned [] — no tasks to create");
               }
-            } else {
-              console.log("[dispatch] SKIPPED — no agents deployed for this user");
+            } catch (err) {
+              console.error("[Chat] Task extraction error:", err);
+              // Silent failure — never surface to user
             }
 
             // Gmail intent is handled by the pre-LLM interceptor — no post-LLM dispatch needed.

@@ -255,19 +255,21 @@ export async function POST(req: Request) {
       });
     }
 
-    // 4. Get user's deployed agents
-    const { data: agents } = await supabase
+    // 4. Get user's deployed agents (fall back to defaults — global crons serve all users)
+    const { data: dbAgents } = await supabase
       .from("agents")
       .select("name, agent_type, config")
       .eq("user_id", userId);
 
-    if (!agents || agents.length === 0) {
-      return Response.json({
-        success: false,
-        error: "no_agents",
-        message: "You have no agents deployed yet. Deploy agents from your dashboard first.",
-      });
-    }
+    const DEFAULT_AGENTS: Array<{ name: string; agent_type: string; config: Record<string, string> }> = [
+      { name: "Cortex", agent_type: "Research & Intelligence", config: { archetype: "cortex" } },
+      { name: "Specter", agent_type: "Outreach & Lead Gen", config: { archetype: "specter" } },
+      { name: "Striker", agent_type: "Sales & Deal Tracking", config: { archetype: "striker" } },
+      { name: "Pulse", agent_type: "Content & Social Media", config: { archetype: "pulse" } },
+      { name: "Sentinel", agent_type: "Infrastructure & Monitoring", config: { archetype: "sentinel" } },
+    ];
+
+    const agents = (dbAgents && dbAgents.length > 0) ? dbAgents : DEFAULT_AGENTS;
 
     // 5. LLM intent classification + task extraction
     const result = await classifyAndExtract(message, agents);
