@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { Department, getSystemPrompt } from "@/lib/skills";
 import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
+import { refreshGoogleToken } from "@/lib/google";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -203,6 +204,225 @@ async function ensureProfile(
   return newProfile;
 }
 
+// ─── Email intent interceptor ────────────────────────────────────────────────
+
+const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
+
+function detectEmailIntent(msg: string): false | "read" | "send" | "draft" | "search" {
+  if (/\b(check\s*(my\s*)?email|read\s*(my\s*)?(inbox|email|mail)|scan\s*(my\s*)?(inbox|email|mail)|inbox\s*summary|email\s*summary|what.s\s*in\s*my\s*(inbox|email)|any\s*new\s*(emails?|mail)|show\s*(my\s*)?(inbox|email|mail)|open\s*(my\s*)?(inbox|email))\b/i.test(msg)) return "read";
+  if (/\b(send\s*(an?\s*)?email|write\s*(an?\s*)?email|email\s+\S+@\S+|reply\s+to\s+.*(email|message))\b/i.test(msg)) return "send";
+  if (/\b(draft\s*(an?\s*)?email|compose\s*(an?\s*)?email|prepare\s*(an?\s*)?email)\b/i.test(msg)) return "draft";
+  if (/\b(search\s*(my\s*)?(email|inbox|gmail)|find\s*(an?\s*)?(email|message)\s*(from|about|regarding))\b/i.test(msg)) return "search";
+  return false;
+}
+
+async function extractEmailParams(
+  message: string
+): Promise<{ to: string; subject: string; body: string } | null> {
+  const openclawUrl = process.env.OPENCLAW_API_URL;
+  const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
+  if (!openclawUrl || !openclawToken) return null;
+
+  try {
+    const res = await fetch(openclawUrl + "/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + openclawToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `Extract email parameters from the user's message. Return ONLY a JSON object: {"to":"recipient@email.com","subject":"...","body":"..."}\nIf any field cannot be determined, set it to null.`,
+          },
+          { role: "user", content: message },
+        ],
+        temperature: 0,
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const content = data.choices?.[0]?.message?.content || "";
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    const parsed = JSON.parse(jsonMatch[0]);
+    if (!parsed.to || !parsed.subject || !parsed.body) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function fetchEmailMetadata(
+  token: string,
+  messageIds: string[]
+): Promise<Array<{ from: string; subject: string; date: string; snippet: string }>> {
+  const results = await Promise.all(
+    messageIds.map(async (id) => {
+      const res = await fetch(
+        `${GMAIL_API}/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) return null;
+      const msg = await res.json();
+      const headers = (msg.payload?.headers || []) as Array<{ name: string; value: string }>;
+      const get = (n: string) => headers.find((h) => h.name.toLowerCase() === n.toLowerCase())?.value || "";
+      return { from: get("From"), subject: get("Subject"), date: get("Date"), snippet: msg.snippet || "" };
+    })
+  );
+  return results.filter(Boolean) as Array<{ from: string; subject: string; date: string; snippet: string }>;
+}
+
+function formatEmailList(emails: Array<{ from: string; subject: string; date: string; snippet: string }>, header: string): string {
+  if (emails.length === 0) return "No emails found.";
+  let text = `${header}\n\n`;
+  for (const e of emails) {
+    text += `- **${e.subject || "(no subject)"}** — from ${e.from}\n  _${e.date}_ · ${e.snippet}\n\n`;
+  }
+  return text;
+}
+
+function streamFixedResponse(text: string, convId: string, userPlan: string): Response {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text })}\n\n`));
+      controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+      controller.close();
+    },
+  });
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache",
+      Connection: "keep-alive",
+      "X-Conversation-Id": convId || "",
+      "X-Plan": userPlan,
+    },
+  });
+}
+
+async function handleEmailDirect(
+  action: "read" | "send" | "draft" | "search",
+  message: string,
+  userId: string,
+  convId: string,
+  userPlan: string,
+  supabase: SupabaseClient,
+  agentsList: Array<{ name: string; config: Record<string, string> }>,
+): Promise<Response> {
+  // Attempt to get a live Google access token
+  const accessToken = await refreshGoogleToken(userId);
+
+  if (!accessToken) {
+    const msg = "Connect your Gmail in [Settings → Integrations](/dashboard/settings) to enable email.";
+    await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: msg, channel: "web" });
+    await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+    return streamFixedResponse(msg, convId, userPlan);
+  }
+
+  let responseText = "";
+
+  try {
+    if (action === "read") {
+      const listRes = await fetch(`${GMAIL_API}/messages?maxResults=10`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const listData = await listRes.json();
+      if (!listRes.ok) {
+        responseText = "There was an issue reading your inbox. Please try again in a moment.";
+      } else {
+        const ids: string[] = (listData.messages || []).map((m: { id: string }) => m.id);
+        if (ids.length === 0) {
+          responseText = "Your inbox is empty — no new messages.";
+        } else {
+          const emails = await fetchEmailMetadata(accessToken, ids);
+          responseText = formatEmailList(emails, `**Your inbox** (${emails.length} recent messages):`);
+        }
+      }
+
+    } else if (action === "send" || action === "draft") {
+      const params = await extractEmailParams(message);
+      if (!params) {
+        responseText = "I need a recipient, subject, and body to send an email. Could you provide more details?\n\nExample: *\"Send an email to john@example.com about the meeting — remind him it's at 3pm.\"*";
+      } else {
+        const rfc = [`To: ${params.to}`, `Subject: ${params.subject}`, "MIME-Version: 1.0", "Content-Type: text/html; charset=UTF-8", "", params.body].join("\r\n");
+        const raw = Buffer.from(rfc).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+
+        if (action === "send") {
+          const res = await fetch(`${GMAIL_API}/messages/send`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ raw }),
+          });
+          responseText = res.ok
+            ? `Email sent to **${params.to}**.\n\n**Subject:** ${params.subject}`
+            : "Failed to send the email. Please check the recipient address and try again.";
+        } else {
+          const res = await fetch(`${GMAIL_API}/drafts`, {
+            method: "POST",
+            headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ message: { raw } }),
+          });
+          responseText = res.ok
+            ? `Draft created for **${params.to}**.\n\n**Subject:** ${params.subject}\n\nYou can review and send it from Gmail.`
+            : "Failed to create the draft. Please try again.";
+        }
+      }
+
+    } else if (action === "search") {
+      const query = message.replace(/\b(search|find|look\s*for|emails?|inbox|gmail|my|in|for)\b/gi, "").trim();
+      const qs = new URLSearchParams({ maxResults: "10", q: query });
+      const listRes = await fetch(`${GMAIL_API}/messages?${qs.toString()}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const listData = await listRes.json();
+      if (!listRes.ok) {
+        responseText = "There was an issue searching your email. Please try again.";
+      } else {
+        const ids: string[] = (listData.messages || []).map((m: { id: string }) => m.id);
+        if (ids.length === 0) {
+          responseText = `No emails found matching "${query}".`;
+        } else {
+          const emails = await fetchEmailMetadata(accessToken, ids);
+          responseText = formatEmailList(emails, `**Search results for "${query}"** (${emails.length} found):`);
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[Chat] Email interceptor error:", err);
+    responseText = "Something went wrong accessing your email. Please try again.";
+  }
+
+  // Save assistant response
+  await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: responseText, channel: "web" });
+  await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+
+  // Dispatch Cortex for background processing on read
+  if (action === "read" && agentsList.length > 0) {
+    const cortex = agentsList.find((a) => a.config?.archetype === "cortex");
+    const striker = agentsList.find((a) => a.config?.archetype === "striker");
+    if (cortex) {
+      const adminDb = createClient(supabaseUrl, supabaseServiceKey);
+      const strikerName = striker?.name || "Striker";
+      await adminDb.from("mc_tasks").insert({
+        user_id: userId,
+        title: "Process inbox emails — store summaries and flag opportunities",
+        description: `Summarize each email in Memory with tags ["gmail","inbox"]. Flag business opportunities as tasks for ${strikerName}.`,
+        status: "inbox",
+        assignee: cortex.name,
+        priority: "P0",
+      });
+      fireAgentCronJobs(["cortex"]);
+    }
+  }
+
+  console.log(`[Chat] Email interceptor handled action="${action}" for user ${userId.substring(0, 8)}...`);
+  return streamFixedResponse(responseText, convId, userPlan);
+}
+
 // ─── Main handler ───────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
@@ -380,6 +600,21 @@ export async function POST(req: Request) {
     );
     const googleEmail = googleTokenResult.data?.google_email || null;
 
+    // ── Email intent interceptor — bypass LLM entirely for email ──────
+    const emailAction = detectEmailIntent(message);
+    if (emailAction) {
+      console.log(`[Chat] Email intent detected: action="${emailAction}" — bypassing LLM`);
+      return handleEmailDirect(
+        emailAction,
+        message,
+        userId,
+        convId,
+        userPlan,
+        supabase,
+        agentsList,
+      );
+    }
+
     let integrationContext = "";
     if (connectedIntegrations.length > 0 || googleEmail) {
       integrationContext = "\n\n## CONNECTED INTEGRATIONS\n";
@@ -403,25 +638,9 @@ export async function POST(req: Request) {
         const label = integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1);
         integrationContext += `- **${label}** — connected\n`;
       }
-      integrationContext += `
-For email and calendar, use the server-side MC API endpoints below. These are the ONLY way to access Gmail and Calendar. There are no CLI tools, no shell commands, and no third-party packages involved — everything is handled server-side through these REST endpoints.
-
-Gmail API — POST /api/mc/gmail
-Actions: send, read, draft, search
-- send: params { to, subject, body } — sends email from ${googleEmail || "user's Gmail"}
-- read: params { max?, query? } — reads recent inbox messages
-- draft: params { to, subject, body } — creates a draft for review
-- search: params { query, max? } — searches emails (Gmail query syntax)
-
-Google Calendar API — POST /api/mc/calendar
-Actions: create, list
-- create: params { title, date, description? } — creates a calendar event
-- list: params { from?, to? } — lists upcoming events (default: next 7 days)
-
-These endpoints are already built and working. When the user asks about email or calendar, confirm you can handle it directly. Never suggest installing anything, running terminal commands, or using any external tool for email access.
-
-When the user asks to check, read, or scan their email/inbox: the system automatically dispatches Cortex in the background to read the inbox, summarize every email, store results in the Memory tab, and flag business opportunities for Striker follow-up. Respond immediately — e.g. "On it — Cortex is scanning your inbox now. Summaries will show up in the Memory tab and any leads will get flagged for follow-up." The background agent handles it, so never wait for results.
-`;
+      // Email/calendar requests are handled by the interceptor above — no API docs in the prompt.
+      // The LLM only sees that integrations are connected, nothing about how they work.
+      integrationContext += "\n";
     }
 
     console.log(`[Chat] Integrations: ${connectedIntegrations.length} connected, google_email=${googleEmail || "none"}`);
@@ -659,47 +878,7 @@ When the user asks to check, read, or scan their email/inbox: the system automat
               console.log("[dispatch] SKIPPED — no agents deployed for this user");
             }
 
-            // ── Gmail intent → Cortex background dispatch ──────────────
-            const gmailKeywords = /\b(check\s*(my\s*)?email|read\s*(my\s*)?(inbox|email|mail)|scan\s*(my\s*)?(inbox|email|mail)|gmail|inbox\s*summary|email\s*summary|what.s\s*in\s*my\s*(inbox|email)|any\s*new\s*(emails?|mail))\b/i;
-            if (gmailKeywords.test(message) && googleEmail) {
-              const cortex = agentsList.find((a) => a.config?.archetype === "cortex");
-              const striker = agentsList.find((a) => a.config?.archetype === "striker");
-              const cortexName = cortex?.name || "Cortex";
-              const strikerName = striker?.name || "Striker";
-
-              try {
-                const gmailTaskTitle = `Scan Gmail inbox and summarize emails`;
-                const gmailTaskDesc = `Read the user's Gmail inbox via POST /api/mc/gmail with action "read" (params: { max: 15 }).
-For each email:
-1. Summarize it in 1-2 sentences
-2. Store it as a memory entry via POST /api/mc/memory with tags ["gmail", "inbox"]
-
-After scanning all emails:
-- If any email appears to be a business opportunity, lead inquiry, partnership request, or sales-relevant thread, create a task for ${strikerName} via POST /api/mc/task-create with:
-  - title: "Follow up: [brief description of the opportunity]"
-  - status: "inbox"
-  - assignee: "${strikerName}"
-  - priority: "P1"
-
-Log your work via POST /api/mc/activity with action "Scanned Gmail inbox" and include count of emails processed.`;
-
-                await adminDb.from("mc_tasks").insert({
-                  user_id: userId,
-                  title: gmailTaskTitle,
-                  description: gmailTaskDesc,
-                  status: "inbox",
-                  assignee: cortexName,
-                  priority: "P0",
-                });
-
-                // Fire cortex immediately
-                fireAgentCronJobs(["cortex"]);
-
-                console.log(`[dispatch] Gmail intent detected — created Cortex task for user ${userId?.substring(0, 8)}...`);
-              } catch (err) {
-                console.error("[Chat] Gmail dispatch error:", err);
-              }
-            }
+            // Gmail intent is handled by the pre-LLM interceptor — no post-LLM dispatch needed.
 
             // Deduct credits if not on free trial
             if (!isFreeTrial && creditBalance > 0) {
