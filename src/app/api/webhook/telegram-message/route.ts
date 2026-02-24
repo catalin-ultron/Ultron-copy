@@ -1,116 +1,138 @@
 import { createClient } from "@supabase/supabase-js";
+import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 
 export const runtime = "edge";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const webhookSecret = process.env.WEBHOOK_SECRET!;
-const cronBridgeUrl = process.env.CRON_BRIDGE_URL || "";
 
-// ── Keyword → archetype routing ─────────────────────────────────────────────
+// ── LLM intent classification + task extraction ─────────────────────────────
 
-const ARCHETYPE_KEYWORDS: Record<string, string[]> = {
-  sentinel: [
-    "code", "infrastructure", "monitor", "deploy", "server", "bug", "error",
-    "fix", "build", "ci", "devops", "uptime", "alert", "incident", "debug",
-  ],
-  cortex: [
-    "research", "analyze", "competitor", "market", "data", "report", "industry",
-    "investigate", "study", "trend", "insight", "benchmark", "analysis",
-  ],
-  specter: [
-    "outreach", "lead", "prospect", "cold email", "find contacts", "email list",
-    "generate leads", "scrape", "enrich", "verify email", "apollo",
-  ],
-  striker: [
-    "deal", "sale", "crm", "pipeline", "close", "follow up", "proposal",
-    "pricing", "negotiate", "contract", "revenue", "hubspot", "invoice",
-  ],
-  pulse: [
-    "content", "post", "social media", "blog", "newsletter", "campaign",
-    "linkedin", "twitter", "article", "schedule post", "copy", "caption",
-  ],
-};
+async function classifyAndExtract(
+  message: string,
+  agents: Array<{ name: string; agent_type: string; config: Record<string, string> | null }>
+): Promise<{
+  intent: "conversational" | "task";
+  reply: string;
+  tasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }>;
+}> {
+  const openclawUrl = process.env.OPENCLAW_API_URL;
+  const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
 
-/** Score each archetype by keyword hits. Returns best match or "cortex" as default. */
-function routeToArchetype(message: string): string {
-  const lower = message.toLowerCase();
-  let best = "cortex";
-  let bestScore = 0;
-
-  for (const [archetype, keywords] of Object.entries(ARCHETYPE_KEYWORDS)) {
-    let score = 0;
-    for (const kw of keywords) {
-      if (lower.includes(kw)) score++;
-    }
-    if (score > bestScore) {
-      bestScore = score;
-      best = archetype;
-    }
+  if (!openclawUrl || !openclawToken) {
+    return { intent: "conversational", reply: "Hey! Send me a task and I'll route it to the right agent.", tasks: [] };
   }
 
-  return best;
+  const agentList = agents
+    .map((a) => `- ${a.name} (${a.config?.archetype || "general"}): ${ARCHETYPES[a.config?.archetype || ""]?.role || a.agent_type}`)
+    .join("\n");
+
+  try {
+    const response = await fetch(openclawUrl + "/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + openclawToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `You are Ultron, an AI business assistant on Telegram. Classify the user's message and respond.
+
+Available agents:
+${agentList}
+
+Return ONLY valid JSON in this exact format:
+
+For conversational messages (greetings, questions, status checks):
+{"intent": "conversational", "reply": "your friendly natural response", "tasks": []}
+
+For actionable requests (find leads, write content, research competitors, etc.):
+{"intent": "task", "reply": "brief confirmation of what will happen", "tasks": [{"title": "short task title", "assignee": "exact agent name", "priority": "P1"}]}
+
+Rules:
+- Keep replies concise (1-2 sentences max for Telegram)
+- Match tasks to the most relevant agent by their role
+- Use exact agent names from the list
+- Priority: P0 = urgent, P1 = normal, P2 = low
+- Be friendly and confident`,
+          },
+          { role: "user", content: message },
+        ],
+        temperature: 0.3,
+      }),
+    });
+
+    if (!response.ok) {
+      console.error("[telegram] LLM classify failed:", response.status);
+      return fallbackClassify(message, agents);
+    }
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || "";
+
+    // Parse JSON from response
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return fallbackClassify(message, agents);
+
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    // Validate tasks have valid agent names
+    const validTasks = (parsed.tasks || [])
+      .filter(
+        (t: Record<string, unknown>) =>
+          t.title &&
+          t.assignee &&
+          agents.some((a) => a.name.toLowerCase() === String(t.assignee).toLowerCase())
+      )
+      .map((t: Record<string, unknown>) => ({
+        title: String(t.title).slice(0, 120),
+        assignee:
+          agents.find((a) => a.name.toLowerCase() === String(t.assignee).toLowerCase())
+            ?.name || agents[0].name,
+        priority: (["P0", "P1", "P2"].includes(String(t.priority))
+          ? String(t.priority)
+          : "P1") as "P0" | "P1" | "P2",
+      }));
+
+    return {
+      intent: parsed.intent === "task" && validTasks.length > 0 ? "task" : "conversational",
+      reply: String(parsed.reply || "Got it!"),
+      tasks: validTasks,
+    };
+  } catch (err) {
+    console.error("[telegram] LLM classify error:", err);
+    return fallbackClassify(message, agents);
+  }
 }
 
-/** Truncate a message into a task title (max 120 chars). */
-function toTaskTitle(message: string): string {
-  const cleaned = message.replace(/\n+/g, " ").trim();
-  return cleaned.length > 120 ? cleaned.slice(0, 117) + "..." : cleaned;
-}
-
-// ── Intent detection ────────────────────────────────────────────────────────
-
-const CONVERSATIONAL_PATTERNS = [
-  /^(hi|hey|hello|yo|sup|good morning|good evening|gm|gn)\b/i,
-  /^(thanks|thank you|thx|ty|cheers)\b/i,
-  /^(how are you|what's up|how's it going|how do you work)\b/i,
-  /^(yes|no|ok|okay|sure|got it|cool|nice|great|awesome)\b/i,
-  /^(status|update|report|show me|what happened)\b/i,
-];
-
-const TASK_PATTERNS = [
-  /\b(find|search|scrape|generate|create|write|draft|compose|build|deploy|send|email|reach out|follow up|schedule|post)\b/i,
-  /\b(run|execute|start|launch|trigger|analyze|research|investigate|monitor|track|set up|configure)\b/i,
-  /\b(tell .+ to|ask .+ to|have .+ do|make .+ do)\b/i,
-];
-
-/**
- * Classify message intent:
- * - "task": user wants an agent to do something → create task
- * - "conversational": user is chatting/asking questions → reply without task
- */
-function classifyIntent(message: string): "task" | "conversational" {
+/** Simple fallback if LLM is unavailable */
+function fallbackClassify(
+  message: string,
+  agents: Array<{ name: string; agent_type: string; config: Record<string, string> | null }>
+): { intent: "conversational" | "task"; reply: string; tasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> } {
   const trimmed = message.trim();
-
-  // Very short messages are usually conversational
-  if (trimmed.length < 8) return "conversational";
-
-  let taskScore = 0;
-  for (const pattern of TASK_PATTERNS) {
-    if (pattern.test(trimmed)) taskScore++;
+  if (trimmed.length < 15 || /^(hi|hey|hello|thanks|ok|yes|no|status|update)\b/i.test(trimmed)) {
+    const names = agents.map((a) => a.name).join(", ");
+    return {
+      intent: "conversational",
+      reply: `Hey! Your agents (${names}) are standing by. Send a task like "find leads in SaaS" or "write a LinkedIn post".`,
+      tasks: [],
+    };
   }
-
-  let convScore = 0;
-  for (const pattern of CONVERSATIONAL_PATTERNS) {
-    if (pattern.test(trimmed)) convScore++;
-  }
-
-  // If mentions archetype keywords, lean toward task
-  const lower = trimmed.toLowerCase();
-  for (const keywords of Object.values(ARCHETYPE_KEYWORDS)) {
-    for (const kw of keywords) {
-      if (lower.includes(kw)) {
-        taskScore += 0.5;
-        break;
-      }
-    }
-  }
-
-  if (taskScore > convScore) return "task";
-  if (convScore > 0 && taskScore === 0) return "conversational";
-
-  // Default to task for longer messages (more likely to be instructions)
-  return trimmed.length > 40 ? "task" : "conversational";
+  // Default: assign to first agent
+  return {
+    intent: "task",
+    reply: `Task created for ${agents[0].name} — they'll pick this up shortly.`,
+    tasks: [{
+      title: trimmed.length > 120 ? trimmed.slice(0, 117) + "..." : trimmed,
+      assignee: agents[0].name,
+      priority: "P1",
+    }],
+  };
 }
 
 // ── Handler ─────────────────────────────────────────────────────────────────
@@ -206,63 +228,37 @@ export async function POST(req: Request) {
       });
     }
 
-    // 5. Intent detection — conversational vs task
-    const intent = classifyIntent(message);
-    console.log(`[telegram] Intent: ${intent} for message: "${message.slice(0, 80)}"`);
+    // 5. LLM intent classification + task extraction
+    const result = await classifyAndExtract(message, agents);
+    console.log(`[telegram] Intent: ${result.intent}, tasks: ${result.tasks.length} for: "${message.slice(0, 80)}"`);
 
-    // ── Conversational messages: reply without creating a task ─────────
-    if (intent === "conversational") {
-      const activeAgentNames = agents.map((a: { name: string }) => a.name).join(", ");
+    // ── Conversational messages: return LLM reply ─────────────────────
+    if (result.intent === "conversational") {
       return Response.json({
         success: true,
         intent: "conversational",
-        reply: `Hey! Your agents (${activeAgentNames}) are standing by. Send me a task like "find leads in SaaS" or "write a LinkedIn post" and I'll route it to the right agent.`,
+        reply: result.reply,
         task: null,
       });
     }
 
-    // ── Task messages: route to agent + create task ───────────────────
-    const lowerMsg = message.toLowerCase();
-    let assignedAgent = agents.find((a: { name: string }) =>
-      lowerMsg.includes(a.name.toLowerCase()),
-    );
+    // ── Task messages: create tasks + fire agents ─────────────────────
+    for (const task of result.tasks) {
+      const { error: insertError } = await supabase.from("mc_tasks").insert({
+        user_id: userId,
+        title: task.title,
+        description: message,
+        status: "inbox",
+        assignee: task.assignee,
+        priority: task.priority,
+      });
 
-    if (!assignedAgent) {
-      const targetArchetype = routeToArchetype(message);
-      assignedAgent = agents.find(
-        (a: { config: Record<string, string> | null }) =>
-          a.config?.archetype === targetArchetype,
-      );
+      if (insertError) {
+        console.error(`[telegram] Failed to create task for ${task.assignee}:`, insertError.message);
+      }
     }
 
-    if (!assignedAgent) {
-      assignedAgent = agents[0];
-    }
-
-    const agentName: string = assignedAgent.name;
-    const agentType: string = assignedAgent.agent_type;
-    const archetype: string = assignedAgent.config?.archetype || "unknown";
-    const taskTitle = toTaskTitle(message);
-
-    // 6. Create the task
-    const { error: insertError } = await supabase.from("mc_tasks").insert({
-      user_id: userId,
-      title: taskTitle,
-      description: message,
-      status: "inbox",
-      assignee: agentName,
-      priority: "P1",
-    });
-
-    if (insertError) {
-      console.error("Failed to create task:", insertError.message);
-      return Response.json(
-        { success: false, error: "Failed to create task" },
-        { status: 500 },
-      );
-    }
-
-    // 7. Deduct credits for paid users (non-critical — never fail the request)
+    // 7. Deduct credits for paid users (non-critical)
     try {
       if (plan !== "free" && creditBalance > 0) {
         const taskCost = 0.01;
@@ -275,53 +271,62 @@ export async function POST(req: Request) {
           user_id: userId,
           amount: taskCost,
           type: "credit_purchase",
-          description: `Telegram task: ${taskTitle}`,
+          description: `Telegram task: ${result.tasks[0]?.title || message.slice(0, 50)}`,
         });
       }
     } catch (creditErr) {
       console.error("[telegram] Credit deduction failed (non-critical):", creditErr);
     }
 
-    // 8. Log activity (non-critical, ignore errors)
+    // 8. Log activity (non-critical)
     try {
+      const taskSummary = result.tasks.map((t) => t.assignee).join(", ");
       await supabase.from("activity_feed").insert({
         user_id: userId,
-        title: `[${agentName}] Task from Telegram`,
+        title: `[Telegram] Tasks dispatched to ${taskSummary}`,
         activity_type: "agent",
-        description: `Task created from Telegram: ${taskTitle} — assigned to ${agentName} (${archetype})`,
+        description: `From Telegram: ${result.tasks.map((t) => `"${t.title}" → ${t.assignee}`).join("; ")}`,
         created_at: new Date().toISOString(),
       });
     } catch { /* non-critical */ }
 
-    // 9. Immediately trigger the agent's cron job (fire-and-forget)
-    if (cronBridgeUrl && archetype !== "unknown") {
-      const jobName = `Ultron Cron — ${archetype}`;
-      fetch(`${cronBridgeUrl.replace(/\/+$/, "")}/cron/run`, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-webhook-secret": webhookSecret,
-        },
-        body: JSON.stringify({ job: jobName }),
-      }).catch((err) =>
-        console.error(`[telegram] Failed to trigger cron for ${archetype}:`, err),
-      );
+    // 9. Fire relevant agent cron jobs
+    const archetypes = Array.from(
+      new Set(
+        result.tasks
+          .map((t) => {
+            const agent = agents.find(
+              (a: { name: string }) => a.name.toLowerCase() === t.assignee.toLowerCase()
+            );
+            return (agent?.config as Record<string, string> | null)?.archetype || "";
+          })
+          .filter(Boolean)
+      )
+    );
+
+    if (archetypes.length > 0) {
+      fireAgentCronJobs(archetypes); // fire-and-forget
     }
 
-    // 10. Return confirmation payload for the bot to relay
-    const replyText = `Task created for ${agentName}: "${taskTitle}" — ${agentName} will pick this up on the next run.`;
+    // 10. Return confirmation
     return Response.json({
       success: true,
       intent: "task",
-      reply: replyText,
-      task: {
-        title: taskTitle,
-        agent_name: agentName,
-        agent_type: agentType,
-        archetype,
-        priority: "P1",
+      reply: result.reply,
+      task: result.tasks.length === 1
+        ? {
+            title: result.tasks[0].title,
+            agent_name: result.tasks[0].assignee,
+            priority: result.tasks[0].priority,
+            status: "inbox",
+          }
+        : null,
+      tasks: result.tasks.map((t) => ({
+        title: t.title,
+        agent_name: t.assignee,
+        priority: t.priority,
         status: "inbox",
-      },
+      })),
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

@@ -188,6 +188,32 @@ async function runCronFix() {
 
   const created = createResults.filter((r) => r.action === "created").length;
 
+  // ── Step 4: Upsert archetype → job_id into cron_jobs table ──────────
+  try {
+    const supabase = getSupabase();
+    for (const result of createResults) {
+      if (result.action === "created" && result.jobId) {
+        await supabase
+          .from("cron_jobs")
+          .upsert(
+            {
+              archetype: result.archetype,
+              job_id: result.jobId,
+              job_name: globalJobName(result.archetype),
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "archetype" }
+          );
+      }
+    }
+    console.log(
+      `[cron-fix] Upserted ${created} cron_jobs mappings`
+    );
+  } catch (err) {
+    console.error("[cron-fix] cron_jobs upsert error:", err);
+    // Non-fatal — continue
+  }
+
   return {
     ok: true,
     model: CRON_MODEL,

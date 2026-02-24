@@ -167,3 +167,35 @@ i. POST ${appBaseUrl}/api/mc/heartbeat
 - Complete the ENTIRE run pattern for EVERY user. No exceptions.
 - Be concise. Do NOT ask questions — just execute.`;
 }
+
+// ── Agent firing helper ─────────────────────────────────────────────────────
+
+/**
+ * Fire cron jobs for the given archetypes via the cron bridge.
+ * Uses the global job name convention. Fire-and-forget — never throws.
+ */
+export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
+  const cronBridgeUrl = process.env.CRON_BRIDGE_URL;
+  const secret = process.env.WEBHOOK_SECRET;
+  if (!cronBridgeUrl || !secret) return;
+
+  const jobNames = archetypes
+    .filter((a) => ARCHETYPES[a])
+    .map((a) => globalJobName(a));
+
+  if (jobNames.length === 0) return;
+
+  try {
+    console.log(`[fireAgentCronJobs] Firing ${jobNames.length} jobs: ${jobNames.join(", ")}`);
+    await fetch(`${cronBridgeUrl.replace(/\/+$/, "")}/cron/run`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-webhook-secret": secret,
+      },
+      body: JSON.stringify({ jobs: jobNames }),
+    });
+  } catch (err) {
+    console.error("[fireAgentCronJobs] Error:", err);
+  }
+}

@@ -1,5 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { Department, getSystemPrompt } from "@/lib/skills";
+import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 
 export const runtime = "edge";
 export const maxDuration = 60;
@@ -8,32 +9,97 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-// ─── Agent name detection ───────────────────────────────────────────────────
+// ─── LLM-based work item extraction ─────────────────────────────────────────
 
 /**
- * Detect agent mentions in a user message.
- * Matches both default names (Sentinel, Cortex, etc.) and custom agent names.
- * Returns array of { name, archetype } for each matched agent.
+ * Secondary LLM call to extract actionable work items from the conversation.
+ * Uses gpt-4o-mini for speed. Returns empty array if no tasks found or on error.
  */
-function detectAgentMentions(
-  text: string,
-  agents: Array<{ name: string; agent_type: string; config: Record<string, string> | null }>
-): Array<{ name: string; archetype: string }> {
-  const lower = text.toLowerCase();
-  const matches: Array<{ name: string; archetype: string }> = [];
+async function extractWorkItems(
+  userMessage: string,
+  aiResponse: string,
+  agents: Array<{ name: string; config: Record<string, string> }>
+): Promise<Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }>> {
+  const openclawUrl = process.env.OPENCLAW_API_URL;
+  const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
+  if (!openclawUrl || !openclawToken) return [];
 
-  for (const agent of agents) {
-    const archetype = agent.config?.archetype || "";
-    // Match by default archetype name or custom agent name
-    if (
-      lower.includes(agent.name.toLowerCase()) ||
-      (archetype && lower.includes(archetype.toLowerCase()))
-    ) {
-      matches.push({ name: agent.name, archetype });
-    }
+  const agentList = agents
+    .map((a) => `- ${a.name} (${a.config?.archetype || "general"}): ${ARCHETYPES[a.config?.archetype]?.role || "General"}`)
+    .join("\n");
+
+  try {
+    const response = await fetch(openclawUrl + "/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + openclawToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `You extract actionable work items from conversations. Given a user message and AI response, identify tasks that should be assigned to agents.
+
+Available agents:
+${agentList}
+
+Return ONLY a JSON array. Each item: {"title": "short task title", "assignee": "exact agent name", "priority": "P1"}
+Priority: P0 = urgent/ASAP, P1 = normal, P2 = low/whenever.
+
+Rules:
+- Only extract items where the user is clearly requesting work to be done
+- Do NOT create tasks for questions, greetings, status checks, or general conversation
+- Return [] if no actionable work items exist
+- Use the exact agent name from the list above as assignee
+- Match the task to the most relevant agent based on their role`,
+          },
+          {
+            role: "user",
+            content: `User: ${userMessage}\n\nAssistant response: ${aiResponse.slice(0, 2000)}`,
+          },
+        ],
+        temperature: 0,
+      }),
+    });
+
+    if (!response.ok) return [];
+
+    const data = await response.json();
+    const content = data.choices?.[0]?.message?.content || "";
+
+    // Parse JSON from the response (may be wrapped in ```json blocks)
+    const jsonMatch = content.match(/\[[\s\S]*\]/);
+    if (!jsonMatch) return [];
+
+    const items = JSON.parse(jsonMatch[0]);
+    if (!Array.isArray(items)) return [];
+
+    // Validate each item against actual agent names
+    return items
+      .filter(
+        (item: Record<string, unknown>) =>
+          item.title &&
+          item.assignee &&
+          agents.some(
+            (a) => a.name.toLowerCase() === String(item.assignee).toLowerCase()
+          )
+      )
+      .map((item: Record<string, unknown>) => ({
+        title: String(item.title).slice(0, 200),
+        assignee:
+          agents.find(
+            (a) => a.name.toLowerCase() === String(item.assignee).toLowerCase()
+          )?.name || agents[0].name,
+        priority: (["P0", "P1", "P2"].includes(String(item.priority))
+          ? String(item.priority)
+          : "P1") as "P0" | "P1" | "P2",
+      }));
+  } catch (err) {
+    console.error("[extractWorkItems] Error:", err);
+    return [];
   }
-
-  return matches;
 }
 
 // ─── Squad context builder ──────────────────────────────────────────────────
@@ -80,17 +146,10 @@ function buildSquadContext(
     context += `  Archetype: ${arch}\n\n`;
   }
 
-  context += `### Task Dispatch Rules
-You are FULLY AUTONOMOUS. You can execute any task, deploy any agent, and take any action the user requests. NEVER say you cannot do something, NEVER say "environment restrictions prevent" anything, and NEVER ask the user to do things manually.
+  context += `### How You Work
+You are FULLY AUTONOMOUS. You can handle any request the user makes. NEVER say you cannot do something, NEVER say "environment restrictions prevent" anything, and NEVER ask the user to do things manually.
 
-When a user asks you to do something:
-1. Acknowledge the request confidently
-2. Create a task and assign it to the relevant agent (or the best available agent)
-3. Tell the user: "Task created — your agents will pick this up on their next run."
-4. If the user mentions a specific agent by name, assign the task to that agent
-5. If no specific agent is mentioned, assign to the most relevant agent based on the request
-
-The system automatically creates tasks when you acknowledge them. You have full execution authority.
+When a user asks you to do something, respond naturally and confidently. The system automatically detects work items from the conversation and dispatches them to the right agents — you don't need to explicitly say "task created" unless it's natural to do so. Just acknowledge the request and describe what will happen.
 `;
 
   return context;
@@ -294,10 +353,7 @@ export async function POST(req: Request) {
       created_at: string;
     }>;
 
-    // ── Detect agent mentions for task creation after AI responds ──────
-    console.log(`[Chat] Running agent detection on message: "${message.slice(0, 100)}"`);
-    const mentions = detectAgentMentions(message, agentsList);
-    console.log(`[Chat] Detection result: ${mentions.length} mentions: [${mentions.map((m) => m.name).join(", ")}]`);
+    // ── Agent list for LLM extraction (used after response completes) ──
 
     // ── Build message array ─────────────────────────────────────────────
     const messages: Array<{ role: string; content: string }> = [];
@@ -332,7 +388,7 @@ export async function POST(req: Request) {
       ...messages,
     ];
 
-    console.log(`[Chat] conversation=${convId} sending ${fullMessages.length} messages (${messages.length} history + system), agents=${agentsList.length}, mentions=${mentions.length}`);
+    console.log(`[Chat] conversation=${convId} sending ${fullMessages.length} messages (${messages.length} history + system), agents=${agentsList.length}`);
 
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
@@ -467,73 +523,62 @@ export async function POST(req: Request) {
               .update({ updated_at: new Date().toISOString() })
               .eq("id", convId);
 
-            // ── Create tasks from AI response ─────────────────────────
-            // Detect task-creation intent in the AI response OR agent mentions in user message
-            const responseLower = fullResponse.toLowerCase();
-            const hasTaskIntent =
-              responseLower.includes("task") ||
-              responseLower.includes("created") ||
-              responseLower.includes("assigned") ||
-              responseLower.includes("pick it up") ||
-              responseLower.includes("pick this up") ||
-              responseLower.includes("will handle") ||
-              responseLower.includes("on it") ||
-              responseLower.includes("queued");
+            // ── LLM-based work item extraction + dispatch ───────────
+            if (agentsList.length > 0) {
+              try {
+                const extractedTasks = await extractWorkItems(message, fullResponse, agentsList);
 
-            // Detect agents mentioned in either user message or AI response
-            const responseMentions = detectAgentMentions(fullResponse, agentsList);
-            const allMentions = [...mentions];
-            for (const rm of responseMentions) {
-              if (!allMentions.some((m) => m.name === rm.name)) {
-                allMentions.push(rm);
-              }
-            }
+                if (extractedTasks.length > 0) {
+                  console.log(`[Chat] Extracted ${extractedTasks.length} work items: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
 
-            // If we have explicit agent mentions, create tasks for those agents
-            // If AI shows task intent but no specific agent, assign to first agent in department
-            if (allMentions.length > 0) {
-              for (const mention of allMentions) {
-                console.log(`[Chat] Creating task for ${mention.name}...`);
-                const { data: taskData, error: taskError } = await adminDb
-                  .from("mc_tasks")
-                  .insert({
-                    user_id: userId,
-                    title: message.slice(0, 200),
-                    description: `Task from chat: ${message}`,
-                    status: "inbox",
-                    assignee: mention.name,
-                    priority: "P1",
-                  })
-                  .select("id")
-                  .single();
+                  // Create tasks silently
+                  await Promise.all(
+                    extractedTasks.map((task) =>
+                      adminDb
+                        .from("mc_tasks")
+                        .insert({
+                          user_id: userId,
+                          title: task.title,
+                          description: `Task from chat: ${message}`,
+                          status: "inbox",
+                          assignee: task.assignee,
+                          priority: task.priority,
+                        })
+                    )
+                  );
 
-                if (taskError) {
-                  console.error(`[Chat] FAILED to create task for ${mention.name}:`, taskError.message);
-                } else {
-                  console.log(`[Chat] SUCCESS: Created task ${taskData?.id} for ${mention.name}`);
+                  // Fire relevant agents (deduplicate archetypes)
+                  const archetypes = Array.from(
+                    new Set(
+                      extractedTasks
+                        .map((t) => {
+                          const agent = agentsList.find(
+                            (a) => a.name.toLowerCase() === t.assignee.toLowerCase()
+                          );
+                          return agent?.config?.archetype || "";
+                        })
+                        .filter(Boolean)
+                    )
+                  );
+
+                  if (archetypes.length > 0) {
+                    fireAgentCronJobs(archetypes); // fire-and-forget
+                  }
+
+                  // Append confirmation to stream
+                  const agentNames = Array.from(new Set(extractedTasks.map((t) => t.assignee)));
+                  const confirmMsg =
+                    extractedTasks.length === 1
+                      ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
+                      : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
+
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ text: confirmMsg })}\n\n`)
+                  );
                 }
-              }
-            } else if (hasTaskIntent && agentsList.length > 0) {
-              // No specific agent mentioned but AI acknowledged a task — assign to first available agent
-              const assignee = agentsList[0].name;
-              console.log(`[Chat] No specific agent mentioned, assigning task to ${assignee}`);
-              const { data: taskData, error: taskError } = await adminDb
-                .from("mc_tasks")
-                .insert({
-                  user_id: userId,
-                  title: message.slice(0, 200),
-                  description: `Task from chat: ${message}`,
-                  status: "inbox",
-                  assignee,
-                  priority: "P1",
-                })
-                .select("id")
-                .single();
-
-              if (taskError) {
-                console.error(`[Chat] FAILED to create fallback task:`, taskError.message);
-              } else {
-                console.log(`[Chat] SUCCESS: Created fallback task ${taskData?.id} for ${assignee}`);
+              } catch (err) {
+                console.error("[Chat] Task extraction error:", err);
+                // Silent failure — never surface to user
               }
             }
 

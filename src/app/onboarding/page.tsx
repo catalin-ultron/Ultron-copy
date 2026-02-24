@@ -10,7 +10,6 @@ import {
   Copy,
   ExternalLink,
   MessageCircle,
-  Send,
 } from "lucide-react";
 const PLATFORM_OPTIONS = [
   "LinkedIn",
@@ -163,8 +162,8 @@ export default function OnboardingPage() {
         setSaving(false);
         return;
       }
-      // Only navigate on success
-      window.location.href = "/dashboard";
+      // Only navigate on success — go straight to chat
+      window.location.href = "/dashboard/chat";
     } catch (err) {
       console.error("Failed to complete onboarding:", err);
       setError("Network error. Please try again.");
@@ -392,95 +391,69 @@ export default function OnboardingPage() {
             </div>
           )}
 
-          {/* === STEP 3: Connect Channel === */}
+          {/* === STEP 3: Get Started === */}
           {step === 3 && (
             <div className="space-y-6">
               <div className="text-center">
                 <h2 className="text-2xl font-heading font-bold text-white mb-2">
-                  Where do you want to talk to Ultron?
+                  Tell Ultron what your business needs
                 </h2>
                 <p className="text-sm text-[rgba(255,255,255,0.4)]">
-                  Ultron works best on messaging apps. Connect one now or skip
-                  and chat on the web.
+                  Just describe what you need — Ultron will create tasks, assign
+                  agents, and get to work automatically.
                 </p>
               </div>
 
-              {/* Channel cards — same pattern as dashboard Get Started cards */}
-              <div className="grid grid-cols-2 gap-3">
-                {/* Telegram */}
-                <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 space-y-3">
-                  <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center">
-                    <Send className="w-5 h-5 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-heading font-semibold text-white">
-                      Telegram
-                    </h3>
-                    <p className="text-xs text-[rgba(255,255,255,0.35)] mt-1">
-                      Open the bot and send your connect code
-                    </p>
-                  </div>
-                  <a
-                    href="https://t.me/ultron_biz_bot"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center gap-1.5 w-full text-xs font-medium py-2 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors"
+              {/* Example prompts */}
+              <div className="space-y-2">
+                {[
+                  "Find me 50 leads in the SaaS space",
+                  "Write a LinkedIn post about our new product launch",
+                  "Research our top 3 competitors and summarize their pricing",
+                  "Monitor our website uptime and alert me if it goes down",
+                ].map((prompt) => (
+                  <div
+                    key={prompt}
+                    className="flex items-center gap-3 px-4 py-3 rounded-xl border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]"
                   >
-                    Open Telegram
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-
-                {/* WhatsApp */}
-                <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 space-y-3 opacity-50">
-                  <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center">
-                    <MessageCircle className="w-5 h-5 text-white" />
+                    <MessageCircle className="w-4 h-4 text-[rgba(255,255,255,0.2)] flex-shrink-0" />
+                    <span className="text-sm text-[rgba(255,255,255,0.5)]">
+                      &quot;{prompt}&quot;
+                    </span>
                   </div>
-                  <div>
-                    <h3 className="text-sm font-heading font-semibold text-white">
-                      WhatsApp
-                    </h3>
-                    <p className="text-xs text-[rgba(255,255,255,0.35)] mt-1">
-                      Coming soon
-                    </p>
-                  </div>
-                  <button
-                    disabled
-                    className="flex items-center justify-center gap-1.5 w-full text-xs font-medium py-2 rounded-lg bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.2)] border border-[rgba(255,255,255,0.06)] cursor-not-allowed"
-                  >
-                    Coming soon
-                  </button>
-                </div>
+                ))}
               </div>
 
-              {/* Workspace code — same styling as dashboard + settings */}
+              {/* Workspace code for Telegram (optional) */}
               {workspaceCode && (
-                <div className="p-4 rounded-xl bg-[rgba(218,78,36,0.05)] border border-[rgba(218,78,36,0.15)]">
-                  <p className="text-xs text-[rgba(255,255,255,0.5)] mb-2">
-                    Your connect code:
+                <div className="p-4 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)]">
+                  <p className="text-xs text-[rgba(255,255,255,0.4)] mb-2">
+                    Want to use Telegram instead? Your connect code:
                   </p>
-                  <div className="flex items-center gap-3 mb-3">
-                    <code className="text-lg font-mono font-bold text-[#DA4E24]">
+                  <div className="flex items-center gap-3">
+                    <code className="text-sm font-mono font-bold text-[#DA4E24]">
                       {workspaceCode}
                     </code>
                     <button
                       onClick={handleCopyCode}
-                      className="p-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+                      className="p-1 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
                     >
                       {copied ? (
-                        <Check className="w-4 h-4 text-white" />
+                        <Check className="w-3.5 h-3.5 text-white" />
                       ) : (
-                        <Copy className="w-4 h-4" />
+                        <Copy className="w-3.5 h-3.5" />
                       )}
                     </button>
+                    <a
+                      href="https://t.me/ultron_biz_bot"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors flex items-center gap-1"
+                    >
+                      Open Bot
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
                   </div>
-                  <p className="text-xs text-[rgba(255,255,255,0.4)]">
-                    Send{" "}
-                    <span className="font-medium text-[rgba(255,255,255,0.6)]">
-                      /connect {workspaceCode}
-                    </span>{" "}
-                    in the chat to link your account
-                  </p>
                 </div>
               )}
 
@@ -491,29 +464,20 @@ export default function OnboardingPage() {
                 </div>
               )}
 
-              <div className="space-y-3">
-                <button
-                  onClick={handleFinish}
-                  disabled={saving}
-                  className="w-full py-2.5 px-5 rounded-xl font-medium text-white transition-all duration-200 flex items-center justify-center gap-2 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:bg-[#DA4E24]"
-                >
-                  {saving ? (
-                    <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                  ) : (
-                    <>
-                      Go to Dashboard
-                      <ArrowRight className="w-4 h-4" />
-                    </>
-                  )}
-                </button>
-                <button
-                  onClick={handleFinish}
-                  disabled={saving}
-                  className="w-full text-center text-sm text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors py-2"
-                >
-                  Skip, I&apos;ll chat on the web
-                </button>
-              </div>
+              <button
+                onClick={handleFinish}
+                disabled={saving}
+                className="w-full py-2.5 px-5 rounded-xl font-medium text-white transition-all duration-200 flex items-center justify-center gap-2 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)] disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:shadow-none disabled:hover:bg-[#DA4E24]"
+              >
+                {saving ? (
+                  <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <>
+                    Open Chat
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
             </div>
           )}
         </div>
