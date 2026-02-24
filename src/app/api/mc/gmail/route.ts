@@ -1,7 +1,7 @@
 /**
  * POST /api/mc/gmail
  *
- * Server-side Gmail access for agents. Replaces gog skill for email operations.
+ * Server-side Gmail access for agents and the chat system.
  * Uses the user's stored Google OAuth tokens — agents never see raw credentials.
  *
  * Auth: x-webhook-secret + workspace_code (same as all /api/mc/* endpoints)

@@ -376,7 +376,7 @@ export async function POST(req: Request) {
 
     // ── Build connected-integrations context ───────────────────────────
     const connectedIntegrations = (integrationsResult.data || []).filter(
-      (i) => i.status === "connected"
+      (i) => i.status === "active" || i.status === "connected"
     );
     const googleEmail = googleTokenResult.data?.google_email || null;
 
@@ -384,15 +384,44 @@ export async function POST(req: Request) {
     if (connectedIntegrations.length > 0 || googleEmail) {
       integrationContext = "\n\n## CONNECTED INTEGRATIONS\n";
       if (googleEmail) {
-        integrationContext += `- **Gmail** — connected as ${googleEmail}. You can send emails, read inbox, and manage contacts via Google Workspace.\n`;
+        const gmailConnected = connectedIntegrations.some((i) => i.provider === "gmail");
+        const calendarConnected = connectedIntegrations.some((i) => i.provider === "google_calendar");
+        if (gmailConnected) {
+          integrationContext += `- **Gmail** — connected as ${googleEmail}\n`;
+        }
+        if (calendarConnected) {
+          integrationContext += `- **Google Calendar** — connected as ${googleEmail}\n`;
+        }
+        if (!gmailConnected && !calendarConnected) {
+          // google_tokens exists but no integration rows yet — still usable
+          integrationContext += `- **Gmail** — connected as ${googleEmail}\n`;
+          integrationContext += `- **Google Calendar** — connected as ${googleEmail}\n`;
+        }
       }
       for (const integ of connectedIntegrations) {
-        // Skip gmail provider — already covered by the google_tokens entry above
-        if (integ.provider === "gmail") continue;
+        if (integ.provider === "gmail" || integ.provider === "google_calendar") continue;
         const label = integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1);
         integrationContext += `- **${label}** — connected\n`;
       }
-      integrationContext += `\nWhen a user request can leverage a connected integration, use it directly. Do not say "you'll need to connect…" for services that are already connected above.\n`;
+      integrationContext += `
+When a user request involves email or calendar, use the MC API endpoints below. Do NOT suggest installing gog, using CLI tools, or any manual steps.
+
+### Gmail API — POST /api/mc/gmail
+Actions: send, read, draft, search
+- send: params { to, subject, body } — sends email from ${googleEmail || "user's Gmail"}
+- read: params { max?, query? } — reads recent inbox messages
+- draft: params { to, subject, body } — creates a draft for review
+- search: params { query, max? } — searches emails (Gmail query syntax)
+All requests need: { workspace_code, action, params }
+
+### Google Calendar API — POST /api/mc/calendar
+Actions: create, list
+- create: params { title, date, description? } — creates a calendar event
+- list: params { from?, to? } — lists upcoming events (default: next 7 days)
+All requests need: { workspace_code, action, params }
+
+IMPORTANT: These endpoints are already built and operational. When the user asks to send an email, read their inbox, draft a message, search mail, create a calendar event, or check their schedule — tell them you can do it (or confirm it's done). Never say "you need to install…" or "use the gog command…" — those do not exist.
+`;
     }
 
     console.log(`[Chat] Integrations: ${connectedIntegrations.length} connected, google_email=${googleEmail || "none"}`);
