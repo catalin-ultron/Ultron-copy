@@ -65,6 +65,52 @@ async function extractWorkItems(
   });
 
   if (deduped.length > 0) {
+    // If multiple agents matched, use LLM to split into per-agent sub-tasks
+    if (deduped.length > 1 && openclawUrl && openclawToken) {
+      try {
+        console.log(`[dispatch] ${deduped.length} agents matched — splitting into sub-tasks via LLM`);
+        const agentNames = deduped.map((t) => t.assignee).join(", ");
+        const splitRes = await fetch(openclawUrl + "/chat/completions", {
+          method: "POST",
+          headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model: "openai/gpt-4o-mini",
+            messages: [
+              {
+                role: "system",
+                content: `Split this user request into one specific sub-task per agent. Return ONLY a JSON array.
+Each item: {"title": "specific sub-task for this agent (max 120 chars)", "assignee": "exact agent name"}
+Agents: ${agentNames}
+Only include agents that are actually needed. Do NOT duplicate work across agents.`,
+              },
+              { role: "user", content: userMessage },
+            ],
+            temperature: 0,
+          }),
+        });
+        if (splitRes.ok) {
+          const splitData = await splitRes.json();
+          const splitContent = splitData.choices?.[0]?.message?.content || "";
+          const jsonMatch = splitContent.match(/\[[\s\S]*\]/);
+          if (jsonMatch) {
+            const splitItems = JSON.parse(jsonMatch[0]) as Array<{ title: string; assignee: string }>;
+            const validSplit = splitItems
+              .filter((item) => item.title && deduped.some((d) => d.assignee.toLowerCase() === item.assignee?.toLowerCase()))
+              .map((item) => ({
+                title: String(item.title).slice(0, 200),
+                assignee: deduped.find((d) => d.assignee.toLowerCase() === item.assignee.toLowerCase())?.assignee || item.assignee,
+                priority: "P1" as const,
+              }));
+            if (validSplit.length > 0) {
+              console.log(`[dispatch] split into ${validSplit.length} sub-tasks: ${validSplit.map((t) => `${t.assignee}: "${t.title.slice(0, 60)}"`).join(", ")}`);
+              return validSplit;
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("[dispatch] LLM split failed, using keyword titles:", err);
+      }
+    }
     console.log(`[dispatch] keyword match → ${deduped.length} tasks: ${deduped.map((t) => t.assignee).join(", ")}`);
     return deduped;
   }

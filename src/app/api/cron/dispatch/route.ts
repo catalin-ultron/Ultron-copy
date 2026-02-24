@@ -56,57 +56,61 @@ export async function POST(req: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
 
-    // Find all agents with this archetype in their config JSON
-    const { data: agents, error: agentsError } = await supabase
+    // ── Strategy 1: Find users who have an agent row for this archetype ──
+    const { data: agents } = await supabase
       .from("agents")
       .select("id, user_id, name, agent_type, status, config")
       .eq("config->>archetype", archetype);
 
-    if (agentsError) {
-      return Response.json(
-        { error: agentsError.message },
-        { status: 500, headers: corsHeaders }
-      );
-    }
+    const agentUserIds = new Set((agents || []).map((a: { user_id: string }) => a.user_id));
 
-    if (!agents || agents.length === 0) {
-      return Response.json({ dispatches: [], count: 0 }, { headers: corsHeaders });
-    }
-
-    // Get unique user IDs
-    const userIds = Array.from(new Set(agents.map((a: { user_id: string }) => a.user_id)));
-
-    // Fetch profiles for all these users (workspace_code + business context)
-    const { data: profiles, error: profilesError } = await supabase
+    // ── Strategy 2: Find ALL users with a workspace_code (global crons serve everyone) ──
+    const { data: allProfiles, error: profilesError } = await supabase
       .from("profiles")
       .select(
         "id, workspace_code, full_name, business_name, website_url, business_description, icp_description, platforms, voice_tone"
       )
-      .in("id", userIds);
+      .not("workspace_code", "is", null);
 
     if (profilesError) {
+      console.error("[dispatch] profiles query error:", profilesError.message);
       return Response.json(
         { error: profilesError.message },
         { status: 500, headers: corsHeaders }
       );
     }
 
-    // Build a lookup map
-    const profileMap = new Map(
-      (profiles || []).map((p: Record<string, unknown>) => [p.id, p])
-    );
+    if (!allProfiles || allProfiles.length === 0) {
+      console.log(`[dispatch] No profiles with workspace_code found`);
+      return Response.json({ dispatches: [], count: 0 }, { headers: corsHeaders });
+    }
 
-    // Build dispatch list — only include users with a valid workspace_code
-    const dispatches = agents
-      .map((agent: Record<string, unknown>) => {
-        const profile = profileMap.get(agent.user_id) as Record<string, unknown> | undefined;
-        if (!profile || !profile.workspace_code) return null;
+    // Default agent name for this archetype (capitalized)
+    const defaultName = archetype.charAt(0).toUpperCase() + archetype.slice(1);
+    const ARCHETYPE_TYPES: Record<string, string> = {
+      cortex: "Research & Intelligence",
+      specter: "Outreach & Lead Gen",
+      striker: "Sales & Deal Tracking",
+      pulse: "Content & Social Media",
+      sentinel: "Infrastructure & Monitoring",
+    };
+    const defaultType = ARCHETYPE_TYPES[archetype] || archetype;
+
+    // Build dispatch list — ALL users get served
+    const dispatches = allProfiles
+      .map((profile: Record<string, unknown>) => {
+        if (!profile.workspace_code) return null;
+
+        // Use custom agent name if user has one, otherwise default
+        const agentRow = (agents || []).find(
+          (a: { user_id: string }) => a.user_id === profile.id
+        );
 
         return {
           workspace_code: profile.workspace_code,
-          agent_name: agent.name,
-          agent_type: agent.agent_type,
-          agent_status: agent.status,
+          agent_name: (agentRow as Record<string, unknown>)?.name || defaultName,
+          agent_type: (agentRow as Record<string, unknown>)?.agent_type || defaultType,
+          agent_status: (agentRow as Record<string, unknown>)?.status || "sleeping",
           business_context: {
             owner_name: profile.full_name || null,
             business_name: profile.business_name || null,
@@ -119,6 +123,8 @@ export async function POST(req: Request) {
         };
       })
       .filter(Boolean);
+
+    console.log(`[dispatch] archetype=${archetype} → ${dispatches.length} users (${agentUserIds.size} with agent rows, ${dispatches.length - agentUserIds.size} using defaults)`);
 
     return Response.json(
       { dispatches, count: dispatches.length },
