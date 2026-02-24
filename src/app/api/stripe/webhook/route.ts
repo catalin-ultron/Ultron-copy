@@ -125,18 +125,58 @@ export async function POST(req: Request) {
             : session.subscription?.id;
 
           if (userId && subscriptionId) {
+            // Get current balance before upgrade
+            const { data: subProfile } = await admin
+              .from("profiles")
+              .select("credit_balance, openrouter_key_id")
+              .eq("id", userId)
+              .single();
+
+            const currentBal = subProfile?.credit_balance ?? 0;
+            const welcomeCredits = 5.0;
+            const newBal = currentBal + welcomeCredits;
+
             const { error } = await admin
               .from("profiles")
               .update({
                 plan: "max",
                 stripe_subscription_id: subscriptionId,
+                credit_balance: newBal,
               })
               .eq("id", userId);
 
             if (error) {
               console.error("[Stripe Webhook] checkout.session.completed update error:", error.message);
             } else {
-              console.log("[Stripe Webhook] User upgraded to max:", userId);
+              console.log("[Stripe Webhook] User upgraded to max:", userId, "— granted $5 welcome credits, new balance:", newBal);
+
+              // Log the welcome credit transaction
+              await admin.from("credit_transactions").insert({
+                user_id: userId,
+                amount: welcomeCredits,
+                type: "purchase",
+                description: "Welcome credits — plan upgrade",
+                stripe_payment_id: session.id,
+              });
+
+              // Update OpenRouter key limit if provisioned
+              if (subProfile?.openrouter_key_id) {
+                const provisioningKey = process.env.OPENROUTER_PROVISIONING_KEY;
+                if (provisioningKey) {
+                  try {
+                    await fetch(`https://openrouter.ai/api/v1/keys/${subProfile.openrouter_key_id}`, {
+                      method: "PUT",
+                      headers: {
+                        "Authorization": `Bearer ${provisioningKey}`,
+                        "Content-Type": "application/json",
+                      },
+                      body: JSON.stringify({ limit: newBal }),
+                    });
+                  } catch (orErr) {
+                    console.error("[Stripe Webhook] OpenRouter key update error:", orErr);
+                  }
+                }
+              }
             }
           }
         }

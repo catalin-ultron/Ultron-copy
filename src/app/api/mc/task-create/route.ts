@@ -14,6 +14,36 @@ export async function POST(req: Request) {
     }
     const { userId, supabase, body } = auth;
 
+    // ── Plan / credit gate ────────────────────────────────────────────
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("plan, credit_balance")
+      .eq("id", userId)
+      .single();
+
+    const plan = (profile?.plan as string) || "free";
+    const creditBalance = profile?.credit_balance ?? 0;
+
+    if (plan === "free") {
+      const { count } = await supabase
+        .from("mc_tasks")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId);
+
+      if ((count || 0) >= 5) {
+        return Response.json(
+          { error: "Free plan limit reached (5 tasks). Upgrade to Pro to continue.", code: "FREE_LIMIT" },
+          { status: 402, headers: corsHeaders }
+        );
+      }
+    } else if (creditBalance <= 0) {
+      return Response.json(
+        { error: "AI credits exhausted. Top up in Settings to continue.", code: "NO_CREDITS" },
+        { status: 402, headers: corsHeaders }
+      );
+    }
+
+    // ── Create task ──────────────────────────────────────────────────
     const { title, status, assignee, priority, description } = body as {
       title: string;
       status: string;

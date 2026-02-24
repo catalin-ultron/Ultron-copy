@@ -153,10 +153,10 @@ export async function POST(req: Request) {
 
     const userId = connection.user_id;
 
-    // 3. Get workspace_code from profile
+    // 3. Get workspace_code + plan info from profile
     const { data: profile } = await supabase
       .from("profiles")
-      .select("workspace_code")
+      .select("workspace_code, plan, credit_balance")
       .eq("id", userId)
       .single();
 
@@ -165,6 +165,31 @@ export async function POST(req: Request) {
         { success: false, error: "Profile or workspace code not found" },
         { status: 404 },
       );
+    }
+
+    // 3b. Plan / credit gate
+    const plan = (profile.plan as string) || "free";
+    const creditBalance = (profile.credit_balance as number) ?? 0;
+
+    if (plan === "free") {
+      const { count } = await supabase
+        .from("mc_tasks")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId);
+
+      if ((count || 0) >= 5) {
+        return Response.json({
+          success: false,
+          error: "free_limit",
+          message: "You've used your 5 free tasks. Upgrade to Pro at https://app.51ultron.com/dashboard/settings to keep your agents running.",
+        });
+      }
+    } else if (creditBalance <= 0) {
+      return Response.json({
+        success: false,
+        error: "no_credits",
+        message: "You've used all your AI credits. Top up at https://app.51ultron.com/dashboard/settings to keep your agents running.",
+      });
     }
 
     // 4. Get user's deployed agents

@@ -187,33 +187,35 @@ export async function POST(req: Request) {
     const profile = await ensureProfile(supabase, userId, userMetadata);
     const userPlan = profile?.plan || "free";
     const creditBalance = profile?.credit_balance ?? 0;
+    const isFreeUser = userPlan === "free";
 
-    // Credit check: count total messages across all conversations for free trial threshold
-    const { data: userConvs } = await supabase
-      .from("conversations")
-      .select("id")
-      .eq("user_id", userId);
+    // Use service role to count mc_tasks (may be RLS-protected)
+    const adminCount = createClient(supabaseUrl, supabaseServiceKey);
 
-    let totalUserMessages = 0;
-    if (userConvs && userConvs.length > 0) {
-      const convIds = userConvs.map((c: { id: string }) => c.id);
-      const { count } = await supabase
-        .from("messages")
+    if (isFreeUser) {
+      // Free plan: 5 total tasks allowed
+      const { count: taskCount } = await adminCount
+        .from("mc_tasks")
         .select("id", { count: "exact", head: true })
-        .in("conversation_id", convIds)
-        .eq("role", "user");
-      totalUserMessages = count || 0;
+        .eq("user_id", userId);
+
+      if ((taskCount || 0) >= 5) {
+        return Response.json(
+          { error: "You've used your 5 free tasks. Upgrade to Pro to keep your agents running." },
+          { status: 402 }
+        );
+      }
+    } else {
+      // Paid plan: credits must be > 0
+      if (creditBalance <= 0) {
+        return Response.json(
+          { error: "You've used all your AI credits. Top up in Settings to keep chatting." },
+          { status: 402 }
+        );
+      }
     }
 
-    const isFreeTrial = creditBalance <= 0 && totalUserMessages < 5;
-    const needsCredits = creditBalance <= 0 && totalUserMessages >= 5;
-
-    if (needsCredits) {
-      return Response.json(
-        { error: "You're out of AI credits. Add more in Settings to keep chatting." },
-        { status: 402 }
-      );
-    }
+    const isFreeTrial = isFreeUser;
 
     // Conversation management
     let convId = conversationId;

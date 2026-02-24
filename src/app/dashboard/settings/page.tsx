@@ -573,30 +573,47 @@ export default function SettingsPage() {
           </p>
         </div>
 
-        {/* Buy buttons */}
-        <div className="grid grid-cols-3 gap-3 mb-4">
-          {[10, 25, 50].map((amount) => (
-            <button
-              key={amount}
-              onClick={() => handleBuyCredits(amount)}
-              disabled={creditLoading !== null}
-              className="py-3 px-4 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)] transition-all text-center disabled:opacity-40"
-            >
-              {creditLoading === amount ? (
-                <Loader2 className="w-4 h-4 animate-spin mx-auto" />
-              ) : (
-                <>
-                  <div className="text-lg font-heading font-bold text-white">${amount}</div>
-                  <div className="text-xs text-[rgba(255,255,255,0.4)]">Add credits</div>
-                </>
-              )}
-            </button>
-          ))}
-        </div>
+        {/* Buy buttons — paid plans only */}
+        {isMax ? (
+          <>
+            <div className="grid grid-cols-3 gap-3 mb-4">
+              {[10, 25, 50].map((amount) => (
+                <button
+                  key={amount}
+                  onClick={() => handleBuyCredits(amount)}
+                  disabled={creditLoading !== null}
+                  className="py-3 px-4 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)] transition-all text-center disabled:opacity-40"
+                >
+                  {creditLoading === amount ? (
+                    <Loader2 className="w-4 h-4 animate-spin mx-auto" />
+                  ) : (
+                    <>
+                      <div className="text-lg font-heading font-bold text-white">${amount}</div>
+                      <div className="text-xs text-[rgba(255,255,255,0.4)]">Add credits</div>
+                    </>
+                  )}
+                </button>
+              ))}
+            </div>
 
-        <p className="text-xs text-[rgba(255,255,255,0.3)] mb-4">
-          Credits power Ultron&apos;s AI. Each message costs approximately $0.01–0.05 depending on complexity. Credits never expire.
-        </p>
+            <p className="text-xs text-[rgba(255,255,255,0.3)] mb-4">
+              Credits power Ultron&apos;s AI. Each message costs approximately $0.01–0.05 depending on complexity. Credits never expire.
+            </p>
+          </>
+        ) : (
+          <div className="mb-4 p-4 rounded-xl bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)]">
+            <p className="text-sm text-[rgba(255,255,255,0.6)]">
+              Upgrade to <span className="font-medium text-white">Pro</span> or <span className="font-medium text-white">Max</span> to purchase AI credits.
+            </p>
+            <button
+              onClick={handleUpgrade}
+              disabled={upgradeLoading}
+              className="mt-3 text-sm px-4 py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium flex items-center gap-2 disabled:opacity-40"
+            >
+              {upgradeLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Upgrade to Pro"}
+            </button>
+          </div>
+        )}
 
         {/* Usage History */}
         <div className="border-t border-[rgba(255,255,255,0.06)] pt-4">

@@ -5,8 +5,10 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { AlertTriangle, X } from "lucide-react";
 
+type BannerMode = "free_tasks_exhausted" | "paid_credits_exhausted" | null;
+
 export default function FreePlanBanner() {
-  const [show, setShow] = useState(false);
+  const [mode, setMode] = useState<BannerMode>(null);
   const [dismissed, setDismissed] = useState(false);
 
   useEffect(() => {
@@ -25,45 +27,55 @@ export default function FreePlanBanner() {
       const balance = profile.credit_balance ?? 0;
       const plan = profile.plan || "free";
 
-      if (plan !== "free" || balance > 0) return;
-
-      // Count total user messages to determine if free trial is exhausted
-      const { data: convs } = await supabase
-        .from("conversations")
-        .select("id")
-        .eq("user_id", session.user.id);
-
-      if (convs && convs.length > 0) {
-        const convIds = convs.map((c: { id: string }) => c.id);
+      if (plan === "free") {
+        // Free plan: check if 5 tasks have been used
         const { count } = await supabase
-          .from("messages")
+          .from("mc_tasks")
           .select("id", { count: "exact", head: true })
-          .in("conversation_id", convIds)
-          .eq("role", "user");
+          .eq("user_id", session.user.id);
 
-        // Only show banner after 5 free messages are used up
         if ((count || 0) >= 5) {
-          setShow(true);
+          setMode("free_tasks_exhausted");
+        }
+      } else {
+        // Paid plan: check if credits have run out
+        if (balance <= 0) {
+          setMode("paid_credits_exhausted");
         }
       }
     }
     check();
   }, []);
 
-  if (!show || dismissed) return null;
+  if (!mode || dismissed) return null;
 
   return (
     <div className="relative flex items-center gap-3 px-4 py-2.5 bg-[rgba(218,78,36,0.12)] border-b border-[rgba(218,78,36,0.2)]">
       <AlertTriangle className="w-4 h-4 text-[#DA4E24] shrink-0" />
       <p className="text-xs text-[rgba(255,255,255,0.7)] flex-1">
-        <span className="font-medium text-white">Free trial limit reached.</span>{" "}
-        Add AI credits to continue using chat and agent features.{" "}
-        <Link
-          href="/dashboard/settings"
-          className="text-[#DA4E24] hover:text-[#E8622C] font-medium underline underline-offset-2"
-        >
-          Go to Settings
-        </Link>
+        {mode === "free_tasks_exhausted" ? (
+          <>
+            <span className="font-medium text-white">{"You've used your 5 free tasks."}</span>{" "}
+            Upgrade to Pro to keep your agents running.{" "}
+            <Link
+              href="/dashboard/settings"
+              className="text-[#DA4E24] hover:text-[#E8622C] font-medium underline underline-offset-2"
+            >
+              Upgrade to Pro
+            </Link>
+          </>
+        ) : (
+          <>
+            <span className="font-medium text-white">{"You've used all your AI credits."}</span>{" "}
+            Top up to keep your agents running.{" "}
+            <Link
+              href="/dashboard/settings"
+              className="text-[#DA4E24] hover:text-[#E8622C] font-medium underline underline-offset-2"
+            >
+              Buy Credits
+            </Link>
+          </>
+        )}
       </p>
       <button
         onClick={() => setDismissed(true)}
