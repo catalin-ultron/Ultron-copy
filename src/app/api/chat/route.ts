@@ -2,7 +2,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { Department, getSystemPrompt } from "@/lib/skills";
 import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
@@ -316,7 +316,7 @@ export async function POST(req: Request) {
     // (these tables may only allow service-role reads)
     const adminDb = createClient(supabaseUrl, supabaseServiceKey);
 
-    const [historyResult, agentsResult, actionsResult] = await Promise.all([
+    const [historyResult, agentsResult, actionsResult, integrationsResult, googleTokenResult] = await Promise.all([
       supabase
         .from("messages")
         .select("role, content")
@@ -335,6 +335,17 @@ export async function POST(req: Request) {
         .eq("user_id", userId)
         .order("created_at", { ascending: false })
         .limit(15),
+
+      adminDb
+        .from("integrations")
+        .select("provider, status, metadata")
+        .eq("user_id", userId),
+
+      adminDb
+        .from("google_tokens")
+        .select("google_email")
+        .eq("user_id", userId)
+        .single(),
     ]);
 
     if (historyResult.error) {
@@ -362,6 +373,29 @@ export async function POST(req: Request) {
       status: string;
       created_at: string;
     }>;
+
+    // ── Build connected-integrations context ───────────────────────────
+    const connectedIntegrations = (integrationsResult.data || []).filter(
+      (i) => i.status === "connected"
+    );
+    const googleEmail = googleTokenResult.data?.google_email || null;
+
+    let integrationContext = "";
+    if (connectedIntegrations.length > 0 || googleEmail) {
+      integrationContext = "\n\n## CONNECTED INTEGRATIONS\n";
+      if (googleEmail) {
+        integrationContext += `- **Gmail** — connected as ${googleEmail}. You can send emails, read inbox, and manage contacts via Google Workspace.\n`;
+      }
+      for (const integ of connectedIntegrations) {
+        // Skip gmail provider — already covered by the google_tokens entry above
+        if (integ.provider === "gmail") continue;
+        const label = integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1);
+        integrationContext += `- **${label}** — connected\n`;
+      }
+      integrationContext += `\nWhen a user request can leverage a connected integration, use it directly. Do not say "you'll need to connect…" for services that are already connected above.\n`;
+    }
+
+    console.log(`[Chat] Integrations: ${connectedIntegrations.length} connected, google_email=${googleEmail || "none"}`);
 
     // ── Agent list for LLM extraction (used after response completes) ──
 
@@ -391,7 +425,7 @@ export async function POST(req: Request) {
     });
 
     const squadContext = buildSquadContext(agentsList, recentActions);
-    const systemPrompt = basePrompt + squadContext;
+    const systemPrompt = basePrompt + integrationContext + squadContext;
 
     const fullMessages = [
       { role: "system", content: systemPrompt },
