@@ -69,9 +69,12 @@ async function extractWorkItems(
     return deduped;
   }
 
-  // ── Skip greetings / trivial messages ──
-  if (/^(hi|hey|hello|thanks|ok|yes|no|how\s*are\s*you|what.s\s*up|status|update)\b/i.test(msg.trim()) && msg.trim().length < 20) {
-    console.log("[dispatch] skipped — greeting/trivial message");
+  // ── Skip short/trivial messages (greetings, confirmations, single words) ──
+  const wordCount = msg.trim().split(/\s+/).length;
+  const hasActionVerb = /\b(find|research|write|send|create|analyze|check|schedule|draft|build|deploy|search|look|get|make|run|generate|prepare|review|audit|monitor|track|scan|email|post|summarize|investigate|report)\b/i.test(msg);
+
+  if (wordCount < 5 && !hasActionVerb) {
+    console.log(`[dispatch] skipped — short message (${wordCount} words, no action verb): "${msg.slice(0, 60)}"`);
     return [];
   }
 

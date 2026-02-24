@@ -46,10 +46,42 @@ export async function POST(req: Request) {
     }
 
     if (!agent.data) {
-      return Response.json(
-        { error: "Agent not found" },
-        { status: 404, headers: corsHeaders }
-      );
+      // Auto-create the agent row — global cron jobs serve all users regardless of deployment
+      const archetype = name.toLowerCase();
+      const ARCHETYPE_META: Record<string, { type: string; icon: string; color: string }> = {
+        cortex:   { type: "Research & Intelligence",     icon: "Brain",  color: "#8B5CF6" },
+        specter:  { type: "Outreach & Lead Gen",         icon: "Ghost",  color: "#06B6D4" },
+        striker:  { type: "Sales & Deal Tracking",       icon: "Target", color: "#F59E0B" },
+        pulse:    { type: "Content & Social Media",      icon: "Radio",  color: "#EC4899" },
+        sentinel: { type: "Infrastructure & Monitoring", icon: "Shield", color: "#DA4E24" },
+      };
+      const meta = ARCHETYPE_META[archetype] || { type: name, icon: "Shield", color: "#DA4E24" };
+
+      const { data: created, error: createErr } = await supabase
+        .from("agents")
+        .insert({
+          user_id: userId,
+          name,
+          agent_type: meta.type,
+          status,
+          config: { archetype, icon: meta.icon, color: meta.color },
+          tasks_completed: 0,
+          tasks_assigned: 0,
+          last_active: new Date().toISOString(),
+        })
+        .select("id")
+        .single();
+
+      if (createErr) {
+        console.error(`[heartbeat] Failed to auto-create agent ${name}:`, createErr.message);
+        return Response.json(
+          { error: createErr.message },
+          { status: 500, headers: corsHeaders }
+        );
+      }
+
+      console.log(`[heartbeat] Auto-created agent "${name}" (${meta.type}) for user ${userId.substring(0, 8)}... → id=${created.id}`);
+      return Response.json({ ok: true, created: true }, { headers: corsHeaders });
     }
 
     const now = new Date().toISOString();

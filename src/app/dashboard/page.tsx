@@ -54,12 +54,22 @@ export default function CommandCenterPage() {
         supabase.from("content").select("*").eq("user_id", uid).order("created_at", { ascending: false }).limit(5),
       ]);
 
+      const now = new Date().toISOString();
+      const base = { user_id: uid, status: "sleeping" as const, schedule: null, tasks_completed: 0, tasks_assigned: 0, performance_score: null, last_active: null, created_at: now, updated_at: now };
+      const DEFAULT_CC_AGENTS: Agent[] = [
+        { ...base, id: "default-cortex", name: "Cortex", agent_type: "Research & Intelligence", config: { archetype: "cortex", icon: "Brain", color: "#8B5CF6" } },
+        { ...base, id: "default-specter", name: "Specter", agent_type: "Outreach & Lead Gen", config: { archetype: "specter", icon: "Ghost", color: "#06B6D4" } },
+        { ...base, id: "default-striker", name: "Striker", agent_type: "Sales & Deal Tracking", config: { archetype: "striker", icon: "Target", color: "#F59E0B" } },
+        { ...base, id: "default-pulse", name: "Pulse", agent_type: "Content & Social Media", config: { archetype: "pulse", icon: "Radio", color: "#EC4899" } },
+        { ...base, id: "default-sentinel", name: "Sentinel", agent_type: "Infrastructure & Monitoring", config: { archetype: "sentinel", icon: "Shield", color: "#DA4E24" } },
+      ];
+
       setTasks(tasksRes.data || []);
       setActions(actionsRes.data || []);
       setQueueItems(queueRes.data || []);
       setMetrics(metricsRes.data || []);
       setActivity(activityRes.data || []);
-      setAgents(agentsRes.data || []);
+      setAgents(agentsRes.data?.length ? agentsRes.data : DEFAULT_CC_AGENTS);
       setContentDrops(contentRes.data || []);
       setUserId(uid);
       setLoading(false);
@@ -110,7 +120,7 @@ export default function CommandCenterPage() {
         supabase.from("agents").select("*").eq("user_id", userId),
       ]);
       if (activityRes.data) setActivity(activityRes.data);
-      if (agentsRes.data) setAgents(agentsRes.data);
+      if (agentsRes.data?.length) setAgents(agentsRes.data);
     }, 5000);
 
     return () => {
