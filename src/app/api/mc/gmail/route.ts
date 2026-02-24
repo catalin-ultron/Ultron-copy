@@ -206,7 +206,9 @@ export async function POST(req: Request) {
     }
 
     // ── Resolve user ──
+    console.log("[gmail] workspace_code:", workspace_code);
     const userId = await resolveUserId(workspace_code);
+    console.log("[gmail] profile lookup:", userId || "NOT FOUND");
     if (!userId) {
       return Response.json(
         { ok: false, error: "Invalid workspace_code" },
@@ -216,6 +218,7 @@ export async function POST(req: Request) {
 
     // ── Get Google access token ──
     const token = await refreshGoogleToken(userId);
+    console.log("[gmail] token lookup:", token ? "found" : "not found");
     if (!token) {
       return Response.json(
         {

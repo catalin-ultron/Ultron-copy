@@ -178,17 +178,24 @@ i. POST ${appBaseUrl}/api/mc/heartbeat
 export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
   const cronBridgeUrl = process.env.CRON_BRIDGE_URL;
   const secret = process.env.WEBHOOK_SECRET;
-  if (!cronBridgeUrl || !secret) return;
+
+  if (!cronBridgeUrl || !secret) {
+    console.error(`[fireAgentCronJobs] CANNOT FIRE — missing env: CRON_BRIDGE_URL=${cronBridgeUrl ? "set" : "MISSING"} WEBHOOK_SECRET=${secret ? "set" : "MISSING"}`);
+    return;
+  }
 
   const jobNames = archetypes
     .filter((a) => ARCHETYPES[a])
     .map((a) => globalJobName(a));
 
-  if (jobNames.length === 0) return;
+  if (jobNames.length === 0) {
+    console.warn("[fireAgentCronJobs] No valid archetypes to fire from:", archetypes);
+    return;
+  }
 
   try {
-    console.log(`[fireAgentCronJobs] Firing ${jobNames.length} jobs: ${jobNames.join(", ")}`);
-    await fetch(`${cronBridgeUrl.replace(/\/+$/, "")}/cron/run`, {
+    console.log(`[fireAgentCronJobs] Firing ${jobNames.length} jobs via bridge: ${jobNames.join(", ")}`);
+    const res = await fetch(`${cronBridgeUrl.replace(/\/+$/, "")}/cron/run`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -196,7 +203,37 @@ export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
       },
       body: JSON.stringify({ jobs: jobNames }),
     });
+
+    const resBody = await res.text().catch(() => "");
+    console.log(`[fireAgentCronJobs] Bridge response: ${res.status} ${resBody.slice(0, 500)}`);
+
+    if (!res.ok) {
+      // Bridge failed — fall back to cron-trigger which lists jobs from the bridge directly
+      console.warn("[fireAgentCronJobs] Bridge returned error, falling back to /api/ops/cron-trigger");
+      await fireViaAppTrigger(secret);
+    }
   } catch (err) {
-    console.error("[fireAgentCronJobs] Error:", err);
+    console.error("[fireAgentCronJobs] Bridge call failed:", err);
+    // Network error — fall back to cron-trigger
+    try {
+      console.log("[fireAgentCronJobs] Attempting fallback via /api/ops/cron-trigger");
+      await fireViaAppTrigger(secret);
+    } catch (fallbackErr) {
+      console.error("[fireAgentCronJobs] Fallback also failed:", fallbackErr);
+    }
   }
+}
+
+/** Fallback: hit the app's own cron-trigger endpoint which lists + runs all global jobs */
+async function fireViaAppTrigger(secret: string): Promise<void> {
+  const res = await fetch(`${appBaseUrl}/api/ops/cron-trigger`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-webhook-secret": secret,
+    },
+    body: JSON.stringify({}),
+  });
+  const body = await res.text().catch(() => "");
+  console.log(`[fireAgentCronJobs] Fallback response: ${res.status} ${body.slice(0, 500)}`);
 }
