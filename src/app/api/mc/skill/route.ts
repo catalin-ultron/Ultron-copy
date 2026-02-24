@@ -428,8 +428,7 @@ When performing research or web tasks, follow this priority order:
 3. **Direct fetch** — last resort for simple pages
 
 For email tasks:
-1. **POST /api/mc/gmail** — always use for sending, reading, drafting, or searching email
-2. Do NOT use gog or SerpAPI for email — use the Gmail endpoint above
+1. **POST /api/mc/gmail** — the only way to send, read, draft, or search email. Always use this endpoint.
 
 For calendar tasks:
 1. **POST /api/mc/calendar** — always use for creating events or listing schedule

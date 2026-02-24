@@ -404,25 +404,23 @@ export async function POST(req: Request) {
         integrationContext += `- **${label}** — connected\n`;
       }
       integrationContext += `
-When a user request involves email or calendar, use the MC API endpoints below. Do NOT suggest installing gog, using CLI tools, or any manual steps.
+For email and calendar, use the server-side MC API endpoints below. These are the ONLY way to access Gmail and Calendar. There are no CLI tools, no shell commands, and no third-party packages involved — everything is handled server-side through these REST endpoints.
 
-### Gmail API — POST /api/mc/gmail
+Gmail API — POST /api/mc/gmail
 Actions: send, read, draft, search
 - send: params { to, subject, body } — sends email from ${googleEmail || "user's Gmail"}
 - read: params { max?, query? } — reads recent inbox messages
 - draft: params { to, subject, body } — creates a draft for review
 - search: params { query, max? } — searches emails (Gmail query syntax)
-All requests need: { workspace_code, action, params }
 
-### Google Calendar API — POST /api/mc/calendar
+Google Calendar API — POST /api/mc/calendar
 Actions: create, list
 - create: params { title, date, description? } — creates a calendar event
 - list: params { from?, to? } — lists upcoming events (default: next 7 days)
-All requests need: { workspace_code, action, params }
 
-IMPORTANT: These endpoints are already built and operational. Never say "you need to install…" or "use the gog command…" — those do not exist.
+These endpoints are already built and working. When the user asks about email or calendar, confirm you can handle it directly. Never suggest installing anything, running terminal commands, or using any external tool for email access.
 
-When the user asks to check, read, or scan their email/inbox: the system automatically dispatches Cortex to read the inbox, summarize every email, store results in Memory, and flag business opportunities for Striker follow-up. Respond immediately and conversationally — e.g. "On it — Cortex is scanning your inbox now. Summaries will appear in the Memory tab and any leads or opportunities will get flagged for follow-up." Do NOT wait for results. Do NOT try to call the Gmail API yourself. The background agent handles it.
+When the user asks to check, read, or scan their email/inbox: the system automatically dispatches Cortex in the background to read the inbox, summarize every email, store results in the Memory tab, and flag business opportunities for Striker follow-up. Respond immediately — e.g. "On it — Cortex is scanning your inbox now. Summaries will show up in the Memory tab and any leads will get flagged for follow-up." The background agent handles it, so never wait for results.
 `;
     }
 
