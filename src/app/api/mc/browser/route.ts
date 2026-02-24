@@ -1,7 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createSession, closeSession } from "@/lib/browserbase";
 import { corsHeaders } from "@/lib/mc-auth";
-import type { Page } from "playwright-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -105,9 +104,10 @@ export async function POST(req: Request) {
     const session = await createSession(workspace_code);
     sessionId = session.id;
 
-    // ── Connect via CDP (dynamic import keeps playwright-core out of
-    //    the webpack bundle — it's in serverComponentsExternalPackages) ──
-    const { chromium } = await import("playwright-core");
+    // ── Connect via CDP ─────────────────────────────────────────────────
+    // webpackIgnore tells webpack to skip this import entirely — resolved
+    // at Node.js runtime only. No webpack config needed, no impact on edge.
+    const { chromium } = await import(/* webpackIgnore: true */ "playwright-core");
     const browser = await chromium.connectOverCDP(session.connectUrl);
     const context = browser.contexts()[0];
     const page = context.pages()[0] || (await context.newPage());
@@ -159,11 +159,14 @@ export async function POST(req: Request) {
 // Task implementations
 // ---------------------------------------------------------------------------
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type BrowserPage = any;
+
 /**
  * navigate — go to URL, return page title + text content
  */
 async function doNavigate(
-  page: Page,
+  page: BrowserPage,
   url: string
 ): Promise<Record<string, unknown>> {
   const response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
@@ -188,7 +191,7 @@ async function doNavigate(
  *   e.g. { "headline": "h1", "price": ".price-tag", "items": "ul.products li" }
  */
 async function doScrape(
-  page: Page,
+  page: BrowserPage,
   url: string,
   instructions?: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
@@ -203,7 +206,7 @@ async function doScrape(
       extracted[key] = (await elements[0].textContent()) || "";
     } else {
       extracted[key] = await Promise.all(
-        elements.map(async (el) => (await el.textContent()) || "")
+        elements.map(async (el: BrowserPage) => (await el.textContent()) || "")
       );
     }
   }
@@ -229,7 +232,7 @@ async function doScrape(
  * instructions.submitSelector: string (CSS selector for submit button)
  */
 async function doFillForm(
-  page: Page,
+  page: BrowserPage,
   url: string,
   instructions?: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
@@ -264,7 +267,7 @@ async function doFillForm(
  * instructions.steps: Array<{ action: "click" | "fill" | "wait", selector?: string, value?: string, ms?: number }>
  */
 async function doPostContent(
-  page: Page,
+  page: BrowserPage,
   url: string,
   instructions?: Record<string, unknown>
 ): Promise<Record<string, unknown>> {
