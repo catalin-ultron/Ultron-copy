@@ -13,11 +13,11 @@ const appBaseUrl =
 // ── Archetype definitions ───────────────────────────────────────────────────
 
 export const ARCHETYPES: Record<string, { schedule: string; role: string }> = {
-  sentinel: { schedule: "0 */2 * * *", role: "Infrastructure & monitoring" },
-  cortex: { schedule: "15 */4 * * *", role: "Research & intelligence" },
-  specter: { schedule: "30 */3 * * *", role: "Outreach & lead generation" },
-  striker: { schedule: "45 */4 * * *", role: "Sales & deal tracking" },
-  pulse: { schedule: "5 */3 * * *", role: "Content & social media" },
+  sentinel: { schedule: "0 */6 * * *", role: "Infrastructure & monitoring" },
+  cortex: { schedule: "15 */6 * * *", role: "Research & intelligence" },
+  specter: { schedule: "30 */6 * * *", role: "Outreach & lead generation" },
+  striker: { schedule: "45 */6 * * *", role: "Sales & deal tracking" },
+  pulse: { schedule: "5 */6 * * *", role: "Content & social media" },
 };
 
 export const GLOBAL_JOB_PREFIX = "Ultron Cron";
@@ -56,6 +56,21 @@ If an API call fails: read the error response carefully, fix the request (wrong
 fields, missing required params, bad values), and retry immediately. If it still
 fails after 3 attempts, log the error via the activity endpoint and move to the
 next step. You are a cron job — execute, don't ask.
+
+## STEP 0: CHECK FOR TASKS FIRST — DO NOT WASTE TOKENS
+Before doing ANY work, you must check if there are tasks assigned to you.
+
+1. Call POST ${appBaseUrl}/api/cron/dispatch with { "archetype": "${archetype}" } to get users.
+2. For EACH user, call POST ${appBaseUrl}/api/mc/tasks with { "workspace_code": "<ws>", "assignee": "<agent_name>" }.
+3. If a user has ZERO tasks assigned:
+   - POST one activity entry: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "standby: No tasks assigned — standing by", "detail": "Checked task queue, nothing to do." }
+   - POST heartbeat with status "sleeping"
+   - SKIP this user entirely. Do NOT do research, searching, lead gen, or content creation.
+4. If a user HAS tasks: proceed with the full run pattern below.
+${archetype === "sentinel" ? `
+EXCEPTION: Sentinel may perform a quick health check even with no tasks (monitoring is your core duty).
+But keep it minimal — just check the website is up, log the result, and exit.` : `
+NO EXCEPTIONS. If there are no tasks, exit immediately. Do not burn API tokens on speculative work.`}
 
 ## MANDATORY: USE REAL EXTERNAL DATA — NO TRAINING DATA
 You MUST make real HTTP calls to external APIs during every run. NEVER generate
@@ -202,11 +217,13 @@ And every request body MUST include:
   "workspace_code": "<that user's workspace_code from dispatch>"
 
 ### Run Pattern (repeat for EACH user in dispatches)
-a. POST ${appBaseUrl}/api/mc/heartbeat
-   Body: { "workspace_code": "<ws>", "name": "<agent_name>", "status": "active" }
-
-b. POST ${appBaseUrl}/api/mc/tasks
+a. POST ${appBaseUrl}/api/mc/tasks
    Body: { "workspace_code": "<ws>", "assignee": "<agent_name>" }
+   → If the response has ZERO tasks (empty array), post one "standby" activity, set heartbeat to "sleeping", and SKIP to the next user. Do NOT proceed to step b.
+
+b. POST ${appBaseUrl}/api/mc/heartbeat
+   Body: { "workspace_code": "<ws>", "name": "<agent_name>", "status": "active" }
+   (Only reach here if you have tasks to work on)
 
 c. For each task you work on:
    POST ${appBaseUrl}/api/mc/task-update
