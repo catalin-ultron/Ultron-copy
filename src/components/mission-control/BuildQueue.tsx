@@ -24,11 +24,13 @@ export function BuildQueue() {
   const [loading, setLoading] = useState(true);
   const [selectedPriority, setSelectedPriority] = useState<"all" | QueuePriority>("all");
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
+      setUserId(session.user.id);
 
       const { data } = await supabase
         .from("mc_build_queue")
@@ -42,13 +44,15 @@ export function BuildQueue() {
     load();
   }, []);
 
-  // Real-time
+  // Real-time — filtered by user_id
   useEffect(() => {
+    if (!userId) return;
+
     const channel = supabase
       .channel("mc_build_queue_changes")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "mc_build_queue" },
+        { event: "*", schema: "public", table: "mc_build_queue", filter: `user_id=eq.${userId}` },
         (payload) => {
           if (payload.eventType === "INSERT") {
             setItems((prev) => [...prev, payload.new as McBuildQueueItem]);
@@ -64,7 +68,7 @@ export function BuildQueue() {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, []);
+  }, [userId]);
 
   const filteredItems = useMemo(() => {
     if (selectedPriority === "all") return items;
@@ -79,12 +83,14 @@ export function BuildQueue() {
   }, [items]);
 
   const handlePriorityChange = async (itemId: string, priority: QueuePriority) => {
+    if (!userId) return;
     setBusyItemId(itemId);
     try {
       await supabase
         .from("mc_build_queue")
         .update({ priority, priority_overridden: true, updated_at: new Date().toISOString() })
-        .eq("id", itemId);
+        .eq("id", itemId)
+        .eq("user_id", userId);
 
       setItems((prev) =>
         prev.map((i) => (i.id === itemId ? { ...i, priority, priority_overridden: true } : i))
@@ -95,12 +101,14 @@ export function BuildQueue() {
   };
 
   const handleStatusChange = async (itemId: string, status: QueueStatus) => {
+    if (!userId) return;
     setBusyItemId(itemId);
     try {
       await supabase
         .from("mc_build_queue")
         .update({ status, status_overridden: true, updated_at: new Date().toISOString() })
-        .eq("id", itemId);
+        .eq("id", itemId)
+        .eq("user_id", userId);
 
       setItems((prev) =>
         prev.map((i) => (i.id === itemId ? { ...i, status, status_overridden: true } : i))

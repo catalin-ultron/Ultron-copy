@@ -30,11 +30,13 @@ export function ActionLog() {
   const [filterCategory, setFilterCategory] = useState<Category | "all">("all");
   const [filterStatus, setFilterStatus] = useState<Status | "all">("all");
   const [filterAgent, setFilterAgent] = useState<string>("all");
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
+      setUserId(session.user.id);
 
       let query = supabase
         .from("mc_action_logs")
@@ -54,13 +56,15 @@ export function ActionLog() {
     load();
   }, [filterCategory, filterStatus, filterAgent]);
 
-  // Real-time subscription
+  // Real-time subscription — filtered by user_id
   useEffect(() => {
+    if (!userId) return;
+
     const channel = supabase
       .channel("mc_action_logs_changes")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "mc_action_logs" },
+        { event: "*", schema: "public", table: "mc_action_logs", filter: `user_id=eq.${userId}` },
         (payload) => {
           if (payload.eventType === "INSERT") {
             setActions((prev) => [payload.new as McActionLog, ...prev].slice(0, 100));
@@ -74,7 +78,7 @@ export function ActionLog() {
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, []);
+  }, [userId]);
 
   const agents = useMemo(
     () => Array.from(new Set(actions.map((a) => a.agent))),
@@ -92,10 +96,12 @@ export function ActionLog() {
   const pendingCount = stats.byStatus.pending || 0;
 
   const handleVerify = async (actionId: string, status: Status, outcome: string) => {
+    if (!userId) return;
     const { error } = await supabase
       .from("mc_action_logs")
       .update({ status, outcome, verified_at: new Date().toISOString() })
-      .eq("id", actionId);
+      .eq("id", actionId)
+      .eq("user_id", userId);
 
     if (!error) {
       setActions((prev) =>

@@ -46,7 +46,14 @@ const DEMO_MEMORY_PREFIXES = [
   "Market research: 73% of SMB founders",
 ];
 
-export async function POST() {
+export async function POST(req: Request) {
+  // Auth gate — require webhook secret
+  const webhookSecret = process.env.WEBHOOK_SECRET;
+  const reqSecret = req.headers.get("x-webhook-secret");
+  if (!webhookSecret || reqSecret !== webhookSecret) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL!;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY!;
   if (!url || !key) {

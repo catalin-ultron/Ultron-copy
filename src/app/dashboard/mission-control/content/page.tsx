@@ -49,10 +49,13 @@ export default function ContentDropsPage() {
   }, []);
 
   const handleStatusUpdate = async (id: string, newStatus: string) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session) return;
     const { error } = await supabase
       .from("content")
       .update({ status: newStatus, updated_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", id)
+      .eq("user_id", session.user.id);
 
     if (!error) {
       setItems((prev) =>

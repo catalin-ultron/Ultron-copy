@@ -136,7 +136,8 @@ export default function CommandCenterPage() {
   };
 
   const handleDeleteTask = async (taskId: string) => {
-    const { error } = await supabase.from("mc_tasks").delete().eq("id", taskId);
+    if (!userId) return;
+    const { error } = await supabase.from("mc_tasks").delete().eq("id", taskId).eq("user_id", userId);
     if (error) {
       console.error("Failed to delete task:", error.message);
       return;

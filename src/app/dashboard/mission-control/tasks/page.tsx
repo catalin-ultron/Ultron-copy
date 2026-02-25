@@ -10,23 +10,25 @@ export default function TasksPage() {
   const [tasks, setTasks] = useState<McTask[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [userId, setUserId] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
-      const userId = session.user.id;
+      const uid = session.user.id;
+      setUserId(uid);
 
       const [tasksRes, agentsRes] = await Promise.all([
         supabase
           .from("mc_tasks")
           .select("*")
-          .eq("user_id", userId)
+          .eq("user_id", uid)
           .order("created_at", { ascending: false }),
         supabase
           .from("agents")
           .select("*")
-          .eq("user_id", userId),
+          .eq("user_id", uid),
       ]);
 
       setTasks(tasksRes.data || []);
@@ -36,13 +38,15 @@ export default function TasksPage() {
     load();
   }, []);
 
-  // Real-time subscription for task updates
+  // Real-time subscription for task updates — filtered by user_id
   useEffect(() => {
+    if (!userId) return;
+
     const channel = supabase
       .channel("mc_tasks_changes")
       .on(
         "postgres_changes",
-        { event: "*", schema: "public", table: "mc_tasks" },
+        { event: "*", schema: "public", table: "mc_tasks", filter: `user_id=eq.${userId}` },
         (payload) => {
           if (payload.eventType === "INSERT") {
             setTasks((prev) => [payload.new as McTask, ...prev]);
@@ -60,14 +64,15 @@ export default function TasksPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [userId]);
 
   const handleTaskCreated = (task: McTask) => {
     setTasks((prev) => [task, ...prev]);
   };
 
   const handleDeleteTask = async (taskId: string) => {
-    const { error } = await supabase.from("mc_tasks").delete().eq("id", taskId);
+    if (!userId) return;
+    const { error } = await supabase.from("mc_tasks").delete().eq("id", taskId).eq("user_id", userId);
     if (error) {
       console.error("Failed to delete task:", error.message);
       return;

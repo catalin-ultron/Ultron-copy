@@ -57,11 +57,12 @@ function ChatPageInner() {
 
   async function handleDeleteConversation(id: string, e: React.MouseEvent) {
     e.stopPropagation();
-    await supabase.from("conversations").delete().eq("id", id);
+    if (!userId) return;
+    await supabase.from("conversations").delete().eq("id", id).eq("user_id", userId);
     if (activeConversation === id) {
       setActiveConversation(null);
     }
-    if (userId) loadConversations(userId);
+    loadConversations(userId);
   }
 
   return (

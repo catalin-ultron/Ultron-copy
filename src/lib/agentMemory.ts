@@ -191,8 +191,8 @@ export async function recentMemories(
 
   let url = `${SUPABASE_URL}/rest/v1/agent_memories?created_at=gte.${since}&order=created_at.desc&limit=${limit}`;
   if (userId) {
-    // Include memories owned by this user OR old memories created before user_id was added
-    url += `&or=(user_id.eq.${userId},user_id.is.null)`;
+    // Strict user isolation — only show memories owned by this user
+    url += `&user_id=eq.${userId}`;
   }
   if (agent) {
     url += `&agent=eq.${agent}`;
@@ -219,8 +219,8 @@ export async function recentMemories(
 export async function deleteMemory(id: string, userId?: string): Promise<void> {
   let url = `${SUPABASE_URL}/rest/v1/agent_memories?id=eq.${id}`;
   if (userId) {
-    // Allow deleting user's own memories OR old memories with no user_id
-    url += `&or=(user_id.eq.${userId},user_id.is.null)`;
+    // Strict user isolation — only allow deleting own memories
+    url += `&user_id=eq.${userId}`;
   }
 
   const res = await fetch(url, {

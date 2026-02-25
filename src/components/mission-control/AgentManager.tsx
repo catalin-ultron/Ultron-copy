@@ -150,7 +150,7 @@ export function AgentManager() {
       // automatically stops returning agents that no longer exist)
       if (toDelete.length > 0) {
         for (const agent of toDelete) {
-          await supabase.from("agents").delete().eq("id", agent.id);
+          await supabase.from("agents").delete().eq("id", agent.id).eq("user_id", userId);
         }
       }
 
@@ -170,7 +170,7 @@ export function AgentManager() {
             agent_type: form.agent_type.trim(),
             config: mergedConfig,
             updated_at: now,
-          }).eq("id", form.id);
+          }).eq("id", form.id).eq("user_id", userId);
         } else {
           const { data } = await supabase.from("agents").insert({
             user_id: userId,

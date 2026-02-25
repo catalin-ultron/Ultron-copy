@@ -127,3 +127,46 @@ export async function POST(req: Request) {
   console.log(`[seed-leads] Inserted ${leads.length} demo leads for UTR-8PH3JN (user ${userId.substring(0, 8)}...)`);
   return Response.json({ ok: true, inserted: leads.length });
 }
+
+/**
+ * DELETE /api/ops/seed-leads
+ *
+ * Deletes the 5 seed demo leads by email.
+ * Auth: x-webhook-secret header.
+ */
+export async function DELETE(req: Request) {
+  if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
+
+  const SEED_EMAILS = [
+    "j.tan@globalfreight.sg",
+    "s.chen@asialink-sc.com",
+    "m.wong@tradeflow.sg",
+    "d.lim@pacificbridge.com",
+    "r.ng@meridiancargo.sg",
+  ];
+
+  const deleted: string[] = [];
+  const errors: string[] = [];
+
+  for (const email of SEED_EMAILS) {
+    const { data, error } = await supabase
+      .from("leads")
+      .delete()
+      .eq("email", email)
+      .select("id, name");
+
+    if (error) {
+      errors.push(`${email}: ${error.message}`);
+    } else if (data?.length) {
+      deleted.push(...data.map((d: { name: string }) => d.name));
+    }
+  }
+
+  console.log(`[seed-leads] Deleted ${deleted.length} seed leads:`, deleted.join(", "));
+  return Response.json({ ok: true, deleted: deleted.length, names: deleted, errors });
+}
