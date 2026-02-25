@@ -216,6 +216,37 @@ export async function POST(req: Request) {
       );
     }
 
+    // ── Diagnostic mode ──
+    if (action === "diagnose") {
+      const diagDb = createClient(supabaseUrl, supabaseServiceKey);
+      const { data: tokenRows, error: tokenErr } = await diagDb
+        .from("google_tokens")
+        .select("user_id, google_email, token_expiry, updated_at")
+        .eq("user_id", userId);
+
+      const { data: allTokens, error: allErr } = await diagDb
+        .from("google_tokens")
+        .select("user_id, google_email, token_expiry")
+        .limit(10);
+
+      return Response.json({
+        ok: true,
+        userId,
+        workspace_code,
+        tokenRowsForUser: tokenRows?.length ?? 0,
+        tokenRows: tokenRows || [],
+        tokenErr: tokenErr?.message || null,
+        allTokensInTable: allTokens?.length ?? 0,
+        allTokens: (allTokens || []).map((t: Record<string, unknown>) => ({
+          user_id: String(t.user_id).substring(0, 8) + "...",
+          google_email: t.google_email,
+          token_expiry: t.token_expiry,
+        })),
+        allErr: allErr?.message || null,
+        serviceKeySet: !!supabaseServiceKey && supabaseServiceKey !== "your-service-role-key",
+      }, { headers: corsHeaders });
+    }
+
     // ── Get Google access token ──
     const token = await refreshGoogleToken(userId);
     console.log("[gmail] token lookup:", token ? "found" : "not found");
