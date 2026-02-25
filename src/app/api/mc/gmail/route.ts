@@ -251,11 +251,24 @@ export async function POST(req: Request) {
     const token = await refreshGoogleToken(userId);
     console.log("[gmail] token lookup:", token ? "found" : "not found");
     if (!token) {
+      // Extra diagnostic: check if google_tokens table has ANY rows
+      const diagDb = createClient(supabaseUrl, supabaseServiceKey);
+      const { data: diagRows } = await diagDb
+        .from("google_tokens")
+        .select("user_id")
+        .eq("user_id", userId)
+        .limit(1);
+      const hasRows = (diagRows?.length || 0) > 0;
+      console.log(`[gmail] google_tokens has rows for user: ${hasRows}, total query returned: ${diagRows?.length || 0}`);
+
       return Response.json(
         {
           ok: false,
-          error: "Gmail is not connected. Ask the user to connect Google in Settings → Integrations.",
+          error: hasRows
+            ? "Gmail token expired or invalid. Please reconnect Google in Settings → Integrations."
+            : "Gmail is not connected. Go to Settings → Integrations and click 'Connect Google' to enable Gmail access. The google_tokens table has no rows for this user.",
           not_connected: true,
+          needs_reconnect: true,
         },
         { status: 200, headers: corsHeaders }
       );
