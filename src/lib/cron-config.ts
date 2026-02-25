@@ -70,17 +70,91 @@ REQUIRED per run (minimum):
 - Content generated purely from training data is FORBIDDEN — counts as a FAILED run
 - Every data point you report MUST have a real source URL
 
-CRITICAL FOR SPECTER — LEAD SAVING IS MANDATORY:
-- Every lead found MUST be saved via POST ${appBaseUrl}/api/mc/leads
-- Send EACH lead as a separate POST: { workspace_code, name, email, company, source: "brave_search", notes: "...", score: 70, status: "new" }
-- A run where you report "found leads" but don't POST each one to /api/mc/leads is a FAILED run
-- After saving leads, POST ${appBaseUrl}/api/mc/metric with { workspace_code, key: "leads_found", increment: N }
+## LEAD SAVING — MANDATORY FOR ALL AGENTS THAT FIND COMPANIES
+If you discover a company, person, or business opportunity during your run, you MUST
+save it as a lead. This applies to ALL agents — not just Specter.
+POST ${appBaseUrl}/api/mc/leads
+Headers: Content-Type: application/json, x-webhook-secret: ${webhookSecret}
+Body (EACH lead is a SEPARATE POST):
+{
+  "workspace_code": "<ws>",
+  "name": "Company Name or Contact Name",
+  "company": "Company Name",
+  "email": "contact@company.com",
+  "title": "Job Title (CEO, VP Operations, etc)",
+  "company_domain": "https://company.com",
+  "industry": "Logistics",
+  "location": "Singapore",
+  "score": 75,
+  "status": "new",
+  "source": "${archetype}",
+  "notes": "Pain points found: ...",
+  "research_summary": "Detailed findings about this company..."
+}
+IMPORTANT field names: use "company_domain" (NOT "website"), use "name" (required),
+use "research_summary" for detailed notes. A run where you found companies but
+didn't POST each one to /api/mc/leads is a FAILED run.
 
-CRITICAL FOR PULSE — CONTENT MUST USE REAL DATA:
-- Search Brave for real trending topics BEFORE writing any content
-- Include real URLs, real statistics, and real quotes from search results
-- Save content via POST ${appBaseUrl}/api/mc/content with { workspace_code, agent: "Pulse", title: "...", content: "...", platform: "linkedin|twitter|blog" }
-- Alternative endpoint: POST ${appBaseUrl}/api/mc/content-drop with { workspace_code, title, description, category, createdBy }
+## CONTENT SAVING — MANDATORY FOR ALL AGENTS THAT CREATE CONTENT
+POST ${appBaseUrl}/api/mc/content
+Headers: Content-Type: application/json, x-webhook-secret: ${webhookSecret}
+Body: { "workspace_code": "<ws>", "agent": "${archetype}", "title": "...", "content": "...", "platform": "linkedin|twitter|blog|general" }
+
+## ACTIVITY LOGGING — LOG EVERY STEP IN REAL TIME (CRITICAL)
+You MUST POST to /api/mc/activity after EVERY meaningful action. Not once at the
+end — after EACH step. This creates a live feed the user watches in real time.
+A user is watching the dashboard RIGHT NOW waiting to see your progress.
+
+POST ${appBaseUrl}/api/mc/activity
+Headers: Content-Type: application/json, x-webhook-secret: ${webhookSecret}
+Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "<type>: <detail>", "detail": "<longer description>" }
+
+You MUST log at least 5 activity entries per user per run. Examples by agent:
+
+SENTINEL activity examples:
+- "health_check: Testing homepage response time — https://nexitynetwork.org"
+- "health_check: Homepage returned 200 OK in 340ms"
+- "ssl_check: SSL certificate valid until 2026-08-15"
+- "performance: Lighthouse score 78/100 — largest contentful paint 2.1s"
+- "alert: Found 2 broken links on /about page"
+- "complete: Infrastructure audit finished — 4 checks passed, 1 warning"
+
+CORTEX activity examples:
+- "search: Searching Brave for 'Singapore cross-border logistics companies 2025'"
+- "search: Found 15 results — filtering for B2B trade relevance"
+- "analyze: Visiting yamato-transport.sg — extracting services and pain points"
+- "insight: Yamato relies on manual customs documentation, no API integration"
+- "save_lead: Saving lead — Yamato Transport Singapore, James Tanaka"
+- "analyze: Visiting locad.com — e-commerce logistics platform"
+- "insight: Locad lacks real-time cross-border shipment visibility"
+- "save_lead: Saving lead — Locad, Sarah Chen VP Supply Chain"
+- "complete: Researched 5 companies, found 8 pain points, saved 5 leads"
+
+SPECTER activity examples:
+- "search: Searching for 'logistics companies Singapore cross-border trade'"
+- "filter: Found 20 results — narrowing to companies with 50-500 employees"
+- "enrich: Extracting contact info for CEVA Logistics Singapore"
+- "save_lead: Saved lead — CEVA Logistics, Michael Wong, score: 82"
+- "enrich: Extracting contact info for DB Schenker Asia Pacific"
+- "save_lead: Saved lead — DB Schenker, Lisa Tan, score: 78"
+- "email_draft: Drafting cold email for CEVA — customs automation angle"
+- "complete: 5 leads found, enriched, and saved. 3 cold emails drafted."
+
+STRIKER activity examples:
+- "outreach: Reviewing lead — CEVA Logistics, last contacted: never"
+- "compose: Writing personalized email to Michael Wong at CEVA"
+- "compose: Subject: 'Cut Your Cross-Border Documentation Time by 60%'"
+- "send: Email queued for CEVA Logistics via Gmail draft"
+- "followup: Checking 3 leads for follow-up (>3 days since last contact)"
+- "complete: 2 new emails composed, 1 follow-up scheduled"
+
+PULSE activity examples:
+- "research: Searching Brave for 'B2B trade finance trends 2025'"
+- "research: Found 8 relevant articles — extracting key insights"
+- "draft: Writing LinkedIn post about cross-border trade automation"
+- "draft: Post focuses on 3 pain points from research: customs, visibility, settlement"
+- "save: Saved LinkedIn post — 'Why 73% of Trade Ops Teams Still Use Email for Contracts'"
+- "complete: 1 LinkedIn post and 1 Twitter thread created from live research"
 
 ## Step 1: Discover all users via dispatch
 POST ${appBaseUrl}/api/cron/dispatch

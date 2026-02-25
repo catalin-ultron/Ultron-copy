@@ -23,6 +23,11 @@ function pickLeadFields(body: Record<string, unknown>): Record<string, unknown> 
   for (const col of LEAD_COLUMNS) {
     if (body[col] !== undefined) row[col] = body[col];
   }
+  // Map common aliases agents might use
+  if (!row.company_domain && body.website) row.company_domain = body.website;
+  if (!row.company_domain && body.url) row.company_domain = body.url;
+  if (!row.notes && body.pain_points) row.notes = body.pain_points;
+  if (!row.research_summary && body.summary) row.research_summary = body.summary;
   return row;
 }
 
@@ -94,7 +99,8 @@ export async function POST(req: Request) {
     }
     const { userId, supabase, body } = auth;
 
-    console.log("[Leads POST] Received body keys:", Object.keys(body));
+    console.log(`[Leads POST] workspace: ${body.workspace_code}, keys: ${Object.keys(body).join(",")}, name: ${body.name || "(batch)"}, source: ${body.source || "?"}`);
+    if (body.name) console.log(`[Leads POST] Lead: ${body.name} | ${body.company || "?"} | ${body.email || "no email"} | score: ${body.score || 0}`);
 
     // Support both single lead and batch: { leads: [...] }
     const leadsArray: Record<string, unknown>[] = Array.isArray(body.leads)

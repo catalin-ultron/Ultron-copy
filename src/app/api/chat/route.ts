@@ -28,8 +28,63 @@ async function extractWorkItems(
     return [];
   }
 
-  // ── Keyword-based fast dispatch (no LLM needed for obvious intents) ──
   const msg = userMessage.toLowerCase();
+
+  // ── FIRST: Classify as task vs chat BEFORE any keyword matching ──
+  // This prevents "i want you to check not to create a task" from matching
+  // the "check" keyword and creating a task.
+  try {
+    const classifyRes = await fetch(openclawUrl + "/chat/completions", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `Classify this message as either "task" or "chat".
+"task" = user wants WORK DONE by AI agents: research something, find leads, write content, send emails, analyze data, create something, build something, generate a report.
+"chat" = user is asking a question, checking status, complaining, confirming, greeting, having a conversation, asking about capabilities, or explicitly saying NOT to create a task.
+
+Examples:
+"find me 5 companies in Singapore" → task
+"research competitors in the logistics space" → task
+"write a cold email to John" → task
+"find logistics companies and write emails to them" → task
+"can you check if you have access?" → chat
+"i want you to check not to create a task" → chat
+"you haven't created any tasks" → chat
+"what happened?" → chat
+"done" → chat
+"ok thanks" → chat
+"are the agents working?" → chat
+"do not create a task just check" → chat
+"but can you check if you have access? do not create a task just check if you can read them" → chat
+"how does this work?" → chat
+"what can you do?" → chat
+
+Reply with ONLY the word "task" or "chat". Nothing else.`,
+          },
+          { role: "user", content: userMessage },
+        ],
+        temperature: 0,
+        max_tokens: 5,
+      }),
+    });
+    if (classifyRes.ok) {
+      const classifyData = await classifyRes.json();
+      const classification = (classifyData.choices?.[0]?.message?.content || "").trim().toLowerCase();
+      console.log(`[classifier] message: "${msg.slice(0, 80)}" result: ${classification}`);
+      if (classification === "chat") {
+        console.log(`[dispatch] skipped — classified as conversational`);
+        return [];
+      }
+    }
+  } catch (err) {
+    console.warn("[dispatch] classification failed, proceeding:", err);
+  }
+
+  // ── Keyword-based fast dispatch (no LLM needed for obvious intents) ──
   const keywordTasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> = [];
 
   const findAgent = (archetype: string) =>
@@ -128,54 +183,6 @@ Return ONLY valid JSON. No markdown, no backticks, no explanation. Just the JSON
     }
     console.log(`[dispatch] keyword match → ${deduped.length} tasks: ${deduped.map((t) => t.assignee).join(", ")}`);
     return deduped;
-  }
-
-  // ── Pre-dispatch classification: is this a task or conversational? ──
-  // Uses a quick LLM call to avoid creating tasks from questions/complaints/status checks
-  try {
-    const classifyRes = await fetch(openclawUrl + "/chat/completions", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "openai/gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `Classify this message as either "task" or "chat".
-"task" = user wants work done: research, find leads, write content, send emails, analyze data, create something, build something.
-"chat" = user is asking a question, checking status, complaining, confirming, greeting, or having a conversation.
-
-Examples:
-"find me 5 companies in Singapore" → task
-"research competitors in the logistics space" → task
-"write a cold email to John" → task
-"can you check if you have access?" → chat
-"you haven't created any tasks" → chat
-"what happened?" → chat
-"done" → chat
-"ok thanks" → chat
-"are the agents working?" → chat
-"do not create a task just check" → chat
-
-Reply with ONLY the word "task" or "chat". Nothing else.`,
-          },
-          { role: "user", content: userMessage },
-        ],
-        temperature: 0,
-        max_tokens: 5,
-      }),
-    });
-    if (classifyRes.ok) {
-      const classifyData = await classifyRes.json();
-      const classification = (classifyData.choices?.[0]?.message?.content || "").trim().toLowerCase();
-      console.log(`[dispatch] message classification: "${classification}" for: "${msg.slice(0, 80)}"`);
-      if (classification === "chat") {
-        console.log(`[dispatch] skipped — classified as conversational`);
-        return [];
-      }
-    }
-  } catch (err) {
-    console.warn("[dispatch] classification failed, proceeding with LLM extraction:", err);
   }
 
   // ── LLM fallback for ambiguous messages ──
