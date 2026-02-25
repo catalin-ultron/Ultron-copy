@@ -85,12 +85,13 @@ export async function GET(request: Request) {
             "openid email profile https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly";
           const now = new Date().toISOString();
 
-          // Upsert google_tokens
-          const { data: existingToken } = await adminDb
+          // Upsert google_tokens — use .limit(1) not .single() to avoid PGRST116
+          const { data: existingTokenRows } = await adminDb
             .from("google_tokens")
             .select("id")
             .eq("user_id", userId)
-            .single();
+            .limit(1);
+          const existingToken = existingTokenRows?.[0] ?? null;
 
           if (existingToken) {
             const updateData: Record<string, unknown> = {
@@ -106,7 +107,7 @@ export async function GET(request: Request) {
             await adminDb
               .from("google_tokens")
               .update(updateData)
-              .eq("id", existingToken.id);
+              .eq("user_id", userId);
           } else {
             await adminDb.from("google_tokens").insert({
               user_id: userId,
@@ -118,25 +119,29 @@ export async function GET(request: Request) {
             });
           }
 
-          // Create gmail integration entry so agents can use Gmail
-          const { data: existingIntegration } = await adminDb
-            .from("integrations")
-            .select("id")
-            .eq("user_id", userId)
-            .eq("provider", "gmail")
-            .single();
-
-          if (existingIntegration) {
-            await adminDb
+          // Upsert gmail + google_calendar integrations — use .limit(1) not .single()
+          for (const provider of ["gmail", "google_calendar"]) {
+            const { data: existingIntRows } = await adminDb
               .from("integrations")
-              .update({ status: "active", updated_at: now })
-              .eq("id", existingIntegration.id);
-          } else {
-            await adminDb.from("integrations").insert({
-              user_id: userId,
-              provider: "gmail",
-              status: "active",
-            });
+              .select("id")
+              .eq("user_id", userId)
+              .eq("provider", provider)
+              .limit(1);
+            const existingInt = existingIntRows?.[0] ?? null;
+
+            if (existingInt) {
+              await adminDb
+                .from("integrations")
+                .update({ status: "active", updated_at: now })
+                .eq("user_id", userId)
+                .eq("provider", provider);
+            } else {
+              await adminDb.from("integrations").insert({
+                user_id: userId,
+                provider,
+                status: "active",
+              });
+            }
           }
 
           console.log(

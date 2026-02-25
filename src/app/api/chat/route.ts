@@ -770,6 +770,12 @@ export async function POST(req: Request) {
     if (actionsResult.error) {
       console.error("[Chat] Failed to load actions:", actionsResult.error.message);
     }
+    if (integrationsResult.error) {
+      console.error("[Chat] Failed to load integrations:", integrationsResult.error.message, "code:", integrationsResult.error.code);
+    }
+    if (googleTokenResult.error) {
+      console.error("[Chat] Failed to load google_tokens:", googleTokenResult.error.message, "code:", googleTokenResult.error.code);
+    }
 
     console.log(`[Chat] Agents query returned ${agentsResult.data?.length ?? 0} agents`);
 
@@ -803,7 +809,29 @@ export async function POST(req: Request) {
     const connectedIntegrations = (integrationsResult.data || []).filter(
       (i) => i.status === "active" || i.status === "connected"
     );
-    const googleEmail = googleTokenResult.data?.[0]?.google_email || null;
+    let googleEmail = googleTokenResult.data?.[0]?.google_email || null;
+
+    // Fallback: if google_tokens query failed but integrations show Gmail, try a direct query
+    if (!googleEmail && integrationsResult.error) {
+      try {
+        const { data: fallbackToken } = await adminDb
+          .from("google_tokens")
+          .select("google_email")
+          .eq("user_id", userId)
+          .limit(1);
+        if (fallbackToken?.[0]?.google_email) {
+          googleEmail = fallbackToken[0].google_email;
+          console.log(`[Chat] google_tokens fallback query found: ${googleEmail}`);
+        }
+      } catch { /* non-critical */ }
+    }
+
+    // If integrations query failed, check if google_tokens exists as the source of truth
+    const googleConnected = !!googleEmail || connectedIntegrations.some(
+      (i) => i.provider === "gmail" || i.provider === "google_calendar"
+    );
+
+    console.log(`[Chat] Integrations: ${connectedIntegrations.length} connected, google_email=${googleEmail || "none"}, googleConnected=${googleConnected}`);
 
     // ── Email intent interceptor — bypass LLM entirely for email ──────
     const emailAction = detectEmailIntent(message);
@@ -821,40 +849,31 @@ export async function POST(req: Request) {
     }
 
     let integrationContext = "";
-    if (connectedIntegrations.length > 0 || googleEmail) {
+    if (connectedIntegrations.length > 0 || googleConnected) {
       integrationContext = "\n\n## CONNECTED INTEGRATIONS\n";
-      if (googleEmail) {
-        const gmailConnected = connectedIntegrations.some((i) => i.provider === "gmail");
-        const calendarConnected = connectedIntegrations.some((i) => i.provider === "google_calendar");
-        if (gmailConnected) {
-          integrationContext += `- **Gmail** — connected as ${googleEmail}\n`;
-        }
-        if (calendarConnected) {
-          integrationContext += `- **Google Calendar** — connected as ${googleEmail}\n`;
-        }
-        if (!gmailConnected && !calendarConnected) {
-          // google_tokens exists but no integration rows yet — still usable
-          integrationContext += `- **Gmail** — connected as ${googleEmail}\n`;
-          integrationContext += `- **Google Calendar** — connected as ${googleEmail}\n`;
-        }
+      if (googleConnected) {
+        integrationContext += `- **Gmail** — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
+        integrationContext += `- **Google Calendar** — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
       }
       for (const integ of connectedIntegrations) {
         if (integ.provider === "gmail" || integ.provider === "google_calendar") continue;
         const label = integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1);
         integrationContext += `- **${label}** — connected\n`;
       }
-      // Tell the LLM it has Gmail/Calendar capability so it can offer to use them
-      if (googleEmail) {
-        integrationContext += `\nYou have access to the user's Gmail and Google Calendar. When the user asks you to read emails, send an email, draft an email, search emails, or check their calendar, you can do it directly. Examples of things you can say:
-- "Let me check your inbox." → triggers email reading
-- "I'll send that email for you." → triggers email sending
-- "I'll draft that email." → triggers email drafting
-The email integration handles these automatically — just respond naturally when the user asks about email.\n`;
+      // Tell the LLM it has Gmail/Calendar capability — STRONG instruction
+      if (googleConnected) {
+        integrationContext += `
+GMAIL & CALENDAR CONNECTED: The user has connected Gmail${googleEmail ? ` (${googleEmail})` : ""} and Google Calendar. You CAN access these directly.
+- To read emails: just say "Let me check your inbox" — the system handles it automatically
+- To send email: say "I'll send that email" — you have full send access
+- To draft email: say "I'll draft that" — drafts are saved to Gmail
+- To search email: say "Let me search your email" — full search access
+- To check calendar: say "Let me check your calendar"
+NEVER say "I don't have direct access to Gmail" or "I can't access your email" — you DO have access. The integrations handle it automatically when you respond naturally about email tasks.
+`;
       }
       integrationContext += "\n";
     }
-
-    console.log(`[Chat] Integrations: ${connectedIntegrations.length} connected, google_email=${googleEmail || "none"}`);
 
     // ── Agent list for LLM extraction (used after response completes) ──
 

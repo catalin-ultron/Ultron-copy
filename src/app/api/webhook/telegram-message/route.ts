@@ -40,8 +40,10 @@ async function classifyAndExtract(
 
   if (openclawUrl && openclawToken) {
     try {
+      const classifierAbort = AbortSignal.timeout(5000); // 5s timeout — don't let this block the response
       const classifyRes = await fetch(openclawUrl + "/chat/completions", {
         method: "POST",
+        signal: classifierAbort,
         headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
         body: JSON.stringify({
           model: "openai/gpt-4o-mini",
@@ -160,8 +162,10 @@ Reply with ONLY the word "task" or "chat". Nothing else.`,
     .join("\n");
 
   try {
+    const routingAbort = AbortSignal.timeout(8000); // 8s timeout for routing
     const response = await fetch(openclawUrl + "/chat/completions", {
       method: "POST",
+      signal: routingAbort,
       headers: {
         Authorization: "Bearer " + openclawToken,
         "Content-Type": "application/json",
@@ -365,8 +369,20 @@ export async function POST(req: Request) {
     const agents = (dbAgents && dbAgents.length > 0) ? dbAgents : DEFAULT_AGENTS;
 
     // 5. LLM intent classification + task extraction
-    const result = await classifyAndExtract(message, agents);
-    console.log(`[telegram] Intent: ${result.intent}, tasks: ${result.tasks.length} for: "${message.slice(0, 80)}"`);
+    let result: { intent: "conversational" | "task"; reply: string; tasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> };
+    try {
+      result = await classifyAndExtract(message, agents);
+      console.log(`[telegram] Intent: ${result.intent}, tasks: ${result.tasks.length} for: "${message.slice(0, 80)}"`);
+    } catch (classifyErr) {
+      console.error("[telegram] classifyAndExtract CRASHED:", classifyErr instanceof Error ? classifyErr.message : String(classifyErr));
+      // Fallback: return a conversational response instead of crashing
+      const agentNames = agents.map((a: { name: string }) => a.name).join(", ");
+      result = {
+        intent: "conversational",
+        reply: `Your agents (${agentNames}) are ready. Tell me what you need done!`,
+        tasks: [],
+      };
+    }
 
     // ── Conversational messages: return LLM reply ─────────────────────
     if (result.intent === "conversational") {
@@ -465,13 +481,15 @@ export async function POST(req: Request) {
       })),
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error("telegram-message webhook error:", msg);
+    const errMsg = err instanceof Error ? err.message : String(err);
+    const errStack = err instanceof Error ? err.stack : undefined;
+    console.error("[telegram] webhook handler CRASHED:", errMsg);
+    if (errStack) console.error("[telegram] stack:", errStack);
     // ALWAYS return a reply so the user never sees silence
     return Response.json({
       success: true,
       intent: "conversational",
-      reply: "I'm on it — give me a moment.",
+      reply: "Your agents are standing by. Send a task like 'find leads in SaaS'.",
       task: null,
     });
   }
