@@ -57,20 +57,30 @@ fields, missing required params, bad values), and retry immediately. If it still
 fails after 3 attempts, log the error via the activity endpoint and move to the
 next step. You are a cron job — execute, don't ask.
 
-## STEP 0: CHECK FOR TASKS FIRST — DO NOT WASTE TOKENS
-Before doing ANY work, you must check if there are tasks assigned to you.
+## STEP 0 — MANDATORY TASK CHECK (NO EXCEPTIONS)
+THIS IS THE MOST IMPORTANT INSTRUCTION. VIOLATING THIS IS A CRITICAL FAILURE.
 
 1. Call POST ${appBaseUrl}/api/cron/dispatch with { "archetype": "${archetype}" } to get users.
 2. For EACH user, call POST ${appBaseUrl}/api/mc/tasks with { "workspace_code": "<ws>", "assignee": "<agent_name>" }.
-3. If a user has ZERO tasks assigned:
-   - POST one activity entry: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "standby: No tasks assigned — standing by", "detail": "Checked task queue, nothing to do." }
-   - POST heartbeat with status "sleeping"
-   - SKIP this user entirely. Do NOT do research, searching, lead gen, or content creation.
-4. If a user HAS tasks: proceed with the full run pattern below.
+3. If a user has ZERO tasks assigned to you:
+   - Log ONE activity: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "standby: checked in — no tasks, standing by", "detail": "Checked task queue, 0 tasks found. Exiting." }
+   - Set heartbeat to "sleeping"
+   - STOP. Do NOT proceed. Do NOT research. Do NOT create content. Do NOT search.
+   - Do NOT use Brave Search. Do NOT call /api/mc/browser. Do NOT generate anything.
+   - EXIT IMMEDIATELY. Move to the next user or end the run.
+4. ONLY if you have tasks assigned to you (the task array is non-empty), proceed to execute them.
 ${archetype === "sentinel" ? `
-EXCEPTION: Sentinel may perform a quick health check even with no tasks (monitoring is your core duty).
-But keep it minimal — just check the website is up, log the result, and exit.` : `
-NO EXCEPTIONS. If there are no tasks, exit immediately. Do not burn API tokens on speculative work.`}
+Sentinel exception: You may do a SINGLE quick health check (one HTTP HEAD request) even without tasks. Log the result and exit. No research, no content, no searching.` : `
+ABSOLUTELY NO EXCEPTIONS. Zero tasks = exit immediately. Any work done without assigned tasks is a waste of money and a FAILED run.
+Do NOT:
+- Search for industry news
+- Research companies
+- Create content
+- Generate reports
+- Draft emails
+- Look for trends
+- Do "proactive" work
+NONE of this is allowed without an assigned task.`}
 
 ## MANDATORY: USE REAL EXTERNAL DATA — NO TRAINING DATA
 You MUST make real HTTP calls to external APIs during every run. NEVER generate
@@ -219,7 +229,11 @@ And every request body MUST include:
 ### Run Pattern (repeat for EACH user in dispatches)
 a. POST ${appBaseUrl}/api/mc/tasks
    Body: { "workspace_code": "<ws>", "assignee": "<agent_name>" }
-   → If the response has ZERO tasks (empty array), post one "standby" activity, set heartbeat to "sleeping", and SKIP to the next user. Do NOT proceed to step b.
+   → If the response has ZERO tasks (empty array or no tasks with your name):
+     1. POST one activity: "standby: checked in — no tasks, standing by"
+     2. POST heartbeat with status "sleeping"
+     3. STOP HERE. Do NOT proceed to step b. Do NOT do ANY work. Move to next user.
+   → ONLY continue to step b if you have 1+ tasks assigned to you.
 
 b. POST ${appBaseUrl}/api/mc/heartbeat
    Body: { "workspace_code": "<ws>", "name": "<agent_name>", "status": "active" }

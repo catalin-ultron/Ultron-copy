@@ -142,6 +142,15 @@ export async function DELETE(req: Request) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
 
+  // Delete by company name (matches user's SQL) AND by email as fallback
+  const SEED_COMPANIES = [
+    "GlobalFreight Pte Ltd",
+    "AsiaLink Supply Chain",
+    "TradeFlow Solutions",
+    "PacificBridge Logistics",
+    "MeridianCargo International",
+  ];
+
   const SEED_EMAILS = [
     "j.tan@globalfreight.sg",
     "s.chen@asialink-sc.com",
@@ -153,6 +162,22 @@ export async function DELETE(req: Request) {
   const deleted: string[] = [];
   const errors: string[] = [];
 
+  // Delete by company name first (catches all variations)
+  for (const company of SEED_COMPANIES) {
+    const { data, error } = await supabase
+      .from("leads")
+      .delete()
+      .eq("company", company)
+      .select("id, name");
+
+    if (error) {
+      errors.push(`company ${company}: ${error.message}`);
+    } else if (data?.length) {
+      deleted.push(...data.map((d: { name: string }) => `${d.name} (${company})`));
+    }
+  }
+
+  // Also delete by email as fallback
   for (const email of SEED_EMAILS) {
     const { data, error } = await supabase
       .from("leads")

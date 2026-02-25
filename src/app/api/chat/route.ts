@@ -62,6 +62,15 @@ Examples:
 "but can you check if you have access? do not create a task just check if you can read them" → chat
 "how does this work?" → chat
 "what can you do?" → chat
+"wat else can you do for me?" → chat
+"what else can you do?" → chat
+"what are your capabilities?" → chat
+"tell me more" → chat
+"explain that" → chat
+"hi" → chat
+"hello" → chat
+"hey" → chat
+"thanks" → chat
 
 Reply with ONLY the word "task" or "chat". Nothing else.`,
           },
@@ -1014,9 +1023,30 @@ export async function POST(req: Request) {
 
             // ── LLM-based work item extraction + dispatch ───────────
             try {
-              console.log(`[dispatch] calling extractWorkItems — agents=[${agentsList.map(a => a.name).join(",")}] message="${message.slice(0, 120)}"`);
-              const extractedTasks = await extractWorkItems(message, fullResponse, agentsList);
-              console.log("[dispatch]", JSON.stringify(extractedTasks));
+              // GATE: Only create tasks if the AI response indicates a dispatch.
+              // If the AI gave a conversational reply (not "I've briefed" / "On it"),
+              // skip task creation entirely — the AI didn't think this was a task.
+              const responseLC = fullResponse.toLowerCase();
+              const isDispatchResponse =
+                responseLC.includes("i've briefed") ||
+                responseLC.includes("i\u2019ve briefed") ||
+                responseLC.includes("on it") ||
+                responseLC.includes("task created") ||
+                responseLC.includes("assigned to") ||
+                responseLC.includes("will handle") ||
+                responseLC.includes("pick this up") ||
+                responseLC.includes("they'll");
+
+              if (!isDispatchResponse) {
+                console.log(`[dispatch] skipped — AI response was conversational (no dispatch language found)`);
+              }
+
+              let extractedTasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> = [];
+              if (isDispatchResponse) {
+                console.log(`[dispatch] calling extractWorkItems — agents=[${agentsList.map(a => a.name).join(",")}] message="${message.slice(0, 120)}"`);
+                extractedTasks = await extractWorkItems(message, fullResponse, agentsList);
+                console.log("[dispatch]", JSON.stringify(extractedTasks));
+              }
 
               if (extractedTasks.length > 0) {
                 console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);

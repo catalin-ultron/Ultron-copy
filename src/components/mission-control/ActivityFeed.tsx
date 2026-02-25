@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { formatRelativeTime } from "@/lib/utils";
 import type { Agent } from "@/lib/supabase";
 import { getAgentIcon } from "@/components/mission-control/AgentManager";
@@ -20,12 +20,6 @@ function parseAgentFromDescription(desc: string): { agentName: string | null; te
 
 export function ActivityFeed({ activities, agents = [] }: { activities: ActivityEntry[]; agents?: Agent[] }) {
   const scrollRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [activities]);
 
   // Build agent lookup by name (case-insensitive)
   const agentMap = new Map(agents.map((a) => [a.name.toLowerCase(), a]));
