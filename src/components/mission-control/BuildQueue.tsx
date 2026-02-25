@@ -55,11 +55,13 @@ export function BuildQueue() {
         { event: "*", schema: "public", table: "mc_build_queue", filter: `user_id=eq.${userId}` },
         (payload) => {
           if (payload.eventType === "INSERT") {
-            setItems((prev) => [...prev, payload.new as McBuildQueueItem]);
+            const item = payload.new as McBuildQueueItem;
+            if (item.user_id && item.user_id !== userId) return;
+            setItems((prev) => [...prev, item]);
           } else if (payload.eventType === "UPDATE") {
-            setItems((prev) =>
-              prev.map((i) => (i.id === (payload.new as McBuildQueueItem).id ? (payload.new as McBuildQueueItem) : i))
-            );
+            const item = payload.new as McBuildQueueItem;
+            if (item.user_id && item.user_id !== userId) return;
+            setItems((prev) => prev.map((i) => (i.id === item.id ? item : i)));
           } else if (payload.eventType === "DELETE") {
             setItems((prev) => prev.filter((i) => i.id !== (payload.old as { id: string }).id));
           }

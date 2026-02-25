@@ -67,11 +67,13 @@ export function ActionLog() {
         { event: "*", schema: "public", table: "mc_action_logs", filter: `user_id=eq.${userId}` },
         (payload) => {
           if (payload.eventType === "INSERT") {
-            setActions((prev) => [payload.new as McActionLog, ...prev].slice(0, 100));
+            const a = payload.new as McActionLog;
+            if (a.user_id && a.user_id !== userId) return;
+            setActions((prev) => [a, ...prev].slice(0, 100));
           } else if (payload.eventType === "UPDATE") {
-            setActions((prev) =>
-              prev.map((a) => (a.id === (payload.new as McActionLog).id ? (payload.new as McActionLog) : a))
-            );
+            const a = payload.new as McActionLog;
+            if (a.user_id && a.user_id !== userId) return;
+            setActions((prev) => prev.map((x) => (x.id === a.id ? a : x)));
           }
         }
       )

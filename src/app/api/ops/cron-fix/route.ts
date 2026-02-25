@@ -23,50 +23,95 @@ function getSupabase() {
 }
 
 /**
- * List all jobs from the bridge and delete every single one.
- * Repeats up to `maxPasses` times to catch stragglers that might
- * appear if the first list response was incomplete.
- * Returns total number of jobs deleted.
+ * Brute-force deletion: try to delete every known job name pattern.
+ * This works even if listCronJobs() returns 0 (parser issue).
+ */
+async function bruteForceDeleteKnownJobs(): Promise<{
+  deleted: string[];
+  failed: string[];
+}> {
+  const deleted: string[] = [];
+  const failed: string[] = [];
+
+  // All possible job name patterns — current + old naming conventions
+  const knownNames: string[] = [];
+  for (const archetype of Object.keys(ARCHETYPES)) {
+    knownNames.push(globalJobName(archetype));               // "Ultron Cron — sentinel"
+    knownNames.push(`ultron-cron-${archetype}`);             // old kebab-case
+    knownNames.push(`Ultron Cron - ${archetype}`);           // dash instead of em-dash
+    knownNames.push(`ultron_cron_${archetype}`);             // underscore variant
+    knownNames.push(`Ultron Cron — ${archetype.charAt(0).toUpperCase() + archetype.slice(1)}`); // capitalized
+  }
+
+  console.log(`[cron-fix] Brute-force deleting ${knownNames.length} known job name patterns...`);
+
+  for (const name of knownNames) {
+    try {
+      await deleteCronJob(name);
+      deleted.push(name);
+      console.log(`[cron-fix] Brute-force DELETED: "${name}"`);
+    } catch {
+      // Expected — most patterns won't exist
+      failed.push(name);
+    }
+  }
+
+  console.log(`[cron-fix] Brute-force: ${deleted.length} deleted, ${failed.length} not found`);
+  return { deleted, failed };
+}
+
+/**
+ * Delete ALL cron jobs — three strategies:
+ *
+ * 1. BRUTE-FORCE: Delete all known job name patterns (works even if list is broken)
+ * 2. LIST+DELETE: List remaining jobs from bridge, delete each one
+ * 3. REPEAT: Loop list+delete up to maxPasses times for stragglers
+ *
+ * Returns total number of jobs deleted across all strategies.
  */
 async function deleteAllJobs(maxPasses = 3): Promise<{
   totalDeleted: number;
   details: Array<{ name: string; jobId: string; action: string; error?: string }>;
   rawListResponse?: string;
+  bruteForceDeleted: string[];
 }> {
   const details: Array<{ name: string; jobId: string; action: string; error?: string }> = [];
   let totalDeleted = 0;
   let rawListResponse: string | undefined;
 
+  // ── Strategy 1: Brute-force delete all known names ──
+  const bf = await bruteForceDeleteKnownJobs();
+  totalDeleted += bf.deleted.length;
+  for (const name of bf.deleted) {
+    details.push({ name, jobId: name, action: "brute_force_deleted" });
+  }
+
+  // ── Strategy 2+3: List remaining jobs and delete them ──
   for (let pass = 0; pass < maxPasses; pass++) {
     let jobs: Array<{ id: string; name: string }> = [];
     try {
       const listed = await listCronJobs();
       jobs = listed.jobs;
-      // Capture raw response for debugging
       if (pass === 0) {
         rawListResponse = (listed._rawResponseText as string) || JSON.stringify(listed);
       }
-      console.log(`[cron-fix] Pass ${pass + 1}: found ${jobs.length} jobs`);
+      console.log(`[cron-fix] List pass ${pass + 1}: found ${jobs.length} jobs`);
       if (jobs.length > 0) {
-        console.log(`[cron-fix] Jobs found:`, jobs.map(j => `id="${j.id}" name="${j.name}"`).join(", "));
+        console.log(`[cron-fix] Jobs:`, jobs.map(j => `"${j.name}" (id=${j.id})`).join(", "));
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      console.error(`[cron-fix] Pass ${pass + 1}: list failed: ${msg}`);
-      if (pass === 0) {
-        // First pass must succeed or we bail
-        throw new Error(`Failed to list cron jobs: ${msg}`);
-      }
+      console.error(`[cron-fix] List pass ${pass + 1} failed: ${msg}`);
+      // Don't throw — brute-force already ran, so some cleanup happened
       break;
     }
 
     if (jobs.length === 0) {
-      console.log(`[cron-fix] Pass ${pass + 1}: list is empty — all clean`);
+      console.log(`[cron-fix] List pass ${pass + 1}: empty — all jobs deleted`);
       break;
     }
 
     for (const job of jobs) {
-      // Use name first (more reliable for openclaw cron rm), then id
       const deleteKey = job.name || job.id;
       const jobName = job.name || job.id || "unknown";
 
@@ -81,7 +126,6 @@ async function deleteAllJobs(maxPasses = 3): Promise<{
         totalDeleted++;
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
-        // If deleting by name failed and we have an id, try by id
         if (job.id && deleteKey !== job.id) {
           try {
             await deleteCronJob(job.id);
@@ -97,7 +141,7 @@ async function deleteAllJobs(maxPasses = 3): Promise<{
     }
   }
 
-  return { totalDeleted, details, rawListResponse };
+  return { totalDeleted, details, rawListResponse, bruteForceDeleted: bf.deleted };
 }
 
 /**
@@ -108,8 +152,9 @@ async function deleteAllJobs(maxPasses = 3): Promise<{
  * behind by the old per-user architecture.
  */
 async function runCronFix() {
-  // ── Step 1: Delete ALL existing cron jobs (loop until empty) ────────
-  const { totalDeleted, details: deleteResults, rawListResponse } = await deleteAllJobs();
+  // ── Step 1: Delete ALL existing cron jobs (brute-force + list) ──────
+  const { totalDeleted, details: deleteResults, rawListResponse, bruteForceDeleted } = await deleteAllJobs();
+  console.log(`[cron-fix] Step 1 complete: deleted ${totalDeleted} jobs total (${bruteForceDeleted.length} by brute-force)`);
 
   // ── Step 2: Clean stale cronJobId from all agent configs ────────────
   let cleanedAgents = 0;
@@ -217,10 +262,11 @@ async function runCronFix() {
   return {
     ok: true,
     model: CRON_MODEL,
-    message: `Deleted ${totalDeleted} old jobs, cleaned ${cleanedAgents} agent configs, created ${created}/5 global jobs`,
+    message: `Deleted ${totalDeleted} old jobs (${bruteForceDeleted.length} brute-force), cleaned ${cleanedAgents} agent configs, created ${created}/5 new jobs`,
     deleteResults,
     createResults,
     cleanedAgents,
+    bruteForceDeleted,
     // Include raw bridge response so we can debug list parsing issues
     _bridgeListResponse: rawListResponse ? rawListResponse.slice(0, 2000) : null,
   };

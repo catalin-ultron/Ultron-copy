@@ -85,13 +85,17 @@ export default function CommandCenterPage() {
       .channel("cc_hub_tasks")
       .on("postgres_changes", { event: "*", schema: "public", table: "mc_tasks", filter: `user_id=eq.${userId}` }, (payload) => {
         if (payload.eventType === "INSERT") {
+          const newTask = payload.new as McTask;
+          // Double-check user_id — Realtime filters not always enforced server-side
+          if (newTask.user_id && newTask.user_id !== userId) return;
           setTasks((prev) => {
-            const newTask = payload.new as McTask;
             if (prev.some((t) => t.id === newTask.id)) return prev;
             return [newTask, ...prev];
           });
         } else if (payload.eventType === "UPDATE") {
-          setTasks((prev) => prev.map((t) => (t.id === (payload.new as McTask).id ? (payload.new as McTask) : t)));
+          const updated = payload.new as McTask;
+          if (updated.user_id && updated.user_id !== userId) return;
+          setTasks((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
         } else if (payload.eventType === "DELETE") {
           setTasks((prev) => prev.filter((t) => t.id !== (payload.old as { id: string }).id));
         }
@@ -101,7 +105,10 @@ export default function CommandCenterPage() {
     const activityChannel = supabase
       .channel("cc_hub_activity")
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "activity_feed", filter: `user_id=eq.${userId}` }, (payload) => {
-        setActivity((prev) => [payload.new as ActivityEntry, ...prev].slice(0, 20));
+        // Double-check user_id matches — Supabase Realtime filters are not always enforced server-side
+        const entry = payload.new as ActivityEntry & { user_id?: string };
+        if (entry.user_id && entry.user_id !== userId) return;
+        setActivity((prev) => [entry, ...prev].slice(0, 20));
       })
       .subscribe();
 
@@ -109,7 +116,9 @@ export default function CommandCenterPage() {
     const agentChannel = supabase
       .channel("cc_hub_agents")
       .on("postgres_changes", { event: "UPDATE", schema: "public", table: "agents", filter: `user_id=eq.${userId}` }, (payload) => {
-        setAgents((prev) => prev.map((a) => (a.id === (payload.new as Agent).id ? (payload.new as Agent) : a)));
+        const updated = payload.new as Agent;
+        if (updated.user_id && updated.user_id !== userId) return;
+        setAgents((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
       })
       .subscribe();
 

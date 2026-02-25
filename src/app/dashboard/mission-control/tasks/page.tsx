@@ -49,11 +49,13 @@ export default function TasksPage() {
         { event: "*", schema: "public", table: "mc_tasks", filter: `user_id=eq.${userId}` },
         (payload) => {
           if (payload.eventType === "INSERT") {
-            setTasks((prev) => [payload.new as McTask, ...prev]);
+            const t = payload.new as McTask;
+            if (t.user_id && t.user_id !== userId) return;
+            setTasks((prev) => [t, ...prev]);
           } else if (payload.eventType === "UPDATE") {
-            setTasks((prev) =>
-              prev.map((t) => (t.id === (payload.new as McTask).id ? (payload.new as McTask) : t))
-            );
+            const t = payload.new as McTask;
+            if (t.user_id && t.user_id !== userId) return;
+            setTasks((prev) => prev.map((x) => (x.id === t.id ? t : x)));
           } else if (payload.eventType === "DELETE") {
             setTasks((prev) => prev.filter((t) => t.id !== (payload.old as { id: string }).id));
           }
