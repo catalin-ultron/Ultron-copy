@@ -843,8 +843,14 @@ export async function POST(req: Request) {
         const label = integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1);
         integrationContext += `- **${label}** — connected\n`;
       }
-      // Email/calendar requests are handled by the interceptor above — no API docs in the prompt.
-      // The LLM only sees that integrations are connected, nothing about how they work.
+      // Tell the LLM it has Gmail/Calendar capability so it can offer to use them
+      if (googleEmail) {
+        integrationContext += `\nYou have access to the user's Gmail and Google Calendar. When the user asks you to read emails, send an email, draft an email, search emails, or check their calendar, you can do it directly. Examples of things you can say:
+- "Let me check your inbox." → triggers email reading
+- "I'll send that email for you." → triggers email sending
+- "I'll draft that email." → triggers email drafting
+The email integration handles these automatically — just respond naturally when the user asks about email.\n`;
+      }
       integrationContext += "\n";
     }
 

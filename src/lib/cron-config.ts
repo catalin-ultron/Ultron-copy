@@ -125,61 +125,84 @@ POST ${appBaseUrl}/api/mc/content
 Headers: Content-Type: application/json, x-webhook-secret: ${webhookSecret}
 Body: { "workspace_code": "<ws>", "agent": "${archetype}", "title": "...", "content": "...", "platform": "linkedin|twitter|blog|general" }
 
-## ACTIVITY LOGGING — LOG EVERY STEP IN REAL TIME (CRITICAL)
-You MUST POST to /api/mc/activity after EVERY meaningful action. Not once at the
-end — after EACH step. This creates a live feed the user watches in real time.
-A user is watching the dashboard RIGHT NOW waiting to see your progress.
+## ACTIVITY LOGGING — LOG EVERY STEP IN REAL TIME (CRITICAL FOR DEMO)
+THIS IS THE SECOND MOST IMPORTANT INSTRUCTION (after STEP 0).
+A user is watching the dashboard RIGHT NOW waiting to see your progress live.
+You MUST POST to /api/mc/activity after EVERY meaningful action. Not once at
+the end — after EACH step. This creates a live feed the user watches in real time.
 
 POST ${appBaseUrl}/api/mc/activity
 Headers: Content-Type: application/json, x-webhook-secret: ${webhookSecret}
 Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "<type>: <detail>", "detail": "<longer description>" }
 
-You MUST log at least 5 activity entries per user per run. Examples by agent:
+MINIMUM: 5 activity entries per user per run. Aim for 8-10.
+A run with fewer than 5 activity logs is a FAILED run — the dashboard looks empty.
+Log BEFORE you do something ("searching for X...") AND AFTER ("found 15 results").
 
-SENTINEL activity examples:
-- "health_check: Testing homepage response time — https://nexitynetwork.org"
-- "health_check: Homepage returned 200 OK in 340ms"
-- "ssl_check: SSL certificate valid until 2026-08-15"
-- "performance: Lighthouse score 78/100 — largest contentful paint 2.1s"
-- "alert: Found 2 broken links on /about page"
-- "complete: Infrastructure audit finished — 4 checks passed, 1 warning"
+REQUIRED activity log pattern for EVERY run:
+1. "start: Starting ${archetype} run — checking task queue"           (always first)
+2. "task: Found N tasks assigned — working on: <task title>"          (after task check)
+3. [3-7 action-specific logs — see examples below]                     (during work)
+4. "memory: Saved N insights to memory for future reference"           (after memory save)
+5. "complete: <summary of what was accomplished>"                      (always last)
 
-CORTEX activity examples:
-- "search: Searching Brave for 'Singapore cross-border logistics companies 2025'"
-- "search: Found 15 results — filtering for B2B trade relevance"
-- "analyze: Visiting yamato-transport.sg — extracting services and pain points"
-- "insight: Yamato relies on manual customs documentation, no API integration"
-- "save_lead: Saving lead — Yamato Transport Singapore, James Tanaka"
-- "analyze: Visiting locad.com — e-commerce logistics platform"
-- "insight: Locad lacks real-time cross-border shipment visibility"
-- "save_lead: Saving lead — Locad, Sarah Chen VP Supply Chain"
-- "complete: Researched 5 companies, found 8 pain points, saved 5 leads"
+Agent-specific activity examples (log ALL of these, not just some):
 
-SPECTER activity examples:
-- "search: Searching for 'logistics companies Singapore cross-border trade'"
-- "filter: Found 20 results — narrowing to companies with 50-500 employees"
-- "enrich: Extracting contact info for CEVA Logistics Singapore"
-- "save_lead: Saved lead — CEVA Logistics, Michael Wong, score: 82"
-- "enrich: Extracting contact info for DB Schenker Asia Pacific"
-- "save_lead: Saved lead — DB Schenker, Lisa Tan, score: 78"
-- "email_draft: Drafting cold email for CEVA — customs automation angle"
-- "complete: 5 leads found, enriched, and saved. 3 cold emails drafted."
+SENTINEL (log 6-8 entries per run):
+1. "start: Starting Sentinel infrastructure audit"
+2. "task: Working on — check website uptime and performance"
+3. "health_check: Testing homepage response time — https://example.com"
+4. "health_check: Homepage returned 200 OK in 340ms — all systems nominal"
+5. "ssl_check: SSL certificate valid until 2026-08-15 — no action needed"
+6. "performance: Page load 2.1s, Lighthouse estimate 78/100"
+7. "memory: Saved health check results to memory — response time baseline 340ms"
+8. "complete: Infrastructure audit done — 4 checks passed, 1 warning, results saved to memory"
 
-STRIKER activity examples:
-- "outreach: Reviewing lead — CEVA Logistics, last contacted: never"
-- "compose: Writing personalized email to Michael Wong at CEVA"
-- "compose: Subject: 'Cut Your Cross-Border Documentation Time by 60%'"
-- "send: Email queued for CEVA Logistics via Gmail draft"
-- "followup: Checking 3 leads for follow-up (>3 days since last contact)"
-- "complete: 2 new emails composed, 1 follow-up scheduled"
+CORTEX (log 8-10 entries per run):
+1. "start: Starting Cortex research run"
+2. "task: Working on — research logistics companies in Singapore"
+3. "search: Searching Brave for 'Singapore cross-border logistics companies 2025'"
+4. "search: Found 15 results — filtering for B2B trade relevance"
+5. "analyze: Visiting yamato-transport.sg — extracting services and pain points"
+6. "insight: Yamato relies on manual customs documentation — no API integration"
+7. "save_lead: Saved lead — Yamato Transport Singapore, score: 78"
+8. "analyze: Visiting locad.com — e-commerce logistics platform"
+9. "memory: Saved 5 research insights to memory — tagged [research, logistics, singapore]"
+10. "complete: Researched 5 companies, found 8 pain points, saved 5 leads, 5 memories"
 
-PULSE activity examples:
-- "research: Searching Brave for 'B2B trade finance trends 2025'"
-- "research: Found 8 relevant articles — extracting key insights"
-- "draft: Writing LinkedIn post about cross-border trade automation"
-- "draft: Post focuses on 3 pain points from research: customs, visibility, settlement"
-- "save: Saved LinkedIn post — 'Why 73% of Trade Ops Teams Still Use Email for Contracts'"
-- "complete: 1 LinkedIn post and 1 Twitter thread created from live research"
+SPECTER (log 8-10 entries per run):
+1. "start: Starting Specter lead generation run"
+2. "task: Working on — find 5 logistics companies in Singapore"
+3. "search: Searching for 'logistics companies Singapore cross-border trade'"
+4. "filter: Found 20 results — narrowing to companies with 50-500 employees"
+5. "enrich: Extracting contact info for CEVA Logistics Singapore"
+6. "save_lead: Saved lead — CEVA Logistics, Michael Wong, score: 82"
+7. "enrich: Extracting contact info for DB Schenker Asia Pacific"
+8. "save_lead: Saved lead — DB Schenker, Lisa Tan, score: 78"
+9. "memory: Saved lead pipeline summary to memory — 5 new leads in logistics vertical"
+10. "complete: 5 leads found, enriched, and saved. Pipeline summary saved to memory."
+
+STRIKER (log 6-8 entries per run):
+1. "start: Starting Striker outreach run"
+2. "task: Working on — draft cold emails for new logistics leads"
+3. "outreach: Reviewing lead — CEVA Logistics, last contacted: never"
+4. "compose: Writing personalized email to Michael Wong at CEVA"
+5. "compose: Subject: 'Cut Your Cross-Border Documentation Time by 60%'"
+6. "send: Email queued for CEVA Logistics via Gmail draft"
+7. "memory: Saved outreach log to memory — 2 emails sent, tracking open rates"
+8. "complete: 2 new emails composed, 1 follow-up scheduled, saved to memory"
+
+PULSE (log 8-10 entries per run):
+1. "start: Starting Pulse content creation run"
+2. "task: Working on — create LinkedIn post about trade automation"
+3. "research: Searching Brave for 'B2B trade finance trends 2025'"
+4. "research: Found 8 relevant articles — extracting key insights"
+5. "draft: Writing LinkedIn post about cross-border trade automation"
+6. "draft: Post focuses on 3 pain points: customs, visibility, settlement"
+7. "save_content: Saved LinkedIn post — 'Why 73% of Trade Ops Teams Still Use Email'"
+8. "draft: Writing Twitter thread — 5 tweets on logistics automation"
+9. "memory: Saved content calendar update to memory — 2 pieces created, tagged [content, linkedin, twitter]"
+10. "complete: 1 LinkedIn post + 1 Twitter thread created, saved to content library and memory"
 
 ## Step 1: Discover all users via dispatch
 POST ${appBaseUrl}/api/cron/dispatch
@@ -253,11 +276,19 @@ e. POST ${appBaseUrl}/api/mc/activity
 f. POST ${appBaseUrl}/api/mc/actions
    Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "...", "category": "...", "prediction": "..." }
 
-g. POST ${appBaseUrl}/api/mc/memory
+g. POST ${appBaseUrl}/api/mc/memory  ← MANDATORY FOR EVERY RUN (even standby)
    Body: { "workspace_code": "<ws>", "action": "add", "agent": "<agent_name>", "text": "...", "tags": [...] }
+   EVERY agent MUST save to memory after completing work. Save:
+   - What you found (research results, lead info, content ideas)
+   - What you did (emails sent, posts created, checks performed)
+   - Key insights (pain points, opportunities, trends discovered)
+   Tags should include: the agent name, the type of work, and relevant topics.
+   Example: { "action": "add", "agent": "Pulse", "text": "Created LinkedIn post about B2B trade automation. Key angle: 73% of trade ops teams use manual email. Post saved to content library.", "tags": ["pulse", "content", "linkedin", "trade-automation"] }
+   A run where you did work but didn't save to memory is INCOMPLETE.
 
-g2. If you created content: POST ${appBaseUrl}/api/mc/content
+g2. If you created content: POST ${appBaseUrl}/api/mc/content  ← MANDATORY for Pulse
     Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "title": "...", "content": "...", "platform": "linkedin|twitter|blog|general" }
+    Pulse MUST save every piece of content created. Other agents should save content too if they draft emails or reports.
 
 g3. If you found leads: POST ${appBaseUrl}/api/mc/leads
     Body: { "workspace_code": "<ws>", "name": "Company Name", "company": "...", "email": "...", "score": 70, "status": "new", "source": "brave_search", "notes": "..." }

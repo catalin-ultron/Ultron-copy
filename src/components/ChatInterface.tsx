@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, memo } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, Sparkles, AlertCircle } from "lucide-react";
+import { StopCircle, Sparkles, AlertCircle, User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -75,7 +75,6 @@ export default function ChatInterface({
   conversationId,
   department,
   onConversationCreated,
-  onDepartmentChange,
 }: ChatInterfaceProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -394,10 +393,8 @@ export default function ChatInterface({
 
                 {/* User avatar */}
                 {msg.role === "user" && (
-                  <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 mt-2 border border-[rgba(255,255,255,0.1)]">
-                    <div className="w-full h-full bg-[rgba(255,255,255,0.1)] flex items-center justify-center">
-                      <span className="text-xs font-bold text-white">U</span>
-                    </div>
+                  <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 mt-2 border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.1)] flex items-center justify-center">
+                    <User className="w-4 h-4 text-[rgba(255,255,255,0.6)]" />
                   </div>
                 )}
               </div>
@@ -438,26 +435,8 @@ export default function ChatInterface({
                 />
               </div>
 
-              {/* Bottom row: department pills + send */}
-              <div className="flex items-center justify-between px-4 pb-3 pt-1">
-                <div className="flex items-center gap-2">
-                  {(["sales", "creates", "builds"] as Department[]).map((dept) => (
-                    <button
-                      key={dept}
-                      type="button"
-                      onClick={() => onDepartmentChange?.(dept)}
-                      className={cn(
-                        "px-3.5 py-1.5 rounded-full text-xs font-medium transition-all duration-200",
-                        department === dept
-                          ? "bg-[rgba(255,255,255,0.08)] text-white border border-[rgba(255,255,255,0.12)]"
-                          : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.6)] border border-transparent"
-                      )}
-                    >
-                      {dept.charAt(0).toUpperCase() + dept.slice(1)}
-                    </button>
-                  ))}
-                </div>
-
+              {/* Bottom row: send button */}
+              <div className="flex items-center justify-end px-4 pb-3 pt-1">
                 {streaming ? (
                   <button type="button" onClick={handleStop} className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors">
                     <StopCircle className="w-5 h-5 text-danger" />

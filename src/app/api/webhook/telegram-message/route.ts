@@ -17,8 +17,95 @@ async function classifyAndExtract(
   reply: string;
   tasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }>;
 }> {
-  // ── Keyword-based fast dispatch (same logic as chat route) ──
   const msg = message.toLowerCase();
+  const trimmed = message.trim();
+
+  // ── GATE 1: Short-message guard — same as web chat ──
+  const wordCount = trimmed.split(/\s+/).length;
+  const hasActionVerb = /\b(find|research|write|send|create|analyze|check|schedule|draft|build|deploy|search|look|get|make|run|generate|prepare|review|audit|monitor|track|scan|email|post|summarize)\b/i.test(trimmed);
+
+  if (wordCount < 5 && !hasActionVerb) {
+    const names = agents.map((a) => a.name).join(", ");
+    console.log(`[telegram] skipped — short message (${wordCount} words, no action verb): "${trimmed.slice(0, 60)}"`);
+    return {
+      intent: "conversational",
+      reply: `Hey! Your agents (${names}) are standing by. Tell me what you need — e.g. "find leads in logistics" or "write a LinkedIn post".`,
+      tasks: [],
+    };
+  }
+
+  // ── GATE 2: LLM classifier — classify as task vs chat BEFORE keyword matching ──
+  const openclawUrl = process.env.OPENCLAW_API_URL;
+  const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
+
+  if (openclawUrl && openclawToken) {
+    try {
+      const classifyRes = await fetch(openclawUrl + "/chat/completions", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "openai/gpt-4o-mini",
+          messages: [
+            {
+              role: "system",
+              content: `Classify this message as either "task" or "chat".
+"task" = user wants WORK DONE by AI agents: research something, find leads, write content, send emails, analyze data, create something, build something, generate a report.
+"chat" = user is asking a question, checking status, complaining, confirming, greeting, having a conversation, asking about capabilities, or explicitly saying NOT to create a task.
+
+Examples:
+"find me 5 companies in Singapore" → task
+"research competitors in the logistics space" → task
+"write a cold email to John" → task
+"find logistics companies and write emails to them" → task
+"can you check if you have access?" → chat
+"i want you to check not to create a task" → chat
+"you haven't created any tasks" → chat
+"what happened?" → chat
+"done" → chat
+"ok thanks" → chat
+"are the agents working?" → chat
+"how does this work?" → chat
+"what can you do?" → chat
+"wat else can you do for me?" → chat
+"what are your capabilities?" → chat
+"tell me more" → chat
+"explain that" → chat
+"hi" → chat
+"hello" → chat
+"hey" → chat
+"thanks" → chat
+"connected" → chat
+"yes" → chat
+"no" → chat
+"ok" → chat
+
+Reply with ONLY the word "task" or "chat". Nothing else.`,
+            },
+            { role: "user", content: message },
+          ],
+          temperature: 0,
+          max_tokens: 5,
+        }),
+      });
+      if (classifyRes.ok) {
+        const classifyData = await classifyRes.json();
+        const classification = (classifyData.choices?.[0]?.message?.content || "").trim().toLowerCase();
+        console.log(`[telegram] classifier: "${msg.slice(0, 80)}" → ${classification}`);
+        if (classification === "chat") {
+          const names = agents.map((a) => a.name).join(", ");
+          return {
+            intent: "conversational",
+            reply: `Your agents (${names}) are ready. Just tell me what you need done!`,
+            tasks: [],
+          };
+        }
+      }
+    } catch (err) {
+      console.warn("[telegram] classification failed, proceeding:", err);
+    }
+  }
+
+  // ── Keyword-based fast dispatch (same logic as chat route) ──
   const findAgent = (archetype: string) =>
     agents.find((a) => (a.config as Record<string, string> | null)?.archetype === archetype)?.name || null;
 
@@ -63,10 +150,7 @@ async function classifyAndExtract(
     };
   }
 
-  // ── LLM classification for ambiguous messages ──
-  const openclawUrl = process.env.OPENCLAW_API_URL;
-  const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-
+  // ── LLM routing for ambiguous messages that passed the classifier ──
   if (!openclawUrl || !openclawToken) {
     return fallbackClassify(message, agents);
   }
@@ -87,17 +171,13 @@ async function classifyAndExtract(
         messages: [
           {
             role: "system",
-            content: `You are Ultron on Telegram. Classify the message and respond. DEFAULT TO ACTION.
+            content: `You are Ultron on Telegram. Route this task request to the right agent(s).
+The message has already been classified as a task. Your job is to assign it.
 
 Available agents:
 ${agentList}
 
 Return ONLY valid JSON:
-
-Conversational (greetings only — "hi", "hey", "thanks", "status"):
-{"intent": "conversational", "reply": "short friendly response", "tasks": []}
-
-Anything else (any request, question about business, or ask to do something):
 {"intent": "task", "reply": "On it — briefed [Agent]. Results in your dashboard.", "tasks": [{"title": "task", "assignee": "agent name", "priority": "P1"}]}
 
 Routing: research/news/analyze→cortex, leads/prospects→specter, email/outreach/deals→striker, content/social→pulse, website/infra→sentinel.
@@ -110,7 +190,7 @@ If unclear, assign to cortex. Keep replies under 2 sentences.`,
     });
 
     if (!response.ok) {
-      console.error("[telegram] LLM classify failed:", response.status);
+      console.error("[telegram] LLM routing failed:", response.status);
       return fallbackClassify(message, agents);
     }
 
@@ -145,18 +225,21 @@ If unclear, assign to cortex. Keep replies under 2 sentences.`,
       tasks: validTasks,
     };
   } catch (err) {
-    console.error("[telegram] LLM classify error:", err);
+    console.error("[telegram] LLM routing error:", err);
     return fallbackClassify(message, agents);
   }
 }
 
-/** Simple fallback if LLM is unavailable */
+/** Simple fallback if LLM is unavailable — conservative: only create task if obvious action verb */
 function fallbackClassify(
   message: string,
   agents: Array<{ name: string; agent_type: string; config: Record<string, string> | null }>
 ): { intent: "conversational" | "task"; reply: string; tasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> } {
   const trimmed = message.trim();
-  if (trimmed.length < 15 || /^(hi|hey|hello|thanks|ok|yes|no|status|update)\b/i.test(trimmed)) {
+  const wordCount = trimmed.split(/\s+/).length;
+  const hasActionVerb = /\b(find|research|write|send|create|analyze|schedule|draft|build|deploy|search|generate|prepare|review|audit|monitor|track|scan|email|post|summarize)\b/i.test(trimmed);
+
+  if (wordCount < 5 && !hasActionVerb) {
     const names = agents.map((a) => a.name).join(", ");
     return {
       intent: "conversational",
@@ -164,7 +247,17 @@ function fallbackClassify(
       tasks: [],
     };
   }
-  // Default: assign to first agent
+
+  if (!hasActionVerb) {
+    const names = agents.map((a) => a.name).join(", ");
+    return {
+      intent: "conversational",
+      reply: `Your agents (${names}) are ready. Can you be more specific about what you'd like done?`,
+      tasks: [],
+    };
+  }
+
+  // Has action verb — assign to first agent
   return {
     intent: "task",
     reply: `Task created for ${agents[0].name} — they'll pick this up shortly.`,
