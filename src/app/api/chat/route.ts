@@ -917,6 +917,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" â
     }
 
     console.log('[chat] googleConnected:', googleConnected, 'googleEmail:', googleEmail, 'integrationContext length:', integrationContext?.length);
+    console.log('[chat] GMAIL DEBUG â€” googleConnected:', googleConnected, 'googleEmail:', googleEmail, 'integrationContext:', integrationContext?.substring(0, 200));
 
     const fullMessages = [
       { role: "system", content: systemPrompt },
