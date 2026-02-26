@@ -414,6 +414,7 @@ async function ensureProfile(
 // ─── Email intent interceptor ────────────────────────────────────────────────
 
 const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
+const CALENDAR_API = "https://www.googleapis.com/calendar/v3/calendars/primary/events";
 
 function detectEmailIntent(msg: string): false | "read" | "send" | "draft" | "search" {
   if (
@@ -426,6 +427,57 @@ function detectEmailIntent(msg: string): false | "read" | "send" | "draft" | "se
   if (/\b(draft\s*(an?\s*)?email|compose\s*(an?\s*)?email|prepare\s*(an?\s*)?email)\b/i.test(msg)) return "draft";
   if (/\b(search\s*(my\s*)?(email|inbox|gmail)|find\s*(an?\s*)?(email|message)\s*(from|about|regarding))\b/i.test(msg)) return "search";
   return false;
+}
+
+function detectCalendarIntent(msg: string): "block" | "create" | "list" | false {
+  // Blocking / busy patterns
+  if (
+    /\b(block\s*(my\s*)?calendar|mark\s*(me\s*|myself\s*)?as\s*busy|busy\s*(all\s*day|block)|block\s*out)\b/i.test(msg)
+    || /\bblock\b.{0,40}\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|january|february|march|april|june|july|august|september|october|november|december|\d{1,2}(st|nd|rd|th)?)\b/i.test(msg)
+    || /\bi('?m|\s+am)\s+(busy|unavailable|out)\b.{0,60}\b(all\s*day|today|tomorrow|\d{1,2})\b/i.test(msg)
+  ) return "block";
+  // Create event / meeting
+  if (/\b(add\s*(an?\s*)?event|create\s*(an?\s*)?event|schedule\s*(an?\s*)?(meeting|call|appointment|event)|add\s*to\s*(my\s*)?calendar|put\s*on\s*(my\s*)?calendar)\b/i.test(msg)) return "create";
+  // List / check calendar
+  if (/\b(what.s\s*on\s*my\s*calendar|check\s*(my\s*)?calendar|show\s*(my\s*)?calendar|my\s*schedule|upcoming\s*(events?|meetings?|appointments?))\b/i.test(msg)) return "list";
+  return false;
+}
+
+async function extractCalendarDate(
+  message: string
+): Promise<{ date: string; title: string } | null> {
+  const openclawUrl = process.env.OPENCLAW_API_URL;
+  const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
+  if (!openclawUrl || !openclawToken) return null;
+  const today = new Date().toISOString().split("T")[0];
+  try {
+    const res = await fetch(openclawUrl + "/chat/completions", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + openclawToken,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "openai/gpt-4o-mini",
+        messages: [
+          {
+            role: "system",
+            content: `Today is ${today}. Extract calendar event info from the user message.\nReturn ONLY JSON: {"date":"YYYY-MM-DD","title":"event title"}\nFor busy/block requests use title "Busy". Calculate relative dates (tomorrow, next Monday, etc.) based on today's date.`,
+          },
+          { role: "user", content: message },
+        ],
+        temperature: 0,
+      }),
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    const content = (data.choices?.[0]?.message?.content || "") as string;
+    const jsonMatch = content.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    return JSON.parse(jsonMatch[0]) as { date: string; title: string };
+  } catch {
+    return null;
+  }
 }
 
 async function extractEmailParams(
@@ -447,21 +499,30 @@ async function extractEmailParams(
         messages: [
           {
             role: "system",
-            content: `Extract email parameters from the user's message. Return ONLY a JSON object: {"to":"recipient@email.com","subject":"...","body":"..."}\nIf any field cannot be determined, set it to null.`,
+            content: `You are an email composition assistant. Extract email parameters from the user's message.
+Return ONLY a valid JSON object with these exact fields:
+- "to": the recipient email address (set to null ONLY if no email address is present)
+- "subject": the email subject line (extract from the topic mentioned, e.g. "about Ultron" → "Ultron")
+- "body": GENERATE a short, professional email body based on the topic/purpose if not explicitly provided — use context clues like "about X" to write an appropriate body
+
+Always produce a body — never set it to null. Return: {"to":"recipient@email.com","subject":"...","body":"..."}`,
           },
           { role: "user", content: message },
         ],
-        temperature: 0,
+        temperature: 0.3,
       }),
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const content = data.choices?.[0]?.message?.content || "";
+    const content = (data.choices?.[0]?.message?.content || "") as string;
     const jsonMatch = content.match(/\{[\s\S]*\}/);
     if (!jsonMatch) return null;
-    const parsed = JSON.parse(jsonMatch[0]);
-    if (!parsed.to || !parsed.subject || !parsed.body) return null;
-    return parsed;
+    const parsed = JSON.parse(jsonMatch[0]) as { to: string | null; subject: string | null; body: string | null };
+    // Only recipient is strictly required — subject and body can be generated
+    if (!parsed.to) return null;
+    if (!parsed.subject) parsed.subject = "Hello";
+    if (!parsed.body) parsed.body = "(no body)";
+    return parsed as { to: string; subject: string; body: string };
   } catch {
     return null;
   }
@@ -559,7 +620,7 @@ async function handleEmailDirect(
     } else if (action === "send" || action === "draft") {
       const params = await extractEmailParams(message);
       if (!params) {
-        responseText = "I need a recipient, subject, and body to send an email. Could you provide more details?\n\nExample: *\"Send an email to john@example.com about the meeting — remind him it's at 3pm.\"*";
+        responseText = "I need a recipient email address to send to. Try: *\"Send an email to someone@example.com about [topic]\"*";
       } else {
         const rfc = [`To: ${params.to}`, `Subject: ${params.subject}`, "MIME-Version: 1.0", "Content-Type: text/html; charset=UTF-8", "", params.body].join("\r\n");
         const raw = Buffer.from(rfc).toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
@@ -631,6 +692,95 @@ async function handleEmailDirect(
   }
 
   console.log(`[Chat] Email interceptor handled action="${action}" for user ${userId.substring(0, 8)}...`);
+  return streamFixedResponse(responseText, convId, userPlan);
+}
+
+async function handleCalendarDirect(
+  action: "block" | "create" | "list",
+  message: string,
+  userId: string,
+  convId: string,
+  userPlan: string,
+  supabase: SupabaseClient,
+): Promise<Response> {
+  const accessToken = await refreshGoogleToken(userId);
+  console.log(`[Chat] Calendar interceptor: refreshGoogleToken returned ${accessToken ? "token" : "null"} for user ${userId.substring(0, 8)}...`);
+
+  if (!accessToken) {
+    const msg = "Connect your Google Calendar in [Settings → Integrations](/dashboard/settings) to enable calendar features.";
+    await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: msg, channel: "web" });
+    await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+    return streamFixedResponse(msg, convId, userPlan);
+  }
+
+  let responseText = "";
+
+  try {
+    if (action === "list") {
+      const now = new Date();
+      const weekOut = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const qs = new URLSearchParams({
+        maxResults: "10",
+        singleEvents: "true",
+        orderBy: "startTime",
+        timeMin: now.toISOString(),
+        timeMax: weekOut.toISOString(),
+      });
+      const res = await fetch(`${CALENDAR_API}?${qs.toString()}`, {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      const data = await res.json() as Record<string, unknown>;
+      if (!res.ok) {
+        responseText = "Couldn't read your calendar. Please try again.";
+      } else {
+        const events = (data.items || []) as Array<Record<string, unknown>>;
+        if (events.length === 0) {
+          responseText = "Your calendar is clear for the next 7 days.";
+        } else {
+          responseText = `**Your upcoming events** (next 7 days):\n\n`;
+          for (const e of events) {
+            const start = (e.start as Record<string, string>)?.dateTime || (e.start as Record<string, string>)?.date || "";
+            responseText += `- **${(e.summary as string) || "(no title)"}** — ${start}\n`;
+          }
+        }
+      }
+    } else {
+      // "block" or "create" — extract date from message via LLM
+      const params = await extractCalendarDate(message);
+      if (!params?.date) {
+        responseText = `I need a date to block your calendar. Try: "Block my calendar for March 15, I'm busy all day."`;
+      } else {
+        const nextDay = new Date(params.date);
+        nextDay.setDate(nextDay.getDate() + 1);
+        const endDate = nextDay.toISOString().split("T")[0];
+        const event = {
+          summary: params.title || "Busy",
+          start: { date: params.date },
+          end: { date: endDate },
+          transparency: "opaque", // marks as busy
+        };
+        const res = await fetch(CALENDAR_API, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+          body: JSON.stringify(event),
+        });
+        const data = await res.json() as Record<string, unknown>;
+        if (!res.ok) {
+          const errMsg = ((data.error as Record<string, string>)?.message) || "unknown error";
+          responseText = `Failed to block calendar: ${errMsg}`;
+        } else {
+          const link = data.htmlLink as string | undefined;
+          responseText = `Calendar blocked for **${params.date}** — marked as busy all day.${link ? ` [View event](${link})` : ""}`;
+        }
+      }
+    }
+  } catch (err) {
+    console.error("[Chat] Calendar direct error:", err);
+    responseText = "Something went wrong accessing your calendar. Please try again.";
+  }
+
+  await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: responseText, channel: "web" });
+  await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
   return streamFixedResponse(responseText, convId, userPlan);
 }
 
@@ -855,6 +1005,13 @@ export async function POST(req: Request) {
       );
     }
 
+    // ── Calendar intent interceptor — bypass LLM for calendar operations ──
+    const calendarAction = detectCalendarIntent(message);
+    if (calendarAction && googleConnected) {
+      console.log(`[Chat] Calendar intent detected: action="${calendarAction}" — bypassing LLM`);
+      return handleCalendarDirect(calendarAction, message, userId, convId, userPlan, supabase);
+    }
+
     let integrationContext = "";
     if (connectedIntegrations.length > 0 || googleConnected) {
       integrationContext = "\n\n## CONNECTED INTEGRATIONS\n";
@@ -1076,6 +1233,15 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
 
             // ── LLM-based work item extraction + dispatch ───────────
             try {
+              // PRE-GATE: Respect explicit "don't create a task" from user
+              const noTaskRequested =
+                /\b(don'?t|do\s+not|no)\s+(create|make|add)\s+(a\s+)?task\b/i.test(message) ||
+                /\bno\s+task(s)?\b/i.test(message) ||
+                /\bwithout\s+(a\s+)?task\b/i.test(message);
+
+              if (noTaskRequested) {
+                console.log(`[dispatch] skipped — user explicitly requested no task creation`);
+              } else {
               // GATE: Only create tasks if the AI response indicates a dispatch.
               // If the AI gave a conversational reply (not "I've briefed" / "On it"),
               // skip task creation entirely — the AI didn't think this was a task.
@@ -1151,6 +1317,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
               } else {
                 console.log("[dispatch] extractWorkItems returned [] — no tasks to create");
               }
+              } // end: !noTaskRequested else block
             } catch (err) {
               console.error("[Chat] Task extraction error:", err);
               // Silent failure — never surface to user
