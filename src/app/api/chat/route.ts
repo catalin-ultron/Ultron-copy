@@ -1079,7 +1079,20 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
     if (calendarConnected) {
       gmailPreamble += `YOU HAVE FULL ACCESS TO THIS USER'S GOOGLE CALENDAR. You can read, create, modify, and delete calendar events. When asked about calendar or scheduling, confirm you have access and create a task to handle it. NEVER say you don't have access to Google Calendar.\n`;
     }
-    const systemPrompt = (gmailPreamble ? gmailPreamble + "\n" : "") + getContentIntelligence() + "\n\n" + basePrompt + integrationContext + squadContext;
+    const contentIntel = getContentIntelligence();
+    const contentEnforcement = `\n\n## WRITING RULES ENFORCEMENT (MANDATORY — overrides all other formatting)
+If you write ANY text — dispatch confirmations, content, or conversation:
+- ZERO emoji characters. Not one. Not 🚀 💡 ✅ 🎯 🔥 or ANY other.
+- ZERO banned words: leverage, leveraging, landscape, innovative, cutting-edge, robust, revolutionary, seamless, blueprint, deep dive, Here's the thing, Great question, Absolutely, I'd be happy to, in today's world, ever-evolving, unlock, navigate, harness, delve, holistic, ecosystem, empower, streamline, game changer, paradigm, elevate, foster
+- No numbered lists in conversational replies or social content — use short paragraphs
+- No hashtag spam — max 3, end of post only, LinkedIn/Instagram only
+- Short punchy sentences. Active voice. Founder tone.
+- If writing content: follow the CONTENT & WRITING INTELLIGENCE rules exactly.
+These rules apply to EVERY response. No exceptions.`;
+    const systemPrompt = (gmailPreamble ? gmailPreamble + "\n" : "") + contentIntel + "\n\n" + basePrompt + integrationContext + squadContext + contentEnforcement;
+
+    console.log('[chat] Content intelligence loaded:', contentIntel.substring(0, 100));
+    console.log('[chat] Content enforcement at end of prompt, total length:', systemPrompt.length);
 
     // Diagnostic: verify integration context actually reaches the LLM
     console.log(`[Chat] integrationContext empty=${!integrationContext}, googleConnected=${googleConnected}, googleEmail=${googleEmail || "none"}`);
