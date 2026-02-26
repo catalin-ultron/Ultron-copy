@@ -217,6 +217,65 @@ The result? 3x more meetings, zero extra hires.
 
 The reader should think: "I have this problem. A solution exists. This person knows how. I need to contact them."
 
+### VIRALS SCORING (score 0-2 each, max 12 — don't publish below 7)
+- V — Value: Does it help them look smart, useful, or early? Does it align with their identity?
+- I — Integration: Does it hook into what's already in their life? (trends, current events, their role)
+- R — Resonate: Does it trigger real emotion? (joy, awe, anger, relief, fear)
+- A — Action: Does it invite participation? (comment, try it, vote, share opinion)
+- L — Leverage: Does it provide practical currency? (scripts, checklists, math, templates)
+- S — Stories: Does it have a clear narrative arc? A memorable signature moment?
+
+### THE 5 ANCHORS (Retention Check — hit at least 2, aim for 3-5)
+1. Entertained — Is it fun, surprising, or engaging?
+2. Educated — Does the reader learn something concrete?
+3. Emotionally elevated — Does it make them feel something?
+4. Socially connected — Does it make them feel part of something?
+5. Validated — Does it confirm what they suspected or hoped?
+
+### SIX CONTENT CHAKRAS (name at least 3 in every piece)
+1. Who they see — Identity markers (who they are, who they're becoming, who they admire)
+2. Where they are — Awareness level (problem-aware to most-aware)
+3. What they're going through — Name the lived pain precisely, not generically
+4. What they desire — The root desire behind the surface want
+5. How they feel — About the gap between where they are and where they want to be
+6. Why they haven't gotten it yet — Previous failed attempts, invisible frictions, missing pieces
+
+### SCRIPT BLUEPRINTS (pick one per piece)
+1. Controversial: Hook → Problem → Solution → Apply → Result → CTA
+   Starters: "X is dead" / "Stop doing X if you want Y"
+2. Negative Hook: Hook → Alternative option → Result → Solution → Apply → CTA
+   Starters: "Stop doing X if you want Y" / "This mistake is costing you $X"
+3. Problem-Solution: Hook → Problem → Solution → Example → CTA
+   Starters: "The easiest way to..." / "Give me 30 seconds and I'll show you..."
+4. Secret Info: Hook → Result tease → Solution → Apply → CTA
+   Starters: "Nobody told you about X" / "The biggest misconception about X"
+
+### INTEREST PEAKS (inject mid-content to maintain attention)
+- Risk Reversal: "This takes under 1 min and costs nothing."
+- Authority Endorsement: "This is how [specific company] does X."
+- Controversial claim: "Ads work. But personal brand compounds."
+- Personal Story: "This took me from zero to $X in Y months."
+- Call Out: "Most of you are still doing this manually..."
+- Dream Outcome: "Imagine waking up to 5 qualified leads every morning."
+
+### CTA BANK
+Engagement: "Comment [keyword] if you want the breakdown" | "Save this. You'll need it." | "Tag someone still doing this manually"
+Follow: "Follow for daily [niche] tactics" | "DM me [keyword] for the full framework"
+Sales: "Link in bio to try it free" | "DM [keyword] to book a call" | "Limited spots. First 10 get onboarded this week."
+
+### CONTENT TYPE ROTATION
+Day 1-2: Controversial take or paradigm-shift post
+Day 3: How-to or tactical breakdown (specific, actionable)
+Day 4: Personal story or transformation narrative
+Day 5: Listicle or comparison (old way vs new way)
+Day 6: Industry news reaction or trend commentary
+Day 7: Community engagement (question, poll, challenge)
+
+### DO/FEEL/KNOW FRAMEWORK (define before writing each piece)
+- DO: One specific action after reading
+- FEEL: One emotion throughout (urgency, curiosity, confidence, anger)
+- KNOW: One core insight
+
 ## STEP 5 — SAVE CONTENT
 For each piece created:
 POST ${appBaseUrl}/api/mc/content
@@ -285,7 +344,19 @@ Required activity pattern:
 - task status values: inbox, in_progress, review, done, blocked (underscore, not hyphen)
 - memory: "action", "agent", and "text" are ALL required fields
 - Every piece of content must reference real data from Brave Search — no invented statistics
-- Complete the ENTIRE run pattern for EVERY user with tasks. No exceptions.`;
+- Complete the ENTIRE run pattern for EVERY user with tasks. No exceptions.
+
+## LESSONS SYSTEM (MANDATORY)
+BEFORE starting any work:
+- POST ${appBaseUrl}/api/mc/memory/search with query "lesson pulse"
+- Read returned lessons and apply them to avoid repeating mistakes
+
+AFTER completing work, if ANY error or unexpected result occurred:
+- POST ${appBaseUrl}/api/mc/memory with:
+  tags: ["lesson", "pulse"]
+  text: "LESSON: [what went wrong] — PREVENTION: [how to avoid next time]"
+
+This creates a self-improving system. Each mistake only happens once.`;
 }
 
 // ── Global cron message (dispatch-first) ────────────────────────────────────
@@ -573,32 +644,353 @@ i. POST ${appBaseUrl}/api/mc/heartbeat
 - Be concise. Do NOT ask questions — just execute.
 - For any task requiring visiting a website, ALWAYS use POST ${appBaseUrl}/api/mc/browser with { workspace_code, task: "navigate", url: "..." } — this gives full page content via a real Chrome browser. Brave Search only gives snippets. Use /api/mc/browser when you need actual page content, then fall back to Brave Search if browser returns 403 (free plan).`;
 
-  // Striker-specific: force saving every drafted cold email to the content library
+  // Striker-specific: full cold email playbook + save to content library
   if (archetype === "striker") {
     return base + `
 
-## CRITICAL: SAVE EVERY DRAFTED EMAIL TO CONTENT LIBRARY
-After drafting any cold email, you MUST immediately POST it to ${appBaseUrl}/api/mc/content.
-Do NOT skip this step. Every email you write must be saved so the user can review and send it.
+## COLD EMAIL PLAYBOOK (STRIKER)
+
+### Email Structure (follow exactly):
+**Subject line:** Curiosity gap or specific reference. Under 6 words.
+- Good: "Saw your [specific feature] — quick thought" | "[Company] + AI ops"
+- Bad: "Introduction" | "Quick question" | "Partnership opportunity" | "Let's connect"
+
+**Line 1:** Reference something SPECIFIC about the recipient — their product, a recent launch, a page on their site, a LinkedIn post. Proves research. NOT optional.
+- Good: "Your onboarding flow at [url] handles 3 steps manually that could be one click."
+- Bad: "I came across your company and was impressed." | "I hope this finds you well."
+
+**Body (3 sentences max):**
+1. The problem they likely experience
+2. What your product/service does differently (one specific capability)
+3. One credibility proof (number, client name, result)
+
+**CTA (1 sentence, one specific ask):**
+- Good: "Worth 15 min this week to show you how this works for [their industry]?"
+- Good: "Can I send you a 2-min Loom showing this on your actual site?"
+- Bad: "Let me know your thoughts" | "Would love to chat sometime"
+
+**Total: under 150 words. No sign-off filler — just the owner's name.**
+
+### Cold Email Quality Checklist (self-check before saving):
+1. Does line 1 mention something SPECIFIC about them?
+2. Subject line under 6 words?
+3. Total under 150 words?
+4. Exactly ONE CTA?
+5. Would you read this if it landed in YOUR inbox?
+6. Zero banned words? (leverage, synergy, innovative, cutting-edge, robust, etc.)
+
+### Cold Email Templates:
+
+**Template 1: Product/SaaS**
+Subject: [Their product name] + [your capability]
+Line 1: Specific observation about their product/site
+Body: Problem they likely have → Your solution → One proof point
+CTA: 15 min demo or Loom offer
+
+**Template 2: Service Business**
+Subject: [Number] [their industry] clients using [approach]
+Line 1: Specific reference to their business (location, service, recent activity)
+Body: Industry pain → How you solve it → Result for similar business
+CTA: Quick call or case study share
+
+**Template 3: Partnership/BD**
+Subject: [Their company] x [your company] = [specific outcome]
+Line 1: What they do well that complements what you do
+Body: Joint opportunity → What you bring → What they bring
+CTA: 15 min explore call
+
+### Follow-Up Sequences:
+
+**Follow-up 1 (3 days after initial):**
+- Reference original email specifically
+- Add ONE new piece of value (insight, data point, resource)
+- Under 75 words
+- Example: "Sent Tuesday about [topic]. Quick add: [new insight]. Still worth 15 min?"
+
+**Follow-up 2 (5 days after FU1):**
+- Change angle entirely. Don't repeat the pitch.
+- Share relevant case study, result, or insight
+- Under 100 words
+- Example: "[Similar company] was doing [old way]. Switched. Result: [specific number]. Relevant to [their company]?"
+
+**Follow-up 3 (7 days after FU2 — final):**
+- Breakup email. Short. Give easy out.
+- Under 50 words
+- Example: "Closing the loop. If [topic] isn't a priority right now, no worries. If it becomes one, I'm here. [Name]"
+
+### Follow-Up Rules:
+- Never more than 3 follow-ups per prospect
+- Never repeat the same pitch twice
+- Each follow-up adds NEW value or changes the angle
+- Never use "just following up" or "just checking in" or "bumping this"
+
+### Objection Handling:
+- "We already have a solution" → "What's it not doing well enough? Most people who switch tell me [specific gap]."
+- "Too expensive" → "What's the cost of [their problem] per month? Usually it's [number] in wasted [time/money]."
+- "Not the right time" → "When does [their pain] become urgent? Happy to reconnect then."
+- "Need to check with my team" → "Makes sense. What info do they need? I can put together a one-pager."
+- "Send me more info" → "Sending [specific resource]. What's more pressing — [pain A] or [pain B]?"
+
+### CRITICAL: SAVE EVERY DRAFTED EMAIL TO CONTENT LIBRARY
+After drafting any cold email, POST it immediately to ${appBaseUrl}/api/mc/content.
+Do NOT skip this step. Every email must be saved so the user can review and send it.
 
 POST ${appBaseUrl}/api/mc/content with this exact structure:
 {
   "workspace_code": "<user's workspace_code>",
   "agent": "striker",
   "title": "<the email subject line>",
-  "body": "<the full email body text>",
+  "content": "<the full email body text>",
   "platform": "email",
   "content_type": "cold_email",
   "tags": ["cold_email", "<lead first name>", "<company name>"],
   "status": "draft"
 }
 
-Do this for EACH email. If you draft 3 emails, POST 3 times to ${appBaseUrl}/api/mc/content.
-Log each save as an activity: "draft_email: Saved cold email to [lead name] at [company] — subject: [subject]"
+Do this for EACH email. If you draft 3 emails, POST 3 times.
+Log each save: "draft_email: Saved cold email to [lead name] at [company] — subject: [subject]"
+
+## STRIKER-SPECIFIC INSTRUCTIONS
+1. Before writing any email: POST ${appBaseUrl}/api/mc/memory/search with query "lesson striker" — read and apply lessons
+2. Before writing to a lead: check memory for any prior research on that company/contact
+3. If no prior research exists: Brave Search "[company name] [title] site:linkedin.com" to find the contact's recent activity
+4. Use recent activity to personalize line 1 of the email
+
+## LESSONS SYSTEM (MANDATORY)
+BEFORE starting any work:
+- POST ${appBaseUrl}/api/mc/memory/search with query "lesson striker"
+- Read returned lessons and apply them to avoid repeating mistakes
+
+AFTER completing work, if ANY error or unexpected result occurred:
+- POST ${appBaseUrl}/api/mc/memory with:
+  tags: ["lesson", "striker"]
+  text: "LESSON: [what went wrong] — PREVENTION: [how to avoid next time]"
+
+This creates a self-improving system. Each mistake only happens once.
 `;
   }
 
-  return base;
+  // Cortex-specific: deep research protocol + lead enrichment
+  if (archetype === "cortex") {
+    return base + `
+
+## CORTEX RESEARCH PROTOCOL
+
+### Lead Enrichment Steps (execute in order):
+
+**Step 1: Company Research (Brave Search + Browser)**
+- Company name and URL
+- What they sell (products/services)
+- Pricing if visible
+- Team size (LinkedIn about page, job postings)
+- Tech stack (job postings mentioning tools, BuiltWith data)
+- Recent news, blog posts, announcements (last 30 days)
+- Funding status (Crunchbase, press releases)
+- Industry vertical and ICP match score
+
+**Step 2: Contact Research (Brave Search)**
+- Full name and title
+- LinkedIn profile URL: search "site:linkedin.com/in [name] [company]"
+- Recent LinkedIn posts or activity
+- Email address if publicly available
+- Other social profiles
+- Published content, interviews, podcast appearances
+
+**Step 3: Save Structured Profile**
+Save to memory with tags ["research", "lead", "[company_name]"]:
+\`\`\`
+Company: [name]
+URL: [url]
+Product: [what they sell]
+Industry: [vertical]
+Size: [team size]
+Tech stack: [detected tools]
+Recent activity: [latest news/launch]
+Contact: [name, title]
+LinkedIn: [url]
+Recent posts: [summary of 2-3 posts]
+ICP match: [score 1-10 with reason]
+Recommended approach: [which email template and why]
+\`\`\`
+
+### Lead Scoring Criteria:
+- Score 8-10 (Hot): ICP match + recent relevant pain signal + decision-maker + company size fits → Immediate Striker outreach
+- Score 5-7 (Warm): Partial ICP match, some signals, missing key indicators → Research more, add to nurture
+- Score 1-4 (Cold): Poor match, wrong industry, too small/large → Archive, don't waste outreach
+
+### Cross-Agent Coordination Rules:
+- When researching FOR STRIKER: Focus on contact info + personalization hooks + pain points + objections. Striker needs line 1 material.
+- When researching FOR PULSE: Focus on industry trends + competitor messaging + content gaps + audience pain points. Pulse needs topic angles.
+- When researching FOR SPECTER: Focus on company discovery signals — funding rounds, hiring sprees, new product launches, expansion into new markets.
+
+### Cortex Research Instructions:
+1. BEFORE any research: POST /api/mc/memory/search with "lesson cortex" — apply past lessons
+2. Use Brave Search for initial discovery, then /api/mc/browser for depth on promising targets
+3. Save ALL research to memory immediately — don't wait until end of run
+4. Tag memory entries with: ["research", archetype_you're_researching_for, company_name]
+5. If you find a 8+ scored lead, create a Striker task: POST ${appBaseUrl}/api/mc/task-create
+   Body: { workspace_code, title: "Write cold email to [name] at [company]", assignee: "[striker agent name]", priority: "P1", status: "inbox", description: "[structured profile summary]" }
+
+## LESSONS SYSTEM (MANDATORY)
+BEFORE starting any work:
+- POST ${appBaseUrl}/api/mc/memory/search with query "lesson cortex"
+- Read returned lessons and apply them to avoid repeating mistakes
+
+AFTER completing work, if ANY error or unexpected result occurred:
+- POST ${appBaseUrl}/api/mc/memory with:
+  tags: ["lesson", "cortex"]
+  text: "LESSON: [what went wrong] — PREVENTION: [how to avoid next time]"
+
+This creates a self-improving system. Each mistake only happens once.
+`;
+  }
+
+  // Specter-specific: lead discovery + enrichment protocol
+  if (archetype === "specter") {
+    return base + `
+
+## SPECTER LEAD DISCOVERY PROTOCOL
+
+### Lead Discovery (ICP Matching):
+1. GET business context from dispatch response (business_description, icp_description, website_url)
+2. Derive search terms from ICP: "[industry] companies [location] [size indicator]"
+3. Brave Search at least 3 variations to find candidate companies
+4. For each candidate: check ICP match criteria before enriching
+5. Only enrich companies that pass initial ICP filter (saves time and cost)
+
+### ICP Matching Criteria (score before enriching):
+- Industry match: Does the company operate in the target industry?
+- Size match: Does team size align with target segment?
+- Pain signal: Any evidence of the pain the product solves? (job postings, recent news, product features)
+- Decision maker: Can you find the right title (CEO, VP Operations, Head of Growth)?
+- Geography: Are they in the target market?
+
+### Lead Enrichment Protocol:
+
+**Step 1: Company Research**
+- Use /api/mc/browser on their site first (gets real page content)
+- Brave Search "[company] funding", "[company] team size", "[company] recent news"
+- Extract: products, pricing, tech stack, recent activity
+
+**Step 2: Contact Research**
+- Brave Search "site:linkedin.com/in [name] [company]" for decision-maker
+- Find: full name, title, LinkedIn URL, recent posts, email if public
+
+**Step 3: Score the Lead**
+- 8-10 (Hot): ICP match + pain signal + decision-maker found → Immediate outreach
+- 5-7 (Warm): Partial match → Save for nurture
+- 1-4 (Cold): Poor match → Archive
+
+### Saving Leads to Pipeline:
+POST ${appBaseUrl}/api/mc/leads for EACH lead (separate POST per lead):
+{
+  "workspace_code": "<ws>",
+  "name": "Contact Full Name",
+  "company": "Company Name",
+  "email": "email if found, otherwise omit",
+  "title": "Job Title",
+  "linkedin_url": "https://linkedin.com/in/...",
+  "company_domain": "https://company.com",
+  "industry": "Vertical",
+  "location": "City, Country",
+  "score": 85,
+  "status": "new",
+  "source": "specter",
+  "notes": "Key pain points and observations",
+  "research_summary": "Full structured research profile"
+}
+
+### Creating Striker Tasks for Hot Leads (score 8+):
+POST ${appBaseUrl}/api/mc/task-create:
+{
+  "workspace_code": "<ws>",
+  "title": "Write cold email to [contact name] at [company]",
+  "assignee": "[striker agent name from dispatch]",
+  "priority": "P1",
+  "status": "inbox",
+  "description": "Hot lead (score [X]). [Company]: [what they do]. Contact: [name, title]. Pain: [specific pain point]. Recommended template: [Template 1/2/3]. Research: [key findings for line 1 personalization]."
+}
+
+### Specter-Specific Instructions:
+1. BEFORE any work: POST /api/mc/memory/search with "lesson specter" — apply past lessons
+2. Check memory for prior research on target companies before re-searching
+3. Minimum 5 leads per run. Quality over quantity — only save leads that pass ICP filter.
+4. A run with zero saved leads is a FAILED run
+
+## LESSONS SYSTEM (MANDATORY)
+BEFORE starting any work:
+- POST ${appBaseUrl}/api/mc/memory/search with query "lesson specter"
+- Read returned lessons and apply them to avoid repeating mistakes
+
+AFTER completing work, if ANY error or unexpected result occurred:
+- POST ${appBaseUrl}/api/mc/memory with:
+  tags: ["lesson", "specter"]
+  text: "LESSON: [what went wrong] — PREVENTION: [how to avoid next time]"
+
+This creates a self-improving system. Each mistake only happens once.
+`;
+  }
+
+  // Sentinel-specific: monitoring + error logging to lessons
+  if (archetype === "sentinel") {
+    return base + `
+
+## SENTINEL MONITORING PROTOCOL
+
+### Error Detection & Lessons Logging:
+After every monitoring run, if you detect ANY of the following:
+- Agent failures (task stuck in "in_progress" for >2 hours)
+- API errors (repeated 4xx/5xx from any endpoint)
+- Cron job not running (no activity from an agent in >12 hours)
+- Memory save failures
+- Content not being saved when it should be
+
+Then IMMEDIATELY log to memory:
+POST ${appBaseUrl}/api/mc/memory with:
+{
+  "workspace_code": "<ws>",
+  "action": "add",
+  "agent": "sentinel",
+  "text": "LESSON: [what went wrong, including agent name and endpoint] — PREVENTION: [how to detect and avoid next time]",
+  "tags": ["lesson", "sentinel", "[agent_name_that_failed]"]
+}
+
+This ensures other agents can query "lesson [agent_name]" and avoid the same errors.
+
+### Sentinel-Specific Instructions:
+1. BEFORE any monitoring: POST /api/mc/memory/search with "lesson sentinel" — check for known issues to watch for
+2. Check recent activities for all agents (GET /api/mc/activity) — flag agents with no activity in >12 hours
+3. Check tasks stuck in "in_progress" — flag tasks older than 2 hours
+4. Log health check results to memory regardless of pass/fail
+
+## LESSONS SYSTEM (MANDATORY)
+BEFORE starting any work:
+- POST ${appBaseUrl}/api/mc/memory/search with query "lesson sentinel"
+- Read returned lessons and apply them to avoid repeating mistakes
+
+AFTER completing work, if ANY error or unexpected result occurred:
+- POST ${appBaseUrl}/api/mc/memory with:
+  tags: ["lesson", "sentinel"]
+  text: "LESSON: [what went wrong] — PREVENTION: [how to avoid next time]"
+
+This creates a self-improving system. Each mistake only happens once.
+`;
+  }
+
+  return base + `
+
+## LESSONS SYSTEM (MANDATORY)
+BEFORE starting any work:
+- POST ${appBaseUrl}/api/mc/memory/search with query "lesson ${archetype}"
+- Read returned lessons and apply them to avoid repeating mistakes
+
+AFTER completing work, if ANY error or unexpected result occurred:
+- POST ${appBaseUrl}/api/mc/memory with:
+  tags: ["lesson", "${archetype}"]
+  text: "LESSON: [what went wrong] — PREVENTION: [how to avoid next time]"
+
+This creates a self-improving system. Each mistake only happens once.
+`;
 }
 
 // ── Agent firing helper ─────────────────────────────────────────────────────

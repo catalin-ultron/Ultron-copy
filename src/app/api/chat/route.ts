@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { Department, getSystemPrompt } from "@/lib/skills";
 import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 import { refreshGoogleToken } from "@/lib/google";
+import { getContentIntelligence } from "@/lib/content-intelligence";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -1078,7 +1079,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" â
     if (calendarConnected) {
       gmailPreamble += `YOU HAVE FULL ACCESS TO THIS USER'S GOOGLE CALENDAR. You can read, create, modify, and delete calendar events. When asked about calendar or scheduling, confirm you have access and create a task to handle it. NEVER say you don't have access to Google Calendar.\n`;
     }
-    const systemPrompt = (gmailPreamble ? gmailPreamble + "\n" : "") + basePrompt + integrationContext + squadContext;
+    const systemPrompt = (gmailPreamble ? gmailPreamble + "\n" : "") + getContentIntelligence() + "\n\n" + basePrompt + integrationContext + squadContext;
 
     // Diagnostic: verify integration context actually reaches the LLM
     console.log(`[Chat] integrationContext empty=${!integrationContext}, googleConnected=${googleConnected}, googleEmail=${googleEmail || "none"}`);
