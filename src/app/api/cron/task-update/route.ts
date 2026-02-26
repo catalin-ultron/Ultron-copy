@@ -10,7 +10,7 @@ export async function OPTIONS() {
  * POST /api/cron/task-update — Updates task status.
  * Used by cron agents to mark tasks as in_progress, done, blocked, etc.
  *
- * Body: { workspace_code, title, status, result? }
+ * Body: { workspace_code, task_id?, title, status, result?, assignee? }
  */
 export async function POST(req: Request) {
   try {
@@ -20,18 +20,19 @@ export async function POST(req: Request) {
     }
     const { userId, supabase, body } = auth;
 
-    const { title, status, result, assignee } = body as {
+    const { task_id, title, status, result, assignee } = body as {
+      task_id?: string;
       title: string;
       status: string;
       result?: string;
       assignee?: string;
     };
 
-    console.log(`[cron/task-update] workspace: ${body.workspace_code}, title: "${title}", status: ${status}`);
+    console.log(`[cron/task-update] workspace: ${body.workspace_code}, task_id: ${task_id || "none"}, title: "${title}", status: ${status}`);
 
-    if (!title || !status) {
+    if (!status || (!task_id && !title)) {
       return Response.json(
-        { error: "title and status are required" },
+        { error: "status and either task_id or title are required" },
         { status: 400, headers: corsHeaders }
       );
     }
@@ -43,11 +44,19 @@ export async function POST(req: Request) {
     if (result !== undefined) updatePayload.description = result;
     if (assignee !== undefined) updatePayload.assignee = assignee;
 
-    const { error: updateError, count } = await supabase
+    // Prefer task_id (exact match) over title (may match duplicates)
+    let query = supabase
       .from("mc_tasks")
       .update(updatePayload)
-      .eq("user_id", userId)
-      .eq("title", title);
+      .eq("user_id", userId);
+
+    if (task_id) {
+      query = query.eq("id", task_id);
+    } else {
+      query = query.eq("title", title);
+    }
+
+    const { error: updateError, count } = await query;
 
     if (updateError) {
       console.error(`[cron/task-update] update error:`, updateError.message);
@@ -57,7 +66,7 @@ export async function POST(req: Request) {
       );
     }
 
-    console.log(`[cron/task-update] updated ${count ?? "?"} tasks: "${title}" → ${status}`);
+    console.log(`[cron/task-update] updated ${count ?? "?"} tasks: ${task_id ? `id=${task_id}` : `title="${title}"`} → ${status}`);
     return Response.json({ ok: true }, { headers: corsHeaders });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

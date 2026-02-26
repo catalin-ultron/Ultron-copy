@@ -52,16 +52,18 @@ export async function GET(req: Request) {
     if (intErr) console.error("[Integrations List] Error fetching integrations:", intErr.message);
 
     // Check if google is connected by looking for google_tokens
-    const { data: googleToken, error: gtErr } = await adminDb
+    // Use .limit(1) instead of .single() to avoid PGRST116 with duplicate rows
+    const { data: googleTokenRows, error: gtErr } = await adminDb
       .from("google_tokens")
       .select("google_email")
       .eq("user_id", user.id)
-      .single();
+      .limit(1);
 
-    if (gtErr && gtErr.code !== "PGRST116") {
+    if (gtErr) {
       console.error("[Integrations List] Error fetching google_tokens:", gtErr.message);
     }
 
+    const googleToken = googleTokenRows?.[0] ?? null;
     const googleConnected = !!googleToken;
     const googleEmail = googleToken?.google_email || null;
 

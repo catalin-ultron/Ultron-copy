@@ -811,8 +811,8 @@ export async function POST(req: Request) {
     );
     let googleEmail = googleTokenResult.data?.[0]?.google_email || null;
 
-    // Fallback: if google_tokens query failed but integrations show Gmail, try a direct query
-    if (!googleEmail && integrationsResult.error) {
+    // Fallback: if google_tokens or integrations query failed, retry google_tokens directly
+    if (!googleEmail && (googleTokenResult.error || integrationsResult.error)) {
       try {
         const { data: fallbackToken } = await adminDb
           .from("google_tokens")

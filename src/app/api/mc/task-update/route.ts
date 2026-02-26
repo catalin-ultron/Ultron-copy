@@ -14,18 +14,19 @@ export async function POST(req: Request) {
     }
     const { userId, supabase, body } = auth;
 
-    const { title, status, assignee, result } = body as {
+    const { task_id, title, status, assignee, result } = body as {
+      task_id?: string;
       title: string;
       status: string;
       assignee?: string;
       result?: string;
     };
 
-    console.log(`[mc/task-update] workspace: ${body.workspace_code}, title: "${title}", status: ${status}`);
+    console.log(`[mc/task-update] workspace: ${body.workspace_code}, task_id: ${task_id || "none"}, title: "${title}", status: ${status}`);
 
-    if (!title || !status) {
+    if (!status || (!task_id && !title)) {
       return Response.json(
-        { error: "title and status are required" },
+        { error: "status and either task_id or title are required" },
         { status: 400, headers: corsHeaders }
       );
     }
@@ -37,11 +38,19 @@ export async function POST(req: Request) {
     if (assignee !== undefined) updatePayload.assignee = assignee;
     if (result !== undefined) updatePayload.description = result;
 
-    const { error: updateError } = await supabase
+    // Prefer task_id (exact match) over title (may match duplicates)
+    let query = supabase
       .from("mc_tasks")
       .update(updatePayload)
-      .eq("user_id", userId)
-      .eq("title", title);
+      .eq("user_id", userId);
+
+    if (task_id) {
+      query = query.eq("id", task_id);
+    } else {
+      query = query.eq("title", title);
+    }
+
+    const { error: updateError } = await query;
 
     if (updateError) {
       console.error(`[mc/task-update] error:`, updateError.message);
@@ -51,7 +60,7 @@ export async function POST(req: Request) {
       );
     }
 
-    console.log(`[mc/task-update] updated: "${title}" → ${status}`);
+    console.log(`[mc/task-update] updated: ${task_id ? `id=${task_id}` : `title="${title}"`} → ${status}`);
     return Response.json({ ok: true }, { headers: corsHeaders });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
