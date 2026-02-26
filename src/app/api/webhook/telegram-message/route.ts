@@ -278,13 +278,26 @@ function fallbackClassify(
 export async function POST(req: Request) {
   try {
     // 1. Auth
+    console.log("[telegram] step 1: incoming request, checking auth");
     if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+      console.warn("[telegram] step 1: UNAUTHORIZED — wrong webhook secret");
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const { channel_user_id, message } = await req.json();
+    let channel_user_id: string, message: string;
+    try {
+      const body = await req.json();
+      channel_user_id = body.channel_user_id;
+      message = body.message;
+    } catch (parseErr) {
+      console.error("[telegram] step 1: JSON parse failed:", parseErr instanceof Error ? parseErr.stack : String(parseErr));
+      return Response.json({ success: false, error: "Invalid JSON body" }, { status: 400 });
+    }
+
+    console.log(`[telegram] step 1: auth OK — channel_user_id=${channel_user_id}, message="${String(message || "").slice(0, 80)}"`);
 
     if (!channel_user_id || !message) {
+      console.warn("[telegram] step 1: missing channel_user_id or message");
       return Response.json(
         { success: false, error: "channel_user_id and message are required" },
         { status: 400 },
@@ -295,7 +308,8 @@ export async function POST(req: Request) {
     const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
 
     // 2. Look up paired user
-    const { data: connection } = await supabase
+    console.log(`[telegram] step 2: looking up channel_connection for channel_user_id=${channel_user_id}`);
+    const { data: connection, error: connErr } = await supabase
       .from("channel_connections")
       .select("user_id")
       .eq("channel", "telegram")
@@ -303,7 +317,12 @@ export async function POST(req: Request) {
       .eq("status", "connected")
       .single();
 
+    if (connErr) {
+      console.error("[telegram] step 2: DB error looking up connection:", connErr.message, "code:", connErr.code);
+    }
+
     if (!connection) {
+      console.warn(`[telegram] step 2: no paired connection found for channel_user_id=${channel_user_id}`);
       return Response.json({
         success: false,
         error: "not_paired",
@@ -312,25 +331,35 @@ export async function POST(req: Request) {
     }
 
     const userId = connection.user_id;
+    console.log(`[telegram] step 2: found userId=${userId.substring(0, 8)}...`);
 
     // 3. Get workspace_code + plan info from profile
-    const { data: profile } = await supabase
+    console.log(`[telegram] step 3: fetching profile for userId=${userId.substring(0, 8)}...`);
+    const { data: profile, error: profileErr } = await supabase
       .from("profiles")
       .select("workspace_code, plan, credit_balance")
       .eq("id", userId)
       .single();
 
+    if (profileErr) {
+      console.error("[telegram] step 3: DB error fetching profile:", profileErr.message, "code:", profileErr.code);
+    }
+
     if (!profile?.workspace_code) {
+      console.error(`[telegram] step 3: no workspace_code found for userId=${userId.substring(0, 8)}`);
       return Response.json(
         { success: false, error: "Profile or workspace code not found" },
         { status: 404 },
       );
     }
 
+    console.log(`[telegram] step 3: workspace_code=${profile.workspace_code}, plan=${profile.plan}`);
+
     // 3b. Plan / credit gate
     const plan = (profile.plan as string) || "free";
     const creditBalance = (profile.credit_balance as number) ?? 0;
 
+    console.log(`[telegram] step 4: plan gate — plan=${plan}, creditBalance=${creditBalance}`);
     if (plan === "free") {
       const { count } = await supabase
         .from("mc_tasks")
@@ -338,6 +367,7 @@ export async function POST(req: Request) {
         .eq("user_id", userId);
 
       if ((count || 0) >= 5) {
+        console.log(`[telegram] step 4: free plan limit reached (${count} tasks)`);
         return Response.json({
           success: false,
           error: "free_limit",
@@ -345,6 +375,7 @@ export async function POST(req: Request) {
         });
       }
     } else if (creditBalance <= 0) {
+      console.log(`[telegram] step 4: no credits remaining (balance=${creditBalance})`);
       return Response.json({
         success: false,
         error: "no_credits",
@@ -353,10 +384,15 @@ export async function POST(req: Request) {
     }
 
     // 4. Get user's deployed agents (fall back to defaults — global crons serve all users)
-    const { data: dbAgents } = await supabase
+    console.log(`[telegram] step 5: fetching agents for userId=${userId.substring(0, 8)}...`);
+    const { data: dbAgents, error: agentsErr } = await supabase
       .from("agents")
       .select("name, agent_type, config")
       .eq("user_id", userId);
+
+    if (agentsErr) {
+      console.error("[telegram] step 5: DB error fetching agents:", agentsErr.message);
+    }
 
     const DEFAULT_AGENTS: Array<{ name: string; agent_type: string; config: Record<string, string> }> = [
       { name: "Cortex", agent_type: "Research & Intelligence", config: { archetype: "cortex" } },
@@ -367,15 +403,16 @@ export async function POST(req: Request) {
     ];
 
     const agents = (dbAgents && dbAgents.length > 0) ? dbAgents : DEFAULT_AGENTS;
+    console.log(`[telegram] step 5: using ${agents.length} agents (${dbAgents && dbAgents.length > 0 ? "from DB" : "defaults"})`);
 
     // 5. LLM intent classification + task extraction
+    console.log(`[telegram] step 6: classifying message "${message.slice(0, 80)}"`);
     let result: { intent: "conversational" | "task"; reply: string; tasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> };
     try {
       result = await classifyAndExtract(message, agents);
-      console.log(`[telegram] Intent: ${result.intent}, tasks: ${result.tasks.length} for: "${message.slice(0, 80)}"`);
+      console.log(`[telegram] step 6: intent=${result.intent}, tasks=${result.tasks.length} for: "${message.slice(0, 80)}"`);
     } catch (classifyErr) {
-      console.error("[telegram] classifyAndExtract CRASHED:", classifyErr instanceof Error ? classifyErr.message : String(classifyErr));
-      // Fallback: return a conversational response instead of crashing
+      console.error("[telegram] step 6: classifyAndExtract CRASHED:", classifyErr instanceof Error ? classifyErr.stack : String(classifyErr));
       const agentNames = agents.map((a: { name: string }) => a.name).join(", ");
       result = {
         intent: "conversational",
@@ -395,6 +432,7 @@ export async function POST(req: Request) {
     }
 
     // ── Task messages: create tasks + fire agents ─────────────────────
+    console.log(`[telegram] step 7: inserting ${result.tasks.length} tasks`);
     for (const task of result.tasks) {
       const { error: insertError } = await supabase.from("mc_tasks").insert({
         user_id: userId,
@@ -406,7 +444,9 @@ export async function POST(req: Request) {
       });
 
       if (insertError) {
-        console.error(`[telegram] Failed to create task for ${task.assignee}:`, insertError.message);
+        console.error(`[telegram] step 7: failed to create task for ${task.assignee}:`, insertError.message, "code:", insertError.code);
+      } else {
+        console.log(`[telegram] step 7: task created — "${task.title}" → ${task.assignee}`);
       }
     }
 
@@ -443,6 +483,7 @@ export async function POST(req: Request) {
     } catch { /* non-critical */ }
 
     // 9. Fire relevant agent cron jobs
+    console.log("[telegram] step 8: mapping tasks to archetypes");
     const archetypes = Array.from(
       new Set(
         result.tasks
@@ -457,6 +498,7 @@ export async function POST(req: Request) {
     );
 
     if (archetypes.length > 0) {
+      console.log(`[telegram] step 8: firing archetypes: ${archetypes.join(", ")}`);
       fireAgentCronJobs(archetypes); // fire-and-forget
     }
 
@@ -481,10 +523,8 @@ export async function POST(req: Request) {
       })),
     });
   } catch (err) {
-    const errMsg = err instanceof Error ? err.message : String(err);
-    const errStack = err instanceof Error ? err.stack : undefined;
-    console.error("[telegram] webhook handler CRASHED:", errMsg);
-    if (errStack) console.error("[telegram] stack:", errStack);
+    // Always log the full stack trace so Vercel logs show exactly where it crashed
+    console.error("[telegram] CRASHED — full error:", err instanceof Error ? err.stack : String(err));
     // ALWAYS return a reply so the user never sees silence
     return Response.json({
       success: true,
