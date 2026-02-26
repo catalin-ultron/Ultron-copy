@@ -18,7 +18,7 @@ const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
  */
 async function extractWorkItems(
   userMessage: string,
-  _aiResponse: string,
+  aiResponse: string,
   agents: Array<{ name: string; config: Record<string, string> }>
 ): Promise<Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }>> {
   const openclawUrl = process.env.OPENCLAW_API_URL;
@@ -26,6 +26,22 @@ async function extractWorkItems(
   if (!openclawUrl || !openclawToken) {
     console.warn("[dispatch] extractWorkItems aborted — missing OPENCLAW_API_URL or OPENCLAW_AUTH_TOKEN");
     return [];
+  }
+
+  // ── FAST PATH: Trust the LLM's own response — it already named the agent ──
+  // The LLM has routing rules in its system prompt and explicitly says "I've briefed Striker".
+  // Use that instead of re-deriving from the user message (which causes mismatches).
+  const aiResponseLC = aiResponse.toLowerCase();
+  const mentionedAgents = agents.filter((agent) =>
+    aiResponseLC.includes(agent.name.toLowerCase())
+  );
+  if (mentionedAgents.length > 0) {
+    console.log(`[dispatch] fast path — agent(s) named in AI response: ${mentionedAgents.map((a) => a.name).join(", ")}`);
+    return mentionedAgents.map((agent) => ({
+      title: userMessage.slice(0, 200),
+      assignee: agent.name,
+      priority: "P1" as const,
+    }));
   }
 
   const msg = userMessage.toLowerCase();
@@ -811,8 +827,9 @@ export async function POST(req: Request) {
     );
     let googleEmail = googleTokenResult.data?.[0]?.google_email || null;
 
-    // Fallback: if google_tokens or integrations query failed, retry google_tokens directly
-    if (!googleEmail && (googleTokenResult.error || integrationsResult.error)) {
+    // Fallback: if no google email found and google integrations not in active list,
+    // always retry google_tokens directly — catches cases where query returned empty but not error
+    if (!googleEmail && !connectedIntegrations.some((i) => i.provider === "gmail" || i.provider === "google_calendar")) {
       try {
         const { data: fallbackToken } = await adminDb
           .from("google_tokens")
@@ -904,6 +921,13 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
 
     const squadContext = buildSquadContext(agentsList, recentActions);
     const systemPrompt = basePrompt + integrationContext + squadContext;
+
+    // Diagnostic: verify integration context actually reaches the LLM
+    console.log(`[Chat] integrationContext empty=${!integrationContext}, googleConnected=${googleConnected}, googleEmail=${googleEmail || "none"}`);
+    console.log(`[Chat] systemPrompt length=${systemPrompt.length}, includes GMAIL_CONNECTED=${systemPrompt.includes("GMAIL & CALENDAR CONNECTED")}`);
+    if (integrationContext) {
+      console.log("[Chat] integrationContext:", integrationContext.slice(0, 600));
+    }
 
     const fullMessages = [
       { role: "system", content: systemPrompt },

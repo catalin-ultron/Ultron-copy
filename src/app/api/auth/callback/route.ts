@@ -85,63 +85,31 @@ export async function GET(request: Request) {
             "openid email profile https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly";
           const now = new Date().toISOString();
 
-          // Upsert google_tokens — use .limit(1) not .single() to avoid PGRST116
-          const { data: existingTokenRows } = await adminDb
-            .from("google_tokens")
-            .select("id")
-            .eq("user_id", userId)
-            .limit(1);
-          const existingToken = existingTokenRows?.[0] ?? null;
-
-          if (existingToken) {
-            const updateData: Record<string, unknown> = {
-              access_token: encryptedAccessToken,
-              token_expiry: tokenExpiry,
-              scopes,
-              google_email: googleEmail,
-              updated_at: now,
-            };
-            if (encryptedRefreshToken) {
-              updateData.refresh_token = encryptedRefreshToken;
-            }
-            await adminDb
-              .from("google_tokens")
-              .update(updateData)
-              .eq("user_id", userId);
-          } else {
-            await adminDb.from("google_tokens").insert({
-              user_id: userId,
-              access_token: encryptedAccessToken,
-              refresh_token: encryptedRefreshToken || "",
-              token_expiry: tokenExpiry,
-              scopes,
-              google_email: googleEmail,
-            });
+          // Upsert google_tokens — true upsert to avoid duplicate key errors on race conditions
+          const upsertTokenData: Record<string, unknown> = {
+            user_id: userId,
+            access_token: encryptedAccessToken,
+            token_expiry: tokenExpiry,
+            scopes,
+            google_email: googleEmail,
+            updated_at: now,
+            refresh_token: encryptedRefreshToken || "",
+          };
+          if (encryptedRefreshToken) {
+            upsertTokenData.refresh_token = encryptedRefreshToken;
           }
+          await adminDb
+            .from("google_tokens")
+            .upsert(upsertTokenData, { onConflict: "user_id" });
 
-          // Upsert gmail + google_calendar integrations — use .limit(1) not .single()
+          // Upsert gmail + google_calendar integrations — true upsert, no race condition
           for (const provider of ["gmail", "google_calendar"]) {
-            const { data: existingIntRows } = await adminDb
+            await adminDb
               .from("integrations")
-              .select("id")
-              .eq("user_id", userId)
-              .eq("provider", provider)
-              .limit(1);
-            const existingInt = existingIntRows?.[0] ?? null;
-
-            if (existingInt) {
-              await adminDb
-                .from("integrations")
-                .update({ status: "active", updated_at: now })
-                .eq("user_id", userId)
-                .eq("provider", provider);
-            } else {
-              await adminDb.from("integrations").insert({
-                user_id: userId,
-                provider,
-                status: "active",
-              });
-            }
+              .upsert(
+                { user_id: userId, provider, status: "active", updated_at: now },
+                { onConflict: "user_id,provider" }
+              );
           }
 
           console.log(
