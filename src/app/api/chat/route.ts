@@ -773,7 +773,6 @@ export async function POST(req: Request) {
         .from("google_tokens")
         .select("google_email")
         .eq("user_id", userId)
-        .order("updated_at", { ascending: false })
         .limit(1),
     ]);
 
@@ -822,29 +821,17 @@ export async function POST(req: Request) {
     }>;
 
     // ── Build connected-integrations context ───────────────────────────
+    console.log('[chat] raw integrations:', (integrationsResult.data || []).map((i: { provider: string; status: string }) => `${i.provider}:${i.status}`).join(', ') || '(none)');
     const connectedIntegrations = (integrationsResult.data || []).filter(
-      (i) => i.status === "active" || i.status === "connected"
+      (i) => i.status === "active" || i.status === "connected" || i.status === "linked"
     );
-    let googleEmail = googleTokenResult.data?.[0]?.google_email || null;
+    // Use row existence (not just google_email) as the source of truth — matches /api/integrations/list
+    const googleTokenRow = googleTokenResult.data?.[0] || null;
+    let googleEmail = googleTokenRow?.google_email || null;
 
-    // Fallback: if no google email found and google integrations not in active list,
-    // always retry google_tokens directly — catches cases where query returned empty but not error
-    if (!googleEmail && !connectedIntegrations.some((i) => i.provider === "gmail" || i.provider === "google_calendar")) {
-      try {
-        const { data: fallbackToken } = await adminDb
-          .from("google_tokens")
-          .select("google_email")
-          .eq("user_id", userId)
-          .limit(1);
-        if (fallbackToken?.[0]?.google_email) {
-          googleEmail = fallbackToken[0].google_email;
-          console.log(`[Chat] google_tokens fallback query found: ${googleEmail}`);
-        }
-      } catch { /* non-critical */ }
-    }
-
-    // If integrations query failed, check if google_tokens exists as the source of truth
-    const googleConnected = !!googleEmail || connectedIntegrations.some(
+    // google_tokens row existence = Google connected (same logic as /api/integrations/list)
+    // googleEmail may be null even when connected (token exists but email not captured)
+    const googleConnected = !!googleTokenRow || connectedIntegrations.some(
       (i) => i.provider === "gmail" || i.provider === "google_calendar"
     );
 
@@ -928,6 +915,8 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
     if (integrationContext) {
       console.log("[Chat] integrationContext:", integrationContext.slice(0, 600));
     }
+
+    console.log('[chat] googleConnected:', googleConnected, 'googleEmail:', googleEmail, 'integrationContext length:', integrationContext?.length);
 
     const fullMessages = [
       { role: "system", content: systemPrompt },
