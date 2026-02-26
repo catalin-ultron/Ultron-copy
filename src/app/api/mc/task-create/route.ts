@@ -1,4 +1,5 @@
 import { authenticateMcRequest, corsHeaders } from "@/lib/mc-auth";
+import { fireAgentByName } from "@/lib/cron-config";
 
 export const runtime = "edge";
 
@@ -72,6 +73,13 @@ export async function POST(req: Request) {
       return Response.json(
         { error: insertError.message },
         { status: 500, headers: corsHeaders }
+      );
+    }
+
+    // Fire the assigned agent immediately so it picks up the new task now
+    if (assignee) {
+      fireAgentByName(assignee).catch((err) =>
+        console.warn("[task-create] fireAgentByName failed:", err)
       );
     }
 

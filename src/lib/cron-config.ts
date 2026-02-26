@@ -305,7 +305,7 @@ export function buildGlobalCronMessage(archetype: string): string {
   }
   const role = ARCHETYPES[archetype]?.role || archetype;
 
-  return `You are the global ${archetype} cron agent for Ultron (role: ${role}).
+  const base = `You are the global ${archetype} cron agent for Ultron (role: ${role}).
 
 ## CRITICAL: FULLY AUTONOMOUS EXECUTION
 You are a fully autonomous cron agent. There is NO human watching this run.
@@ -572,6 +572,33 @@ i. POST ${appBaseUrl}/api/mc/heartbeat
 - Complete the ENTIRE run pattern for EVERY user. No exceptions.
 - Be concise. Do NOT ask questions — just execute.
 - For any task requiring visiting a website, ALWAYS use POST ${appBaseUrl}/api/mc/browser with { workspace_code, task: "navigate", url: "..." } — this gives full page content via a real Chrome browser. Brave Search only gives snippets. Use /api/mc/browser when you need actual page content, then fall back to Brave Search if browser returns 403 (free plan).`;
+
+  // Striker-specific: force saving every drafted cold email to the content library
+  if (archetype === "striker") {
+    return base + `
+
+## CRITICAL: SAVE EVERY DRAFTED EMAIL TO CONTENT LIBRARY
+After drafting any cold email, you MUST immediately POST it to ${appBaseUrl}/api/mc/content.
+Do NOT skip this step. Every email you write must be saved so the user can review and send it.
+
+POST ${appBaseUrl}/api/mc/content with this exact structure:
+{
+  "workspace_code": "<user's workspace_code>",
+  "agent": "striker",
+  "title": "<the email subject line>",
+  "body": "<the full email body text>",
+  "platform": "email",
+  "content_type": "cold_email",
+  "tags": ["cold_email", "<lead first name>", "<company name>"],
+  "status": "draft"
+}
+
+Do this for EACH email. If you draft 3 emails, POST 3 times to ${appBaseUrl}/api/mc/content.
+Log each save as an activity: "draft_email: Saved cold email to [lead name] at [company] — subject: [subject]"
+`;
+  }
+
+  return base;
 }
 
 // ── Agent firing helper ─────────────────────────────────────────────────────
@@ -667,5 +694,76 @@ async function fireViaAppTrigger(secret: string): Promise<void> {
     console.log(`[fireAgentCronJobs] cron-trigger response: ${res.status} ${body.slice(0, 500)}`);
   } catch (err) {
     console.error("[fireAgentCronJobs] cron-trigger failed:", err);
+  }
+}
+
+// ── fireAgentByName: UUID-aware single-agent fire ────────────────────────────
+
+// Module-level UUID cache — avoids /cron/list on every fire in Node.js environments.
+// In Edge runtimes the module is reset per-request so the cache has no effect — acceptable.
+let _jobUuidCache: { map: Record<string, string>; ts: number } | null = null;
+const JOB_UUID_CACHE_TTL_MS = 5 * 60 * 1000;
+
+async function getJobUuidMap(): Promise<Record<string, string>> {
+  const now = Date.now();
+  if (_jobUuidCache && now - _jobUuidCache.ts < JOB_UUID_CACHE_TTL_MS) {
+    return _jobUuidCache.map;
+  }
+  const bridgeUrl = process.env.CRON_BRIDGE_URL;
+  const secret = process.env.WEBHOOK_SECRET;
+  if (!bridgeUrl || !secret) return {};
+  try {
+    const res = await fetch(`${bridgeUrl.replace(/\/+$/, "")}/cron/list`, {
+      headers: { "x-webhook-secret": secret },
+    });
+    const data = await res.json() as Record<string, unknown>;
+    const rawJobs = Array.isArray(data.jobs) ? data.jobs as Record<string, unknown>[] : [];
+    const map: Record<string, string> = {};
+    for (const j of rawJobs) {
+      const name = String(j.name || j.jobName || "");
+      const id = String(j.id || j.jobId || j.job_id || "");
+      if (name && id) map[name] = id;
+    }
+    _jobUuidCache = { map, ts: now };
+    console.log(`[fireAgentByName] UUID cache refreshed: ${JSON.stringify(map)}`);
+    return map;
+  } catch (err) {
+    console.warn(`[fireAgentByName] UUID map fetch failed:`, err instanceof Error ? err.message : String(err));
+    return _jobUuidCache?.map || {};
+  }
+}
+
+/**
+ * Fire a specific agent immediately by agent display name (e.g. "Striker", "Cortex").
+ * Resolves the cron job UUID via /cron/list before calling /cron/run — works even on
+ * an old Hetzner bridge that doesn't do internal UUID resolution.
+ */
+export async function fireAgentByName(agentName: string): Promise<void> {
+  const archetype = agentName.toLowerCase();
+  if (!ARCHETYPES[archetype]) {
+    console.warn(`[fireAgentByName] Unknown archetype for "${agentName}" — skipping`);
+    return;
+  }
+  const jobName = globalJobName(archetype);
+  const bridgeUrl = process.env.CRON_BRIDGE_URL;
+  const secret = process.env.WEBHOOK_SECRET;
+  if (!bridgeUrl || !secret) {
+    console.error(`[fireAgentByName] Missing CRON_BRIDGE_URL or WEBHOOK_SECRET`);
+    return;
+  }
+  try {
+    const uuidMap = await getJobUuidMap();
+    const jobId = uuidMap[jobName];
+    const target = jobId || jobName; // prefer UUID, fall back to name
+    console.log(`[fireAgentByName] Firing "${agentName}" → jobName="${jobName}" → ref="${target}"`);
+    const res = await fetch(`${bridgeUrl.replace(/\/+$/, "")}/cron/run`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-webhook-secret": secret },
+      body: JSON.stringify({ jobs: [target] }),
+    });
+    const body = await res.text().catch(() => "");
+    console.log(`[fireAgentByName] Bridge response: ${res.status} ${body.slice(0, 200)}`);
+  } catch (err) {
+    console.error(`[fireAgentByName] Failed to fire "${agentName}":`, err instanceof Error ? err.message : String(err));
   }
 }

@@ -910,7 +910,18 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" â
     });
 
     const squadContext = buildSquadContext(agentsList, recentActions);
-    const systemPrompt = basePrompt + integrationContext + squadContext;
+
+    // Force Gmail/Calendar access notice to the very first lines of the system prompt
+    // so the LLM sees it before DISPATCHER MODE instructions â€” prevents false "no access" replies
+    let gmailPreamble = "";
+    if (googleConnected) {
+      gmailPreamble += `YOU HAVE FULL ACCESS TO THIS USER'S GMAIL (${googleEmail || "connected"}). You can read, send, search, and manage their emails. When asked about emails, confirm you have access and create a Striker task to handle it. NEVER say you don't have access to Gmail or email.\n`;
+    }
+    const calendarConnected = googleConnected || connectedIntegrations.some((i) => i.provider === "google_calendar");
+    if (calendarConnected) {
+      gmailPreamble += `YOU HAVE FULL ACCESS TO THIS USER'S GOOGLE CALENDAR. You can read, create, modify, and delete calendar events. When asked about calendar or scheduling, confirm you have access and create a task to handle it. NEVER say you don't have access to Google Calendar.\n`;
+    }
+    const systemPrompt = (gmailPreamble ? gmailPreamble + "\n" : "") + basePrompt + integrationContext + squadContext;
 
     // Diagnostic: verify integration context actually reaches the LLM
     console.log(`[Chat] integrationContext empty=${!integrationContext}, googleConnected=${googleConnected}, googleEmail=${googleEmail || "none"}`);
