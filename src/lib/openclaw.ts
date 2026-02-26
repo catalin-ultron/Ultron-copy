@@ -127,6 +127,25 @@ export async function createCronJob(params: CronAddParams): Promise<CronAddResul
   throw new Error(`createCronJob exhausted ${MAX_RETRIES} retries for ${params.name}`);
 }
 
+/**
+ * Set timeout on an existing cron job via the bridge's /cron/timeout endpoint.
+ * Non-fatal — logs a warning if the endpoint doesn't exist on the bridge yet.
+ */
+export async function setCronJobTimeout(jobId: string, timeoutMs = 1800000): Promise<void> {
+  const url = `${cronBridgeUrl()}/cron/timeout`;
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: cronBridgeHeaders(),
+      body: JSON.stringify({ jobId, timeout: timeoutMs }),
+    });
+    const text = await res.text();
+    console.log(`[cron-bridge] setCronJobTimeout ${jobId}: ${res.status} ${text.slice(0, 200)}`);
+  } catch (err) {
+    console.warn(`[cron-bridge] setCronJobTimeout failed for ${jobId}:`, err instanceof Error ? err.message : String(err));
+  }
+}
+
 // ---------------------------------------------------------------------------
 // List cron jobs
 // ---------------------------------------------------------------------------

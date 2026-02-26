@@ -151,9 +151,18 @@ export async function GET(request: Request) {
       .from("google_tokens")
       .upsert(upsertTokenData, { onConflict: "user_id" });
     if (upsertTokenErr) {
-      console.error("[Google Callback] DB upsert google_tokens error:", upsertTokenErr.message, "code:", upsertTokenErr.code);
+      console.error("[Google Callback] TOKEN SAVE FAILED:", JSON.stringify(upsertTokenErr));
     } else {
       console.log("[Google Callback] google_tokens upserted OK");
+      // Verify the row is actually readable after upsert
+      const { data: verifyRow, error: verifyErr } = await db
+        .from("google_tokens")
+        .select("user_id, google_email")
+        .eq("user_id", userId)
+        .limit(1)
+        .single();
+      if (verifyErr) console.error("[Google Callback] VERIFY SELECT FAILED:", JSON.stringify(verifyErr));
+      else console.log("[Google Callback] VERIFY OK — token row saved:", JSON.stringify(verifyRow));
     }
 
     // Upsert integrations for each Google service — true upsert, no race condition

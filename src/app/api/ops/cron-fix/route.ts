@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { listCronJobs, deleteCronJob, createCronJob } from "@/lib/openclaw";
+import { listCronJobs, deleteCronJob, createCronJob, setCronJobTimeout } from "@/lib/openclaw";
 import {
   ARCHETYPES,
   CRON_MODEL,
@@ -200,6 +200,8 @@ async function runCronFix() {
       const name = globalJobName(archetype);
       const message = buildGlobalCronMessage(archetype);
 
+      console.log(`[cron-fix] ${archetype.toUpperCase()} PAYLOAD FIRST 300 CHARS:`, message.substring(0, 300));
+
       console.log(
         `[cron-fix] Creating global job: ${name} (schedule=${schedule}, model=${CRON_MODEL})`
       );
@@ -216,6 +218,7 @@ async function runCronFix() {
 
       if (jobId) {
         console.log(`[cron-fix] SUCCESS: ${name} → ${jobId}`);
+        await setCronJobTimeout(jobId, 1800000); // belt-and-suspenders — bridge may not set it
         createResults.push({ archetype, action: "created", jobId });
       } else {
         createResults.push({

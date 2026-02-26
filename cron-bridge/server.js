@@ -323,6 +323,27 @@ app.delete("/cron/remove", async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// POST /cron/timeout — set timeout on an existing cron job
+// ---------------------------------------------------------------------------
+app.post("/cron/timeout", async (req, res) => {
+  try {
+    const { jobId, timeout = 1800000 } = req.body;
+    if (!jobId) return res.status(400).json({ error: "jobId is required" });
+    const { stdout } = await execFileAsync(
+      OPENCLAW_BIN,
+      ["cron", "edit", jobId, "--timeout", String(timeout)],
+      { timeout: 15_000, env: { ...process.env } }
+    );
+    console.log(`[cron-bridge] Set timeout=${timeout} on ${jobId}: ${stdout.trim()}`);
+    res.json({ ok: true, jobId, timeout, stdout: stdout.trim() });
+  } catch (err) {
+    const msg = err.message || String(err);
+    console.error(`[cron-bridge] Timeout set failed:`, msg);
+    res.status(500).json({ error: msg });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // GET /cron/list — list cron jobs (useful for debugging)
 // ---------------------------------------------------------------------------
 app.get("/cron/list", async (_req, res) => {

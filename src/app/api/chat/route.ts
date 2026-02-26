@@ -416,7 +416,12 @@ async function ensureProfile(
 const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
 
 function detectEmailIntent(msg: string): false | "read" | "send" | "draft" | "search" {
-  if (/\b(check\s*(my\s*)?email|read\s*(my\s*)?(inbox|email|mail)|scan\s*(my\s*)?(inbox|email|mail)|inbox\s*summary|email\s*summary|what.s\s*in\s*my\s*(inbox|email)|any\s*new\s*(emails?|mail)|show\s*(my\s*)?(inbox|email|mail)|open\s*(my\s*)?(inbox|email))\b/i.test(msg)) return "read";
+  if (
+    /\b(check\s*(my\s*)?email|read\s*(my\s*)?(inbox|email|mail)|scan\s*(my\s*)?(inbox|email|mail)|inbox\s*summary|email\s*summary|what.s\s*in\s*my\s*(inbox|email)|any\s*new\s*(emails?|mail)|show\s*(my\s*)?(inbox|email|mail)|open\s*(my\s*)?(inbox|email))\b/i.test(msg)
+    || /\bread.{0,30}\bemails?\b/i.test(msg)
+    || /\b(last|recent)\s+\d+\s+emails?\b/i.test(msg)
+    || /\b(fetch|get|pull)\s+(my\s+)?(last\s+)?\d*\s*(recent\s+)?emails?\b/i.test(msg)
+  ) return "read";
   if (/\b(send\s*(an?\s*)?email|write\s*(an?\s*)?email|email\s+\S+@\S+|reply\s+to\s+.*(email|message))\b/i.test(msg)) return "send";
   if (/\b(draft\s*(an?\s*)?email|compose\s*(an?\s*)?email|prepare\s*(an?\s*)?email)\b/i.test(msg)) return "draft";
   if (/\b(search\s*(my\s*)?(email|inbox|gmail)|find\s*(an?\s*)?(email|message)\s*(from|about|regarding))\b/i.test(msg)) return "search";
@@ -608,22 +613,20 @@ async function handleEmailDirect(
   await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: responseText, channel: "web" });
   await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
 
-  // Dispatch Cortex for background processing on read
+  // Dispatch Striker to triage inbox emails for deal opportunities
   if (action === "read" && agentsList.length > 0) {
-    const cortex = agentsList.find((a) => a.config?.archetype === "cortex");
     const striker = agentsList.find((a) => a.config?.archetype === "striker");
-    if (cortex) {
+    if (striker) {
       const adminDb = createClient(supabaseUrl, supabaseServiceKey);
-      const strikerName = striker?.name || "Striker";
       await adminDb.from("mc_tasks").insert({
         user_id: userId,
-        title: "Process inbox emails — store summaries and flag opportunities",
-        description: `Summarize each email in Memory with tags ["gmail","inbox"]. Flag business opportunities as tasks for ${strikerName}.`,
+        title: "Triage inbox emails — flag deal opportunities",
+        description: `Review recent emails, identify sales opportunities and deals, create follow-up tasks.`,
         status: "inbox",
-        assignee: cortex.name,
-        priority: "P0",
+        assignee: striker.name,
+        priority: "P1",
       });
-      fireAgentCronJobs(["cortex"]);
+      fireAgentCronJobs(["striker"]);
     }
   }
 
