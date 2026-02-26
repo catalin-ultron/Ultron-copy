@@ -827,7 +827,7 @@ export async function POST(req: Request) {
     );
     // Use row existence (not just google_email) as the source of truth — matches /api/integrations/list
     const googleTokenRow = googleTokenResult.data?.[0] || null;
-    let googleEmail = googleTokenRow?.google_email || null;
+    const googleEmail = googleTokenRow?.google_email || null;
 
     // google_tokens row existence = Google connected (same logic as /api/integrations/list)
     // googleEmail may be null even when connected (token exists but email not captured)
