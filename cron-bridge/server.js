@@ -165,6 +165,21 @@ app.post("/cron/create", async (req, res) => {
 
     console.log(`[cron-bridge] Extracted jobId: ${jobId}`);
 
+    // Set 30-minute timeout so agents aren't killed mid-task (default is 30s)
+    if (jobId) {
+      try {
+        const { stdout: editOut } = await execFileAsync(
+          OPENCLAW_BIN,
+          ["cron", "edit", jobId, "--timeout", "1800000"],
+          { timeout: 15_000, env: { ...process.env } }
+        );
+        console.log(`[cron-bridge] Set timeout=1800000 on ${jobId}: ${editOut.trim()}`);
+      } catch (editErr) {
+        console.warn(`[cron-bridge] Could not set timeout on ${jobId}:`, editErr.message);
+        // non-fatal — job was created successfully
+      }
+    }
+
     res.json({
       ok: true,
       jobId,
@@ -209,15 +224,40 @@ app.post("/cron/run", async (req, res) => {
     `[cron-bridge] /cron/run batch=${batchId} jobs=[${jobList.join(", ")}]`
   );
 
+  // Resolve job names → UUIDs once before the run loop.
+  // `openclaw cron run` requires a UUID, not a name string.
+  let nameToId = {};
+  try {
+    const { stdout: listOut } = await execFileAsync(
+      OPENCLAW_BIN,
+      ["cron", "list", "--json"],
+      { timeout: 15_000, env: { ...process.env } }
+    );
+    const listed = JSON.parse(listOut.trim());
+    const arr = Array.isArray(listed) ? listed : (listed.jobs || listed.data || []);
+    for (const j of arr) {
+      const n = j.name || j.jobName || j.job_name || "";
+      const id = j.id || j.jobId || j.job_id || j._id || "";
+      if (n && id) nameToId[n] = id;
+    }
+    console.log(`[cron-bridge] name→id map: ${JSON.stringify(nameToId)}`);
+  } catch (listErr) {
+    console.warn("[cron-bridge] Could not list jobs for name→id resolution:", listErr.message);
+    // non-fatal — falls back to passing name directly (may fail if openclaw requires UUID)
+  }
+
   // Fire-and-forget: enqueue all jobs, respond immediately so the caller
   // doesn't time out waiting for N × 30s of sequential runs.
   const results = [];
 
   const batchPromise = (async () => {
     for (const name of jobList) {
+      // Use UUID when available — openclaw cron run requires a UUID not a name
+      const jobRef = nameToId[name] || name;
+      console.log(`[cron-bridge] run "${name}" → using ref: ${jobRef}`);
       try {
         const { stdout, stderr } = await enqueue(`cron-run:${name}`, () =>
-          execFileAsync(OPENCLAW_BIN, ["cron", "run", name], {
+          execFileAsync(OPENCLAW_BIN, ["cron", "run", jobRef], {
             timeout: 120_000,
             env: { ...process.env },
           })
