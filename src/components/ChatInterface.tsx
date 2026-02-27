@@ -460,7 +460,7 @@ export default function ChatInterface({
             <div className="text-xs text-[rgba(255,255,255,0.6)] flex-1 min-w-0 truncate">
               {pendingTasks.length === 1
                 ? `Create task for ${pendingTasks[0].assignee}: "${pendingTasks[0].title.slice(0, 50)}${pendingTasks[0].title.length > 50 ? "..." : ""}"`
-                : `Create ${pendingTasks.length} tasks for ${[...new Set(pendingTasks.map((t) => t.assignee))].join(", ")}?`}
+                : `Create ${pendingTasks.length} tasks for ${Array.from(new Set(pendingTasks.map((t) => t.assignee))).join(", ")}?`}
             </div>
             <div className="flex gap-2 flex-shrink-0">
               <button
