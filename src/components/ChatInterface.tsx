@@ -84,6 +84,9 @@ export default function ChatInterface({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // When we create a new conversation ourselves (mid-stream), skip the DB
+  // reload that would wipe optimistic messages and break streaming.
+  const skipNextLoadRef = useRef(false);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -96,6 +99,13 @@ export default function ChatInterface({
   useEffect(() => {
     if (!conversationId) {
       setMessages([]);
+      return;
+    }
+
+    // If we just created this conversation ourselves (handleSubmit set the flag),
+    // messages are already in state with the streaming response — don't reload.
+    if (skipNextLoadRef.current) {
+      skipNextLoadRef.current = false;
       return;
     }
 
@@ -214,6 +224,9 @@ export default function ChatInterface({
 
       const newConversationId = response.headers.get("X-Conversation-Id");
       if (newConversationId && !conversationId && onConversationCreated) {
+        // Mark that the upcoming conversationId prop change should NOT trigger
+        // a DB reload — our optimistic messages + stream are already in state.
+        skipNextLoadRef.current = true;
         onConversationCreated(newConversationId);
       }
 

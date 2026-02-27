@@ -785,6 +785,84 @@ async function handleCalendarDirect(
   return streamFixedResponse(responseText, convId, userPlan);
 }
 
+// ─── Web search + browse capability ─────────────────────────────────────────
+
+function detectBrowseIntent(msg: string): string | false {
+  // Bare URL in the message
+  const urlMatch = msg.match(/\bhttps?:\/\/[^\s]+/);
+  if (urlMatch) return urlMatch[0];
+  // "visit/open/check www.*"
+  const wwwMatch = msg.match(/\b(?:visit|go\s+to|check\s+out|open|browse)\s+(www\.[^\s]+)/i);
+  if (wwwMatch) return `https://${wwwMatch[1]}`;
+  return false;
+}
+
+function detectSearchIntent(msg: string): boolean {
+  return /\b(search\s+(for|about|online)?|look\s+up|what\s+(is|are|was)\b|who\s+(is|are|was)\b|latest\s+(news|updates?|info)|current\s+(price|rate|status|news)|news\s+(about|on)\b|tell\s+me\s+about\b|give\s+me\s+(info|information)\s+(on|about)\b)\b/i.test(msg);
+}
+
+async function callBraveSearch(query: string): Promise<string> {
+  const apiKey = process.env.BRAVE_API_KEY;
+  if (!apiKey) return "";
+  try {
+    const url = new URL("https://api.search.brave.com/res/v1/web/search");
+    url.searchParams.set("q", query);
+    url.searchParams.set("count", "5");
+    url.searchParams.set("text_decorations", "false");
+    const res = await fetch(url.toString(), {
+      headers: { "X-Subscription-Token": apiKey, Accept: "application/json" },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) return "";
+    const data = await res.json() as {
+      web?: { results?: Array<{ title: string; url: string; description?: string }> };
+    };
+    const results = data.web?.results?.slice(0, 5) || [];
+    if (results.length === 0) return "";
+    let context = "## REAL-TIME WEB SEARCH RESULTS\n";
+    for (const r of results) {
+      context += `**${r.title}** — ${r.url}\n${r.description || ""}\n\n`;
+    }
+    context += "Use these search results to answer accurately. Cite URLs when relevant.\n";
+    console.log(`[chat] Brave search returned ${results.length} results for: "${query.slice(0, 80)}"`);
+    return context;
+  } catch (err) {
+    console.warn("[chat] Brave search failed:", err);
+    return "";
+  }
+}
+
+async function fetchPageContent(url: string): Promise<string> {
+  try {
+    const fullUrl = url.startsWith("http") ? url : `https://${url}`;
+    const res = await fetch(fullUrl, {
+      headers: { "User-Agent": "Mozilla/5.0 (compatible; UltronBot/1.0)" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!res.ok) return "";
+    const html = await res.text();
+    const text = html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<head[\s\S]*?<\/head>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .trim()
+      .slice(0, 6000);
+    const titleMatch = html.match(/<title[^>]*>([^<]*)<\/title>/i);
+    const title = titleMatch ? titleMatch[1].trim() : fullUrl;
+    console.log(`[chat] Fetched page: "${title}" (${text.length} chars) from ${fullUrl}`);
+    return `## WEB PAGE CONTENT\nTitle: ${title}\nURL: ${fullUrl}\n\n${text}\nAnswer the user's question using this page content.\n`;
+  } catch (err) {
+    console.warn("[chat] fetchPageContent failed:", err);
+    return "";
+  }
+}
+
 // ─── Main handler ───────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
@@ -1067,7 +1145,16 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
       integrationContext += "\n";
     }
 
-    // ── Agent list for LLM extraction (used after response completes) ──
+    // ── Web search / browse — inject real-time context before LLM call ────
+    let webContext = "";
+    const browsableUrl = detectBrowseIntent(message);
+    if (browsableUrl) {
+      console.log(`[chat] Browse intent detected: ${browsableUrl}`);
+      webContext = await fetchPageContent(browsableUrl);
+    } else if (detectSearchIntent(message)) {
+      console.log(`[chat] Search intent detected — calling Brave Search`);
+      webContext = await callBraveSearch(message);
+    }
 
     // ── Build message array ─────────────────────────────────────────────
     const messages: Array<{ role: string; content: string }> = [];
@@ -1156,7 +1243,9 @@ USER REQUEST: `;
 - NEVER start with: "Here's a...", "Great question", "Absolutely", "Sure thing", "I'd be happy to".
 - Short sentences. Direct voice. Founder talking to founder.
 - Hook first line of any content. Pattern interrupt. No warm-up.`;
-    const systemPrompt = (gmailPreamble ? gmailPreamble + "\n" : "") + contentIntel + "\n\n" + basePrompt + integrationContext + squadContext + contentEnforcement;
+    const systemPrompt = (gmailPreamble ? gmailPreamble + "\n" : "") +
+      (webContext ? webContext + "\n\n" : "") +
+      contentIntel + "\n\n" + basePrompt + integrationContext + squadContext + contentEnforcement;
 
     console.log('[chat] Content intelligence loaded:', contentIntel.substring(0, 100));
     console.log('[chat] Content enforcement at end of prompt, total length:', systemPrompt.length);

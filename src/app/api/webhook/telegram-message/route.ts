@@ -349,6 +349,7 @@ export async function POST(req: Request) {
 
     if (!connection) {
       console.warn(`[telegram] step 2: no paired connection found for channel_user_id=${channel_user_id}`);
+      await sendTelegramMessage(channel_user_id, "This Telegram account isn't linked to an Ultron workspace yet. Use /start to connect.");
       return Response.json({
         success: false,
         error: "not_paired",
@@ -373,6 +374,7 @@ export async function POST(req: Request) {
 
     if (!profile?.workspace_code) {
       console.error(`[telegram] step 3: no workspace_code found for userId=${userId.substring(0, 8)}`);
+      await sendTelegramMessage(channel_user_id, "Workspace configuration issue. Please reconnect in Settings → Integrations.");
       return Response.json(
         { success: false, error: "Profile or workspace code not found" },
         { status: 404 },
@@ -394,6 +396,7 @@ export async function POST(req: Request) {
 
       if ((count || 0) >= 5) {
         console.log(`[telegram] step 4: free plan limit reached (${count} tasks)`);
+        await sendTelegramMessage(channel_user_id, "You've used all 5 free tasks. Upgrade to Pro at https://app.51ultron.com/dashboard/settings to keep your agents running.");
         return Response.json({
           success: false,
           error: "free_limit",
@@ -402,6 +405,7 @@ export async function POST(req: Request) {
       }
     } else if (creditBalance <= 0) {
       console.log(`[telegram] step 4: no credits remaining (balance=${creditBalance})`);
+      await sendTelegramMessage(channel_user_id, "You've run out of AI credits. Top up at https://app.51ultron.com/dashboard/settings to keep chatting.");
       return Response.json({
         success: false,
         error: "no_credits",
@@ -409,16 +413,27 @@ export async function POST(req: Request) {
       });
     }
 
-    // 4. Get user's deployed agents (fall back to defaults — global crons serve all users)
-    console.log(`[telegram] step 5: fetching agents for userId=${userId.substring(0, 8)}...`);
-    const { data: dbAgents, error: agentsErr } = await supabase
-      .from("agents")
-      .select("name, agent_type, config")
-      .eq("user_id", userId);
+    // 4. Get agents + Google integration context in parallel
+    console.log(`[telegram] step 5: fetching agents + integrations for userId=${userId.substring(0, 8)}...`);
+    const [
+      { data: dbAgents, error: agentsErr },
+      { data: googleTokenRow },
+      { data: rawIntegrations },
+    ] = await Promise.all([
+      supabase.from("agents").select("name, agent_type, config").eq("user_id", userId),
+      supabase.from("google_tokens").select("google_email").eq("user_id", userId).limit(1).maybeSingle(),
+      supabase.from("integrations").select("provider, status").eq("user_id", userId),
+    ]);
 
     if (agentsErr) {
       console.error("[telegram] step 5: DB error fetching agents:", agentsErr.message);
     }
+
+    const googleConnected = !!googleTokenRow;
+    const googleEmail = (googleTokenRow as { google_email?: string } | null)?.google_email || null;
+    const connectedIntegrations = ((rawIntegrations || []) as Array<{ provider: string; status: string }>).filter(
+      (i) => ["active", "connected", "linked"].includes(i.status)
+    );
 
     const DEFAULT_AGENTS: Array<{ name: string; agent_type: string; config: Record<string, string> }> = [
       { name: "Cortex", agent_type: "Research & Intelligence", config: { archetype: "cortex" } },
@@ -433,18 +448,30 @@ export async function POST(req: Request) {
 
     // 5. LLM intent classification + task extraction
     console.log(`[telegram] step 6: classifying message "${message.slice(0, 80)}"`);
+
+    // ── noTask gate: respect "don't create a task" from user ────────────
+    const noTaskRequested =
+      /\b(don'?t|do\s+not|no)\s+(create|make|add)\s+(a\s+)?task\b/i.test(message) ||
+      /\bno\s+task(s)?\b/i.test(message) ||
+      /\bwithout\s+(a\s+)?task\b/i.test(message);
+
     let result: { intent: "conversational" | "task"; reply: string; tasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> };
-    try {
-      result = await classifyAndExtract(message, agents);
-      console.log(`[telegram] step 6: intent=${result.intent}, tasks=${result.tasks.length} for: "${message.slice(0, 80)}"`);
-    } catch (classifyErr) {
-      console.error("[telegram] step 6: classifyAndExtract CRASHED:", classifyErr instanceof Error ? classifyErr.stack : String(classifyErr));
-      const agentNames = agents.map((a: { name: string }) => a.name).join(", ");
-      result = {
-        intent: "conversational",
-        reply: `Your agents (${agentNames}) are ready. Tell me what you need done!`,
-        tasks: [],
-      };
+    if (noTaskRequested) {
+      console.log("[telegram] noTask gate — skipping extraction, treating as conversational");
+      result = { intent: "conversational", reply: "Got it — no task created.", tasks: [] };
+    } else {
+      try {
+        result = await classifyAndExtract(message, agents);
+        console.log(`[telegram] step 6: intent=${result.intent}, tasks=${result.tasks.length} for: "${message.slice(0, 80)}"`);
+      } catch (classifyErr) {
+        console.error("[telegram] step 6: classifyAndExtract CRASHED:", classifyErr instanceof Error ? classifyErr.stack : String(classifyErr));
+        const agentNames = agents.map((a: { name: string }) => a.name).join(", ");
+        result = {
+          intent: "conversational",
+          reply: `Your agents (${agentNames}) are ready. Tell me what you need done!`,
+          tasks: [],
+        };
+      }
     }
 
     // ── Conversational messages: generate real gpt-4o reply + send via Telegram ─
@@ -473,6 +500,16 @@ USER REQUEST: ` + message;
             console.log('[telegram] Content keywords detected — injecting writing rules');
           }
 
+          // Build integration context (same pattern as dashboard chat route)
+          let integrationCtx = "";
+          if (googleConnected) {
+            integrationCtx += `\n\nCONNECTED INTEGRATIONS: Gmail${googleEmail ? ` (${googleEmail})` : ""} and Google Calendar are connected. You have full read/write access to the user's email and calendar.`;
+          }
+          for (const integ of connectedIntegrations) {
+            if (integ.provider === "gmail" || integ.provider === "google_calendar") continue;
+            integrationCtx += `\n${integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1)} — connected.`;
+          }
+
           const llmRes = await fetch(openclawUrl + "/chat/completions", {
             method: "POST",
             headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
@@ -481,7 +518,7 @@ USER REQUEST: ` + message;
               messages: [
                 {
                   role: "system",
-                  content: getContentIntelligence() + "\n\nYou are Ultron operating via Telegram. Be concise — under 300 words unless writing content. No markdown headers (Telegram renders ** but not #). Direct founder voice. No emojis. No numbered lists.",
+                  content: getContentIntelligence() + integrationCtx + "\n\nYou are Ultron operating via Telegram. Be concise — under 300 words unless writing content. No markdown headers (Telegram renders ** but not #). Direct founder voice. No emojis. No numbered lists.",
                 },
                 { role: "user", content: llmMessage },
               ],
