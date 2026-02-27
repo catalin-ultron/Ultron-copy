@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
-import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
+import { ARCHETYPES, fireAgentByName } from "@/lib/cron-config";
+import { getContentIntelligence } from "@/lib/content-intelligence";
 
 export const runtime = "edge";
 
@@ -273,6 +274,31 @@ function fallbackClassify(
   };
 }
 
+// ── Telegram reply helper ────────────────────────────────────────────────────
+
+async function sendTelegramMessage(chatId: string, text: string): Promise<void> {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) {
+    console.warn("[telegram] TELEGRAM_BOT_TOKEN not set — skipping sendMessage");
+    return;
+  }
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      console.error("[telegram] sendMessage failed:", JSON.stringify(data));
+    } else {
+      console.log("[telegram] sendMessage ok — chat_id:", chatId, "length:", text.length);
+    }
+  } catch (err) {
+    console.error("[telegram] sendMessage error:", err);
+  }
+}
+
 // ── Handler ─────────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
@@ -421,12 +447,65 @@ export async function POST(req: Request) {
       };
     }
 
-    // ── Conversational messages: return LLM reply ─────────────────────
+    // ── Conversational messages: generate real gpt-4o reply + send via Telegram ─
     if (result.intent === "conversational") {
+      const openclawUrl = process.env.OPENCLAW_API_URL;
+      const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
+      let telegramReply = result.reply;
+
+      if (openclawUrl && openclawToken) {
+        try {
+          // Content keyword injection (same as web chat route)
+          const contentKeywords = /\b(write|draft|post|email|thread|carousel|article|blog|script|caption|hook|linkedin|twitter|instagram|tiktok)\b/i;
+          let llmMessage = message;
+          if (contentKeywords.test(message)) {
+            llmMessage = `[MANDATORY WRITING RULES - VIOLATING ANY = FAILURE]
+- ZERO emoji characters. Not one.
+- ZERO numbered lists. Write in paragraphs only.
+- ZERO hashtags in body. Max 3 at the very end for social posts.
+- BANNED WORDS: leverage, landscape, innovative, cutting-edge, game-changing, harness, unlock, navigate, streamline, ecosystem, empower, blueprint, robust, seamless, delve, holistic, utilize, comprehensive.
+- BANNED STARTS: "Here's a...", "Great question", "Absolutely", "Sure thing", "Feel free to".
+- Voice: short punchy sentences. Founder to founder. Direct. No filler.
+- Hook must be first line. Pattern interrupt. No warm-up intros.
+- Use the Hook Vault, GAP Strategy, Viral Framework, and Platform Playbook from your system prompt.
+- Self-check output against VIRALS scoring before responding.
+USER REQUEST: ` + message;
+            console.log('[telegram] Content keywords detected — injecting writing rules');
+          }
+
+          const llmRes = await fetch(openclawUrl + "/chat/completions", {
+            method: "POST",
+            headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "openai/gpt-4o",
+              messages: [
+                {
+                  role: "system",
+                  content: getContentIntelligence() + "\n\nYou are Ultron operating via Telegram. Be concise — under 300 words unless writing content. No markdown headers (Telegram renders ** but not #). Direct founder voice. No emojis. No numbered lists.",
+                },
+                { role: "user", content: llmMessage },
+              ],
+              max_tokens: 800,
+              stream: false,
+            }),
+          });
+          if (llmRes.ok) {
+            const llmData = await llmRes.json();
+            const generated = llmData.choices?.[0]?.message?.content || "";
+            if (generated) telegramReply = generated;
+          }
+        } catch (err) {
+          console.error("[telegram] conversational LLM call failed:", err);
+        }
+      }
+
+      // Send reply back to user via Telegram Bot API
+      await sendTelegramMessage(channel_user_id, telegramReply);
+
       return Response.json({
         success: true,
         intent: "conversational",
-        reply: result.reply,
+        reply: telegramReply,
         task: null,
       });
     }
@@ -482,27 +561,25 @@ export async function POST(req: Request) {
       });
     } catch { /* non-critical */ }
 
-    // 9. Fire relevant agent cron jobs
-    console.log("[telegram] step 8: mapping tasks to archetypes");
-    const archetypes = Array.from(
-      new Set(
-        result.tasks
-          .map((t) => {
-            const agent = agents.find(
-              (a: { name: string }) => a.name.toLowerCase() === t.assignee.toLowerCase()
-            );
-            return (agent?.config as Record<string, string> | null)?.archetype || "";
-          })
-          .filter(Boolean)
-      )
-    );
-
-    if (archetypes.length > 0) {
-      console.log(`[telegram] step 8: firing archetypes: ${archetypes.join(", ")}`);
-      fireAgentCronJobs(archetypes); // fire-and-forget
+    // 9. Fire each assigned agent immediately by name (fire-and-forget)
+    console.log("[telegram] step 8: firing agents by name");
+    const firedAgents = new Set<string>();
+    for (const task of result.tasks) {
+      const agentName = task.assignee;
+      if (firedAgents.has(agentName.toLowerCase())) continue;
+      firedAgents.add(agentName.toLowerCase());
+      console.log('[fire] Firing agent:', agentName, 'from source: telegram');
+      fireAgentByName(agentName).catch((err) =>
+        console.warn('[fire] fireAgentByName failed for', agentName, ':', err)
+      );
     }
 
-    // 10. Return confirmation
+    // 10. Send task confirmation back to user via Telegram
+    const taskSummaryLines = result.tasks.map((t) => `• ${t.assignee}: ${t.title}`).join("\n");
+    const confirmText = `On it.\n\n${taskSummaryLines}\n\nCheck your dashboard for live updates.`;
+    await sendTelegramMessage(channel_user_id, confirmText);
+
+    // 11. Return confirmation
     return Response.json({
       success: true,
       intent: "task",

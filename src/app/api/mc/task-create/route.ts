@@ -78,6 +78,7 @@ export async function POST(req: Request) {
 
     // Fire the assigned agent immediately so it picks up the new task now
     if (assignee) {
+      console.log('[fire] Firing agent:', assignee, 'from source: taskboard');
       fireAgentByName(assignee).catch((err) =>
         console.warn("[task-create] fireAgentByName failed:", err)
       );

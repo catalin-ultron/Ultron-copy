@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { Department, getSystemPrompt } from "@/lib/skills";
-import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
+import { ARCHETYPES, fireAgentCronJobs, fireAgentByName } from "@/lib/cron-config";
 import { refreshGoogleToken } from "@/lib/google";
 import { getContentIntelligence } from "@/lib/content-intelligence";
 
@@ -1372,22 +1372,16 @@ USER REQUEST: `;
                   )
                 );
 
-                // Fire relevant agents (deduplicate archetypes)
-                const archetypes = Array.from(
-                  new Set(
-                    extractedTasks
-                      .map((t) => {
-                        const agent = agentsList.find(
-                          (a) => a.name.toLowerCase() === t.assignee.toLowerCase()
-                        );
-                        return agent?.config?.archetype || "";
-                      })
-                      .filter(Boolean)
-                  )
-                );
-
-                if (archetypes.length > 0) {
-                  fireAgentCronJobs(archetypes); // fire-and-forget
+                // Fire each assigned agent immediately by name (fire-and-forget)
+                const firedAgents = new Set<string>();
+                for (const task of extractedTasks) {
+                  const agentName = task.assignee;
+                  if (firedAgents.has(agentName.toLowerCase())) continue;
+                  firedAgents.add(agentName.toLowerCase());
+                  console.log('[fire] Firing agent:', agentName, 'from source: chat');
+                  fireAgentByName(agentName).catch((err) =>
+                    console.warn('[fire] fireAgentByName failed for', agentName, ':', err)
+                  );
                 }
 
                 // Append confirmation to stream

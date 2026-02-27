@@ -370,7 +370,7 @@ This creates a self-improving system. Each mistake only happens once.`;
  *   3. For EACH user, execute the full run pattern
  */
 export function buildGlobalCronMessage(archetype: string): string {
-  console.log(`[cron] BRAVE_API_KEY first 8 chars: ${process.env.BRAVE_API_KEY?.substring(0, 8) || "NOT SET"}`);
+  console.log('[cron] BRAVE_API_KEY present:', !!process.env.BRAVE_API_KEY, 'first 4:', process.env.BRAVE_API_KEY?.substring(0, 4));
   // Pulse has its own complete payload with content framework + content-strategy endpoint
   if (archetype === "pulse") {
     return buildPulseCronMessage();
@@ -920,11 +920,24 @@ POST ${appBaseUrl}/api/mc/task-create:
 3. Minimum 5 leads per run. Quality over quantity — only save leads that pass ICP filter.
 4. A run with zero saved leads is a FAILED run
 
-### IMPORTANT: If you draft any outreach emails (you should not — Striker does that), save them immediately:
+### MANDATORY: Save every outreach email you draft to the Content Library
+When you draft any outreach or intro email during lead research, POST it IMMEDIATELY:
 POST https://app.51ultron.com/api/mc/content
 Headers: Content-Type: application/json, x-webhook-secret: ${webhookSecret}
-Body: { "workspace_code": "<ws>", "agent": "specter", "title": "<subject line>", "content": "<email body>", "platform": "email", "content_type": "cold_email", "tags": ["cold_email", "<company_name>"], "status": "draft" }
-Do NOT save emails to a file. Do NOT just describe them. Call the API or create a Striker task instead.
+Body:
+{
+  "workspace_code": "<ws>",
+  "agent": "specter",
+  "title": "<email subject line>",
+  "content": "<full email body text>",
+  "platform": "email",
+  "content_type": "cold_email",
+  "tags": ["cold_email", "<lead first name>", "<company name>"],
+  "status": "draft"
+}
+Do this for EACH email drafted. Do NOT save to a file. Do NOT just describe it. Call the API.
+Log each save: "draft_email: Saved outreach email to [lead name] at [company] — subject: [subject]"
+Prefer creating a Striker task for outreach — but if you draft the email yourself, save it here.
 
 ## LESSONS SYSTEM (MANDATORY)
 BEFORE starting any work:
@@ -971,6 +984,23 @@ This ensures other agents can query "lesson [agent_name]" and avoid the same err
 2. Check recent activities for all agents (GET /api/mc/activity) — flag agents with no activity in >12 hours
 3. Check tasks stuck in "in_progress" — flag tasks older than 2 hours
 4. Log health check results to memory regardless of pass/fail
+
+### Brave Search for Incident Discovery:
+Use Brave Search to detect outages, vulnerability reports, or news about monitored domains.
+- GET https://api.search.brave.com/res/v1/web/search?q=QUERY&count=5
+  Headers: Accept: application/json, X-Subscription-Token: ${process.env.BRAVE_API_KEY}
+  Examples:
+  - Search "[domain] outage 2026" — check for reported downtime
+  - Search "[domain] security vulnerability" — check for CVEs or breach reports
+  - Search "site:[domain] error" — find indexed error pages
+
+### Browser-Based Page Verification:
+Use /api/mc/browser to actively verify page content (not just status code):
+- POST ${appBaseUrl}/api/mc/browser
+  Body: { "workspace_code": "<ws>", "task": "navigate", "url": "<monitored-url>" }
+  Check: statusCode, page title, textContent for error indicators
+  A 200 with "Error", "502", or "maintenance" in the textContent = FAILED health check
+  Log result: "browser_check: [url] → status [code], title: [title], content_ok: [true/false]"
 
 ## LESSONS SYSTEM (MANDATORY)
 BEFORE starting any work:
