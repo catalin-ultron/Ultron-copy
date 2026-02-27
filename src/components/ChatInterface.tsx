@@ -81,6 +81,8 @@ export default function ChatInterface({
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
   const [lowBalance, setLowBalance] = useState(false);
+  const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string; priority: string }> | null>(null);
+  const [tasksConfirmed, setTasksConfirmed] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -156,6 +158,8 @@ export default function ChatInterface({
 
     const userMessage = input.trim();
     setInput("");
+    setPendingTasks(null);
+    setTasksConfirmed(false);
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     const userMsg: ChatMessage = {
@@ -262,6 +266,9 @@ export default function ChatInterface({
                     prev.map((m) => m.id === assistantMsg.id ? { ...m, content: "Error: " + parsed.error, status: undefined } : m)
                   );
                 }
+                if (parsed.suggestedTasks && Array.isArray(parsed.suggestedTasks)) {
+                  setPendingTasks(parsed.suggestedTasks);
+                }
               } catch { /* skip */ }
             }
           }
@@ -277,6 +284,34 @@ export default function ChatInterface({
     } finally {
       setStreaming(false);
       abortControllerRef.current = null;
+    }
+  }
+
+  async function handleConfirmTasks() {
+    if (!pendingTasks) return;
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return;
+
+    const res = await fetch("/api/chat/tasks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ tasks: pendingTasks }),
+    });
+
+    if (res.ok) {
+      const agentNames = [...new Set(pendingTasks.map((t) => t.assignee))];
+      const confirmText =
+        pendingTasks.length === 1
+          ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
+          : `\n\n---\n*${pendingTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
+      setMessages((prev) => {
+        const next = [...prev];
+        const lastAssistant = next.findLastIndex((m) => m.role === "assistant");
+        if (lastAssistant >= 0) next[lastAssistant] = { ...next[lastAssistant], content: next[lastAssistant].content + confirmText };
+        return next;
+      });
+      setTasksConfirmed(true);
+      setPendingTasks(null);
     }
   }
 
@@ -417,6 +452,33 @@ export default function ChatInterface({
         </div>
         )}
       </div>
+
+      {/* Task confirmation bar */}
+      {pendingTasks && !tasksConfirmed && (
+        <div className="px-6 py-3 border-t border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]">
+          <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+            <div className="text-xs text-[rgba(255,255,255,0.6)] flex-1 min-w-0 truncate">
+              {pendingTasks.length === 1
+                ? `Create task for ${pendingTasks[0].assignee}: "${pendingTasks[0].title.slice(0, 50)}${pendingTasks[0].title.length > 50 ? "..." : ""}"`
+                : `Create ${pendingTasks.length} tasks for ${[...new Set(pendingTasks.map((t) => t.assignee))].join(", ")}?`}
+            </div>
+            <div className="flex gap-2 flex-shrink-0">
+              <button
+                onClick={() => setPendingTasks(null)}
+                className="text-xs px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+              >
+                Skip
+              </button>
+              <button
+                onClick={handleConfirmTasks}
+                className="text-xs px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors"
+              >
+                {pendingTasks.length === 1 ? "Create Task" : `Create ${pendingTasks.length} Tasks`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">

@@ -24,34 +24,47 @@ function ChatPageInner() {
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
-  const loadConversations = useCallback(async () => {
+  const loadConversations = useCallback(async (): Promise<ConversationItem[]> => {
     const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return;
+    if (!session?.access_token) return [];
 
     const res = await fetch("/api/chat/conversations", {
       headers: { Authorization: `Bearer ${session.access_token}` },
     });
-    if (!res.ok) return;
+    if (!res.ok) return [];
     const data = await res.json();
-    setConversations(data.conversations || []);
+    const convs: ConversationItem[] = data.conversations || [];
+    setConversations(convs);
+    return convs;
   }, []);
 
-  // On mount: get session, load conversation list.
-  // No autoSelect — new chat is the default state when landing on this page.
+  // On mount: get session, load conversation list, restore last active conversation.
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) return;
-      setUserId(session.user.id);
-      loadConversations();
+      const uid = session.user.id;
+      setUserId(uid);
+      loadConversations().then((convs) => {
+        const saved = localStorage.getItem(`ultron:lastConvId:${uid}`);
+        if (saved) {
+          const match = convs.find((c) => c.id === saved);
+          if (match) {
+            setActiveConversation(match.id);
+            if (match.department) setDepartment(match.department as Department);
+          }
+        }
+      });
     });
   }, [loadConversations]);
 
   function handleNewConversation() {
     setActiveConversation(null);
+    if (userId) localStorage.removeItem(`ultron:lastConvId:${userId}`);
   }
 
   function handleConversationCreated(id: string) {
     setActiveConversation(id);
+    if (userId) localStorage.setItem(`ultron:lastConvId:${userId}`, id);
     loadConversations();
   }
 
@@ -86,6 +99,7 @@ function ChatPageInner() {
               onClick={() => {
                 setActiveConversation(conv.id);
                 if (conv.department) setDepartment(conv.department as Department);
+                if (userId) localStorage.setItem(`ultron:lastConvId:${userId}`, conv.id);
               }}
               className={cn(
                 "w-full px-3 py-3 text-left border-b border-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.03)] transition-colors group flex items-start gap-2",

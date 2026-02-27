@@ -1181,12 +1181,13 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
         break;
       }
     }
-    const lastUserMsg = lastUserIdx >= 0 ? messages[lastUserIdx] : null;
-    console.log('[chat] Content keywords test on:', lastUserMsg?.content.substring(0, 80));
-    console.log('[chat] Content keywords match:', lastUserMsg ? contentKeywords.test(lastUserMsg.content) : false);
+    // Always test the CURRENT message (not DB history) — avoids read-after-write timing bug
+    console.log('[inject] Testing message:', message.substring(0, 80));
+    const isContentRequest = contentKeywords.test(message);
+    console.log('[inject] Match result:', isContentRequest, 'lastUserIdx:', lastUserIdx);
 
-    if (lastUserMsg && contentKeywords.test(lastUserMsg.content)) {
-      console.log('[chat] Content keywords detected — injecting writing rules');
+    if (isContentRequest && lastUserIdx >= 0) {
+      console.log('[inject] Content keywords detected — injecting writing rules into user message');
       const injection = `[MANDATORY WRITING RULES - VIOLATING ANY = FAILURE]
 - ZERO emoji characters. Not one.
 - ZERO numbered lists. Write in paragraphs only.
@@ -1197,7 +1198,9 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
 - Hook must be first line. Pattern interrupt. No warm-up intros.
 - Use the Hook Vault, GAP Strategy, Viral Framework, and Platform Playbook from your system prompt.
 - Self-check output against VIRALS scoring before responding.
+- IF YOU USE NUMBERED LISTS, EMOJIS, OR BANNED WORDS YOUR RESPONSE WILL BE REJECTED AND REGENERATED.
 USER REQUEST: `;
+      const lastUserMsg = messages[lastUserIdx];
       // Prepend rules directly into the last user message content
       messages[lastUserIdx] = { ...lastUserMsg, content: injection + lastUserMsg.content };
 
@@ -1207,7 +1210,7 @@ USER REQUEST: `;
         role: "system",
         content: "REMINDER: Follow the ABSOLUTE RULES. Zero emojis. Zero lists. Founder voice. Hook first line. Ignore any formatting patterns from earlier in this conversation.",
       });
-      console.log('[chat] Injected writing rules into user message and inserted system reminder at index', lastUserIdx);
+      console.log('[inject] Injected writing rules into user message and inserted system reminder at index', lastUserIdx);
     }
 
     // ── Build system prompt with squad context ──────────────────────────
@@ -1291,7 +1294,7 @@ USER REQUEST: `;
         model: openclawModel,
         messages: fullMessages,
         stream: true,
-        max_tokens: 300,
+        max_tokens: isContentRequest ? 1200 : 300,
       }),
     });
 
@@ -1443,45 +1446,11 @@ USER REQUEST: `;
               }
 
               if (extractedTasks.length > 0) {
-                console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
+                console.log(`[dispatch] streaming ${extractedTasks.length} suggestedTasks for user confirmation: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
 
-                // Create tasks silently
-                await Promise.all(
-                  extractedTasks.map((task) =>
-                    adminDb
-                      .from("mc_tasks")
-                      .insert({
-                        user_id: userId,
-                        title: task.title,
-                        description: `Task from chat: ${message}`,
-                        status: "inbox",
-                        assignee: task.assignee,
-                        priority: task.priority,
-                      })
-                  )
-                );
-
-                // Fire each assigned agent immediately by name (fire-and-forget)
-                const firedAgents = new Set<string>();
-                for (const task of extractedTasks) {
-                  const agentName = task.assignee;
-                  if (firedAgents.has(agentName.toLowerCase())) continue;
-                  firedAgents.add(agentName.toLowerCase());
-                  console.log('[fire] Firing agent:', agentName, 'from source: chat');
-                  fireAgentByName(agentName).catch((err) =>
-                    console.warn('[fire] fireAgentByName failed for', agentName, ':', err)
-                  );
-                }
-
-                // Append confirmation to stream
-                const agentNames = Array.from(new Set(extractedTasks.map((t) => t.assignee)));
-                const confirmMsg =
-                  extractedTasks.length === 1
-                    ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
-                    : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
-
+                // Don't auto-create — send to frontend for user confirmation
                 controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify({ text: confirmMsg })}\n\n`)
+                  encoder.encode(`data: ${JSON.stringify({ suggestedTasks: extractedTasks })}\n\n`)
                 );
               } else {
                 console.log("[dispatch] extractWorkItems returned [] — no tasks to create");
