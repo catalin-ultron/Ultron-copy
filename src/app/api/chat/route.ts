@@ -593,7 +593,7 @@ async function handleEmailDirect(
 
   if (!accessToken) {
     const msg = "Connect your Gmail in [Settings → Integrations](/dashboard/settings) to enable email.";
-    await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: msg, channel: "web" });
+    await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "assistant", content: msg, channel: "web" });
     await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
     return streamFixedResponse(msg, convId, userPlan);
   }
@@ -672,7 +672,7 @@ async function handleEmailDirect(
   }
 
   // Save assistant response
-  await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: responseText, channel: "web" });
+  await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "assistant", content: responseText, channel: "web" });
   await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
 
   // Dispatch Striker to triage inbox emails for deal opportunities
@@ -709,7 +709,7 @@ async function handleCalendarDirect(
 
   if (!accessToken) {
     const msg = "Connect your Google Calendar in [Settings → Integrations](/dashboard/settings) to enable calendar features.";
-    await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: msg, channel: "web" });
+    await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "assistant", content: msg, channel: "web" });
     await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
     return streamFixedResponse(msg, convId, userPlan);
   }
@@ -780,7 +780,7 @@ async function handleCalendarDirect(
     responseText = "Something went wrong accessing your calendar. Please try again.";
   }
 
-  await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: responseText, channel: "web" });
+  await supabase.from("messages").insert({ conversation_id: convId, user_id: userId, role: "assistant", content: responseText, channel: "web" });
   await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
   return streamFixedResponse(responseText, convId, userPlan);
 }
@@ -884,10 +884,23 @@ export async function POST(req: Request) {
         .select("id")
         .single();
       convId = newConv?.id;
+    } else {
+      // SECURITY: verify the conversation belongs to this user before touching it
+      const { data: ownedConv } = await supabase
+        .from("conversations")
+        .select("id")
+        .eq("id", convId)
+        .eq("user_id", userId)
+        .single();
+      if (!ownedConv) {
+        console.error(`[Chat] SECURITY: user ${userId.slice(0, 8)} attempted to access conversation ${convId} — rejected`);
+        return Response.json({ error: "Unauthorized" }, { status: 403 });
+      }
     }
 
     await supabase.from("messages").insert({
       conversation_id: convId,
+      user_id: userId,
       role: "user",
       content: message,
       channel: "web",
@@ -1237,6 +1250,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
           if (fullResponse) {
             await supabase.from("messages").insert({
               conversation_id: convId,
+              user_id: userId,
               role: "assistant",
               content: fullResponse,
               channel: "web",
