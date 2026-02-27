@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { Department, getSystemPrompt } from "@/lib/skills";
-import { ARCHETYPES, fireAgentCronJobs, fireAgentByName } from "@/lib/cron-config";
+import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 import { refreshGoogleToken } from "@/lib/google";
 import { getContentIntelligence } from "@/lib/content-intelligence";
 
