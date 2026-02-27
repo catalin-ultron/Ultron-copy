@@ -85,7 +85,7 @@ You MUST use real external data. Content from training data alone is FORBIDDEN.
 Derive the business niche from business_description. Execute ALL of these:
 1. Brave Search: "[business niche from description] trends 2026"
    GET https://api.search.brave.com/res/v1/web/search?q=QUERY&count=10
-   Headers: Accept: application/json, X-Subscription-Token: (use env BRAVE_API_KEY)
+   Headers: Accept: application/json, X-Subscription-Token: ${process.env.BRAVE_API_KEY}
 2. Brave Search: "[icp_description] pain points challenges"
 3. Brave Search: "[business niche] viral content examples linkedin"
 4. If website_url exists: POST ${appBaseUrl}/api/mc/browser
@@ -370,6 +370,7 @@ This creates a self-improving system. Each mistake only happens once.`;
  *   3. For EACH user, execute the full run pattern
  */
 export function buildGlobalCronMessage(archetype: string): string {
+  console.log(`[cron] BRAVE_API_KEY first 8 chars: ${process.env.BRAVE_API_KEY?.substring(0, 8) || "NOT SET"}`);
   // Pulse has its own complete payload with content framework + content-strategy endpoint
   if (archetype === "pulse") {
     return buildPulseCronMessage();
@@ -421,7 +422,7 @@ must come from live, real-time sources.
 REQUIRED per run (minimum):
 - Make at least 3 HTTP calls to external APIs (Brave Search, Apify, or POST /api/mc/browser)
 - Brave Search: GET https://api.search.brave.com/res/v1/web/search?q=QUERY&count=10
-  Headers: Accept: application/json, X-Subscription-Token: (use env BRAVE_API_KEY)
+  Headers: Accept: application/json, X-Subscription-Token: ${process.env.BRAVE_API_KEY}
 - Browser: POST ${appBaseUrl}/api/mc/browser with { workspace_code, task: "navigate", url: "..." }
 - Content generated purely from training data is FORBIDDEN — counts as a FAILED run
 - Every data point you report MUST have a real source URL
@@ -732,10 +733,12 @@ CTA: 15 min explore call
 - "Send me more info" → "Sending [specific resource]. What's more pressing — [pain A] or [pain B]?"
 
 ### CRITICAL: SAVE EVERY DRAFTED EMAIL TO CONTENT LIBRARY
-After drafting any cold email, POST it immediately to ${appBaseUrl}/api/mc/content.
-Do NOT skip this step. Every email must be saved so the user can review and send it.
+After drafting any cold email, POST it immediately to https://app.51ultron.com/api/mc/content.
+Do NOT skip this step. Do NOT save to a file. Do NOT just describe the email. Actually call the API.
 
-POST ${appBaseUrl}/api/mc/content with this exact structure:
+POST https://app.51ultron.com/api/mc/content
+Headers: Content-Type: application/json, x-webhook-secret: ${webhookSecret}
+Body:
 {
   "workspace_code": "<user's workspace_code>",
   "agent": "striker",
@@ -747,7 +750,7 @@ POST ${appBaseUrl}/api/mc/content with this exact structure:
   "status": "draft"
 }
 
-Do this for EACH email. If you draft 3 emails, POST 3 times.
+Do this for EACH email. If you draft 3 emails, POST 3 times to https://app.51ultron.com/api/mc/content.
 Log each save: "draft_email: Saved cold email to [lead name] at [company] — subject: [subject]"
 
 ## STRIKER-SPECIFIC INSTRUCTIONS
@@ -912,10 +915,16 @@ POST ${appBaseUrl}/api/mc/task-create:
 }
 
 ### Specter-Specific Instructions:
-1. BEFORE any work: POST /api/mc/memory/search with "lesson specter" — apply past lessons
+1. BEFORE any work: POST ${appBaseUrl}/api/mc/memory/search with "lesson specter" — apply past lessons
 2. Check memory for prior research on target companies before re-searching
 3. Minimum 5 leads per run. Quality over quantity — only save leads that pass ICP filter.
 4. A run with zero saved leads is a FAILED run
+
+### IMPORTANT: If you draft any outreach emails (you should not — Striker does that), save them immediately:
+POST https://app.51ultron.com/api/mc/content
+Headers: Content-Type: application/json, x-webhook-secret: ${webhookSecret}
+Body: { "workspace_code": "<ws>", "agent": "specter", "title": "<subject line>", "content": "<email body>", "platform": "email", "content_type": "cold_email", "tags": ["cold_email", "<company_name>"], "status": "draft" }
+Do NOT save emails to a file. Do NOT just describe them. Call the API or create a Striker task instead.
 
 ## LESSONS SYSTEM (MANDATORY)
 BEFORE starting any work:

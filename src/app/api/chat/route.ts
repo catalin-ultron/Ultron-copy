@@ -1080,15 +1080,14 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
       gmailPreamble += `YOU HAVE FULL ACCESS TO THIS USER'S GOOGLE CALENDAR. You can read, create, modify, and delete calendar events. When asked about calendar or scheduling, confirm you have access and create a task to handle it. NEVER say you don't have access to Google Calendar.\n`;
     }
     const contentIntel = getContentIntelligence();
-    const contentEnforcement = `\n\n## WRITING RULES ENFORCEMENT (MANDATORY — overrides all other formatting)
-If you write ANY text — dispatch confirmations, content, or conversation:
-- ZERO emoji characters. Not one. Not 🚀 💡 ✅ 🎯 🔥 or ANY other.
-- ZERO banned words: leverage, leveraging, landscape, innovative, cutting-edge, robust, revolutionary, seamless, blueprint, deep dive, Here's the thing, Great question, Absolutely, I'd be happy to, in today's world, ever-evolving, unlock, navigate, harness, delve, holistic, ecosystem, empower, streamline, game changer, paradigm, elevate, foster
-- No numbered lists in conversational replies or social content — use short paragraphs
-- No hashtag spam — max 3, end of post only, LinkedIn/Instagram only
-- Short punchy sentences. Active voice. Founder tone.
-- If writing content: follow the CONTENT & WRITING INTELLIGENCE rules exactly.
-These rules apply to EVERY response. No exceptions.`;
+    const contentEnforcement = `\n\nABSOLUTE RULES FOR ALL RESPONSES:
+- ZERO emoji characters ever. Not one. ❌🚀💡 = instant failure.
+- ZERO numbered lists. Write in paragraphs.
+- ZERO hashtags in body text. Max 3 hashtags at the very end if social media post.
+- NEVER say: leverage, landscape, innovative, cutting-edge, game-changing, harness, unlock, navigate, streamline, ecosystem, empower, blueprint, robust, seamless, delve, holistic.
+- NEVER start with: "Here's a...", "Great question", "Absolutely", "Sure thing", "I'd be happy to".
+- Short sentences. Direct voice. Founder talking to founder.
+- Hook first line of any content. Pattern interrupt. No warm-up.`;
     const systemPrompt = (gmailPreamble ? gmailPreamble + "\n" : "") + contentIntel + "\n\n" + basePrompt + integrationContext + squadContext + contentEnforcement;
 
     console.log('[chat] Content intelligence loaded:', contentIntel.substring(0, 100));
@@ -1119,6 +1118,8 @@ These rules apply to EVERY response. No exceptions.`;
     if (!openclawUrl || !openclawToken) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
     }
+
+    console.log('[chat] SYSTEM PROMPT LAST 500 CHARS:', systemPrompt.slice(-500));
 
     const response = await fetch(openclawUrl + "/chat/completions", {
       method: "POST",
