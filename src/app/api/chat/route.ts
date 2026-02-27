@@ -846,7 +846,21 @@ export async function POST(req: Request) {
     const adminCount = createClient(supabaseUrl, supabaseServiceKey);
 
     if (isFreeUser) {
-      // Free plan: 5 total tasks allowed
+      // Free plan gate 1: 10 total chat messages across all conversations
+      const { count: messageCount } = await adminCount
+        .from("messages")
+        .select("id", { count: "exact", head: true })
+        .eq("user_id", userId)
+        .eq("role", "user");
+
+      if ((messageCount || 0) >= 10) {
+        return Response.json(
+          { error: "You've used your 10 free messages. Upgrade to Max to continue." },
+          { status: 402 }
+        );
+      }
+
+      // Free plan gate 2: 5 total tasks allowed
       const { count: taskCount } = await adminCount
         .from("mc_tasks")
         .select("id", { count: "exact", head: true })
@@ -1068,6 +1082,29 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
       messages.push({ role: "user", content: message });
     }
 
+    // ── Content keyword injection: prepend mandatory rules into user message ──
+    // Safety net so gpt-4o cannot ignore writing rules even if system prompt is long.
+    const contentKeywords = /\b(write|draft|post|email|thread|carousel|article|blog|script|caption|hook|linkedin|twitter|instagram|tiktok)\b/i;
+    if (contentKeywords.test(message)) {
+      const injection = `[MANDATORY WRITING RULES - VIOLATING ANY = FAILURE]
+- ZERO emoji characters. Not one.
+- ZERO numbered lists. Write in paragraphs only.
+- ZERO hashtags in body. Max 3 at the very end for social posts.
+- BANNED WORDS: leverage, landscape, innovative, cutting-edge, game-changing, harness, unlock, navigate, streamline, ecosystem, empower, blueprint, robust, seamless, delve, holistic, utilize, comprehensive.
+- BANNED STARTS: "Here's a...", "Great question", "Absolutely", "Sure thing", "Feel free to".
+- Voice: short punchy sentences. Founder to founder. Direct. No filler.
+- Hook must be first line. Pattern interrupt. No warm-up intros.
+- Use the Hook Vault, GAP Strategy, Viral Framework, and Platform Playbook from your system prompt.
+- Self-check output against VIRALS scoring before responding.
+USER REQUEST: `;
+      for (let i = messages.length - 1; i >= 0; i--) {
+        if (messages[i].role === "user") {
+          messages[i] = { ...messages[i], content: injection + messages[i].content };
+          break;
+        }
+      }
+    }
+
     // ── Build system prompt with squad context ──────────────────────────
     const basePrompt = getSystemPrompt(department as Department, {
       full_name: profile?.full_name,
@@ -1126,7 +1163,9 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-    const openclawModel = process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4";
+    // Hardcoded to gpt-4o. Do NOT read from env — OPENCLAW_MODEL on Vercel
+    // may be stale/wrong (same issue fixed in cron-config.ts).
+    const openclawModel = "openai/gpt-4o";
 
     if (!openclawUrl || !openclawToken) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
