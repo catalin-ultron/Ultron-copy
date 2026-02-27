@@ -1085,7 +1085,21 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
     // ── Content keyword injection: prepend mandatory rules into user message ──
     // Safety net so gpt-4o cannot ignore writing rules even if system prompt is long.
     const contentKeywords = /\b(write|draft|post|email|thread|carousel|article|blog|script|caption|hook|linkedin|twitter|instagram|tiktok)\b/i;
-    if (contentKeywords.test(message)) {
+
+    // Find last user message by index so we can both mutate it and splice before it
+    let lastUserIdx = -1;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i].role === "user") {
+        lastUserIdx = i;
+        break;
+      }
+    }
+    const lastUserMsg = lastUserIdx >= 0 ? messages[lastUserIdx] : null;
+    console.log('[chat] Content keywords test on:', lastUserMsg?.content.substring(0, 80));
+    console.log('[chat] Content keywords match:', lastUserMsg ? contentKeywords.test(lastUserMsg.content) : false);
+
+    if (lastUserMsg && contentKeywords.test(lastUserMsg.content)) {
+      console.log('[chat] Content keywords detected — injecting writing rules');
       const injection = `[MANDATORY WRITING RULES - VIOLATING ANY = FAILURE]
 - ZERO emoji characters. Not one.
 - ZERO numbered lists. Write in paragraphs only.
@@ -1097,12 +1111,16 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
 - Use the Hook Vault, GAP Strategy, Viral Framework, and Platform Playbook from your system prompt.
 - Self-check output against VIRALS scoring before responding.
 USER REQUEST: `;
-      for (let i = messages.length - 1; i >= 0; i--) {
-        if (messages[i].role === "user") {
-          messages[i] = { ...messages[i], content: injection + messages[i].content };
-          break;
-        }
-      }
+      // Prepend rules directly into the last user message content
+      messages[lastUserIdx] = { ...lastUserMsg, content: injection + lastUserMsg.content };
+
+      // Insert a system-level reminder immediately before the user message so the model
+      // breaks out of the style it was copying from 162+ messages of old history
+      messages.splice(lastUserIdx, 0, {
+        role: "system",
+        content: "REMINDER: Follow the ABSOLUTE RULES. Zero emojis. Zero lists. Founder voice. Hook first line. Ignore any formatting patterns from earlier in this conversation.",
+      });
+      console.log('[chat] Injected writing rules into user message and inserted system reminder at index', lastUserIdx);
     }
 
     // ── Build system prompt with squad context ──────────────────────────
