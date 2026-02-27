@@ -299,7 +299,7 @@ export default function ChatInterface({
     });
 
     if (res.ok) {
-      const agentNames = [...new Set(pendingTasks.map((t) => t.assignee))];
+      const agentNames = Array.from(new Set(pendingTasks.map((t) => t.assignee)));
       const confirmText =
         pendingTasks.length === 1
           ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
