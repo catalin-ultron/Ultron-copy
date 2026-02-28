@@ -59,16 +59,15 @@ export async function POST(req: Request) {
       )
     );
 
-    // Fire each unique assigned agent
+    // Fire each unique assigned agent — must be awaited before returning,
+    // otherwise Vercel kills the function and the fetch never completes.
     const firedAgents = new Set<string>();
     for (const task of tasks) {
       const agentName = task.assignee;
       if (firedAgents.has(agentName.toLowerCase())) continue;
       firedAgents.add(agentName.toLowerCase());
       console.log(`[fire] Firing ${agentName} task: ${task.title}`);
-      fireAgentByName(agentName).catch((err) =>
-        console.warn("[chat/tasks] fireAgentByName failed for", agentName, ":", err)
-      );
+      await fireAgentByName(agentName);
     }
 
     return Response.json({ ok: true, created: tasks.length });
