@@ -1471,8 +1471,8 @@ USER REQUEST: `;
             // Gmail intent is handled by the pre-LLM interceptor — no post-LLM dispatch needed.
 
             // Deduct credits if not on free trial
-            if (!isFreeTrial && creditBalance > 0) {
-              const inputChars = messages.reduce((sum, m) => sum + (m.content?.length || 0), 0);
+            if (!isFreeTrial) {
+              const inputChars = message.length + 2000; // current message + system prompt estimate
               const outputChars = fullResponse.length;
               const inputTokens = inputChars / 4;
               const outputTokens = outputChars / 4;
@@ -1480,7 +1480,7 @@ USER REQUEST: `;
               const outputCost = outputTokens * 0.000015;
               const totalCost = Math.max(inputCost + outputCost, 0.001); // min $0.001
 
-              const newBalance = Math.max(creditBalance - totalCost, 0);
+              const newBalance = creditBalance - totalCost;
 
               await supabase
                 .from("profiles")
@@ -1494,8 +1494,13 @@ USER REQUEST: `;
                 description: "Chat message",
               });
 
-              // Warn if balance is low
-              if (newBalance < 1 && newBalance > 0) {
+              // Warn if balance is low or depleted
+              if (newBalance <= 0) {
+                const warning = `\n\n---\n*Your AI credits are depleted. [Top up in Settings](/dashboard/settings) to continue.*`;
+                controller.enqueue(
+                  encoder.encode(`data: ${JSON.stringify({ text: warning })}\n\n`)
+                );
+              } else if (newBalance < 1) {
                 const warning = `\n\n---\n*Your AI credits are running low ($${newBalance.toFixed(2)} remaining). [Add more in Settings](/dashboard/settings).*`;
                 controller.enqueue(
                   encoder.encode(`data: ${JSON.stringify({ text: warning })}\n\n`)

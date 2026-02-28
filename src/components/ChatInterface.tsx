@@ -86,7 +86,7 @@ export default function ChatInterface({
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [lowBalance, setLowBalance] = useState(false);
+  const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [profileIncomplete, setProfileIncomplete] = useState<boolean | null>(null);
   const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string; priority: string }> | null>(null);
   // "idle" → "firing" → "done" → back to "idle" after 2s
@@ -156,7 +156,7 @@ export default function ChatInterface({
         });
         if (res.ok) {
           const data = await res.json();
-          setLowBalance(data.balance > 0 && data.balance < 1);
+          setCreditBalance(data.balance);
         }
       } catch { /* ignore */ }
 
@@ -590,17 +590,31 @@ export default function ChatInterface({
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
         <div className="max-w-2xl mx-auto">
-          {/* Low balance warning banner */}
-          {lowBalance && (
-            <div className="mb-2 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EF4444]">
-              <AlertCircle className="w-3.5 h-3.5 text-white flex-shrink-0" />
-              <span className="text-xs font-medium text-white">
-                Credits running low.{" "}
-                <Link href="/dashboard/settings" className="text-white underline hover:text-white/80">
-                  Add more in Settings
-                </Link>
-              </span>
-            </div>
+          {/* Credit balance warning */}
+          {creditBalance !== null && creditBalance < 1 && (
+            creditBalance <= 0 ? (
+              <div className="mb-2 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EF4444]">
+                <AlertCircle className="w-3.5 h-3.5 text-white flex-shrink-0" />
+                <span className="text-xs font-medium text-white">
+                  Credits depleted.{" "}
+                  <Link href="/dashboard/settings" className="text-white underline hover:text-white/80">
+                    Top up in Settings
+                  </Link>{" "}
+                  to continue.
+                </span>
+              </div>
+            ) : (
+              <div className="mb-2 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-400/15 border border-amber-400/20">
+                <AlertCircle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+                <span className="text-xs font-medium text-amber-300">
+                  ⚡ Low credits: ${creditBalance.toFixed(2)} remaining.{" "}
+                  <Link href="/dashboard/settings" className="underline hover:text-amber-200">
+                    Top up in Settings
+                  </Link>{" "}
+                  to keep agents running.
+                </span>
+              </div>
+            )
           )}
           <div className="border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden">
             <form onSubmit={handleSubmit}>

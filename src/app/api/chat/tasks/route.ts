@@ -58,9 +58,26 @@ export async function POST(req: Request) {
       return Response.json({ error: "tasks array is required" }, { status: 400 });
     }
 
-    // Use service role to bypass RLS on mc_tasks
+    // Use service role to bypass RLS on mc_tasks and profiles
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const adminDb = createClient<any>(supabaseUrl, supabaseServiceKey);
+
+    // Credit gate — free users are not charged; paid users must have balance > 0
+    const { data: profile } = await adminDb
+      .from("profiles")
+      .select("plan, credit_balance")
+      .eq("id", userId)
+      .single();
+
+    const userPlan = (profile?.plan as string) || "free";
+    const creditBalance: number = profile?.credit_balance ?? 0;
+
+    if (userPlan !== "free" && creditBalance <= 0) {
+      return Response.json(
+        { error: "Insufficient credits to run agents. Top up in Settings to continue." },
+        { status: 402 }
+      );
+    }
 
     await Promise.all(
       tasks.map((task) =>
@@ -84,6 +101,28 @@ export async function POST(req: Request) {
       firedAgents.add(agentName.toLowerCase());
       console.log(`[fire] Firing ${agentName} task: ${task.title}`);
       await fireAgentByName(agentName);
+    }
+
+    // Deduct $0.10 per unique agent run from paid users
+    if (userPlan !== "free" && firedAgents.size > 0) {
+      const agentRunCost = 0.10 * firedAgents.size;
+      const newBalance = creditBalance - agentRunCost;
+
+      await adminDb
+        .from("profiles")
+        .update({ credit_balance: newBalance })
+        .eq("id", userId);
+
+      await Promise.all(
+        Array.from(firedAgents).map((agentName) =>
+          adminDb.from("credit_transactions").insert({
+            user_id: userId,
+            amount: -0.10,
+            type: "agent_run",
+            description: `Agent run: ${agentName}`,
+          })
+        )
+      );
     }
 
     return Response.json({ ok: true, created: tasks.length });
