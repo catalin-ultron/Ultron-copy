@@ -24,6 +24,7 @@ export async function authenticateMcRequest(req: Request): Promise<McAuthResult>
 
   const body = await req.json();
   const { workspace_code } = body;
+  console.log('[mc-auth] header secret match:', req.headers.get('x-webhook-secret') === process.env.WEBHOOK_SECRET, 'workspace:', body?.workspace_code, 'endpoint:', req.url);
 
   if (!workspace_code) {
     return { error: "workspace_code is required", status: 400 };
