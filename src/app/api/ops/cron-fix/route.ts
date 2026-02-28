@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { listCronJobs, updateCronJob } from "@/lib/openclaw";
+import { listCronJobs, updateCronJob, deleteCronJob, createCronJob } from "@/lib/openclaw";
 import {
   CRON_MODEL,
   globalJobName,
@@ -99,10 +99,95 @@ async function runCronFix() {
   };
 }
 
+const RECREATE_ARCHETYPES = ["sentinel", "cortex", "specter", "striker", "pulse"] as const;
+const RECREATE_SCHEDULE = "0 0 1 1 *";
+
 /**
- * GET /api/ops/cron-fix?secret=<webhook_secret>
+ * Delete all 5 known jobs, then create 5 fresh ones with the full payload.
+ * Returns new job IDs and upserts them into the cron_jobs table.
+ */
+async function runCronRecreate() {
+  // ── Step 1: Delete existing jobs ─────────────────────────────────────
+  const deleteResults: Array<{ archetype: string; jobId: string; action: string; error?: string }> = [];
+
+  for (const [archetype, jobId] of Object.entries(KNOWN_JOB_IDS)) {
+    try {
+      await deleteCronJob(jobId);
+      console.log(`[cron-fix] Deleted ${archetype} (${jobId})`);
+      deleteResults.push({ archetype, jobId, action: "deleted" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[cron-fix] Failed to delete ${archetype} (${jobId}): ${msg}`);
+      deleteResults.push({ archetype, jobId, action: "delete_error", error: msg });
+    }
+  }
+
+  // ── Step 2: Create 5 new jobs ─────────────────────────────────────────
+  const createResults: Array<{ archetype: string; newJobId: string; action: string; error?: string }> = [];
+  const newJobIds: Record<string, string> = {};
+
+  for (const archetype of RECREATE_ARCHETYPES) {
+    try {
+      const message = buildGlobalCronMessage(archetype);
+      const result = await createCronJob({
+        name: globalJobName(archetype),
+        schedule: RECREATE_SCHEDULE,
+        model: CRON_MODEL,
+        message,
+      });
+      console.log(`[cron-fix] Created ${archetype}: ${result.jobId}`);
+      newJobIds[archetype] = result.jobId;
+      createResults.push({ archetype, newJobId: result.jobId, action: "created" });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(`[cron-fix] Failed to create ${archetype}: ${msg}`);
+      createResults.push({ archetype, newJobId: "", action: "create_error", error: msg });
+    }
+  }
+
+  // ── Step 3: Upsert new job IDs into cron_jobs table ──────────────────
+  try {
+    const supabase = getSupabase();
+    for (const [archetype, jobId] of Object.entries(newJobIds)) {
+      await supabase
+        .from("cron_jobs")
+        .upsert(
+          {
+            archetype,
+            job_id: jobId,
+            job_name: globalJobName(archetype),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "archetype" }
+        );
+    }
+    console.log(`[cron-fix] Upserted ${Object.keys(newJobIds).length} new cron_jobs mappings`);
+  } catch (err) {
+    console.error("[cron-fix] cron_jobs upsert error:", err);
+  }
+
+  const deleted = deleteResults.filter((r) => r.action === "deleted").length;
+  const created = createResults.filter((r) => r.action === "created").length;
+
+  return {
+    ok: created === 5,
+    mode: "recreate",
+    model: CRON_MODEL,
+    schedule: RECREATE_SCHEDULE,
+    message: `Deleted ${deleted}/5, created ${created}/5 new jobs`,
+    newJobIds,
+    deleteResults,
+    createResults,
+  };
+}
+
+/**
+ * GET /api/ops/cron-fix?secret=<webhook_secret>[&mode=recreate]
  *
- * Updates the payload on the 5 known cron jobs. Does not delete or create jobs.
+ * Default: updates the payload on the 5 known cron jobs (no delete/create).
+ * mode=recreate: deletes all 5 known jobs and creates 5 fresh ones with the
+ *   full payload, model openai/gpt-4o, and schedule "0 0 1 1 *".
+ *   Returns the new job IDs.
  */
 export async function GET(req: Request) {
   try {
@@ -111,6 +196,14 @@ export async function GET(req: Request) {
 
     if (secret !== webhookSecret) {
       return Response.json({ error: "unauthorized" }, { status: 401 });
+    }
+
+    const mode = url.searchParams.get("mode");
+
+    if (mode === "recreate") {
+      console.log("[cron-fix] GET trigger — recreate mode (delete all + create fresh)");
+      const result = await runCronRecreate();
+      return Response.json(result, { status: result.ok ? 200 : 500 });
     }
 
     console.log("[cron-fix] GET trigger — payload update");
