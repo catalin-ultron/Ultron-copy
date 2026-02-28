@@ -84,11 +84,13 @@ export default function ChatInterface({
   const [loading, setLoading] = useState(false);
   const [lowBalance, setLowBalance] = useState(false);
   const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string; priority: string }> | null>(null);
-  const [tasksConfirmed, setTasksConfirmed] = useState(false);
-  const [firingTasks, setFiringTasks] = useState(false);
+  // "idle" → "firing" → "done" → back to "idle" after 2s
+  const [fireLabel, setFireLabel] = useState<"idle" | "firing" | "done">("idle");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fireCompleteRef = useRef(false);
+  const fireTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // When set to true, the next conversationId change came from mid-stream conversation
   // creation (not a sidebar click / navigation restore). Skip DB reload in that case
@@ -118,19 +120,24 @@ export default function ChatInterface({
       return;
     }
 
+    let cancelled = false;
+
     async function loadMessages() {
       setLoading(true);
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("messages")
         .select("*")
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: true });
 
-      if (data) setMessages(data);
+      if (cancelled) return;
+      if (error) console.error("[ChatInterface] Failed to load messages:", error.message);
+      setMessages(data ?? []);
       setLoading(false);
     }
 
     loadMessages();
+    return () => { cancelled = true; };
   }, [conversationId]);
 
   // Check credit balance on mount
@@ -166,7 +173,8 @@ export default function ChatInterface({
     const userMessage = input.trim();
     setInput("");
     setPendingTasks(null);
-    setTasksConfirmed(false);
+    setFireLabel("idle");
+    if (fireTimerRef.current) { clearTimeout(fireTimerRef.current); fireTimerRef.current = null; }
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     const userMsg: ChatMessage = {
@@ -290,27 +298,25 @@ export default function ChatInterface({
   }
 
   async function handleConfirmTasks() {
-    if (!pendingTasks || firingTasks) return;
-    setFiringTasks(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) return;
+    if (!pendingTasks || fireLabel !== "idle") return;
 
-      const res = await fetch("/api/chat/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-        body: JSON.stringify({ tasks: pendingTasks }),
-      });
+    const tasksSnapshot = pendingTasks; // capture before async
+    fireCompleteRef.current = false;
+    setFireLabel("firing");
 
-      if (res.ok) {
-        const agentNames = Array.from(new Set(pendingTasks.map((t) => t.assignee)));
+    function complete(success: boolean) {
+      if (fireCompleteRef.current) return;
+      fireCompleteRef.current = true;
+      if (fireTimerRef.current) { clearTimeout(fireTimerRef.current); fireTimerRef.current = null; }
+
+      if (success) {
+        const agentNames = Array.from(new Set(tasksSnapshot.map((t) => t.assignee)));
         const firstAgent = agentNames[0];
         const confirmContent =
-          pendingTasks.length === 1
+          tasksSnapshot.length === 1
             ? `Task created and assigned to ${firstAgent} — they'll pick this up on their next run.`
-            : `${pendingTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.`;
+            : `${tasksSnapshot.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.`;
 
-        // Add confirmation as a new message so it persists in DB
         const confirmMsg: ChatMessage = {
           id: crypto.randomUUID(),
           role: "assistant",
@@ -318,26 +324,47 @@ export default function ChatInterface({
           created_at: new Date().toISOString(),
         };
         setMessages((prev) => [...prev, confirmMsg]);
-        setTasksConfirmed(true);
-        setPendingTasks(null);
 
         // Persist confirmation to Supabase so it survives navigation
-        if (conversationId && session.user?.id) {
-          supabase.from("messages").insert({
-            conversation_id: conversationId,
-            user_id: session.user.id,
-            role: "assistant",
-            content: confirmContent,
-            channel: "web",
-          }).then(() => {});
-        }
+        supabase.auth.getSession().then(({ data: { session } }) => {
+          if (conversationId && session?.user?.id) {
+            supabase.from("messages").insert({
+              conversation_id: conversationId,
+              user_id: session.user.id,
+              role: "assistant",
+              content: confirmContent,
+              channel: "web",
+            }).then(() => {});
+          }
+        });
 
-        if (onTaskConfirmed && firstAgent) {
-          onTaskConfirmed(firstAgent);
-        }
+        if (onTaskConfirmed && firstAgent) onTaskConfirmed(firstAgent);
       }
-    } finally {
-      setFiringTasks(false);
+
+      setFireLabel("done");
+      // Show "Task Created ✓" for 2s then clear the bar
+      fireTimerRef.current = setTimeout(() => {
+        setPendingTasks(null);
+        setFireLabel("idle");
+      }, 2000);
+    }
+
+    // 3s max "Firing..." — optimistically complete after that
+    fireTimerRef.current = setTimeout(() => complete(true), 3000);
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) { complete(false); return; }
+
+      const res = await fetch("/api/chat/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ tasks: tasksSnapshot }),
+      });
+
+      complete(res.ok);
+    } catch {
+      complete(false);
     }
   }
 
@@ -363,19 +390,36 @@ export default function ChatInterface({
 
   const isEmpty = messages.length === 0 && !loading;
 
-  if (loading) {
-    return (
-      <div className="flex-1 flex items-center justify-center">
-        <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
-      </div>
-    );
-  }
-
   return (
     <div className="flex flex-col h-full">
       {/* Messages or Empty State */}
       <div className="flex-1 overflow-y-auto px-6 py-8">
-        {isEmpty ? (
+        {loading ? (
+          <div className="max-w-2xl mx-auto space-y-5">
+            {/* Skeleton assistant message */}
+            <div className="flex gap-3 justify-start">
+              <div className="flex-shrink-0 mt-1.5 w-5 h-5 rounded-full bg-[rgba(255,255,255,0.06)] animate-pulse" />
+              <div className="space-y-2 flex-1 max-w-[75%]">
+                <div className="h-3 bg-[rgba(255,255,255,0.06)] rounded-full animate-pulse w-3/4" />
+                <div className="h-3 bg-[rgba(255,255,255,0.06)] rounded-full animate-pulse w-full" />
+                <div className="h-3 bg-[rgba(255,255,255,0.06)] rounded-full animate-pulse w-1/2" />
+              </div>
+            </div>
+            {/* Skeleton user message */}
+            <div className="flex gap-3 justify-end">
+              <div className="h-8 bg-[rgba(255,255,255,0.05)] rounded-2xl animate-pulse w-48" />
+              <div className="w-8 h-8 rounded-full bg-[rgba(255,255,255,0.06)] animate-pulse flex-shrink-0" />
+            </div>
+            {/* Skeleton assistant message */}
+            <div className="flex gap-3 justify-start">
+              <div className="flex-shrink-0 mt-1.5 w-5 h-5 rounded-full bg-[rgba(255,255,255,0.06)] animate-pulse" />
+              <div className="space-y-2 flex-1 max-w-[65%]">
+                <div className="h-3 bg-[rgba(255,255,255,0.06)] rounded-full animate-pulse w-full" />
+                <div className="h-3 bg-[rgba(255,255,255,0.06)] rounded-full animate-pulse w-5/6" />
+              </div>
+            </div>
+          </div>
+        ) : isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full gap-6">
             <Image src="/logo.png" alt="Ultron" width={28} height={28} />
             <div className="text-center">
@@ -480,7 +524,7 @@ export default function ChatInterface({
       </div>
 
       {/* Task confirmation bar */}
-      {pendingTasks && !tasksConfirmed && (
+      {pendingTasks && (
         <div className="px-6 py-3 border-t border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]">
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
             <div className="text-xs text-[rgba(255,255,255,0.6)] flex-1 min-w-0 truncate">
@@ -497,10 +541,10 @@ export default function ChatInterface({
               </button>
               <button
                 onClick={handleConfirmTasks}
-                disabled={firingTasks}
+                disabled={fireLabel !== "idle"}
                 className="text-xs px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {firingTasks ? "Firing..." : pendingTasks.length === 1 ? "Create Task" : `Create ${pendingTasks.length} Tasks`}
+                {fireLabel === "firing" ? "Firing..." : fireLabel === "done" ? "Task Created ✓" : pendingTasks.length === 1 ? "Create Task" : `Create ${pendingTasks.length} Tasks`}
               </button>
             </div>
           </div>
