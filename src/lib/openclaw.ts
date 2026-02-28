@@ -231,10 +231,10 @@ function normalizeJobList(parsed: Record<string, unknown>): CronJob[] {
     }));
   }
 
-  // Case 2: jobs is an object with a nested array
+  // Case 2: jobs is an object with a nested array (e.g. { jobs: { jobs: [...] } } old format)
   if (parsed.jobs && typeof parsed.jobs === "object" && !Array.isArray(parsed.jobs)) {
     const obj = parsed.jobs as Record<string, unknown>;
-    const nested = obj.items || obj.data || obj.cronJobs || obj.results;
+    const nested = obj.items || obj.data || obj.cronJobs || obj.results || obj.jobs;
     if (Array.isArray(nested) && nested.length > 0) {
       return (nested as Record<string, unknown>[]).map((j) => ({
         id: extractJobId(j),

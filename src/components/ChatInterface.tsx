@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback, memo } from "react";
+import { useState, useRef, useEffect, useCallback, memo, forwardRef, useImperativeHandle } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
@@ -22,6 +22,10 @@ type ChatInterfaceProps = {
   department: Department;
   onConversationCreated?: (id: string) => void;
   onDepartmentChange?: (department: Department) => void;
+};
+
+export type ChatInterfaceHandle = {
+  setFromSidebar: () => void;
 };
 
 const SUGGESTION_CHIPS = [
@@ -71,11 +75,11 @@ const MarkdownContent = memo(function MarkdownContent({ content }: { content: st
 
 // ── Main component ──────────────────────────────────────────────────────────
 
-export default function ChatInterface({
+const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(function ChatInterface({
   conversationId,
   department,
   onConversationCreated,
-}: ChatInterfaceProps) {
+}, ref) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -86,9 +90,16 @@ export default function ChatInterface({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  // When we create a new conversation ourselves (mid-stream), skip the DB
-  // reload that would wipe optimistic messages and break streaming.
-  const skipNextLoadRef = useRef(false);
+  // Only load messages from DB when the user explicitly clicks a sidebar conversation.
+  // When onConversationCreated fires during streaming, this stays false so we
+  // don't wipe the optimistic messages with an empty DB result.
+  const isFromSidebarRef = useRef(false);
+
+  useImperativeHandle(ref, () => ({
+    setFromSidebar() {
+      isFromSidebarRef.current = true;
+    },
+  }));
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -104,12 +115,13 @@ export default function ChatInterface({
       return;
     }
 
-    // If we just created this conversation ourselves (handleSubmit set the flag),
-    // messages are already in state with the streaming response — don't reload.
-    if (skipNextLoadRef.current) {
-      skipNextLoadRef.current = false;
+    // Only load messages from DB when the user explicitly clicked a sidebar conversation.
+    // When conversationId changes due to onConversationCreated (mid-stream), isFromSidebarRef
+    // stays false, so we skip the reload that would wipe optimistic streaming messages.
+    if (!isFromSidebarRef.current) {
       return;
     }
+    isFromSidebarRef.current = false;
 
     async function loadMessages() {
       setLoading(true);
@@ -228,9 +240,8 @@ export default function ChatInterface({
 
       const newConversationId = response.headers.get("X-Conversation-Id");
       if (newConversationId && !conversationId && onConversationCreated) {
-        // Mark that the upcoming conversationId prop change should NOT trigger
-        // a DB reload — our optimistic messages + stream are already in state.
-        skipNextLoadRef.current = true;
+        // isFromSidebarRef stays false here — so the useEffect won't reload from DB
+        // and wipe the optimistic streaming messages.
         onConversationCreated(newConversationId);
       }
 
@@ -545,4 +556,6 @@ export default function ChatInterface({
       </div>
     </div>
   );
-}
+});
+
+export default ChatInterface;

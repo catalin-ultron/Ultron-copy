@@ -431,6 +431,8 @@ function detectEmailIntent(msg: string): false | "read" | "send" | "draft" | "se
 }
 
 function detectCalendarIntent(msg: string): "block" | "create" | "list" | false {
+  // URLs are never calendar requests — prevent Calendly links etc. from triggering
+  if (/https?:\/\//i.test(msg)) return false;
   // Blocking / busy patterns
   if (
     /\b(block\s*(my\s*)?calendar|mark\s*(me\s*|myself\s*)?as\s*busy|busy\s*(all\s*day|block)|block\s*out)\b/i.test(msg)
@@ -1188,17 +1190,17 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
 
     if (isContentRequest && lastUserIdx >= 0) {
       console.log('[inject] Content keywords detected — injecting writing rules into user message');
-      const injection = `[MANDATORY WRITING RULES - VIOLATING ANY = FAILURE]
-- ZERO emoji characters. Not one.
-- ZERO numbered lists. Write in paragraphs only.
-- ZERO hashtags in body. Max 3 at the very end for social posts.
-- BANNED WORDS: leverage, landscape, innovative, cutting-edge, game-changing, harness, unlock, navigate, streamline, ecosystem, empower, blueprint, robust, seamless, delve, holistic, utilize, comprehensive.
-- BANNED STARTS: "Here's a...", "Great question", "Absolutely", "Sure thing", "Feel free to".
-- Voice: short punchy sentences. Founder to founder. Direct. No filler.
-- Hook must be first line. Pattern interrupt. No warm-up intros.
-- Use the Hook Vault, GAP Strategy, Viral Framework, and Platform Playbook from your system prompt.
-- Self-check output against VIRALS scoring before responding.
-- IF YOU USE NUMBERED LISTS, EMOJIS, OR BANNED WORDS YOUR RESPONSE WILL BE REJECTED AND REGENERATED.
+      const injection = `[MANDATORY WRITING RULES — VIOLATING ANY RULE = RESPONSE REJECTED]
+- ZERO emoji characters. If you use even one emoji, the response fails.
+- ZERO numbered lists. ZERO bullet points. Write ONLY in short paragraphs.
+- ZERO hashtags in body text. Max 3 hashtags at the very end for social posts only.
+- BANNED WORDS (using ANY of these = failure): leverage, landscape, innovative, cutting-edge, game-changing, harness, unlock, navigate, streamline, ecosystem, empower, blueprint, robust, seamless, delve, holistic, utilize, comprehensive, revolutionize, revolutionizing, foster, elevate, paradigm.
+- BANNED OPENERS (starting with ANY of these = failure): "In today's", "Here's", "Great question", "Absolutely", "Sure thing", "I'd be happy to", "Feel free to", "Everything you think about".
+- VOICE: Short punchy sentences under 12 words. Founder texting another founder at 2am. Direct. Raw. No filler.
+- FIRST LINE must be a pattern-interrupt hook. No warm-up. No intro. Hit them in the face.
+- STRUCTURE FOR LINKEDIN: Hook line → 3-4 short paragraphs (2-3 sentences each) → 1 clear CTA → max 3 hashtags at the very end.
+- USE THE GAP STRATEGY: Show the problem. Hint at the solution. Position the product as the bridge. Never give the full answer away.
+- IF YOU USE A NUMBERED LIST, THE RESPONSE WILL BE REGENERATED. WRITE IN PARAGRAPHS ONLY.
 USER REQUEST: `;
       const lastUserMsg = messages[lastUserIdx];
       // Prepend rules directly into the last user message content
@@ -1294,7 +1296,7 @@ USER REQUEST: `;
         model: openclawModel,
         messages: fullMessages,
         stream: true,
-        max_tokens: isContentRequest ? 1200 : 300,
+        max_tokens: isContentRequest ? 1500 : 300,
       }),
     });
 

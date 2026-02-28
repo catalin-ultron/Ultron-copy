@@ -302,6 +302,7 @@ async function sendTelegramMessage(chatId: string, text: string): Promise<void> 
 // ── Handler ─────────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
+  let responseSent = false;
   try {
     // 1. Auth
     console.log("[telegram] step 1: incoming request, checking auth");
@@ -453,7 +454,8 @@ export async function POST(req: Request) {
     const noTaskRequested =
       /\b(don'?t|do\s+not|no)\s+(create|make|add)\s+(a\s+)?task\b/i.test(message) ||
       /\bno\s+task(s)?\b/i.test(message) ||
-      /\bwithout\s+(a\s+)?task\b/i.test(message);
+      /\bwithout\s+(a\s+)?task\b/i.test(message) ||
+      /\bjust\s+(write|draft|answer|respond|reply|tell|explain|help)\b/i.test(message);
 
     let result: { intent: "conversational" | "task"; reply: string; tasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> };
     if (noTaskRequested) {
@@ -538,6 +540,7 @@ USER REQUEST: ` + message;
 
       // Send reply back to user via Telegram Bot API
       await sendTelegramMessage(channel_user_id, telegramReply);
+      responseSent = true;
 
       return Response.json({
         success: true,
@@ -615,6 +618,7 @@ USER REQUEST: ` + message;
     const taskSummaryLines = result.tasks.map((t) => `• ${t.assignee}: ${t.title}`).join("\n");
     const confirmText = `On it.\n\n${taskSummaryLines}\n\nCheck your dashboard for live updates.`;
     await sendTelegramMessage(channel_user_id, confirmText);
+    responseSent = true;
 
     // 11. Return confirmation
     return Response.json({
@@ -639,7 +643,11 @@ USER REQUEST: ` + message;
   } catch (err) {
     // Always log the full stack trace so Vercel logs show exactly where it crashed
     console.error("[telegram] CRASHED — full error:", err instanceof Error ? err.stack : String(err));
-    // ALWAYS return a reply so the user never sees silence
+    // Only return JSON — don't send another Telegram message if one was already sent
+    // (responseSent prevents duplicate "something went wrong" messages to the user)
+    if (responseSent) {
+      return Response.json({ success: true, intent: "conversational", reply: "", task: null });
+    }
     return Response.json({
       success: true,
       intent: "conversational",
