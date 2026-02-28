@@ -425,6 +425,8 @@ function detectEmailIntent(msg: string): false | "read" | "send" | "draft" | "se
     || /\b(fetch|get|pull)\s+(my\s+)?(last\s+)?\d*\s*(recent\s+)?emails?\b/i.test(msg)
   ) return "read";
   if (/\b(send\s*(an?\s*)?email|write\s*(an?\s*)?email|email\s+\S+@\S+|reply\s+to\s+.*(email|message))\b/i.test(msg)) return "send";
+  // Broad catch: verb intent + RFC email address anywhere in the message (handles longer sentences)
+  if (/\b(send|write|compose|forward)\b/i.test(msg) && /\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}\b/.test(msg)) return "send";
   if (/\b(draft\s*(an?\s*)?email|compose\s*(an?\s*)?email|prepare\s*(an?\s*)?email)\b/i.test(msg)) return "draft";
   if (/\b(search\s*(my\s*)?(email|inbox|gmail)|find\s*(an?\s*)?(email|message)\s*(from|about|regarding))\b/i.test(msg)) return "search";
   return false;
@@ -1167,9 +1169,12 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
       messages.push({ role: m.role, content: m.content });
     }
 
-    if (messages.length === 0) {
+    // Ensure current user message is always the last entry — guards against DB read-after-write race
+    const lastHistoryMsg = messages[messages.length - 1];
+    if (!lastHistoryMsg || lastHistoryMsg.content !== message) {
       messages.push({ role: "user", content: message });
     }
+    console.log('[chat] Sending', messages.length, 'messages to LLM');
 
     // ── Content keyword injection: prepend mandatory rules into user message ──
     // Safety net so gpt-4o cannot ignore writing rules even if system prompt is long.
