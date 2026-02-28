@@ -1,6 +1,22 @@
 import { createClient } from "@supabase/supabase-js";
 import { fireAgentByName } from "@/lib/cron-config";
 
+/**
+ * Sanitize a task title or description field.
+ * Strips characters that could be used for shell injection while preserving
+ * normal punctuation. Max 500 characters.
+ */
+function sanitizeTaskField(value: unknown, maxLength = 500): string {
+  if (typeof value !== "string") return "";
+  return value
+    .slice(0, maxLength)
+    .replace(/`/g, "")             // strip backticks
+    .replace(/\$\([^)]*\)/g, "")   // strip $() command substitution
+    .replace(/\|/g, "")            // strip pipe
+    .replace(/[<>]/g, "")          // strip angle brackets
+    .trim();
+}
+
 export const runtime = "nodejs";
 export const maxDuration = 30;
 
@@ -50,7 +66,7 @@ export async function POST(req: Request) {
       tasks.map((task) =>
         adminDb.from("mc_tasks").insert({
           user_id: userId,
-          title: task.title,
+          title: sanitizeTaskField(task.title),
           description: `Task confirmed from chat`,
           status: "inbox",
           assignee: task.assignee,

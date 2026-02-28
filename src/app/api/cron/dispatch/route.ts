@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     // ── Auth ──
     const secret = req.headers.get("x-webhook-secret");
     if (secret !== webhookSecret) {
-      console.log(`[dispatch] AUTH FAILED — got secret "${(secret || "").substring(0, 8)}..." expected "${webhookSecret.substring(0, 8)}..."`);
+      console.log('[dispatch] AUTH FAILED — unauthorized request');
       return Response.json(
         { error: "Unauthorized" },
         { status: 401, headers: corsHeaders }

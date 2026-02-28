@@ -1,6 +1,22 @@
 import { authenticateMcRequest, corsHeaders } from "@/lib/mc-auth";
 import { fireAgentByName } from "@/lib/cron-config";
 
+/**
+ * Sanitize a task title or description field.
+ * Strips characters that could be used for shell injection while preserving
+ * normal punctuation. Max 500 characters.
+ */
+function sanitizeTaskField(value: unknown, maxLength = 500): string {
+  if (typeof value !== "string") return "";
+  return value
+    .slice(0, maxLength)
+    .replace(/`/g, "")             // strip backticks
+    .replace(/\$\([^)]*\)/g, "")   // strip $() command substitution
+    .replace(/\|/g, "")            // strip pipe
+    .replace(/[<>]/g, "")          // strip angle brackets
+    .trim();
+}
+
 export const runtime = "edge";
 
 export async function OPTIONS() {
@@ -62,11 +78,11 @@ export async function POST(req: Request) {
 
     const { error: insertError } = await supabase.from("mc_tasks").insert({
       user_id: userId,
-      title,
+      title: sanitizeTaskField(title),
       status,
       assignee,
       priority,
-      description: description ?? null,
+      description: description != null ? sanitizeTaskField(description) : null,
     });
 
     if (insertError) {

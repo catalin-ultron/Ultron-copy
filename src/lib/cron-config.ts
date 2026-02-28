@@ -454,7 +454,7 @@ NEVER log generic entries like "Completed research task" or "Saved insights." Ev
  *   3. For EACH user, execute the full run pattern
  */
 export function buildGlobalCronMessage(archetype: string): string {
-  console.log('[cron] BRAVE_API_KEY present:', !!process.env.BRAVE_API_KEY, 'first 4:', process.env.BRAVE_API_KEY?.substring(0, 4));
+  console.log('[cron] BRAVE_API_KEY present:', !!process.env.BRAVE_API_KEY);
   // Pulse has its own complete payload with content framework + content-strategy endpoint
   if (archetype === "pulse") {
     return buildPulseCronMessage();
@@ -1323,7 +1323,7 @@ async function fireViaAppTrigger(secret: string): Promise<void> {
  * an old Hetzner bridge that doesn't do internal UUID resolution.
  */
 export async function fireAgentByName(agentName: string): Promise<void> {
-  console.log('[fireAgentByName] CALLED with:', agentName, 'bridgeUrl:', process.env.CRON_BRIDGE_URL?.substring(0, 20), 'secret exists:', !!process.env.WEBHOOK_SECRET);
+  console.log('[fireAgentByName] CALLED with:', agentName, 'bridgeUrl set:', !!process.env.CRON_BRIDGE_URL, 'secret exists:', !!process.env.WEBHOOK_SECRET);
   const archetype = agentName.toLowerCase();
   if (!ARCHETYPES[archetype]) {
     console.warn(`[fireAgentByName] Unknown archetype for "${agentName}" — skipping`);
