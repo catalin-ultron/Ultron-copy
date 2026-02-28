@@ -30,7 +30,7 @@ export function globalJobName(archetype: string): string {
 // Hardcoded to gpt-4o. Do NOT read from env — OPENCLAW_CRON_MODEL on Vercel
 // was stuck on the old gpt-4o-mini value and kept overriding this.
 
-export const CRON_MODEL = "openai/gpt-4o";
+export const CRON_MODEL = "anthropic/claude-sonnet-4-20250514";
 
 // ── Pulse-specific cron message ─────────────────────────────────────────────
 

@@ -1,10 +1,10 @@
 "use client";
 
-import { Suspense, useState, useEffect, useCallback, useRef } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Department } from "@/lib/skills";
-import ChatInterface, { ChatInterfaceHandle } from "@/components/ChatInterface";
+import ChatInterface from "@/components/ChatInterface";
 import { AgentLivePanel, AgentId } from "@/components/AgentLivePanel";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { Plus, MessageSquare, Trash2 } from "lucide-react";
@@ -26,7 +26,6 @@ function ChatPageInner() {
   const [userId, setUserId] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelAgent, setPanelAgent] = useState<AgentId | null>(null);
-  const chatRef = useRef<ChatInterfaceHandle>(null);
 
   const loadConversations = useCallback(async (): Promise<ConversationItem[]> => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -53,7 +52,6 @@ function ChatPageInner() {
         if (saved) {
           const match = convs.find((c) => c.id === saved);
           if (match) {
-            chatRef.current?.setFromSidebar();
             setActiveConversation(match.id);
             if (match.department) setDepartment(match.department as Department);
           }
@@ -108,7 +106,6 @@ function ChatPageInner() {
             <button
               key={conv.id}
               onClick={() => {
-                chatRef.current?.setFromSidebar();
                 setActiveConversation(conv.id);
                 if (conv.department) setDepartment(conv.department as Department);
                 if (userId) localStorage.setItem(`ultron:lastConvId:${userId}`, conv.id);
@@ -144,7 +141,6 @@ function ChatPageInner() {
       {/* Chat area — remaining width */}
       <div className="flex-1 flex flex-col min-w-0">
         <ChatInterface
-          ref={chatRef}
           conversationId={activeConversation}
           department={department}
           onConversationCreated={handleConversationCreated}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useCallback, memo, forwardRef, useImperativeHandle } from "react";
+import { useState, useRef, useEffect, useCallback, memo } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
@@ -23,10 +23,6 @@ type ChatInterfaceProps = {
   onConversationCreated?: (id: string) => void;
   onDepartmentChange?: (department: Department) => void;
   onTaskConfirmed?: (agentName: string) => void;
-};
-
-export type ChatInterfaceHandle = {
-  setFromSidebar: () => void;
 };
 
 const SUGGESTION_CHIPS = [
@@ -76,12 +72,12 @@ const MarkdownContent = memo(function MarkdownContent({ content }: { content: st
 
 // ── Main component ──────────────────────────────────────────────────────────
 
-const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(function ChatInterface({
+export default function ChatInterface({
   conversationId,
   department,
   onConversationCreated,
   onTaskConfirmed,
-}, ref) {
+}: ChatInterfaceProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -93,16 +89,11 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  // Only load messages from DB when the user explicitly clicks a sidebar conversation.
-  // When onConversationCreated fires during streaming, this stays false so we
-  // don't wipe the optimistic messages with an empty DB result.
-  const isFromSidebarRef = useRef(false);
 
-  useImperativeHandle(ref, () => ({
-    setFromSidebar() {
-      isFromSidebarRef.current = true;
-    },
-  }));
+  // When set to true, the next conversationId change came from mid-stream conversation
+  // creation (not a sidebar click / navigation restore). Skip DB reload in that case
+  // to avoid wiping the optimistic streaming messages.
+  const streamingNewConvRef = useRef(false);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -112,19 +103,20 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
+  // Load messages from DB whenever conversationId changes, EXCEPT when the change
+  // was triggered by onConversationCreated during streaming (streamingNewConvRef guard).
   useEffect(() => {
     if (!conversationId) {
       setMessages([]);
       return;
     }
 
-    // Only load messages from DB when the user explicitly clicked a sidebar conversation.
-    // When conversationId changes due to onConversationCreated (mid-stream), isFromSidebarRef
-    // stays false, so we skip the reload that would wipe optimistic streaming messages.
-    if (!isFromSidebarRef.current) {
+    // New conversation just created mid-stream — messages are already in state via
+    // streaming. Skip the DB reload that would wipe them.
+    if (streamingNewConvRef.current) {
+      streamingNewConvRef.current = false;
       return;
     }
-    isFromSidebarRef.current = false;
 
     async function loadMessages() {
       setLoading(true);
@@ -222,11 +214,7 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
         // Handle credit errors as system messages
         if (response.status === 402) {
           setMessages((prev) =>
-            prev.map((m) =>
-              m.id === assistantMsg.id
-                ? { ...m, content: "", status: undefined }
-                : m
-            ).filter((m) => m.id !== assistantMsg.id)
+            prev.filter((m) => m.id !== assistantMsg.id)
           );
           const creditMsg: ChatMessage = {
             id: crypto.randomUUID(),
@@ -243,8 +231,8 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
 
       const newConversationId = response.headers.get("X-Conversation-Id");
       if (newConversationId && !conversationId && onConversationCreated) {
-        // isFromSidebarRef stays false here — so the useEffect won't reload from DB
-        // and wipe the optimistic streaming messages.
+        // Flag that this conversationId change came from streaming — don't reload from DB.
+        streamingNewConvRef.current = true;
         onConversationCreated(newConversationId);
       }
 
@@ -305,34 +293,49 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
     if (!pendingTasks || firingTasks) return;
     setFiringTasks(true);
     try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) return;
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
 
-    const res = await fetch("/api/chat/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ tasks: pendingTasks }),
-    });
-
-    if (res.ok) {
-      const agentNames = Array.from(new Set(pendingTasks.map((t) => t.assignee)));
-      const firstAgent = agentNames[0];
-      const confirmText =
-        pendingTasks.length === 1
-          ? `\n\n---\n*Task created for ${firstAgent} — they'll pick this up shortly.*`
-          : `\n\n---\n*${pendingTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
-      setMessages((prev) => {
-        const next = [...prev];
-        const lastAssistant = next.findLastIndex((m) => m.role === "assistant");
-        if (lastAssistant >= 0) next[lastAssistant] = { ...next[lastAssistant], content: next[lastAssistant].content + confirmText };
-        return next;
+      const res = await fetch("/api/chat/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ tasks: pendingTasks }),
       });
-      setTasksConfirmed(true);
-      setPendingTasks(null);
-      if (onTaskConfirmed && firstAgent) {
-        onTaskConfirmed(firstAgent);
+
+      if (res.ok) {
+        const agentNames = Array.from(new Set(pendingTasks.map((t) => t.assignee)));
+        const firstAgent = agentNames[0];
+        const confirmContent =
+          pendingTasks.length === 1
+            ? `Task created and assigned to ${firstAgent} — they'll pick this up on their next run.`
+            : `${pendingTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.`;
+
+        // Add confirmation as a new message so it persists in DB
+        const confirmMsg: ChatMessage = {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content: confirmContent,
+          created_at: new Date().toISOString(),
+        };
+        setMessages((prev) => [...prev, confirmMsg]);
+        setTasksConfirmed(true);
+        setPendingTasks(null);
+
+        // Persist confirmation to Supabase so it survives navigation
+        if (conversationId && session.user?.id) {
+          supabase.from("messages").insert({
+            conversation_id: conversationId,
+            user_id: session.user.id,
+            role: "assistant",
+            content: confirmContent,
+            channel: "web",
+          }).then(() => {});
+        }
+
+        if (onTaskConfirmed && firstAgent) {
+          onTaskConfirmed(firstAgent);
+        }
       }
-    }
     } finally {
       setFiringTasks(false);
     }
@@ -569,6 +572,4 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
       </div>
     </div>
   );
-});
-
-export default ChatInterface;
+}
