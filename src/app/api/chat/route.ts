@@ -1174,7 +1174,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
     if (!lastHistoryMsg || lastHistoryMsg.content !== message) {
       messages.push({ role: "user", content: message });
     }
-    console.log('[chat] Sending', messages.length, 'messages to LLM');
+    console.log('[chat] Sending', messages.length, 'messages to LLM, last user msg:', messages[messages.length - 1]?.content?.substring(0, 80));
 
     // ── Content keyword injection: prepend mandatory rules into user message ──
     // Safety net so gpt-4o cannot ignore writing rules even if system prompt is long.

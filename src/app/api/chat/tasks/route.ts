@@ -65,7 +65,7 @@ export async function POST(req: Request) {
       const agentName = task.assignee;
       if (firedAgents.has(agentName.toLowerCase())) continue;
       firedAgents.add(agentName.toLowerCase());
-      console.log("[chat/tasks] Firing agent:", agentName);
+      console.log(`[fire] Firing ${agentName} task: ${task.title}`);
       fireAgentByName(agentName).catch((err) =>
         console.warn("[chat/tasks] fireAgentByName failed for", agentName, ":", err)
       );

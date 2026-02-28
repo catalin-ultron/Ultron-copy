@@ -22,6 +22,7 @@ type ChatInterfaceProps = {
   department: Department;
   onConversationCreated?: (id: string) => void;
   onDepartmentChange?: (department: Department) => void;
+  onTaskConfirmed?: (agentName: string) => void;
 };
 
 export type ChatInterfaceHandle = {
@@ -79,6 +80,7 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
   conversationId,
   department,
   onConversationCreated,
+  onTaskConfirmed,
 }, ref) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -311,9 +313,10 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
 
     if (res.ok) {
       const agentNames = Array.from(new Set(pendingTasks.map((t) => t.assignee)));
+      const firstAgent = agentNames[0];
       const confirmText =
         pendingTasks.length === 1
-          ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
+          ? `\n\n---\n*Task created for ${firstAgent} — they'll pick this up shortly.*`
           : `\n\n---\n*${pendingTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
       setMessages((prev) => {
         const next = [...prev];
@@ -323,6 +326,9 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
       });
       setTasksConfirmed(true);
       setPendingTasks(null);
+      if (onTaskConfirmed && firstAgent) {
+        onTaskConfirmed(firstAgent);
+      }
     }
   }
 

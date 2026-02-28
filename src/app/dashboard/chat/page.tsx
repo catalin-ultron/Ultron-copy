@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Department } from "@/lib/skills";
 import ChatInterface, { ChatInterfaceHandle } from "@/components/ChatInterface";
+import { AgentLivePanel, AgentId } from "@/components/AgentLivePanel";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { Plus, MessageSquare, Trash2 } from "lucide-react";
 
@@ -23,6 +24,8 @@ function ChatPageInner() {
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelAgent, setPanelAgent] = useState<AgentId | null>(null);
   const chatRef = useRef<ChatInterfaceHandle>(null);
 
   const loadConversations = useCallback(async (): Promise<ConversationItem[]> => {
@@ -78,8 +81,14 @@ function ChatPageInner() {
     loadConversations();
   }
 
+  function handleTaskConfirmed(agentName: string) {
+    const agentLower = agentName.toLowerCase() as AgentId;
+    setPanelAgent(agentLower);
+    setPanelOpen(true);
+  }
+
   return (
-    <div className="flex h-full">
+    <div className="flex h-full overflow-hidden">
       {/* Left panel — always visible, 250px */}
       <div className="w-[250px] flex-shrink-0 border-r border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex flex-col">
         {/* New Chat button */}
@@ -140,8 +149,17 @@ function ChatPageInner() {
           department={department}
           onConversationCreated={handleConversationCreated}
           onDepartmentChange={setDepartment}
+          onTaskConfirmed={handleTaskConfirmed}
         />
       </div>
+
+      {/* Agent Live Panel — collapses to a 20px strip */}
+      <AgentLivePanel
+        open={panelOpen}
+        onToggle={() => setPanelOpen(!panelOpen)}
+        activeAgent={panelAgent}
+        onAgentChange={setPanelAgent}
+      />
     </div>
   );
 }

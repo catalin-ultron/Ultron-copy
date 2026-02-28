@@ -168,6 +168,18 @@ h1, h2, h3, h4, h5, h6 {
 }
 .animate-pulse-glow { animation: pulse-glow 2s ease-in-out infinite; }
 
+/* ========== AGENT LIVE PANEL ANIMATIONS ========== */
+@keyframes agent-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes slideIn {
+  from { opacity: 0; transform: translateY(-8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.animate-agent-pulse { animation: agent-pulse 1.5s ease-in-out infinite; }
+.animate-slideIn     { animation: slideIn 200ms ease both; }
+
 /* ========== LEGACY COMPAT ========== */
 .glass-card {
   background: #0A0A0A; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px;

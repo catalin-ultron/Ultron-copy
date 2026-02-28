@@ -358,7 +358,18 @@ AFTER completing work, if ANY error or unexpected result occurred:
   tags: ["lesson", "pulse"]
   text: "LESSON: [what went wrong] — PREVENTION: [how to avoid next time]"
 
-This creates a self-improving system. Each mistake only happens once.`;
+This creates a self-improving system. Each mistake only happens once.
+
+## PULSE ACTIVITY LOGGING
+When creating content, log these specific steps in order:
+1. "start: Creating [content type] about [topic]" — detail: topic chosen and why from research
+2. "search: Researching trending angles via Brave" — detail: query used AND top 3 findings with specifics (numbers, names, platforms)
+3. "analyze: Selecting hook from Hook Vault" — detail: which hook template chosen and why it fits the ICP
+4. "draft: Writing first draft using [framework]" — detail: framework name (Controversial/Problem-Solution/Secret Info/Negative Hook) and angle chosen
+5. "review: Scoring against VIRALS" — detail: exact score "V:2 I:1 R:2 A:1 L:2 S:1 = 9/12" and what's strong/weak
+6. "review: Checking banned words and formatting" — detail: "Clean — no banned words, no lists, hook is pattern interrupt" OR what was fixed
+7. "save: Saved to content drops" — detail: title, platform, and one-line hook summary
+8. "complete: Content created" — detail: final VIRALS score, hook used, and platform`;
 }
 
 // ── Global cron message (dispatch-first) ────────────────────────────────────
@@ -645,7 +656,39 @@ i. POST ${appBaseUrl}/api/mc/heartbeat
 - memory: "action", "agent", and "text" are ALL required fields
 - Complete the ENTIRE run pattern for EVERY user. No exceptions.
 - Be concise. Do NOT ask questions — just execute.
-- For any task requiring visiting a website, ALWAYS use POST ${appBaseUrl}/api/mc/browser with { workspace_code, task: "navigate", url: "..." } — this gives full page content via a real Chrome browser. Brave Search only gives snippets. Use /api/mc/browser when you need actual page content, then fall back to Brave Search if browser returns 403 (free plan).`;
+- For any task requiring visiting a website, ALWAYS use POST ${appBaseUrl}/api/mc/browser with { workspace_code, task: "navigate", url: "..." } — this gives full page content via a real Chrome browser. Brave Search only gives snippets. Use /api/mc/browser when you need actual page content, then fall back to Brave Search if browser returns 403 (free plan).
+
+## GRANULAR ACTIVITY LOGGING — MANDATORY
+You MUST log detailed activity at EVERY step of your work. The user watches your progress in real-time.
+
+Log via POST ${appBaseUrl}/api/mc/activity with:
+{ "workspace_code": "<ws>", "agent": "<agent_name>", "action": "<type>: <summary>", "detail": "<specifics>" }
+
+Action types and WHEN to log:
+- "start: [what you're starting]" → Log ONCE when you begin working on a task
+- "search: [what you searched]" → Log EVERY Brave Search query with the query text AND what you found
+- "browser: [what page you're visiting]" → Log EVERY page visit with the URL AND what you extracted
+- "analyze: [what you're analyzing]" → Log when processing/comparing data with key findings
+- "draft: [what you're creating]" → Log when starting to write content/emails with the approach
+- "review: [what you're checking]" → Log quality checks, VIRALS scoring, rewrites
+- "save: [what you saved]" → Log every save to content drops, memory, or leads with the title
+- "complete: [summary of what was done]" → Log ONCE when the task is finished with results summary
+- "error: [what went wrong]" → Log failures with the error message and what you'll try next
+
+RULES:
+- Log at MINIMUM 6 activity entries per task. More is better.
+- The "detail" field should be 1-3 sentences with SPECIFIC data (numbers, names, findings). Not generic.
+- Log BEFORE you do something ("search: Querying Brave for...") and AFTER ("search: Found 5 results — top 3: ...")
+- Never skip logging. The user is watching live.
+
+EXAMPLE for a research task:
+1. "start: Beginning research on SaaS founders from ProductHunt this week"
+2. "search: Querying Brave for 'ProductHunt SaaS launches February 2026'" — detail: "Found 8 results. Top launches: LaunchKit (47 upvotes), Bento (32 upvotes), Relay (28 upvotes)"
+3. "browser: Visiting launchkit.com/pricing" — detail: "Solo $29/mo, Team $79/mo. No outbound features. Blog has 2 posts. Zero social presence."
+4. "analyze: Comparing GTM gaps across 3 companies" — detail: "LaunchKit: no outbound, no content. Bento: weak docs, no case studies. Relay: good docs but no social."
+5. "draft: Writing cold email for LaunchKit founder" — detail: "Angle: their launch got traction but zero outbound means they're leaving money on the table."
+6. "save: Saved cold email to content drops" — detail: "Subject: Your PH launch is getting buried. Saved as draft for review."
+7. "complete: Research task done — 3 companies analyzed, 3 cold emails drafted, saved to content drops"`;
 
   // Striker-specific: full cold email playbook + save to content library
   if (archetype === "striker") {
@@ -772,6 +815,17 @@ AFTER completing work, if ANY error or unexpected result occurred:
   text: "LESSON: [what went wrong] — PREVENTION: [how to avoid next time]"
 
 This creates a self-improving system. Each mistake only happens once.
+
+## STRIKER ACTIVITY LOGGING
+When drafting emails, log these specific steps in order:
+1. "start: Drafting cold email for [lead name] at [company]" — detail: source of lead and what's known so far
+2. "search: Researching [company] via Brave" — detail: key findings (pricing, product, team size, recent news)
+3. "browser: Visiting [company website]" — detail: specific page visited and what you extracted (onboarding flow, pricing, blog, team)
+4. "analyze: Building lead profile for [name]" — detail: lead score and top 2-3 pain points identified from research
+5. "draft: Writing email using [template type]" — detail: angle chosen and value prop in one sentence
+6. "review: Checking email quality" — detail: "Under 150 words ✓, specific reference ✓, one CTA ✓, curiosity gap subject ✓" — or what was fixed
+7. "save: Saved email to content drops" — detail: exact subject line used
+8. "complete: Email drafted for [lead]" — detail: summary of outreach and next steps
 `;
   }
 
