@@ -146,6 +146,24 @@ export async function setCronJobTimeout(jobId: string, timeoutMs = 1800000): Pro
   }
 }
 
+/**
+ * Update the message (and optionally model) on an existing cron job via the bridge.
+ * Calls `openclaw cron edit <jobId> --message <message>` on Hetzner.
+ */
+export async function updateCronJob(jobId: string, message: string, model?: string): Promise<void> {
+  const url = `${cronBridgeUrl()}/cron/update`;
+  const res = await fetch(url, {
+    method: "POST",
+    headers: cronBridgeHeaders(),
+    body: JSON.stringify({ jobId, message, model }),
+  });
+  const text = await res.text();
+  console.log(`[cron-bridge] updateCronJob ${jobId}: ${res.status} ${text.slice(0, 200)}`);
+  if (!res.ok) {
+    throw new Error(`Cron bridge update failed (${res.status}): ${text}`);
+  }
+}
+
 // ---------------------------------------------------------------------------
 // List cron jobs
 // ---------------------------------------------------------------------------

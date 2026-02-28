@@ -344,6 +344,38 @@ app.post("/cron/timeout", async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// POST /cron/update — update the message/model on an existing cron job
+// ---------------------------------------------------------------------------
+app.post("/cron/update", async (req, res) => {
+  try {
+    const { jobId, message, model } = req.body;
+
+    if (!jobId || !message) {
+      return res.status(400).json({ error: "jobId and message are required" });
+    }
+
+    const args = ["cron", "edit", jobId, "--message", message];
+    if (model) args.push("--model", model);
+
+    console.log(`[cron-bridge] Updating cron job payload: ${jobId}`);
+
+    const { stdout, stderr } = await execFileAsync(OPENCLAW_BIN, args, {
+      timeout: 30_000,
+      env: { ...process.env },
+    });
+
+    console.log(`[cron-bridge] edit stdout: ${stdout}`);
+    if (stderr) console.log(`[cron-bridge] edit stderr: ${stderr}`);
+
+    res.json({ ok: true, jobId, stdout: stdout.trim() });
+  } catch (err) {
+    const msg = err.message || String(err);
+    console.error(`[cron-bridge] Update failed:`, msg);
+    res.status(500).json({ error: msg });
+  }
+});
+
+// ---------------------------------------------------------------------------
 // GET /cron/list — list cron jobs (useful for debugging)
 // ---------------------------------------------------------------------------
 app.get("/cron/list", async (_req, res) => {

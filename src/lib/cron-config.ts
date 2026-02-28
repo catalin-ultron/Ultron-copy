@@ -1226,6 +1226,7 @@ async function getJobUuidMap(): Promise<Record<string, string>> {
  * an old Hetzner bridge that doesn't do internal UUID resolution.
  */
 export async function fireAgentByName(agentName: string): Promise<void> {
+  console.log('[fireAgentByName] CALLED with:', agentName, 'bridgeUrl:', process.env.CRON_BRIDGE_URL?.substring(0, 20), 'secret exists:', !!process.env.WEBHOOK_SECRET);
   const archetype = agentName.toLowerCase();
   if (!ARCHETYPES[archetype]) {
     console.warn(`[fireAgentByName] Unknown archetype for "${agentName}" — skipping`);
