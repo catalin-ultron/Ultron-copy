@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, memo } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, Sparkles, AlertCircle, User } from "lucide-react";
+import { StopCircle, Sparkles, AlertCircle, User, Building2 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -26,9 +26,12 @@ type ChatInterfaceProps = {
 };
 
 const SUGGESTION_CHIPS = [
-  "Find me leads in SaaS",
-  "Write a LinkedIn post about AI automation",
-  "Deploy an SDR agent",
+  "Audit my website and find what's broken in my GTM",
+  "Find 5 companies in my ICP and draft cold outreach",
+  "Triage my inbox and flag deal opportunities",
+  "Research my top 3 competitors and find their weaknesses",
+  "Write a week of LinkedIn posts based on my expertise",
+  "Build a lead list from companies hiring in my space",
 ];
 
 // ── Markdown renderer for assistant messages ────────────────────────────────
@@ -83,6 +86,7 @@ export default function ChatInterface({
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
   const [lowBalance, setLowBalance] = useState(false);
+  const [profileIncomplete, setProfileIncomplete] = useState<boolean | null>(null);
   const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string; priority: string }> | null>(null);
   // "idle" → "firing" → "done" → back to "idle" after 2s
   const [fireLabel, setFireLabel] = useState<"idle" | "firing" | "done">("idle");
@@ -140,7 +144,7 @@ export default function ChatInterface({
     return () => { cancelled = true; };
   }, [conversationId]);
 
-  // Check credit balance on mount
+  // Check credit balance and profile completeness on mount
   useEffect(() => {
     async function checkBalance() {
       const { data: { session } } = await supabase.auth.getSession();
@@ -153,6 +157,16 @@ export default function ChatInterface({
           const data = await res.json();
           setLowBalance(data.balance > 0 && data.balance < 1);
         }
+      } catch { /* ignore */ }
+
+      // Check if profile is missing business context
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("business_description, website_url")
+          .eq("id", session.user.id)
+          .single();
+        setProfileIncomplete(!profile?.business_description || !profile?.website_url);
       } catch { /* ignore */ }
     }
     checkBalance();
@@ -420,24 +434,39 @@ export default function ChatInterface({
             </div>
           </div>
         ) : isEmpty ? (
-          <div className="flex flex-col items-center justify-center h-full gap-6">
+          <div className="flex flex-col items-center justify-center h-full gap-6 max-w-xl mx-auto w-full">
             <Image src="/logo.png" alt="Ultron" width={28} height={28} />
             <div className="text-center">
-              <h2 className="text-lg font-heading font-semibold text-white mb-1">Start a conversation with Ultron</h2>
-              <p className="text-sm text-[rgba(255,255,255,0.35)]">Ask anything about sales, content, or automation</p>
+              <h2 className="text-lg font-heading font-semibold text-white mb-1">Start working with Ultron</h2>
+              <p className="text-sm text-[rgba(255,255,255,0.35)]">The Growth Engine Behind Founder-Led Businesses.</p>
             </div>
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="grid grid-cols-2 gap-2 w-full">
               {SUGGESTION_CHIPS.map((chip) => (
                 <button
                   key={chip}
                   onClick={() => handleChipClick(chip)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-[rgba(255,255,255,0.08)] text-sm text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all"
+                  className="flex items-start gap-1.5 px-4 py-2.5 rounded-xl border border-[rgba(255,255,255,0.08)] text-xs text-left text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all leading-snug"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3 h-3 flex-shrink-0 mt-0.5" />
                   {chip}
                 </button>
               ))}
             </div>
+            {/* Settings nudge — only shown when business context is missing */}
+            {profileIncomplete && (
+              <Link
+                href="/dashboard/settings"
+                className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.05)] hover:border-[rgba(255,255,255,0.1)] transition-all w-full group"
+              >
+                <Building2 className="w-3.5 h-3.5 text-white flex-shrink-0" />
+                <span className="text-xs text-[rgba(255,255,255,0.4)] group-hover:text-[rgba(255,255,255,0.6)] transition-colors">
+                  Ultron works best when it knows your business
+                </span>
+                <span className="ml-auto text-xs text-[rgba(255,255,255,0.3)] group-hover:text-[rgba(255,255,255,0.5)] whitespace-nowrap transition-colors">
+                  Complete your profile →
+                </span>
+              </Link>
+            )}
           </div>
         ) : (
         <div className="max-w-2xl mx-auto space-y-5">

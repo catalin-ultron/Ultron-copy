@@ -77,6 +77,13 @@ export function AgentLivePanel({ open, onToggle, activeAgent, onAgentChange }: P
     pulse: [],
   });
   const [activeAgents, setActiveAgents] = useState<Set<AgentId>>(new Set());
+  const [hasNew, setHasNew] = useState<Record<AgentId, boolean>>({
+    sentinel: false,
+    cortex: false,
+    specter: false,
+    striker: false,
+    pulse: false,
+  });
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const lastTsRef = useRef<Record<AgentId, string>>({
@@ -94,6 +101,11 @@ export function AgentLivePanel({ open, onToggle, activeAgent, onAgentChange }: P
   useEffect(() => {
     feedEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [currentFeed]);
+
+  // Clear "hasNew" badge when the user switches to that agent's tab
+  useEffect(() => {
+    setHasNew((prev) => ({ ...prev, [currentAgent]: false }));
+  }, [currentAgent]);
 
   const pollActivity = useCallback(async () => {
     const {
@@ -117,6 +129,10 @@ export function AgentLivePanel({ open, onToggle, activeAgent, onAgentChange }: P
             ...prev,
             [agent]: [...prev[agent], ...newItems],
           }));
+          // Mark as unread if user is viewing a different tab
+          if (agent !== currentAgent) {
+            setHasNew((prev) => ({ ...prev, [agent]: true }));
+          }
         }
       } catch {
         /* ignore network errors */
@@ -183,21 +199,31 @@ export function AgentLivePanel({ open, onToggle, activeAgent, onAgentChange }: P
           {AGENT_IDS.map((agent) => {
             const isRunning = activeAgents.has(agent);
             const isSelected = agent === currentAgent;
+            const isNew = hasNew[agent];
             return (
               <button
                 key={agent}
                 onClick={() => onAgentChange(agent)}
                 className={cn(
-                  "flex items-center gap-1.5 px-2.5 py-2 text-[11px] font-medium tracking-widest uppercase rounded-t-md transition-all duration-150 whitespace-nowrap",
+                  "relative flex items-center gap-1.5 px-2.5 py-2 text-[11px] font-semibold tracking-widest uppercase rounded-t-md transition-all duration-150 whitespace-nowrap",
                   isSelected
-                    ? "opacity-100 text-white border-b-2 border-white -mb-px"
-                    : "opacity-40 text-white hover:opacity-70"
+                    ? "text-[#DA4E24] border-b-2 border-[#DA4E24] -mb-px opacity-100"
+                    : "opacity-40 text-white hover:opacity-60"
                 )}
               >
                 {isRunning && (
-                  <span className="w-[5px] h-[5px] rounded-full bg-white animate-agent-pulse flex-shrink-0" />
+                  <span
+                    className={cn(
+                      "w-[5px] h-[5px] rounded-full flex-shrink-0 animate-agent-pulse",
+                      isSelected ? "bg-[#DA4E24]" : "bg-white"
+                    )}
+                  />
                 )}
                 {agent}
+                {/* Unread activity badge */}
+                {isNew && !isSelected && (
+                  <span className="absolute top-1 right-0.5 w-1.5 h-1.5 rounded-full bg-[#DA4E24]" />
+                )}
               </button>
             );
           })}
