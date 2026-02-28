@@ -21,13 +21,13 @@ function getSupabase() {
   });
 }
 
-// Hardcoded job IDs — current OpenClaw state (5 jobs with empty payloads)
+// Hardcoded job IDs — current OpenClaw state
 const KNOWN_JOB_IDS: Record<string, string> = {
-  sentinel: "2718e584-c871-4d36-b00b-97c9b987051c",
-  cortex:   "cdffef53-4d10-4d5f-8b92-6aef7a4c9776",
-  specter:  "15edefa2-d2a9-4a02-bae6-703fa5c4ff4b",
-  striker:  "9868eb12-ee5d-4ec2-a61a-14447ad51c83",
-  pulse:    "bddf94ba-0fa9-4352-8bce-5ed3aeea944c",
+  sentinel: "1889ba02-9133-49e1-86e5-193504c302ce",
+  cortex:   "7383077c-4895-413a-ac81-f2345698936f",
+  specter:  "df60b1e7-83ae-491b-aa98-a4ca6f03dde3",
+  striker:  "d8d9981c-9c6d-476d-a1a4-eaca0570c9b5",
+  pulse:    "ddd9671e-11b5-4529-a34d-2ef7a83a814f",
 };
 
 /**
