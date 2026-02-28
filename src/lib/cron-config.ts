@@ -1317,40 +1317,6 @@ async function fireViaAppTrigger(secret: string): Promise<void> {
 
 // ── fireAgentByName: UUID-aware single-agent fire ────────────────────────────
 
-// Module-level UUID cache — avoids /cron/list on every fire in Node.js environments.
-// In Edge runtimes the module is reset per-request so the cache has no effect — acceptable.
-let _jobUuidCache: { map: Record<string, string>; ts: number } | null = null;
-const JOB_UUID_CACHE_TTL_MS = 5 * 60 * 1000;
-
-async function getJobUuidMap(): Promise<Record<string, string>> {
-  const now = Date.now();
-  if (_jobUuidCache && now - _jobUuidCache.ts < JOB_UUID_CACHE_TTL_MS) {
-    return _jobUuidCache.map;
-  }
-  const bridgeUrl = process.env.CRON_BRIDGE_URL;
-  const secret = process.env.WEBHOOK_SECRET;
-  if (!bridgeUrl || !secret) return {};
-  try {
-    const res = await fetch(`${bridgeUrl.replace(/\/+$/, "")}/cron/list`, {
-      headers: { "x-webhook-secret": secret },
-    });
-    const data = await res.json() as Record<string, unknown>;
-    const rawJobs = Array.isArray(data.jobs) ? data.jobs as Record<string, unknown>[] : Array.isArray((data.jobs as Record<string, unknown>)?.jobs) ? (data.jobs as Record<string, unknown[]>).jobs as Record<string, unknown>[] : [];
-    const map: Record<string, string> = {};
-    for (const j of rawJobs) {
-      const name = String(j.name || j.jobName || "");
-      const id = String(j.id || j.jobId || j.job_id || "");
-      if (name && id) map[name] = id;
-    }
-    _jobUuidCache = { map, ts: now };
-    console.log(`[fireAgentByName] UUID cache refreshed: ${JSON.stringify(map)}`);
-    return map;
-  } catch (err) {
-    console.warn(`[fireAgentByName] UUID map fetch failed:`, err instanceof Error ? err.message : String(err));
-    return _jobUuidCache?.map || {};
-  }
-}
-
 /**
  * Fire a specific agent immediately by agent display name (e.g. "Striker", "Cortex").
  * Resolves the cron job UUID via /cron/list before calling /cron/run — works even on
@@ -1376,7 +1342,7 @@ export async function fireAgentByName(agentName: string): Promise<void> {
     const res = await fetch(`${bridgeUrl.replace(/\/+$/, "")}/cron/run`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-webhook-secret": secret },
-      body: JSON.stringify({ jobs: [target] }),
+      body: JSON.stringify({ jobs: [jobId] }),
     });
     const body = await res.text().catch(() => "");
     console.log(`[fireAgentByName] Bridge response: ${res.status} ${body.slice(0, 200)}`);
