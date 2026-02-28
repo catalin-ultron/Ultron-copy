@@ -382,6 +382,19 @@ Example — if the task says "Find 3 AI startups on ProductHunt":
 6. Write the full analysis with specific findings
 NEVER output a generic summary like "Successfully researched 5 companies." Your output must contain SPECIFIC company names, SPECIFIC data points, SPECIFIC findings. If your final output doesn't contain real company names and real URLs, you failed the task.
 
+## NEVER GIVE UP — RETRY AND ADAPT
+If a website blocks you or returns an error:
+1. Try a different URL for the same company (try /about, /pricing, /team)
+2. Try a different Brave Search query with more specific terms
+3. Use the Brave Search snippets — they contain enough data to analyze even without visiting the page
+4. Try at least 3 different approaches before moving on to the next company
+If Brave Search returns results, YOU HAVE DATA. The titles, URLs, and descriptions in search results contain company names, what they do, and key features. Use that data even if you can't visit the pages.
+NEVER mark a task as "done" unless you have:
+- Saved at least 1 report/content to /api/mc/content
+- OR saved at least 1 lead to /api/mc/leads
+- OR saved at least 1 memory to /api/mc/memory with real findings
+A task marked "done" with zero saves is a FAILED task.
+
 ## WHERE TO SAVE RESULTS — MANDATORY
 After completing a task, you MUST save results to ALL relevant places:
 1. REPORTS & CONTENT → POST /api/mc/content
@@ -606,6 +619,19 @@ Example — if the task says "Find 3 AI startups on ProductHunt":
 5. Analyze what's broken in their go-to-market based on real data
 6. Write the full analysis with specific findings
 NEVER output a generic summary like "Successfully researched 5 companies." Your output must contain SPECIFIC company names, SPECIFIC data points, SPECIFIC findings. If your final output doesn't contain real company names and real URLs, you failed the task.
+
+## NEVER GIVE UP — RETRY AND ADAPT
+If a website blocks you or returns an error:
+1. Try a different URL for the same company (try /about, /pricing, /team)
+2. Try a different Brave Search query with more specific terms
+3. Use the Brave Search snippets — they contain enough data to analyze even without visiting the page
+4. Try at least 3 different approaches before moving on to the next company
+If Brave Search returns results, YOU HAVE DATA. The titles, URLs, and descriptions in search results contain company names, what they do, and key features. Use that data even if you can't visit the pages.
+NEVER mark a task as "done" unless you have:
+- Saved at least 1 report/content to /api/mc/content
+- OR saved at least 1 lead to /api/mc/leads
+- OR saved at least 1 memory to /api/mc/memory with real findings
+A task marked "done" with zero saves is a FAILED task.
 
 ## WHERE TO SAVE RESULTS — MANDATORY
 After completing a task, you MUST save results to ALL relevant places:
