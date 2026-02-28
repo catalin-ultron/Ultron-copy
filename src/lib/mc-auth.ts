@@ -28,9 +28,9 @@ function checkRateLimit(workspaceCode: string): boolean {
   const now = Date.now();
   // Lazy cleanup every 5 minutes to prevent memory leak
   if (now - rlLastCleanup > RL_CLEANUP_INTERVAL_MS) {
-    for (const [key, entry] of rlMap.entries()) {
+    rlMap.forEach((entry, key) => {
       if (entry.resetAt < now) rlMap.delete(key);
-    }
+    });
     rlLastCleanup = now;
   }
   const entry = rlMap.get(workspaceCode);
