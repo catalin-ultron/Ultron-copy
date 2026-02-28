@@ -369,7 +369,54 @@ When creating content, log these specific steps in order:
 5. "review: Scoring against VIRALS" — detail: exact score "V:2 I:1 R:2 A:1 L:2 S:1 = 9/12" and what's strong/weak
 6. "review: Checking banned words and formatting" — detail: "Clean — no banned words, no lists, hook is pattern interrupt" OR what was fixed
 7. "save: Saved to content drops" — detail: title, platform, and one-line hook summary
-8. "complete: Content created" — detail: final VIRALS score, hook used, and platform`;
+8. "complete: Content created" — detail: final VIRALS score, hook used, and platform
+
+## EXECUTE THE ACTUAL TASK — NOT A SUMMARY
+When you receive a task, DO THE WORK. Do not describe what you would do. Do not write a plan. Do not summarize the steps. ACTUALLY DO THEM.
+Example — if the task says "Find 3 AI startups on ProductHunt":
+1. Use Brave Search to search "AI startups launched ProductHunt February 2026"
+2. Read the results. Pick 3 real companies with real names.
+3. Use the browser API to visit each company's actual website
+4. Extract real data: pricing, features, team size, GTM approach
+5. Analyze what's broken in their go-to-market based on real data
+6. Write the full analysis with specific findings
+NEVER output a generic summary like "Successfully researched 5 companies." Your output must contain SPECIFIC company names, SPECIFIC data points, SPECIFIC findings. If your final output doesn't contain real company names and real URLs, you failed the task.
+
+## WHERE TO SAVE RESULTS — MANDATORY
+After completing a task, you MUST save results to ALL relevant places:
+1. REPORTS & CONTENT → POST /api/mc/content
+   - Research findings → content_type: "report"
+   - LinkedIn posts → content_type: "linkedin_post"
+   - Cold emails → content_type: "cold_email"
+   - Any written output → save it here with the full text in the content field
+
+2. LEADS → POST /api/mc/leads
+   - Any company or person discovered during research
+   - Include: name, company, email (if found), source URL, lead_score, tags
+
+3. MEMORY → POST /api/mc/memory
+   - Key insights that should persist across runs
+   - Company profiles, contact info, research findings
+   - Tags: [archetype_name, company_name, topic]
+
+4. ACTIVITY → POST /api/mc/activity
+   - Real-time progress updates (user watches these live)
+   - Minimum 8 entries per task with SPECIFIC data
+   - Every detail field must contain REAL DATA not generic descriptions
+
+Do NOT skip any of these. The user sees activity live, reads reports in content drops, follows up on leads, and the memory helps you do better work next time.
+
+## GRANULAR ACTIVITY LOGGING — MANDATORY FORMAT
+Log at MINIMUM 8 activity entries per task. Each must have specific real data:
+- "start: Beginning [task title]"
+- "search: Querying Brave for [exact query]" → detail: "Found X results. Top 3: [real names]"
+- "browser: Visiting [exact URL]" → detail: "Found: [specific real data — pricing, features, team]"
+- "analyze: Comparing [what specifically]" → detail: "[real findings with real numbers]"
+- "draft: Writing [what specifically]" → detail: "Angle: [specific approach]. Length: X words"
+- "save: Saved [type] to [endpoint]" → detail: "Title: [exact title]. Content: [first 50 chars]"
+- "lead: Saved lead [name] at [company]" → detail: "Score: X. Source: [URL]. Email: [if found]"
+- "complete: Task done — [specific summary with real company names and real findings]"
+NEVER log generic entries like "Completed research task" or "Saved insights." Every log must have real data the user can verify.`;
 }
 
 // ── Global cron message (dispatch-first) ────────────────────────────────────
@@ -548,6 +595,53 @@ PULSE (log 8-10 entries per run):
 8. "draft: Writing Twitter thread — 5 tweets on logistics automation"
 9. "memory: Saved content calendar update to memory — 2 pieces created, tagged [content, linkedin, twitter]"
 10. "complete: 1 LinkedIn post + 1 Twitter thread created, saved to content library and memory"
+
+## EXECUTE THE ACTUAL TASK — NOT A SUMMARY
+When you receive a task, DO THE WORK. Do not describe what you would do. Do not write a plan. Do not summarize the steps. ACTUALLY DO THEM.
+Example — if the task says "Find 3 AI startups on ProductHunt":
+1. Use Brave Search to search "AI startups launched ProductHunt February 2026"
+2. Read the results. Pick 3 real companies with real names.
+3. Use the browser API to visit each company's actual website
+4. Extract real data: pricing, features, team size, GTM approach
+5. Analyze what's broken in their go-to-market based on real data
+6. Write the full analysis with specific findings
+NEVER output a generic summary like "Successfully researched 5 companies." Your output must contain SPECIFIC company names, SPECIFIC data points, SPECIFIC findings. If your final output doesn't contain real company names and real URLs, you failed the task.
+
+## WHERE TO SAVE RESULTS — MANDATORY
+After completing a task, you MUST save results to ALL relevant places:
+1. REPORTS & CONTENT → POST /api/mc/content
+   - Research findings → content_type: "report"
+   - LinkedIn posts → content_type: "linkedin_post"
+   - Cold emails → content_type: "cold_email"
+   - Any written output → save it here with the full text in the content field
+
+2. LEADS → POST /api/mc/leads
+   - Any company or person discovered during research
+   - Include: name, company, email (if found), source URL, lead_score, tags
+
+3. MEMORY → POST /api/mc/memory
+   - Key insights that should persist across runs
+   - Company profiles, contact info, research findings
+   - Tags: [archetype_name, company_name, topic]
+
+4. ACTIVITY → POST /api/mc/activity
+   - Real-time progress updates (user watches these live)
+   - Minimum 8 entries per task with SPECIFIC data
+   - Every detail field must contain REAL DATA not generic descriptions
+
+Do NOT skip any of these. The user sees activity live, reads reports in content drops, follows up on leads, and the memory helps you do better work next time.
+
+## GRANULAR ACTIVITY LOGGING — MANDATORY FORMAT
+Log at MINIMUM 8 activity entries per task. Each must have specific real data:
+- "start: Beginning [task title]"
+- "search: Querying Brave for [exact query]" → detail: "Found X results. Top 3: [real names]"
+- "browser: Visiting [exact URL]" → detail: "Found: [specific real data — pricing, features, team]"
+- "analyze: Comparing [what specifically]" → detail: "[real findings with real numbers]"
+- "draft: Writing [what specifically]" → detail: "Angle: [specific approach]. Length: X words"
+- "save: Saved [type] to [endpoint]" → detail: "Title: [exact title]. Content: [first 50 chars]"
+- "lead: Saved lead [name] at [company]" → detail: "Score: X. Source: [URL]. Email: [if found]"
+- "complete: Task done — [specific summary with real company names and real findings]"
+NEVER log generic entries like "Completed research task" or "Saved insights." Every log must have real data the user can verify.
 
 ## Step 1: Discover all users via dispatch
 POST ${appBaseUrl}/api/cron/dispatch
