@@ -89,6 +89,7 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
   const [lowBalance, setLowBalance] = useState(false);
   const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string; priority: string }> | null>(null);
   const [tasksConfirmed, setTasksConfirmed] = useState(false);
+  const [firingTasks, setFiringTasks] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -301,7 +302,9 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
   }
 
   async function handleConfirmTasks() {
-    if (!pendingTasks) return;
+    if (!pendingTasks || firingTasks) return;
+    setFiringTasks(true);
+    try {
     const { data: { session } } = await supabase.auth.getSession();
     if (!session?.access_token) return;
 
@@ -329,6 +332,9 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
       if (onTaskConfirmed && firstAgent) {
         onTaskConfirmed(firstAgent);
       }
+    }
+    } finally {
+      setFiringTasks(false);
     }
   }
 
@@ -488,9 +494,10 @@ const ChatInterface = forwardRef<ChatInterfaceHandle, ChatInterfaceProps>(functi
               </button>
               <button
                 onClick={handleConfirmTasks}
-                className="text-xs px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors"
+                disabled={firingTasks}
+                className="text-xs px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {pendingTasks.length === 1 ? "Create Task" : `Create ${pendingTasks.length} Tasks`}
+                {firingTasks ? "Firing..." : pendingTasks.length === 1 ? "Create Task" : `Create ${pendingTasks.length} Tasks`}
               </button>
             </div>
           </div>
