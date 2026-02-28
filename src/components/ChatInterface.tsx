@@ -355,12 +355,18 @@ export default function ChatInterface({
         if (onTaskConfirmed && firstAgent) onTaskConfirmed(firstAgent);
       }
 
-      setFireLabel("done");
-      // Show "Task Created ✓" for 2s then clear the bar
-      fireTimerRef.current = setTimeout(() => {
+      if (success) {
+        // Show "Task Created ✓" for 1.2s then clear the bar
+        setFireLabel("done");
+        fireTimerRef.current = setTimeout(() => {
+          setPendingTasks(null);
+          setFireLabel("idle");
+        }, 1200);
+      } else {
+        // On failure, clear immediately without showing a misleading success label
         setPendingTasks(null);
         setFireLabel("idle");
-      }, 2000);
+      }
     }
 
     // 3s max "Firing..." — optimistically complete after that

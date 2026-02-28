@@ -16,12 +16,13 @@ const categoryColors: Record<Category, { bg: string; text: string }> = {
   other: { bg: "rgba(255,255,255,0.06)", text: "rgba(255,255,255,0.4)" },
 };
 
+// 3-colour palette: green (success) · red (failure) · gray (everything else)
 const statusColors: Record<Status, { bg: string; text: string }> = {
-  pending: { bg: "rgba(255,214,10,0.12)", text: "#FFD60A" },
-  success: { bg: "rgba(52,199,89,0.12)", text: "#34C759" },
-  failure: { bg: "rgba(255,69,58,0.12)", text: "#FF453A" },
-  partial: { bg: "rgba(255,137,24,0.12)", text: "#FF8918" },
-  unknown: { bg: "rgba(255,255,255,0.06)", text: "rgba(255,255,255,0.4)" },
+  success: { bg: "rgba(16,185,129,0.12)", text: "#10B981" },
+  failure: { bg: "rgba(239,68,68,0.12)",  text: "#EF4444" },
+  pending: { bg: "rgba(113,113,122,0.10)", text: "#A1A1AA" },
+  partial: { bg: "rgba(113,113,122,0.10)", text: "#A1A1AA" },
+  unknown: { bg: "rgba(113,113,122,0.10)", text: "#A1A1AA" },
 };
 
 export function ActionLog() {
@@ -50,7 +51,27 @@ export function ActionLog() {
       if (filterAgent !== "all") query = query.eq("agent", filterAgent);
 
       const { data } = await query;
-      setActions(data || []);
+      let rows: McActionLog[] = data || [];
+
+      // Auto-verify any pending action older than 24 hours
+      const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+      const stale = rows.filter((a) => a.status === "pending" && a.created_at < cutoff);
+      if (stale.length > 0) {
+        const now = new Date().toISOString();
+        const staleIds = stale.map((a) => a.id);
+        await supabase
+          .from("mc_action_logs")
+          .update({ status: "success", outcome: "Auto-verified (>24 h)", verified_at: now })
+          .in("id", staleIds)
+          .eq("user_id", session.user.id);
+        rows = rows.map((a) =>
+          staleIds.includes(a.id)
+            ? { ...a, status: "success" as Status, outcome: "Auto-verified (>24 h)", verified_at: now }
+            : a
+        );
+      }
+
+      setActions(rows);
       setLoading(false);
     }
     load();
@@ -112,6 +133,25 @@ export function ActionLog() {
         )
       );
     }
+  };
+
+  const handleBulkVerify = async () => {
+    if (!userId) return;
+    const pendingIds = actions.filter((a) => a.status === "pending").map((a) => a.id);
+    if (pendingIds.length === 0) return;
+    const now = new Date().toISOString();
+    await supabase
+      .from("mc_action_logs")
+      .update({ status: "success", outcome: "Verified successful", verified_at: now })
+      .in("id", pendingIds)
+      .eq("user_id", userId);
+    setActions((prev) =>
+      prev.map((a) =>
+        pendingIds.includes(a.id)
+          ? { ...a, status: "success" as Status, outcome: "Verified successful", verified_at: now }
+          : a
+      )
+    );
   };
 
   if (loading) {
@@ -189,16 +229,21 @@ export function ActionLog() {
 
       {/* Pending verification alert */}
       {pendingCount > 0 && filterStatus === "all" && (
-        <div className="bg-[rgba(255,214,10,0.08)] border border-[rgba(255,214,10,0.15)] rounded-lg p-3">
-          <div className="flex items-center gap-2 mb-1">
-            <div className="w-2 h-2 rounded-full bg-[#FFD60A] animate-pulse" />
-            <span className="font-heading text-xs text-[#FFD60A] uppercase tracking-wider">
-              {pendingCount} Pending Verification
-            </span>
+        <div className="bg-[rgba(113,113,122,0.08)] border border-[rgba(113,113,122,0.2)] rounded-lg p-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <div className="w-2 h-2 rounded-full bg-zinc-400 animate-pulse flex-shrink-0" />
+              <span className="font-heading text-xs text-zinc-400 uppercase tracking-wider">
+                {pendingCount} Pending Verification
+              </span>
+            </div>
+            <button
+              onClick={handleBulkVerify}
+              className="flex-shrink-0 text-xs px-3 py-1 bg-[rgba(16,185,129,0.12)] border border-[rgba(16,185,129,0.25)] rounded font-heading text-[#10B981] hover:bg-[rgba(16,185,129,0.22)] transition-colors"
+            >
+              Mark All as Success
+            </button>
           </div>
-          <p className="text-xs text-[rgba(255,255,255,0.4)]">
-            Actions waiting for outcome verification
-          </p>
         </div>
       )}
 
@@ -273,19 +318,19 @@ export function ActionLog() {
                     <div className="flex gap-2">
                       <button
                         onClick={() => handleVerify(action.id, "success", "Verified successful")}
-                        className="px-2 py-1 bg-[rgba(52,199,89,0.12)] border border-[rgba(52,199,89,0.2)] rounded text-xs font-heading text-[#34C759] hover:bg-[rgba(52,199,89,0.2)] transition-colors"
+                        className="px-2 py-1 bg-[rgba(16,185,129,0.12)] border border-[rgba(16,185,129,0.2)] rounded text-xs font-heading text-[#10B981] hover:bg-[rgba(16,185,129,0.22)] transition-colors"
                       >
                         SUCCESS
                       </button>
                       <button
                         onClick={() => handleVerify(action.id, "failure", "Verified failed")}
-                        className="px-2 py-1 bg-[rgba(255,69,58,0.12)] border border-[rgba(255,69,58,0.2)] rounded text-xs font-heading text-[#FF453A] hover:bg-[rgba(255,69,58,0.2)] transition-colors"
+                        className="px-2 py-1 bg-[rgba(239,68,68,0.12)] border border-[rgba(239,68,68,0.2)] rounded text-xs font-heading text-[#EF4444] hover:bg-[rgba(239,68,68,0.22)] transition-colors"
                       >
                         FAILED
                       </button>
                       <button
                         onClick={() => handleVerify(action.id, "partial", "Partially successful")}
-                        className="px-2 py-1 bg-[rgba(255,137,24,0.12)] border border-[rgba(255,137,24,0.2)] rounded text-xs font-heading text-[#FF8918] hover:bg-[rgba(255,137,24,0.2)] transition-colors"
+                        className="px-2 py-1 bg-[rgba(113,113,122,0.12)] border border-[rgba(113,113,122,0.2)] rounded text-xs font-heading text-zinc-400 hover:bg-[rgba(113,113,122,0.22)] transition-colors"
                       >
                         PARTIAL
                       </button>

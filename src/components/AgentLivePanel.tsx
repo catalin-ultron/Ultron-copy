@@ -174,10 +174,15 @@ export function AgentLivePanel({ open, onToggle, activeAgent, onAgentChange }: P
 
   return (
     <div className="flex flex-shrink-0 h-full">
-      {/* Toggle strip — always 20px wide */}
+      {/* Toggle strip — always visible, accent-coloured when closed */}
       <button
         onClick={onToggle}
-        className="w-5 flex-shrink-0 h-full bg-[#0A0A0A] border-l border-[rgba(255,255,255,0.06)] flex items-center justify-center text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.02)] transition-all"
+        className={cn(
+          "w-6 flex-shrink-0 h-full border-l flex items-center justify-center transition-all",
+          open
+            ? "bg-[#0A0A0A] border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.03)]"
+            : "bg-[rgba(218,78,36,0.06)] border-[rgba(218,78,36,0.35)] text-[#DA4E24] hover:bg-[rgba(218,78,36,0.12)]"
+        )}
         title={open ? "Collapse agent panel" : "Expand agent panel"}
       >
         {open ? (
