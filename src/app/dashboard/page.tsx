@@ -285,56 +285,10 @@ export default function CommandCenterPage() {
             </div>
           </div>
 
-          {/* Build Queue Summary */}
+          {/* Agent Output Summary */}
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Build Queue</h3>
-              <Link href="/dashboard/mission-control/queue" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
-                View all <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-            <div className="grid grid-cols-3 gap-2 mb-3">
-              <div className="text-center">
-                <div className="font-heading text-lg text-white">{queueItems.filter((q) => q.status === "queued").length}</div>
-                <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Queued</div>
-              </div>
-              <div className="text-center">
-                <div className="font-heading text-lg text-[#FFD60A]">{queueItems.filter((q) => q.status === "in_progress").length}</div>
-                <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">In Progress</div>
-              </div>
-              <div className="text-center">
-                <div className="font-heading text-lg text-[#34C759]">{queueItems.filter((q) => q.status === "shipped").length}</div>
-                <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Shipped</div>
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              {queueItems.filter((q) => q.status !== "shipped").slice(0, 3).map((item) => (
-                <div key={item.id} className="flex items-center gap-2 py-1">
-                  <span className={`text-[9px] font-heading px-1.5 py-0.5 rounded border ${
-                    item.priority === "P0"
-                      ? "text-[#FF453A] border-[rgba(255,69,58,0.2)] bg-[rgba(255,69,58,0.08)]"
-                      : item.priority === "P1"
-                      ? "text-[#FFD60A] border-[rgba(255,214,10,0.2)] bg-[rgba(255,214,10,0.08)]"
-                      : "text-[#0098F3] border-[rgba(0,152,243,0.2)] bg-[rgba(0,152,243,0.08)]"
-                  }`}>{item.priority}</span>
-                  <span className="text-xs text-[rgba(255,255,255,0.6)] truncate">{item.title}</span>
-                </div>
-              ))}
-              {queueItems.length === 0 && (
-                <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">Queue empty</p>
-              )}
-            </div>
-          </div>
-
-          {/* Quick Task Creator */}
-          <TaskCreator agents={agents} onTaskCreated={handleTaskCreated} />
-        </div>
-
-        {/* Content Drops + Revenue Summary */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Content Drops</h3>
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Agent Output</h3>
               <Link href="/dashboard/mission-control/content" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
                 View all <ArrowRight className="w-3 h-3" />
               </Link>
@@ -352,52 +306,16 @@ export default function CommandCenterPage() {
               {contentDrops.length === 0 && (
                 <div className="text-center py-4">
                   <FileText className="w-5 h-5 text-[rgba(255,255,255,0.15)] mx-auto mb-1" />
-                  <p className="text-xs text-[rgba(255,255,255,0.2)]">No content drops yet</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.2)]">No agent output yet</p>
                 </div>
               )}
             </div>
           </div>
 
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Revenue</h3>
-              <Link href="/dashboard/mission-control/revenue" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
-                View all <ArrowRight className="w-3 h-3" />
-              </Link>
-            </div>
-            {(() => {
-              const revMetric = metrics.find((m) => m.key === "revenue");
-              const emailsSent = metrics.find((m) => m.key === "emails_sent");
-              const tweetsPosted = metrics.find((m) => m.key === "tweets_posted");
-              const shipped = metrics.find((m) => m.key === "products_shipped");
-              return (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <DollarSign className="w-4 h-4 text-white" />
-                    <span className="text-lg font-heading font-bold text-white">
-                      ${revMetric ? revMetric.value.toLocaleString() : "0"}
-                    </span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.3)]">tracked</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
-                      <div className="font-heading text-sm text-white">{emailsSent?.value ?? 0}</div>
-                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Emails</div>
-                    </div>
-                    <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
-                      <div className="font-heading text-sm text-white">{tweetsPosted?.value ?? 0}</div>
-                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Tweets</div>
-                    </div>
-                    <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
-                      <div className="font-heading text-sm text-white">{shipped?.value ?? 0}</div>
-                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Shipped</div>
-                    </div>
-                  </div>
-                </div>
-              );
-            })()}
-          </div>
+          {/* Quick Task Creator */}
+          <TaskCreator agents={agents} onTaskCreated={handleTaskCreated} />
         </div>
+
       </div>
 
       {/* Metrics Bar Footer */}
