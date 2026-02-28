@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
 import { StopCircle, Sparkles, AlertCircle, User, Building2 } from "lucide-react";
+import { MAINTENANCE_MODE } from "@/lib/constants";
 import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -576,7 +577,7 @@ export default function ChatInterface({
               </button>
               <button
                 onClick={handleConfirmTasks}
-                disabled={fireLabel !== "idle"}
+                disabled={fireLabel !== "idle" || MAINTENANCE_MODE}
                 className="text-xs px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {fireLabel === "firing" ? "Firing..." : fireLabel === "done" ? "Task Created ✓" : pendingTasks.length === 1 ? "Create Task" : `Create ${pendingTasks.length} Tasks`}
@@ -612,7 +613,7 @@ export default function ChatInterface({
                   placeholder="Message Ultron..."
                   rows={1}
                   className="w-full bg-transparent text-white placeholder-[rgba(255,255,255,0.2)] resize-none text-sm outline-none min-h-[32px] max-h-[160px] leading-relaxed"
-                  disabled={streaming}
+                  disabled={streaming || MAINTENANCE_MODE}
                 />
               </div>
 
@@ -625,7 +626,7 @@ export default function ChatInterface({
                 ) : (
                   <button
                     type="submit"
-                    disabled={!input.trim()}
+                    disabled={!input.trim() || MAINTENANCE_MODE}
                     className={cn(
                       "w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200",
                       input.trim()

@@ -3,6 +3,7 @@
 import type { Agent } from "@/lib/supabase";
 import { getAgentIcon } from "./AgentManager";
 import { formatRelativeTime } from "@/lib/utils";
+import { MAINTENANCE_MODE } from "@/lib/constants";
 
 interface AgentStatusGridProps {
   agents: Agent[];
@@ -49,6 +50,11 @@ export function AgentStatusGrid({ agents }: AgentStatusGridProps) {
                   <span className="text-[10px] font-heading text-[rgba(255,255,255,0.4)] uppercase">
                     {agent.status}
                   </span>
+                  {MAINTENANCE_MODE && (
+                    <span className="text-[9px] font-medium px-1 py-0.5 rounded bg-amber-400/20 text-amber-400 leading-none">
+                      maintenance
+                    </span>
+                  )}
                 </div>
                 <span className="text-[9px] text-[rgba(255,255,255,0.2)]">
                   {agent.tasks_completed} done

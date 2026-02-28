@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Sidebar from "@/components/Sidebar";
 import FreePlanBanner from "@/components/FreePlanBanner";
+import MaintenanceBanner from "@/components/MaintenanceBanner";
 
 export default function DashboardLayout({
   children,
@@ -55,6 +56,7 @@ export default function DashboardLayout({
       {/* App content */}
       <Sidebar />
       <main className="flex-1 overflow-y-auto relative z-10 flex flex-col">
+        <MaintenanceBanner />
         <FreePlanBanner />
         <div className="flex-1 overflow-y-auto">
           {children}
