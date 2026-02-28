@@ -151,7 +151,7 @@ export function AgentLivePanel({ open, onToggle, activeAgent, onAgentChange }: P
       setActiveAgents(nextActive);
       return prev; // no state mutation — side-effect only
     });
-  }, []);
+  }, [currentAgent]);
 
   useEffect(() => {
     void pollActivity();

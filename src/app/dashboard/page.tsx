@@ -17,7 +17,6 @@ import {
   Layers,
   Zap,
   ArrowRight,
-  DollarSign,
   FileText,
   Sunrise,
   Users,
