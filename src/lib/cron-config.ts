@@ -98,8 +98,6 @@ RULES:
 export function buildGlobalCronMessage(archetype: string): string {
   const webhookSecret = process.env.WEBHOOK_SECRET || "";
   const braveKey = process.env.BRAVE_API_KEY || "";
-  const _browserbaseKey = process.env.BROWSERBASE_API_KEY || "";
-  const _browserbaseProjectId = process.env.BROWSERBASE_PROJECT_ID || "";
   const role = ARCHETYPES[archetype]?.role || archetype;
 
   if (archetype === "pulse") return buildPulseCronMessage();
