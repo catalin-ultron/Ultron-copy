@@ -91,6 +91,7 @@ export default function ChatInterface({
   const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string; priority: string }> | null>(null);
   // "idle" → "firing" → "done" → back to "idle" after 2s
   const [fireLabel, setFireLabel] = useState<"idle" | "firing" | "done">("idle");
+  const [confirmPersistFailed, setConfirmPersistFailed] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -120,8 +121,9 @@ export default function ChatInterface({
 
     // New conversation just created mid-stream — messages are already in state via
     // streaming. Skip the DB reload that would wipe them.
+    // NOTE: ref is cleared in handleSubmit's finally block, not here, so that any
+    // parent re-renders triggered by loadConversations() during streaming are also skipped.
     if (streamingNewConvRef.current) {
-      streamingNewConvRef.current = false;
       return;
     }
 
@@ -189,6 +191,7 @@ export default function ChatInterface({
     setInput("");
     setPendingTasks(null);
     setFireLabel("idle");
+    setConfirmPersistFailed(false);
     if (fireTimerRef.current) { clearTimeout(fireTimerRef.current); fireTimerRef.current = null; }
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
@@ -309,6 +312,7 @@ export default function ChatInterface({
     } finally {
       setStreaming(false);
       abortControllerRef.current = null;
+      streamingNewConvRef.current = false;
     }
   }
 
@@ -319,7 +323,7 @@ export default function ChatInterface({
     fireCompleteRef.current = false;
     setFireLabel("firing");
 
-    function complete(success: boolean) {
+    async function complete(success: boolean) {
       if (fireCompleteRef.current) return;
       fireCompleteRef.current = true;
       if (fireTimerRef.current) { clearTimeout(fireTimerRef.current); fireTimerRef.current = null; }
@@ -340,18 +344,22 @@ export default function ChatInterface({
         };
         setMessages((prev) => [...prev, confirmMsg]);
 
-        // Persist confirmation to Supabase so it survives navigation
-        supabase.auth.getSession().then(({ data: { session } }) => {
-          if (conversationId && session?.user?.id) {
-            supabase.from("messages").insert({
-              conversation_id: conversationId,
-              user_id: session.user.id,
-              role: "assistant",
-              content: confirmContent,
-              channel: "web",
-            }).then(() => {});
+        // Persist confirmation to Supabase — retry once on failure
+        const { data: { session } } = await supabase.auth.getSession();
+        if (conversationId && session?.user?.id) {
+          const payload = {
+            conversation_id: conversationId,
+            user_id: session.user.id,
+            role: "assistant",
+            content: confirmContent,
+            channel: "web",
+          };
+          const { error: e1 } = await supabase.from("messages").insert(payload);
+          if (e1) {
+            const { error: e2 } = await supabase.from("messages").insert(payload);
+            if (e2) setConfirmPersistFailed(true);
           }
-        });
+        }
 
         if (onTaskConfirmed && firstAgent) onTaskConfirmed(firstAgent);
       }
@@ -370,12 +378,12 @@ export default function ChatInterface({
       }
     }
 
-    // 3s max "Firing..." — optimistically complete after that
-    fireTimerRef.current = setTimeout(() => complete(true), 3000);
+    // 3s fallback — treat as failure so we don't show false success
+    fireTimerRef.current = setTimeout(() => void complete(false), 3000);
 
     try {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) { complete(false); return; }
+      if (!session?.access_token) { void complete(false); return; }
 
       const res = await fetch("/api/chat/tasks", {
         method: "POST",
@@ -383,9 +391,9 @@ export default function ChatInterface({
         body: JSON.stringify({ tasks: tasksSnapshot }),
       });
 
-      complete(res.ok);
+      await complete(res.ok);
     } catch {
-      complete(false);
+      void complete(false);
     }
   }
 
@@ -590,6 +598,13 @@ export default function ChatInterface({
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
         <div className="max-w-2xl mx-auto">
+          {/* Confirm persist failure warning */}
+          {confirmPersistFailed && (
+            <div className="mb-2 flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400/15 border border-amber-400/20">
+              <AlertCircle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+              <span className="text-xs text-amber-300">Task created but the confirmation message couldn&apos;t be saved — it may not appear after reload.</span>
+            </div>
+          )}
           {/* Credit balance warning */}
           {creditBalance !== null && creditBalance < 1 && (
             creditBalance <= 0 ? (
