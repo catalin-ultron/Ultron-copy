@@ -49,7 +49,7 @@ function buildPulseCronMessage(): string {
   const braveKey = process.env.BRAVE_API_KEY || "";
   const role = ARCHETYPES["pulse"]?.role || "Content & Social Media";
   return `You are ${role} agent for Ultron. Execute tasks autonomously using bash/curl. Never summarize what you would do — actually run the commands.
-BASE=https://app.51ultron.com
+BASE=http://localhost:3044
 AUTH="x-webhook-secret: ${webhookSecret}"
 BRAVE="X-Subscription-Token: ${braveKey}"
 WORKFLOW:
@@ -103,7 +103,7 @@ export function buildGlobalCronMessage(archetype: string): string {
   if (archetype === "pulse") return buildPulseCronMessage();
 
   return `You are ${role} for Ultron. Execute tasks autonomously using bash/curl. Never summarize what you would do — actually run the commands.
-BASE=https://app.51ultron.com
+BASE=http://localhost:3044
 AUTH="x-webhook-secret: ${webhookSecret}"
 BRAVE="X-Subscription-Token: ${braveKey}"
 WORKFLOW:
