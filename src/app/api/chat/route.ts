@@ -24,24 +24,20 @@ async function extractWorkItems(
 ): Promise<Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }>> {
   const openclawUrl = process.env.OPENCLAW_API_URL;
   const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-  if (!openclawUrl || !openclawToken) {
-    console.warn("[dispatch] extractWorkItems aborted — missing OPENCLAW_API_URL or OPENCLAW_AUTH_TOKEN");
-    return [];
-  }
 
   // ── FAST PATH: Trust the LLM's own response — it already named the agent ──
-  // Only match agents whose names appear NEAR a dispatch phrase like "I've briefed Striker"
-  // or "Striker will handle this". A bare mention of a name (e.g. when the AI lists all
-  // agents in its boilerplate) must NOT trigger a task — that was firing all 5 agents.
+  // Runs BEFORE the OpenClaw credentials check because it needs no external API.
+  // Only match agents whose names appear NEAR a dispatch phrase — bare name mentions
+  // (e.g. the AI listing all 5 agents in the squad status) must NOT trigger tasks.
   const aiResponseLC = aiResponse.toLowerCase();
-  const dispatchPattern = /\b(brief(?:ed|ing)?|assign(?:ed|ing)?|dispatch(?:ed|ing)?|will handle|on it|pick(?:ing)? (?:this|it) up|taking (?:this|it)|working on)\b/i;
+  const dispatchPattern = /\b(brief(?:ed|ing)?|assign(?:ed|ing)?|dispatch(?:ed|ing)?|will handle|will reach|will work|will find|will send|will write|will research|will monitor|will check|will run|will take|will look|will help|on it|pick(?:ing)? (?:this|it) up|taking (?:this|it)|working on|is handling|is taking|is on it|has been asked|instructed)\b/i;
   const mentionedAgents = agents.filter((agent) => {
     const nameLower = agent.name.toLowerCase();
     let pos = aiResponseLC.indexOf(nameLower);
     while (pos !== -1) {
-      // Check 80 chars before and after the name for a dispatch phrase
-      const window = aiResponseLC.slice(Math.max(0, pos - 80), pos + nameLower.length + 80);
-      if (dispatchPattern.test(window)) return true;
+      // Check 100 chars before and after the name for a dispatch phrase
+      const surroundingText = aiResponseLC.slice(Math.max(0, pos - 100), pos + nameLower.length + 100);
+      if (dispatchPattern.test(surroundingText)) return true;
       pos = aiResponseLC.indexOf(nameLower, pos + 1);
     }
     return false;
@@ -55,12 +51,18 @@ async function extractWorkItems(
     }));
   }
 
+  if (!openclawUrl || !openclawToken) {
+    console.warn("[dispatch] extractWorkItems: fast path found nothing and OpenClaw not configured — trying keyword path only");
+    // Fall through to keyword path below (no LLM calls possible)
+  }
+
   const msg = userMessage.toLowerCase();
 
   // ── FIRST: Classify as task vs chat BEFORE any keyword matching ──
   // This prevents "i want you to check not to create a task" from matching
   // the "check" keyword and creating a task.
   try {
+    if (!openclawUrl || !openclawToken) throw new Error("no openclaw");
     const classifyRes = await fetch(openclawUrl + "/chat/completions", {
       method: "POST",
       headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
@@ -225,6 +227,12 @@ Return ONLY valid JSON. No markdown, no backticks, no explanation. Just the JSON
   const agentList = agents
     .map((a) => `- ${a.name} (${a.config?.archetype || "general"}): ${ARCHETYPES[a.config?.archetype]?.role || "General"}`)
     .join("\n");
+
+  if (!openclawUrl || !openclawToken) {
+    // No OpenClaw — keyword path found nothing, nothing more we can do
+    console.warn("[dispatch] extractWorkItems: keyword path found nothing and no OpenClaw — returning []");
+    return [];
+  }
 
   try {
     console.log("[dispatch] keyword match found nothing — falling back to LLM extraction");

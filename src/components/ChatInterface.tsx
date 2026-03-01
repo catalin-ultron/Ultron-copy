@@ -92,6 +92,9 @@ export default function ChatInterface({
   // "idle" → "firing" → "done" → back to "idle" after 2s
   const [fireLabel, setFireLabel] = useState<"idle" | "firing" | "done">("idle");
   const [confirmPersistFailed, setConfirmPersistFailed] = useState(false);
+  // Warming-up banner shown after task creation — auto-dismisses after 45s
+  const [warmupAgent, setWarmupAgent] = useState<string | null>(null);
+  const warmupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -192,7 +195,9 @@ export default function ChatInterface({
     setPendingTasks(null);
     setFireLabel("idle");
     setConfirmPersistFailed(false);
+    setWarmupAgent(null);
     if (fireTimerRef.current) { clearTimeout(fireTimerRef.current); fireTimerRef.current = null; }
+    if (warmupTimerRef.current) { clearTimeout(warmupTimerRef.current); warmupTimerRef.current = null; }
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     const userMsg: ChatMessage = {
@@ -362,6 +367,14 @@ export default function ChatInterface({
         }
 
         if (onTaskConfirmed && firstAgent) onTaskConfirmed(firstAgent);
+
+        // Show warming-up banner for 45s then auto-dismiss
+        setWarmupAgent(firstAgent);
+        if (warmupTimerRef.current) clearTimeout(warmupTimerRef.current);
+        warmupTimerRef.current = setTimeout(() => {
+          setWarmupAgent(null);
+          warmupTimerRef.current = null;
+        }, 45000);
       }
 
       if (success) {
@@ -591,6 +604,27 @@ export default function ChatInterface({
                 {fireLabel === "firing" ? "Firing..." : fireLabel === "done" ? "Task Created ✓" : pendingTasks.length === 1 ? "Create Task" : `Create ${pendingTasks.length} Tasks`}
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Agent warming-up banner */}
+      {warmupAgent && !pendingTasks && (
+        <div className="px-6 py-2.5 border-t border-[rgba(255,255,255,0.04)]">
+          <div className="max-w-2xl mx-auto flex items-center gap-3">
+            <span className="relative flex h-2 w-2 flex-shrink-0">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#DA4E24] opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-[#DA4E24]" />
+            </span>
+            <span className="text-xs text-[rgba(255,255,255,0.4)]">
+              <span className="text-[rgba(255,255,255,0.65)]">{warmupAgent}</span> is warming up — activity will appear in your dashboard in ~30 seconds
+            </span>
+            <button
+              onClick={() => { setWarmupAgent(null); if (warmupTimerRef.current) { clearTimeout(warmupTimerRef.current); warmupTimerRef.current = null; } }}
+              className="ml-auto text-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.5)] text-xs transition-colors flex-shrink-0"
+            >
+              ✕
+            </button>
           </div>
         </div>
       )}

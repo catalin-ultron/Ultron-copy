@@ -1340,12 +1340,14 @@ export async function fireAgentByName(agentName: string): Promise<void> {
     return;
   }
   try {
-    const jobId = KNOWN_FIRE_IDS[archetype] || jobName;
-    console.log(`[fireAgentByName] Firing "${agentName}" → jobName="${jobName}" → ref="${jobId}"`);
+    // Use the job name (same format as fireAgentCronJobs) — the bridge's /cron/run
+    // endpoint matches by name. Passing a UUID that the bridge doesn't recognize was
+    // causing it to fire all jobs instead of just the one requested.
+    console.log(`[fireAgentByName] Firing "${agentName}" → jobName="${jobName}"`);
     const res = await fetch(`${bridgeUrl.replace(/\/+$/, "")}/cron/run`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-webhook-secret": secret },
-      body: JSON.stringify({ jobs: [jobId] }),
+      body: JSON.stringify({ jobs: [jobName] }),
     });
     const body = await res.text().catch(() => "");
     console.log(`[fireAgentByName] Bridge response: ${res.status} ${body.slice(0, 200)}`);
