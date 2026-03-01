@@ -6,7 +6,6 @@
  * then loops through every user and executes the full run pattern.
  */
 
-const webhookSecret = process.env.WEBHOOK_SECRET!;
 const appBaseUrl =
   process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
 
@@ -99,8 +98,8 @@ RULES:
 export function buildGlobalCronMessage(archetype: string): string {
   const webhookSecret = process.env.WEBHOOK_SECRET || "";
   const braveKey = process.env.BRAVE_API_KEY || "";
-  const browserbaseKey = process.env.BROWSERBASE_API_KEY || "";
-  const browserbaseProjectId = process.env.BROWSERBASE_PROJECT_ID || "";
+  const _browserbaseKey = process.env.BROWSERBASE_API_KEY || "";
+  const _browserbaseProjectId = process.env.BROWSERBASE_PROJECT_ID || "";
   const role = ARCHETYPES[archetype]?.role || archetype;
 
   if (archetype === "pulse") return buildPulseCronMessage();
