@@ -31,17 +31,6 @@ export function globalJobName(archetype: string): string {
 
 export const CRON_MODEL = "anthropic/claude-3.5-sonnet";
 
-// ── Hardcoded job IDs (current OpenClaw state) ───────────────────────────────
-// /cron/list returns { jobs: { jobs: [...] } } (nested), not { jobs: [...] }.
-// Rather than rely on parsing that, use these IDs directly in fireAgentByName.
-const KNOWN_FIRE_IDS: Record<string, string> = {
-  sentinel: "1889ba02-9133-49e1-86e5-193504c302ce",
-  cortex:   "7383077c-4895-413a-ac81-f2345698936f",
-  specter:  "df60b1e7-83ae-491b-aa98-a4ca6f03dde3",
-  striker:  "d8d9981c-9c6d-476d-a1a4-eaca0570c9b5",
-  pulse:    "ddd9671e-11b5-4529-a34d-2ef7a83a814f",
-};
-
 // ── Pulse-specific cron message ─────────────────────────────────────────────
 
 function buildPulseCronMessage(): string {
