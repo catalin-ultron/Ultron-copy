@@ -29,7 +29,7 @@ export function globalJobName(archetype: string): string {
 // Hardcoded to gpt-4o. Do NOT read from env — OPENCLAW_CRON_MODEL on Vercel
 // was stuck on the old gpt-4o-mini value and kept overriding this.
 
-export const CRON_MODEL = "anthropic/claude-sonnet-4";
+export const CRON_MODEL = "anthropic/claude-3.5-sonnet";
 
 // ── Hardcoded job IDs (current OpenClaw state) ───────────────────────────────
 // /cron/list returns { jobs: { jobs: [...] } } (nested), not { jobs: [...] }.

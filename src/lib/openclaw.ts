@@ -15,7 +15,7 @@ export async function streamChat(
   const client = getOpenClawClient();
 
   const stream = await client.chat.completions.create({
-    model: process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4",
+    model: process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-3.5-sonnet",
     messages: [
       { role: "system", content: systemPrompt },
       ...messages.map((m) => ({
