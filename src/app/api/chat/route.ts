@@ -30,14 +30,24 @@ async function extractWorkItems(
   }
 
   // ── FAST PATH: Trust the LLM's own response — it already named the agent ──
-  // The LLM has routing rules in its system prompt and explicitly says "I've briefed Striker".
-  // Use that instead of re-deriving from the user message (which causes mismatches).
+  // Only match agents whose names appear NEAR a dispatch phrase like "I've briefed Striker"
+  // or "Striker will handle this". A bare mention of a name (e.g. when the AI lists all
+  // agents in its boilerplate) must NOT trigger a task — that was firing all 5 agents.
   const aiResponseLC = aiResponse.toLowerCase();
-  const mentionedAgents = agents.filter((agent) =>
-    aiResponseLC.includes(agent.name.toLowerCase())
-  );
+  const dispatchPattern = /\b(brief(?:ed|ing)?|assign(?:ed|ing)?|dispatch(?:ed|ing)?|will handle|on it|pick(?:ing)? (?:this|it) up|taking (?:this|it)|working on)\b/i;
+  const mentionedAgents = agents.filter((agent) => {
+    const nameLower = agent.name.toLowerCase();
+    let pos = aiResponseLC.indexOf(nameLower);
+    while (pos !== -1) {
+      // Check 80 chars before and after the name for a dispatch phrase
+      const window = aiResponseLC.slice(Math.max(0, pos - 80), pos + nameLower.length + 80);
+      if (dispatchPattern.test(window)) return true;
+      pos = aiResponseLC.indexOf(nameLower, pos + 1);
+    }
+    return false;
+  });
   if (mentionedAgents.length > 0) {
-    console.log(`[dispatch] fast path — agent(s) named in AI response: ${mentionedAgents.map((a) => a.name).join(", ")}`);
+    console.log(`[dispatch] fast path — dispatch-context agent(s) in AI response: ${mentionedAgents.map((a) => a.name).join(", ")}`);
     return mentionedAgents.map((agent) => ({
       title: userMessage.slice(0, 200),
       assignee: agent.name,
@@ -969,7 +979,7 @@ export async function POST(req: Request) {
     // Conversation management
     let convId = conversationId;
     if (!convId) {
-      const { data: newConv } = await supabase
+      const { data: newConv, error: convErr } = await supabase
         .from("conversations")
         .insert({
           user_id: userId,
@@ -979,7 +989,11 @@ export async function POST(req: Request) {
         })
         .select("id")
         .single();
-      convId = newConv?.id;
+      if (convErr || !newConv?.id) {
+        console.error("[Chat] Failed to create conversation:", convErr?.message);
+        return Response.json({ error: "Failed to create conversation" }, { status: 500 });
+      }
+      convId = newConv.id;
     } else {
       // SECURITY: verify the conversation belongs to this user before touching it
       const { data: ownedConv } = await supabase
@@ -994,13 +1008,16 @@ export async function POST(req: Request) {
       }
     }
 
-    await supabase.from("messages").insert({
+    const { error: userMsgErr } = await supabase.from("messages").insert({
       conversation_id: convId,
       user_id: userId,
       role: "user",
       content: message,
       channel: "web",
     });
+    if (userMsgErr) {
+      console.error("[Chat] Failed to save user message:", userMsgErr.message);
+    }
 
     // ── Load agent squad status (parallel with history) ─────────────────
     // Use service role for agents + mc_action_logs to bypass RLS
@@ -1404,13 +1421,16 @@ USER REQUEST: `;
 
           // Save full response to Supabase
           if (fullResponse) {
-            await supabase.from("messages").insert({
+            const { error: asstMsgErr } = await supabase.from("messages").insert({
               conversation_id: convId,
               user_id: userId,
               role: "assistant",
               content: fullResponse,
               channel: "web",
             });
+            if (asstMsgErr) {
+              console.error("[Chat] Failed to save assistant message:", asstMsgErr.message);
+            }
             await supabase
               .from("conversations")
               .update({ updated_at: new Date().toISOString() })
