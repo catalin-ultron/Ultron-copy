@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -41,16 +41,77 @@ const navItems = [
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
+// ── RecentsSection ───────────────────────────────────────────────────────────
+// Isolated component so useSearchParams() stays out of the layout's Sidebar.
+// Wrapped in <Suspense> inside Sidebar so it never affects the layout's state.
+
+type RecentsSectionProps = {
+  conversations: ConversationItem[];
+  onNavigate: (conv: ConversationItem) => void;
+  onDelete: (id: string, e: React.MouseEvent) => void;
+};
+
+function RecentsSection({ conversations, onNavigate, onDelete }: RecentsSectionProps) {
+  const searchParams = useSearchParams();
+  const activeConvId = searchParams.get("conv");
+
+  return (
+    <div className="mt-4 px-3">
+      <p className="text-[10px] font-medium text-[rgba(255,255,255,0.2)] uppercase tracking-wider px-3 mb-1.5">
+        Recents
+      </p>
+      <div className="space-y-0.5">
+        {conversations.map((conv) => (
+          // Outer wrapper: div with hover state, two sibling buttons (no nesting)
+          <div
+            key={conv.id}
+            className={cn(
+              "flex items-center rounded-lg group hover:bg-[rgba(255,255,255,0.03)] transition-colors",
+              activeConvId === conv.id && "bg-[rgba(255,255,255,0.05)]"
+            )}
+          >
+            <button
+              onClick={() => onNavigate(conv)}
+              className="flex-1 flex items-start gap-2 px-3 py-2 min-w-0 text-left"
+            >
+              <MessageSquare className="w-3 h-3 text-[rgba(255,255,255,0.2)] flex-shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="text-[12px] text-[rgba(255,255,255,0.55)] truncate leading-snug">
+                  {conv.preview}
+                </p>
+                <p className="text-[10px] text-[rgba(255,255,255,0.25)] mt-0.5">
+                  {formatRelativeTime(conv.updated_at)}
+                </p>
+              </div>
+            </button>
+            <button
+              onClick={(e) => onDelete(conv.id, e)}
+              className="opacity-0 group-hover:opacity-100 px-2 py-2 text-[rgba(255,255,255,0.2)] hover:text-red-400 transition-all flex-shrink-0"
+            >
+              <Trash2 className="w-3 h-3" />
+            </button>
+          </div>
+        ))}
+        {conversations.length === 0 && (
+          <p className="text-[11px] text-[rgba(255,255,255,0.2)] px-3">No conversations yet</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ── Main Sidebar ─────────────────────────────────────────────────────────────
+
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const searchParams = useSearchParams();
+  // NOTE: useSearchParams() is intentionally NOT called here (layout component).
+  // It lives only in RecentsSection, which is wrapped in its own <Suspense>.
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [conversations, setConversations] = useState<ConversationItem[]>([]);
 
   const isOnChat = pathname.startsWith("/dashboard/chat");
-  const activeConvId = searchParams.get("conv");
 
   // Fetch conversations when on chat page; refresh on custom event
   useEffect(() => {
@@ -88,9 +149,19 @@ export default function Sidebar() {
     if (!session?.user?.id) return;
     await supabase.from("conversations").delete().eq("id", id).eq("user_id", session.user.id);
     setConversations((prev) => prev.filter((c) => c.id !== id));
-    if (activeConvId === id) {
+    // If the deleted conv was active, navigate to new chat
+    // (RecentsSection reads the URL, so we push from here)
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("conv") === id) {
       router.push("/dashboard/chat");
     }
+  }
+
+  function handleNavigate(conv: ConversationItem) {
+    router.push(
+      `/dashboard/chat?conv=${conv.id}&department=${conv.department || "sales"}`
+    );
+    setMobileOpen(false);
   }
 
   async function handleSignOut() {
@@ -180,49 +251,17 @@ export default function Sidebar() {
           })}
         </nav>
 
-        {/* Recents — only shown on /dashboard/chat when not collapsed */}
+        {/* Recents — only shown on /dashboard/chat when not collapsed.
+            RecentsSection is in its own Suspense so useSearchParams()
+            never bubbles up to the layout and resets its loading state. */}
         {isOnChat && !collapsed && (
-          <div className="mt-4 px-3">
-            <p className="text-[10px] font-medium text-[rgba(255,255,255,0.2)] uppercase tracking-wider px-3 mb-1.5">
-              Recents
-            </p>
-            <div className="space-y-0.5">
-              {conversations.map((conv) => (
-                <button
-                  key={conv.id}
-                  onClick={() => {
-                    router.push(
-                      `/dashboard/chat?conv=${conv.id}&department=${conv.department || "sales"}`
-                    );
-                    setMobileOpen(false);
-                  }}
-                  className={cn(
-                    "w-full flex items-start gap-2 px-3 py-2 rounded-lg text-left hover:bg-[rgba(255,255,255,0.03)] transition-colors group",
-                    activeConvId === conv.id && "bg-[rgba(255,255,255,0.05)]"
-                  )}
-                >
-                  <MessageSquare className="w-3 h-3 text-[rgba(255,255,255,0.2)] flex-shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-[12px] text-[rgba(255,255,255,0.55)] truncate leading-snug">
-                      {conv.preview}
-                    </p>
-                    <p className="text-[10px] text-[rgba(255,255,255,0.25)] mt-0.5">
-                      {formatRelativeTime(conv.updated_at)}
-                    </p>
-                  </div>
-                  <button
-                    onClick={(e) => handleDeleteConversation(conv.id, e)}
-                    className="opacity-0 group-hover:opacity-100 p-0.5 text-[rgba(255,255,255,0.2)] hover:text-red-400 transition-all flex-shrink-0"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                  </button>
-                </button>
-              ))}
-              {conversations.length === 0 && (
-                <p className="text-[11px] text-[rgba(255,255,255,0.2)] px-3">No conversations yet</p>
-              )}
-            </div>
-          </div>
+          <Suspense fallback={null}>
+            <RecentsSection
+              conversations={conversations}
+              onNavigate={handleNavigate}
+              onDelete={handleDeleteConversation}
+            />
+          </Suspense>
         )}
       </div>
 

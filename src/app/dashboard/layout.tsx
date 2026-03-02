@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Sidebar from "@/components/Sidebar";
@@ -54,9 +54,7 @@ export default function DashboardLayout({
       <div className="ambient-glow" />
 
       {/* App content */}
-      <Suspense fallback={<div className="hidden lg:block w-60 flex-shrink-0 bg-[#0A0A0A]" />}>
-        <Sidebar />
-      </Suspense>
+      <Sidebar />
       <main className="flex-1 overflow-y-auto relative z-10 flex flex-col">
         <MaintenanceBanner />
         <FreePlanBanner />
