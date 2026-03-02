@@ -915,7 +915,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" â
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-    const openclawModel = process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4";
+    const openclawModel = process.env.OPENCLAW_MODEL || "anthropic/claude-3.5-sonnet";
 
     if (!openclawUrl || !openclawToken) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
