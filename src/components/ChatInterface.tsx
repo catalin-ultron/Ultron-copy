@@ -87,6 +87,7 @@ export default function ChatInterface({
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
+  const [userPlan, setUserPlan] = useState<string | null>(null);
   const [profileIncomplete, setProfileIncomplete] = useState<boolean | null>(null);
   const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string; priority: string }> | null>(null);
   // "idle" → "firing" → "done" → back to "idle" after 2s
@@ -165,14 +166,15 @@ export default function ChatInterface({
         }
       } catch { /* ignore */ }
 
-      // Check if profile is missing business context
+      // Check if profile is missing business context + fetch plan
       try {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("business_description, website_url")
+          .select("business_description, website_url, plan")
           .eq("id", session.user.id)
           .single();
         setProfileIncomplete(!profile?.business_description || !profile?.website_url);
+        setUserPlan(profile?.plan ?? "free");
       } catch { /* ignore */ }
     }
     checkBalance();
@@ -354,7 +356,6 @@ export default function ChatInterface({
         if (conversationId && session?.user?.id) {
           const payload = {
             conversation_id: conversationId,
-            user_id: session.user.id,
             role: "assistant",
             content: confirmContent,
             channel: "web",
@@ -408,6 +409,20 @@ export default function ChatInterface({
     } catch {
       void complete(false);
     }
+  }
+
+  function handleShowPlan() {
+    if (!pendingTasks) return;
+    const tasks = pendingTasks;
+    setPendingTasks(null);
+    const lines = tasks.map((t) => `**${t.assignee}** — ${t.title}`).join("\n\n");
+    const planMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      content: `Here's the execution plan:\n\n${lines}\n\nTo put agents to work, upgrade to Max.`,
+      created_at: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, planMsg]);
   }
 
   function handleStop() {
@@ -590,19 +605,38 @@ export default function ChatInterface({
                 : `Create ${pendingTasks.length} tasks for ${Array.from(new Set(pendingTasks.map((t) => t.assignee))).join(", ")}?`}
             </div>
             <div className="flex gap-2 flex-shrink-0">
-              <button
-                onClick={() => setPendingTasks(null)}
-                className="text-xs px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
-              >
-                Skip
-              </button>
-              <button
-                onClick={handleConfirmTasks}
-                disabled={fireLabel !== "idle" || MAINTENANCE_MODE}
-                className="text-xs px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                {fireLabel === "firing" ? "Firing..." : fireLabel === "done" ? "Task Created ✓" : pendingTasks.length === 1 ? "Create Task" : `Create ${pendingTasks.length} Tasks`}
-              </button>
+              {userPlan === "free" ? (
+                <>
+                  <button
+                    onClick={handleShowPlan}
+                    className="text-xs px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+                  >
+                    Show me the plan
+                  </button>
+                  <Link
+                    href="/dashboard/settings"
+                    className="text-xs px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors"
+                  >
+                    Upgrade to Max
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <button
+                    onClick={() => setPendingTasks(null)}
+                    className="text-xs px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+                  >
+                    Skip
+                  </button>
+                  <button
+                    onClick={handleConfirmTasks}
+                    disabled={fireLabel !== "idle" || MAINTENANCE_MODE}
+                    className="text-xs px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    {fireLabel === "firing" ? "Firing..." : fireLabel === "done" ? "Task Created ✓" : pendingTasks.length === 1 ? "Create Task" : `Create ${pendingTasks.length} Tasks`}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

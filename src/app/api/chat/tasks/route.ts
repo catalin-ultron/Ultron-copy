@@ -72,7 +72,15 @@ export async function POST(req: Request) {
     const userPlan = (profile?.plan as string) || "free";
     const creditBalance: number = profile?.credit_balance ?? 0;
 
-    if (userPlan !== "free" && creditBalance <= 0) {
+    // Free plan users cannot execute agents — chat works, execution requires Max
+    if (userPlan === "free") {
+      return Response.json(
+        { error: "Agent execution requires a Max plan. Upgrade in Settings to put agents to work." },
+        { status: 403 }
+      );
+    }
+
+    if (creditBalance <= 0) {
       return Response.json(
         { error: "Insufficient credits to run agents. Top up in Settings to continue." },
         { status: 402 }

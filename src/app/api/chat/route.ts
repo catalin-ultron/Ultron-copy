@@ -1267,21 +1267,22 @@ USER REQUEST: `;
     if (calendarConnected) {
       gmailPreamble += `YOU HAVE FULL ACCESS TO THIS USER'S GOOGLE CALENDAR. You can read, create, modify, and delete calendar events. When asked about calendar or scheduling, confirm you have access and create a task to handle it. NEVER say you don't have access to Google Calendar.\n`;
     }
-    const contentIntel = getContentIntelligence();
-    const contentEnforcement = `\n\nABSOLUTE RULES FOR ALL RESPONSES:
+    // Content module only loads for content requests — saves ~4k tokens on conversational messages
+    const contentModule = isContentRequest
+      ? "\n\n" + getContentIntelligence() + `\n\nABSOLUTE RULES FOR ALL RESPONSES:
 - ZERO emoji characters ever. Not one. ❌🚀💡 = instant failure.
 - ZERO numbered lists. Write in paragraphs.
 - ZERO hashtags in body text. Max 3 hashtags at the very end if social media post.
 - NEVER say: leverage, landscape, innovative, cutting-edge, game-changing, harness, unlock, navigate, streamline, ecosystem, empower, blueprint, robust, seamless, delve, holistic.
 - NEVER start with: "Here's a...", "Great question", "Absolutely", "Sure thing", "I'd be happy to".
 - Short sentences. Direct voice. Founder talking to founder.
-- Hook first line of any content. Pattern interrupt. No warm-up.`;
+- Hook first line of any content. Pattern interrupt. No warm-up.`
+      : "";
     const systemPrompt = (gmailPreamble ? gmailPreamble + "\n" : "") +
       (webContext ? webContext + "\n\n" : "") +
-      contentIntel + "\n\n" + basePrompt + integrationContext + squadContext + contentEnforcement;
+      basePrompt + integrationContext + squadContext + contentModule;
 
-    console.log('[chat] Content intelligence loaded:', contentIntel.substring(0, 100));
-    console.log('[chat] Content enforcement at end of prompt, total length:', systemPrompt.length);
+    console.log(`[chat] System prompt length: ${systemPrompt.length}, content module loaded: ${isContentRequest}`);
 
     // Diagnostic: verify integration context actually reaches the LLM
     console.log(`[Chat] integrationContext empty=${!integrationContext}, googleConnected=${googleConnected}, googleEmail=${googleEmail || "none"}`);

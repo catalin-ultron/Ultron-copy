@@ -1,11 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
-import { cn } from "@/lib/utils";
+import { cn, formatRelativeTime } from "@/lib/utils";
 import {
   MessageSquare,
   Plug,
@@ -21,7 +21,15 @@ import {
   Users,
   Brain,
   Target,
+  Trash2,
 } from "lucide-react";
+
+type ConversationItem = {
+  id: string;
+  updated_at: string;
+  preview: string;
+  department: string | null;
+};
 
 const navItems = [
   { href: "/dashboard", label: "Command Center", icon: Shield },
@@ -36,8 +44,54 @@ const navItems = [
 export default function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [conversations, setConversations] = useState<ConversationItem[]>([]);
+
+  const isOnChat = pathname.startsWith("/dashboard/chat");
+  const activeConvId = searchParams.get("conv");
+
+  // Fetch conversations when on chat page; refresh on custom event
+  useEffect(() => {
+    if (!isOnChat) {
+      setConversations([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    async function fetchConvs() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token || cancelled) return;
+      const res = await fetch("/api/chat/conversations", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (!res.ok || cancelled) return;
+      const data = await res.json();
+      if (!cancelled) setConversations(data.conversations || []);
+    }
+
+    fetchConvs();
+
+    const handler = () => fetchConvs();
+    window.addEventListener("ultronConvsUpdated", handler);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("ultronConvsUpdated", handler);
+    };
+  }, [isOnChat]);
+
+  async function handleDeleteConversation(id: string, e: React.MouseEvent) {
+    e.stopPropagation();
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.user?.id) return;
+    await supabase.from("conversations").delete().eq("id", id).eq("user_id", session.user.id);
+    setConversations((prev) => prev.filter((c) => c.id !== id));
+    if (activeConvId === id) {
+      router.push("/dashboard/chat");
+    }
+  }
 
   async function handleSignOut() {
     await supabase.auth.signOut();
@@ -96,34 +150,81 @@ export default function Sidebar() {
         </Link>
       </div>
 
-      {/* Navigation */}
-      <nav className={cn("flex-1 space-y-0.5 overflow-y-auto", collapsed ? "px-2" : "px-3")}>
-        {navItems.map((item) => {
-          const active = isActive(item.href);
-          const Icon = item.icon;
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={() => setMobileOpen(false)}
-              title={collapsed ? item.label : undefined}
-              className={cn(
-                "flex items-center gap-3 py-2 rounded-lg text-[13px] transition-all duration-200",
-                collapsed ? "px-2 justify-center" : "px-3",
-                active
-                  ? "text-white font-medium"
-                  : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)]"
+      {/* Middle scrollable area: nav + recents */}
+      <div className="flex-1 overflow-y-auto">
+        <nav className={cn("space-y-0.5", collapsed ? "px-2" : "px-3")}>
+          {navItems.map((item) => {
+            const active = isActive(item.href);
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={() => setMobileOpen(false)}
+                title={collapsed ? item.label : undefined}
+                className={cn(
+                  "flex items-center gap-3 py-2 rounded-lg text-[13px] transition-all duration-200",
+                  collapsed ? "px-2 justify-center" : "px-3",
+                  active
+                    ? "text-white font-medium"
+                    : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)]"
+                )}
+              >
+                <Icon className={cn(
+                  "w-[16px] h-[16px] flex-shrink-0",
+                  active ? "text-white" : "text-[rgba(255,255,255,0.25)]"
+                )} />
+                {!collapsed && item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Recents — only shown on /dashboard/chat when not collapsed */}
+        {isOnChat && !collapsed && (
+          <div className="mt-4 px-3">
+            <p className="text-[10px] font-medium text-[rgba(255,255,255,0.2)] uppercase tracking-wider px-3 mb-1.5">
+              Recents
+            </p>
+            <div className="space-y-0.5">
+              {conversations.map((conv) => (
+                <button
+                  key={conv.id}
+                  onClick={() => {
+                    router.push(
+                      `/dashboard/chat?conv=${conv.id}&department=${conv.department || "sales"}`
+                    );
+                    setMobileOpen(false);
+                  }}
+                  className={cn(
+                    "w-full flex items-start gap-2 px-3 py-2 rounded-lg text-left hover:bg-[rgba(255,255,255,0.03)] transition-colors group",
+                    activeConvId === conv.id && "bg-[rgba(255,255,255,0.05)]"
+                  )}
+                >
+                  <MessageSquare className="w-3 h-3 text-[rgba(255,255,255,0.2)] flex-shrink-0 mt-0.5" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-[12px] text-[rgba(255,255,255,0.55)] truncate leading-snug">
+                      {conv.preview}
+                    </p>
+                    <p className="text-[10px] text-[rgba(255,255,255,0.25)] mt-0.5">
+                      {formatRelativeTime(conv.updated_at)}
+                    </p>
+                  </div>
+                  <button
+                    onClick={(e) => handleDeleteConversation(conv.id, e)}
+                    className="opacity-0 group-hover:opacity-100 p-0.5 text-[rgba(255,255,255,0.2)] hover:text-red-400 transition-all flex-shrink-0"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </button>
+              ))}
+              {conversations.length === 0 && (
+                <p className="text-[11px] text-[rgba(255,255,255,0.2)] px-3">No conversations yet</p>
               )}
-            >
-              <Icon className={cn(
-                "w-[16px] h-[16px] flex-shrink-0",
-                active ? "text-white" : "text-[rgba(255,255,255,0.25)]"
-              )} />
-              {!collapsed && item.label}
-            </Link>
-          );
-        })}
-      </nav>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Bottom */}
       <div className={cn("py-5 space-y-0.5 border-t border-[rgba(255,255,255,0.04)]", collapsed ? "px-2" : "px-3")}>
