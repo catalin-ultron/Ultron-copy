@@ -1016,16 +1016,15 @@ export async function POST(req: Request) {
       }
     }
 
-    const { error: userMsgErr } = await supabase.from("messages").insert({
+    console.error("[CHAT-DEBUG] Inserting message:", { conversation_id: convId, role: "user", content_length: message.length, userId_prefix: userId?.slice(0, 8) });
+    const { data: userMsgData, error: userMsgErr } = await supabase.from("messages").insert({
       conversation_id: convId,
       user_id: userId,
       role: "user",
       content: message,
       channel: "web",
-    });
-    if (userMsgErr) {
-      console.error("[Chat] Failed to save user message:", userMsgErr.message);
-    }
+    }).select("id").single();
+    console.error("[CHAT-DEBUG] Insert result:", { data: userMsgData, error: userMsgErr ? { message: userMsgErr.message, code: userMsgErr.code, details: userMsgErr.details, hint: userMsgErr.hint } : null });
 
     // ── Load agent squad status (parallel with history) ─────────────────
     // Use service role for agents + mc_action_logs to bypass RLS
@@ -1429,16 +1428,15 @@ USER REQUEST: `;
 
           // Save full response to Supabase
           if (fullResponse) {
-            const { error: asstMsgErr } = await supabase.from("messages").insert({
+            console.error("[CHAT-DEBUG] Inserting message:", { conversation_id: convId, role: "assistant", content_length: fullResponse.length, userId_prefix: userId?.slice(0, 8) });
+            const { data: asstMsgData, error: asstMsgErr } = await supabase.from("messages").insert({
               conversation_id: convId,
               user_id: userId,
               role: "assistant",
               content: fullResponse,
               channel: "web",
-            });
-            if (asstMsgErr) {
-              console.error("[Chat] Failed to save assistant message:", asstMsgErr.message);
-            }
+            }).select("id").single();
+            console.error("[CHAT-DEBUG] Insert result:", { data: asstMsgData, error: asstMsgErr ? { message: asstMsgErr.message, code: asstMsgErr.code, details: asstMsgErr.details, hint: asstMsgErr.hint } : null });
             await supabase
               .from("conversations")
               .update({ updated_at: new Date().toISOString() })
