@@ -1305,7 +1305,7 @@ USER REQUEST: `;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
     // Hardcoded to gpt-4o. Do NOT read from env — OPENCLAW_MODEL on Vercel
     // may be stale/wrong (same issue fixed in cron-config.ts).
-    const openclawModel = "openai/gpt-4o";
+    const openclawModel = "anthropic/claude-3.5-sonnet";
 
     if (!openclawUrl || !openclawToken) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
