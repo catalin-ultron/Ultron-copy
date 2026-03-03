@@ -1166,8 +1166,8 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
                   const agentNames = Array.from(new Set(extractedTasks.map((t) => t.assignee)));
                   const confirmMsg =
                     extractedTasks.length === 1
-                      ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
-                      : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
+                      ? `\n\n---\n*Task created for ${agentNames[0]}. They'll pick this up shortly.*`
+                      : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")}. They'll pick these up shortly.*`;
 
                   controller.enqueue(
                     encoder.encode(`data: ${JSON.stringify({ text: confirmMsg })}\n\n`)

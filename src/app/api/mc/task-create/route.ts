@@ -1,5 +1,6 @@
 import { authenticateMcRequest, corsHeaders } from "@/lib/mc-auth";
 import { canExecuteAgentWork } from "@/lib/plan-guard";
+import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 
 export const runtime = "edge";
 
@@ -70,6 +71,12 @@ export async function POST(req: Request) {
         { error: insertError.message },
         { status: 500, headers: corsHeaders }
       );
+    }
+
+    // Fire the assigned agent immediately (same as chat dispatch)
+    const archetype = assignee.toLowerCase();
+    if (ARCHETYPES[archetype]) {
+      fireAgentCronJobs([archetype]);
     }
 
     return Response.json({ ok: true }, { headers: corsHeaders });

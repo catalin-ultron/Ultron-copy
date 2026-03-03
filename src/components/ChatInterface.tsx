@@ -22,6 +22,7 @@ type ChatInterfaceProps = {
   department: Department;
   onConversationCreated?: (id: string) => void;
   onDepartmentChange?: (department: Department) => void;
+  onAgentDispatched?: (agentTab: string) => void;
 };
 
 const SUGGESTION_CHIPS = [
@@ -279,6 +280,7 @@ export default function ChatInterface({
   conversationId,
   department,
   onConversationCreated,
+  onAgentDispatched,
 }: ChatInterfaceProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -480,6 +482,13 @@ export default function ChatInterface({
                   setMessages((prev) =>
                     prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
                   );
+                  // Detect agent dispatch and notify sidebar
+                  if (onAgentDispatched) {
+                    const dispatchMatch = fullContent.match(/Task(?:s)? created for (\w+)/i);
+                    if (dispatchMatch) {
+                      onAgentDispatched(dispatchMatch[1].toUpperCase());
+                    }
+                  }
                 }
                 if (parsed.error) {
                   setMessages((prev) =>
@@ -596,6 +605,8 @@ export default function ChatInterface({
           {messages.map((msg) => {
             const isCreditError = msg.content.startsWith("__CREDIT_ERROR__");
             const creditErrorText = isCreditError ? msg.content.replace("__CREDIT_ERROR__", "") : "";
+            const isDailyLimit = msg.content.startsWith("__DAILY_LIMIT__");
+            const dailyLimitText = isDailyLimit ? msg.content.replace("__DAILY_LIMIT__", "") : "";
 
             if (isCreditError) {
               return (
@@ -611,6 +622,24 @@ export default function ChatInterface({
                         Add Credits
                       </Link>
                     </div>
+                  </div>
+                </div>
+              );
+            }
+
+            if (isDailyLimit) {
+              return (
+                <div key={msg.id} className="flex justify-center">
+                  <div className="px-4 py-2 rounded-lg bg-[rgba(255,255,255,0.06)]">
+                    <span className="text-xs text-[rgba(255,255,255,0.7)]">
+                      {dailyLimitText}{" · "}
+                      <Link
+                        href="/dashboard/settings"
+                        className="text-white hover:underline transition-colors font-medium"
+                      >
+                        Upgrade to Max
+                      </Link>
+                    </span>
                   </div>
                 </div>
               );
