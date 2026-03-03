@@ -39,6 +39,18 @@ export function TaskCreator({ agents, onTaskCreated }: TaskCreatorProps) {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) throw new Error("Not authenticated");
 
+      // ── Free plan guard ────────────────────────────────────────────────
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("plan")
+        .eq("id", session.user.id)
+        .single();
+      if ((profile?.plan ?? "free") === "free") {
+        setStatusMessage("Task creation requires the Max plan. Upgrade in Settings.");
+        setIsSubmitting(false);
+        return;
+      }
+
       const { data, error } = await supabase
         .from("mc_tasks")
         .insert({

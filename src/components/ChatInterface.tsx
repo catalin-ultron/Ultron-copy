@@ -81,6 +81,8 @@ export default function ChatInterface({
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
   const [lowBalance, setLowBalance] = useState(false);
+  const [userPlan, setUserPlan] = useState<"free" | "max">("free");
+  const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string }>>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -130,6 +132,21 @@ export default function ChatInterface({
       } catch { /* ignore */ }
     }
     checkBalance();
+  }, []);
+
+  // Fetch user plan on mount to drive plan-conditional UI
+  useEffect(() => {
+    async function fetchProfile() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("plan")
+        .eq("id", session.user.id)
+        .single();
+      if (profile?.plan === "max") setUserPlan("max");
+    }
+    fetchProfile();
   }, []);
 
   function autoResizeTextarea() {
@@ -209,6 +226,19 @@ export default function ChatInterface({
           setStreaming(false);
           return;
         }
+        // Handle daily limit for free users
+        if (response.status === 429) {
+          setMessages((prev) => prev.filter((m) => m.id !== assistantMsg.id));
+          const limitMsg: ChatMessage = {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: `__DAILY_LIMIT__${errorMsg}`,
+            created_at: new Date().toISOString(),
+          };
+          setMessages((prev) => [...prev, limitMsg]);
+          setStreaming(false);
+          return;
+        }
         throw new Error(errorMsg);
       }
 
@@ -252,6 +282,22 @@ export default function ChatInterface({
               } catch { /* skip */ }
             }
           }
+        }
+
+        // Detect dispatch language ("I've briefed Cortex", "On it — briefed …")
+        // and surface the task confirmation popup.
+        const responseLC = fullContent.toLowerCase();
+        const isDispatch =
+          responseLC.includes("i've briefed") ||
+          responseLC.includes("i\u2019ve briefed") ||
+          responseLC.includes("briefed") ||
+          responseLC.includes("task created");
+
+        if (isDispatch) {
+          // Extract agent name from response text (e.g. "briefed Cortex")
+          const agentMatch = fullContent.match(/briefed\s+([A-Z][a-zA-Z]+)/);
+          const assignee = agentMatch?.[1] || "Agent";
+          setPendingTasks([{ title: userMessage.slice(0, 120), assignee }]);
         }
       }
     } catch (err) {
@@ -326,6 +372,8 @@ export default function ChatInterface({
           {messages.map((msg) => {
             const isCreditError = msg.content.startsWith("__CREDIT_ERROR__");
             const creditErrorText = isCreditError ? msg.content.replace("__CREDIT_ERROR__", "") : "";
+            const isDailyLimit = msg.content.startsWith("__DAILY_LIMIT__");
+            const dailyLimitText = isDailyLimit ? msg.content.replace("__DAILY_LIMIT__", "") : "";
 
             if (isCreditError) {
               return (
@@ -339,6 +387,25 @@ export default function ChatInterface({
                         className="text-sm text-white/80 hover:text-white transition-colors mt-1 inline-block font-medium underline"
                       >
                         Add Credits
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            if (isDailyLimit) {
+              return (
+                <div key={msg.id} className="flex justify-center">
+                  <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-[rgba(218,78,36,0.12)] border border-[rgba(218,78,36,0.25)] max-w-[90%]">
+                    <AlertCircle className="w-5 h-5 text-[#DA4E24] flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-medium text-white">{dailyLimitText}</p>
+                      <Link
+                        href="/dashboard/settings"
+                        className="text-sm text-[#DA4E24] hover:underline transition-colors mt-1 inline-block font-medium"
+                      >
+                        Upgrade to Max →
                       </Link>
                     </div>
                   </div>
@@ -404,6 +471,60 @@ export default function ChatInterface({
         </div>
         )}
       </div>
+
+      {/* Task Confirmation Popup — shown when AI response contains dispatch language */}
+      {pendingTasks.length > 0 && (
+        <div
+          className="fixed inset-0 bg-black/50 flex items-end justify-center z-50 pb-8 px-4"
+          onClick={() => setPendingTasks([])}
+        >
+          <div
+            className="bg-[#1C1C1C] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 max-w-sm w-full"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 mb-2">
+              <Sparkles className="w-4 h-4 text-[#DA4E24]" />
+              <h3 className="text-sm font-semibold text-white">Agent Dispatched</h3>
+            </div>
+            <p className="text-xs text-[rgba(255,255,255,0.45)] mb-4">
+              {pendingTasks[0].assignee} has been briefed on your request.
+            </p>
+            {userPlan === "max" ? (
+              <div className="flex gap-2">
+                <button
+                  onClick={() => setPendingTasks([])}
+                  className="flex-1 py-2 px-3 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium transition-colors"
+                >
+                  Create Task
+                </button>
+                <button
+                  onClick={() => setPendingTasks([])}
+                  className="flex-1 py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] text-sm hover:text-white transition-colors"
+                >
+                  Dismiss
+                </button>
+              </div>
+            ) : (
+              <div className="flex gap-2">
+                <Link
+                  href="/dashboard/settings"
+                  onClick={() => setPendingTasks([])}
+                  className="flex-1 py-2 px-3 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium text-center transition-colors"
+                >
+                  Upgrade to Max
+                </Link>
+                <Link
+                  href="/dashboard/settings"
+                  onClick={() => setPendingTasks([])}
+                  className="flex-1 py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] text-sm text-center hover:text-white transition-colors"
+                >
+                  Show me the plan
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
