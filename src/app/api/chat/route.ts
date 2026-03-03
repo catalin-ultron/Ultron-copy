@@ -106,11 +106,11 @@ Reply with ONLY the word "task" or "chat". Nothing else.`,
     pattern: RegExp;
     weight: number; // higher = stronger primary-action signal
   }> = [
-    { archetype: "cortex",   pattern: /\b(research|analyze|check|search|look\s*up|summarize|find\s+out|investigate|report\s+on|market|trend|competitor|news)\b/i, weight: 3 },
-    { archetype: "specter",  pattern: /\b(leads?|contacts?|prospects?|companies|CFO|VP|CEO|CTO|director|decision\s*maker|outbound|pipeline)\b/i, weight: 2 },
-    { archetype: "striker",  pattern: /\b(email|outreach|send|follow\s*up|cold|warm|reply|deal|close|pitch|proposal)\b/i, weight: 2 },
-    { archetype: "pulse",    pattern: /\b(post|content|linkedin|twitter|write|draft|blog|thread|carousel|newsletter|social\s*media)\b/i, weight: 2 },
-    { archetype: "sentinel", pattern: /\b(audit|monitor|check\s*site|uptime|performance|ssl|broken\s*link|website|deploy|infra)\b/i, weight: 2 },
+    { archetype: "cortex",   pattern: /\b(research|analyze|check|search|look\s*up|summarize|find\s+out|investigate|report\s+on|market|trend|competitor|news|strategy|benchmark|compare|competitive|industry|landscape|pricing|positioning|funnel|weakness|gap|breakdown|deep\s*dive|assessment)\b/i, weight: 3 },
+    { archetype: "specter",  pattern: /\b(leads?|contacts?|prospects?|companies|CFO|VP|CEO|CTO|director|decision\s*maker|outbound|pipeline|list|find\s+companies|target|ICP|account|prospecting|scrape|enrich|database|b2b|saas|startup|founder|hiring)\b/i, weight: 2 },
+    { archetype: "striker",  pattern: /\b(email|outreach|send|follow\s*up|cold|warm|reply|deal|close|pitch|proposal|invoice|contract|negotiate|demo|meeting|calendar|schedule|crm|quota|revenue|onboard|handoff|sequence)\b/i, weight: 2 },
+    { archetype: "pulse",    pattern: /\b(post|content|linkedin|twitter|write|draft|blog|thread|carousel|newsletter|social\s*media|instagram|facebook|tiktok|youtube|social|campaign|brand|creative|caption|reel|story|hook|viral|engagement|subscriber|audience|growth|convert)\b/i, weight: 2 },
+    { archetype: "sentinel", pattern: /\b(audit|monitor|check\s*site|uptime|performance|ssl|broken\s*link|website|deploy|infra|security|scan|backup|dns|domain|server|downtime|alert|log|error|crash|bug|health\s*check|status|certificate)\b/i, weight: 2 },
   ];
 
   const matched: Array<{ archetype: string; name: string; weight: number; pos: number }> = [];
