@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, memo } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, Sparkles, AlertCircle, User, ChevronDown, ChevronRight, Lock } from "lucide-react";
+import { StopCircle, Sparkles, AlertCircle, User, ChevronRight, ArrowRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -69,16 +69,9 @@ const MarkdownContent = memo(function MarkdownContent({ content }: { content: st
   );
 });
 
-// ── Agent execution plan card for free users ─────────────────────────────────
+// ── Agent execution plan (minimal, Claude Code style) ────────────────────────
 
 const AGENT_NAMES = ["Cortex", "Specter", "Striker", "Pulse", "Sentinel"];
-const AGENT_COLORS: Record<string, string> = {
-  Cortex: "#3B82F6",
-  Specter: "#8B5CF6",
-  Striker: "#EF4444",
-  Pulse: "#10B981",
-  Sentinel: "#F59E0B",
-};
 
 function isExecutionPlan(content: string): boolean {
   const hasAgent = AGENT_NAMES.some((name) => content.includes(name));
@@ -88,27 +81,36 @@ function isExecutionPlan(content: string): boolean {
 
 interface AgentStep {
   agent: string;
-  description: string;
+  summary: string;
+  detail: string;
 }
 
-function parseAgentSteps(content: string): { intro: string; steps: AgentStep[]; expectedOutput: string; outro: string } {
+function parseAgentSteps(content: string): { intro: string; steps: AgentStep[]; expectedOutput: string } {
   const lines = content.split("\n");
   const steps: AgentStep[] = [];
   let intro = "";
   let expectedOutput = "";
-  let outro = "";
-  let phase: "intro" | "steps" | "output" | "outro" = "intro";
+  let phase: "intro" | "steps" | "output" | "done" = "intro";
 
   for (const line of lines) {
     const trimmed = line.trim();
     if (!trimmed) continue;
 
-    // Check if line starts with an agent name
-    const agentMatch = AGENT_NAMES.find((name) => trimmed.startsWith(name + " ") || trimmed.startsWith("**" + name + "**"));
+    const agentMatch = AGENT_NAMES.find((name) =>
+      trimmed.startsWith(name + " ") || trimmed.startsWith("**" + name + "**")
+    );
+
     if (agentMatch) {
       phase = "steps";
-      const desc = trimmed.replace(new RegExp(`^\\*\\*${agentMatch}\\*\\*\\s*`), "").replace(new RegExp(`^${agentMatch}\\s*`), "");
-      steps.push({ agent: agentMatch, description: desc });
+      const raw = trimmed
+        .replace(new RegExp(`^\\*\\*${agentMatch}\\*\\*\\s*`), "")
+        .replace(new RegExp(`^${agentMatch}\\s*`), "")
+        .replace(/^would\s+/i, "");
+      // First sentence fragment = summary, rest = detail
+      const firstDot = raw.indexOf(". ");
+      const summary = firstDot > 0 ? raw.slice(0, firstDot + 1) : raw;
+      const detail = firstDot > 0 ? raw.slice(firstDot + 2) : "";
+      steps.push({ agent: agentMatch, summary, detail });
       continue;
     }
 
@@ -119,27 +121,25 @@ function parseAgentSteps(content: string): { intro: string; steps: AgentStep[]; 
     }
 
     if (trimmed.includes("Upgrade to Max")) {
-      phase = "outro";
+      phase = "done";
       continue;
     }
 
     if (phase === "intro") {
       intro += (intro ? " " : "") + trimmed;
     } else if (phase === "steps" && steps.length > 0) {
-      steps[steps.length - 1].description += " " + trimmed;
+      steps[steps.length - 1].detail += (steps[steps.length - 1].detail ? " " : "") + trimmed;
     } else if (phase === "output") {
       expectedOutput += " " + trimmed;
-    } else if (phase === "outro") {
-      outro += (outro ? " " : "") + trimmed;
     }
   }
 
-  return { intro, steps, expectedOutput, outro };
+  return { intro, steps, expectedOutput };
 }
 
-function ExecutionPlanCard({ content }: { content: string }) {
+function ExecutionPlanSteps({ content, onElaborate }: { content: string; onElaborate: () => void }) {
   const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
-  const { intro, steps, expectedOutput, outro } = parseAgentSteps(content);
+  const { intro, steps, expectedOutput } = parseAgentSteps(content);
 
   function toggleStep(idx: number) {
     setExpandedSteps((prev) => {
@@ -151,55 +151,37 @@ function ExecutionPlanCard({ content }: { content: string }) {
   }
 
   return (
-    <div className="rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] overflow-hidden">
-      {/* Header */}
-      <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-2">
-        <Sparkles className="w-4 h-4 text-[#DA4E24]" />
-        <span className="text-xs font-heading font-semibold text-white uppercase tracking-wider">Execution Plan</span>
-        <Lock className="w-3 h-3 text-[rgba(255,255,255,0.25)] ml-auto" />
-      </div>
-
-      {/* Intro */}
+    <div className="text-sm leading-relaxed">
+      {/* Intro text */}
       {intro && (
-        <div className="px-4 pt-3 pb-2">
-          <p className="text-sm text-[rgba(255,255,255,0.7)] leading-relaxed">{intro}</p>
-        </div>
+        <p className="text-[rgba(255,255,255,0.7)] mb-3">{intro}</p>
       )}
 
-      {/* Agent steps */}
-      <div className="px-3 py-2 space-y-1">
+      {/* Agent steps — minimal collapsible lines */}
+      <div className="space-y-0.5 mb-3">
         {steps.map((step, idx) => {
-          const color = AGENT_COLORS[step.agent] || "#DA4E24";
           const isExpanded = expandedSteps.has(idx);
           return (
-            <div key={idx} className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] overflow-hidden">
+            <div key={idx}>
               <button
                 onClick={() => toggleStep(idx)}
-                className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+                className="flex items-start gap-2 w-full text-left py-1 group"
               >
-                {/* Agent indicator */}
-                <div
-                  className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0"
-                  style={{ backgroundColor: `${color}20` }}
-                >
-                  <span className="text-[10px] font-bold" style={{ color }}>{step.agent[0]}</span>
-                </div>
-                <span className="text-xs font-semibold flex-1" style={{ color }}>{step.agent}</span>
-                {/* Greyed progress indicator */}
-                <div className="flex items-center gap-1 mr-2">
-                  <div className="w-1.5 h-1.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
-                  <div className="w-1.5 h-1.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
-                </div>
-                {isExpanded ? (
-                  <ChevronDown className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-                ) : (
-                  <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-                )}
+                <ChevronRight
+                  className={cn(
+                    "w-3 h-3 text-[rgba(255,255,255,0.2)] mt-0.5 flex-shrink-0 transition-transform duration-150",
+                    isExpanded && "rotate-90"
+                  )}
+                />
+                <span className="text-xs text-[rgba(255,255,255,0.45)] group-hover:text-[rgba(255,255,255,0.65)] transition-colors">
+                  <span className="text-[rgba(255,255,255,0.55)]">{step.agent}</span>
+                  {" — "}
+                  {step.summary}
+                </span>
               </button>
-              {isExpanded && (
-                <div className="px-3 pb-3 pl-12">
-                  <p className="text-xs text-[rgba(255,255,255,0.55)] leading-relaxed">{step.description}</p>
+              {isExpanded && step.detail && (
+                <div className="pl-5 pb-1">
+                  <p className="text-[11px] text-[rgba(255,255,255,0.3)] leading-relaxed">{step.detail}</p>
                 </div>
               )}
             </div>
@@ -209,33 +191,66 @@ function ExecutionPlanCard({ content }: { content: string }) {
 
       {/* Expected output */}
       {expectedOutput && (
-        <div className="px-4 py-2 border-t border-[rgba(255,255,255,0.06)]">
-          <p className="text-xs text-[rgba(255,255,255,0.4)]">
-            <span className="font-medium text-[rgba(255,255,255,0.6)]">Expected output: </span>
-            {expectedOutput}
-          </p>
-        </div>
+        <p className="text-[11px] text-[rgba(255,255,255,0.3)] mb-3">{expectedOutput}</p>
       )}
 
-      {/* Upgrade CTA */}
-      <div className="px-4 py-3 border-t border-[rgba(255,255,255,0.06)]">
+      {/* Action links */}
+      <div className="flex items-center gap-4 mb-2">
         <Link
           href="/dashboard/settings"
-          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium transition-colors"
+          className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors inline-flex items-center gap-1"
         >
-          <Sparkles className="w-3.5 h-3.5" />
-          Upgrade to Max to put the agents to work
+          Upgrade to Max <ArrowRight className="w-3 h-3" />
         </Link>
+        <button
+          onClick={onElaborate}
+          className="text-xs text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.6)] transition-colors inline-flex items-center gap-1"
+        >
+          Show me more detail <ArrowRight className="w-3 h-3" />
+        </button>
       </div>
 
-      {/* Outro */}
-      {outro && (
-        <div className="px-4 pb-3">
-          <p className="text-xs text-[rgba(255,255,255,0.45)] leading-relaxed">{outro}</p>
-        </div>
-      )}
+      <p className="text-[11px] text-[rgba(255,255,255,0.2)]">
+        Or keep chatting — ask me anything about your strategy
+      </p>
     </div>
   );
+}
+
+/** Collapsed teaser shown initially before the plan expands */
+function ExecutionPlanTeaser({ onShowPlan, onElaborate }: { onShowPlan: () => void; onElaborate?: () => void }) {
+  return (
+    <div className="text-sm leading-relaxed">
+      <p className="text-[rgba(255,255,255,0.7)] mb-2">
+        I've mapped out an execution plan for this. Want to see what my agents would do?
+      </p>
+      <div className="flex items-center gap-4">
+        <button
+          onClick={onShowPlan}
+          className="text-xs text-[rgba(255,255,255,0.5)] hover:text-[rgba(255,255,255,0.8)] transition-colors inline-flex items-center gap-1"
+        >
+          Show me the plan <ArrowRight className="w-3 h-3" />
+        </button>
+        <Link
+          href="/dashboard/settings"
+          className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors inline-flex items-center gap-1"
+        >
+          Upgrade to Max <ArrowRight className="w-3 h-3" />
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/** Wrapper: shows teaser first, expands to full plan on click */
+function ExecutionPlanMessage({ content, onElaborate }: { content: string; onElaborate: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+
+  if (!expanded) {
+    return <ExecutionPlanTeaser onShowPlan={() => setExpanded(true)} />;
+  }
+
+  return <ExecutionPlanSteps content={content} onElaborate={onElaborate} />;
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
@@ -252,6 +267,8 @@ export default function ChatInterface({
   const [lowBalance, setLowBalance] = useState(false);
   const [userPlan, setUserPlan] = useState<"free" | "max">("free");
   const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string }>>([]);
+  // For free users: buffer the response while streaming to detect plan pattern
+  const [bufferingPlan, setBufferingPlan] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -420,6 +437,11 @@ export default function ChatInterface({
       const decoder = new TextDecoder();
       let fullContent = "";
 
+      // Free users: buffer response to detect plan pattern before rendering.
+      // Shows a "thinking" indicator instead of streaming raw text.
+      const shouldBuffer = userPlan === "free";
+      if (shouldBuffer) setBufferingPlan(true);
+
       if (reader) {
         while (true) {
           const { done, value } = await reader.read();
@@ -439,9 +461,12 @@ export default function ChatInterface({
                 }
                 if (parsed.text) {
                   fullContent += parsed.text;
-                  setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
-                  );
+                  // Max users: stream normally. Free users: buffer silently.
+                  if (!shouldBuffer) {
+                    setMessages((prev) =>
+                      prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
+                    );
+                  }
                 }
                 if (parsed.error) {
                   setMessages((prev) =>
@@ -451,6 +476,14 @@ export default function ChatInterface({
               } catch { /* skip */ }
             }
           }
+        }
+
+        // Free users: reveal the buffered response all at once
+        if (shouldBuffer) {
+          setBufferingPlan(false);
+          setMessages((prev) =>
+            prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
+          );
         }
 
         // Detect dispatch language ("I've briefed Cortex", "On it — briefed …")
@@ -493,13 +526,16 @@ export default function ChatInterface({
     }
   }
 
-  function handleChipClick(text: string) {
+  function sendMessage(text: string) {
     setInput(text);
-    // Auto-submit after setting input
     setTimeout(() => {
       const form = document.querySelector("form");
       if (form) form.requestSubmit();
     }, 0);
+  }
+
+  function handleChipClick(text: string) {
+    sendMessage(text);
   }
 
   const isEmpty = messages.length === 0 && !loading;
@@ -604,7 +640,10 @@ export default function ChatInterface({
                   {msg.content ? (
                     msg.role === "assistant" ? (
                       userPlan === "free" && isExecutionPlan(msg.content) ? (
-                        <ExecutionPlanCard content={msg.content} />
+                        <ExecutionPlanMessage
+                          content={msg.content}
+                          onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
+                        />
                       ) : (
                       <div className="text-sm leading-relaxed text-[rgba(255,255,255,0.9)]">
                         <MarkdownContent content={msg.content} />
@@ -620,6 +659,11 @@ export default function ChatInterface({
                       <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
                         <span className="w-3 h-3 border border-[rgba(255,255,255,0.2)] border-t-primary rounded-full animate-spin" />
                         <span className="text-xs">{msg.status}</span>
+                      </span>
+                    ) : bufferingPlan ? (
+                      <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
+                        <span className="w-3 h-3 border border-[rgba(255,255,255,0.2)] border-t-primary rounded-full animate-spin" />
+                        <span className="text-xs">Mapping execution plan…</span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5">
