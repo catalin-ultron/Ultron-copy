@@ -94,47 +94,45 @@ Reply with ONLY the word "task" or "chat". Nothing else.`,
     console.warn("[dispatch] classification failed, proceeding:", err);
   }
 
-  // ── Keyword-based fast dispatch (no LLM needed for obvious intents) ──
-  const keywordTasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> = [];
-
+  // ── Keyword-based fast dispatch ──
+  // Each agent has a regex and a priority weight. Higher weight = stronger signal.
+  // We collect all matches, then pick the single best agent — unless the user
+  // explicitly asks for multiple separate actions (detected by conjunctions).
   const findAgent = (archetype: string) =>
     agents.find((a) => a.config?.archetype === archetype)?.name || null;
 
-  if (/\b(research|analyze|check|search|look\s*up|summarize|find\s+out|investigate|report\s+on|market|trend|competitor|news)\b/i.test(msg)) {
-    const name = findAgent("cortex");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
-  }
-  if (/\b(leads?|contacts?|prospects?|companies|CFO|VP|CEO|CTO|director|decision\s*maker|outbound|pipeline)\b/i.test(msg)) {
-    const name = findAgent("specter");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
-  }
-  if (/\b(email|outreach|send|follow\s*up|cold|warm|reply|deal|close|pitch|proposal)\b/i.test(msg)) {
-    const name = findAgent("striker");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
-  }
-  if (/\b(post|content|linkedin|twitter|write|draft|blog|thread|carousel|newsletter|social\s*media)\b/i.test(msg)) {
-    const name = findAgent("pulse");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
-  }
-  if (/\b(audit|monitor|check\s*site|uptime|performance|ssl|broken\s*link|website|deploy|infra)\b/i.test(msg)) {
-    const name = findAgent("sentinel");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
+  const AGENT_KEYWORDS: Array<{
+    archetype: string;
+    pattern: RegExp;
+    weight: number; // higher = stronger primary-action signal
+  }> = [
+    { archetype: "cortex",   pattern: /\b(research|analyze|check|search|look\s*up|summarize|find\s+out|investigate|report\s+on|market|trend|competitor|news)\b/i, weight: 3 },
+    { archetype: "specter",  pattern: /\b(leads?|contacts?|prospects?|companies|CFO|VP|CEO|CTO|director|decision\s*maker|outbound|pipeline)\b/i, weight: 2 },
+    { archetype: "striker",  pattern: /\b(email|outreach|send|follow\s*up|cold|warm|reply|deal|close|pitch|proposal)\b/i, weight: 2 },
+    { archetype: "pulse",    pattern: /\b(post|content|linkedin|twitter|write|draft|blog|thread|carousel|newsletter|social\s*media)\b/i, weight: 2 },
+    { archetype: "sentinel", pattern: /\b(audit|monitor|check\s*site|uptime|performance|ssl|broken\s*link|website|deploy|infra)\b/i, weight: 2 },
+  ];
+
+  const matched: Array<{ archetype: string; name: string; weight: number; pos: number }> = [];
+  for (const ak of AGENT_KEYWORDS) {
+    const m = ak.pattern.exec(msg);
+    if (m) {
+      const name = findAgent(ak.archetype);
+      if (name) matched.push({ archetype: ak.archetype, name, weight: ak.weight, pos: m.index });
+    }
   }
 
-  // Deduplicate by assignee
-  const seen = new Set<string>();
-  const deduped = keywordTasks.filter((t) => {
-    if (seen.has(t.assignee)) return false;
-    seen.add(t.assignee);
-    return true;
-  });
+  if (matched.length > 0) {
+    // Check if user explicitly requests multiple separate actions
+    // e.g. "research competitors AND write a LinkedIn post"
+    const hasExplicitMulti = /\b(and also|and then|plus also|, and\b|then also)\b/i.test(msg)
+      || (matched.length >= 2 && /\band\b/i.test(msg));
 
-  if (deduped.length > 0) {
-    // If multiple agents matched, use LLM to split into per-agent sub-tasks
-    if (deduped.length > 1 && openclawUrl && openclawToken) {
+    if (matched.length > 1 && hasExplicitMulti && openclawUrl && openclawToken) {
+      // Multiple distinct actions requested — use LLM to split into per-agent sub-tasks
+      const agentNames = matched.map((m) => m.name).join(", ");
       try {
-        console.log(`[dispatch] ${deduped.length} agents matched — splitting into sub-tasks via LLM`);
-        const agentNames = deduped.map((t) => t.assignee).join(", ");
+        console.log(`[dispatch] ${matched.length} agents matched + explicit multi-action — splitting via LLM`);
         const splitRes = await fetch(openclawUrl + "/chat/completions", {
           method: "POST",
           headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
@@ -143,7 +141,7 @@ Reply with ONLY the word "task" or "chat". Nothing else.`,
             messages: [
               {
                 role: "system",
-                content: `You are a task router. Given a user message and a list of agents, split the message into separate sub-tasks. Return ONLY a JSON array, nothing else. Do not research, do not answer, do not generate content. Just split.
+                content: `You are a task router. Given a user message and a list of agents, split the message into separate sub-tasks — one per agent. Return ONLY a JSON array, nothing else.
 
 Example input: "find companies in Singapore, research their websites, write cold emails, create a LinkedIn post"
 Agents: Specter, Cortex, Striker, Pulse
@@ -156,7 +154,7 @@ Example output:
 ]
 
 Agents available: ${agentNames}
-Return ONLY valid JSON. No markdown, no backticks, no explanation. Just the JSON array.`,
+Return ONLY valid JSON. No markdown, no backticks, no explanation.`,
               },
               { role: "user", content: userMessage },
             ],
@@ -167,18 +165,15 @@ Return ONLY valid JSON. No markdown, no backticks, no explanation. Just the JSON
           const splitData = await splitRes.json();
           let splitContent = splitData.choices?.[0]?.message?.content || "";
           console.log(`[dispatch] LLM split raw response: ${splitContent.slice(0, 500)}`);
-
-          // Strip markdown fences if present
           splitContent = splitContent.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-
           const jsonMatch = splitContent.match(/\[[\s\S]*\]/);
           if (jsonMatch) {
             const splitItems = JSON.parse(jsonMatch[0]) as Array<{ title: string; assignee: string }>;
             const validSplit = splitItems
-              .filter((item) => item.title && deduped.some((d) => d.assignee.toLowerCase() === item.assignee?.toLowerCase()))
+              .filter((item) => item.title && matched.some((m) => m.name.toLowerCase() === item.assignee?.toLowerCase()))
               .map((item) => ({
                 title: String(item.title).slice(0, 200),
-                assignee: deduped.find((d) => d.assignee.toLowerCase() === item.assignee.toLowerCase())?.assignee || item.assignee,
+                assignee: matched.find((m) => m.name.toLowerCase() === item.assignee.toLowerCase())?.name || item.assignee,
                 priority: "P1" as const,
               }));
             if (validSplit.length > 0) {
@@ -188,11 +183,16 @@ Return ONLY valid JSON. No markdown, no backticks, no explanation. Just the JSON
           }
         }
       } catch (err) {
-        console.warn("[dispatch] LLM split failed, using keyword titles:", err);
+        console.warn("[dispatch] LLM split failed, falling back to primary agent:", err);
       }
     }
-    console.log(`[dispatch] keyword match → ${deduped.length} tasks: ${deduped.map((t) => t.assignee).join(", ")}`);
-    return deduped;
+
+    // Single agent: pick best match — earliest position in message wins ties,
+    // higher weight breaks ties at same position.
+    matched.sort((a, b) => a.pos - b.pos || b.weight - a.weight);
+    const best = matched[0];
+    console.log(`[dispatch] keyword match → 1 task: ${best.name} (${best.archetype}) [matched ${matched.length} agents, picked earliest/strongest]`);
+    return [{ title: userMessage.slice(0, 200), assignee: best.name, priority: "P1" }];
   }
 
   // ── LLM fallback for ambiguous messages ──
@@ -1151,9 +1151,29 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
 
                   console.log(`[dispatch] creating ${normalizedTasks.length} tasks: ${normalizedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
 
+                  // Dedup: skip tasks that already exist for this user with same title + active status
+                  const { data: existingTasks } = await adminDb
+                    .from("mc_tasks")
+                    .select("title")
+                    .eq("user_id", userId)
+                    .in("status", ["inbox", "in_progress"]);
+                  const existingTitles = new Set((existingTasks || []).map((t: { title: string }) => t.title));
+
+                  const newTasks = normalizedTasks.filter((task) => {
+                    if (existingTitles.has(task.title)) {
+                      console.log(`[TASK-INSERT] skipped duplicate: "${task.title.slice(0, 80)}"`);
+                      return false;
+                    }
+                    return true;
+                  });
+
+                  if (newTasks.length === 0) {
+                    console.log("[TASK-INSERT] all tasks already exist — skipping insert");
+                  }
+
                   // Create tasks — capture and log any insert errors
                   const insertResults = await Promise.all(
-                    normalizedTasks.map((task) => {
+                    newTasks.map((task) => {
                       const payload = {
                         user_id: userId,
                         title: task.title,
