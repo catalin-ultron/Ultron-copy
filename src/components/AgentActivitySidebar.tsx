@@ -75,8 +75,11 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
   // Auto-switch tab and show loading when an agent is dispatched
   useEffect(() => {
     if (!dispatchedAgent) return;
-    setActiveTab(dispatchedAgent);
-    setLoading(true);
+    // Only switch if the dispatched name is a valid tab
+    if ((AGENT_TABS as readonly string[]).includes(dispatchedAgent)) {
+      setActiveTab(dispatchedAgent as AgentTab);
+      setLoading(true);
+    }
   }, [dispatchedAgent]);
 
   // Clear loading state once the first real entry arrives for that tab

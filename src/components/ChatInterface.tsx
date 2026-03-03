@@ -484,9 +484,13 @@ export default function ChatInterface({
                   );
                   // Detect agent dispatch and notify sidebar
                   if (onAgentDispatched) {
+                    const KNOWN_AGENTS = ["SENTINEL", "CORTEX", "SPECTER", "STRIKER", "PULSE"];
                     const dispatchMatch = fullContent.match(/Task(?:s)? created for (\w+)/i);
                     if (dispatchMatch) {
-                      onAgentDispatched(dispatchMatch[1].toUpperCase());
+                      const raw = dispatchMatch[1].toUpperCase();
+                      // Match against known agents (exact or prefix, e.g. "Cort" → "CORTEX")
+                      const matched = KNOWN_AGENTS.find((a) => a === raw || a.startsWith(raw));
+                      if (matched) onAgentDispatched(matched);
                     }
                   }
                 }
