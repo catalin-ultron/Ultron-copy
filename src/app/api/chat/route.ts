@@ -1106,12 +1106,21 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
               const isDispatchResponse =
                 responseLC.includes("i've briefed") ||
                 responseLC.includes("i\u2019ve briefed") ||
+                responseLC.includes("i'll brief") ||
+                responseLC.includes("i\u2019ll brief") ||
+                responseLC.includes("i'll get") ||
+                responseLC.includes("i\u2019ll get") ||
+                responseLC.includes("briefing") ||
+                responseLC.includes("dispatching") ||
+                responseLC.includes("assigning this to") ||
+                responseLC.includes("passing this to") ||
                 responseLC.includes("on it") ||
                 responseLC.includes("task created") ||
                 responseLC.includes("assigned to") ||
                 responseLC.includes("will handle") ||
                 responseLC.includes("pick this up") ||
-                responseLC.includes("they'll");
+                responseLC.includes("they'll") ||
+                responseLC.includes("they\u2019ll");
 
               if (!isDispatchResponse) {
                 console.log(`[dispatch] skipped — AI response was conversational (no dispatch language found)`);
@@ -1142,22 +1151,31 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
 
                   console.log(`[dispatch] creating ${normalizedTasks.length} tasks: ${normalizedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
 
-                  // Create tasks silently
-                  await Promise.all(
+                  // Create tasks — capture and log any insert errors
+                  const insertResults = await Promise.all(
                     normalizedTasks.map((task) => {
-                      console.error(`[dispatch] saving mc_task assignee="${task.assignee}" title="${task.title.slice(0, 80)}"`);
+                      const payload = {
+                        user_id: userId,
+                        title: task.title,
+                        description: `Task from chat: ${message}`,
+                        status: "inbox",
+                        assignee: task.assignee,
+                        priority: task.priority,
+                      };
+                      console.error(`[TASK-INSERT] about to insert: ${JSON.stringify(payload)}`);
                       return adminDb
                         .from("mc_tasks")
-                        .insert({
-                          user_id: userId,
-                          title: task.title,
-                          description: `Task from chat: ${message}`,
-                          status: "inbox",
-                          assignee: task.assignee,
-                          priority: task.priority,
-                        });
+                        .insert(payload)
+                        .select();
                     })
                   );
+
+                  for (const result of insertResults) {
+                    console.error(`[TASK-INSERT] result: ${JSON.stringify(result.data)}`);
+                    if (result.error) {
+                      console.error(`[TASK-INSERT] ERROR: ${JSON.stringify(result.error)}`);
+                    }
+                  }
 
                   // Fire relevant agents (deduplicate archetypes)
                   const archetypes = Array.from(

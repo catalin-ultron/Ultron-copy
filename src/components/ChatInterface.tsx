@@ -484,8 +484,9 @@ export default function ChatInterface({
                   // Detect agent dispatch mid-stream and notify sidebar immediately
                   if (onAgentDispatched) {
                     const KNOWN_AGENTS = ["SENTINEL", "CORTEX", "SPECTER", "STRIKER", "PULSE"];
-                    // Match "briefed Cortex" or "Task created for Cortex"
-                    const dispatchMatch = fullContent.match(/(?:briefed|Task(?:s)? created for)\s+([A-Z][a-zA-Z]+)/);
+                    const dispatchMatch = fullContent.match(
+                      /(?:briefed|briefing|dispatching|i[''\u2019]ll\s+(?:brief|get)|assigning\s+this\s+to|passing\s+this\s+to|Task(?:s)?\s+created\s+for)\s+\**([A-Za-z]+)\**/i
+                    );
                     if (dispatchMatch) {
                       const raw = dispatchMatch[1].toUpperCase();
                       const matched = KNOWN_AGENTS.find((a) => a === raw || a.startsWith(raw));

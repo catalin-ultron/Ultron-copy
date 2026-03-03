@@ -60,34 +60,44 @@ interface ActivityEntry {
   agent_name?: string;
 }
 
+interface DispatchEvent {
+  agent: AgentTab;
+  time: number;
+}
+
 interface AgentActivitySidebarProps {
-  /** Agent tab to auto-select when dispatching (e.g. "CORTEX") */
-  dispatchedAgent?: AgentTab | null;
+  /** Agent dispatch event with timestamp — always triggers tab switch */
+  dispatchedAgent?: DispatchEvent | null;
 }
 
 export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivitySidebarProps) {
   const [activeTab, setActiveTab] = useState<AgentTab>("SENTINEL");
   const [activities, setActivities] = useState<ActivityEntry[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [justDispatched, setJustDispatched] = useState(false);
+  const dispatchTimeRef = useRef<number>(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Auto-switch tab and show loading when an agent is dispatched
+  // Auto-switch tab when an agent is dispatched (timestamp ensures re-fires)
   useEffect(() => {
     if (!dispatchedAgent) return;
-    // Only switch if the dispatched name is a valid tab
-    if ((AGENT_TABS as readonly string[]).includes(dispatchedAgent)) {
-      setActiveTab(dispatchedAgent as AgentTab);
-      setLoading(true);
-    }
-  }, [dispatchedAgent]);
+    setActiveTab(dispatchedAgent.agent);
+    setJustDispatched(true);
+    dispatchTimeRef.current = dispatchedAgent.time;
 
-  // Clear loading state once the first real entry arrives for that tab
+    // Auto-clear after 60s as a safety net
+    const timer = setTimeout(() => setJustDispatched(false), 60_000);
+    return () => clearTimeout(timer);
+  }, [dispatchedAgent?.agent, dispatchedAgent?.time]);
+
+  // Clear justDispatched when a NEW activity arrives after dispatch time
   useEffect(() => {
-    if (loading && activities.length > 0) {
-      setLoading(false);
+    if (!justDispatched || activities.length === 0) return;
+    const newest = activities[0];
+    if (newest && new Date(newest.created_at).getTime() > dispatchTimeRef.current) {
+      setJustDispatched(false);
     }
-  }, [loading, activities.length]);
+  }, [justDispatched, activities]);
 
   // Get user session
   useEffect(() => {
@@ -225,8 +235,8 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
       {/* Activity feed */}
       <div ref={scrollRef} className="flex-1 overflow-y-auto">
         <div className="p-3 space-y-0.5">
-          {/* Loading state while waiting for first activity */}
-          {loading && activities.length === 0 && (
+          {/* Loading state — shown whenever an agent was just dispatched */}
+          {justDispatched && (
             <div className="flex items-center gap-3 py-2 px-2 rounded-lg">
               <div className="w-4 h-4 rounded-full border-2 border-[rgba(255,255,255,0.15)] border-t-white animate-spin shrink-0" />
               <span className="text-xs text-[rgba(255,255,255,0.5)] animate-pulse">
@@ -255,7 +265,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
             );
           })}
 
-          {!loading && activities.length === 0 && (
+          {!justDispatched && activities.length === 0 && (
             <div className="text-center py-12">
               <AgentIcon className="w-8 h-8 mx-auto mb-3" style={{ color: `${meta.color}30` }} />
               <p className="text-[11px] text-[rgba(255,255,255,0.45)] font-heading">
