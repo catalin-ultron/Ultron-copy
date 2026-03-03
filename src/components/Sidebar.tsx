@@ -84,7 +84,7 @@ export default function Sidebar() {
       {/* New Chat button */}
       <div className={cn("pb-5", collapsed ? "px-2" : "px-4")}>
         <Link
-          href="/dashboard/chat"
+          href="/dashboard/chat?new=1"
           className={cn(
             "w-full flex items-center justify-center gap-2 text-sm font-medium py-2.5 rounded-xl border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all duration-200",
             collapsed ? "px-2" : "px-4"

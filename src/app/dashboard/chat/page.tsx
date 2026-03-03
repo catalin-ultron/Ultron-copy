@@ -8,7 +8,7 @@ import { Conversation } from "@/lib/supabase";
 import ChatInterface from "@/components/ChatInterface";
 import AgentActivitySidebar from "@/components/AgentActivitySidebar";
 import { cn, formatRelativeTime } from "@/lib/utils";
-import { MessageSquare, Trash2 } from "lucide-react";
+import { MessageSquare, Trash2, Plus } from "lucide-react";
 
 function ChatPageInner() {
   const searchParams = useSearchParams();
@@ -38,14 +38,21 @@ function ChatPageInner() {
     }
   }, []);
 
-  // On mount: get session, load conversations, auto-select the most recent
+  // On mount: get session, load conversations
+  // If ?new=1 is set, start with a blank chat; otherwise auto-select most recent
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       if (!session) return;
       setUserId(session.user.id);
-      loadConversations(session.user.id, true);
+      const isNew = searchParams.get("new") === "1";
+      if (isNew) {
+        setActiveConversation(null);
+        loadConversations(session.user.id, false);
+      } else {
+        loadConversations(session.user.id, true);
+      }
     });
-  }, [loadConversations]);
+  }, [loadConversations, searchParams]);
 
   function handleConversationCreated(id: string) {
     setActiveConversation(id);
@@ -66,8 +73,15 @@ function ChatPageInner() {
     <div className="flex h-full">
       {/* Conversation history */}
       <div className="w-56 shrink-0 border-r border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex flex-col">
-        <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+        <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center justify-between">
           <span className="font-heading text-[10px] text-[rgba(255,255,255,0.55)] uppercase tracking-wider">History</span>
+          <button
+            onClick={() => setActiveConversation(null)}
+            className="p-1 rounded hover:bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+            title="New chat"
+          >
+            <Plus className="w-3.5 h-3.5" />
+          </button>
         </div>
         <div className="flex-1 overflow-y-auto">
           {conversations.map((conv) => (
