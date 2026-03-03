@@ -380,7 +380,16 @@ async function ensureProfile(
     .eq("id", userId)
     .single();
 
-  if (existing) return existing;
+  if (existing) {
+    // Backfill workspace_code if profile exists but has none (DB trigger race)
+    if (!existing.workspace_code) {
+      const code = generateWorkspaceCode();
+      const adminDb = createClient(supabaseUrl, supabaseServiceKey);
+      await adminDb.from("profiles").update({ workspace_code: code }).eq("id", userId);
+      existing.workspace_code = code;
+    }
+    return existing;
+  }
 
   const { data: newProfile } = await supabase
     .from("profiles")
