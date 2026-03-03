@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, memo } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, Sparkles, AlertCircle, User, ChevronRight, ArrowRight } from "lucide-react";
+import { StopCircle, Sparkles, AlertCircle, User, ChevronRight, ArrowRight, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -137,7 +137,18 @@ function parseAgentSteps(content: string): { intro: string; steps: AgentStep[]; 
   return { intro, steps, expectedOutput };
 }
 
-function ExecutionPlanSteps({ content, onElaborate }: { content: string; onElaborate: () => void }) {
+/** Structured plan view — used for both compact (level 1) and detailed (level 2) */
+function ExecutionPlanSteps({
+  content,
+  isStreaming,
+  showElaborate,
+  onElaborate,
+}: {
+  content: string;
+  isStreaming?: boolean;
+  showElaborate: boolean;
+  onElaborate?: () => void;
+}) {
   const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
   const { intro, steps, expectedOutput } = parseAgentSteps(content);
 
@@ -194,63 +205,71 @@ function ExecutionPlanSteps({ content, onElaborate }: { content: string; onElabo
         <p className="text-[11px] text-[rgba(255,255,255,0.3)] mb-3">{expectedOutput}</p>
       )}
 
-      {/* Action links */}
-      <div className="flex items-center gap-4 mb-2">
-        <Link
-          href="/dashboard/settings"
-          className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors inline-flex items-center gap-1"
-        >
-          Upgrade to Max <ArrowRight className="w-3 h-3" />
-        </Link>
-        <button
-          onClick={onElaborate}
-          className="text-xs text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.6)] transition-colors inline-flex items-center gap-1"
-        >
-          Show me more detail <ArrowRight className="w-3 h-3" />
-        </button>
-      </div>
+      {/* Streaming cursor */}
+      {isStreaming && (
+        <span className="inline-flex items-center gap-1.5 mb-3">
+          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
+          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
+          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
+        </span>
+      )}
 
-      <p className="text-[11px] text-[rgba(255,255,255,0.2)]">
-        Or keep chatting — ask me anything about your strategy
-      </p>
+      {/* Action links — only show when not streaming */}
+      {!isStreaming && (
+        <>
+          <div className="flex items-center gap-4 mb-2">
+            <Link
+              href="/dashboard/settings"
+              className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors inline-flex items-center gap-1"
+            >
+              Upgrade to Max <ArrowRight className="w-3 h-3" />
+            </Link>
+            {showElaborate && onElaborate && (
+              <button
+                onClick={onElaborate}
+                className="text-xs text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.6)] transition-colors inline-flex items-center gap-1"
+              >
+                Show me more detail <ArrowRight className="w-3 h-3" />
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] text-[rgba(255,255,255,0.2)]">
+            Or keep chatting — ask me anything about your strategy
+          </p>
+        </>
+      )}
     </div>
   );
 }
 
-/** Collapsed teaser shown initially before the plan expands */
-function ExecutionPlanTeaser({ onShowPlan }: { onShowPlan: () => void }) {
+/**
+ * Wrapper for execution plan messages.
+ * - planLevel tracks how many plan renders have happened in the conversation.
+ * - Level 1 (first plan): shows "Show me more detail" + "Upgrade to Max"
+ * - Level 2+ (elaborated plan): only shows "Upgrade to Max" + keep chatting
+ */
+function ExecutionPlanMessage({
+  content,
+  isStreaming,
+  planLevel,
+  onElaborate,
+}: {
+  content: string;
+  isStreaming?: boolean;
+  planLevel: number;
+  onElaborate: () => void;
+}) {
+  // Level 1 = first plan, show elaborate button. Level 2+ = no elaborate button.
+  const showElaborate = planLevel <= 1;
+
   return (
-    <div className="text-sm leading-relaxed">
-      <p className="text-[rgba(255,255,255,0.7)] mb-2">
-        I&apos;ve mapped out an execution plan for this. Want to see what my agents would do?
-      </p>
-      <div className="flex items-center gap-4">
-        <button
-          onClick={onShowPlan}
-          className="text-xs text-[rgba(255,255,255,0.5)] hover:text-[rgba(255,255,255,0.8)] transition-colors inline-flex items-center gap-1"
-        >
-          Show me the plan <ArrowRight className="w-3 h-3" />
-        </button>
-        <Link
-          href="/dashboard/settings"
-          className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors inline-flex items-center gap-1"
-        >
-          Upgrade to Max <ArrowRight className="w-3 h-3" />
-        </Link>
-      </div>
-    </div>
+    <ExecutionPlanSteps
+      content={content}
+      isStreaming={isStreaming}
+      showElaborate={showElaborate}
+      onElaborate={onElaborate}
+    />
   );
-}
-
-/** Wrapper: shows teaser first, expands to full plan on click */
-function ExecutionPlanMessage({ content, onElaborate }: { content: string; onElaborate: () => void }) {
-  const [expanded, setExpanded] = useState(false);
-
-  if (!expanded) {
-    return <ExecutionPlanTeaser onShowPlan={() => setExpanded(true)} />;
-  }
-
-  return <ExecutionPlanSteps content={content} onElaborate={onElaborate} />;
 }
 
 // ── Main component ──────────────────────────────────────────────────────────
@@ -267,8 +286,9 @@ export default function ChatInterface({
   const [lowBalance, setLowBalance] = useState(false);
   const [userPlan, setUserPlan] = useState<"free" | "max">("free");
   const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string }>>([]);
-  // For free users: buffer the response while streaming to detect plan pattern
-  const [bufferingPlan, setBufferingPlan] = useState(false);
+  const [dailyLimitReached, setDailyLimitReached] = useState(false);
+  // Track the ID of the currently-streaming assistant message
+  const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -345,7 +365,7 @@ export default function ChatInterface({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!input.trim() || streaming) return;
+    if (!input.trim() || streaming || dailyLimitReached) return;
 
     const userMessage = input.trim();
     setInput("");
@@ -367,6 +387,7 @@ export default function ChatInterface({
     };
     setMessages((prev) => [...prev, assistantMsg]);
     setStreaming(true);
+    setStreamingMsgId(assistantMsg.id);
 
     try {
       abortControllerRef.current = new AbortController();
@@ -410,19 +431,17 @@ export default function ChatInterface({
           };
           setMessages((prev) => [...prev, creditMsg]);
           setStreaming(false);
+          setStreamingMsgId(null);
           return;
         }
-        // Handle daily limit for free users
+        // Handle daily limit for free users — show popup overlay, disable chat
         if (response.status === 429) {
           setMessages((prev) => prev.filter((m) => m.id !== assistantMsg.id));
-          const limitMsg: ChatMessage = {
-            id: crypto.randomUUID(),
-            role: "assistant",
-            content: `__DAILY_LIMIT__${errorMsg}`,
-            created_at: new Date().toISOString(),
-          };
-          setMessages((prev) => [...prev, limitMsg]);
+          // Also remove the user message we just added (it was rejected)
+          setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
+          setDailyLimitReached(true);
           setStreaming(false);
+          setStreamingMsgId(null);
           return;
         }
         throw new Error(errorMsg);
@@ -437,11 +456,7 @@ export default function ChatInterface({
       const decoder = new TextDecoder();
       let fullContent = "";
 
-      // Free users: buffer response to detect plan pattern before rendering.
-      // Shows a "thinking" indicator instead of streaming raw text.
-      const shouldBuffer = userPlan === "free";
-      if (shouldBuffer) setBufferingPlan(true);
-
+      // Stream progressively for all users (no buffering)
       if (reader) {
         while (true) {
           const { done, value } = await reader.read();
@@ -461,12 +476,9 @@ export default function ChatInterface({
                 }
                 if (parsed.text) {
                   fullContent += parsed.text;
-                  // Max users: stream normally. Free users: buffer silently.
-                  if (!shouldBuffer) {
-                    setMessages((prev) =>
-                      prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
-                    );
-                  }
+                  setMessages((prev) =>
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
+                  );
                 }
                 if (parsed.error) {
                   setMessages((prev) =>
@@ -476,14 +488,6 @@ export default function ChatInterface({
               } catch { /* skip */ }
             }
           }
-        }
-
-        // Free users: reveal the buffered response all at once
-        if (shouldBuffer) {
-          setBufferingPlan(false);
-          setMessages((prev) =>
-            prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
-          );
         }
 
         // Detect dispatch language ("I've briefed Cortex", "On it — briefed …")
@@ -506,11 +510,12 @@ export default function ChatInterface({
       if (err instanceof Error && err.name !== "AbortError") {
         const errorMessage = err instanceof Error ? err.message : "Failed to get response";
         setMessages((prev) =>
-          prev.map((m) => m.id === assistantMsg.id ? { ...m, content: `Error: ${errorMessage}` } : m)
+          prev.map((m) => m.id === streamingMsgId ? { ...m, content: `Error: ${errorMessage}` } : m)
         );
       }
     } finally {
       setStreaming(false);
+      setStreamingMsgId(null);
       abortControllerRef.current = null;
     }
   }
@@ -538,7 +543,20 @@ export default function ChatInterface({
     sendMessage(text);
   }
 
+  // Count how many execution plan messages exist so far to determine plan level
+  function getPlanLevel(msgId: string): number {
+    let count = 0;
+    for (const m of messages) {
+      if (m.role === "assistant" && m.content && isExecutionPlan(m.content)) {
+        count++;
+      }
+      if (m.id === msgId) break;
+    }
+    return count;
+  }
+
   const isEmpty = messages.length === 0 && !loading;
+  const chatDisabled = streaming || dailyLimitReached;
 
   if (loading) {
     return (
@@ -577,8 +595,6 @@ export default function ChatInterface({
           {messages.map((msg) => {
             const isCreditError = msg.content.startsWith("__CREDIT_ERROR__");
             const creditErrorText = isCreditError ? msg.content.replace("__CREDIT_ERROR__", "") : "";
-            const isDailyLimit = msg.content.startsWith("__DAILY_LIMIT__");
-            const dailyLimitText = isDailyLimit ? msg.content.replace("__DAILY_LIMIT__", "") : "";
 
             if (isCreditError) {
               return (
@@ -599,24 +615,7 @@ export default function ChatInterface({
               );
             }
 
-            if (isDailyLimit) {
-              return (
-                <div key={msg.id} className="flex justify-center">
-                  <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-[rgba(218,78,36,0.12)] border border-[rgba(218,78,36,0.25)] max-w-[90%]">
-                    <AlertCircle className="w-5 h-5 text-[#DA4E24] flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-white">{dailyLimitText}</p>
-                      <Link
-                        href="/dashboard/settings"
-                        className="text-sm text-[#DA4E24] hover:underline transition-colors mt-1 inline-block font-medium"
-                      >
-                        Upgrade to Max →
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              );
-            }
+            const isMsgStreaming = msg.id === streamingMsgId;
 
             return (
               <div
@@ -642,6 +641,8 @@ export default function ChatInterface({
                       userPlan === "free" && isExecutionPlan(msg.content) ? (
                         <ExecutionPlanMessage
                           content={msg.content}
+                          isStreaming={isMsgStreaming}
+                          planLevel={getPlanLevel(msg.id)}
                           onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
                         />
                       ) : (
@@ -659,11 +660,6 @@ export default function ChatInterface({
                       <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
                         <span className="w-3 h-3 border border-[rgba(255,255,255,0.2)] border-t-primary rounded-full animate-spin" />
                         <span className="text-xs">{msg.status}</span>
-                      </span>
-                    ) : bufferingPlan ? (
-                      <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
-                        <span className="w-3 h-3 border border-[rgba(255,255,255,0.2)] border-t-primary rounded-full animate-spin" />
-                        <span className="text-xs">Mapping execution plan…</span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5">
@@ -745,9 +741,9 @@ export default function ChatInterface({
 
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
-        <div className="max-w-2xl mx-auto">
+        <div className="max-w-2xl mx-auto relative">
           {/* Low balance warning banner */}
-          {lowBalance && (
+          {lowBalance && !dailyLimitReached && (
             <div className="mb-2 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EF4444]">
               <AlertCircle className="w-3.5 h-3.5 text-white flex-shrink-0" />
               <span className="text-xs font-medium text-white">
@@ -758,7 +754,46 @@ export default function ChatInterface({
               </span>
             </div>
           )}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-2xl overflow-hidden">
+
+          {/* Daily limit popup — overlays the chat input */}
+          {dailyLimitReached && (
+            <div className="absolute bottom-full left-0 right-0 mb-2 z-10">
+              <div className="bg-[#1C1C1C] border border-[rgba(218,78,36,0.25)] rounded-2xl p-4 shadow-lg">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <AlertCircle className="w-5 h-5 text-[#DA4E24] flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm font-medium text-white mb-1">
+                        You&apos;ve reached your daily limit
+                      </p>
+                      <p className="text-xs text-[rgba(255,255,255,0.45)] mb-3">
+                        Upgrade to Max for unlimited messages and agent execution.
+                      </p>
+                      <Link
+                        href="/dashboard/settings"
+                        className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium transition-colors"
+                      >
+                        Upgrade to Max <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => setDailyLimitReached(false)}
+                    className="text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors flex-shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className={cn(
+            "border rounded-2xl overflow-hidden transition-colors",
+            dailyLimitReached
+              ? "border-[rgba(218,78,36,0.2)] opacity-50"
+              : "border-[rgba(255,255,255,0.08)]"
+          )}>
             <form onSubmit={handleSubmit}>
               <div className="px-4 pt-4 pb-2">
                 <textarea
@@ -766,10 +801,10 @@ export default function ChatInterface({
                   value={input}
                   onChange={(e) => { setInput(e.target.value); autoResizeTextarea(); }}
                   onKeyDown={handleKeyDown}
-                  placeholder="Message Ultron..."
+                  placeholder={dailyLimitReached ? "Daily limit reached — upgrade to continue" : "Message Ultron..."}
                   rows={1}
                   className="w-full bg-transparent text-white placeholder-[rgba(255,255,255,0.2)] resize-none text-sm outline-none min-h-[32px] max-h-[160px] leading-relaxed"
-                  disabled={streaming}
+                  disabled={chatDisabled}
                 />
               </div>
 
@@ -782,10 +817,10 @@ export default function ChatInterface({
                 ) : (
                   <button
                     type="submit"
-                    disabled={!input.trim()}
+                    disabled={!input.trim() || dailyLimitReached}
                     className={cn(
                       "w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200",
-                      input.trim()
+                      input.trim() && !dailyLimitReached
                         ? "bg-[#DA4E24] hover:bg-[#E8622C]"
                         : "bg-[rgba(255,255,255,0.04)]"
                     )}
@@ -796,7 +831,7 @@ export default function ChatInterface({
                       width={14}
                       height={14}
                       style={{
-                        opacity: input.trim() ? 1 : 0.3,
+                        opacity: input.trim() && !dailyLimitReached ? 1 : 0.3,
                       }}
                     />
                   </button>
