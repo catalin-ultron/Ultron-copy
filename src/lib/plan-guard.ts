@@ -1,7 +1,8 @@
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
+import { SupabaseClient } from "@supabase/supabase-js";
+
 export async function canExecuteAgentWork(
   userId: string,
-  supabase: any
+  supabase: SupabaseClient
 ): Promise<{ allowed: boolean; reason?: string }> {
   const { data: profile } = await supabase
     .from("profiles")
