@@ -937,7 +937,11 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" â
     });
 
     const squadContext = buildSquadContext(agentsList, recentActions);
-    const systemPrompt = basePrompt + integrationContext + squadContext;
+    let systemPrompt = basePrompt + integrationContext + squadContext;
+
+    if (isFreeUser) {
+      systemPrompt += "\n\nIMPORTANT: You cannot dispatch agents on the free plan. Never say On it, I have briefed, or any dispatch language. Instead describe what agents WOULD do and tell the user to upgrade to Max for execution.";
+    }
 
     const fullMessages = [
       { role: "system", content: systemPrompt },
@@ -949,7 +953,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" â
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-    const openclawModel = process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4";
+    const openclawModel = process.env.OPENCLAW_MODEL || "anthropic/claude-3.5-sonnet";
 
     if (!openclawUrl || !openclawToken) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
