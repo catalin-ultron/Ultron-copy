@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { Department } from "@/lib/skills";
 import { Conversation } from "@/lib/supabase";
 import ChatInterface from "@/components/ChatInterface";
+import AgentActivitySidebar from "@/components/AgentActivitySidebar";
 import { cn, formatRelativeTime } from "@/lib/utils";
 import { Plus, MessageSquare, Trash2, PanelLeftClose, PanelLeft } from "lucide-react";
 
@@ -138,6 +139,9 @@ function ChatPageInner() {
           onDepartmentChange={setDepartment}
         />
       </div>
+
+      {/* Right sidebar — live agent activity */}
+      <AgentActivitySidebar />
     </div>
   );
 }
