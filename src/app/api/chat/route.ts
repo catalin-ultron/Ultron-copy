@@ -946,32 +946,36 @@ export async function POST(req: Request) {
     const adminCount = createClient(supabaseUrl, supabaseServiceKey);
 
     if (isFreeUser) {
-      // Free plan gate 1: 10 total chat messages across all conversations
-      const { count: messageCount } = await adminCount
-        .from("messages")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId)
-        .eq("role", "user");
+      // Free plan: 10 messages per day limit
+      // messages table has no user_id column — must scope through conversations
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
 
-      if ((messageCount || 0) >= 10) {
-        return Response.json(
-          { error: "You've used your 10 free messages. Upgrade to Max to continue." },
-          { status: 402 }
-        );
-      }
-
-      // Free plan gate 2: 5 total tasks allowed
-      const { count: taskCount } = await adminCount
-        .from("mc_tasks")
-        .select("id", { count: "exact", head: true })
+      const { data: userConvs } = await adminCount
+        .from("conversations")
+        .select("id")
         .eq("user_id", userId);
 
-      if ((taskCount || 0) >= 5) {
+      const userConvIds = (userConvs || []).map((c: { id: string }) => c.id);
+      let dailyMessages = 0;
+
+      if (userConvIds.length > 0) {
+        const { count } = await adminCount
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .in("conversation_id", userConvIds)
+          .eq("role", "user")
+          .gte("created_at", todayStart.toISOString());
+        dailyMessages = count || 0;
+      }
+
+      if (dailyMessages >= 10) {
         return Response.json(
-          { error: "You've used your 5 free tasks. Upgrade to Pro to keep your agents running." },
-          { status: 402 }
+          { error: "You've reached your daily limit of 10 messages. Upgrade to Max for unlimited conversations." },
+          { status: 429 }
         );
       }
+      // Task execution for free users is gated in /api/chat/tasks (returns 403)
     } else {
       // Paid plan: credits must be > 0
       if (creditBalance <= 0) {

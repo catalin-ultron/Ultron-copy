@@ -244,18 +244,20 @@ export default function ChatInterface({
         } catch {
           errorMsg = errorText || errorMsg;
         }
-        // Handle credit errors as system messages
-        if (response.status === 402) {
+        // Handle credit/limit errors as inline system messages
+        if (response.status === 402 || response.status === 429) {
           setMessages((prev) =>
             prev.filter((m) => m.id !== assistantMsg.id)
           );
-          const creditMsg: ChatMessage = {
+          const systemMsg: ChatMessage = {
             id: crypto.randomUUID(),
             role: "assistant",
-            content: `__CREDIT_ERROR__${errorMsg}`,
+            content: response.status === 429
+              ? `__DAILY_LIMIT__${errorMsg}`
+              : `__CREDIT_ERROR__${errorMsg}`,
             created_at: new Date().toISOString(),
           };
-          setMessages((prev) => [...prev, creditMsg]);
+          setMessages((prev) => [...prev, systemMsg]);
           setStreaming(false);
           return;
         }
@@ -411,18 +413,78 @@ export default function ChatInterface({
     }
   }
 
-  function handleShowPlan() {
-    if (!pendingTasks) return;
-    const tasks = pendingTasks;
+  async function handleShowPlan() {
+    if (!pendingTasks || streaming) return;
     setPendingTasks(null);
-    const lines = tasks.map((t) => `**${t.assignee}** — ${t.title}`).join("\n\n");
-    const planMsg: ChatMessage = {
+
+    const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
-      role: "assistant",
-      content: `Here's the execution plan:\n\n${lines}\n\nTo put agents to work, upgrade to Max.`,
+      role: "user",
+      content: "Show me the plan",
       created_at: new Date().toISOString(),
     };
-    setMessages((prev) => [...prev, planMsg]);
+    setMessages((prev) => [...prev, userMsg]);
+
+    const assistantMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      content: "",
+      created_at: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, assistantMsg]);
+    setStreaming(true);
+
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          message: "Walk me through what you'd actually do — what each agent would research, what data they'd pull, what the deliverable would be. No tasks.",
+          department,
+          conversationId,
+        }),
+      });
+
+      if (!response.ok) {
+        setMessages((prev) => prev.filter((m) => m.id !== assistantMsg.id));
+        setStreaming(false);
+        return;
+      }
+
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let fullContent = "";
+
+      if (reader) {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          const chunk = decoder.decode(value, { stream: true });
+          for (const line of chunk.split("\n")) {
+            if (line.startsWith("data: ")) {
+              const data = line.slice(6);
+              if (data === "[DONE]") continue;
+              try {
+                const parsed = JSON.parse(data);
+                if (parsed.text) {
+                  fullContent += parsed.text;
+                  setMessages((prev) =>
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent } : m)
+                  );
+                }
+                // Ignore suggestedTasks — don't open a new task popup for plan requests
+              } catch { /* skip */ }
+            }
+          }
+        }
+      }
+    } catch { /* ignore */ } finally {
+      setStreaming(false);
+    }
   }
 
   function handleStop() {
@@ -515,7 +577,9 @@ export default function ChatInterface({
         <div className="max-w-2xl mx-auto space-y-5">
           {messages.map((msg) => {
             const isCreditError = msg.content.startsWith("__CREDIT_ERROR__");
+            const isDailyLimit = msg.content.startsWith("__DAILY_LIMIT__");
             const creditErrorText = isCreditError ? msg.content.replace("__CREDIT_ERROR__", "") : "";
+            const dailyLimitText = isDailyLimit ? msg.content.replace("__DAILY_LIMIT__", "") : "";
 
             if (isCreditError) {
               return (
@@ -529,6 +593,25 @@ export default function ChatInterface({
                         className="text-sm text-white/80 hover:text-white transition-colors mt-1 inline-block font-medium underline"
                       >
                         Add Credits
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
+            if (isDailyLimit) {
+              return (
+                <div key={msg.id} className="flex justify-center">
+                  <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.08)] max-w-[90%]">
+                    <AlertCircle className="w-5 h-5 text-[rgba(255,255,255,0.5)] flex-shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-sm text-[rgba(255,255,255,0.7)]">{dailyLimitText}</p>
+                      <Link
+                        href="/dashboard/settings"
+                        className="text-sm text-[#DA4E24] hover:text-[#E8622C] transition-colors mt-1 inline-block font-medium"
+                      >
+                        Upgrade to Max →
                       </Link>
                     </div>
                   </div>
@@ -673,8 +756,8 @@ export default function ChatInterface({
               <span className="text-xs text-amber-300">Task created but the confirmation message couldn&apos;t be saved — it may not appear after reload.</span>
             </div>
           )}
-          {/* Credit balance warning */}
-          {creditBalance !== null && creditBalance < 1 && (
+          {/* Credit balance warning — Max users only */}
+          {userPlan !== "free" && creditBalance !== null && creditBalance < 1 && (
             creditBalance <= 0 ? (
               <div className="mb-2 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EF4444]">
                 <AlertCircle className="w-3.5 h-3.5 text-white flex-shrink-0" />
