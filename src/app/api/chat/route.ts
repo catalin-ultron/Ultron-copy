@@ -983,7 +983,7 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
         model: openclawModel,
         messages: fullMessages,
         stream: true,
-        max_tokens: 300,
+        max_tokens: isFreeUser ? 800 : 300,
       }),
     });
 

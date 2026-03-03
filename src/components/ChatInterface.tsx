@@ -78,10 +78,11 @@ const MarkdownContent = memo(function MarkdownContent({ content }: { content: st
 const AGENT_NAMES = ["Cortex", "Specter", "Striker", "Pulse", "Sentinel"];
 
 function isExecutionPlan(content: string): boolean {
-  // A plan has at least 2 agent names mentioned — covers both initial plans
-  // (which include "Upgrade to Max") and elaborated follow-ups (which may not).
   const agentCount = AGENT_NAMES.filter((name) => content.includes(name)).length;
-  return agentCount >= 2;
+  // Either 2+ agents mentioned (elaborated plans) OR 1 agent + upgrade CTA (truncated plans)
+  if (agentCount >= 2) return true;
+  if (agentCount >= 1 && content.includes("Upgrade to Max")) return true;
+  return false;
 }
 
 interface AgentStep {
@@ -394,6 +395,7 @@ export default function ChatInterface({
     setStreaming(true);
     setStreamingMsgId(assistantMsg.id);
 
+    let newConversationId: string | null = null;
     try {
       abortControllerRef.current = new AbortController();
 
@@ -452,10 +454,9 @@ export default function ChatInterface({
         throw new Error(errorMsg);
       }
 
-      const newConversationId = response.headers.get("X-Conversation-Id");
-      if (newConversationId && !conversationId && onConversationCreated) {
-        onConversationCreated(newConversationId);
-      }
+      // Capture new conversation ID but DON'T notify parent yet —
+      // changing conversationId mid-stream triggers useEffect that wipes messages.
+      newConversationId = response.headers.get("X-Conversation-Id");
 
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
@@ -512,13 +513,17 @@ export default function ChatInterface({
       if (err instanceof Error && err.name !== "AbortError") {
         const errorMessage = err instanceof Error ? err.message : "Failed to get response";
         setMessages((prev) =>
-          prev.map((m) => m.id === streamingMsgId ? { ...m, content: `Error: ${errorMessage}` } : m)
+          prev.map((m) => m.id === assistantMsg.id ? { ...m, content: `Error: ${errorMessage}` } : m)
         );
       }
     } finally {
       setStreaming(false);
       setStreamingMsgId(null);
       abortControllerRef.current = null;
+      // Notify parent AFTER stream is done so useEffect doesn't wipe messages mid-stream
+      if (newConversationId && !conversationId && onConversationCreated) {
+        onConversationCreated(newConversationId);
+      }
     }
   }
 
