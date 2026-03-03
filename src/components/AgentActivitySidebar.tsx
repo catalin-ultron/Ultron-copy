@@ -96,28 +96,38 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
     });
   }, []);
 
-  // Fetch activities for the active tab + realtime subscription
+  // Fetch all activities for user, filter client-side by active tab
   useEffect(() => {
     if (!userId) return;
 
     const agentName = activeTab.charAt(0) + activeTab.slice(1).toLowerCase();
+    const agentLower = agentName.toLowerCase();
+
+    function matchesAgent(desc: string): boolean {
+      const d = desc.toLowerCase();
+      return d.startsWith(`[${agentLower}]`) || d.startsWith(`${agentLower} `);
+    }
 
     async function fetchActivities() {
       const { data } = await supabase
         .from("activity_feed")
         .select("*")
         .eq("user_id", userId)
-        .ilike("description", `[${agentName}]%`)
         .order("created_at", { ascending: false })
-        .limit(50);
+        .limit(200);
 
       if (data) {
-        setActivities(data.map((d) => ({
-          id: d.id,
-          description: parseDescription(d.description),
-          created_at: d.created_at,
-          agent_name: agentName,
-        })));
+        setActivities(
+          data
+            .filter((d) => matchesAgent(d.description || ""))
+            .slice(0, 50)
+            .map((d) => ({
+              id: d.id,
+              description: parseDescription(d.description),
+              created_at: d.created_at,
+              agent_name: agentName,
+            }))
+        );
       }
     }
 
@@ -136,7 +146,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
         },
         (payload) => {
           const desc = (payload.new as { description?: string }).description || "";
-          if (desc.toLowerCase().includes(`[${agentName.toLowerCase()}]`)) {
+          if (matchesAgent(desc)) {
             const entry: ActivityEntry = {
               id: (payload.new as { id: string }).id,
               description: parseDescription(desc),
