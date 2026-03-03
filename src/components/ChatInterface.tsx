@@ -219,11 +219,11 @@ function ExecutionPlanSteps({ content, onElaborate }: { content: string; onElabo
 }
 
 /** Collapsed teaser shown initially before the plan expands */
-function ExecutionPlanTeaser({ onShowPlan, onElaborate }: { onShowPlan: () => void; onElaborate?: () => void }) {
+function ExecutionPlanTeaser({ onShowPlan }: { onShowPlan: () => void }) {
   return (
     <div className="text-sm leading-relaxed">
       <p className="text-[rgba(255,255,255,0.7)] mb-2">
-        I've mapped out an execution plan for this. Want to see what my agents would do?
+        I&apos;ve mapped out an execution plan for this. Want to see what my agents would do?
       </p>
       <div className="flex items-center gap-4">
         <button
