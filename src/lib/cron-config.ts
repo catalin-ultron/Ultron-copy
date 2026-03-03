@@ -13,11 +13,11 @@ const appBaseUrl =
 // ── Archetype definitions ───────────────────────────────────────────────────
 
 export const ARCHETYPES: Record<string, { schedule: string; role: string }> = {
-  sentinel: { schedule: "0 */6 * * *", role: "Infrastructure & monitoring" },
-  cortex: { schedule: "15 */6 * * *", role: "Research & intelligence" },
-  specter: { schedule: "30 */6 * * *", role: "Outreach & lead generation" },
-  striker: { schedule: "45 */6 * * *", role: "Sales & deal tracking" },
-  pulse: { schedule: "5 */6 * * *", role: "Content & social media" },
+  sentinel: { schedule: "0 0 1 1 *", role: "Infrastructure & monitoring" },
+  cortex: { schedule: "0 0 1 1 *", role: "Research & intelligence" },
+  specter: { schedule: "0 0 1 1 *", role: "Outreach & lead generation" },
+  striker: { schedule: "0 0 1 1 *", role: "Sales & deal tracking" },
+  pulse: { schedule: "0 0 1 1 *", role: "Content & social media" },
 };
 
 export const GLOBAL_JOB_PREFIX = "Ultron Cron";

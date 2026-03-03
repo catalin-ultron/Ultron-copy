@@ -39,6 +39,7 @@ export default function SettingsPage() {
   const [upgradeLoading, setUpgradeLoading] = useState(false);
   const [upgradeError, setUpgradeError] = useState<string | null>(null);
   const [portalLoading, setPortalLoading] = useState(false);
+  const [portalError, setPortalError] = useState<string | null>(null);
   const [showUpgradeSuccess, setShowUpgradeSuccess] = useState(false);
   const [showCreditsSuccess, setShowCreditsSuccess] = useState(false);
   const [accessToken, setAccessToken] = useState<string | null>(null);
@@ -191,6 +192,7 @@ export default function SettingsPage() {
 
   async function handleManageSubscription() {
     setPortalLoading(true);
+    setPortalError(null);
     try {
       const res = await fetch("/api/stripe/portal", {
         method: "POST",
@@ -204,10 +206,13 @@ export default function SettingsPage() {
         window.location.href = data.url;
       } else {
         console.error("Portal error:", data.error);
+        setPortalError(data.error || "Could not open subscription portal");
         setPortalLoading(false);
       }
     } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
       console.error("Portal error:", err);
+      setPortalError(msg);
       setPortalLoading(false);
     }
   }
@@ -544,16 +549,21 @@ export default function SettingsPage() {
               ))}
             </ul>
             {isMax ? (
-              <div className="flex items-center gap-3">
-                <span className="badge-primary">Current plan</span>
-                <button
-                  onClick={handleManageSubscription}
-                  disabled={portalLoading}
-                  className="text-xs text-[rgba(255,255,255,0.55)] hover:text-white transition-colors"
-                >
-                  {portalLoading ? "Loading..." : "Manage subscription"}
-                </button>
-              </div>
+              <>
+                <div className="flex items-center gap-3">
+                  <span className="badge-primary">Current plan</span>
+                  <button
+                    onClick={handleManageSubscription}
+                    disabled={portalLoading}
+                    className="text-xs text-[rgba(255,255,255,0.55)] hover:text-white transition-colors"
+                  >
+                    {portalLoading ? "Loading..." : "Manage subscription"}
+                  </button>
+                </div>
+                {portalError && (
+                  <p className="text-xs text-red-400 mt-2">{portalError}</p>
+                )}
+              </>
             ) : (
               <>
                 <button
@@ -581,7 +591,7 @@ export default function SettingsPage() {
               onClick={() => setShowCancelModal(true)}
               className="text-sm text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
             >
-              Cancel subscription
+              {portalLoading ? "Loading..." : "Cancel subscription"}
             </button>
           </div>
         )}
