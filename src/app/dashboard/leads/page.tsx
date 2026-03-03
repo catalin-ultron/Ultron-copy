@@ -82,7 +82,7 @@ export default function LeadsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-heading font-bold text-white">Leads</h1>
-          <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">
+          <p className="text-[rgba(255,255,255,0.55)] text-sm mt-1">
             Prospect pipeline — sourced and scored by your agents
           </p>
         </div>
@@ -103,28 +103,28 @@ export default function LeadsPage() {
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Total Leads</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Total Leads</span>
             </div>
             <div className="text-xl font-heading font-bold text-white">{leads.length}</div>
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <Target className="w-3.5 h-3.5 text-[#DA4E24]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">New</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">New</span>
             </div>
             <div className="text-xl font-heading font-bold text-[#DA4E24]">{newLeads}</div>
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <TrendingUp className="w-3.5 h-3.5 text-[#34C759]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Hot (80+)</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Hot (80+)</span>
             </div>
             <div className="text-xl font-heading font-bold text-[#34C759]">{hotLeads}</div>
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <MessageSquare className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Engaged</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Engaged</span>
             </div>
             <div className="text-xl font-heading font-bold text-white">{replied}</div>
           </div>
@@ -135,7 +135,7 @@ export default function LeadsPage() {
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
           <Target className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
           <h2 className="text-lg font-heading font-semibold text-white mb-2">No leads yet</h2>
-          <p className="text-[rgba(255,255,255,0.4)] text-sm max-w-md mx-auto mb-6">
+          <p className="text-[rgba(255,255,255,0.55)] text-sm max-w-md mx-auto mb-6">
             Your agents will populate leads here as they prospect. You can also ask Ultron to find leads via Chat.
           </p>
           <Link

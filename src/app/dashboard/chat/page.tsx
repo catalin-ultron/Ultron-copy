@@ -8,7 +8,7 @@ import { Conversation } from "@/lib/supabase";
 import ChatInterface from "@/components/ChatInterface";
 import AgentActivitySidebar from "@/components/AgentActivitySidebar";
 import { cn, formatRelativeTime } from "@/lib/utils";
-import { Plus, MessageSquare, Trash2, PanelLeftClose, PanelLeft } from "lucide-react";
+import { MessageSquare, Trash2 } from "lucide-react";
 
 function ChatPageInner() {
   const searchParams = useSearchParams();
@@ -17,7 +17,6 @@ function ChatPageInner() {
   );
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [dispatchedAgent, setDispatchedAgent] = useState<string | null>(null);
 
@@ -48,10 +47,6 @@ function ChatPageInner() {
     });
   }, [loadConversations]);
 
-  function handleNewConversation() {
-    setActiveConversation(null);
-  }
-
   function handleConversationCreated(id: string) {
     setActiveConversation(id);
     if (userId) loadConversations(userId);
@@ -69,21 +64,10 @@ function ChatPageInner() {
 
   return (
     <div className="flex h-full">
-      {/* Conversation history sidebar */}
-      <div
-        className={cn(
-          "border-r border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex flex-col transition-all duration-300 overflow-hidden",
-          sidebarOpen ? "w-64" : "w-0"
-        )}
-      >
-        <div className="p-3 border-b border-[rgba(255,255,255,0.06)]">
-          <button
-            onClick={handleNewConversation}
-            className="w-full flex items-center justify-center gap-2 text-xs font-medium py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            New conversation
-          </button>
+      {/* Conversation history */}
+      <div className="w-56 shrink-0 border-r border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex flex-col">
+        <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+          <span className="font-heading text-[10px] text-[rgba(255,255,255,0.55)] uppercase tracking-wider">History</span>
         </div>
         <div className="flex-1 overflow-y-auto">
           {conversations.map((conv) => (
@@ -103,7 +87,7 @@ function ChatPageInner() {
                 <p className="text-xs text-white truncate">
                   {conv.title || "New conversation"}
                 </p>
-                <p className="text-[10px] text-[rgba(255,255,255,0.3)] mt-0.5">
+                <p className="text-[10px] text-[rgba(255,255,255,0.5)] mt-0.5">
                   {formatRelativeTime(conv.updated_at)}
                 </p>
               </div>
@@ -117,22 +101,14 @@ function ChatPageInner() {
           ))}
           {conversations.length === 0 && (
             <div className="p-4 text-center">
-              <p className="text-[11px] text-[rgba(255,255,255,0.25)]">No conversations yet</p>
+              <p className="text-[11px] text-[rgba(255,255,255,0.5)]">No conversations yet</p>
             </div>
           )}
         </div>
       </div>
 
       {/* Chat area */}
-      <div className="flex-1 flex flex-col relative">
-        {/* Subtle toggle button */}
-        <button
-          onClick={() => setSidebarOpen(!sidebarOpen)}
-          className="absolute top-4 left-4 z-10 p-2 rounded-lg text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] transition-all"
-        >
-          {sidebarOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeft className="w-4 h-4" />}
-        </button>
-
+      <div className="flex-1 flex flex-col">
         <ChatInterface
           conversationId={activeConversation}
           department={department}

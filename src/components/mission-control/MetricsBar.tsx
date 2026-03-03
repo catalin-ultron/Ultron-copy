@@ -38,7 +38,7 @@ export function MetricsBar({ metrics, tasks }: { metrics: McMetric[]; tasks: McT
                   <span className="font-heading text-sm text-white tabular-nums">
                     {m.format ? m.format(m.value) : m.value.toLocaleString()}
                   </span>
-                  <span className="font-heading text-[9px] text-[rgba(255,255,255,0.15)] uppercase tracking-wider">
+                  <span className="font-heading text-[9px] text-[rgba(255,255,255,0.35)] uppercase tracking-wider">
                     {m.label}
                   </span>
                 </div>
@@ -47,7 +47,7 @@ export function MetricsBar({ metrics, tasks }: { metrics: McMetric[]; tasks: McT
           })}
         </div>
 
-        <div className="font-heading text-[9px] text-[rgba(255,255,255,0.1)]">
+        <div className="font-heading text-[9px] text-[rgba(255,255,255,0.5)]">
           COMMAND CENTER v2.0
         </div>
       </div>

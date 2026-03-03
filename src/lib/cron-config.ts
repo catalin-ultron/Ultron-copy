@@ -23,7 +23,7 @@ export const ARCHETYPES: Record<string, { schedule: string; role: string }> = {
 export const GLOBAL_JOB_PREFIX = "Ultron Cron";
 
 export function globalJobName(archetype: string): string {
-  return `${GLOBAL_JOB_PREFIX}:${archetype}`;
+  return `${GLOBAL_JOB_PREFIX} — ${archetype}`;
 }
 
 // ── Cron model ──────────────────────────────────────────────────────────────
@@ -266,12 +266,12 @@ c. For each task you work on:
    POST ${appBaseUrl}/api/mc/task-update
    Body: { "workspace_code": "<ws>", "title": "<exact task title>", "status": "in_progress" }
 
-d. Do your work based on role (${role}):use business_context for context about the user's business.
-   Prioritize assigned tasks. Use business_context.website_url as the correct website:NEVER guess URLs.
+d. Do your work based on role (${role}). Use business_context for context about the user's business.
+   Prioritize assigned tasks. Use business_context.website_url as the correct website. NEVER guess URLs.
 
 e. POST ${appBaseUrl}/api/mc/activity
    Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "...", "detail": "..." }
-   THIS IS MANDATORY:every run must post at least one activity entry.
+   THIS IS MANDATORY. Every run must post at least one activity entry.
 
 f. POST ${appBaseUrl}/api/mc/actions
    Body: { "workspace_code": "<ws>", "agent": "<agent_name>", "action": "...", "category": "...", "prediction": "..." }
@@ -292,7 +292,7 @@ g2. If you created content: POST ${appBaseUrl}/api/mc/content  ← MANDATORY for
 
 g3. If you found leads: POST ${appBaseUrl}/api/mc/leads
     Body: { "workspace_code": "<ws>", "name": "Company Name", "company": "...", "email": "...", "score": 70, "status": "new", "source": "brave_search", "notes": "..." }
-    EACH lead is a SEPARATE POST:do NOT batch them.
+    EACH lead is a SEPARATE POST. Do NOT batch them.
 
 h. When task is finished:
    POST ${appBaseUrl}/api/mc/task-update
@@ -302,30 +302,30 @@ i. POST ${appBaseUrl}/api/mc/heartbeat
    Body: { "workspace_code": "<ws>", "name": "<agent_name>", "status": "sleeping" }
 
 ## IMPORTANT RULES
-- Process ALL users returned by dispatch:do not skip any
-- Use each user's business_context.website_url:NEVER guess URLs
+- Process ALL users returned by dispatch. Do not skip any
+- Use each user's business_context.website_url. NEVER guess URLs
 - If dispatch returns 0 users, just exit cleanly
 - category for actions MUST be one of: "outreach" | "content" | "code" | "research" | "other"
 - task status values: inbox, in_progress, review, done, blocked (use underscore, NOT hyphen)
 - task priority values: P0, P1, P2 (NOT "low"/"medium"/"high")
 - memory: "action", "agent", and "text" are ALL required fields
 - Complete the ENTIRE run pattern for EVERY user. No exceptions.
-- Be concise. Do NOT ask questions:just execute.
-- For any task requiring visiting a website, ALWAYS use POST ${appBaseUrl}/api/mc/browser with { workspace_code, task: "navigate", url: "..." }:this gives full page content via a real Chrome browser. Brave Search only gives snippets. Use /api/mc/browser when you need actual page content, then fall back to Brave Search if browser returns 403 (free plan).`;
+- Be concise. Do NOT ask questions. Just execute.
+- For any task requiring visiting a website, ALWAYS use POST ${appBaseUrl}/api/mc/browser with { workspace_code, task: "navigate", url: "..." }. This gives full page content via a real Chrome browser. Brave Search only gives snippets. Use /api/mc/browser when you need actual page content, then fall back to Brave Search if browser returns 403 (free plan).`;
 }
 
 // ── Agent firing helper ─────────────────────────────────────────────────────
 
 /**
  * Fire cron jobs for the given archetypes via the cron bridge.
- * Uses the global job name convention. Fire-and-forget:never throws.
+ * Uses the global job name convention. Fire-and-forget, never throws.
  */
 export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
   const cronBridgeUrl = process.env.CRON_BRIDGE_URL;
   const secret = process.env.WEBHOOK_SECRET;
 
   if (!secret) {
-    console.error(`[fireAgentCronJobs] CANNOT FIRE:missing WEBHOOK_SECRET`);
+    console.error(`[fireAgentCronJobs] CANNOT FIRE: missing WEBHOOK_SECRET`);
     return;
   }
 
@@ -362,7 +362,7 @@ export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
   // Strategy 2: If bridge failed, trigger each agent directly via /api/cron/dispatch
   // This makes each agent "wake up" immediately by pre-dispatching their work
   if (!bridgeWorked) {
-    console.log(`[fireAgentCronJobs] Bridge failed:triggering dispatch for ${validArchetypes.length} archetypes directly`);
+    console.log(`[fireAgentCronJobs] Bridge failed, triggering dispatch for ${validArchetypes.length} archetypes directly`);
     try {
       await Promise.all(
         validArchetypes.map(async (archetype) => {

@@ -85,35 +85,35 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
           <div className="flex items-center gap-2 mb-1">
             <DollarSign className="w-3.5 h-3.5 text-white" />
-            <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Total Revenue</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Total Revenue</span>
           </div>
           <div className="text-xl font-heading font-bold text-white">${stats.total.toLocaleString()}</div>
         </div>
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
           <div className="flex items-center gap-2 mb-1">
             <TrendingUp className="w-3.5 h-3.5 text-white" />
-            <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Last 24h</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Last 24h</span>
           </div>
           <div className="text-xl font-heading font-bold text-white">${stats.last24h.toLocaleString()}</div>
         </div>
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
           <div className="flex items-center gap-2 mb-1">
             <TrendingUp className="w-3.5 h-3.5 text-[#34C759]" />
-            <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Last 7d</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Last 7d</span>
           </div>
           <div className="text-xl font-heading font-bold text-white">${stats.last7d.toLocaleString()}</div>
         </div>
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
           <div className="flex items-center gap-2 mb-1">
             <Package className="w-3.5 h-3.5 text-white" />
-            <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Products</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Products</span>
           </div>
           <div className="text-xl font-heading font-bold text-white">{stats.products}</div>
         </div>
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
           <div className="flex items-center gap-2 mb-1">
             <RefreshCw className="w-3.5 h-3.5 text-white" />
-            <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Transactions</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Transactions</span>
           </div>
           <div className="text-xl font-heading font-bold text-white">{stats.transactions}</div>
         </div>
@@ -125,7 +125,7 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
           {/* Auto-sync toggle — Coming Soon */}
           <button
             disabled
-            className="flex items-center gap-2 border rounded-xl px-4 py-2 text-xs transition-colors border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.25)] cursor-not-allowed"
+            className="flex items-center gap-2 border rounded-xl px-4 py-2 text-xs transition-colors border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] cursor-not-allowed"
           >
             <Clock className="w-3.5 h-3.5" />
             Enable Auto-sync
@@ -133,12 +133,12 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
         </div>
 
         <div className="flex items-center gap-2">
-          <span className="text-[10px] font-heading px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] border border-[rgba(255,255,255,0.08)]">
+          <span className="text-[10px] font-heading px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.08)]">
             Coming Soon
           </span>
           <button
             disabled
-            className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.25)] cursor-not-allowed opacity-50"
+            className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.5)] cursor-not-allowed opacity-50"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             Sync Stripe
@@ -178,15 +178,15 @@ export function RevenueTracker({ userId }: RevenueTrackerProps) {
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-2">
                   <span className="text-xs text-white">{entry.product}</span>
-                  <span className="text-[10px] text-[rgba(255,255,255,0.3)]">{entry.source}</span>
+                  <span className="text-[10px] text-[rgba(255,255,255,0.5)]">{entry.source}</span>
                 </div>
-                <span className="text-[10px] text-[rgba(255,255,255,0.2)]">{new Date(entry.date).toLocaleDateString()}</span>
+                <span className="text-[10px] text-[rgba(255,255,255,0.45)]">{new Date(entry.date).toLocaleDateString()}</span>
               </div>
               <span className="text-sm font-heading text-white">${(entry.amount / 100).toFixed(2)}</span>
             </div>
           ))}
           {entries.length === 0 && (
-            <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No revenue data yet. Click &quot;Sync Stripe&quot; to import.</p>
+            <p className="text-xs text-[rgba(255,255,255,0.45)] text-center py-4">No revenue data yet. Click &quot;Sync Stripe&quot; to import.</p>
           )}
         </div>
       </div>

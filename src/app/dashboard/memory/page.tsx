@@ -139,7 +139,7 @@ export default function MemoryPage() {
     <div className="p-6 lg:p-8 space-y-6">
       <div>
         <h1 className="text-2xl font-heading font-bold text-white">Memory</h1>
-        <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">
+        <p className="text-[rgba(255,255,255,0.55)] text-sm mt-1">
           Browse and search agent memories — semantic vector store
         </p>
       </div>
@@ -180,14 +180,14 @@ export default function MemoryPage() {
       <div className="flex flex-wrap items-center gap-3">
         <div className="flex items-center gap-2">
           <Filter className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-          <span className="text-[10px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Agent:</span>
+          <span className="text-[10px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Agent:</span>
           <div className="flex gap-1">
             <button
               onClick={() => setFilterAgent("all")}
               className={`px-2 py-1 rounded text-[10px] font-heading transition-colors ${
                 filterAgent === "all"
                   ? "bg-[rgba(218,78,36,0.15)] text-[#DA4E24] border border-[rgba(218,78,36,0.3)]"
-                  : "text-[rgba(255,255,255,0.4)] border border-[rgba(255,255,255,0.06)] hover:text-white"
+                  : "text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.06)] hover:text-white"
               }`}
             >
               All
@@ -199,7 +199,7 @@ export default function MemoryPage() {
                 className={`px-2 py-1 rounded text-[10px] font-heading transition-colors ${
                   filterAgent === agent.name
                     ? "bg-[rgba(218,78,36,0.15)] text-[#DA4E24] border border-[rgba(218,78,36,0.3)]"
-                    : "text-[rgba(255,255,255,0.4)] border border-[rgba(255,255,255,0.06)] hover:text-white"
+                    : "text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.06)] hover:text-white"
                 }`}
               >
                 {agent.name}
@@ -211,14 +211,14 @@ export default function MemoryPage() {
         {allTags.length > 0 && (
           <div className="flex items-center gap-2">
             <Tag className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-            <span className="text-[10px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Tag:</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Tag:</span>
             <div className="flex gap-1 flex-wrap">
               <button
                 onClick={() => setFilterTag("all")}
                 className={`px-2 py-1 rounded text-[10px] font-heading transition-colors ${
                   filterTag === "all"
                     ? "bg-[rgba(218,78,36,0.15)] text-[#DA4E24] border border-[rgba(218,78,36,0.3)]"
-                    : "text-[rgba(255,255,255,0.4)] border border-[rgba(255,255,255,0.06)] hover:text-white"
+                    : "text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.06)] hover:text-white"
                 }`}
               >
                 All
@@ -230,7 +230,7 @@ export default function MemoryPage() {
                   className={`px-2 py-1 rounded text-[10px] font-heading transition-colors ${
                     filterTag === tag
                       ? "bg-[rgba(218,78,36,0.15)] text-[#DA4E24] border border-[rgba(218,78,36,0.3)]"
-                      : "text-[rgba(255,255,255,0.4)] border border-[rgba(255,255,255,0.06)] hover:text-white"
+                      : "text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.06)] hover:text-white"
                   }`}
                 >
                   {tag}
@@ -240,7 +240,7 @@ export default function MemoryPage() {
           </div>
         )}
 
-        <span className="text-[10px] text-[rgba(255,255,255,0.2)] ml-auto">
+        <span className="text-[10px] text-[rgba(255,255,255,0.45)] ml-auto">
           {filtered.length} memories
         </span>
       </div>
@@ -270,7 +270,7 @@ export default function MemoryPage() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-xs font-heading text-[#DA4E24]">{memory.agent}</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.2)]">
+                    <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
                       {formatRelativeTime(memory.created_at)}
                     </span>
                     {memory.similarity !== undefined && (
@@ -289,7 +289,7 @@ export default function MemoryPage() {
                       {memory.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)]"
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.55)]"
                         >
                           {tag}
                         </span>
@@ -316,10 +316,10 @@ export default function MemoryPage() {
         {filtered.length === 0 && (
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
             <Database className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
-            <p className="text-sm text-[rgba(255,255,255,0.3)]">
+            <p className="text-sm text-[rgba(255,255,255,0.5)]">
               {mode === "search" ? "No memories matched your search" : "No memories stored yet"}
             </p>
-            <p className="text-xs text-[rgba(255,255,255,0.15)] mt-1">
+            <p className="text-xs text-[rgba(255,255,255,0.35)] mt-1">
               Agents store memories automatically as they work
             </p>
           </div>

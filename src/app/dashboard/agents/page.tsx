@@ -130,7 +130,7 @@ export default function AgentsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-heading font-bold text-white">Agents</h1>
-          <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">Your autonomous agent squad</p>
+          <p className="text-[rgba(255,255,255,0.55)] text-sm mt-1">Your autonomous agent squad</p>
         </div>
         {isDeployed && (
           <div className="flex items-center gap-3">
@@ -161,28 +161,28 @@ export default function AgentsPage() {
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Total</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Total</span>
             </div>
             <div className="text-xl font-heading font-bold text-white">{agents.length}</div>
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <Activity className="w-3.5 h-3.5 text-[#34C759]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Active</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Active</span>
             </div>
             <div className="text-xl font-heading font-bold text-[#34C759]">{activeCount}</div>
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <CheckCircle className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Tasks Done</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Tasks Done</span>
             </div>
             <div className="text-xl font-heading font-bold text-white">{totalTasks}</div>
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <Zap className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase">Recent Actions</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Recent Actions</span>
             </div>
             <div className="text-xl font-heading font-bold text-white">{recentActions.length}</div>
           </div>
@@ -196,7 +196,7 @@ export default function AgentsPage() {
           className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] hover:border-[rgba(255,255,255,0.12)] transition-colors group"
         >
           <Link2 className="w-3.5 h-3.5 text-[rgba(255,255,255,0.2)] group-hover:text-[rgba(255,255,255,0.4)]" />
-          <span className="text-[11px] text-[rgba(255,255,255,0.3)] group-hover:text-[rgba(255,255,255,0.5)]">
+          <span className="text-[11px] text-[rgba(255,255,255,0.5)] group-hover:text-[rgba(255,255,255,0.5)]">
             Connect {[...Array.from(allMissing.values()), ...(hasGoogleNeeded ? ["Google Workspace"] : [])].join(", ")} to unlock more capabilities
           </span>
         </a>
@@ -227,39 +227,39 @@ export default function AgentsPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium text-white">{agent.name}</div>
-                    <div className="text-[11px] text-[rgba(255,255,255,0.4)]">{agent.agent_type}</div>
+                    <div className="text-[11px] text-[rgba(255,255,255,0.55)]">{agent.agent_type}</div>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <div className={`w-2 h-2 rounded-full ${isActive ? "bg-[#34C759] animate-pulse" : "bg-[#FFD60A]"}`} />
-                    <span className="text-[10px] font-heading text-[rgba(255,255,255,0.4)] uppercase">{agent.status}</span>
+                    <span className="text-[10px] font-heading text-[rgba(255,255,255,0.55)] uppercase">{agent.status}</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 mb-3">
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-sm text-white">{agent.tasks_completed}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Done</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)]">Done</div>
                   </div>
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-sm text-white">{agent.tasks_assigned}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Assigned</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)]">Assigned</div>
                   </div>
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-sm text-white">{successRate}%</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Success</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)]">Success</div>
                   </div>
                 </div>
 
                 {agentActions.length > 0 && (
                   <div className="border-t border-[rgba(255,255,255,0.04)] pt-3 space-y-1.5">
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Recent</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Recent</div>
                     {agentActions.slice(0, 3).map((action) => (
                       <div key={action.id} className="flex items-center justify-between gap-2">
                         <span className="text-[11px] text-[rgba(255,255,255,0.5)] truncate">{action.action}</span>
                         <span className={`text-[9px] font-heading px-1 py-0.5 rounded ${
                           action.status === "success" ? "text-[#34C759] bg-[rgba(52,199,89,0.1)]" :
                           action.status === "failure" ? "text-[#FF453A] bg-[rgba(255,69,58,0.1)]" :
-                          "text-[rgba(255,255,255,0.3)] bg-[rgba(255,255,255,0.04)]"
+                          "text-[rgba(255,255,255,0.5)] bg-[rgba(255,255,255,0.04)]"
                         }`}>{action.status}</span>
                       </div>
                     ))}
@@ -269,7 +269,7 @@ export default function AgentsPage() {
                 {agent.last_active && (
                   <div className="mt-3 flex items-center gap-1.5">
                     <Clock className="w-3 h-3 text-[rgba(255,255,255,0.15)]" />
-                    <span className="text-[10px] text-[rgba(255,255,255,0.2)]">
+                    <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
                       Last active {formatRelativeTime(agent.last_active)}
                     </span>
                   </div>
@@ -285,7 +285,7 @@ export default function AgentsPage() {
         <div className="text-center py-16">
           <Users className="w-12 h-12 text-[rgba(255,255,255,0.1)] mx-auto mb-4" />
           <h2 className="text-lg font-heading font-semibold text-white mb-2">No agents deployed yet</h2>
-          <p className="text-sm text-[rgba(255,255,255,0.4)] mb-6 max-w-md mx-auto">
+          <p className="text-sm text-[rgba(255,255,255,0.55)] mb-6 max-w-md mx-auto">
             Tell Ultron what your business needs in the chat, and your agent squad will be set up automatically.
           </p>
           <a

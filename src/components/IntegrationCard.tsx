@@ -115,7 +115,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
           </div>
           <div className="flex-1 min-w-0">
             <h3 className="font-heading font-semibold text-white text-sm">{name}</h3>
-            <p className="text-xs text-[rgba(255,255,255,0.4)] mt-0.5 line-clamp-2">{description}</p>
+            <p className="text-xs text-[rgba(255,255,255,0.55)] mt-0.5 line-clamp-2">{description}</p>
           </div>
         </div>
 
@@ -133,9 +133,9 @@ export default function IntegrationCard(props: IntegrationCardProps) {
                 </span>
               </>
             ) : comingSoon ? (
-              <span className="text-xs text-[rgba(255,255,255,0.25)] font-medium">Coming soon</span>
+              <span className="text-xs text-[rgba(255,255,255,0.5)] font-medium">Coming soon</span>
             ) : (
-              <span className="text-xs text-[rgba(255,255,255,0.3)]">Not configured</span>
+              <span className="text-xs text-[rgba(255,255,255,0.5)]">Not configured</span>
             )}
           </div>
 

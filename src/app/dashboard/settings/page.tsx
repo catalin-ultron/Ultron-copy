@@ -46,6 +46,9 @@ export default function SettingsPage() {
   const [creditLoading, setCreditLoading] = useState<number | null>(null);
   const [creditTransactions, setCreditTransactions] = useState<CreditTransaction[]>([]);
   const [showUsageHistory, setShowUsageHistory] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState<string | null>(null);
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
 
   useEffect(() => {
     if (searchParams.get("upgraded") === "true") {
@@ -233,6 +236,26 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleCancelSubscription() {
+    if (!cancelReason) return;
+    setCancelSubmitting(true);
+    try {
+      // Save reason
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        await supabase.from("cancellation_reasons").insert({
+          user_id: session.user.id,
+          reason: cancelReason,
+        });
+      }
+      // Redirect to Stripe portal
+      setShowCancelModal(false);
+      await handleManageSubscription();
+    } catch {
+      setCancelSubmitting(false);
+    }
+  }
+
   async function handleSignOut() {
     await supabase.auth.signOut();
     window.location.href = "/login";
@@ -282,7 +305,7 @@ export default function SettingsPage() {
     <div className="p-6 lg:p-8 space-y-6 max-w-4xl">
       <div>
         <h1 className="text-2xl font-heading font-bold text-white">Settings</h1>
-        <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">
+        <p className="text-[rgba(255,255,255,0.55)] text-sm mt-1">
           Manage your account and business profile
         </p>
       </div>
@@ -426,7 +449,7 @@ export default function SettingsPage() {
                       "px-3 py-1.5 rounded-lg text-sm font-medium capitalize transition-colors border",
                       isActive
                         ? "bg-[rgba(218,78,36,0.1)] text-[#DA4E24] border-[rgba(218,78,36,0.2)]"
-                        : "bg-transparent text-[rgba(255,255,255,0.3)] border-[rgba(255,255,255,0.08)] hover:text-[rgba(255,255,255,0.5)]"
+                        : "bg-transparent text-[rgba(255,255,255,0.5)] border-[rgba(255,255,255,0.08)] hover:text-[rgba(255,255,255,0.5)]"
                     )}
                   >
                     {platform}
@@ -510,7 +533,7 @@ export default function SettingsPage() {
             </div>
             <div className="mb-4">
               <span className="text-2xl font-heading font-bold text-white">$19</span>
-              <span className="text-sm text-[rgba(255,255,255,0.3)]">/mo per user</span>
+              <span className="text-sm text-[rgba(255,255,255,0.5)]">/mo per user</span>
             </div>
             <ul className="space-y-2 mb-4">
               {["Everything in Free", "Execution & deployment", "Access all 5 departments", "Unlimited conversations"].map((f) => (
@@ -526,7 +549,7 @@ export default function SettingsPage() {
                 <button
                   onClick={handleManageSubscription}
                   disabled={portalLoading}
-                  className="text-xs text-[rgba(255,255,255,0.35)] hover:text-white transition-colors"
+                  className="text-xs text-[rgba(255,255,255,0.55)] hover:text-white transition-colors"
                 >
                   {portalLoading ? "Loading..." : "Manage subscription"}
                 </button>
@@ -555,9 +578,8 @@ export default function SettingsPage() {
         {isMax && (
           <div className="mt-4 pt-4 border-t border-[rgba(255,255,255,0.06)]">
             <button
-              onClick={handleManageSubscription}
-              disabled={portalLoading}
-              className="text-sm text-[rgba(255,255,255,0.35)] hover:text-white transition-colors"
+              onClick={() => setShowCancelModal(true)}
+              className="text-sm text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
             >
               Cancel subscription
             </button>
@@ -575,9 +597,9 @@ export default function SettingsPage() {
         {/* Balance display */}
         <div className="mb-6">
           <div className="text-3xl font-heading font-bold text-white mb-1">
-            ${creditBalance.toFixed(2)} <span className="text-sm font-normal text-[rgba(255,255,255,0.4)]">remaining</span>
+            ${creditBalance.toFixed(2)} <span className="text-sm font-normal text-[rgba(255,255,255,0.55)]">remaining</span>
           </div>
-          <p className="text-sm text-[rgba(255,255,255,0.4)]">
+          <p className="text-sm text-[rgba(255,255,255,0.55)]">
             Approximately {Math.floor(creditBalance / 0.03)} messages remaining
           </p>
         </div>
@@ -598,14 +620,14 @@ export default function SettingsPage() {
                   ) : (
                     <>
                       <div className="text-lg font-heading font-bold text-white">${amount}</div>
-                      <div className="text-xs text-[rgba(255,255,255,0.4)]">Add credits</div>
+                      <div className="text-xs text-[rgba(255,255,255,0.55)]">Add credits</div>
                     </>
                   )}
                 </button>
               ))}
             </div>
 
-            <p className="text-xs text-[rgba(255,255,255,0.3)] mb-4">
+            <p className="text-xs text-[rgba(255,255,255,0.5)] mb-4">
               Credits power Ultron&apos;s AI. Each message costs approximately $0.01–0.05 depending on complexity. Credits never expire.
             </p>
           </>
@@ -637,13 +659,13 @@ export default function SettingsPage() {
           {showUsageHistory && (
             <div className="mt-3 space-y-2 max-h-60 overflow-y-auto">
               {creditTransactions.length === 0 ? (
-                <p className="text-xs text-[rgba(255,255,255,0.3)]">No transactions yet</p>
+                <p className="text-xs text-[rgba(255,255,255,0.5)]">No transactions yet</p>
               ) : (
                 creditTransactions.map((tx) => (
                   <div key={tx.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div>
                       <p className="text-xs text-white">{tx.description || tx.type}</p>
-                      <p className="text-[10px] text-[rgba(255,255,255,0.3)]">
+                      <p className="text-[10px] text-[rgba(255,255,255,0.5)]">
                         {new Date(tx.created_at).toLocaleDateString()} {new Date(tx.created_at).toLocaleTimeString()}
                       </p>
                     </div>
@@ -683,7 +705,7 @@ export default function SettingsPage() {
                 {copied ? <Check className="w-4 h-4 text-white" /> : <Copy className="w-4 h-4" />}
               </button>
             </div>
-            <p className="text-xs text-[rgba(255,255,255,0.4)]">
+            <p className="text-xs text-[rgba(255,255,255,0.55)]">
               Send <span className="font-medium text-[rgba(255,255,255,0.6)]">/connect {profile.workspace_code}</span> in Telegram or WhatsApp to link your account
             </p>
           </div>
@@ -704,7 +726,7 @@ export default function SettingsPage() {
                   {status === "connected" ? (
                     <span className="badge-success">Connected</span>
                   ) : (
-                    <span className="text-xs text-[rgba(255,255,255,0.3)]">Not connected</span>
+                    <span className="text-xs text-[rgba(255,255,255,0.5)]">Not connected</span>
                   )}
                   <a
                     href={ch.link}
@@ -744,6 +766,55 @@ export default function SettingsPage() {
           </button>
         </div>
       </section>
+
+      {/* Cancel subscription reason modal */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setShowCancelModal(false)}>
+          <div className="w-full max-w-md bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-2xl p-6" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-heading font-semibold text-white mb-1">Before you go</h3>
+            <p className="text-sm text-[rgba(255,255,255,0.5)] mb-5">What&apos;s the main reason you&apos;re cancelling?</p>
+
+            <div className="space-y-2 mb-6">
+              {[
+                "Too expensive",
+                "Not using it enough",
+                "Missing features",
+                "Switching to another tool",
+                "Other",
+              ].map((reason) => (
+                <button
+                  key={reason}
+                  onClick={() => setCancelReason(reason)}
+                  className={cn(
+                    "w-full text-left px-4 py-2.5 rounded-lg border text-sm transition-colors",
+                    cancelReason === reason
+                      ? "border-[rgba(218,78,36,0.4)] bg-[rgba(218,78,36,0.08)] text-white"
+                      : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] hover:border-[rgba(255,255,255,0.15)] hover:text-white"
+                  )}
+                >
+                  {reason}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleCancelSubscription}
+                disabled={!cancelReason || cancelSubmitting}
+                className="px-4 py-2 rounded-lg text-sm font-medium text-white bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] transition-colors disabled:opacity-40"
+              >
+                {cancelSubmitting ? "Redirecting..." : "Continue to cancel"}
+              </button>
+              <button
+                onClick={() => { setShowCancelModal(false); setCancelReason(null); }}
+                className="px-4 py-2 rounded-lg text-sm text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+              >
+                Never mind
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

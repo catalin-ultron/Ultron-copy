@@ -30,11 +30,11 @@ export function ActivityFeed({ activities, agents = [] }: { activities: Activity
       <div className="flex items-center justify-between px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
         <div className="flex items-center gap-2">
           <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-          <span className="font-heading text-xs text-[rgba(255,255,255,0.4)] uppercase tracking-wider">
+          <span className="font-heading text-xs text-[rgba(255,255,255,0.55)] uppercase tracking-wider">
             Live Activity Feed
           </span>
         </div>
-        <span className="font-heading text-[10px] text-[rgba(255,255,255,0.15)]">
+        <span className="font-heading text-[10px] text-[rgba(255,255,255,0.35)]">
           {activities.length} events
         </span>
       </div>
@@ -55,7 +55,7 @@ export function ActivityFeed({ activities, agents = [] }: { activities: Activity
                 key={activity.id}
                 className="group flex items-start gap-3 py-1.5 px-2 rounded-lg hover:bg-[rgba(255,255,255,0.02)] transition-colors"
               >
-                <span className="font-heading text-[11px] text-[rgba(255,255,255,0.15)] shrink-0 tabular-nums pt-0.5">
+                <span className="font-heading text-[11px] text-[rgba(255,255,255,0.35)] shrink-0 tabular-nums pt-0.5">
                   {formatRelativeTime(activity.created_at)}
                 </span>
                 <div className="flex-1 min-w-0 flex items-start gap-2">
@@ -81,7 +81,7 @@ export function ActivityFeed({ activities, agents = [] }: { activities: Activity
           })}
 
           {activities.length === 0 && (
-            <div className="text-center py-8 text-[rgba(255,255,255,0.15)] font-heading text-xs">
+            <div className="text-center py-8 text-[rgba(255,255,255,0.35)] font-heading text-xs">
               Waiting for activity...
             </div>
           )}

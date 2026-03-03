@@ -234,22 +234,22 @@ export default function CommandCenterPage() {
           <Link href="/dashboard/agents" className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
             <Users className="w-4 h-4 text-[#DA4E24] mb-2" />
             <div className="text-xs font-heading text-white">Agents</div>
-            <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Manage squad</div>
+            <div className="text-[10px] text-[rgba(255,255,255,0.5)]">Manage squad</div>
           </Link>
           <Link href="/dashboard/leads" className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
             <Target className="w-4 h-4 text-[#DA4E24] mb-2" />
             <div className="text-xs font-heading text-white">Leads</div>
-            <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Pipeline view</div>
+            <div className="text-[10px] text-[rgba(255,255,255,0.5)]">Pipeline view</div>
           </Link>
           <Link href="/dashboard/memory" className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
             <Brain className="w-4 h-4 text-[#DA4E24] mb-2" />
             <div className="text-xs font-heading text-white">Memory</div>
-            <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Browse memories</div>
+            <div className="text-[10px] text-[rgba(255,255,255,0.5)]">Browse memories</div>
           </Link>
           <Link href="/dashboard/mission-control/ops" className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
             <Zap className="w-4 h-4 text-[#DA4E24] mb-2" />
             <div className="text-xs font-heading text-white">Ops Kernel</div>
-            <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Workflows</div>
+            <div className="text-[10px] text-[rgba(255,255,255,0.5)]">Workflows</div>
           </Link>
         </div>
 
@@ -265,7 +265,7 @@ export default function CommandCenterPage() {
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Recent Actions</h3>
-              <Link href="/dashboard/mission-control/actions" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+              <Link href="/dashboard/mission-control/actions" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">
                 View all <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
@@ -276,11 +276,11 @@ export default function CommandCenterPage() {
                     <span className="text-xs text-[#DA4E24] font-heading">{action.agent}</span>
                     <p className="text-xs text-[rgba(255,255,255,0.6)] truncate">{action.action}</p>
                   </div>
-                  <span className="text-[10px] text-[rgba(255,255,255,0.2)] shrink-0 font-heading">{action.status}</span>
+                  <span className="text-[10px] text-[rgba(255,255,255,0.45)] shrink-0 font-heading">{action.status}</span>
                 </div>
               ))}
               {actions.length === 0 && (
-                <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No actions yet</p>
+                <p className="text-xs text-[rgba(255,255,255,0.45)] text-center py-4">No actions yet</p>
               )}
             </div>
           </div>
@@ -289,22 +289,22 @@ export default function CommandCenterPage() {
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Build Queue</h3>
-              <Link href="/dashboard/mission-control/queue" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+              <Link href="/dashboard/mission-control/queue" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">
                 View all <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
             <div className="grid grid-cols-3 gap-2 mb-3">
               <div className="text-center">
                 <div className="font-heading text-lg text-white">{queueItems.filter((q) => q.status === "queued").length}</div>
-                <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Queued</div>
+                <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Queued</div>
               </div>
               <div className="text-center">
                 <div className="font-heading text-lg text-[#FFD60A]">{queueItems.filter((q) => q.status === "in_progress").length}</div>
-                <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">In Progress</div>
+                <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">In Progress</div>
               </div>
               <div className="text-center">
                 <div className="font-heading text-lg text-[#34C759]">{queueItems.filter((q) => q.status === "shipped").length}</div>
-                <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Shipped</div>
+                <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Shipped</div>
               </div>
             </div>
             <div className="space-y-1.5">
@@ -321,7 +321,7 @@ export default function CommandCenterPage() {
                 </div>
               ))}
               {queueItems.length === 0 && (
-                <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">Queue empty</p>
+                <p className="text-xs text-[rgba(255,255,255,0.45)] text-center py-4">Queue empty</p>
               )}
             </div>
           </div>
@@ -330,12 +330,12 @@ export default function CommandCenterPage() {
           <TaskCreator agents={agents} onTaskCreated={handleTaskCreated} />
         </div>
 
-        {/* Content Drops + Revenue Summary */}
+        {/* Agent Output + Revenue Summary */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Content Drops</h3>
-              <Link href="/dashboard/mission-control/content" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+              <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Agent Output</h3>
+              <Link href="/dashboard/mission-control/content" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">
                 View all <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
@@ -344,15 +344,15 @@ export default function CommandCenterPage() {
                 <div key={c.id} className="flex items-start justify-between gap-2 py-1.5">
                   <div className="flex-1 min-w-0">
                     <p className="text-xs text-white truncate">{c.title || "Untitled"}</p>
-                    <p className="text-[10px] text-[rgba(255,255,255,0.3)]">{c.content_type || c.platform || "\u2014"}</p>
+                    <p className="text-[10px] text-[rgba(255,255,255,0.5)]">{c.content_type || c.platform || ""}</p>
                   </div>
-                  <span className="text-[10px] text-[rgba(255,255,255,0.2)] shrink-0 font-heading">{c.status}</span>
+                  <span className="text-[10px] text-[rgba(255,255,255,0.45)] shrink-0 font-heading">{c.status}</span>
                 </div>
               ))}
               {contentDrops.length === 0 && (
                 <div className="text-center py-4">
                   <FileText className="w-5 h-5 text-[rgba(255,255,255,0.15)] mx-auto mb-1" />
-                  <p className="text-xs text-[rgba(255,255,255,0.2)]">No content drops yet</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.45)]">No content drops yet</p>
                 </div>
               )}
             </div>
@@ -361,7 +361,7 @@ export default function CommandCenterPage() {
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Revenue</h3>
-              <Link href="/dashboard/mission-control/revenue" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+              <Link href="/dashboard/mission-control/revenue" className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">
                 View all <ArrowRight className="w-3 h-3" />
               </Link>
             </div>
@@ -377,20 +377,20 @@ export default function CommandCenterPage() {
                     <span className="text-lg font-heading font-bold text-white">
                       ${revMetric ? revMetric.value.toLocaleString() : "0"}
                     </span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.3)]">tracked</span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.5)]">tracked</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                       <div className="font-heading text-sm text-white">{emailsSent?.value ?? 0}</div>
-                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Emails</div>
+                      <div className="text-[9px] text-[rgba(255,255,255,0.5)]">Emails</div>
                     </div>
                     <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                       <div className="font-heading text-sm text-white">{tweetsPosted?.value ?? 0}</div>
-                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Tweets</div>
+                      <div className="text-[9px] text-[rgba(255,255,255,0.5)]">Tweets</div>
                     </div>
                     <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                       <div className="font-heading text-sm text-white">{shipped?.value ?? 0}</div>
-                      <div className="text-[9px] text-[rgba(255,255,255,0.3)]">Shipped</div>
+                      <div className="text-[9px] text-[rgba(255,255,255,0.5)]">Shipped</div>
                     </div>
                   </div>
                 </div>

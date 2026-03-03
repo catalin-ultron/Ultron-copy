@@ -164,7 +164,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
       {/* Header */}
       <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-2">
         <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-        <span className="font-heading text-xs text-[rgba(255,255,255,0.4)] uppercase tracking-wider">
+        <span className="font-heading text-xs text-[rgba(255,255,255,0.55)] uppercase tracking-wider">
           Agent Activity
         </span>
       </div>
@@ -182,7 +182,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
               className={`flex-1 flex flex-col items-center gap-1 py-2.5 px-1 text-[9px] font-heading uppercase tracking-wider transition-all border-b-2 ${
                 isActive
                   ? "border-current"
-                  : "border-transparent text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.4)]"
+                  : "border-transparent text-[rgba(255,255,255,0.5)] hover:text-[rgba(255,255,255,0.55)]"
               }`}
               style={isActive ? { color: tabMeta.color } : undefined}
             >
@@ -204,7 +204,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
         <span className="text-xs font-semibold text-white">
           {activeTab.charAt(0) + activeTab.slice(1).toLowerCase()}
         </span>
-        <span className="text-[10px] text-[rgba(255,255,255,0.25)] ml-auto">
+        <span className="text-[10px] text-[rgba(255,255,255,0.5)] ml-auto">
           {activities.length} events
         </span>
       </div>
@@ -234,7 +234,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
                   <p className="text-xs text-[rgba(255,255,255,0.65)] leading-relaxed">
                     {entry.description}
                   </p>
-                  <span className="text-[10px] text-[rgba(255,255,255,0.2)] tabular-nums">
+                  <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">
                     {formatRelativeTime(entry.created_at)}
                   </span>
                 </div>
@@ -245,10 +245,10 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
           {!loading && activities.length === 0 && (
             <div className="text-center py-12">
               <AgentIcon className="w-8 h-8 mx-auto mb-3" style={{ color: `${meta.color}30` }} />
-              <p className="text-[11px] text-[rgba(255,255,255,0.2)] font-heading">
+              <p className="text-[11px] text-[rgba(255,255,255,0.45)] font-heading">
                 No activity from {activeTab.charAt(0) + activeTab.slice(1).toLowerCase()} yet
               </p>
-              <p className="text-[10px] text-[rgba(255,255,255,0.1)] mt-1">
+              <p className="text-[10px] text-[rgba(255,255,255,0.5)] mt-1">
                 Waiting for events...
               </p>
             </div>

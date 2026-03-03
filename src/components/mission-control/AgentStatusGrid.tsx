@@ -35,7 +35,7 @@ export function AgentStatusGrid({ agents }: AgentStatusGridProps) {
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-medium text-white truncate">{agent.name}</div>
-                  <div className="text-[10px] text-[rgba(255,255,255,0.3)] truncate">{agent.agent_type}</div>
+                  <div className="text-[10px] text-[rgba(255,255,255,0.5)] truncate">{agent.agent_type}</div>
                 </div>
               </div>
 
@@ -46,18 +46,18 @@ export function AgentStatusGrid({ agents }: AgentStatusGridProps) {
                     isIdle ? "bg-[#FFD60A]" :
                     "bg-[rgba(255,255,255,0.2)]"
                   }`} />
-                  <span className="text-[10px] font-heading text-[rgba(255,255,255,0.4)] uppercase">
+                  <span className="text-[10px] font-heading text-[rgba(255,255,255,0.55)] uppercase">
                     {agent.status}
                   </span>
                 </div>
-                <span className="text-[9px] text-[rgba(255,255,255,0.2)]">
+                <span className="text-[9px] text-[rgba(255,255,255,0.45)]">
                   {agent.tasks_completed} done
                 </span>
               </div>
 
               {agent.last_active && (
                 <div className="mt-2 pt-2 border-t border-[rgba(255,255,255,0.04)]">
-                  <span className="text-[9px] text-[rgba(255,255,255,0.2)]">
+                  <span className="text-[9px] text-[rgba(255,255,255,0.45)]">
                     Last: {formatRelativeTime(agent.last_active)}
                   </span>
                 </div>
