@@ -1126,51 +1126,10 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
 
               if (extractedTasks.length > 0) {
                 if (!isFreeUser) {
-                  console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
-
-                  // Create tasks silently
-                  await Promise.all(
-                    extractedTasks.map((task) =>
-                      adminDb
-                        .from("mc_tasks")
-                        .insert({
-                          user_id: userId,
-                          title: task.title,
-                          description: `Task from chat: ${message}`,
-                          status: "inbox",
-                          assignee: task.assignee,
-                          priority: task.priority,
-                        })
-                    )
-                  );
-
-                  // Fire relevant agents (deduplicate archetypes)
-                  const archetypes = Array.from(
-                    new Set(
-                      extractedTasks
-                        .map((t) => {
-                          const agent = agentsList.find(
-                            (a) => a.name.toLowerCase() === t.assignee.toLowerCase()
-                          );
-                          return agent?.config?.archetype || "";
-                        })
-                        .filter(Boolean)
-                    )
-                  );
-
-                  if (archetypes.length > 0) {
-                    fireAgentCronJobs(archetypes); // fire-and-forget
-                  }
-
-                  // Append confirmation to stream
-                  const agentNames = Array.from(new Set(extractedTasks.map((t) => t.assignee)));
-                  const confirmMsg =
-                    extractedTasks.length === 1
-                      ? `\n\n---\n*Task created for ${agentNames[0]}. They'll pick this up shortly.*`
-                      : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")}. They'll pick these up shortly.*`;
-
+                  // Send dispatch proposal to client — user must click "Create Task" to confirm
+                  console.log(`[dispatch] proposing ${extractedTasks.length} tasks to client: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
                   controller.enqueue(
-                    encoder.encode(`data: ${JSON.stringify({ text: confirmMsg })}\n\n`)
+                    encoder.encode(`data: ${JSON.stringify({ dispatch: extractedTasks })}\n\n`)
                   );
                 } else {
                   console.log("[dispatch] skipped for free user — task creation and agent fire blocked");

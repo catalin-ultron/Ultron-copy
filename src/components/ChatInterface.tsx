@@ -268,7 +268,7 @@ export default function ChatInterface({
   const [loading, setLoading] = useState(false);
   const [lowBalance, setLowBalance] = useState(false);
   const [userPlan, setUserPlan] = useState<"free" | "max">("free");
-  const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string }>>([]);
+  const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string; priority?: string }>>([]);
   // For free users: buffer the response while streaming to detect plan pattern
   const [bufferingPlan, setBufferingPlan] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -438,6 +438,7 @@ export default function ChatInterface({
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
       let fullContent = "";
+      let dispatchDetected = false;
 
       // Free users: buffer response to detect plan pattern before rendering.
       // Shows a "thinking" indicator instead of streaming raw text.
@@ -461,6 +462,16 @@ export default function ChatInterface({
                     prev.map((m) => m.id === assistantMsg.id ? { ...m, status: parsed.status } : m)
                   );
                 }
+                // Server sends dispatch proposal with extracted tasks
+                if (parsed.dispatch) {
+                  setPendingTasks(
+                    (parsed.dispatch as Array<{ title: string; assignee: string; priority?: string }>).map((t) => ({
+                      title: t.title,
+                      assignee: t.assignee,
+                      priority: t.priority,
+                    }))
+                  );
+                }
                 if (parsed.text) {
                   fullContent += parsed.text;
                   // Max users: stream normally. Free users: buffer silently.
@@ -469,11 +480,12 @@ export default function ChatInterface({
                       prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
                     );
                   }
-                  // Detect agent dispatch and notify sidebar
-                  if (onAgentDispatched) {
-                    const dispatchMatch = fullContent.match(/Task(?:s)? created for (\w+)/i);
-                    if (dispatchMatch) {
-                      onAgentDispatched(dispatchMatch[1].toUpperCase());
+                  // Real-time dispatch detection — show card immediately when AI says "briefed X"
+                  if (!dispatchDetected) {
+                    const briefedMatch = fullContent.match(/(?:briefed|assigned to)\s+([A-Z][a-zA-Z]+)/);
+                    if (briefedMatch) {
+                      dispatchDetected = true;
+                      setPendingTasks([{ title: userMessage.slice(0, 120), assignee: briefedMatch[1] }]);
                     }
                   }
                 }
@@ -495,21 +507,7 @@ export default function ChatInterface({
           );
         }
 
-        // Detect dispatch language ("I've briefed Cortex", "On it — briefed …")
-        // and surface the task confirmation popup.
-        const responseLC = fullContent.toLowerCase();
-        const isDispatch =
-          responseLC.includes("i've briefed") ||
-          responseLC.includes("i\u2019ve briefed") ||
-          responseLC.includes("briefed") ||
-          responseLC.includes("task created");
-
-        if (isDispatch) {
-          // Extract agent name from response text (e.g. "briefed Cortex")
-          const agentMatch = fullContent.match(/briefed\s+([A-Z][a-zA-Z]+)/);
-          const assignee = agentMatch?.[1] || "Agent";
-          setPendingTasks([{ title: userMessage.slice(0, 120), assignee }]);
-        }
+        // Dispatch detection now happens in real-time during streaming (above)
       }
     } catch (err) {
       if (err instanceof Error && err.name !== "AbortError") {
@@ -545,6 +543,55 @@ export default function ChatInterface({
 
   function handleChipClick(text: string) {
     sendMessage(text);
+  }
+
+  async function handleCreateTask() {
+    const tasks = pendingTasks;
+    setPendingTasks([]);
+
+    const { data: { session } } = await supabase.auth.getSession();
+    const token = session?.access_token;
+
+    for (const task of tasks) {
+      const archetype = task.assignee.toLowerCase();
+      try {
+        await fetch("/api/mc/fire-agent", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          body: JSON.stringify({
+            assignee: archetype,
+            task: {
+              title: task.title,
+              assignee: task.assignee,
+              priority: task.priority || "P1",
+              description: `Task from chat`,
+            },
+          }),
+        });
+      } catch (err) {
+        console.error("[create-task] Failed:", err);
+      }
+    }
+
+    // Switch sidebar to dispatched agent
+    if (onAgentDispatched && tasks.length > 0) {
+      onAgentDispatched(tasks[0].assignee.toUpperCase());
+    }
+  }
+
+  function handleDismissTask() {
+    setPendingTasks([]);
+    // Append a dismissal note so the AI continues the conversation
+    const dismissMsg: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "assistant",
+      content: "Got it. What else can I help you with?",
+      created_at: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, dismissMsg]);
   }
 
   const isEmpty = messages.length === 0 && !loading;
@@ -697,56 +744,54 @@ export default function ChatInterface({
         )}
       </div>
 
-      {/* Task Confirmation Popup — shown when AI response contains dispatch language */}
+      {/* Inline dispatch card — dark, minimal, matches free-user style */}
       {pendingTasks.length > 0 && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-end justify-center z-50 pb-8 px-4"
-          onClick={() => setPendingTasks([])}
-        >
-          <div
-            className="bg-[#1C1C1C] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 max-w-sm w-full"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-2 mb-2">
-              <Sparkles className="w-4 h-4 text-[#DA4E24]" />
-              <h3 className="text-sm font-semibold text-white">Agent Dispatched</h3>
+        <div className="px-6">
+          <div className="max-w-2xl mx-auto">
+            <div className="px-4 py-3 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-3.5 h-3.5 text-[#DA4E24] shrink-0" />
+                <p className="text-xs text-[rgba(255,255,255,0.6)]">
+                  <span className="text-white font-medium">{pendingTasks[0].assignee}</span>
+                  {": "}
+                  {pendingTasks[0].title}
+                </p>
+              </div>
+              <div className="flex gap-4 mt-2 ml-[22px]">
+                {userPlan === "max" ? (
+                  <>
+                    <button
+                      onClick={handleCreateTask}
+                      className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors flex items-center gap-1"
+                    >
+                      Create Task <ArrowRight className="w-3 h-3" />
+                    </button>
+                    <button
+                      onClick={handleDismissTask}
+                      className="text-xs text-[rgba(255,255,255,0.35)] hover:text-white transition-colors"
+                    >
+                      Dismiss
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      href="/dashboard/settings"
+                      onClick={() => setPendingTasks([])}
+                      className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors flex items-center gap-1"
+                    >
+                      Upgrade to Max <ArrowRight className="w-3 h-3" />
+                    </Link>
+                    <button
+                      onClick={() => setPendingTasks([])}
+                      className="text-xs text-[rgba(255,255,255,0.35)] hover:text-white transition-colors"
+                    >
+                      Dismiss
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-            <p className="text-xs text-[rgba(255,255,255,0.45)] mb-4">
-              {pendingTasks[0].assignee} has been briefed on your request.
-            </p>
-            {userPlan === "max" ? (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPendingTasks([])}
-                  className="flex-1 py-2 px-3 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium transition-colors"
-                >
-                  Create Task
-                </button>
-                <button
-                  onClick={() => setPendingTasks([])}
-                  className="flex-1 py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] text-sm hover:text-white transition-colors"
-                >
-                  Dismiss
-                </button>
-              </div>
-            ) : (
-              <div className="flex gap-2">
-                <Link
-                  href="/dashboard/settings"
-                  onClick={() => setPendingTasks([])}
-                  className="flex-1 py-2 px-3 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium text-center transition-colors"
-                >
-                  Upgrade to Max
-                </Link>
-                <Link
-                  href="/dashboard/settings"
-                  onClick={() => setPendingTasks([])}
-                  className="flex-1 py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] text-sm text-center hover:text-white transition-colors"
-                >
-                  Show me the plan
-                </Link>
-              </div>
-            )}
           </div>
         </div>
       )}
