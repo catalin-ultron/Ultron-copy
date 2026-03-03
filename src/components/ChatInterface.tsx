@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, memo } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, Sparkles, AlertCircle, User } from "lucide-react";
+import { StopCircle, Sparkles, AlertCircle, User, ChevronDown, ChevronRight, Lock } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -68,6 +68,175 @@ const MarkdownContent = memo(function MarkdownContent({ content }: { content: st
     </ReactMarkdown>
   );
 });
+
+// ── Agent execution plan card for free users ─────────────────────────────────
+
+const AGENT_NAMES = ["Cortex", "Specter", "Striker", "Pulse", "Sentinel"];
+const AGENT_COLORS: Record<string, string> = {
+  Cortex: "#3B82F6",
+  Specter: "#8B5CF6",
+  Striker: "#EF4444",
+  Pulse: "#10B981",
+  Sentinel: "#F59E0B",
+};
+
+function isExecutionPlan(content: string): boolean {
+  const hasAgent = AGENT_NAMES.some((name) => content.includes(name));
+  const hasUpgrade = content.includes("Upgrade to Max");
+  return hasAgent && hasUpgrade;
+}
+
+interface AgentStep {
+  agent: string;
+  description: string;
+}
+
+function parseAgentSteps(content: string): { intro: string; steps: AgentStep[]; expectedOutput: string; outro: string } {
+  const lines = content.split("\n");
+  const steps: AgentStep[] = [];
+  let intro = "";
+  let expectedOutput = "";
+  let outro = "";
+  let phase: "intro" | "steps" | "output" | "outro" = "intro";
+
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    // Check if line starts with an agent name
+    const agentMatch = AGENT_NAMES.find((name) => trimmed.startsWith(name + " ") || trimmed.startsWith("**" + name + "**"));
+    if (agentMatch) {
+      phase = "steps";
+      const desc = trimmed.replace(new RegExp(`^\\*\\*${agentMatch}\\*\\*\\s*`), "").replace(new RegExp(`^${agentMatch}\\s*`), "");
+      steps.push({ agent: agentMatch, description: desc });
+      continue;
+    }
+
+    if (trimmed.toLowerCase().startsWith("expected output")) {
+      phase = "output";
+      expectedOutput = trimmed.replace(/^[Ee]xpected output:?\s*/, "");
+      continue;
+    }
+
+    if (trimmed.includes("Upgrade to Max")) {
+      phase = "outro";
+      continue;
+    }
+
+    if (phase === "intro") {
+      intro += (intro ? " " : "") + trimmed;
+    } else if (phase === "steps" && steps.length > 0) {
+      steps[steps.length - 1].description += " " + trimmed;
+    } else if (phase === "output") {
+      expectedOutput += " " + trimmed;
+    } else if (phase === "outro") {
+      outro += (outro ? " " : "") + trimmed;
+    }
+  }
+
+  return { intro, steps, expectedOutput, outro };
+}
+
+function ExecutionPlanCard({ content }: { content: string }) {
+  const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
+  const { intro, steps, expectedOutput, outro } = parseAgentSteps(content);
+
+  function toggleStep(idx: number) {
+    setExpandedSteps((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  }
+
+  return (
+    <div className="rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] overflow-hidden">
+      {/* Header */}
+      <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-2">
+        <Sparkles className="w-4 h-4 text-[#DA4E24]" />
+        <span className="text-xs font-heading font-semibold text-white uppercase tracking-wider">Execution Plan</span>
+        <Lock className="w-3 h-3 text-[rgba(255,255,255,0.25)] ml-auto" />
+      </div>
+
+      {/* Intro */}
+      {intro && (
+        <div className="px-4 pt-3 pb-2">
+          <p className="text-sm text-[rgba(255,255,255,0.7)] leading-relaxed">{intro}</p>
+        </div>
+      )}
+
+      {/* Agent steps */}
+      <div className="px-3 py-2 space-y-1">
+        {steps.map((step, idx) => {
+          const color = AGENT_COLORS[step.agent] || "#DA4E24";
+          const isExpanded = expandedSteps.has(idx);
+          return (
+            <div key={idx} className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] overflow-hidden">
+              <button
+                onClick={() => toggleStep(idx)}
+                className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+              >
+                {/* Agent indicator */}
+                <div
+                  className="w-6 h-6 rounded flex items-center justify-center flex-shrink-0"
+                  style={{ backgroundColor: `${color}20` }}
+                >
+                  <span className="text-[10px] font-bold" style={{ color }}>{step.agent[0]}</span>
+                </div>
+                <span className="text-xs font-semibold flex-1" style={{ color }}>{step.agent}</span>
+                {/* Greyed progress indicator */}
+                <div className="flex items-center gap-1 mr-2">
+                  <div className="w-1.5 h-1.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
+                  <div className="w-1.5 h-1.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
+                </div>
+                {isExpanded ? (
+                  <ChevronDown className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
+                ) : (
+                  <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
+                )}
+              </button>
+              {isExpanded && (
+                <div className="px-3 pb-3 pl-12">
+                  <p className="text-xs text-[rgba(255,255,255,0.55)] leading-relaxed">{step.description}</p>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Expected output */}
+      {expectedOutput && (
+        <div className="px-4 py-2 border-t border-[rgba(255,255,255,0.06)]">
+          <p className="text-xs text-[rgba(255,255,255,0.4)]">
+            <span className="font-medium text-[rgba(255,255,255,0.6)]">Expected output: </span>
+            {expectedOutput}
+          </p>
+        </div>
+      )}
+
+      {/* Upgrade CTA */}
+      <div className="px-4 py-3 border-t border-[rgba(255,255,255,0.06)]">
+        <Link
+          href="/dashboard/settings"
+          className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium transition-colors"
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          Upgrade to Max to put the agents to work
+        </Link>
+      </div>
+
+      {/* Outro */}
+      {outro && (
+        <div className="px-4 pb-3">
+          <p className="text-xs text-[rgba(255,255,255,0.45)] leading-relaxed">{outro}</p>
+        </div>
+      )}
+    </div>
+  );
+}
 
 // ── Main component ──────────────────────────────────────────────────────────
 
@@ -434,9 +603,13 @@ export default function ChatInterface({
                 )}>
                   {msg.content ? (
                     msg.role === "assistant" ? (
+                      userPlan === "free" && isExecutionPlan(msg.content) ? (
+                        <ExecutionPlanCard content={msg.content} />
+                      ) : (
                       <div className="text-sm leading-relaxed text-[rgba(255,255,255,0.9)]">
                         <MarkdownContent content={msg.content} />
                       </div>
+                      )
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
                         {msg.content}

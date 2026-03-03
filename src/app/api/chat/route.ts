@@ -937,7 +937,24 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" â
     });
 
     const squadContext = buildSquadContext(agentsList, recentActions);
-    const systemPrompt = basePrompt + integrationContext + squadContext;
+    let systemPrompt = basePrompt + integrationContext + squadContext;
+
+    if (isFreeUser) {
+      systemPrompt += `\n\nIMPORTANT: This user is on the free plan. You CANNOT dispatch agents. Never say On it, I have briefed, task created, assigned to, or any dispatch language.
+When the user asks for work that needs agents (leads, research, content, outreach, monitoring), respond with a detailed execution plan:
+- Which agents would handle it (by name)
+- What each agent would specifically do step by step
+- What data sources they would use
+- Expected output (how many leads, what format, timeline)
+- End with: Upgrade to Max to put the agents to work.
+Example response for 'find me 10 SaaS companies in Austin that raised funding':
+Here is what my squad would execute for you:
+Cortex would scan Crunchbase, PitchBook, and TechCrunch for Austin-based SaaS companies with funding rounds in the last 6 months. He would pull company name, funding amount, round type, investors, employee count, and tech stack.
+Specter would then score each company against your ICP (B2B SaaS, $500K-$5M ARR) and rank them by fit.
+Expected output: 10 qualified leads with funding data, contact info, and ICP match score delivered to your dashboard in under 3 minutes.
+Upgrade to Max to put the agents to work.
+Then continue the conversation naturally. Answer follow-up questions. Help them refine their request. The goal is to show them exactly what they are missing so they want to upgrade.`;
+    }
 
     const fullMessages = [
       { role: "system", content: systemPrompt },
@@ -949,7 +966,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" â
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-    const openclawModel = process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4";
+    const openclawModel = process.env.OPENCLAW_MODEL || "anthropic/claude-3.5-sonnet";
 
     if (!openclawUrl || !openclawToken) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
