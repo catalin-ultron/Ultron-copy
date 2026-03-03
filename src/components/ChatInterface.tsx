@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback, memo } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, Sparkles, AlertCircle, User, ChevronRight, ArrowRight, X } from "lucide-react";
+import { StopCircle, AlertCircle, User, ChevronRight, ArrowRight, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import ReactMarkdown, { Components } from "react-markdown";
@@ -25,10 +25,13 @@ type ChatInterfaceProps = {
   onAgentDispatched?: (agentTab: string) => void;
 };
 
-const SUGGESTION_CHIPS = [
-  "Find me leads in SaaS",
-  "Write a LinkedIn post about AI automation",
-  "Deploy an SDR agent",
+const QUICK_TASKS = [
+  "Find 10 companies in my industry that recently raised funding",
+  "Research my top 3 competitors and their GTM strategy",
+  "Scan my inbox and flag deal opportunities I missed",
+  "Write a LinkedIn post about why my niche is broken",
+  "Visit my website and tell me what's killing conversions",
+  "Build a cold outreach sequence for my target buyer",
 ];
 
 // ── Markdown renderer for assistant messages ────────────────────────────────
@@ -570,21 +573,20 @@ export default function ChatInterface({
       {/* Messages or Empty State */}
       <div className="flex-1 overflow-y-auto px-6 py-8">
         {isEmpty ? (
-          <div className="flex flex-col items-center justify-center h-full gap-6">
-            <Image src="/logo.png" alt="Ultron" width={28} height={28} />
+          <div className="flex flex-col items-center justify-center h-full gap-8">
+            <Image src="/newlogo.png" alt="Ultron" width={28} height={28} />
             <div className="text-center">
-              <h2 className="text-lg font-heading font-semibold text-white mb-1">Start a conversation with Ultron</h2>
-              <p className="text-sm text-[rgba(255,255,255,0.35)]">Ask anything about sales, content, or automation</p>
+              <h2 className="text-lg font-heading font-semibold text-white mb-1">Start working with Ultron</h2>
+              <p className="text-sm text-[rgba(255,255,255,0.35)]">The growth engine behind founder-led businesses</p>
             </div>
-            <div className="flex flex-wrap justify-center gap-2">
-              {SUGGESTION_CHIPS.map((chip) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-xl">
+              {QUICK_TASKS.map((task) => (
                 <button
-                  key={chip}
-                  onClick={() => handleChipClick(chip)}
-                  className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-[rgba(255,255,255,0.08)] text-sm text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all"
+                  key={task}
+                  onClick={() => handleChipClick(task)}
+                  className="text-left px-4 py-3 rounded-lg bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)] text-xs text-[rgba(255,255,255,0.45)] hover:text-[rgba(255,255,255,0.8)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] transition-all"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  {chip}
+                  {task}
                 </button>
               ))}
             </div>
@@ -644,7 +646,7 @@ export default function ChatInterface({
                 {/* AI avatar */}
                 {msg.role === "assistant" && (
                   <div className="flex-shrink-0 mt-1.5">
-                    <Image src="/logo.png" alt="Ultron" width={20} height={20} />
+                    <Image src="/newlogo.png" alt="Ultron" width={20} height={20} />
                   </div>
                 )}
 
@@ -776,7 +778,7 @@ export default function ChatInterface({
                     )}
                   >
                     <Image
-                      src="/logo.png"
+                      src="/newlogo.png"
                       alt="Send"
                       width={14}
                       height={14}

@@ -88,7 +88,7 @@ export default function SignUpPage() {
         {/* Logo */}
         <div className="text-center mb-10">
           <Image
-            src="/logo.png"
+            src="/newlogo.png"
             alt="Ultron"
             width={64}
             height={64}

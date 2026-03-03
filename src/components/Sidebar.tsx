@@ -56,7 +56,7 @@ export default function Sidebar() {
       {/* Logo */}
       {collapsed ? (
         <div className="flex flex-col items-center pt-6 pb-3 gap-2">
-          <Image src="/logo.png" alt="Ultron" width={28} height={28} />
+          <Image src="/newlogo.png" alt="Ultron" width={28} height={28} />
           <button
             onClick={() => setCollapsed(false)}
             className="hidden lg:block p-1 rounded hover:bg-[rgba(255,255,255,0.06)] transition-colors"
@@ -67,7 +67,7 @@ export default function Sidebar() {
         </div>
       ) : (
         <div className="flex items-center gap-3 px-5 pt-6 pb-5">
-          <Image src="/logo.png" alt="Ultron" width={32} height={32} className="flex-shrink-0" />
+          <Image src="/newlogo.png" alt="Ultron" width={32} height={32} className="flex-shrink-0" />
           <span className="text-base font-heading font-semibold text-white tracking-wide">
             Ultron
           </span>
