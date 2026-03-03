@@ -676,6 +676,32 @@ export async function POST(req: Request) {
     const adminCount = createClient(supabaseUrl, supabaseServiceKey);
 
     if (isFreeUser) {
+      // Free plan: 10 messages per day limit (no credit system)
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+
+      const { data: userConversations } = await adminCount
+        .from("conversations")
+        .select("id")
+        .eq("user_id", userId);
+
+      if (userConversations && userConversations.length > 0) {
+        const convIds = userConversations.map((c: { id: string }) => c.id);
+        const { count: dailyMsgCount } = await adminCount
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .in("conversation_id", convIds)
+          .eq("role", "user")
+          .gte("created_at", startOfDay.toISOString());
+
+        if ((dailyMsgCount || 0) >= 10) {
+          return Response.json(
+            { error: "You've reached your daily limit. Upgrade to Max for unlimited." },
+            { status: 429 }
+          );
+        }
+      }
+
       // Free plan: 5 total tasks allowed
       const { count: taskCount } = await adminCount
         .from("mc_tasks")
