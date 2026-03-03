@@ -167,48 +167,61 @@ function ExecutionPlanSteps({
     });
   }
 
+  // Strip "Upgrade to Max..." line from content before rendering as markdown fallback
+  const contentWithoutCTA = content.replace(/^.*Upgrade to Max.*$/gm, "").trim();
+
   return (
     <div className="text-sm leading-relaxed">
-      {/* Intro text */}
-      {intro && (
-        <p className="text-[rgba(255,255,255,0.7)] mb-3">{intro}</p>
-      )}
+      {steps.length > 0 ? (
+        <>
+          {/* Intro text */}
+          {intro && (
+            <p className="text-[rgba(255,255,255,0.7)] mb-3">{intro}</p>
+          )}
 
-      {/* Agent steps — minimal collapsible lines */}
-      <div className="space-y-0.5 mb-3">
-        {steps.map((step, idx) => {
-          const isExpanded = expandedSteps.has(idx);
-          return (
-            <div key={idx}>
-              <button
-                onClick={() => toggleStep(idx)}
-                className="flex items-start gap-2 w-full text-left py-1 group"
-              >
-                <ChevronRight
-                  className={cn(
-                    "w-3 h-3 text-[rgba(255,255,255,0.2)] mt-0.5 flex-shrink-0 transition-transform duration-150",
-                    isExpanded && "rotate-90"
+          {/* Agent steps — minimal collapsible lines */}
+          <div className="space-y-0.5 mb-3">
+            {steps.map((step, idx) => {
+              const isExpanded = expandedSteps.has(idx);
+              return (
+                <div key={idx}>
+                  <button
+                    onClick={() => toggleStep(idx)}
+                    className="flex items-start gap-2 w-full text-left py-1 group"
+                  >
+                    <ChevronRight
+                      className={cn(
+                        "w-3 h-3 text-[rgba(255,255,255,0.2)] mt-0.5 flex-shrink-0 transition-transform duration-150",
+                        isExpanded && "rotate-90"
+                      )}
+                    />
+                    <span className="text-xs text-[rgba(255,255,255,0.45)] group-hover:text-[rgba(255,255,255,0.65)] transition-colors">
+                      <span className="text-[rgba(255,255,255,0.55)]">{step.agent}</span>
+                      {" — "}
+                      {step.summary}
+                    </span>
+                  </button>
+                  {isExpanded && step.detail && (
+                    <div className="pl-5 pb-1">
+                      <p className="text-[11px] text-[rgba(255,255,255,0.3)] leading-relaxed">{step.detail}</p>
+                    </div>
                   )}
-                />
-                <span className="text-xs text-[rgba(255,255,255,0.45)] group-hover:text-[rgba(255,255,255,0.65)] transition-colors">
-                  <span className="text-[rgba(255,255,255,0.55)]">{step.agent}</span>
-                  {" — "}
-                  {step.summary}
-                </span>
-              </button>
-              {isExpanded && step.detail && (
-                <div className="pl-5 pb-1">
-                  <p className="text-[11px] text-[rgba(255,255,255,0.3)] leading-relaxed">{step.detail}</p>
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+              );
+            })}
+          </div>
 
-      {/* Expected output */}
-      {expectedOutput && (
-        <p className="text-[11px] text-[rgba(255,255,255,0.3)] mb-3">{expectedOutput}</p>
+          {/* Expected output */}
+          {expectedOutput && (
+            <p className="text-[11px] text-[rgba(255,255,255,0.3)] mb-3">{expectedOutput}</p>
+          )}
+        </>
+      ) : (
+        /* Fallback: parser couldn't extract steps (elaborate response with headings/bullets).
+           Render as markdown but still show action links below. */
+        <div className="text-[rgba(255,255,255,0.9)] mb-3">
+          <MarkdownContent content={contentWithoutCTA} />
+        </div>
       )}
 
       {/* Streaming cursor */}
@@ -579,7 +592,7 @@ export default function ChatInterface({
       <div className="flex-1 overflow-y-auto px-6 py-8">
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full gap-8">
-            <Image src="/newlogo.png" alt="Ultron" width={28} height={28} />
+            <Image src="/logo.png" alt="Ultron" width={28} height={28} />
             <div className="text-center">
               <h2 className="text-lg font-heading font-semibold text-white mb-1">Start working with Ultron</h2>
               <p className="text-sm text-[rgba(255,255,255,0.35)]">The growth engine behind founder-led businesses</p>
@@ -651,7 +664,7 @@ export default function ChatInterface({
                 {/* AI avatar */}
                 {msg.role === "assistant" && (
                   <div className="flex-shrink-0 mt-1.5">
-                    <Image src="/newlogo.png" alt="Ultron" width={20} height={20} />
+                    <Image src="/logo.png" alt="Ultron" width={20} height={20} />
                   </div>
                 )}
 
@@ -783,7 +796,7 @@ export default function ChatInterface({
                     )}
                   >
                     <Image
-                      src="/newlogo.png"
+                      src="/logo.png"
                       alt="Send"
                       width={14}
                       height={14}

@@ -64,7 +64,7 @@ export default function LoginPage() {
         {/* Logo */}
         <div className="text-center mb-10">
           <Image
-            src="/newlogo.png"
+            src="/logo.png"
             alt="Ultron"
             width={64}
             height={64}
