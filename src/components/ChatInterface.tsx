@@ -74,9 +74,10 @@ const MarkdownContent = memo(function MarkdownContent({ content }: { content: st
 const AGENT_NAMES = ["Cortex", "Specter", "Striker", "Pulse", "Sentinel"];
 
 function isExecutionPlan(content: string): boolean {
-  const hasAgent = AGENT_NAMES.some((name) => content.includes(name));
-  const hasUpgrade = content.includes("Upgrade to Max");
-  return hasAgent && hasUpgrade;
+  // A plan has at least 2 agent names mentioned — covers both initial plans
+  // (which include "Upgrade to Max") and elaborated follow-ups (which may not).
+  const agentCount = AGENT_NAMES.filter((name) => content.includes(name)).length;
+  return agentCount >= 2;
 }
 
 interface AgentStep {
@@ -741,7 +742,7 @@ export default function ChatInterface({
 
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
-        <div className="max-w-2xl mx-auto relative">
+        <div className="max-w-2xl mx-auto">
           {/* Low balance warning banner */}
           {lowBalance && !dailyLimitReached && (
             <div className="mb-2 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EF4444]">
@@ -755,43 +756,28 @@ export default function ChatInterface({
             </div>
           )}
 
-          {/* Daily limit popup — overlays the chat input */}
+          {/* Daily limit — clean single-line banner */}
           {dailyLimitReached && (
-            <div className="absolute bottom-full left-0 right-0 mb-2 z-10">
-              <div className="bg-[#1C1C1C] border border-[rgba(218,78,36,0.25)] rounded-2xl p-4 shadow-lg">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle className="w-5 h-5 text-[#DA4E24] flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-white mb-1">
-                        You&apos;ve reached your daily limit
-                      </p>
-                      <p className="text-xs text-[rgba(255,255,255,0.45)] mb-3">
-                        Upgrade to Max for unlimited messages and agent execution.
-                      </p>
-                      <Link
-                        href="/dashboard/settings"
-                        className="inline-flex items-center gap-1 px-4 py-2 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium transition-colors"
-                      >
-                        Upgrade to Max <ArrowRight className="w-3 h-3" />
-                      </Link>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setDailyLimitReached(false)}
-                    className="text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors flex-shrink-0"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
+            <div className="mb-2 flex items-center justify-between px-4 py-2 rounded-xl bg-[rgba(255,255,255,0.04)]">
+              <span className="text-xs text-[rgba(255,255,255,0.5)]">
+                Daily limit reached{" · "}
+                <Link href="/dashboard/settings" className="text-[rgba(255,255,255,0.7)] hover:text-white underline transition-colors">
+                  Upgrade to Max
+                </Link>
+              </span>
+              <button
+                onClick={() => setDailyLimitReached(false)}
+                className="text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.5)] transition-colors ml-3"
+              >
+                <X className="w-3 h-3" />
+              </button>
             </div>
           )}
 
           <div className={cn(
             "border rounded-2xl overflow-hidden transition-colors",
             dailyLimitReached
-              ? "border-[rgba(218,78,36,0.2)] opacity-50"
+              ? "border-[rgba(255,255,255,0.04)] opacity-50"
               : "border-[rgba(255,255,255,0.08)]"
           )}>
             <form onSubmit={handleSubmit}>
