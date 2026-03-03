@@ -288,7 +288,6 @@ export default function ChatInterface({
   const [loading, setLoading] = useState(false);
   const [lowBalance, setLowBalance] = useState(false);
   const [userPlan, setUserPlan] = useState<"free" | "max">("free");
-  const [pendingTasks, setPendingTasks] = useState<Array<{ title: string; assignee: string }>>([]);
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
   // Track the ID of the currently-streaming assistant message
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
@@ -482,13 +481,13 @@ export default function ChatInterface({
                   setMessages((prev) =>
                     prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
                   );
-                  // Detect agent dispatch and notify sidebar
+                  // Detect agent dispatch mid-stream and notify sidebar immediately
                   if (onAgentDispatched) {
                     const KNOWN_AGENTS = ["SENTINEL", "CORTEX", "SPECTER", "STRIKER", "PULSE"];
-                    const dispatchMatch = fullContent.match(/Task(?:s)? created for (\w+)/i);
+                    // Match "briefed Cortex" or "Task created for Cortex"
+                    const dispatchMatch = fullContent.match(/(?:briefed|Task(?:s)? created for)\s+([A-Z][a-zA-Z]+)/);
                     if (dispatchMatch) {
                       const raw = dispatchMatch[1].toUpperCase();
-                      // Match against known agents (exact or prefix, e.g. "Cort" → "CORTEX")
                       const matched = KNOWN_AGENTS.find((a) => a === raw || a.startsWith(raw));
                       if (matched) onAgentDispatched(matched);
                     }
@@ -504,21 +503,6 @@ export default function ChatInterface({
           }
         }
 
-        // Detect dispatch language ("I've briefed Cortex", "On it — briefed …")
-        // and surface the task confirmation popup.
-        const responseLC = fullContent.toLowerCase();
-        const isDispatch =
-          responseLC.includes("i've briefed") ||
-          responseLC.includes("i\u2019ve briefed") ||
-          responseLC.includes("briefed") ||
-          responseLC.includes("task created");
-
-        if (isDispatch) {
-          // Extract agent name from response text (e.g. "briefed Cortex")
-          const agentMatch = fullContent.match(/briefed\s+([A-Z][a-zA-Z]+)/);
-          const assignee = agentMatch?.[1] || "Agent";
-          setPendingTasks([{ title: userMessage.slice(0, 120), assignee }]);
-        }
       }
     } catch (err) {
       if (err instanceof Error && err.name !== "AbortError") {
@@ -718,60 +702,6 @@ export default function ChatInterface({
         </div>
         )}
       </div>
-
-      {/* Task Confirmation Popup — shown when AI response contains dispatch language */}
-      {pendingTasks.length > 0 && (
-        <div
-          className="fixed inset-0 bg-black/50 flex items-end justify-center z-50 pb-8 px-4"
-          onClick={() => setPendingTasks([])}
-        >
-          <div
-            className="bg-[#1C1C1C] border border-[rgba(255,255,255,0.08)] rounded-2xl p-5 max-w-sm w-full"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-2 mb-2">
-              <Sparkles className="w-4 h-4 text-[#DA4E24]" />
-              <h3 className="text-sm font-semibold text-white">Agent Dispatched</h3>
-            </div>
-            <p className="text-xs text-[rgba(255,255,255,0.45)] mb-4">
-              {pendingTasks[0].assignee} has been briefed on your request.
-            </p>
-            {userPlan === "max" ? (
-              <div className="flex gap-2">
-                <button
-                  onClick={() => setPendingTasks([])}
-                  className="flex-1 py-2 px-3 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium transition-colors"
-                >
-                  Create Task
-                </button>
-                <button
-                  onClick={() => setPendingTasks([])}
-                  className="flex-1 py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] text-sm hover:text-white transition-colors"
-                >
-                  Dismiss
-                </button>
-              </div>
-            ) : (
-              <div className="flex gap-2">
-                <Link
-                  href="/dashboard/settings"
-                  onClick={() => setPendingTasks([])}
-                  className="flex-1 py-2 px-3 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-sm font-medium text-center transition-colors"
-                >
-                  Upgrade to Max
-                </Link>
-                <Link
-                  href="/dashboard/settings"
-                  onClick={() => setPendingTasks([])}
-                  className="flex-1 py-2 px-3 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] text-sm text-center hover:text-white transition-colors"
-                >
-                  Show me the plan
-                </Link>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
