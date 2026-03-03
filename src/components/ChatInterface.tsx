@@ -22,6 +22,7 @@ type ChatInterfaceProps = {
   department: Department;
   onConversationCreated?: (id: string) => void;
   onDepartmentChange?: (department: Department) => void;
+  onAgentDispatched?: (agentTab: string) => void;
 };
 
 const SUGGESTION_CHIPS = [
@@ -259,6 +260,7 @@ export default function ChatInterface({
   conversationId,
   department,
   onConversationCreated,
+  onAgentDispatched,
 }: ChatInterfaceProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
@@ -467,6 +469,13 @@ export default function ChatInterface({
                       prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
                     );
                   }
+                  // Detect agent dispatch and notify sidebar
+                  if (onAgentDispatched) {
+                    const dispatchMatch = fullContent.match(/Task(?:s)? created for (\w+)/i);
+                    if (dispatchMatch) {
+                      onAgentDispatched(dispatchMatch[1].toUpperCase());
+                    }
+                  }
                 }
                 if (parsed.error) {
                   setMessages((prev) =>
@@ -602,17 +611,16 @@ export default function ChatInterface({
             if (isDailyLimit) {
               return (
                 <div key={msg.id} className="flex justify-center">
-                  <div className="flex items-start gap-3 px-4 py-3 rounded-xl bg-[rgba(218,78,36,0.12)] border border-[rgba(218,78,36,0.25)] max-w-[90%]">
-                    <AlertCircle className="w-5 h-5 text-[#DA4E24] flex-shrink-0 mt-0.5" />
-                    <div>
-                      <p className="text-sm font-medium text-white">{dailyLimitText}</p>
+                  <div className="px-4 py-2 rounded-lg bg-[rgba(255,255,255,0.06)]">
+                    <span className="text-xs text-[rgba(255,255,255,0.7)]">
+                      {dailyLimitText}{" · "}
                       <Link
                         href="/dashboard/settings"
-                        className="text-sm text-[#DA4E24] hover:underline transition-colors mt-1 inline-block font-medium"
+                        className="text-white hover:underline transition-colors font-medium"
                       >
-                        Upgrade to Max →
+                        Upgrade to Max
                       </Link>
-                    </div>
+                    </span>
                   </div>
                 </div>
               );

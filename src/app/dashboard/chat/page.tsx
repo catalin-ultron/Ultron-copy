@@ -19,6 +19,7 @@ function ChatPageInner() {
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [dispatchedAgent, setDispatchedAgent] = useState<string | null>(null);
 
   // Load conversations — called on mount and after creating/deleting
   const loadConversations = useCallback(async (uid: string, autoSelect?: boolean) => {
@@ -137,11 +138,12 @@ function ChatPageInner() {
           department={department}
           onConversationCreated={handleConversationCreated}
           onDepartmentChange={setDepartment}
+          onAgentDispatched={(agent) => setDispatchedAgent(agent)}
         />
       </div>
 
-      {/* Right sidebar — live agent activity */}
-      <AgentActivitySidebar />
+      {/* Right sidebar — live agent activity (always visible) */}
+      <AgentActivitySidebar dispatchedAgent={dispatchedAgent as "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE" | null} />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import type { McTask, Agent } from "@/lib/supabase";
@@ -19,6 +20,7 @@ export function TaskCreator({ agents, onTaskCreated }: TaskCreatorProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   const [agentError, setAgentError] = useState(false);
+  const [freePlanBlock, setFreePlanBlock] = useState(false);
   const canSubmit = title.trim().length > 0 && description.trim().length > 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -46,7 +48,8 @@ export function TaskCreator({ agents, onTaskCreated }: TaskCreatorProps) {
         .eq("id", session.user.id)
         .single();
       if ((profile?.plan ?? "free") === "free") {
-        setStatusMessage("Task creation requires the Max plan. Upgrade in Settings.");
+        setFreePlanBlock(true);
+        setStatusMessage(null);
         setIsSubmitting(false);
         return;
       }
@@ -65,6 +68,13 @@ export function TaskCreator({ agents, onTaskCreated }: TaskCreatorProps) {
         .single();
 
       if (error) throw error;
+
+      // Fire assigned agent immediately (fire-and-forget)
+      fetch("/api/mc/fire-agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assignee: assignee }),
+      }).catch(() => {});
 
       setTitle("");
       setDescription("");
@@ -138,9 +148,9 @@ export function TaskCreator({ agents, onTaskCreated }: TaskCreatorProps) {
               onChange={(e) => setPriority(e.target.value as "P0" | "P1" | "P2")}
               className="input-field w-full"
             >
-              <option value="P0">P0 — Critical</option>
-              <option value="P1">P1 — Normal</option>
-              <option value="P2">P2 — Low</option>
+              <option value="P0">P0: Critical</option>
+              <option value="P1">P1: Normal</option>
+              <option value="P2">P2: Low</option>
             </select>
           </div>
         </div>
@@ -154,7 +164,16 @@ export function TaskCreator({ agents, onTaskCreated }: TaskCreatorProps) {
         </button>
       </form>
 
-      {statusMessage && (
+      {freePlanBlock && (
+        <div className="mt-3 text-xs text-[rgba(255,255,255,0.5)]">
+          Task creation is a Max feature.{" "}
+          <Link href="/dashboard/settings" className="text-white hover:underline font-medium">
+            Upgrade to Max &rarr;
+          </Link>
+        </div>
+      )}
+
+      {statusMessage && !freePlanBlock && (
         <div className={cn("mt-3 text-xs", agentError ? "text-[#FF453A]" : "text-[rgba(255,255,255,0.4)]")}>{statusMessage}</div>
       )}
     </div>
