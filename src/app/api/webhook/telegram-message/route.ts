@@ -332,18 +332,11 @@ export async function POST(req: Request) {
     const creditBalance = (profile.credit_balance as number) ?? 0;
 
     if (plan === "free") {
-      const { count } = await supabase
-        .from("mc_tasks")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId);
-
-      if ((count || 0) >= 5) {
-        return Response.json({
-          success: false,
-          error: "free_limit",
-          message: "You've used your 5 free tasks. Upgrade to Pro at https://app.51ultron.com/dashboard/settings to keep your agents running.",
-        });
-      }
+      return Response.json({
+        success: false,
+        error: "free_plan",
+        message: "Upgrade to Max to execute tasks. Visit https://app.51ultron.com/dashboard/settings to upgrade.",
+      });
     } else if (creditBalance <= 0) {
       return Response.json({
         success: false,

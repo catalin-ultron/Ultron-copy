@@ -2,6 +2,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { Department, getSystemPrompt } from "@/lib/skills";
 import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 import { refreshGoogleToken } from "@/lib/google";
+import { canExecuteAgentWork } from "@/lib/plan-guard";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -588,12 +589,18 @@ async function handleEmailDirect(
     responseText = "Something went wrong accessing your email. Please try again.";
   }
 
+  // ── Free plan guard — block agent dispatch on email read ─────────────
+  const agentGuard = await canExecuteAgentWork(userId, supabase);
+  if (!agentGuard.allowed && action === "read") {
+    responseText += "\n\n*I can access email on the Max plan. Upgrade to unlock.*";
+  }
+
   // Save assistant response
   await supabase.from("messages").insert({ conversation_id: convId, role: "assistant", content: responseText, channel: "web" });
   await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
 
-  // Dispatch Cortex for background processing on read
-  if (action === "read" && agentsList.length > 0) {
+  // Dispatch Cortex for background processing on read (Max plan only)
+  if (action === "read" && agentsList.length > 0 && agentGuard.allowed) {
     const cortex = agentsList.find((a) => a.config?.archetype === "cortex");
     const striker = agentsList.find((a) => a.config?.archetype === "striker");
     if (cortex) {
@@ -1100,52 +1107,56 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
               }
 
               if (extractedTasks.length > 0) {
-                console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
+                if (!isFreeUser) {
+                  console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
 
-                // Create tasks silently
-                await Promise.all(
-                  extractedTasks.map((task) =>
-                    adminDb
-                      .from("mc_tasks")
-                      .insert({
-                        user_id: userId,
-                        title: task.title,
-                        description: `Task from chat: ${message}`,
-                        status: "inbox",
-                        assignee: task.assignee,
-                        priority: task.priority,
-                      })
-                  )
-                );
+                  // Create tasks silently
+                  await Promise.all(
+                    extractedTasks.map((task) =>
+                      adminDb
+                        .from("mc_tasks")
+                        .insert({
+                          user_id: userId,
+                          title: task.title,
+                          description: `Task from chat: ${message}`,
+                          status: "inbox",
+                          assignee: task.assignee,
+                          priority: task.priority,
+                        })
+                    )
+                  );
 
-                // Fire relevant agents (deduplicate archetypes)
-                const archetypes = Array.from(
-                  new Set(
-                    extractedTasks
-                      .map((t) => {
-                        const agent = agentsList.find(
-                          (a) => a.name.toLowerCase() === t.assignee.toLowerCase()
-                        );
-                        return agent?.config?.archetype || "";
-                      })
-                      .filter(Boolean)
-                  )
-                );
+                  // Fire relevant agents (deduplicate archetypes)
+                  const archetypes = Array.from(
+                    new Set(
+                      extractedTasks
+                        .map((t) => {
+                          const agent = agentsList.find(
+                            (a) => a.name.toLowerCase() === t.assignee.toLowerCase()
+                          );
+                          return agent?.config?.archetype || "";
+                        })
+                        .filter(Boolean)
+                    )
+                  );
 
-                if (archetypes.length > 0) {
-                  fireAgentCronJobs(archetypes); // fire-and-forget
+                  if (archetypes.length > 0) {
+                    fireAgentCronJobs(archetypes); // fire-and-forget
+                  }
+
+                  // Append confirmation to stream
+                  const agentNames = Array.from(new Set(extractedTasks.map((t) => t.assignee)));
+                  const confirmMsg =
+                    extractedTasks.length === 1
+                      ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
+                      : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
+
+                  controller.enqueue(
+                    encoder.encode(`data: ${JSON.stringify({ text: confirmMsg })}\n\n`)
+                  );
+                } else {
+                  console.log("[dispatch] skipped for free user — task creation and agent fire blocked");
                 }
-
-                // Append confirmation to stream
-                const agentNames = Array.from(new Set(extractedTasks.map((t) => t.assignee)));
-                const confirmMsg =
-                  extractedTasks.length === 1
-                    ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
-                    : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
-
-                controller.enqueue(
-                  encoder.encode(`data: ${JSON.stringify({ text: confirmMsg })}\n\n`)
-                );
               } else {
                 console.log("[dispatch] extractWorkItems returned [] — no tasks to create");
               }

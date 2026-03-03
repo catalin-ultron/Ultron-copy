@@ -1,4 +1,5 @@
 import { authenticateMcRequest, corsHeaders } from "@/lib/mc-auth";
+import { canExecuteAgentWork } from "@/lib/plan-guard";
 
 export const runtime = "edge";
 
@@ -21,22 +22,18 @@ export async function POST(req: Request) {
       .eq("id", userId)
       .single();
 
-    const plan = (profile?.plan as string) || "free";
     const creditBalance = profile?.credit_balance ?? 0;
 
-    if (plan === "free") {
-      const { count } = await supabase
-        .from("mc_tasks")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId);
+    // FREE PLAN GUARD — check plan before calling fireAgentByName (task creation)
+    const agentGuard = await canExecuteAgentWork(userId, supabase);
+    if (!agentGuard.allowed) {
+      return Response.json(
+        { error: "Task creation requires a Max plan.", code: "FREE_PLAN" },
+        { status: 403, headers: corsHeaders }
+      );
+    }
 
-      if ((count || 0) >= 5) {
-        return Response.json(
-          { error: "Free plan limit reached (5 tasks). Upgrade to Pro to continue.", code: "FREE_LIMIT" },
-          { status: 402, headers: corsHeaders }
-        );
-      }
-    } else if (creditBalance <= 0) {
+    if (creditBalance <= 0) {
       return Response.json(
         { error: "AI credits exhausted. Top up in Settings to continue.", code: "NO_CREDITS" },
         { status: 402, headers: corsHeaders }
