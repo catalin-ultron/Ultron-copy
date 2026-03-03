@@ -611,7 +611,7 @@ async function handleEmailDirect(
         title: "Process inbox emails — store summaries and flag opportunities",
         description: `Summarize each email in Memory with tags ["gmail","inbox"]. Flag business opportunities as tasks for ${strikerName}.`,
         status: "inbox",
-        assignee: cortex.name,
+        assignee: cortex.config?.archetype || "cortex",
         priority: "P0",
       });
       fireAgentCronJobs(["cortex"]);
@@ -1126,12 +1126,27 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
 
               if (extractedTasks.length > 0) {
                 if (!isFreeUser) {
-                  console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
+                  // Normalize assignee to lowercase archetype before saving.
+                  // The LLM may return truncated names (e.g. "Cort" instead of "Cortex"),
+                  // so we resolve via the agents list to get the canonical archetype.
+                  const normalizedTasks = extractedTasks.map((task) => {
+                    const matchedAgent = agentsList.find(
+                      (a) => a.name.toLowerCase() === task.assignee.toLowerCase()
+                    );
+                    const archetype = matchedAgent?.config?.archetype || task.assignee.toLowerCase();
+                    if (!matchedAgent) {
+                      console.error(`[dispatch] WARNING: assignee "${task.assignee}" did not match any agent name, falling back to lowercase: "${archetype}"`);
+                    }
+                    return { ...task, assignee: archetype };
+                  });
+
+                  console.log(`[dispatch] creating ${normalizedTasks.length} tasks: ${normalizedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
 
                   // Create tasks silently
                   await Promise.all(
-                    extractedTasks.map((task) =>
-                      adminDb
+                    normalizedTasks.map((task) => {
+                      console.error(`[dispatch] saving mc_task assignee="${task.assignee}" title="${task.title.slice(0, 80)}"`);
+                      return adminDb
                         .from("mc_tasks")
                         .insert({
                           user_id: userId,
@@ -1140,22 +1155,13 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
                           status: "inbox",
                           assignee: task.assignee,
                           priority: task.priority,
-                        })
-                    )
+                        });
+                    })
                   );
 
                   // Fire relevant agents (deduplicate archetypes)
                   const archetypes = Array.from(
-                    new Set(
-                      extractedTasks
-                        .map((t) => {
-                          const agent = agentsList.find(
-                            (a) => a.name.toLowerCase() === t.assignee.toLowerCase()
-                          );
-                          return agent?.config?.archetype || "";
-                        })
-                        .filter(Boolean)
-                    )
+                    new Set(normalizedTasks.map((t) => t.assignee).filter(Boolean))
                   );
 
                   if (archetypes.length > 0) {

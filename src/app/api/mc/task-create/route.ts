@@ -57,11 +57,15 @@ export async function POST(req: Request) {
       );
     }
 
+    // Normalize assignee to lowercase archetype for consistent matching
+    const archetype = assignee.toLowerCase();
+    const normalizedAssignee = ARCHETYPES[archetype] ? archetype : assignee.toLowerCase();
+
     const { error: insertError } = await supabase.from("mc_tasks").insert({
       user_id: userId,
       title,
       status,
-      assignee,
+      assignee: normalizedAssignee,
       priority,
       description: description ?? null,
     });
@@ -74,7 +78,6 @@ export async function POST(req: Request) {
     }
 
     // Fire the assigned agent immediately (same as chat dispatch)
-    const archetype = assignee.toLowerCase();
     if (ARCHETYPES[archetype]) {
       fireAgentCronJobs([archetype]);
     }
