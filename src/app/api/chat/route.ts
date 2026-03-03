@@ -678,6 +678,7 @@ export async function POST(req: Request) {
     const userPlan = profile?.plan || "free";
     const creditBalance = profile?.credit_balance ?? 0;
     const isFreeUser = userPlan === "free";
+    console.error("[PLAN-DEBUG] userId:", userId, "plan:", userPlan, "isFreeUser:", isFreeUser);
 
     // Use service role to count mc_tasks (may be RLS-protected)
     const adminCount = createClient(supabaseUrl, supabaseServiceKey);
