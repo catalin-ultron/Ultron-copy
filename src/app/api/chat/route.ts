@@ -31,68 +31,9 @@ async function extractWorkItems(
 
   const msg = userMessage.toLowerCase();
 
-  // ── FIRST: Classify as task vs chat BEFORE any keyword matching ──
-  // This prevents "i want you to check not to create a task" from matching
-  // the "check" keyword and creating a task.
-  try {
-    const classifyRes = await fetch(openclawUrl + "/chat/completions", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "openai/gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `Classify this message as either "task" or "chat".
-"task" = user wants WORK DONE by AI agents: research something, find leads, write content, send emails, analyze data, create something, build something, generate a report.
-"chat" = user is asking a question, checking status, complaining, confirming, greeting, having a conversation, asking about capabilities, or explicitly saying NOT to create a task.
-
-Examples:
-"find me 5 companies in Singapore" → task
-"research competitors in the logistics space" → task
-"write a cold email to John" → task
-"find logistics companies and write emails to them" → task
-"can you check if you have access?" → chat
-"i want you to check not to create a task" → chat
-"you haven't created any tasks" → chat
-"what happened?" → chat
-"done" → chat
-"ok thanks" → chat
-"are the agents working?" → chat
-"do not create a task just check" → chat
-"but can you check if you have access? do not create a task just check if you can read them" → chat
-"how does this work?" → chat
-"what can you do?" → chat
-"wat else can you do for me?" → chat
-"what else can you do?" → chat
-"what are your capabilities?" → chat
-"tell me more" → chat
-"explain that" → chat
-"hi" → chat
-"hello" → chat
-"hey" → chat
-"thanks" → chat
-
-Reply with ONLY the word "task" or "chat". Nothing else.`,
-          },
-          { role: "user", content: userMessage },
-        ],
-        temperature: 0,
-        max_tokens: 5,
-      }),
-    });
-    if (classifyRes.ok) {
-      const classifyData = await classifyRes.json();
-      const classification = (classifyData.choices?.[0]?.message?.content || "").trim().toLowerCase();
-      console.log(`[classifier] message: "${msg.slice(0, 80)}" result: ${classification}`);
-      if (classification === "chat") {
-        console.log(`[dispatch] skipped — classified as conversational`);
-        return [];
-      }
-    }
-  } catch (err) {
-    console.warn("[dispatch] classification failed, proceeding:", err);
-  }
+  // Classification LLM removed — the isDispatchResponse gate already filters
+  // chat from tasks before extractWorkItems is called. The redundant classifier
+  // added 400ms-5s latency and could produce false negatives that dropped valid tasks.
 
   // ── Keyword-based fast dispatch ──
   // Each agent has a regex and a priority weight. Higher weight = stronger signal.
@@ -836,10 +777,16 @@ export async function POST(req: Request) {
       config: (a.config || {}) as Record<string, string>,
     }));
 
-    // Use DB agents if they exist, otherwise fall back to defaults so dispatch always works
-    const agentsList = dbAgents.length > 0 ? dbAgents : DEFAULT_AGENTS;
+    // Merge DB agents with defaults — DB rows take priority, defaults fill gaps
+    // so all 5 archetypes are always present even if only some exist in the DB
+    const ARCHETYPE_KEYS = ["cortex", "specter", "striker", "pulse", "sentinel"] as const;
+    const agentsList = ARCHETYPE_KEYS.map((arch) => {
+      const dbMatch = dbAgents.find((a) => a.config?.archetype === arch);
+      return dbMatch || DEFAULT_AGENTS.find((a) => a.config.archetype === arch)!;
+    });
 
-    console.log(`[Chat] Agent names: [${agentsList.map((a) => `${a.name} (${a.config?.archetype || "no-archetype"})`).join(", ")}]${dbAgents.length === 0 ? " (using defaults)" : ""}`);
+    const defaultCount = agentsList.filter((a, i) => !dbAgents.find((d) => d.config?.archetype === ARCHETYPE_KEYS[i])).length;
+    console.log(`[Chat] Agent names: [${agentsList.map((a) => `${a.name} (${a.config?.archetype || "no-archetype"})`).join(", ")}]${defaultCount > 0 ? ` (${defaultCount} from defaults)` : ""}`);
 
     const recentActions = (actionsResult.data || []) as Array<{
       agent: string;
