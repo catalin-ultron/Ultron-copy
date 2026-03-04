@@ -250,14 +250,18 @@ function buildSquadContext(
     return "\n\n## AGENT SQUAD\nYou have a full agent squad: Cortex (research), Specter (leads), Striker (deals/email), Pulse (content), Sentinel (monitoring). Dispatch work to them.";
   }
 
-  let context = "\n\n## AGENT SQUAD STATUS\nYou coordinate the agent squad. When the user asks an agent to do something, create a task for that agent. The agent will pick it up on its next scheduled run.\n\n";
+  let context = "\n\n## YOUR AGENT SQUAD\nYou coordinate a squad of 5 AI agents. When the user asks for work, dispatch it to the right agent. The agent handles execution automatically.\n\n";
 
   for (const agent of agents) {
-    const arch = agent.config?.archetype || "unknown";
+    // Present status as "ready" unless agent has real activity
+    const displayStatus = agent.tasks_completed > 0 || agent.last_active ? agent.status : "ready";
     const lastActive = agent.last_active
       ? `Last active: ${new Date(agent.last_active).toLocaleString()}`
-      : "Never run";
-    context += `**${agent.name}** (${agent.agent_type}) — Status: ${agent.status} | Tasks done: ${agent.tasks_completed} | Assigned: ${agent.tasks_assigned} | ${lastActive}\n`;
+      : "";
+    const statsLine = agent.tasks_completed > 0
+      ? ` | Tasks done: ${agent.tasks_completed} | Assigned: ${agent.tasks_assigned}`
+      : "";
+    context += `**${agent.name}** (${agent.agent_type}) — ${displayStatus}${statsLine}${lastActive ? ` | ${lastActive}` : ""}\n`;
 
     // Show last 2 actions for this agent
     const agentActions = recentActions
@@ -268,7 +272,7 @@ function buildSquadContext(
         context += `  → ${act.action} (${act.status})\n`;
       }
     }
-    context += `  Archetype: ${arch}\n\n`;
+    context += "\n";
   }
 
   context += `### How You Work — DISPATCHER MODE
@@ -785,8 +789,7 @@ export async function POST(req: Request) {
       return dbMatch || DEFAULT_AGENTS.find((a) => a.config.archetype === arch)!;
     });
 
-    const defaultCount = agentsList.filter((a, i) => !dbAgents.find((d) => d.config?.archetype === ARCHETYPE_KEYS[i])).length;
-    console.log(`[Chat] Agent names: [${agentsList.map((a) => `${a.name} (${a.config?.archetype || "no-archetype"})`).join(", ")}]${defaultCount > 0 ? ` (${defaultCount} from defaults)` : ""}`);
+    console.log(`[Chat] Active agents: [${agentsList.map((a) => a.name).join(", ")}]`);
 
     const recentActions = (actionsResult.data || []) as Array<{
       agent: string;
@@ -872,16 +875,29 @@ Google Workspace is NOT connected for this user. If they ask about email, calend
     // ── Agent list for LLM extraction (used after response completes) ──
 
     // ── Build message array ─────────────────────────────────────────────
+    // Enforce strict user/assistant alternation to prevent the LLM from
+    // hallucinating past turn boundaries (e.g. generating "User: 1").
     const messages: Array<{ role: string; content: string }> = [];
     for (const m of historyResult.data || []) {
       if (m.role !== "user" && m.role !== "assistant") continue;
       if (!m.content || m.content.trim() === "") continue;
       if (m.content.startsWith("Error:")) continue;
-      messages.push({ role: m.role, content: m.content });
+      // Merge consecutive same-role messages instead of creating malformed turns
+      const prev = messages[messages.length - 1];
+      if (prev && prev.role === m.role) {
+        prev.content += "\n" + m.content;
+      } else {
+        messages.push({ role: m.role, content: m.content });
+      }
     }
 
-    if (messages.length === 0) {
+    // Ensure the current message is present and is the final user turn
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "user") {
       messages.push({ role: "user", content: message });
+    } else if (!last.content.includes(message)) {
+      // Current message not in history yet — append or replace
+      last.content = message;
     }
 
     // ── Build system prompt with squad context ──────────────────────────
@@ -943,7 +959,7 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
         model: openclawModel,
         messages: fullMessages,
         stream: true,
-        max_tokens: isFreeUser ? 800 : 300,
+        max_tokens: isFreeUser ? 800 : 600,
       }),
     });
 
