@@ -1,11 +1,5 @@
 "use client";
 
-declare global {
-  interface Window {
-    Intercom: (...args: unknown[]) => void;
-  }
-}
-
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
@@ -27,7 +21,6 @@ import {
   Users,
   Brain,
   Target,
-  LifeBuoy,
 } from "lucide-react";
 
 const navItems = [
@@ -134,17 +127,6 @@ export default function Sidebar() {
 
       {/* Bottom */}
       <div className={cn("py-5 space-y-0.5 border-t border-[rgba(255,255,255,0.04)]", collapsed ? "px-2" : "px-3")}>
-        <button
-          onClick={() => window.Intercom("show")}
-          title={collapsed ? "Get Help" : undefined}
-          className={cn(
-            "flex items-center gap-3 w-full text-left py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200",
-            collapsed ? "px-2 justify-center" : "px-3"
-          )}
-        >
-          <LifeBuoy className="w-[16px] h-[16px] text-[rgba(255,255,255,0.25)]" />
-          {!collapsed && "Get Help"}
-        </button>
         <Link
           href="/dashboard/settings"
           title={collapsed ? "My account" : undefined}
