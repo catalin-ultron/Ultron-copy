@@ -863,6 +863,10 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
 `;
       }
       integrationContext += "\n";
+    } else {
+      integrationContext = `\n\n## INTEGRATIONS STATUS
+Google Workspace is NOT connected for this user. If they ask about email, calendar, or Google services, tell them to connect Google in Settings > Integrations. NEVER suggest CLI commands, terminal commands, or third-party tools like gog.
+`;
     }
 
     // ── Agent list for LLM extraction (used after response completes) ──
