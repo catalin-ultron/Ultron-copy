@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Sidebar from "@/components/Sidebar";
 import FreePlanBanner from "@/components/FreePlanBanner";
+import IntercomWidget from "@/components/IntercomWidget";
 
 export default function DashboardLayout({
   children,
@@ -60,6 +61,7 @@ export default function DashboardLayout({
           {children}
         </div>
       </main>
+      <IntercomWidget />
     </div>
   );
 }
