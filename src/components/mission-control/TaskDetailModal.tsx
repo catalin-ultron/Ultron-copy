@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { X, Copy, Trash2 } from "lucide-react";
 import type { McTask, Agent } from "@/lib/supabase";
 import { formatRelativeTime } from "@/lib/utils";
@@ -31,37 +31,6 @@ function formatTimestamp(ts: string): string {
     minute: "2-digit",
     hour12: true,
   });
-}
-
-function linkifyText(text: string): ReactNode[] {
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  const parts: ReactNode[] = [];
-  let lastIndex = 0;
-  let match;
-
-  while ((match = urlRegex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(text.substring(lastIndex, match.index));
-    }
-    parts.push(
-      <a
-        key={match.index}
-        href={match[0]}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-[#DA4E24] hover:text-[#E8622C] underline transition-colors"
-      >
-        {match[0]}
-      </a>
-    );
-    lastIndex = match.index + match[0].length;
-  }
-
-  if (lastIndex < text.length) {
-    parts.push(text.substring(lastIndex));
-  }
-
-  return parts.length > 0 ? parts : [text];
 }
 
 interface TaskDetailModalProps {
