@@ -4,6 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { X, Copy, Trash2 } from "lucide-react";
 import type { McTask, Agent } from "@/lib/supabase";
 import { formatRelativeTime } from "@/lib/utils";
+import MarkdownContent from "@/components/MarkdownContent";
 
 const STATUS_COLORS: Record<McTask["status"], { bg: string; text: string; border: string }> = {
   inbox: { bg: "rgba(255,255,255,0.06)", text: "rgba(255,255,255,0.5)", border: "rgba(255,255,255,0.1)" },
@@ -225,8 +226,8 @@ export function TaskDetailModal({ task, agents, onClose, onDelete }: TaskDetailM
               <h3 className="font-heading text-[10px] text-[rgba(255,255,255,0.3)] uppercase tracking-wider mb-2">
                 Description
               </h3>
-              <div className="text-sm text-white whitespace-pre-wrap leading-relaxed">
-                {linkifyText(task.description)}
+              <div className="text-sm text-white leading-relaxed">
+                <MarkdownContent content={task.description} />
               </div>
             </div>
 

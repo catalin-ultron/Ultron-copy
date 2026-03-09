@@ -17,6 +17,7 @@ import {
   Terminal,
   ListTodo,
 } from "lucide-react";
+import MarkdownContent from "@/components/MarkdownContent";
 
 interface OpsEvent {
   id: string;
@@ -241,7 +242,9 @@ export default function OpsPage() {
             <Terminal className="w-4 h-4 text-[#DA4E24]" />
             <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Ops Briefing</h3>
           </div>
-          <p className="text-xs text-[rgba(255,255,255,0.6)] leading-relaxed whitespace-pre-wrap">{briefing}</p>
+          <div className="text-xs text-[rgba(255,255,255,0.6)] leading-relaxed">
+            <MarkdownContent content={briefing} />
+          </div>
         </div>
       )}
 

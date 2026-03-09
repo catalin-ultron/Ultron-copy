@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import MarkdownContent from "@/components/MarkdownContent";
 
 type ContentStatus = "all" | "pending" | "reviewed" | "used" | "rejected";
 
@@ -291,9 +292,9 @@ export default function ContentDropsPage() {
                     {copied ? "Copied!" : "Copy"}
                   </button>
                 </div>
-                <pre className="text-xs text-[rgba(255,255,255,0.75)] bg-[rgba(255,255,255,0.03)] rounded-lg p-4 overflow-x-auto whitespace-pre-wrap border border-[rgba(255,255,255,0.06)]">
-                  {viewItem.body}
-                </pre>
+                <div className="text-xs text-[rgba(255,255,255,0.75)] bg-[rgba(255,255,255,0.03)] rounded-lg p-4 overflow-x-auto border border-[rgba(255,255,255,0.06)]">
+                  <MarkdownContent content={viewItem.body} />
+                </div>
               </div>
             )}
 
