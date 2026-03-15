@@ -79,7 +79,7 @@ export default function NewDeploymentPage() {
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to create deployment");
 
-      router.push("/dashboard/deployments");
+      router.push(`/dashboard/deployments/${data.deployment.id}`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
@@ -91,7 +91,7 @@ export default function NewDeploymentPage() {
     <div className="p-6 lg:p-8 space-y-6">
       <div className="flex items-center gap-3">
         <Link
-          href="/dashboard/deployments"
+          href="/dashboard/agents"
           className="p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
         >
           <ArrowLeft className="w-5 h-5" />

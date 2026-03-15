@@ -1,0 +1,431 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams } from "next/navigation";
+import Link from "next/link";
+import {
+  ArrowLeft, Loader2, Save, Building2, Mail, User as UserIcon,
+  LayoutTemplate, CreditCard, ExternalLink,
+} from "lucide-react";
+import { cn, formatDate } from "@/lib/utils";
+import UsageBar from "@/components/UsageBar";
+import type { DeploymentWithBlueprint } from "@/lib/supabase";
+
+const STATUS_FLOW: DeploymentWithBlueprint["status"][] = [
+  "draft", "active", "paused", "archived",
+];
+
+const statusStyles: Record<string, { dot: string; bg: string }> = {
+  draft:    { dot: "bg-[rgba(255,255,255,0.3)]", bg: "border-[rgba(255,255,255,0.15)] bg-[rgba(255,255,255,0.04)]" },
+  active:   { dot: "bg-[#34C759]",               bg: "border-[rgba(52,199,89,0.3)] bg-[rgba(52,199,89,0.06)]" },
+  paused:   { dot: "bg-[#FFD60A]",               bg: "border-[rgba(255,214,10,0.3)] bg-[rgba(255,214,10,0.06)]" },
+  depleted: { dot: "bg-[#FF453A]",               bg: "border-[rgba(255,69,58,0.3)] bg-[rgba(255,69,58,0.06)]" },
+  archived: { dot: "bg-[rgba(255,255,255,0.15)]", bg: "border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]" },
+};
+
+export default function DeploymentDetailPage() {
+  const params = useParams();
+  const id = params.id as string;
+
+  const [deployment, setDeployment] = useState<DeploymentWithBlueprint | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+
+  // Editable fields
+  const [status, setStatus] = useState<DeploymentWithBlueprint["status"]>("draft");
+  const [clientName, setClientName] = useState("");
+  const [clientEmail, setClientEmail] = useState("");
+  const [clientCompany, setClientCompany] = useState("");
+  const [creditsAllocated, setCreditsAllocated] = useState(0);
+  const [warningThreshold, setWarningThreshold] = useState(20);
+  const [paymentLinkUrl, setPaymentLinkUrl] = useState("");
+  const [paymentLinkLabel, setPaymentLinkLabel] = useState("");
+  const [variableOverrides, setVariableOverrides] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    fetch(`/api/deployments/${id}`)
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.error) throw new Error(data.error);
+        const d = data.deployment as DeploymentWithBlueprint;
+        setDeployment(d);
+        setStatus(d.status);
+        setClientName(d.client_name);
+        setClientEmail(d.client_email || "");
+        setClientCompany(d.client_company || "");
+        setCreditsAllocated(d.credits_allocated);
+        setWarningThreshold(d.warning_threshold);
+        setPaymentLinkUrl(d.payment_link_url || "");
+        setPaymentLinkLabel(d.payment_link_label || "");
+        setVariableOverrides(d.variable_overrides || {});
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  const handleSave = async () => {
+    if (!clientName.trim()) {
+      setError("Client name is required");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setSuccess("");
+
+    try {
+      const res = await fetch(`/api/deployments/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          status,
+          client_name: clientName.trim(),
+          client_email: clientEmail.trim() || null,
+          client_company: clientCompany.trim() || null,
+          credits_allocated: creditsAllocated,
+          warning_threshold: warningThreshold,
+          payment_link_url: paymentLinkUrl.trim() || null,
+          payment_link_label: paymentLinkLabel.trim() || "Pay",
+          variable_overrides: variableOverrides,
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save");
+
+      setDeployment((prev) => prev ? { ...prev, ...data.deployment, blueprint: prev.blueprint } : prev);
+      setSuccess("Changes saved");
+      setTimeout(() => setSuccess(""), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Something went wrong");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="p-6 lg:p-8 flex items-center justify-center min-h-[400px]">
+        <Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.3)]" />
+      </div>
+    );
+  }
+
+  if (error && !deployment) {
+    return (
+      <div className="p-6 lg:p-8 space-y-4">
+        <Link
+          href="/dashboard/agents"
+          className="inline-flex items-center gap-2 text-sm text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          Back
+        </Link>
+        <div className="bg-[rgba(255,69,58,0.1)] border border-[rgba(255,69,58,0.2)] rounded-xl px-4 py-3 text-sm text-[#FF453A]">
+          {error}
+        </div>
+      </div>
+    );
+  }
+
+  if (!deployment) return null;
+
+  const variableKeys = Object.keys(variableOverrides);
+  const sty = statusStyles[status] || statusStyles.draft;
+
+  return (
+    <div className="p-6 lg:p-8 space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <Link
+            href="/dashboard/agents"
+            className="p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </Link>
+          <div>
+            <h1 className="text-xl font-heading font-bold text-white">
+              {deployment.client_name}
+            </h1>
+            <p className="text-sm text-[rgba(255,255,255,0.45)] mt-0.5">
+              Deployment details
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          {success && (
+            <span className="text-xs text-[#34C759] font-heading animate-pulse">
+              {success}
+            </span>
+          )}
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="btn-primary flex items-center gap-2 px-4 py-2.5 text-sm"
+          >
+            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+            Save Changes
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-[rgba(255,69,58,0.1)] border border-[rgba(255,69,58,0.2)] rounded-xl px-4 py-3 text-sm text-[#FF453A]">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Left column — main fields */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Status */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+            <h2 className="text-sm font-heading font-semibold text-white">Status</h2>
+            <div className="flex flex-wrap gap-2">
+              {STATUS_FLOW.map((s) => {
+                const st = statusStyles[s] || statusStyles.draft;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setStatus(s)}
+                    className={cn(
+                      "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium capitalize border transition-all",
+                      status === s
+                        ? st.bg + " text-white"
+                        : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:border-[rgba(255,255,255,0.15)]"
+                    )}
+                  >
+                    <div className={cn("w-1.5 h-1.5 rounded-full", st.dot)} />
+                    {s}
+                  </button>
+                );
+              })}
+            </div>
+            {deployment.status === "depleted" && (
+              <p className="text-xs text-[#FF453A]">
+                Depleted on {deployment.depleted_at ? formatDate(deployment.depleted_at) : "—"}
+              </p>
+            )}
+          </div>
+
+          {/* Client Info */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+            <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
+              <UserIcon className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+              Client Info
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Name *</label>
+                <input
+                  type="text"
+                  value={clientName}
+                  onChange={(e) => setClientName(e.target.value)}
+                  className="input-field text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Company</label>
+                <input
+                  type="text"
+                  value={clientCompany}
+                  onChange={(e) => setClientCompany(e.target.value)}
+                  className="input-field text-sm"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5 flex items-center gap-1">
+                <Mail className="w-3 h-3" /> Email
+              </label>
+              <input
+                type="email"
+                value={clientEmail}
+                onChange={(e) => setClientEmail(e.target.value)}
+                placeholder="client@example.com"
+                className="input-field text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Credits & Payment */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+            <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
+              <CreditCard className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+              Credits & Payment
+            </h2>
+
+            <UsageBar
+              used={deployment.credits_used}
+              allocated={creditsAllocated}
+              warningThreshold={warningThreshold}
+              size="md"
+            />
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Credits Allocated</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={creditsAllocated}
+                  onChange={(e) => setCreditsAllocated(parseInt(e.target.value) || 0)}
+                  className="input-field text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Warning Threshold (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={warningThreshold}
+                  onChange={(e) => setWarningThreshold(parseInt(e.target.value) || 0)}
+                  className="input-field text-sm"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Payment Link URL</label>
+                <input
+                  type="url"
+                  value={paymentLinkUrl}
+                  onChange={(e) => setPaymentLinkUrl(e.target.value)}
+                  placeholder="https://buy.stripe.com/..."
+                  className="input-field text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Payment Button Label</label>
+                <input
+                  type="text"
+                  value={paymentLinkLabel}
+                  onChange={(e) => setPaymentLinkLabel(e.target.value)}
+                  placeholder="Pay"
+                  className="input-field text-sm"
+                />
+              </div>
+            </div>
+
+            {paymentLinkUrl && (
+              <a
+                href={paymentLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors"
+              >
+                <ExternalLink className="w-3 h-3" />
+                Preview payment link
+              </a>
+            )}
+          </div>
+
+          {/* Variable Overrides */}
+          {variableKeys.length > 0 && (
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+              <h2 className="text-sm font-heading font-semibold text-white">Variable Overrides</h2>
+              <p className="text-xs text-[rgba(255,255,255,0.4)] -mt-2">
+                Client-specific values for blueprint variables
+              </p>
+              {variableKeys.map((key) => (
+                <div key={key}>
+                  <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5 font-mono">
+                    {key}
+                  </label>
+                  <input
+                    type="text"
+                    value={variableOverrides[key] || ""}
+                    onChange={(e) =>
+                      setVariableOverrides({ ...variableOverrides, [key]: e.target.value })
+                    }
+                    className="input-field text-sm"
+                  />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Right column — sidebar info */}
+        <div className="space-y-6">
+          {/* Linked Blueprint */}
+          {deployment.blueprint && (
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+              <h3 className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase">Blueprint</h3>
+              <Link
+                href={`/dashboard/blueprints/${deployment.blueprint.id}`}
+                className="flex items-center gap-3 p-3 rounded-lg border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.15)] transition-all group"
+              >
+                <div
+                  className="w-9 h-9 rounded-lg flex items-center justify-center border flex-shrink-0"
+                  style={{
+                    backgroundColor: deployment.blueprint.color ? `${deployment.blueprint.color}15` : "rgba(218,78,36,0.1)",
+                    borderColor: deployment.blueprint.color ? `${deployment.blueprint.color}30` : "rgba(218,78,36,0.2)",
+                  }}
+                >
+                  <LayoutTemplate
+                    className="w-4 h-4"
+                    style={{ color: deployment.blueprint.color || "#DA4E24" }}
+                  />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm text-white font-medium truncate group-hover:text-[#DA4E24] transition-colors">
+                    {deployment.blueprint.name}
+                  </div>
+                  {deployment.blueprint.mission && (
+                    <div className="text-[11px] text-[rgba(255,255,255,0.35)] truncate mt-0.5">
+                      {deployment.blueprint.mission}
+                    </div>
+                  )}
+                </div>
+              </Link>
+            </div>
+          )}
+
+          {/* Current Status badge */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+            <h3 className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase">Current Status</h3>
+            <div className={cn("inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-medium capitalize", sty.bg)}>
+              <div className={cn("w-2 h-2 rounded-full", sty.dot)} />
+              {status}
+            </div>
+          </div>
+
+          {/* Metadata */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+            <h3 className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase">Info</h3>
+            <div className="space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-[rgba(255,255,255,0.4)]">Created</span>
+                <span className="text-[rgba(255,255,255,0.7)]">{formatDate(deployment.created_at)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[rgba(255,255,255,0.4)]">Updated</span>
+                <span className="text-[rgba(255,255,255,0.7)]">{formatDate(deployment.updated_at)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-[rgba(255,255,255,0.4)]">Credits Used</span>
+                <span className="text-[rgba(255,255,255,0.7)]">{deployment.credits_used}</span>
+              </div>
+              {deployment.client_company && (
+                <div className="flex justify-between">
+                  <span className="text-[rgba(255,255,255,0.4)]">Company</span>
+                  <span className="text-[rgba(255,255,255,0.7)] flex items-center gap-1">
+                    <Building2 className="w-3 h-3" />
+                    {deployment.client_company}
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

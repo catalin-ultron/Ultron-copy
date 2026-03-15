@@ -1,6 +1,7 @@
 "use client";
 
-import { Building2, User as UserIcon } from "lucide-react";
+import Link from "next/link";
+import { Building2, User as UserIcon, ChevronRight } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import UsageBar from "./UsageBar";
 import type { DeploymentWithBlueprint } from "@/lib/supabase";
@@ -21,14 +22,17 @@ export default function DeploymentCard({
   const status = statusConfig[deployment.status] || statusConfig.draft;
 
   return (
-    <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 bg-[rgba(255,255,255,0.02)] hover:border-[rgba(255,255,255,0.15)] transition-all duration-200">
+    <Link
+      href={`/dashboard/deployments/${deployment.id}`}
+      className="group block border border-[rgba(255,255,255,0.08)] rounded-xl p-5 bg-[rgba(255,255,255,0.02)] hover:border-[rgba(255,255,255,0.15)] transition-all duration-200"
+    >
       <div className="flex items-start justify-between mb-3">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center flex-shrink-0">
             <UserIcon className="w-5 h-5 text-[rgba(255,255,255,0.4)]" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-sm font-heading font-semibold text-white truncate">
+            <h3 className="text-sm font-heading font-semibold text-white truncate group-hover:text-[#DA4E24] transition-colors">
               {deployment.client_name}
             </h3>
             {deployment.client_company && (
@@ -64,9 +68,12 @@ export default function DeploymentCard({
         </div>
       )}
 
-      <div className="text-[10px] text-[rgba(255,255,255,0.25)]">
-        Created {formatDate(deployment.created_at)}
+      <div className="flex items-center justify-between">
+        <div className="text-[10px] text-[rgba(255,255,255,0.25)]">
+          Created {formatDate(deployment.created_at)}
+        </div>
+        <ChevronRight className="w-4 h-4 text-[rgba(255,255,255,0.15)] group-hover:text-[rgba(255,255,255,0.4)] transition-colors" />
       </div>
-    </div>
+    </Link>
   );
 }

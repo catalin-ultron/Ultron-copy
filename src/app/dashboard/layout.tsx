@@ -54,7 +54,7 @@ export default function DashboardLayout({
 
       {/* App content */}
       <Sidebar />
-      <main className="flex-1 overflow-y-auto relative z-10 flex flex-col">
+      <main className="flex-1 relative z-10 flex flex-col overflow-hidden">
         <FreePlanBanner />
         <div className="flex-1 overflow-y-auto">
           {children}
