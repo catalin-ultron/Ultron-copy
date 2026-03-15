@@ -6,13 +6,13 @@ import Link from "next/link";
 import {
   ArrowLeft, Loader2, Save, Building2, Mail, User as UserIcon,
   LayoutTemplate, CreditCard, ExternalLink, Link2, Copy, RefreshCw, Check,
-  FileText, Activity, Clock,
+  FileText, Activity, Clock, Play,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import UsageBar from "@/components/UsageBar";
 import OutputCard from "@/components/OutputCard";
 import OutputForm from "@/components/OutputForm";
-import type { DeploymentWithBlueprint, DeploymentOutput, DeploymentActivity } from "@/lib/supabase";
+import type { DeploymentWithBlueprint, DeploymentOutput, DeploymentActivity, DeploymentRun } from "@/lib/supabase";
 
 const STATUS_FLOW: DeploymentWithBlueprint["status"][] = [
   "draft", "active", "paused", "archived",
@@ -59,6 +59,10 @@ export default function DeploymentDetailPage() {
   const [outputsLoaded, setOutputsLoaded] = useState(false);
   const [approving, setApproving] = useState<string | null>(null);
 
+  // Runs state
+  const [runs, setRuns] = useState<DeploymentRun[]>([]);
+  const [runTriggering, setRunTriggering] = useState(false);
+
   useEffect(() => {
     fetch(`/api/deployments/${id}`)
       .then((r) => r.json())
@@ -98,12 +102,48 @@ export default function DeploymentDetailPage() {
       .catch(() => {});
   };
 
+  const loadRuns = () => {
+    fetch(`/api/deployments/${id}/runs`)
+      .then((r) => r.json())
+      .then((data) => { if (!data.error) setRuns(data.runs || []); })
+      .catch(() => {});
+  };
+
   useEffect(() => {
     if (!deployment) return;
     loadOutputs();
     loadActivity();
+    loadRuns();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deployment?.id]);
+
+  // Poll runs every 10s if any are queued/running
+  useEffect(() => {
+    const hasActive = runs.some((r) => r.status === "queued" || r.status === "running");
+    if (!hasActive) return;
+    const interval = setInterval(() => {
+      loadRuns();
+      loadActivity();
+    }, 10000);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runs]);
+
+  const handleTriggerRun = async () => {
+    setRunTriggering(true);
+    setError("");
+    try {
+      const res = await fetch(`/api/deployments/${id}/run`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to trigger run");
+      loadRuns();
+      loadActivity();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to trigger run");
+    } finally {
+      setRunTriggering(false);
+    }
+  };
 
   const handleOutputApprove = async (outputId: string) => {
     setApproving(outputId);
@@ -290,6 +330,19 @@ export default function DeploymentDetailPage() {
               {success}
             </span>
           )}
+          <button
+            onClick={handleTriggerRun}
+            disabled={runTriggering || !["draft", "active"].includes(status)}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2.5 text-sm rounded-xl border font-medium transition-all",
+              ["draft", "active"].includes(status)
+                ? "border-[rgba(52,199,89,0.3)] bg-[rgba(52,199,89,0.08)] text-[#34C759] hover:bg-[rgba(52,199,89,0.15)]"
+                : "border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] text-[rgba(255,255,255,0.25)] cursor-not-allowed"
+            )}
+          >
+            {runTriggering ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+            Run Agent
+          </button>
           <button
             onClick={handleSave}
             disabled={saving}
@@ -479,6 +532,61 @@ export default function DeploymentDetailPage() {
               ))}
             </div>
           )}
+          {/* Runs */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+            <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
+              <Play className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+              Runs
+              {runs.length > 0 && (
+                <span className="text-[10px] text-[rgba(255,255,255,0.35)] font-normal">({runs.length})</span>
+              )}
+            </h2>
+
+            {runs.length === 0 ? (
+              <p className="text-xs text-[rgba(255,255,255,0.35)] text-center py-4">No runs yet</p>
+            ) : (
+              <div className="divide-y divide-[rgba(255,255,255,0.04)] -mx-5">
+                {runs.map((run) => {
+                  const runStatusStyles: Record<string, { dot: string; text: string }> = {
+                    queued:    { dot: "bg-[rgba(255,255,255,0.3)]", text: "text-[rgba(255,255,255,0.5)]" },
+                    running:   { dot: "bg-[#0098F3] animate-pulse", text: "text-[#0098F3]" },
+                    completed: { dot: "bg-[#34C759]", text: "text-[#34C759]" },
+                    failed:    { dot: "bg-[#FF453A]", text: "text-[#FF453A]" },
+                  };
+                  const rs = runStatusStyles[run.status] || runStatusStyles.queued;
+                  return (
+                    <div key={run.id} className="px-5 py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-3 min-w-0 flex-1">
+                        <div className={cn("w-2 h-2 rounded-full flex-shrink-0", rs.dot)} />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className={cn("text-xs font-medium capitalize", rs.text)}>
+                              {run.status}
+                            </span>
+                            {run.credits_used > 0 && (
+                              <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
+                                {run.credits_used} credit{run.credits_used !== 1 ? "s" : ""}
+                              </span>
+                            )}
+                          </div>
+                          {run.error && (
+                            <p className="text-[10px] text-[#FF453A] truncate mt-0.5">{run.error}</p>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <Clock className="w-3 h-3 text-[rgba(255,255,255,0.15)]" />
+                        <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
+                          {formatDate(run.created_at)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Outputs */}
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
             <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">

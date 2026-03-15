@@ -8,6 +8,7 @@ import type { User } from "@supabase/supabase-js";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+const webhookSecret = process.env.WEBHOOK_SECRET!;
 
 async function getUser(req: Request): Promise<User | null> {
   const authHeader = req.headers.get("authorization");
@@ -70,26 +71,43 @@ export async function GET(req: Request, context: RouteContext) {
   }
 }
 
-// POST /api/deployments/[id]/outputs — create new output
+// POST /api/deployments/[id]/outputs — create new output (session auth OR webhook auth)
 export async function POST(req: Request, context: RouteContext) {
   try {
-    const user = await getUser(req);
-    if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
-
     const { id } = await context.params;
-    const body = await req.json();
     const db = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Verify deployment ownership
-    const { data: dep } = await db
-      .from("deployments")
-      .select("id")
-      .eq("id", id)
-      .eq("user_id", user.id)
-      .single();
+    // Try webhook auth first (agent callback)
+    const secret = req.headers.get("x-webhook-secret");
+    const isWebhook = secret === webhookSecret;
 
-    if (!dep) return Response.json({ error: "Deployment not found" }, { status: 404 });
+    let userId: string;
 
+    if (isWebhook) {
+      // Webhook auth — look up deployment to get user_id
+      const { data: dep } = await db
+        .from("deployments")
+        .select("id, user_id")
+        .eq("id", id)
+        .single();
+      if (!dep) return Response.json({ error: "Deployment not found" }, { status: 404 });
+      userId = dep.user_id;
+    } else {
+      // Session auth — operator
+      const user = await getUser(req);
+      if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
+
+      const { data: dep } = await db
+        .from("deployments")
+        .select("id")
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .single();
+      if (!dep) return Response.json({ error: "Deployment not found" }, { status: 404 });
+      userId = user.id;
+    }
+
+    const body = await req.json();
     const { title, output_type, body: outputBody, requires_approval, client_visible } = body;
 
     if (!title?.trim()) {
@@ -99,7 +117,7 @@ export async function POST(req: Request, context: RouteContext) {
     const { data: output, error } = await db
       .from("deployment_outputs")
       .insert({
-        user_id: user.id,
+        user_id: userId,
         deployment_id: id,
         title: title.trim(),
         output_type: output_type || "text",
@@ -116,9 +134,9 @@ export async function POST(req: Request, context: RouteContext) {
 
     // Log activity
     await db.from("deployment_activity").insert({
-      user_id: user.id,
+      user_id: userId,
       deployment_id: id,
-      actor_type: "operator",
+      actor_type: isWebhook ? "agent" : "operator",
       action: "output.created",
       entity_type: "deployment_output",
       entity_id: output.id,

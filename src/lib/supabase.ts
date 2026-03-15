@@ -367,6 +367,19 @@ export type DeploymentUsageEvent = {
   occurred_at: string;
 };
 
+export type DeploymentRun = {
+  id: string;
+  user_id: string;
+  deployment_id: string;
+  status: "queued" | "running" | "completed" | "failed";
+  instruction_compiled: string | null;
+  started_at: string | null;
+  completed_at: string | null;
+  error: string | null;
+  credits_used: number;
+  created_at: string;
+};
+
 export type PortalData = {
   client_name: string;
   client_company: string | null;
