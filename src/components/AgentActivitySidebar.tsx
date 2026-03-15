@@ -88,7 +88,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
     // Auto-clear after 60s as a safety net
     const timer = setTimeout(() => setJustDispatched(false), 60_000);
     return () => clearTimeout(timer);
-  }, [dispatchedAgent?.agent, dispatchedAgent?.time]);
+  }, [dispatchedAgent]);
 
   // Clear justDispatched when a NEW activity arrives after dispatch time
   useEffect(() => {

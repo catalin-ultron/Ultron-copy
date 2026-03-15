@@ -124,7 +124,7 @@ export async function POST(req: Request, context: RouteContext) {
           run_id: run.id,
         }),
       });
-    } catch (bridgeErr) {
+    } catch {
       // Mark run as failed if bridge is unreachable
       await db.from("deployment_runs").update({
         status: "failed",
