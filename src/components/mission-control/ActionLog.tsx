@@ -119,7 +119,7 @@ export function ActionLog() {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-heading text-sm text-[#DA4E24] tracking-widest uppercase">Action Log</h2>
-          <div className="text-xs text-[rgba(255,255,255,0.2)] font-heading">LOADING...</div>
+          <div className="text-xs text-[rgba(255,255,255,0.45)] font-heading">LOADING...</div>
         </div>
         <div className="animate-pulse space-y-3">
           {[...Array(5)].map((_, i) => (
@@ -137,11 +137,11 @@ export function ActionLog() {
         <h2 className="font-heading text-sm text-[#DA4E24] tracking-widest uppercase">Action Log</h2>
         <div className="flex gap-4 items-center">
           <div className="text-right">
-            <div className="text-xs text-[rgba(255,255,255,0.3)] font-heading">SUCCESS RATE</div>
+            <div className="text-xs text-[rgba(255,255,255,0.5)] font-heading">SUCCESS RATE</div>
             <div className="font-heading text-lg text-[#DA4E24]">{stats.successRate.toFixed(1)}%</div>
           </div>
           <div className="text-right">
-            <div className="text-xs text-[rgba(255,255,255,0.3)] font-heading">TOTAL</div>
+            <div className="text-xs text-[rgba(255,255,255,0.5)] font-heading">TOTAL</div>
             <div className="font-heading text-lg text-white">{stats.total}</div>
           </div>
         </div>
@@ -196,7 +196,7 @@ export function ActionLog() {
               {pendingCount} Pending Verification
             </span>
           </div>
-          <p className="text-xs text-[rgba(255,255,255,0.4)]">
+          <p className="text-xs text-[rgba(255,255,255,0.55)]">
             Actions waiting for outcome verification
           </p>
         </div>
@@ -211,7 +211,7 @@ export function ActionLog() {
               <div className="text-2xl font-heading mb-1" style={{ color: sc.text }}>
                 {stats.byStatus[status] || 0}
               </div>
-              <div className="text-xs text-[rgba(255,255,255,0.3)] font-heading uppercase">
+              <div className="text-xs text-[rgba(255,255,255,0.5)] font-heading uppercase">
                 {status}
               </div>
             </div>
@@ -244,7 +244,7 @@ export function ActionLog() {
                       {action.status}
                     </span>
                   </div>
-                  <div className="text-xs text-[rgba(255,255,255,0.3)] font-heading shrink-0">
+                  <div className="text-xs text-[rgba(255,255,255,0.5)] font-heading shrink-0">
                     {formatRelativeTime(action.created_at)}
                   </div>
                 </div>
@@ -298,8 +298,8 @@ export function ActionLog() {
 
           {actions.length === 0 && (
             <div className="p-8 text-center">
-              <p className="text-sm text-[rgba(255,255,255,0.3)]">No actions logged yet.</p>
-              <p className="text-xs text-[rgba(255,255,255,0.2)] mt-1">
+              <p className="text-sm text-[rgba(255,255,255,0.5)]">No actions logged yet.</p>
+              <p className="text-xs text-[rgba(255,255,255,0.45)] mt-1">
                 Actions from your agents will appear here.
               </p>
             </div>

@@ -80,10 +80,14 @@ export async function POST(req: Request) {
           const newBalance = currentBalance + creditAmount;
 
           // Add credits to balance
-          const { error: creditError } = await admin
+          console.error("[CREDITS] before update, user:", userId, "current:", currentBalance, "adding:", creditAmount, "target:", newBalance);
+          const { data: creditUpdateData, error: creditError } = await admin
             .from("profiles")
             .update({ credit_balance: newBalance })
-            .eq("id", userId);
+            .eq("id", userId)
+            .select();
+          console.error("[CREDITS] update result:", JSON.stringify(creditUpdateData));
+          console.error("[CREDITS] update error:", JSON.stringify(creditError));
 
           if (creditError) {
             console.error("[Stripe Webhook] credit balance update error:", creditError.message);

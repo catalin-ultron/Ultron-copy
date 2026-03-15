@@ -17,6 +17,7 @@ import {
   Terminal,
   ListTodo,
 } from "lucide-react";
+import MarkdownContent from "@/components/MarkdownContent";
 
 interface OpsEvent {
   id: string;
@@ -184,7 +185,7 @@ export default function OpsPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-heading font-bold text-white">Ops Kernel</h1>
-          <p className="text-[rgba(255,255,255,0.4)] text-sm mt-1">
+          <p className="text-[rgba(255,255,255,0.55)] text-sm mt-1">
             Autonomous workflow engine — proposals, missions, steps
           </p>
         </div>
@@ -241,7 +242,9 @@ export default function OpsPage() {
             <Terminal className="w-4 h-4 text-[#DA4E24]" />
             <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase">Ops Briefing</h3>
           </div>
-          <p className="text-xs text-[rgba(255,255,255,0.6)] leading-relaxed whitespace-pre-wrap">{briefing}</p>
+          <div className="text-xs text-[rgba(255,255,255,0.6)] leading-relaxed">
+            <MarkdownContent content={briefing} />
+          </div>
         </div>
       )}
 
@@ -257,7 +260,7 @@ export default function OpsPage() {
                 </span>
               </div>
               <div className="text-xl font-heading font-bold text-white">{info.rowCount}</div>
-              <div className="text-[10px] text-[rgba(255,255,255,0.3)]">
+              <div className="text-[10px] text-[rgba(255,255,255,0.5)]">
                 {info.reachable ? "connected" : "unreachable"}
               </div>
             </div>
@@ -276,19 +279,19 @@ export default function OpsPage() {
                 <div className="grid grid-cols-4 gap-2">
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-lg text-white">{standup.metrics.agentActions.total}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Total</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Total</div>
                   </div>
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-lg text-[#34C759]">{standup.metrics.agentActions.success}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Success</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Success</div>
                   </div>
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-lg text-[#FF453A]">{standup.metrics.agentActions.failure}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Failed</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Failed</div>
                   </div>
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-lg text-[#FFD60A]">{standup.metrics.agentActions.pending}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Pending</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Pending</div>
                   </div>
                 </div>
               </div>
@@ -301,19 +304,19 @@ export default function OpsPage() {
                 <div className="grid grid-cols-4 gap-2">
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-lg text-white">{standup.metrics.taskCounts.inbox}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Inbox</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Inbox</div>
                   </div>
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-lg text-[#DA4E24]">{standup.metrics.taskCounts.in_progress}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Active</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Active</div>
                   </div>
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-lg text-[#FFD60A]">{standup.metrics.taskCounts.review}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Review</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Review</div>
                   </div>
                   <div className="text-center py-2 rounded-lg bg-[rgba(255,255,255,0.02)]">
                     <div className="font-heading text-lg text-[#34C759]">{standup.metrics.taskCounts.done}</div>
-                    <div className="text-[9px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Done</div>
+                    <div className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Done</div>
                   </div>
                 </div>
               </div>
@@ -325,11 +328,11 @@ export default function OpsPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="text-center py-3 rounded-lg bg-[rgba(255,255,255,0.02)]">
                   <div className="font-heading text-2xl text-white">{standup.metrics.queueDepth.queued}</div>
-                  <div className="text-[10px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Queued</div>
+                  <div className="text-[10px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Queued</div>
                 </div>
                 <div className="text-center py-3 rounded-lg bg-[rgba(255,255,255,0.02)]">
                   <div className="font-heading text-2xl text-[#FFD60A]">{standup.metrics.queueDepth.running}</div>
-                  <div className="text-[10px] text-[rgba(255,255,255,0.3)] font-heading uppercase">Running</div>
+                  <div className="text-[10px] text-[rgba(255,255,255,0.5)] font-heading uppercase">Running</div>
                 </div>
               </div>
             </div>
@@ -339,19 +342,19 @@ export default function OpsPage() {
               <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4 text-center">
                 <Zap className="w-4 h-4 text-[rgba(255,255,255,0.3)] mx-auto mb-1" />
                 <div className="font-heading text-lg text-white">{standup.metrics.eventsInWindow}</div>
-                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Events</div>
+                <div className="text-[10px] text-[rgba(255,255,255,0.5)]">Events</div>
               </div>
               <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4 text-center">
                 <Brain className="w-4 h-4 text-[rgba(255,255,255,0.3)] mx-auto mb-1" />
                 <div className="font-heading text-lg text-white">{standup.metrics.memoriesInWindow}</div>
-                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Memories</div>
+                <div className="text-[10px] text-[rgba(255,255,255,0.5)]">Memories</div>
               </div>
               <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4 text-center">
                 <ListTodo className="w-4 h-4 text-[rgba(255,255,255,0.3)] mx-auto mb-1" />
                 <div className="font-heading text-lg text-white">
                   {standup.metrics.taskCounts ? standup.metrics.taskCounts.inbox + standup.metrics.taskCounts.in_progress + standup.metrics.taskCounts.review + standup.metrics.taskCounts.done : 0}
                 </div>
-                <div className="text-[10px] text-[rgba(255,255,255,0.3)]">Tasks</div>
+                <div className="text-[10px] text-[rgba(255,255,255,0.5)]">Tasks</div>
               </div>
             </div>
           </div>
@@ -372,7 +375,7 @@ export default function OpsPage() {
               <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Recent Agent Actions</h3>
               <div className="space-y-2">
                 {(!standup.recentActions || standup.recentActions.length === 0) ? (
-                  <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No agent actions yet</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] text-center py-4">No agent actions yet</p>
                 ) : (
                   standup.recentActions.slice(0, 10).map((action) => (
                     <div key={action.id} className="flex items-start gap-2 py-1.5">
@@ -381,9 +384,9 @@ export default function OpsPage() {
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] text-[#DA4E24] font-heading">{action.agent}</span>
                           {action.category && (
-                            <span className="text-[10px] text-[rgba(255,255,255,0.2)] font-heading">{action.category}</span>
+                            <span className="text-[10px] text-[rgba(255,255,255,0.45)] font-heading">{action.category}</span>
                           )}
-                          <span className="text-[10px] text-[rgba(255,255,255,0.15)] ml-auto">
+                          <span className="text-[10px] text-[rgba(255,255,255,0.35)] ml-auto">
                             {new Date(action.created_at).toLocaleTimeString()}
                           </span>
                         </div>
@@ -400,7 +403,7 @@ export default function OpsPage() {
               <h3 className="font-heading text-xs text-[#DA4E24] tracking-widest uppercase mb-3">Ops Events</h3>
               <div className="space-y-2">
                 {standup.recentEvents.length === 0 ? (
-                  <p className="text-xs text-[rgba(255,255,255,0.2)] text-center py-4">No events yet</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] text-center py-4">No events yet</p>
                 ) : (
                   standup.recentEvents.slice(0, 6).map((event) => (
                     <div key={event.id} className="flex items-start gap-2 py-1.5">
@@ -408,7 +411,7 @@ export default function OpsPage() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-[10px] text-[#DA4E24] font-heading">{event.kind}</span>
-                          <span className="text-[10px] text-[rgba(255,255,255,0.15)]">
+                          <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
                             {new Date(event.created_at).toLocaleTimeString()}
                           </span>
                         </div>
@@ -427,7 +430,7 @@ export default function OpsPage() {
       {!standup && !error && (
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
           <Cpu className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
-          <p className="text-sm text-[rgba(255,255,255,0.3)]">
+          <p className="text-sm text-[rgba(255,255,255,0.5)]">
             Run the SQL migration, then click &quot;Heartbeat&quot; to initialize the Ops Kernel.
           </p>
         </div>

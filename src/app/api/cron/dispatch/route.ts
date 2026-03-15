@@ -47,54 +47,65 @@ export async function POST(req: Request) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = createClient<any>(supabaseUrl, serviceRoleKey);
 
-    // ── Query ALL profiles — no filters except workspace_code exists ──
-    const { data: allProfiles, error: profilesError } = await supabase
-      .from("profiles")
-      .select("id, workspace_code, full_name, business_name, website_url, business_description, icp_description, platforms, voice_tone");
+    // ── Only dispatch to users who have active tasks for this archetype ──
+    const { data: activeTasks, error: tasksError } = await supabase
+      .from("mc_tasks")
+      .select("user_id")
+      .in("status", ["inbox", "in_progress"])
+      .ilike("assignee", archetype);
 
-    console.log(`[dispatch] profiles query error: ${profilesError ? profilesError.message : "none"}`);
-    console.log(`[dispatch] profiles query returned: ${allProfiles ? allProfiles.length : "null"} rows`);
+    if (tasksError) {
+      console.error("[dispatch] mc_tasks query FAILED:", tasksError.message);
+      return Response.json(
+        { error: "Database error: " + tasksError.message },
+        { status: 500, headers: corsHeaders }
+      );
+    }
+
+    const userIdsWithTasks = Array.from(new Set((activeTasks || []).map((t: { user_id: string }) => t.user_id)));
+    console.log(`[dispatch] users with active ${archetype} tasks: ${userIdsWithTasks.length}`);
+
+    if (userIdsWithTasks.length === 0) {
+      console.log(`[dispatch] RESULT: archetype=${archetype} → 0 users (no active tasks)`);
+      return Response.json({ dispatches: [], count: 0 }, { headers: corsHeaders });
+    }
+
+    // ── Fetch profiles only for users with tasks ──
+    const { data: profiles, error: profilesError } = await supabase
+      .from("profiles")
+      .select("id, workspace_code, full_name, business_name, website_url, business_description, icp_description, platforms, voice_tone")
+      .in("id", userIdsWithTasks);
 
     if (profilesError) {
-      console.error("[dispatch] profiles query FAILED:", profilesError.message, profilesError.code, profilesError.details);
+      console.error("[dispatch] profiles query FAILED:", profilesError.message);
       return Response.json(
         { error: "Database error: " + profilesError.message },
         { status: 500, headers: corsHeaders }
       );
     }
 
-    if (!allProfiles || allProfiles.length === 0) {
-      console.log(`[dispatch] WARNING: profiles table returned 0 rows — table may be empty or service key is wrong`);
-      return Response.json({ dispatches: [], count: 0 }, { headers: corsHeaders });
-    }
-
-    // Filter to only profiles with a workspace_code (in JS, not SQL — more reliable)
-    const profilesWithWs = allProfiles.filter(
+    // Filter to only profiles with a workspace_code
+    const profilesWithWs = (profiles || []).filter(
       (p: Record<string, unknown>) => p.workspace_code && String(p.workspace_code).trim().length > 0
     );
 
-    console.log(`[dispatch] profiles with workspace_code: ${profilesWithWs.length} out of ${allProfiles.length} total`);
-
-    // Log first few profiles for debugging
-    for (const p of profilesWithWs.slice(0, 5)) {
-      console.log(`[dispatch]   → ws=${p.workspace_code} user=${String(p.id).substring(0, 8)}... name=${p.full_name || p.business_name || "?"}`);
-    }
+    console.log(`[dispatch] profiles with workspace_code: ${profilesWithWs.length} out of ${userIdsWithTasks.length} users with tasks`);
 
     if (profilesWithWs.length === 0) {
-      console.log(`[dispatch] WARNING: 0 profiles have workspace_code set`);
+      console.log(`[dispatch] RESULT: archetype=${archetype} → 0 users (all missing workspace_code)`);
       return Response.json({ dispatches: [], count: 0 }, { headers: corsHeaders });
     }
 
-    // ── Also check if any agent rows exist for this archetype ──
+    // ── Fetch agent rows for this archetype ──
     const { data: agents } = await supabase
       .from("agents")
       .select("id, user_id, name, agent_type, status, config")
-      .eq("config->>archetype", archetype);
+      .eq("config->>archetype", archetype)
+      .in("user_id", userIdsWithTasks);
 
-    const agentUserIds = new Set((agents || []).map((a: { user_id: string }) => a.user_id));
     console.log(`[dispatch] agent rows for ${archetype}: ${agents?.length || 0}`);
 
-    // ── Build dispatch list — ALL users get served ──
+    // ── Build dispatch list ──
     const defaultName = archetype.charAt(0).toUpperCase() + archetype.slice(1);
     const ARCHETYPE_TYPES: Record<string, string> = {
       cortex: "Research & Intelligence",
@@ -127,7 +138,7 @@ export async function POST(req: Request) {
       };
     });
 
-    console.log(`[dispatch] RESULT: archetype=${archetype} → ${dispatches.length} users (${agentUserIds.size} with agent rows, ${dispatches.length - agentUserIds.size} using defaults)`);
+    console.log(`[dispatch] RESULT: archetype=${archetype} → ${dispatches.length} users with active tasks`);
 
     return Response.json(
       { dispatches, count: dispatches.length },

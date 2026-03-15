@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef } from "react";
 import { X, Copy, Trash2 } from "lucide-react";
 import type { McTask, Agent } from "@/lib/supabase";
 import { formatRelativeTime } from "@/lib/utils";
+import MarkdownContent from "@/components/MarkdownContent";
 
 const STATUS_COLORS: Record<McTask["status"], { bg: string; text: string; border: string }> = {
   inbox: { bg: "rgba(255,255,255,0.06)", text: "rgba(255,255,255,0.5)", border: "rgba(255,255,255,0.1)" },
@@ -30,37 +31,6 @@ function formatTimestamp(ts: string): string {
     minute: "2-digit",
     hour12: true,
   });
-}
-
-function linkifyText(text: string): ReactNode[] {
-  const urlRegex = /(https?:\/\/[^\s]+)/g;
-  const parts: ReactNode[] = [];
-  let lastIndex = 0;
-  let match;
-
-  while ((match = urlRegex.exec(text)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(text.substring(lastIndex, match.index));
-    }
-    parts.push(
-      <a
-        key={match.index}
-        href={match[0]}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="text-[#DA4E24] hover:text-[#E8622C] underline transition-colors"
-      >
-        {match[0]}
-      </a>
-    );
-    lastIndex = match.index + match[0].length;
-  }
-
-  if (lastIndex < text.length) {
-    parts.push(text.substring(lastIndex));
-  }
-
-  return parts.length > 0 ? parts : [text];
 }
 
 interface TaskDetailModalProps {
@@ -225,8 +195,8 @@ export function TaskDetailModal({ task, agents, onClose, onDelete }: TaskDetailM
               <h3 className="font-heading text-[10px] text-[rgba(255,255,255,0.3)] uppercase tracking-wider mb-2">
                 Description
               </h3>
-              <div className="text-sm text-white whitespace-pre-wrap leading-relaxed">
-                {linkifyText(task.description)}
+              <div className="text-sm text-white leading-relaxed">
+                <MarkdownContent content={task.description} />
               </div>
             </div>
 

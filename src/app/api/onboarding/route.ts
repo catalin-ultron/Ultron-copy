@@ -5,6 +5,7 @@ import { User } from "@supabase/supabase-js";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
 function generateWorkspaceCode(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -138,6 +139,22 @@ export async function POST(req: Request) {
         return Response.json({ error: insertError.message }, { status: 500 });
       }
       return Response.json({ ok: true });
+    }
+
+    // Backfill workspace_code if the profile exists but has none
+    // (DB trigger creates profile without it, so the if(!existing) path never runs)
+    const { data: profile } = await db
+      .from("profiles")
+      .select("workspace_code")
+      .eq("id", user.id)
+      .single();
+
+    if (profile && !profile.workspace_code) {
+      const adminDb = createClient(supabaseUrl, supabaseServiceKey);
+      await adminDb
+        .from("profiles")
+        .update({ workspace_code: generateWorkspaceCode() })
+        .eq("id", user.id);
     }
 
     const { error } = await db

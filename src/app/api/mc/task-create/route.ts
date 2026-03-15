@@ -1,5 +1,6 @@
 import { authenticateMcRequest, corsHeaders } from "@/lib/mc-auth";
 import { canExecuteAgentWork } from "@/lib/plan-guard";
+import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 
 export const runtime = "edge";
 
@@ -56,11 +57,15 @@ export async function POST(req: Request) {
       );
     }
 
+    // Normalize assignee to lowercase archetype for consistent matching
+    const archetype = assignee.toLowerCase();
+    const normalizedAssignee = ARCHETYPES[archetype] ? archetype : assignee.toLowerCase();
+
     const { error: insertError } = await supabase.from("mc_tasks").insert({
       user_id: userId,
       title,
       status,
-      assignee,
+      assignee: normalizedAssignee,
       priority,
       description: description ?? null,
     });
@@ -70,6 +75,11 @@ export async function POST(req: Request) {
         { error: insertError.message },
         { status: 500, headers: corsHeaders }
       );
+    }
+
+    // Fire the assigned agent immediately (same as chat dispatch)
+    if (ARCHETYPES[archetype]) {
+      fireAgentCronJobs([archetype]);
     }
 
     return Response.json({ ok: true }, { headers: corsHeaders });

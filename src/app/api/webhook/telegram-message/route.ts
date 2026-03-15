@@ -389,17 +389,23 @@ export async function POST(req: Request) {
 
     // ── Task messages: create tasks + fire agents ─────────────────────
     for (const task of result.tasks) {
+      // Normalize assignee to lowercase archetype for consistent matching
+      const matchedAgent = agents.find(
+        (a: { name: string; config: Record<string, string> }) => a.name.toLowerCase() === task.assignee.toLowerCase()
+      );
+      const normalizedAssignee = (matchedAgent?.config as Record<string, string>)?.archetype || task.assignee.toLowerCase();
+
       const { error: insertError } = await supabase.from("mc_tasks").insert({
         user_id: userId,
         title: task.title,
         description: message,
         status: "inbox",
-        assignee: task.assignee,
+        assignee: normalizedAssignee,
         priority: task.priority,
       });
 
       if (insertError) {
-        console.error(`[telegram] Failed to create task for ${task.assignee}:`, insertError.message);
+        console.error(`[telegram] Failed to create task for ${task.assignee} (saved as "${normalizedAssignee}"):`, insertError.message);
       }
     }
 

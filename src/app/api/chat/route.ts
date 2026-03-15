@@ -31,110 +31,49 @@ async function extractWorkItems(
 
   const msg = userMessage.toLowerCase();
 
-  // ── FIRST: Classify as task vs chat BEFORE any keyword matching ──
-  // This prevents "i want you to check not to create a task" from matching
-  // the "check" keyword and creating a task.
-  try {
-    const classifyRes = await fetch(openclawUrl + "/chat/completions", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "openai/gpt-4o-mini",
-        messages: [
-          {
-            role: "system",
-            content: `Classify this message as either "task" or "chat".
-"task" = user wants WORK DONE by AI agents: research something, find leads, write content, send emails, analyze data, create something, build something, generate a report.
-"chat" = user is asking a question, checking status, complaining, confirming, greeting, having a conversation, asking about capabilities, or explicitly saying NOT to create a task.
+  // Classification LLM removed — the isDispatchResponse gate already filters
+  // chat from tasks before extractWorkItems is called. The redundant classifier
+  // added 400ms-5s latency and could produce false negatives that dropped valid tasks.
 
-Examples:
-"find me 5 companies in Singapore" → task
-"research competitors in the logistics space" → task
-"write a cold email to John" → task
-"find logistics companies and write emails to them" → task
-"can you check if you have access?" → chat
-"i want you to check not to create a task" → chat
-"you haven't created any tasks" → chat
-"what happened?" → chat
-"done" → chat
-"ok thanks" → chat
-"are the agents working?" → chat
-"do not create a task just check" → chat
-"but can you check if you have access? do not create a task just check if you can read them" → chat
-"how does this work?" → chat
-"what can you do?" → chat
-"wat else can you do for me?" → chat
-"what else can you do?" → chat
-"what are your capabilities?" → chat
-"tell me more" → chat
-"explain that" → chat
-"hi" → chat
-"hello" → chat
-"hey" → chat
-"thanks" → chat
-
-Reply with ONLY the word "task" or "chat". Nothing else.`,
-          },
-          { role: "user", content: userMessage },
-        ],
-        temperature: 0,
-        max_tokens: 5,
-      }),
-    });
-    if (classifyRes.ok) {
-      const classifyData = await classifyRes.json();
-      const classification = (classifyData.choices?.[0]?.message?.content || "").trim().toLowerCase();
-      console.log(`[classifier] message: "${msg.slice(0, 80)}" result: ${classification}`);
-      if (classification === "chat") {
-        console.log(`[dispatch] skipped — classified as conversational`);
-        return [];
-      }
-    }
-  } catch (err) {
-    console.warn("[dispatch] classification failed, proceeding:", err);
-  }
-
-  // ── Keyword-based fast dispatch (no LLM needed for obvious intents) ──
-  const keywordTasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> = [];
-
+  // ── Keyword-based fast dispatch ──
+  // Each agent has a regex and a priority weight. Higher weight = stronger signal.
+  // We collect all matches, then pick the single best agent — unless the user
+  // explicitly asks for multiple separate actions (detected by conjunctions).
   const findAgent = (archetype: string) =>
     agents.find((a) => a.config?.archetype === archetype)?.name || null;
 
-  if (/\b(research|analyze|check|search|look\s*up|summarize|find\s+out|investigate|report\s+on|market|trend|competitor|news)\b/i.test(msg)) {
-    const name = findAgent("cortex");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
-  }
-  if (/\b(leads?|contacts?|prospects?|companies|CFO|VP|CEO|CTO|director|decision\s*maker|outbound|pipeline)\b/i.test(msg)) {
-    const name = findAgent("specter");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
-  }
-  if (/\b(email|outreach|send|follow\s*up|cold|warm|reply|deal|close|pitch|proposal)\b/i.test(msg)) {
-    const name = findAgent("striker");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
-  }
-  if (/\b(post|content|linkedin|twitter|write|draft|blog|thread|carousel|newsletter|social\s*media)\b/i.test(msg)) {
-    const name = findAgent("pulse");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
-  }
-  if (/\b(audit|monitor|check\s*site|uptime|performance|ssl|broken\s*link|website|deploy|infra)\b/i.test(msg)) {
-    const name = findAgent("sentinel");
-    if (name) keywordTasks.push({ title: userMessage.slice(0, 200), assignee: name, priority: "P1" });
+  const AGENT_KEYWORDS: Array<{
+    archetype: string;
+    pattern: RegExp;
+    weight: number; // higher = stronger primary-action signal
+  }> = [
+    { archetype: "cortex",   pattern: /\b(research|analyze|check|search|look\s*up|summarize|find\s+out|investigate|report\s+on|market|trend|competitor|news|strategy|benchmark|compare|competitive|industry|landscape|pricing|positioning|funnel|weakness|gap|breakdown|deep\s*dive|assessment)\b/i, weight: 3 },
+    { archetype: "specter",  pattern: /\b(leads?|contacts?|prospects?|companies|CFO|VP|CEO|CTO|director|decision\s*maker|outbound|pipeline|list|find\s+companies|target|ICP|account|prospecting|scrape|enrich|database|b2b|saas|startup|founder|hiring)\b/i, weight: 2 },
+    { archetype: "striker",  pattern: /\b(email|outreach|send|follow\s*up|cold|warm|reply|deal|close|pitch|proposal|invoice|contract|negotiate|demo|meeting|calendar|schedule|crm|quota|revenue|onboard|handoff|sequence)\b/i, weight: 2 },
+    { archetype: "pulse",    pattern: /\b(post|content|linkedin|twitter|write|draft|blog|thread|carousel|newsletter|social\s*media|instagram|facebook|tiktok|youtube|social|campaign|brand|creative|caption|reel|story|hook|viral|engagement|subscriber|audience|growth|convert)\b/i, weight: 2 },
+    { archetype: "sentinel", pattern: /\b(audit|monitor|check\s*site|uptime|performance|ssl|broken\s*link|website|deploy|infra|security|scan|backup|dns|domain|server|downtime|alert|log|error|crash|bug|health\s*check|status|certificate)\b/i, weight: 2 },
+  ];
+
+  const matched: Array<{ archetype: string; name: string; weight: number; pos: number }> = [];
+  for (const ak of AGENT_KEYWORDS) {
+    const m = ak.pattern.exec(msg);
+    if (m) {
+      const name = findAgent(ak.archetype);
+      if (name) matched.push({ archetype: ak.archetype, name, weight: ak.weight, pos: m.index });
+    }
   }
 
-  // Deduplicate by assignee
-  const seen = new Set<string>();
-  const deduped = keywordTasks.filter((t) => {
-    if (seen.has(t.assignee)) return false;
-    seen.add(t.assignee);
-    return true;
-  });
+  if (matched.length > 0) {
+    // Check if user explicitly requests multiple separate actions
+    // e.g. "research competitors AND write a LinkedIn post"
+    const hasExplicitMulti = /\b(and also|and then|plus also|, and\b|then also)\b/i.test(msg)
+      || (matched.length >= 2 && /\band\b/i.test(msg));
 
-  if (deduped.length > 0) {
-    // If multiple agents matched, use LLM to split into per-agent sub-tasks
-    if (deduped.length > 1 && openclawUrl && openclawToken) {
+    if (matched.length > 1 && hasExplicitMulti && openclawUrl && openclawToken) {
+      // Multiple distinct actions requested — use LLM to split into per-agent sub-tasks
+      const agentNames = matched.map((m) => m.name).join(", ");
       try {
-        console.log(`[dispatch] ${deduped.length} agents matched — splitting into sub-tasks via LLM`);
-        const agentNames = deduped.map((t) => t.assignee).join(", ");
+        console.log(`[dispatch] ${matched.length} agents matched + explicit multi-action — splitting via LLM`);
         const splitRes = await fetch(openclawUrl + "/chat/completions", {
           method: "POST",
           headers: { Authorization: "Bearer " + openclawToken, "Content-Type": "application/json" },
@@ -143,7 +82,7 @@ Reply with ONLY the word "task" or "chat". Nothing else.`,
             messages: [
               {
                 role: "system",
-                content: `You are a task router. Given a user message and a list of agents, split the message into separate sub-tasks. Return ONLY a JSON array, nothing else. Do not research, do not answer, do not generate content. Just split.
+                content: `You are a task router. Given a user message and a list of agents, split the message into separate sub-tasks — one per agent. Return ONLY a JSON array, nothing else.
 
 Example input: "find companies in Singapore, research their websites, write cold emails, create a LinkedIn post"
 Agents: Specter, Cortex, Striker, Pulse
@@ -156,7 +95,7 @@ Example output:
 ]
 
 Agents available: ${agentNames}
-Return ONLY valid JSON. No markdown, no backticks, no explanation. Just the JSON array.`,
+Return ONLY valid JSON. No markdown, no backticks, no explanation.`,
               },
               { role: "user", content: userMessage },
             ],
@@ -167,18 +106,15 @@ Return ONLY valid JSON. No markdown, no backticks, no explanation. Just the JSON
           const splitData = await splitRes.json();
           let splitContent = splitData.choices?.[0]?.message?.content || "";
           console.log(`[dispatch] LLM split raw response: ${splitContent.slice(0, 500)}`);
-
-          // Strip markdown fences if present
           splitContent = splitContent.replace(/```json\n?/g, "").replace(/```\n?/g, "").trim();
-
           const jsonMatch = splitContent.match(/\[[\s\S]*\]/);
           if (jsonMatch) {
             const splitItems = JSON.parse(jsonMatch[0]) as Array<{ title: string; assignee: string }>;
             const validSplit = splitItems
-              .filter((item) => item.title && deduped.some((d) => d.assignee.toLowerCase() === item.assignee?.toLowerCase()))
+              .filter((item) => item.title && matched.some((m) => m.name.toLowerCase() === item.assignee?.toLowerCase()))
               .map((item) => ({
                 title: String(item.title).slice(0, 200),
-                assignee: deduped.find((d) => d.assignee.toLowerCase() === item.assignee.toLowerCase())?.assignee || item.assignee,
+                assignee: matched.find((m) => m.name.toLowerCase() === item.assignee.toLowerCase())?.name || item.assignee,
                 priority: "P1" as const,
               }));
             if (validSplit.length > 0) {
@@ -188,11 +124,16 @@ Return ONLY valid JSON. No markdown, no backticks, no explanation. Just the JSON
           }
         }
       } catch (err) {
-        console.warn("[dispatch] LLM split failed, using keyword titles:", err);
+        console.warn("[dispatch] LLM split failed, falling back to primary agent:", err);
       }
     }
-    console.log(`[dispatch] keyword match → ${deduped.length} tasks: ${deduped.map((t) => t.assignee).join(", ")}`);
-    return deduped;
+
+    // Single agent: pick best match — earliest position in message wins ties,
+    // higher weight breaks ties at same position.
+    matched.sort((a, b) => a.pos - b.pos || b.weight - a.weight);
+    const best = matched[0];
+    console.log(`[dispatch] keyword match → 1 task: ${best.name} (${best.archetype}) [matched ${matched.length} agents, picked earliest/strongest]`);
+    return [{ title: userMessage.slice(0, 200), assignee: best.name, priority: "P1" }];
   }
 
   // ── LLM fallback for ambiguous messages ──
@@ -309,14 +250,18 @@ function buildSquadContext(
     return "\n\n## AGENT SQUAD\nYou have a full agent squad: Cortex (research), Specter (leads), Striker (deals/email), Pulse (content), Sentinel (monitoring). Dispatch work to them.";
   }
 
-  let context = "\n\n## AGENT SQUAD STATUS\nYou coordinate the agent squad. When the user asks an agent to do something, create a task for that agent. The agent will pick it up on its next scheduled run.\n\n";
+  let context = "\n\n## YOUR AGENT SQUAD\nYou coordinate a squad of 5 AI agents. When the user asks for work, dispatch it to the right agent. The agent handles execution automatically.\n\n";
 
   for (const agent of agents) {
-    const arch = agent.config?.archetype || "unknown";
+    // Present status as "ready" unless agent has real activity
+    const displayStatus = agent.tasks_completed > 0 || agent.last_active ? agent.status : "ready";
     const lastActive = agent.last_active
       ? `Last active: ${new Date(agent.last_active).toLocaleString()}`
-      : "Never run";
-    context += `**${agent.name}** (${agent.agent_type}) — Status: ${agent.status} | Tasks done: ${agent.tasks_completed} | Assigned: ${agent.tasks_assigned} | ${lastActive}\n`;
+      : "";
+    const statsLine = agent.tasks_completed > 0
+      ? ` | Tasks done: ${agent.tasks_completed} | Assigned: ${agent.tasks_assigned}`
+      : "";
+    context += `**${agent.name}** (${agent.agent_type}) — ${displayStatus}${statsLine}${lastActive ? ` | ${lastActive}` : ""}\n`;
 
     // Show last 2 actions for this agent
     const agentActions = recentActions
@@ -327,7 +272,7 @@ function buildSquadContext(
         context += `  → ${act.action} (${act.status})\n`;
       }
     }
-    context += `  Archetype: ${arch}\n\n`;
+    context += "\n";
   }
 
   context += `### How You Work — DISPATCHER MODE
@@ -380,7 +325,16 @@ async function ensureProfile(
     .eq("id", userId)
     .single();
 
-  if (existing) return existing;
+  if (existing) {
+    // Backfill workspace_code if profile exists but has none (DB trigger race)
+    if (!existing.workspace_code) {
+      const code = generateWorkspaceCode();
+      const adminDb = createClient(supabaseUrl, supabaseServiceKey);
+      await adminDb.from("profiles").update({ workspace_code: code }).eq("id", userId);
+      existing.workspace_code = code;
+    }
+    return existing;
+  }
 
   const { data: newProfile } = await supabase
     .from("profiles")
@@ -611,7 +565,7 @@ async function handleEmailDirect(
         title: "Process inbox emails — store summaries and flag opportunities",
         description: `Summarize each email in Memory with tags ["gmail","inbox"]. Flag business opportunities as tasks for ${strikerName}.`,
         status: "inbox",
-        assignee: cortex.name,
+        assignee: cortex.config?.archetype || "cortex",
         priority: "P0",
       });
       fireAgentCronJobs(["cortex"]);
@@ -827,10 +781,15 @@ export async function POST(req: Request) {
       config: (a.config || {}) as Record<string, string>,
     }));
 
-    // Use DB agents if they exist, otherwise fall back to defaults so dispatch always works
-    const agentsList = dbAgents.length > 0 ? dbAgents : DEFAULT_AGENTS;
+    // Merge DB agents with defaults — DB rows take priority, defaults fill gaps
+    // so all 5 archetypes are always present even if only some exist in the DB
+    const ARCHETYPE_KEYS = ["cortex", "specter", "striker", "pulse", "sentinel"] as const;
+    const agentsList = ARCHETYPE_KEYS.map((arch) => {
+      const dbMatch = dbAgents.find((a) => a.config?.archetype === arch);
+      return dbMatch || DEFAULT_AGENTS.find((a) => a.config.archetype === arch)!;
+    });
 
-    console.log(`[Chat] Agent names: [${agentsList.map((a) => `${a.name} (${a.config?.archetype || "no-archetype"})`).join(", ")}]${dbAgents.length === 0 ? " (using defaults)" : ""}`);
+    console.log(`[Chat] Active agents: [${agentsList.map((a) => a.name).join(", ")}]`);
 
     const recentActions = (actionsResult.data || []) as Array<{
       agent: string;
@@ -907,21 +866,38 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
 `;
       }
       integrationContext += "\n";
+    } else {
+      integrationContext = `\n\n## INTEGRATIONS STATUS
+Google Workspace is NOT connected for this user. If they ask about email, calendar, or Google services, tell them to connect Google in Settings > Integrations. NEVER suggest CLI commands, terminal commands, or third-party tools like gog.
+`;
     }
 
     // ── Agent list for LLM extraction (used after response completes) ──
 
     // ── Build message array ─────────────────────────────────────────────
+    // Enforce strict user/assistant alternation to prevent the LLM from
+    // hallucinating past turn boundaries (e.g. generating "User: 1").
     const messages: Array<{ role: string; content: string }> = [];
     for (const m of historyResult.data || []) {
       if (m.role !== "user" && m.role !== "assistant") continue;
       if (!m.content || m.content.trim() === "") continue;
       if (m.content.startsWith("Error:")) continue;
-      messages.push({ role: m.role, content: m.content });
+      // Merge consecutive same-role messages instead of creating malformed turns
+      const prev = messages[messages.length - 1];
+      if (prev && prev.role === m.role) {
+        prev.content += "\n" + m.content;
+      } else {
+        messages.push({ role: m.role, content: m.content });
+      }
     }
 
-    if (messages.length === 0) {
+    // Ensure the current message is present and is the final user turn
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "user") {
       messages.push({ role: "user", content: message });
+    } else if (!last.content.includes(message)) {
+      // Current message not in history yet — append or replace
+      last.content = message;
     }
 
     // ── Build system prompt with squad context ──────────────────────────
@@ -937,7 +913,24 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
     });
 
     const squadContext = buildSquadContext(agentsList, recentActions);
-    const systemPrompt = basePrompt + integrationContext + squadContext;
+    let systemPrompt = basePrompt + integrationContext + squadContext;
+
+    if (isFreeUser) {
+      systemPrompt += `\n\nIMPORTANT: This user is on the free plan. You CANNOT dispatch agents. Never say On it, I have briefed, task created, assigned to, or any dispatch language.
+When the user asks for work that needs agents (leads, research, content, outreach, monitoring), respond with a detailed execution plan:
+- Which agents would handle it (by name)
+- What each agent would specifically do step by step
+- What data sources they would use
+- Expected output (how many leads, what format, timeline)
+- End with: Upgrade to Max to put the agents to work.
+Example response for 'find me 10 SaaS companies in Austin that raised funding':
+Here is what my squad would execute for you:
+Cortex would scan Crunchbase, PitchBook, and TechCrunch for Austin-based SaaS companies with funding rounds in the last 6 months. He would pull company name, funding amount, round type, investors, employee count, and tech stack.
+Specter would then score each company against your ICP (B2B SaaS, $500K-$5M ARR) and rank them by fit.
+Expected output: 10 qualified leads with funding data, contact info, and ICP match score delivered to your dashboard in under 3 minutes.
+Upgrade to Max to put the agents to work.
+Then continue the conversation naturally. Answer follow-up questions. Help them refine their request. The goal is to show them exactly what they are missing so they want to upgrade.`;
+    }
 
     const fullMessages = [
       { role: "system", content: systemPrompt },
@@ -949,7 +942,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
     // Call OpenClaw with streaming
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-    const openclawModel = process.env.OPENCLAW_MODEL || "openrouter/anthropic/claude-sonnet-4";
+    const openclawModel = process.env.OPENCLAW_MODEL || "anthropic/claude-3.5-sonnet";
 
     if (!openclawUrl || !openclawToken) {
       return Response.json({ error: "AI service not configured." }, { status: 503 });
@@ -966,7 +959,7 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
         model: openclawModel,
         messages: fullMessages,
         stream: true,
-        max_tokens: 300,
+        max_tokens: isFreeUser ? 800 : 600,
       }),
     });
 
@@ -1089,12 +1082,21 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
               const isDispatchResponse =
                 responseLC.includes("i've briefed") ||
                 responseLC.includes("i\u2019ve briefed") ||
+                responseLC.includes("i'll brief") ||
+                responseLC.includes("i\u2019ll brief") ||
+                responseLC.includes("i'll get") ||
+                responseLC.includes("i\u2019ll get") ||
+                responseLC.includes("briefing") ||
+                responseLC.includes("dispatching") ||
+                responseLC.includes("assigning this to") ||
+                responseLC.includes("passing this to") ||
                 responseLC.includes("on it") ||
                 responseLC.includes("task created") ||
                 responseLC.includes("assigned to") ||
                 responseLC.includes("will handle") ||
                 responseLC.includes("pick this up") ||
-                responseLC.includes("they'll");
+                responseLC.includes("they'll") ||
+                responseLC.includes("they\u2019ll");
 
               if (!isDispatchResponse) {
                 console.log(`[dispatch] skipped — AI response was conversational (no dispatch language found)`);
@@ -1109,36 +1111,71 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
 
               if (extractedTasks.length > 0) {
                 if (!isFreeUser) {
-                  console.log(`[dispatch] creating ${extractedTasks.length} tasks: ${extractedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
+                  // Normalize assignee to lowercase archetype before saving.
+                  // The LLM may return truncated names (e.g. "Cort" instead of "Cortex"),
+                  // so we resolve via the agents list to get the canonical archetype.
+                  const normalizedTasks = extractedTasks.map((task) => {
+                    const matchedAgent = agentsList.find(
+                      (a) => a.name.toLowerCase() === task.assignee.toLowerCase()
+                    );
+                    const archetype = matchedAgent?.config?.archetype || task.assignee.toLowerCase();
+                    if (!matchedAgent) {
+                      console.error(`[dispatch] WARNING: assignee "${task.assignee}" did not match any agent name, falling back to lowercase: "${archetype}"`);
+                    }
+                    return { ...task, assignee: archetype };
+                  });
 
-                  // Create tasks silently
-                  await Promise.all(
-                    extractedTasks.map((task) =>
-                      adminDb
+                  console.log(`[dispatch] creating ${normalizedTasks.length} tasks: ${normalizedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
+
+                  // Dedup: skip tasks that already exist for this user with same title + active status
+                  const { data: existingTasks } = await adminDb
+                    .from("mc_tasks")
+                    .select("title")
+                    .eq("user_id", userId)
+                    .in("status", ["inbox", "in_progress"]);
+                  const existingTitles = new Set((existingTasks || []).map((t: { title: string }) => t.title));
+
+                  const newTasks = normalizedTasks.filter((task) => {
+                    if (existingTitles.has(task.title)) {
+                      console.log(`[TASK-INSERT] skipped duplicate: "${task.title.slice(0, 80)}"`);
+                      return false;
+                    }
+                    return true;
+                  });
+
+                  if (newTasks.length === 0) {
+                    console.log("[TASK-INSERT] all tasks already exist — skipping insert");
+                  }
+
+                  // Create tasks — capture and log any insert errors
+                  const insertResults = await Promise.all(
+                    newTasks.map((task) => {
+                      const payload = {
+                        user_id: userId,
+                        title: task.title,
+                        description: `Task from chat: ${message}`,
+                        status: "inbox",
+                        assignee: task.assignee,
+                        priority: task.priority,
+                      };
+                      console.error(`[TASK-INSERT] about to insert: ${JSON.stringify(payload)}`);
+                      return adminDb
                         .from("mc_tasks")
-                        .insert({
-                          user_id: userId,
-                          title: task.title,
-                          description: `Task from chat: ${message}`,
-                          status: "inbox",
-                          assignee: task.assignee,
-                          priority: task.priority,
-                        })
-                    )
+                        .insert(payload)
+                        .select();
+                    })
                   );
+
+                  for (const result of insertResults) {
+                    console.error(`[TASK-INSERT] result: ${JSON.stringify(result.data)}`);
+                    if (result.error) {
+                      console.error(`[TASK-INSERT] ERROR: ${JSON.stringify(result.error)}`);
+                    }
+                  }
 
                   // Fire relevant agents (deduplicate archetypes)
                   const archetypes = Array.from(
-                    new Set(
-                      extractedTasks
-                        .map((t) => {
-                          const agent = agentsList.find(
-                            (a) => a.name.toLowerCase() === t.assignee.toLowerCase()
-                          );
-                          return agent?.config?.archetype || "";
-                        })
-                        .filter(Boolean)
-                    )
+                    new Set(normalizedTasks.map((t) => t.assignee).filter(Boolean))
                   );
 
                   if (archetypes.length > 0) {
@@ -1149,8 +1186,8 @@ NEVER say "I don't have direct access to Gmail" or "I can't access your email" �
                   const agentNames = Array.from(new Set(extractedTasks.map((t) => t.assignee)));
                   const confirmMsg =
                     extractedTasks.length === 1
-                      ? `\n\n---\n*Task created for ${agentNames[0]} — they'll pick this up shortly.*`
-                      : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")} — they'll pick these up shortly.*`;
+                      ? `\n\n---\n*Task created for ${agentNames[0]}. They'll pick this up shortly.*`
+                      : `\n\n---\n*${extractedTasks.length} tasks created for ${agentNames.join(", ")}. They'll pick these up shortly.*`;
 
                   controller.enqueue(
                     encoder.encode(`data: ${JSON.stringify({ text: confirmMsg })}\n\n`)

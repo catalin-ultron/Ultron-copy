@@ -54,7 +54,7 @@ function TaskCard({
       </div>
       {task.assignee && (
         <div className="flex items-center gap-1.5">
-          <span className="font-heading text-[10px] text-[rgba(255,255,255,0.3)]">{task.assignee}</span>
+          <span className="font-heading text-[10px] text-[rgba(255,255,255,0.5)]">{task.assignee}</span>
         </div>
       )}
     </div>
@@ -89,10 +89,10 @@ export function TaskBoard({
       <div className="flex-1 flex flex-col rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] min-h-0 max-h-[400px]">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
-          <span className="font-heading text-xs text-[rgba(255,255,255,0.4)] uppercase tracking-wider">
+          <span className="font-heading text-xs text-[rgba(255,255,255,0.55)] uppercase tracking-wider">
             Task Board
           </span>
-          <span className="font-heading text-[10px] text-[rgba(255,255,255,0.15)]">
+          <span className="font-heading text-[10px] text-[rgba(255,255,255,0.35)]">
             {tasks.length} tasks
           </span>
         </div>
@@ -110,10 +110,10 @@ export function TaskBoard({
                       className="w-1.5 h-1.5 rounded-full"
                       style={{ backgroundColor: col.color }}
                     />
-                    <span className="font-heading text-[9px] text-[rgba(255,255,255,0.3)] tracking-wider">
+                    <span className="font-heading text-[9px] text-[rgba(255,255,255,0.5)] tracking-wider">
                       {col.label}
                     </span>
-                    <span className="font-heading text-[9px] text-[rgba(255,255,255,0.15)]">
+                    <span className="font-heading text-[9px] text-[rgba(255,255,255,0.35)]">
                       {columnTasks.length}
                     </span>
                   </div>

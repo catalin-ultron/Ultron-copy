@@ -84,7 +84,7 @@ export default function Sidebar() {
       {/* New Chat button */}
       <div className={cn("pb-5", collapsed ? "px-2" : "px-4")}>
         <Link
-          href="/dashboard/chat"
+          href="/dashboard/chat?new=1"
           className={cn(
             "w-full flex items-center justify-center gap-2 text-sm font-medium py-2.5 rounded-xl border border-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.15)] transition-all duration-200",
             collapsed ? "px-2" : "px-4"
@@ -112,7 +112,7 @@ export default function Sidebar() {
                 collapsed ? "px-2 justify-center" : "px-3",
                 active
                   ? "text-white font-medium"
-                  : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)]"
+                  : "text-[rgba(255,255,255,0.55)] hover:text-[rgba(255,255,255,0.65)]"
               )}
             >
               <Icon className={cn(
@@ -131,7 +131,7 @@ export default function Sidebar() {
           href="/dashboard/settings"
           title={collapsed ? "My account" : undefined}
           className={cn(
-            "flex items-center gap-3 py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200",
+            "flex items-center gap-3 py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.55)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200",
             collapsed ? "px-2 justify-center" : "px-3"
           )}
         >
@@ -142,7 +142,7 @@ export default function Sidebar() {
           onClick={handleSignOut}
           title={collapsed ? "Log out" : undefined}
           className={cn(
-            "flex items-center gap-3 w-full text-left py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200",
+            "flex items-center gap-3 w-full text-left py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.55)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200",
             collapsed ? "px-2 justify-center" : "px-3"
           )}
         >
@@ -173,7 +173,7 @@ export default function Sidebar() {
         "lg:hidden fixed inset-y-0 left-0 z-50 w-60 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] transform transition-transform duration-300",
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       )}>
-        <button onClick={() => setMobileOpen(false)} className="absolute top-5 right-4 p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white">
+        <button onClick={() => setMobileOpen(false)} className="absolute top-5 right-4 p-1 rounded text-[rgba(255,255,255,0.55)] hover:text-white">
           <X className="w-5 h-5" />
         </button>
         {sidebarContent}
