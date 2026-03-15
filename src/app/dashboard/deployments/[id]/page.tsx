@@ -5,7 +5,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft, Loader2, Save, Building2, Mail, User as UserIcon,
-  LayoutTemplate, CreditCard, ExternalLink,
+  LayoutTemplate, CreditCard, ExternalLink, Link2, Copy, RefreshCw, Check,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import UsageBar from "@/components/UsageBar";
@@ -44,6 +44,12 @@ export default function DeploymentDetailPage() {
   const [paymentLinkLabel, setPaymentLinkLabel] = useState("");
   const [variableOverrides, setVariableOverrides] = useState<Record<string, string>>({});
 
+  // Share link state
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [shareActive, setShareActive] = useState(false);
+  const [shareGenerating, setShareGenerating] = useState(false);
+  const [shareCopied, setShareCopied] = useState(false);
+
   useEffect(() => {
     fetch(`/api/deployments/${id}`)
       .then((r) => r.json())
@@ -60,6 +66,8 @@ export default function DeploymentDetailPage() {
         setPaymentLinkUrl(d.payment_link_url || "");
         setPaymentLinkLabel(d.payment_link_label || "");
         setVariableOverrides(d.variable_overrides || {});
+        setShareToken(d.share_token || null);
+        setShareActive(d.share_token_active || false);
       })
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
@@ -103,6 +111,45 @@ export default function DeploymentDetailPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleGenerateShare = async () => {
+    setShareGenerating(true);
+    try {
+      const res = await fetch(`/api/deployments/${id}/share`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to generate");
+      setShareToken(data.token);
+      setShareActive(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to generate share link");
+    } finally {
+      setShareGenerating(false);
+    }
+  };
+
+  const handleToggleShare = async () => {
+    try {
+      const res = await fetch(`/api/deployments/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ share_token_active: !shareActive }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      setShareActive(!shareActive);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to toggle share link");
+    }
+  };
+
+  const shareUrl = shareToken ? `https://app.51ultron.com/portal/${shareToken}` : null;
+
+  const handleCopyShare = async () => {
+    if (!shareUrl) return;
+    await navigator.clipboard.writeText(shareUrl);
+    setShareCopied(true);
+    setTimeout(() => setShareCopied(false), 2000);
   };
 
   if (loading) {
@@ -395,6 +442,79 @@ export default function DeploymentDetailPage() {
               <div className={cn("w-2 h-2 rounded-full", sty.dot)} />
               {status}
             </div>
+          </div>
+
+          {/* Share Link */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+            <h3 className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase flex items-center gap-1.5">
+              <Link2 className="w-3.5 h-3.5" />
+              Client Portal
+            </h3>
+
+            {!shareToken ? (
+              <button
+                onClick={handleGenerateShare}
+                disabled={shareGenerating}
+                className="btn-primary flex items-center gap-2 px-3 py-2 text-xs w-full justify-center"
+              >
+                {shareGenerating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
+                Generate Share Link
+              </button>
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <div
+                    className={cn(
+                      "flex-1 text-[10px] font-mono px-2.5 py-2 rounded-lg border truncate",
+                      shareActive
+                        ? "bg-[rgba(255,255,255,0.04)] border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.6)]"
+                        : "bg-[rgba(255,255,255,0.02)] border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.25)] line-through"
+                    )}
+                  >
+                    {shareUrl}
+                  </div>
+                </div>
+
+                <div className="flex gap-1.5">
+                  <button
+                    onClick={handleCopyShare}
+                    className="flex-1 flex items-center gap-1.5 justify-center px-2 py-1.5 text-[10px] rounded-lg border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                  >
+                    {shareCopied ? <Check className="w-3 h-3 text-[#34C759]" /> : <Copy className="w-3 h-3" />}
+                    {shareCopied ? "Copied" : "Copy"}
+                  </button>
+                  <button
+                    onClick={handleGenerateShare}
+                    disabled={shareGenerating}
+                    className="flex-1 flex items-center gap-1.5 justify-center px-2 py-1.5 text-[10px] rounded-lg border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                  >
+                    <RefreshCw className={cn("w-3 h-3", shareGenerating && "animate-spin")} />
+                    Regenerate
+                  </button>
+                </div>
+
+                <button
+                  onClick={handleToggleShare}
+                  className={cn(
+                    "w-full flex items-center justify-between px-3 py-2 rounded-lg border text-xs transition-all",
+                    shareActive
+                      ? "border-[rgba(52,199,89,0.2)] bg-[rgba(52,199,89,0.06)] text-[rgba(255,255,255,0.7)]"
+                      : "border-[rgba(255,69,58,0.2)] bg-[rgba(255,69,58,0.06)] text-[rgba(255,255,255,0.5)]"
+                  )}
+                >
+                  <span>{shareActive ? "Link active" : "Link disabled"}</span>
+                  <div className={cn(
+                    "w-8 h-4 rounded-full relative transition-colors",
+                    shareActive ? "bg-[#34C759]" : "bg-[rgba(255,255,255,0.15)]"
+                  )}>
+                    <div className={cn(
+                      "w-3 h-3 rounded-full bg-white absolute top-0.5 transition-all",
+                      shareActive ? "left-[18px]" : "left-0.5"
+                    )} />
+                  </div>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Metadata */}

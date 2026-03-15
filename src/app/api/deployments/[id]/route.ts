@@ -99,6 +99,7 @@ export async function PATCH(req: Request, context: RouteContext) {
       "variable_overrides", "tool_overrides", "approval_overrides",
       "schedule_overrides", "status", "credits_allocated",
       "warning_threshold", "payment_link_url", "payment_link_label",
+      "share_token_active",
     ];
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };

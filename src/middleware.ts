@@ -41,7 +41,11 @@ export async function middleware(request: NextRequest) {
   const isAuthRoute = AUTH_ROUTES.some((r) => pathname.startsWith(r));
   const isOnboarding = pathname.startsWith("/onboarding");
   const isDashboard = pathname.startsWith("/dashboard");
+  const isPortal = pathname.startsWith("/portal");
   const isRoot = pathname === "/";
+
+  // Portal pages are public — skip auth entirely
+  if (isPortal) return response;
 
   // --- NOT AUTHENTICATED ---
   if (!user) {

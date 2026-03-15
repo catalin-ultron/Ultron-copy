@@ -321,3 +321,60 @@ export type Deployment = {
 export type DeploymentWithBlueprint = Deployment & {
   blueprint: Pick<Blueprint, "id" | "name" | "icon" | "color" | "mission"> | null;
 };
+
+// Deployment sub-entity types
+
+export type DeploymentOutput = {
+  id: string;
+  user_id: string;
+  deployment_id: string;
+  title: string;
+  output_type: "text" | "report" | "email_draft" | "spreadsheet" | "file" | "other";
+  body: string | null;
+  file_url: string | null;
+  metadata: Record<string, unknown>;
+  requires_approval: boolean;
+  approval_status: "none" | "pending" | "approved" | "rejected";
+  approved_by: string | null;
+  approved_at: string | null;
+  approval_note: string | null;
+  client_visible: boolean;
+  created_at: string;
+};
+
+export type DeploymentActivity = {
+  id: string;
+  user_id: string;
+  deployment_id: string;
+  actor_type: "operator" | "agent" | "client" | "system";
+  actor_id: string | null;
+  action: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  detail: string;
+  metadata: Record<string, unknown>;
+  client_visible: boolean;
+  created_at: string;
+};
+
+export type DeploymentUsageEvent = {
+  id: string;
+  user_id: string;
+  deployment_id: string;
+  event_type: "agent_run" | "browser" | "search" | "email" | "other";
+  credits_used: number;
+  description: string;
+  occurred_at: string;
+};
+
+export type PortalData = {
+  client_name: string;
+  client_company: string | null;
+  status: string;
+  credits_allocated: number;
+  credits_used: number;
+  warning_threshold: number;
+  payment_link_url: string | null;
+  payment_link_label: string;
+  depleted_at: string | null;
+};
