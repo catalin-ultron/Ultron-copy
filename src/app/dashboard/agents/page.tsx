@@ -10,12 +10,13 @@ import { getMissingIntegrations, GOOGLE_WORKSPACE_AGENTS } from "@/lib/agent-int
 import { cn } from "@/lib/utils";
 import {
   Users, Activity, CheckCircle, Clock, Zap, Link2, Loader2,
-  LayoutTemplate, Rocket, Plus,
+  LayoutTemplate, Rocket, Plus, ClipboardCheck,
 } from "lucide-react";
 import BlueprintCard from "@/components/BlueprintCard";
 import DeploymentCard from "@/components/DeploymentCard";
+import ApprovalQueue from "@/components/ApprovalQueue";
 
-type Tab = "agents" | "blueprints" | "deployments";
+type Tab = "agents" | "blueprints" | "deployments" | "approvals";
 
 export default function AgentsPage() {
   const [tab, setTab] = useState<Tab>("agents");
@@ -173,6 +174,7 @@ export default function AgentsPage() {
     { key: "agents", label: "Agents", icon: Users },
     { key: "blueprints", label: "Blueprints", icon: LayoutTemplate },
     { key: "deployments", label: "Deployments", icon: Rocket },
+    { key: "approvals", label: "Approvals", icon: ClipboardCheck },
   ];
 
   return (
@@ -475,6 +477,9 @@ export default function AgentsPage() {
           )}
         </>
       )}
+
+      {/* ── Approvals Tab ── */}
+      {tab === "approvals" && <ApprovalQueue />}
     </div>
   );
 }

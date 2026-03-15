@@ -6,10 +6,13 @@ import Link from "next/link";
 import {
   ArrowLeft, Loader2, Save, Building2, Mail, User as UserIcon,
   LayoutTemplate, CreditCard, ExternalLink, Link2, Copy, RefreshCw, Check,
+  FileText, Activity, Clock,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import UsageBar from "@/components/UsageBar";
-import type { DeploymentWithBlueprint } from "@/lib/supabase";
+import OutputCard from "@/components/OutputCard";
+import OutputForm from "@/components/OutputForm";
+import type { DeploymentWithBlueprint, DeploymentOutput, DeploymentActivity } from "@/lib/supabase";
 
 const STATUS_FLOW: DeploymentWithBlueprint["status"][] = [
   "draft", "active", "paused", "archived",
@@ -50,6 +53,12 @@ export default function DeploymentDetailPage() {
   const [shareGenerating, setShareGenerating] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
 
+  // Outputs + Activity state
+  const [outputs, setOutputs] = useState<DeploymentOutput[]>([]);
+  const [activityLog, setActivityLog] = useState<DeploymentActivity[]>([]);
+  const [outputsLoaded, setOutputsLoaded] = useState(false);
+  const [approving, setApproving] = useState<string | null>(null);
+
   useEffect(() => {
     fetch(`/api/deployments/${id}`)
       .then((r) => r.json())
@@ -72,6 +81,79 @@ export default function DeploymentDetailPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, [id]);
+
+  // Load outputs + activity once deployment is loaded
+  const loadOutputs = () => {
+    fetch(`/api/deployments/${id}/outputs`)
+      .then((r) => r.json())
+      .then((data) => { if (!data.error) setOutputs(data.outputs || []); })
+      .catch(() => {})
+      .finally(() => setOutputsLoaded(true));
+  };
+
+  const loadActivity = () => {
+    fetch(`/api/deployments/${id}/activity`)
+      .then((r) => r.json())
+      .then((data) => { if (!data.error) setActivityLog(data.activity || []); })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    if (!deployment) return;
+    loadOutputs();
+    loadActivity();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deployment?.id]);
+
+  const handleOutputApprove = async (outputId: string) => {
+    setApproving(outputId);
+    try {
+      const res = await fetch(`/api/approvals/${outputId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "approved" }),
+      });
+      if (res.ok) {
+        loadOutputs();
+        loadActivity();
+      }
+    } finally {
+      setApproving(null);
+    }
+  };
+
+  const handleOutputReject = async (outputId: string, note: string) => {
+    setApproving(outputId);
+    try {
+      const res = await fetch(`/api/approvals/${outputId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "rejected", note }),
+      });
+      if (res.ok) {
+        loadOutputs();
+        loadActivity();
+      }
+    } finally {
+      setApproving(null);
+    }
+  };
+
+  const handleToggleVisibility = async (outputId: string, visible: boolean) => {
+    const res = await fetch(`/api/deployments/${id}/outputs/${outputId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ client_visible: visible }),
+    });
+    if (res.ok) loadOutputs();
+  };
+
+  const handleDeleteOutput = async (outputId: string) => {
+    const res = await fetch(`/api/deployments/${id}/outputs/${outputId}`, {
+      method: "DELETE",
+    });
+    if (res.ok) loadOutputs();
+  };
 
   const handleSave = async () => {
     if (!clientName.trim()) {
@@ -397,6 +479,79 @@ export default function DeploymentDetailPage() {
               ))}
             </div>
           )}
+          {/* Outputs */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+            <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
+              <FileText className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+              Outputs
+              {outputs.length > 0 && (
+                <span className="text-[10px] text-[rgba(255,255,255,0.35)] font-normal">({outputs.length})</span>
+              )}
+            </h2>
+
+            <OutputForm deploymentId={id} onCreated={() => { loadOutputs(); loadActivity(); }} />
+
+            {outputsLoaded && outputs.length === 0 && (
+              <p className="text-xs text-[rgba(255,255,255,0.35)] text-center py-4">No outputs yet</p>
+            )}
+
+            {outputs.map((output) => (
+              <OutputCard
+                key={output.id}
+                output={output}
+                onApprove={handleOutputApprove}
+                onReject={handleOutputReject}
+                onToggleVisibility={handleToggleVisibility}
+                onDelete={handleDeleteOutput}
+                approving={approving}
+              />
+            ))}
+          </div>
+
+          {/* Activity Log */}
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+            <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+              Activity
+            </h2>
+
+            {activityLog.length === 0 ? (
+              <p className="text-xs text-[rgba(255,255,255,0.35)] text-center py-4">No activity yet</p>
+            ) : (
+              <div className="divide-y divide-[rgba(255,255,255,0.04)] -mx-5">
+                {activityLog.map((item) => {
+                  const actorColors: Record<string, string> = {
+                    operator: "text-[#0098F3] bg-[rgba(0,152,243,0.1)] border-[rgba(0,152,243,0.2)]",
+                    agent: "text-[#AF52DE] bg-[rgba(175,82,222,0.1)] border-[rgba(175,82,222,0.2)]",
+                    client: "text-[#34C759] bg-[rgba(52,199,89,0.1)] border-[rgba(52,199,89,0.2)]",
+                    system: "text-[rgba(255,255,255,0.5)] bg-[rgba(255,255,255,0.04)] border-[rgba(255,255,255,0.1)]",
+                  };
+                  return (
+                    <div key={item.id} className="px-5 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-0.5">
+                          <span className={cn(
+                            "text-[9px] font-heading px-1.5 py-0.5 rounded border capitalize",
+                            actorColors[item.actor_type] || actorColors.system
+                          )}>
+                            {item.actor_type}
+                          </span>
+                          <span className="text-xs text-[rgba(255,255,255,0.7)]">{item.action}</span>
+                        </div>
+                        {item.detail && (
+                          <p className="text-[11px] text-[rgba(255,255,255,0.35)] truncate">{item.detail}</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1 flex-shrink-0">
+                        <Clock className="w-3 h-3 text-[rgba(255,255,255,0.15)]" />
+                        <span className="text-[10px] text-[rgba(255,255,255,0.25)]">{formatDate(item.created_at)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Right column — sidebar info */}
