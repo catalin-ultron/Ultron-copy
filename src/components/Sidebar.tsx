@@ -21,6 +21,8 @@ import {
   Users,
   Brain,
   Target,
+  LayoutTemplate,
+  Rocket,
 } from "lucide-react";
 
 const navItems = [
@@ -29,6 +31,8 @@ const navItems = [
   { href: "/dashboard/agents", label: "Agents", icon: Users },
   { href: "/dashboard/leads", label: "Leads", icon: Target },
   { href: "/dashboard/memory", label: "Memory", icon: Brain },
+  { href: "/dashboard/blueprints", label: "Blueprints", icon: LayoutTemplate },
+  { href: "/dashboard/deployments", label: "Deployments", icon: Rocket },
   { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
   { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];

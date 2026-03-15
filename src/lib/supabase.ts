@@ -253,3 +253,71 @@ export type McRevenue = {
   metadata: Record<string, unknown>;
   created_at: string;
 };
+
+// Blueprint & Deployment types
+
+export type BlueprintKnowledgeItem = {
+  type: "text" | "file" | "url";
+  name: string;
+  content: string;
+};
+
+export type BlueprintClientVariable = {
+  key: string;
+  label: string;
+  type: "text" | "number" | "boolean" | "select";
+  default_value: string;
+  required: boolean;
+  options?: string[];
+};
+
+export type Blueprint = {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string;
+  icon: string | null;
+  color: string | null;
+  mission: string;
+  role_behavior: string;
+  enabled_tools: string[];
+  knowledge: BlueprintKnowledgeItem[];
+  schedule_defaults: Record<string, unknown>;
+  output_rules: string;
+  approval_defaults: "none" | "low" | "high" | "all";
+  client_variables: BlueprintClientVariable[];
+  status: "active" | "archived";
+  deployment_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Deployment = {
+  id: string;
+  user_id: string;
+  blueprint_id: string | null;
+  request_id: string | null;
+  client_name: string;
+  client_email: string | null;
+  client_company: string | null;
+  variable_overrides: Record<string, string>;
+  tool_overrides: string[] | null;
+  approval_overrides: string | null;
+  schedule_overrides: Record<string, unknown> | null;
+  status: "draft" | "active" | "paused" | "depleted" | "archived";
+  credits_allocated: number;
+  credits_used: number;
+  warning_threshold: number;
+  depleted_at: string | null;
+  payment_link_url: string | null;
+  payment_link_label: string;
+  share_token: string | null;
+  share_token_hash: string | null;
+  share_token_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type DeploymentWithBlueprint = Deployment & {
+  blueprint: Pick<Blueprint, "id" | "name" | "icon" | "color" | "mission"> | null;
+};
