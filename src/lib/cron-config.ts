@@ -342,6 +342,8 @@ export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
   if (cronBridgeUrl) {
     try {
       console.log(`[fireAgentCronJobs] Firing ${jobNames.length} jobs via bridge: ${jobNames.join(", ")}`);
+      const abortController = new AbortController();
+      const timeoutId = setTimeout(() => abortController.abort(), 5000);
       const res = await fetch(`${cronBridgeUrl.replace(/\/+$/, "")}/cron/run`, {
         method: "POST",
         headers: {
@@ -349,13 +351,19 @@ export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
           "x-webhook-secret": secret,
         },
         body: JSON.stringify({ jobs: jobNames }),
-      });
+        signal: abortController.signal,
+      }).finally(() => clearTimeout(timeoutId));
 
       const resBody = await res.text().catch(() => "");
       console.log(`[fireAgentCronJobs] Bridge response: ${res.status} ${resBody.slice(0, 500)}`);
       bridgeWorked = res.ok;
     } catch (err) {
-      console.error("[fireAgentCronJobs] Bridge call failed:", err);
+      if (err instanceof DOMException && err.name === "AbortError") {
+        console.log("[fireAgentCronJobs] Bridge request sent (response not waited)");
+        bridgeWorked = true;
+      } else {
+        console.error("[fireAgentCronJobs] Bridge call failed:", err);
+      }
     }
   }
 
