@@ -320,7 +320,10 @@ i. POST ${appBaseUrl}/api/mc/heartbeat
  * Fire cron jobs for the given archetypes via the cron bridge.
  * Uses the global job name convention. Fire-and-forget, never throws.
  */
-export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
+export async function fireAgentCronJobs(
+  archetypes: string[],
+  options?: { workspace_code?: string; task_id?: string }
+): Promise<void> {
   const cronBridgeUrl = process.env.CRON_BRIDGE_URL;
   const secret = process.env.WEBHOOK_SECRET;
 
@@ -350,7 +353,11 @@ export async function fireAgentCronJobs(archetypes: string[]): Promise<void> {
           "Content-Type": "application/json",
           "x-webhook-secret": secret,
         },
-        body: JSON.stringify({ jobs: jobNames }),
+        body: JSON.stringify({
+          jobs: jobNames,
+          ...(options?.workspace_code && { workspace_code: options.workspace_code }),
+          ...(options?.task_id && { task_id: options.task_id }),
+        }),
         signal: abortController.signal,
       }).finally(() => clearTimeout(timeoutId));
 

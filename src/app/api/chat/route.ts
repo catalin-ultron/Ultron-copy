@@ -1173,7 +1173,11 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
                   );
 
                   if (archetypes.length > 0) {
-                    await fireAgentCronJobs(archetypes);
+                    const firstInserted = insertResults.find((r) => r.data?.[0]?.id);
+                    await fireAgentCronJobs(archetypes, {
+                      workspace_code: profile?.workspace_code ?? undefined,
+                      task_id: firstInserted?.data?.[0]?.id ?? undefined,
+                    });
                   }
                 } else {
                   console.log("[dispatch] skipped for free user — task creation and agent fire blocked");
