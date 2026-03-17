@@ -46,6 +46,8 @@ export async function POST(req: Request, context: RouteContext) {
     if (!user) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
     const { id } = await context.params;
+    const body = await req.json().catch(() => ({}));
+    const runPrompt = typeof body.run_prompt === "string" ? body.run_prompt.trim() : "";
     const db = createClient(supabaseUrl, supabaseServiceKey);
 
     // Fetch deployment with blueprint
@@ -89,6 +91,7 @@ export async function POST(req: Request, context: RouteContext) {
         deployment_id: id,
         status: "queued",
         credits_used: 0,
+        ...(runPrompt ? { run_prompt: runPrompt } : {}),
       })
       .select()
       .single();
@@ -100,7 +103,8 @@ export async function POST(req: Request, context: RouteContext) {
       deploymentWithBp,
       appUrl,
       webhookSecret,
-      run.id
+      run.id,
+      runPrompt || undefined
     );
 
     // Update run with compiled instruction
@@ -124,6 +128,8 @@ export async function POST(req: Request, context: RouteContext) {
           instruction,
           session_id: sessionId,
           run_id: run.id,
+          deployment_id: id,
+          task_prompt: runPrompt || "",
         }),
         signal: abortController.signal,
       }).finally(() => clearTimeout(timeoutId));

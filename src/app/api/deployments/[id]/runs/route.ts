@@ -56,7 +56,7 @@ export async function GET(req: Request, context: RouteContext) {
 
     const { data, error } = await db
       .from("deployment_runs")
-      .select("id, status, started_at, completed_at, error, credits_used, created_at")
+      .select("id, status, run_prompt, started_at, completed_at, error, credits_used, created_at")
       .eq("deployment_id", id)
       .order("created_at", { ascending: false })
       .limit(20);

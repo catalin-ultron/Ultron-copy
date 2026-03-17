@@ -62,6 +62,7 @@ export default function DeploymentDetailPage() {
   // Runs state
   const [runs, setRuns] = useState<DeploymentRun[]>([]);
   const [runTriggering, setRunTriggering] = useState(false);
+  const [runPrompt, setRunPrompt] = useState("");
 
   useEffect(() => {
     fetch(`/api/deployments/${id}`)
@@ -133,9 +134,14 @@ export default function DeploymentDetailPage() {
     setRunTriggering(true);
     setError("");
     try {
-      const res = await fetch(`/api/deployments/${id}/run`, { method: "POST" });
+      const res = await fetch(`/api/deployments/${id}/run`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ run_prompt: runPrompt }),
+      });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to trigger run");
+      setRunPrompt("");
       loadRuns();
       loadActivity();
     } catch (err) {
@@ -532,6 +538,33 @@ export default function DeploymentDetailPage() {
               ))}
             </div>
           )}
+          {/* Task for this run */}
+          {["draft", "active"].includes(status) && (
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+              <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
+                <Play className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+                Task for this run
+              </h2>
+              <textarea
+                value={runPrompt}
+                onChange={(e) => setRunPrompt(e.target.value)}
+                placeholder="What should the agent do? e.g. Research 5 HR SaaS companies that raised Series A in the last 6 months"
+                className="input-field text-sm h-24 resize-none w-full"
+              />
+              <button
+                onClick={handleTriggerRun}
+                disabled={runTriggering}
+                className={cn(
+                  "flex items-center gap-2 px-4 py-2.5 text-sm rounded-xl border font-medium transition-all",
+                  "border-[rgba(52,199,89,0.3)] bg-[rgba(52,199,89,0.08)] text-[#34C759] hover:bg-[rgba(52,199,89,0.15)]"
+                )}
+              >
+                {runTriggering ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+                Run Agent
+              </button>
+            </div>
+          )}
+
           {/* Runs */}
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
             <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
@@ -569,6 +602,9 @@ export default function DeploymentDetailPage() {
                               </span>
                             )}
                           </div>
+                          {run.run_prompt && (
+                            <p className="text-[10px] text-[rgba(255,255,255,0.4)] truncate mt-0.5">{run.run_prompt}</p>
+                          )}
                           {run.error && (
                             <p className="text-[10px] text-[#FF453A] truncate mt-0.5">{run.error}</p>
                           )}

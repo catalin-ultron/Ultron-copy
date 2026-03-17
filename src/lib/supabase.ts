@@ -373,6 +373,7 @@ export type DeploymentRun = {
   deployment_id: string;
   status: "queued" | "running" | "completed" | "failed";
   instruction_compiled: string | null;
+  run_prompt: string | null;
   started_at: string | null;
   completed_at: string | null;
   error: string | null;

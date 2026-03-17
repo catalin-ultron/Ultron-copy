@@ -10,21 +10,31 @@ export function compileDeploymentInstruction(
   deployment: DeploymentWithFullBlueprint,
   appUrl: string,
   webhookSecret: string,
-  runId: string
+  runId: string,
+  runPrompt?: string
 ): string {
   const base = `${appUrl}/api/deployments/${deployment.id}`;
 
-  return [
+  const lines = [
     "You are a deployment agent for Ultron.",
     `Your deployment ID is: ${deployment.id}`,
     `Your run ID is: ${runId}`,
     `Your API base is: ${appUrl}`,
     `Your auth header is: x-webhook-secret: ${webhookSecret}`,
     "",
+  ];
+
+  if (runPrompt) {
+    lines.push(`Your task for this run: ${runPrompt}`, "");
+  }
+
+  lines.push(
     "Fetch your full instructions:",
-    `GET ${base}/agent-context`,
+    `GET ${base}/agent-context?run_id=${runId}`,
     `Headers: x-webhook-secret: ${webhookSecret}`,
     "",
-    "Read those instructions completely then execute your task.",
-  ].join("\n");
+    "Read those instructions completely then execute your task."
+  );
+
+  return lines.join("\n");
 }

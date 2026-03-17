@@ -20,6 +20,8 @@ export async function GET(req: Request, context: RouteContext) {
     }
 
     const { id } = await context.params;
+    const url = new URL(req.url);
+    const runId = url.searchParams.get("run_id");
     const db = createClient(supabaseUrl, supabaseServiceKey);
 
     // Fetch deployment
@@ -31,6 +33,27 @@ export async function GET(req: Request, context: RouteContext) {
 
     if (!dep) {
       return Response.json({ error: "Deployment not found" }, { status: 404 });
+    }
+
+    // Fetch run_prompt from the specific run (or latest run)
+    let runPrompt: string | null = null;
+    if (runId) {
+      const { data: run } = await db
+        .from("deployment_runs")
+        .select("run_prompt")
+        .eq("id", runId)
+        .eq("deployment_id", id)
+        .single();
+      runPrompt = run?.run_prompt || null;
+    } else {
+      const { data: latestRun } = await db
+        .from("deployment_runs")
+        .select("run_prompt")
+        .eq("deployment_id", id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .single();
+      runPrompt = latestRun?.run_prompt || null;
     }
 
     // Fetch blueprint if linked
@@ -59,7 +82,6 @@ export async function GET(req: Request, context: RouteContext) {
 
     // Build response
     const base = `${appUrl}/api/deployments/${dep.id}`;
-    const headers = `x-webhook-secret: ${webhookSecret}`;
 
     return Response.json({
       deployment: {
@@ -73,6 +95,7 @@ export async function GET(req: Request, context: RouteContext) {
         client_name: dep.client_name,
         client_company: dep.client_company,
       },
+      run_prompt: runPrompt,
       blueprint: blueprint
         ? {
             name: blueprint.name,
@@ -88,7 +111,7 @@ export async function GET(req: Request, context: RouteContext) {
       tool_overrides: dep.tool_overrides || null,
       approval_overrides: dep.approval_overrides || null,
       api: {
-        auth_header: headers,
+        auth_header: `x-webhook-secret: ${webhookSecret}`,
         save_output: {
           method: "POST",
           url: `${base}/outputs`,
