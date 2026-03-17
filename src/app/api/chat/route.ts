@@ -1062,7 +1062,7 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
 
           // Save full response to Supabase and close stream immediately.
           // Dispatch (task creation, agent firing) and credit deduction run
-          // fire-and-forget AFTER the stream closes to avoid Vercel's 60s timeout.
+          // Save assistant message to Supabase
           if (fullResponse) {
             await supabase.from("messages").insert({
               conversation_id: convId,
@@ -1074,152 +1074,148 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
               .from("conversations")
               .update({ updated_at: new Date().toISOString() })
               .eq("id", convId);
+
+            // ── Dispatch: extractWorkItems + task creation + agent firing ──
+            // Awaited BEFORE stream close so Vercel doesn't kill the function.
+            try {
+              const responseLC = fullResponse.toLowerCase();
+              const isDispatchResponse =
+                responseLC.includes("i've briefed") ||
+                responseLC.includes("i\u2019ve briefed") ||
+                responseLC.includes("i'll brief") ||
+                responseLC.includes("i\u2019ll brief") ||
+                responseLC.includes("i'll get") ||
+                responseLC.includes("i\u2019ll get") ||
+                responseLC.includes("briefing") ||
+                responseLC.includes("dispatching") ||
+                responseLC.includes("assigning this to") ||
+                responseLC.includes("passing this to") ||
+                responseLC.includes("on it") ||
+                responseLC.includes("task created") ||
+                responseLC.includes("assigned to") ||
+                responseLC.includes("will handle") ||
+                responseLC.includes("pick this up") ||
+                responseLC.includes("they'll") ||
+                responseLC.includes("they\u2019ll");
+
+              if (!isDispatchResponse) {
+                console.log(`[dispatch] skipped — AI response was conversational (no dispatch language found)`);
+              }
+
+              let extractedTasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> = [];
+              if (isDispatchResponse) {
+                console.log(`[dispatch] calling extractWorkItems — agents=[${agentsList.map(a => a.name).join(",")}] message="${message.slice(0, 120)}"`);
+                extractedTasks = await extractWorkItems(message, fullResponse, agentsList);
+                console.log("[dispatch]", JSON.stringify(extractedTasks));
+              }
+
+              if (extractedTasks.length > 0) {
+                if (!isFreeUser) {
+                  const normalizedTasks = extractedTasks.map((task) => {
+                    const matchedAgent = agentsList.find(
+                      (a) => a.name.toLowerCase() === task.assignee.toLowerCase()
+                    );
+                    const archetype = matchedAgent?.config?.archetype || task.assignee.toLowerCase();
+                    if (!matchedAgent) {
+                      console.error(`[dispatch] WARNING: assignee "${task.assignee}" did not match any agent name, falling back to lowercase: "${archetype}"`);
+                    }
+                    return { ...task, assignee: archetype };
+                  });
+
+                  console.log(`[dispatch] creating ${normalizedTasks.length} tasks: ${normalizedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
+
+                  const { data: existingTasks } = await adminDb
+                    .from("mc_tasks")
+                    .select("title")
+                    .eq("user_id", userId)
+                    .in("status", ["inbox", "in_progress"]);
+                  const existingTitles = new Set((existingTasks || []).map((t: { title: string }) => t.title));
+
+                  const newTasks = normalizedTasks.filter((task) => {
+                    if (existingTitles.has(task.title)) {
+                      console.log(`[TASK-INSERT] skipped duplicate: "${task.title.slice(0, 80)}"`);
+                      return false;
+                    }
+                    return true;
+                  });
+
+                  if (newTasks.length === 0) {
+                    console.log("[TASK-INSERT] all tasks already exist — skipping insert");
+                  }
+
+                  const insertResults = await Promise.all(
+                    newTasks.map((task) => {
+                      const payload = {
+                        user_id: userId,
+                        title: task.title,
+                        description: `Task from chat: ${message}`,
+                        status: "inbox",
+                        assignee: task.assignee,
+                        priority: task.priority,
+                      };
+                      console.error(`[TASK-INSERT] about to insert: ${JSON.stringify(payload)}`);
+                      return adminDb
+                        .from("mc_tasks")
+                        .insert(payload)
+                        .select();
+                    })
+                  );
+
+                  for (const result of insertResults) {
+                    console.error(`[TASK-INSERT] result: ${JSON.stringify(result.data)}`);
+                    if (result.error) {
+                      console.error(`[TASK-INSERT] ERROR: ${JSON.stringify(result.error)}`);
+                    }
+                  }
+
+                  const archetypes = Array.from(
+                    new Set(normalizedTasks.map((t) => t.assignee).filter(Boolean))
+                  );
+
+                  if (archetypes.length > 0) {
+                    await fireAgentCronJobs(archetypes);
+                  }
+                } else {
+                  console.log("[dispatch] skipped for free user — task creation and agent fire blocked");
+                }
+              } else {
+                console.log("[dispatch] extractWorkItems returned [] — no tasks to create");
+              }
+            } catch (err) {
+              console.error("[Chat] Task extraction error:", err);
+            }
           }
 
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
 
-          // ── Fire-and-forget: dispatch + credits run AFTER stream is closed ──
-          // Not awaited so Vercel can finish the response immediately.
-          const capturedFullResponse = fullResponse;
-          if (capturedFullResponse) {
+          // ── Fire-and-forget: credit deduction only ──
+          if (fullResponse && !isFreeTrial && creditBalance > 0) {
             (async () => {
-              // ── LLM-based work item extraction + dispatch ───────────
               try {
-                const responseLC = capturedFullResponse.toLowerCase();
-                const isDispatchResponse =
-                  responseLC.includes("i've briefed") ||
-                  responseLC.includes("i\u2019ve briefed") ||
-                  responseLC.includes("i'll brief") ||
-                  responseLC.includes("i\u2019ll brief") ||
-                  responseLC.includes("i'll get") ||
-                  responseLC.includes("i\u2019ll get") ||
-                  responseLC.includes("briefing") ||
-                  responseLC.includes("dispatching") ||
-                  responseLC.includes("assigning this to") ||
-                  responseLC.includes("passing this to") ||
-                  responseLC.includes("on it") ||
-                  responseLC.includes("task created") ||
-                  responseLC.includes("assigned to") ||
-                  responseLC.includes("will handle") ||
-                  responseLC.includes("pick this up") ||
-                  responseLC.includes("they'll") ||
-                  responseLC.includes("they\u2019ll");
+                const inputChars = messages.reduce((sum, m) => sum + (m.content?.length || 0), 0);
+                const outputChars = fullResponse.length;
+                const inputTokens = inputChars / 4;
+                const outputTokens = outputChars / 4;
+                const inputCost = inputTokens * 0.000003;
+                const outputCost = outputTokens * 0.000015;
+                const totalCost = Math.max(inputCost + outputCost, 0.001); // min $0.001
 
-                if (!isDispatchResponse) {
-                  console.log(`[dispatch] skipped — AI response was conversational (no dispatch language found)`);
-                }
+                const newBalance = Math.max(creditBalance - totalCost, 0);
 
-                let extractedTasks: Array<{ title: string; assignee: string; priority: "P0" | "P1" | "P2" }> = [];
-                if (isDispatchResponse) {
-                  console.log(`[dispatch] calling extractWorkItems — agents=[${agentsList.map(a => a.name).join(",")}] message="${message.slice(0, 120)}"`);
-                  extractedTasks = await extractWorkItems(message, capturedFullResponse, agentsList);
-                  console.log("[dispatch]", JSON.stringify(extractedTasks));
-                }
+                await supabase
+                  .from("profiles")
+                  .update({ credit_balance: newBalance })
+                  .eq("id", userId);
 
-                if (extractedTasks.length > 0) {
-                  if (!isFreeUser) {
-                    const normalizedTasks = extractedTasks.map((task) => {
-                      const matchedAgent = agentsList.find(
-                        (a) => a.name.toLowerCase() === task.assignee.toLowerCase()
-                      );
-                      const archetype = matchedAgent?.config?.archetype || task.assignee.toLowerCase();
-                      if (!matchedAgent) {
-                        console.error(`[dispatch] WARNING: assignee "${task.assignee}" did not match any agent name, falling back to lowercase: "${archetype}"`);
-                      }
-                      return { ...task, assignee: archetype };
-                    });
-
-                    console.log(`[dispatch] creating ${normalizedTasks.length} tasks: ${normalizedTasks.map((t) => `${t.title} → ${t.assignee}`).join(", ")}`);
-
-                    const { data: existingTasks } = await adminDb
-                      .from("mc_tasks")
-                      .select("title")
-                      .eq("user_id", userId)
-                      .in("status", ["inbox", "in_progress"]);
-                    const existingTitles = new Set((existingTasks || []).map((t: { title: string }) => t.title));
-
-                    const newTasks = normalizedTasks.filter((task) => {
-                      if (existingTitles.has(task.title)) {
-                        console.log(`[TASK-INSERT] skipped duplicate: "${task.title.slice(0, 80)}"`);
-                        return false;
-                      }
-                      return true;
-                    });
-
-                    if (newTasks.length === 0) {
-                      console.log("[TASK-INSERT] all tasks already exist — skipping insert");
-                    }
-
-                    const insertResults = await Promise.all(
-                      newTasks.map((task) => {
-                        const payload = {
-                          user_id: userId,
-                          title: task.title,
-                          description: `Task from chat: ${message}`,
-                          status: "inbox",
-                          assignee: task.assignee,
-                          priority: task.priority,
-                        };
-                        console.error(`[TASK-INSERT] about to insert: ${JSON.stringify(payload)}`);
-                        return adminDb
-                          .from("mc_tasks")
-                          .insert(payload)
-                          .select();
-                      })
-                    );
-
-                    for (const result of insertResults) {
-                      console.error(`[TASK-INSERT] result: ${JSON.stringify(result.data)}`);
-                      if (result.error) {
-                        console.error(`[TASK-INSERT] ERROR: ${JSON.stringify(result.error)}`);
-                      }
-                    }
-
-                    const archetypes = Array.from(
-                      new Set(normalizedTasks.map((t) => t.assignee).filter(Boolean))
-                    );
-
-                    if (archetypes.length > 0) {
-                      fireAgentCronJobs(archetypes); // fire-and-forget
-                    }
-                  } else {
-                    console.log("[dispatch] skipped for free user — task creation and agent fire blocked");
-                  }
-                } else {
-                  console.log("[dispatch] extractWorkItems returned [] — no tasks to create");
-                }
-              } catch (err) {
-                console.error("[Chat] Task extraction error:", err);
-              }
-
-              // Deduct credits if not on free trial
-              if (!isFreeTrial && creditBalance > 0) {
-                try {
-                  const inputChars = messages.reduce((sum, m) => sum + (m.content?.length || 0), 0);
-                  const outputChars = capturedFullResponse.length;
-                  const inputTokens = inputChars / 4;
-                  const outputTokens = outputChars / 4;
-                  const inputCost = inputTokens * 0.000003;
-                  const outputCost = outputTokens * 0.000015;
-                  const totalCost = Math.max(inputCost + outputCost, 0.001); // min $0.001
-
-                  const newBalance = Math.max(creditBalance - totalCost, 0);
-
-                  await supabase
-                    .from("profiles")
-                    .update({ credit_balance: newBalance })
-                    .eq("id", userId);
-
-                  await supabase.from("credit_transactions").insert({
-                    user_id: userId,
-                    amount: -totalCost,
-                    type: "usage",
-                    description: "Chat message",
-                  });
-                } catch (creditErr) {
-                  console.error("[Chat] Credit deduction error:", creditErr);
-                }
+                await supabase.from("credit_transactions").insert({
+                  user_id: userId,
+                  amount: -totalCost,
+                  type: "usage",
+                  description: "Chat message",
+                });
+              } catch (creditErr) {
+                console.error("[Chat] Credit deduction error:", creditErr);
               }
             })();
           }
