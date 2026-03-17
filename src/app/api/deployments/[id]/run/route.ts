@@ -110,7 +110,7 @@ export async function POST(req: Request, context: RouteContext) {
       .eq("id", run.id);
 
     // Call bridge
-    const sessionId = `deployment-${id}-${Date.now()}`;
+    const sessionId = crypto.randomUUID();
     try {
       await fetch(`${cronBridgeUrl}/cron/run-custom`, {
         method: "POST",
