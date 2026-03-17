@@ -10,7 +10,7 @@ import { getMissingIntegrations, GOOGLE_WORKSPACE_AGENTS } from "@/lib/agent-int
 import { cn } from "@/lib/utils";
 import {
   Users, Activity, CheckCircle, Clock, Zap, Link2, Loader2,
-  LayoutTemplate, Rocket, Plus, ClipboardCheck,
+  LayoutTemplate, Rocket, Plus, ClipboardCheck, FileText, ExternalLink,
 } from "lucide-react";
 import BlueprintCard from "@/components/BlueprintCard";
 import DeploymentCard from "@/components/DeploymentCard";
@@ -245,6 +245,16 @@ export default function AgentsPage() {
             </button>
           );
         })}
+        <a
+          href="https://work.51ultron.com/rfp"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 border-b-2 -mb-px text-[rgba(255,255,255,0.45)] border-transparent hover:text-[rgba(255,255,255,0.65)]"
+        >
+          <FileText className="w-4 h-4" />
+          Proposals
+          <ExternalLink className="w-3 h-3 opacity-50" />
+        </a>
       </div>
 
       {/* ── Agents Tab ── */}
