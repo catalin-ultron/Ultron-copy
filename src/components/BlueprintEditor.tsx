@@ -25,6 +25,38 @@ interface BlueprintEditorProps {
 
 type SectionKey = "identity" | "behavior" | "tools" | "knowledge" | "output" | "variables";
 
+function CollapsibleSection({
+  id,
+  title,
+  open,
+  onToggle,
+  children,
+}: {
+  id: SectionKey;
+  title: string;
+  open: boolean;
+  onToggle: (key: SectionKey) => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="border border-[rgba(255,255,255,0.08)] rounded-xl overflow-hidden">
+      <button
+        type="button"
+        onClick={() => onToggle(id)}
+        className="w-full flex items-center justify-between px-5 py-3.5 text-sm font-heading font-medium text-white hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+      >
+        {title}
+        {open ? (
+          <ChevronUp className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+        ) : (
+          <ChevronDown className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+        )}
+      </button>
+      {open && <div className="px-5 pb-5 space-y-4">{children}</div>}
+    </div>
+  );
+}
+
 export default function BlueprintEditor({ initial, mode }: BlueprintEditorProps) {
   const router = useRouter();
   const [saving, setSaving] = useState(false);
@@ -115,35 +147,6 @@ export default function BlueprintEditor({ initial, mode }: BlueprintEditorProps)
     }
   };
 
-  const Section = ({
-    id,
-    title,
-    children,
-  }: {
-    id: SectionKey;
-    title: string;
-    children: React.ReactNode;
-  }) => {
-    const open = openSections.has(id);
-    return (
-      <div className="border border-[rgba(255,255,255,0.08)] rounded-xl overflow-hidden">
-        <button
-          type="button"
-          onClick={() => toggleSection(id)}
-          className="w-full flex items-center justify-between px-5 py-3.5 text-sm font-heading font-medium text-white hover:bg-[rgba(255,255,255,0.02)] transition-colors"
-        >
-          {title}
-          {open ? (
-            <ChevronUp className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
-          ) : (
-            <ChevronDown className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
-          )}
-        </button>
-        {open && <div className="px-5 pb-5 space-y-4">{children}</div>}
-      </div>
-    );
-  };
-
   return (
     <div className="space-y-4 max-w-3xl">
       {error && (
@@ -152,7 +155,7 @@ export default function BlueprintEditor({ initial, mode }: BlueprintEditorProps)
         </div>
       )}
 
-      <Section id="identity" title="Identity">
+      <CollapsibleSection id="identity" title="Identity" open={openSections.has("identity")} onToggle={toggleSection}>
         <div>
           <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">
             Name *
@@ -212,9 +215,9 @@ export default function BlueprintEditor({ initial, mode }: BlueprintEditorProps)
             </div>
           </div>
         </div>
-      </Section>
+      </CollapsibleSection>
 
-      <Section id="behavior" title="Mission & Behavior">
+      <CollapsibleSection id="behavior" title="Mission & Behavior" open={openSections.has("behavior")} onToggle={toggleSection}>
         <div>
           <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">
             Mission *
@@ -237,17 +240,17 @@ export default function BlueprintEditor({ initial, mode }: BlueprintEditorProps)
             className="input-field text-sm h-20 resize-none"
           />
         </div>
-      </Section>
+      </CollapsibleSection>
 
-      <Section id="tools" title="Enabled Tools">
+      <CollapsibleSection id="tools" title="Enabled Tools" open={openSections.has("tools")} onToggle={toggleSection}>
         <ToolToggleList selected={enabledTools} onChange={setEnabledTools} />
-      </Section>
+      </CollapsibleSection>
 
-      <Section id="knowledge" title="Knowledge Base">
+      <CollapsibleSection id="knowledge" title="Knowledge Base" open={openSections.has("knowledge")} onToggle={toggleSection}>
         <KnowledgeEditor items={knowledge} onChange={setKnowledge} />
-      </Section>
+      </CollapsibleSection>
 
-      <Section id="output" title="Output & Approval">
+      <CollapsibleSection id="output" title="Output & Approval" open={openSections.has("output")} onToggle={toggleSection}>
         <div>
           <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">
             Output Rules
@@ -281,14 +284,14 @@ export default function BlueprintEditor({ initial, mode }: BlueprintEditorProps)
             ))}
           </div>
         </div>
-      </Section>
+      </CollapsibleSection>
 
-      <Section id="variables" title="Client Variables">
+      <CollapsibleSection id="variables" title="Client Variables" open={openSections.has("variables")} onToggle={toggleSection}>
         <p className="text-xs text-[rgba(255,255,255,0.4)] -mt-1 mb-2">
           Define variables that differ per deployment. Operators fill these when creating a deployment.
         </p>
         <ClientVariableEditor variables={clientVariables} onChange={setClientVariables} />
-      </Section>
+      </CollapsibleSection>
 
       {/* Save button */}
       <div className="flex items-center gap-3 pt-2">

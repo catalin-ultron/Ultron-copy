@@ -109,9 +109,11 @@ export async function POST(req: Request, context: RouteContext) {
       .update({ instruction_compiled: instruction })
       .eq("id", run.id);
 
-    // Call bridge
+    // Call bridge (5s timeout — treat abort as success, bridge runs async)
     const sessionId = crypto.randomUUID();
     try {
+      const abortController = new AbortController();
+      const timeoutId = setTimeout(() => abortController.abort(), 5000);
       await fetch(`${cronBridgeUrl}/cron/run-custom`, {
         method: "POST",
         headers: {
@@ -123,15 +125,21 @@ export async function POST(req: Request, context: RouteContext) {
           session_id: sessionId,
           run_id: run.id,
         }),
-      });
-    } catch {
-      // Mark run as failed if bridge is unreachable
-      await db.from("deployment_runs").update({
-        status: "failed",
-        error: "Bridge unreachable",
-        completed_at: new Date().toISOString(),
-      }).eq("id", run.id);
-      return Response.json({ error: "Bridge unreachable" }, { status: 502 });
+        signal: abortController.signal,
+      }).finally(() => clearTimeout(timeoutId));
+    } catch (err) {
+      // Abort means bridge accepted but we timed out waiting — treat as success
+      if (err instanceof DOMException && err.name === "AbortError") {
+        // noop — bridge is running async
+      } else {
+        // Mark run as failed if bridge is truly unreachable
+        await db.from("deployment_runs").update({
+          status: "failed",
+          error: "Bridge unreachable",
+          completed_at: new Date().toISOString(),
+        }).eq("id", run.id);
+        return Response.json({ error: "Bridge unreachable" }, { status: 502 });
+      }
     }
 
     // Activate draft deployments on first run
