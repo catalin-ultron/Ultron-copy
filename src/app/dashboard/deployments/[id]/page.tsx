@@ -217,6 +217,7 @@ export default function DeploymentDetailPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           status,
+          blueprint_id: deployment?.blueprint_id || null,
           client_name: clientName.trim(),
           client_email: clientEmail.trim() || null,
           client_company: clientCompany.trim() || null,

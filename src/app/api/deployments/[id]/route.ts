@@ -95,6 +95,7 @@ export async function PATCH(req: Request, context: RouteContext) {
     }
 
     const allowedFields = [
+      "blueprint_id",
       "client_name", "client_email", "client_company",
       "variable_overrides", "tool_overrides", "approval_overrides",
       "schedule_overrides", "status", "credits_allocated",
