@@ -129,110 +129,64 @@ export async function GET(request: Request) {
 
     const tokenExpiry = new Date(Date.now() + (tokens.expires_in || 3600) * 1000).toISOString();
 
-    // Upsert into google_tokens
-    // Use .limit(1) instead of .single() — .single() causes PGRST116 when
-    // duplicate rows exist, which silently falls through to INSERT, creating
-    // MORE duplicates in a vicious cycle. .limit(1) always works.
-    console.log("[Google Callback] Checking existing google_tokens...");
-    const { data: existingRows, error: fetchErr } = await db
-      .from("google_tokens")
-      .select("id")
-      .eq("user_id", userId)
-      .limit(1);
-
-    if (fetchErr) {
-      console.error("[Google Callback] Error fetching existing token:", fetchErr.message, "code:", fetchErr.code);
-    }
-
-    const existingToken = existingRows?.[0] ?? null;
-    console.log("[Google Callback] Existing rows found:", existingRows?.length ?? 0);
-
     // Google returns scope as a space-separated string; DB column is text[]
     const scopeArray = (tokens.scope || "").split(" ").filter(Boolean);
 
-    if (existingToken) {
-      console.log("[Google Callback] Updating existing google_tokens row:", existingToken.id);
-      const updateData: Record<string, unknown> = {
-        access_token: encryptedAccessToken,
-        token_expiry: tokenExpiry,
-        scopes: scopeArray,
-        google_email: googleEmail,
-        updated_at: new Date().toISOString(),
-      };
-      if (encryptedRefreshToken) {
-        updateData.refresh_token = encryptedRefreshToken;
-      }
-      // Update ALL rows for this user (in case duplicates exist)
-      const { error: updateErr } = await db
-        .from("google_tokens")
-        .update(updateData)
-        .eq("user_id", userId);
-      if (updateErr) {
-        console.error("[Google Callback] DB update error:", updateErr.message, "code:", updateErr.code);
-      } else {
-        console.log("[Google Callback] google_tokens updated OK");
-      }
-
-      // Clean up duplicates — keep only the most recently updated row
-      const { data: allRows } = await db
-        .from("google_tokens")
-        .select("id, updated_at")
-        .eq("user_id", userId)
-        .order("updated_at", { ascending: false });
-      if (allRows && allRows.length > 1) {
-        const idsToDelete = allRows.slice(1).map((r: { id: string }) => r.id);
-        console.log(`[Google Callback] Cleaning up ${idsToDelete.length} duplicate token rows`);
-        await db.from("google_tokens").delete().in("id", idsToDelete);
-      }
-    } else {
-      console.log("[Google Callback] Inserting new google_tokens row");
-      const { error: insertErr } = await db.from("google_tokens").insert({
-        user_id: userId,
-        access_token: encryptedAccessToken,
-        refresh_token: encryptedRefreshToken || "",
-        token_expiry: tokenExpiry,
-        scopes: scopeArray,
-        google_email: googleEmail,
-      });
-      if (insertErr) {
-        console.error("[Google Callback] DB insert error:", insertErr.message, "code:", insertErr.code);
-      } else {
-        console.log("[Google Callback] google_tokens inserted OK");
-      }
+    // Upsert into google_tokens (proper conflict handling)
+    console.log("[Google Callback] Upserting google_tokens...");
+    const tokenData: Record<string, unknown> = {
+      user_id: userId,
+      access_token: encryptedAccessToken,
+      token_expiry: tokenExpiry,
+      scopes: scopeArray,
+      google_email: googleEmail,
+      updated_at: new Date().toISOString(),
+    };
+    if (encryptedRefreshToken) {
+      tokenData.refresh_token = encryptedRefreshToken;
     }
 
-    // Upsert integrations for each Google service
+    const { error: upsertErr } = await db
+      .from("google_tokens")
+      .upsert(tokenData, { onConflict: "user_id" });
+
+    if (upsertErr) {
+      console.error("[Google Callback] google_tokens upsert error:", upsertErr.message, "code:", upsertErr.code);
+    } else {
+      console.log("[Google Callback] google_tokens upserted OK");
+    }
+
+    // Clean up any legacy duplicate rows
+    const { data: allRows } = await db
+      .from("google_tokens")
+      .select("id, updated_at")
+      .eq("user_id", userId)
+      .order("updated_at", { ascending: false });
+    if (allRows && allRows.length > 1) {
+      const idsToDelete = allRows.slice(1).map((r: { id: string }) => r.id);
+      console.log(`[Google Callback] Cleaning up ${idsToDelete.length} duplicate token rows`);
+      await db.from("google_tokens").delete().in("id", idsToDelete);
+    }
+
+    // Upsert integrations for each Google service (proper conflict handling)
     console.log("[Google Callback] Upserting", GOOGLE_SERVICES.length, "integration rows...");
-    for (const provider of GOOGLE_SERVICES) {
-      const { data: existingRows2 } = await db
-        .from("integrations")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("provider", provider)
-        .limit(1);
+    const integrationRows = GOOGLE_SERVICES.map((provider) => ({
+      user_id: userId,
+      provider,
+      status: "active",
+      updated_at: new Date().toISOString(),
+    }));
+    const { error: intErr } = await db
+      .from("integrations")
+      .upsert(integrationRows, { onConflict: "user_id,provider" });
 
-      const existing = existingRows2?.[0] ?? null;
-
-      if (existing) {
-        const { error: upErr } = await db
-          .from("integrations")
-          .update({ status: "active", updated_at: new Date().toISOString() })
-          .eq("user_id", userId)
-          .eq("provider", provider);
-        if (upErr) console.error(`[Google Callback] Error updating ${provider}:`, upErr.message);
-      } else {
-        const { error: inErr } = await db.from("integrations").insert({
-          user_id: userId,
-          provider,
-          status: "active",
-        });
-        if (inErr) console.error(`[Google Callback] Error inserting ${provider}:`, inErr.message);
-      }
+    if (intErr) {
+      console.error("[Google Callback] integrations upsert error:", intErr.message);
     }
 
     console.log("[Google Callback] === SUCCESS === user:", userId.substring(0, 8) + "...", "email:", googleEmail);
 
-    return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=connected");
+    return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?connected=google");
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     const stack = err instanceof Error ? err.stack : undefined;

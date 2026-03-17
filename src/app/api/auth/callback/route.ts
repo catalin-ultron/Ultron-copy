@@ -81,68 +81,38 @@ export async function GET(request: Request) {
             Date.now() + 3600 * 1000
           ).toISOString();
           const googleEmail = data.session.user.email || null;
-          const scopes =
-            "openid email profile https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly";
+          // Only store the scopes Supabase actually grants during login (openid email profile).
+          // Sensitive Gmail/Calendar scopes are requested separately via /api/google/auth
+          // when the user explicitly clicks "Connect Google" in integrations.
+          const scopes = "openid email profile";
           const now = new Date().toISOString();
 
-          // Upsert google_tokens — use .limit(1) not .single() to avoid PGRST116
-          const { data: existingTokenRows } = await adminDb
+          // Upsert google_tokens with proper conflict handling
+          const tokenData: Record<string, unknown> = {
+            user_id: userId,
+            access_token: encryptedAccessToken,
+            token_expiry: tokenExpiry,
+            scopes,
+            google_email: googleEmail,
+            updated_at: now,
+          };
+          if (encryptedRefreshToken) {
+            tokenData.refresh_token = encryptedRefreshToken;
+          }
+          await adminDb
             .from("google_tokens")
-            .select("id")
-            .eq("user_id", userId)
-            .limit(1);
-          const existingToken = existingTokenRows?.[0] ?? null;
+            .upsert(tokenData, { onConflict: "user_id" });
 
-          if (existingToken) {
-            const updateData: Record<string, unknown> = {
-              access_token: encryptedAccessToken,
-              token_expiry: tokenExpiry,
-              scopes,
-              google_email: googleEmail,
-              updated_at: now,
-            };
-            if (encryptedRefreshToken) {
-              updateData.refresh_token = encryptedRefreshToken;
-            }
-            await adminDb
-              .from("google_tokens")
-              .update(updateData)
-              .eq("user_id", userId);
-          } else {
-            await adminDb.from("google_tokens").insert({
-              user_id: userId,
-              access_token: encryptedAccessToken,
-              refresh_token: encryptedRefreshToken || "",
-              token_expiry: tokenExpiry,
-              scopes,
-              google_email: googleEmail,
-            });
-          }
-
-          // Upsert gmail + google_calendar integrations — use .limit(1) not .single()
-          for (const provider of ["gmail", "google_calendar"]) {
-            const { data: existingIntRows } = await adminDb
-              .from("integrations")
-              .select("id")
-              .eq("user_id", userId)
-              .eq("provider", provider)
-              .limit(1);
-            const existingInt = existingIntRows?.[0] ?? null;
-
-            if (existingInt) {
-              await adminDb
-                .from("integrations")
-                .update({ status: "active", updated_at: now })
-                .eq("user_id", userId)
-                .eq("provider", provider);
-            } else {
-              await adminDb.from("integrations").insert({
-                user_id: userId,
-                provider,
-                status: "active",
-              });
-            }
-          }
+          // Upsert gmail + google_calendar integrations
+          const integrationRows = ["gmail", "google_calendar"].map((provider) => ({
+            user_id: userId,
+            provider,
+            status: "active",
+            updated_at: now,
+          }));
+          await adminDb
+            .from("integrations")
+            .upsert(integrationRows, { onConflict: "user_id,provider" });
 
           console.log(
             "[Auth Callback] Saved Google tokens for user:",
