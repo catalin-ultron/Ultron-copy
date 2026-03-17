@@ -24,16 +24,18 @@ export async function GET(req: Request, context: RouteContext) {
     const runId = url.searchParams.get("run_id");
     const db = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Fetch deployment
+    // Fetch deployment with joined blueprint
     const { data: dep } = await db
       .from("deployments")
-      .select("*")
+      .select("*, blueprint:blueprints(*)")
       .eq("id", id)
       .single();
 
     if (!dep) {
       return Response.json({ error: "Deployment not found" }, { status: 404 });
     }
+
+    const blueprint = dep.blueprint;
 
     // Fetch run_prompt from the specific run (or latest run)
     let runPrompt: string | null = null;
@@ -54,17 +56,6 @@ export async function GET(req: Request, context: RouteContext) {
         .limit(1)
         .single();
       runPrompt = latestRun?.run_prompt || null;
-    }
-
-    // Fetch blueprint if linked
-    let blueprint = null;
-    if (dep.blueprint_id) {
-      const { data: bp } = await db
-        .from("blueprints")
-        .select("*")
-        .eq("id", dep.blueprint_id)
-        .single();
-      blueprint = bp;
     }
 
     // Resolve client variables: blueprint defaults merged with deployment overrides
