@@ -6,7 +6,7 @@ import Link from "next/link";
 import {
   ArrowLeft, Loader2, Save, Building2, Mail, User as UserIcon,
   LayoutTemplate, CreditCard, ExternalLink, Link2, Copy, RefreshCw, Check,
-  FileText, Activity, Clock, Play,
+  FileText, Activity, Play,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import UsageBar from "@/components/UsageBar";
@@ -310,6 +310,8 @@ export default function DeploymentDetailPage() {
 
   const variableKeys = Object.keys(variableOverrides);
   const sty = statusStyles[status] || statusStyles.draft;
+  const isDraft = deployment.status === "draft";
+  const clientLocked = !isDraft;
 
   return (
     <div className="p-6 lg:p-8 space-y-6">
@@ -371,7 +373,7 @@ export default function DeploymentDetailPage() {
         {/* Left column — main fields */}
         <div className="lg:col-span-2 space-y-6">
           {/* Status */}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+          <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-4">
             <h2 className="text-sm font-heading font-semibold text-white">Status</h2>
             <div className="flex flex-wrap gap-2">
               {STATUS_FLOW.map((s) => {
@@ -402,11 +404,18 @@ export default function DeploymentDetailPage() {
           </div>
 
           {/* Client Info */}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
-            <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
-              <UserIcon className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
-              Client Info
-            </h2>
+          <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
+                <UserIcon className="w-4 h-4 text-[rgba(255,255,255,0.4)]" />
+                Client Info
+              </h2>
+              {clientLocked && (
+                <span className="text-[10px] text-[rgba(255,255,255,0.3)] bg-[rgba(255,255,255,0.04)] px-2 py-0.5 rounded-md">
+                  Locked
+                </span>
+              )}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Name *</label>
@@ -414,7 +423,8 @@ export default function DeploymentDetailPage() {
                   type="text"
                   value={clientName}
                   onChange={(e) => setClientName(e.target.value)}
-                  className="input-field text-sm"
+                  disabled={clientLocked}
+                  className={cn("input-field text-sm", clientLocked && "opacity-60 cursor-not-allowed")}
                 />
               </div>
               <div>
@@ -423,7 +433,8 @@ export default function DeploymentDetailPage() {
                   type="text"
                   value={clientCompany}
                   onChange={(e) => setClientCompany(e.target.value)}
-                  className="input-field text-sm"
+                  disabled={clientLocked}
+                  className={cn("input-field text-sm", clientLocked && "opacity-60 cursor-not-allowed")}
                 />
               </div>
             </div>
@@ -435,89 +446,16 @@ export default function DeploymentDetailPage() {
                 type="email"
                 value={clientEmail}
                 onChange={(e) => setClientEmail(e.target.value)}
+                disabled={clientLocked}
                 placeholder="client@example.com"
-                className="input-field text-sm"
+                className={cn("input-field text-sm", clientLocked && "opacity-60 cursor-not-allowed")}
               />
             </div>
           </div>
 
-          {/* Credits & Payment */}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
-            <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
-              Credits & Payment
-            </h2>
-
-            <UsageBar
-              used={deployment.credits_used}
-              allocated={creditsAllocated}
-              warningThreshold={warningThreshold}
-              size="md"
-            />
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Credits Allocated</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={creditsAllocated}
-                  onChange={(e) => setCreditsAllocated(parseInt(e.target.value) || 0)}
-                  className="input-field text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Warning Threshold (%)</label>
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={warningThreshold}
-                  onChange={(e) => setWarningThreshold(parseInt(e.target.value) || 0)}
-                  className="input-field text-sm"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Payment Link URL</label>
-                <input
-                  type="url"
-                  value={paymentLinkUrl}
-                  onChange={(e) => setPaymentLinkUrl(e.target.value)}
-                  placeholder="https://buy.stripe.com/..."
-                  className="input-field text-sm"
-                />
-              </div>
-              <div>
-                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Payment Button Label</label>
-                <input
-                  type="text"
-                  value={paymentLinkLabel}
-                  onChange={(e) => setPaymentLinkLabel(e.target.value)}
-                  placeholder="Pay"
-                  className="input-field text-sm"
-                />
-              </div>
-            </div>
-
-            {paymentLinkUrl && (
-              <a
-                href={paymentLinkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors"
-              >
-                <ExternalLink className="w-3 h-3" />
-                Preview payment link
-              </a>
-            )}
-          </div>
-
           {/* Variable Overrides */}
           {variableKeys.length > 0 && (
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+            <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-4">
               <h2 className="text-sm font-heading font-semibold text-white">Variable Overrides</h2>
               <p className="text-xs text-[rgba(255,255,255,0.4)] -mt-2">
                 Client-specific values for blueprint variables
@@ -541,7 +479,7 @@ export default function DeploymentDetailPage() {
           )}
           {/* Task for this run */}
           {["draft", "active"].includes(status) && (
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+            <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-3">
               <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
                 <Play className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
                 Task for this run
@@ -567,53 +505,52 @@ export default function DeploymentDetailPage() {
           )}
 
           {/* Runs */}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+          <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-4">
             <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
-              <Play className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+              <Play className="w-4 h-4 text-[rgba(255,255,255,0.4)]" />
               Runs
               {runs.length > 0 && (
-                <span className="text-[10px] text-[rgba(255,255,255,0.35)] font-normal">({runs.length})</span>
+                <span className="text-[10px] text-[rgba(255,255,255,0.35)] font-normal ml-1">({runs.length})</span>
               )}
             </h2>
 
             {runs.length === 0 ? (
-              <p className="text-xs text-[rgba(255,255,255,0.35)] text-center py-4">No runs yet</p>
+              <p className="text-xs text-[rgba(255,255,255,0.35)] text-center py-6">No runs yet</p>
             ) : (
-              <div className="divide-y divide-[rgba(255,255,255,0.04)] -mx-5">
+              <div className="space-y-2">
                 {runs.map((run) => {
-                  const runStatusStyles: Record<string, { dot: string; text: string }> = {
-                    queued:    { dot: "bg-[rgba(255,255,255,0.3)]", text: "text-[rgba(255,255,255,0.5)]" },
-                    running:   { dot: "bg-[#0098F3] animate-pulse", text: "text-[#0098F3]" },
-                    completed: { dot: "bg-[#34C759]", text: "text-[#34C759]" },
-                    failed:    { dot: "bg-[#FF453A]", text: "text-[#FF453A]" },
+                  const runStatusStyles: Record<string, { dot: string; text: string; bg: string }> = {
+                    queued:    { dot: "bg-[rgba(255,255,255,0.35)]", text: "text-[rgba(255,255,255,0.6)]", bg: "border-[rgba(255,255,255,0.06)]" },
+                    running:   { dot: "bg-[#0098F3] animate-pulse", text: "text-[#0098F3]", bg: "border-[rgba(0,152,243,0.15)] bg-[rgba(0,152,243,0.03)]" },
+                    completed: { dot: "bg-[#34C759]", text: "text-[#34C759]", bg: "border-[rgba(52,199,89,0.15)] bg-[rgba(52,199,89,0.03)]" },
+                    failed:    { dot: "bg-[#FF453A]", text: "text-[#FF453A]", bg: "border-[rgba(255,69,58,0.15)] bg-[rgba(255,69,58,0.03)]" },
                   };
                   const rs = runStatusStyles[run.status] || runStatusStyles.queued;
                   return (
-                    <div key={run.id} className="px-5 py-3 flex items-center justify-between gap-3">
-                      <div className="flex items-center gap-3 min-w-0 flex-1">
-                        <div className={cn("w-2 h-2 rounded-full flex-shrink-0", rs.dot)} />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className={cn("text-xs font-medium capitalize", rs.text)}>
-                              {run.status}
-                            </span>
-                            {run.credits_used > 0 && (
-                              <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
-                                {run.credits_used} credit{run.credits_used !== 1 ? "s" : ""}
+                    <div key={run.id} className={cn("rounded-lg border p-3.5 transition-all", rs.bg)}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                          <div className={cn("w-2 h-2 rounded-full flex-shrink-0 mt-1", rs.dot)} />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className={cn("text-xs font-medium capitalize", rs.text)}>
+                                {run.status}
                               </span>
+                              {run.credits_used > 0 && (
+                                <span className="text-[10px] text-[rgba(255,255,255,0.35)] bg-[rgba(255,255,255,0.04)] px-1.5 py-0.5 rounded">
+                                  {run.credits_used} credit{run.credits_used !== 1 ? "s" : ""}
+                                </span>
+                              )}
+                            </div>
+                            {run.run_prompt && (
+                              <p className="text-[11px] text-[rgba(255,255,255,0.5)] mt-1 line-clamp-2">{run.run_prompt}</p>
+                            )}
+                            {run.error && (
+                              <p className="text-[11px] text-[#FF453A] mt-1 line-clamp-2">{run.error}</p>
                             )}
                           </div>
-                          {run.run_prompt && (
-                            <p className="text-[10px] text-[rgba(255,255,255,0.4)] truncate mt-0.5">{run.run_prompt}</p>
-                          )}
-                          {run.error && (
-                            <p className="text-[10px] text-[#FF453A] truncate mt-0.5">{run.error}</p>
-                          )}
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <Clock className="w-3 h-3 text-[rgba(255,255,255,0.15)]" />
-                        <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
+                        <span className="text-[10px] text-[rgba(255,255,255,0.3)] flex-shrink-0 whitespace-nowrap">
                           {formatDate(run.created_at)}
                         </span>
                       </div>
@@ -625,9 +562,9 @@ export default function DeploymentDetailPage() {
           </div>
 
           {/* Outputs */}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+          <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-4">
             <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
-              <FileText className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+              <FileText className="w-4 h-4 text-[rgba(255,255,255,0.4)]" />
               Outputs
               {outputs.length > 0 && (
                 <span className="text-[10px] text-[rgba(255,255,255,0.35)] font-normal">({outputs.length})</span>
@@ -654,42 +591,37 @@ export default function DeploymentDetailPage() {
           </div>
 
           {/* Activity Log */}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-4">
+          <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-4">
             <h2 className="text-sm font-heading font-semibold text-white flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[rgba(255,255,255,0.3)]" />
+              <Activity className="w-4 h-4 text-[rgba(255,255,255,0.4)]" />
               Activity
             </h2>
 
             {activityLog.length === 0 ? (
-              <p className="text-xs text-[rgba(255,255,255,0.35)] text-center py-4">No activity yet</p>
+              <p className="text-xs text-[rgba(255,255,255,0.35)] text-center py-6">No activity yet</p>
             ) : (
-              <div className="divide-y divide-[rgba(255,255,255,0.04)] -mx-5">
+              <div className="space-y-1.5">
                 {activityLog.map((item) => {
-                  const actorColors: Record<string, string> = {
-                    operator: "text-[#0098F3] bg-[rgba(0,152,243,0.1)] border-[rgba(0,152,243,0.2)]",
-                    agent: "text-[#AF52DE] bg-[rgba(175,82,222,0.1)] border-[rgba(175,82,222,0.2)]",
-                    client: "text-[#34C759] bg-[rgba(52,199,89,0.1)] border-[rgba(52,199,89,0.2)]",
-                    system: "text-[rgba(255,255,255,0.5)] bg-[rgba(255,255,255,0.04)] border-[rgba(255,255,255,0.1)]",
+                  const actorStyles: Record<string, { color: string; bg: string }> = {
+                    operator: { color: "text-[#0098F3]", bg: "bg-[rgba(0,152,243,0.08)]" },
+                    agent:    { color: "text-[#AF52DE]", bg: "bg-[rgba(175,82,222,0.08)]" },
+                    client:   { color: "text-[#34C759]", bg: "bg-[rgba(52,199,89,0.08)]" },
+                    system:   { color: "text-[rgba(255,255,255,0.5)]", bg: "bg-[rgba(255,255,255,0.03)]" },
                   };
+                  const as = actorStyles[item.actor_type] || actorStyles.system;
                   return (
-                    <div key={item.id} className="px-5 py-3 flex items-center justify-between gap-3">
+                    <div key={item.id} className="flex items-start gap-3 py-2.5 px-3 rounded-lg hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+                      <div className={cn("w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0 mt-0.5 text-[9px] font-bold uppercase", as.bg, as.color)}>
+                        {item.actor_type[0]}
+                      </div>
                       <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 mb-0.5">
-                          <span className={cn(
-                            "text-[9px] font-heading px-1.5 py-0.5 rounded border capitalize",
-                            actorColors[item.actor_type] || actorColors.system
-                          )}>
-                            {item.actor_type}
-                          </span>
-                          <span className="text-xs text-[rgba(255,255,255,0.7)]">{item.action}</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs text-[rgba(255,255,255,0.8)] font-medium">{item.action}</span>
+                          <span className="text-[10px] text-[rgba(255,255,255,0.25)]">{formatDate(item.created_at)}</span>
                         </div>
                         {item.detail && (
-                          <p className="text-[11px] text-[rgba(255,255,255,0.35)] truncate">{item.detail}</p>
+                          <p className="text-[11px] text-[rgba(255,255,255,0.4)] mt-0.5 line-clamp-2">{item.detail}</p>
                         )}
-                      </div>
-                      <div className="flex items-center gap-1 flex-shrink-0">
-                        <Clock className="w-3 h-3 text-[rgba(255,255,255,0.15)]" />
-                        <span className="text-[10px] text-[rgba(255,255,255,0.25)]">{formatDate(item.created_at)}</span>
                       </div>
                     </div>
                   );
@@ -703,7 +635,7 @@ export default function DeploymentDetailPage() {
         <div className="space-y-6">
           {/* Linked Blueprint */}
           {deployment.blueprint && (
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+            <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-3">
               <h3 className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase">Blueprint</h3>
               <Link
                 href={`/dashboard/blueprints/${deployment.blueprint.id}`}
@@ -736,7 +668,7 @@ export default function DeploymentDetailPage() {
           )}
 
           {/* Current Status badge */}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+          <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-3">
             <h3 className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase">Current Status</h3>
             <div className={cn("inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border text-sm font-medium capitalize", sty.bg)}>
               <div className={cn("w-2 h-2 rounded-full", sty.dot)} />
@@ -745,7 +677,7 @@ export default function DeploymentDetailPage() {
           </div>
 
           {/* Share Link */}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+          <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-3">
             <h3 className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase flex items-center gap-1.5">
               <Link2 className="w-3.5 h-3.5" />
               Client Portal
@@ -817,8 +749,79 @@ export default function DeploymentDetailPage() {
             )}
           </div>
 
+          {/* Credits & Payment */}
+          <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-4">
+            <h3 className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase flex items-center gap-1.5">
+              <CreditCard className="w-3.5 h-3.5" />
+              Credits & Payment
+            </h3>
+
+            <UsageBar
+              used={deployment.credits_used}
+              allocated={creditsAllocated}
+              warningThreshold={warningThreshold}
+              size="md"
+            />
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Credits Allocated</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={creditsAllocated}
+                  onChange={(e) => setCreditsAllocated(parseInt(e.target.value) || 0)}
+                  className="input-field text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Warning Threshold (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={warningThreshold}
+                  onChange={(e) => setWarningThreshold(parseInt(e.target.value) || 0)}
+                  className="input-field text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Payment Link URL</label>
+                <input
+                  type="url"
+                  value={paymentLinkUrl}
+                  onChange={(e) => setPaymentLinkUrl(e.target.value)}
+                  placeholder="https://buy.stripe.com/..."
+                  className="input-field text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs text-[rgba(255,255,255,0.5)] mb-1.5">Payment Button Label</label>
+                <input
+                  type="text"
+                  value={paymentLinkLabel}
+                  onChange={(e) => setPaymentLinkLabel(e.target.value)}
+                  placeholder="Pay"
+                  className="input-field text-sm"
+                />
+              </div>
+            </div>
+
+            {paymentLinkUrl && (
+              <a
+                href={paymentLinkUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors"
+              >
+                <ExternalLink className="w-3 h-3" />
+                Preview payment link
+              </a>
+            )}
+          </div>
+
           {/* Metadata */}
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 space-y-3">
+          <div className="border border-[rgba(255,255,255,0.06)] rounded-xl p-5 space-y-3">
             <h3 className="text-xs font-heading text-[rgba(255,255,255,0.5)] uppercase">Info</h3>
             <div className="space-y-2 text-xs">
               <div className="flex justify-between">

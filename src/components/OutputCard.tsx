@@ -47,6 +47,7 @@ export default function OutputCard({
   const [rejectNote, setRejectNote] = useState("");
   const [showRejectInput, setShowRejectInput] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [expanded, setExpanded] = useState(false);
 
   const badge = typeBadge[output.output_type] || typeBadge.other;
   const isPending = output.requires_approval && output.approval_status === "pending";
@@ -110,8 +111,24 @@ export default function OutputCard({
       </div>
 
       {output.body && (
-        <div className="text-sm text-[rgba(255,255,255,0.55)] leading-relaxed bg-[rgba(255,255,255,0.02)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
-          <MarkdownContent content={output.body.length > 300 ? output.body.slice(0, 300) + "..." : output.body} />
+        <div className="space-y-2">
+          <div className={cn(
+            "text-sm text-[rgba(255,255,255,0.7)] leading-relaxed bg-[rgba(255,255,255,0.03)] rounded-lg p-4 border border-[rgba(255,255,255,0.06)]",
+            !expanded && output.body.length > 300 && "max-h-[120px] overflow-hidden relative"
+          )}>
+            <MarkdownContent content={expanded ? output.body : (output.body.length > 300 ? output.body.slice(0, 300) + "..." : output.body)} />
+            {!expanded && output.body.length > 300 && (
+              <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-[#0a0a0a] to-transparent" />
+            )}
+          </div>
+          {output.body.length > 300 && (
+            <button
+              onClick={() => setExpanded(!expanded)}
+              className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors font-medium"
+            >
+              {expanded ? "Show less" : "Show full output"}
+            </button>
+          )}
         </div>
       )}
 
