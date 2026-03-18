@@ -5,6 +5,7 @@ import {
   CheckCircle, XCircle, Loader2, Trash2, Eye, EyeOff,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
+import MarkdownContent from "@/components/MarkdownContent";
 import type { DeploymentOutput } from "@/lib/supabase";
 
 const typeBadge: Record<string, string> = {
@@ -109,8 +110,8 @@ export default function OutputCard({
       </div>
 
       {output.body && (
-        <div className="text-sm text-[rgba(255,255,255,0.55)] whitespace-pre-wrap leading-relaxed bg-[rgba(255,255,255,0.02)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
-          {output.body.length > 300 ? output.body.slice(0, 300) + "..." : output.body}
+        <div className="text-sm text-[rgba(255,255,255,0.55)] leading-relaxed bg-[rgba(255,255,255,0.02)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
+          <MarkdownContent content={output.body.length > 300 ? output.body.slice(0, 300) + "..." : output.body} />
         </div>
       )}
 

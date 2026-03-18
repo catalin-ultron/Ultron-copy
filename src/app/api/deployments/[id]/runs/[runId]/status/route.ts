@@ -19,9 +19,11 @@ export async function POST(req: Request, context: RouteContext) {
 
     const { id, runId } = await context.params;
     const body = await req.json();
-    const { status, error: runError } = body as {
+    const { status, error: runError, input_tokens, output_tokens } = body as {
       status: "completed" | "failed";
       error?: string;
+      input_tokens?: number;
+      output_tokens?: number;
     };
 
     if (!["completed", "failed"].includes(status)) {
@@ -49,7 +51,21 @@ export async function POST(req: Request, context: RouteContext) {
       completed_at: now,
     };
     if (runError) runUpdate.error = runError;
-    if (status === "completed") runUpdate.credits_used = 1; // estimated cost per run
+
+    // Calculate credits: use token counts if provided, otherwise default to 5
+    let credits = 5;
+    if (
+      status === "completed" &&
+      typeof input_tokens === "number" &&
+      typeof output_tokens === "number" &&
+      input_tokens > 0 &&
+      output_tokens > 0
+    ) {
+      const costUsd = (input_tokens * 0.000003) + (output_tokens * 0.000015);
+      credits = Math.max(1, Math.ceil(costUsd / 0.01));
+    }
+
+    if (status === "completed") runUpdate.credits_used = credits;
 
     await db.from("deployment_runs").update(runUpdate).eq("id", runId);
 
@@ -62,7 +78,7 @@ export async function POST(req: Request, context: RouteContext) {
         .single();
 
       if (dep) {
-        const newUsed = dep.credits_used + 1;
+        const newUsed = dep.credits_used + credits;
         const depUpdate: Record<string, unknown> = {
           credits_used: newUsed,
           updated_at: now,
