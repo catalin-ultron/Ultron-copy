@@ -78,10 +78,11 @@ export function compileDeploymentInstruction(
     `POST ${base}/outputs\n` +
     `Headers: ${authHeader}\n` +
     `Body: { "title": "<summary>", "output_type": "text", "body": "<your output>", "client_visible": true }\n\n` +
-    `Then confirm completion:\n\n` +
+    `Then confirm completion with your token usage:\n\n` +
     `POST ${base}/runs/${runId}/status\n` +
     `Headers: ${authHeader}\n` +
-    `Body: { "status": "completed" }`
+    `Body: { "status": "completed", "input_tokens": <number of input tokens you used>, "output_tokens": <number of output tokens you produced> }\n\n` +
+    `You must include your actual token usage counts in this call. Check your session usage and report accurate numbers.`
   );
 
   // Assemble and enforce 4000 char limit
