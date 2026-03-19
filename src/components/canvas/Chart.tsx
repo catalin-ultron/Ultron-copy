@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Lightbulb } from "lucide-react";
+import InsightsSection from "./shared/InsightsSection";
 import {
   ResponsiveContainer,
   BarChart,
@@ -68,32 +68,6 @@ const axisProps = {
 // ---------------------------------------------------------------------------
 // Sub-components
 // ---------------------------------------------------------------------------
-
-function InsightsSection({ insights }: { insights: string[] }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: 0.3 }}
-      className="mt-6 rounded-xl border border-amber-500/[0.08] bg-amber-500/[0.04] p-4"
-    >
-      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400/70">
-        <Lightbulb className="h-3.5 w-3.5" />
-        Key Insights
-      </div>
-      <ul className="space-y-2.5">
-        {insights.map((insight, i) => (
-          <li key={i} className="flex items-start gap-2.5">
-            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/50" />
-            <span className="text-sm leading-relaxed text-white/60">
-              {insight}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </motion.div>
-  );
-}
 
 function LineChart({
   data,
@@ -277,9 +251,7 @@ export default function Chart({
       </motion.div>
 
       {/* Insights */}
-      {insights && insights.length > 0 && (
-        <InsightsSection insights={insights} />
-      )}
+      <InsightsSection insights={insights || []} />
     </div>
   );
 }

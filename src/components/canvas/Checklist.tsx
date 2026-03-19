@@ -2,8 +2,10 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { CheckCircle2, Circle, AlertCircle, Lightbulb } from "lucide-react";
+import { CheckCircle2, Circle, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import InsightsSection from "./shared/InsightsSection";
+import { hoverCard } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -39,7 +41,7 @@ function statusConfig(status: CheckStatus) {
         Icon: CheckCircle2,
         color: "text-emerald-400",
         bg: "bg-emerald-400/[0.06]",
-        border: "border-emerald-400/[0.12]",
+        border: "border-emerald-400/[0.10]",
         label: "Pass",
       };
     case "fail":
@@ -47,7 +49,7 @@ function statusConfig(status: CheckStatus) {
         Icon: AlertCircle,
         color: "text-red-400",
         bg: "bg-red-400/[0.06]",
-        border: "border-red-400/[0.12]",
+        border: "border-red-400/[0.10]",
         label: "Fail",
       };
     case "warning":
@@ -55,7 +57,7 @@ function statusConfig(status: CheckStatus) {
         Icon: AlertCircle,
         color: "text-amber-400",
         bg: "bg-amber-400/[0.06]",
-        border: "border-amber-400/[0.12]",
+        border: "border-amber-400/[0.10]",
         label: "Warning",
       };
     case "na":
@@ -112,7 +114,7 @@ function SectionHeader({
       transition={{ duration: 0.3, delay: index * 0.06 }}
       className="flex items-center gap-3"
     >
-      <span className="text-xs font-semibold uppercase tracking-wider text-white/60 flex-1">
+      <span className="text-xs font-semibold uppercase tracking-wider text-white/50 flex-1">
         {name}
       </span>
       <div className="flex items-center gap-2">
@@ -150,6 +152,7 @@ function CheckRow({
         "flex items-start gap-3 rounded-lg border px-3 py-2.5",
         config.bg,
         config.border,
+        hoverCard,
       )}
     >
       <config.Icon className={cn("h-4 w-4 shrink-0 mt-0.5", config.color)} />
@@ -158,41 +161,20 @@ function CheckRow({
           {item.label}
         </p>
         {item.detail && (
-          <p className="text-[10px] text-white/35 leading-relaxed mt-0.5">
+          <p className="text-[11px] text-white/35 leading-relaxed mt-0.5">
             {item.detail}
           </p>
         )}
       </div>
       <span
         className={cn(
-          "text-[9px] font-bold uppercase tracking-wider shrink-0 mt-0.5",
+          "text-[10px] font-bold uppercase tracking-wider shrink-0 mt-0.5",
           config.color,
         )}
       >
         {config.label}
       </span>
     </motion.div>
-  );
-}
-
-function InsightsSection({ insights }: { insights: string[] }) {
-  return (
-    <div className="mt-6 rounded-xl border border-amber-500/[0.08] bg-amber-500/[0.04] p-4">
-      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400/70">
-        <Lightbulb className="h-3.5 w-3.5" />
-        Key Insights
-      </div>
-      <ul className="space-y-2.5">
-        {insights.map((insight, i) => (
-          <li key={i} className="flex items-start gap-2.5">
-            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/50" />
-            <span className="text-sm leading-relaxed text-white/60">
-              {insight}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -256,9 +238,7 @@ export default function Checklist({
         })}
       </div>
 
-      {insights && insights.length > 0 && (
-        <InsightsSection insights={insights} />
-      )}
+      <InsightsSection insights={insights || []} />
     </div>
   );
 }

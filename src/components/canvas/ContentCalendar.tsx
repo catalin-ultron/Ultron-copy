@@ -8,8 +8,8 @@ import {
   Instagram,
   FileText,
   Calendar,
-  Lightbulb,
 } from "lucide-react";
+import InsightsSection from "./shared/InsightsSection";
 
 interface CalendarPost {
   platform: "linkedin" | "twitter" | "instagram" | "blog";
@@ -243,34 +243,7 @@ export default function ContentCalendar({
       </div>
 
       {/* Insights */}
-      {insights && insights.length > 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.4, duration: 0.35 }}
-          className="rounded-xl border border-amber-500/10 bg-gradient-to-r from-amber-500/[0.04] to-transparent p-4 space-y-2.5"
-        >
-          <div className="flex items-center gap-2">
-            <Lightbulb className="w-3.5 h-3.5 text-amber-400/70" />
-            <span className="text-[10px] font-bold uppercase tracking-[0.15em] text-amber-400/70">
-              Insights
-            </span>
-          </div>
-          <ul className="space-y-1.5">
-            {insights.map((insight, i) => (
-              <motion.li
-                key={i}
-                initial={{ opacity: 0, x: -6 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.45 + i * 0.06, duration: 0.25 }}
-                className="text-[11px] text-white/40 leading-relaxed pl-5 relative before:content-[''] before:absolute before:left-1.5 before:top-[7px] before:w-1 before:h-1 before:rounded-full before:bg-amber-400/30"
-              >
-                {insight}
-              </motion.li>
-            ))}
-          </ul>
-        </motion.div>
-      )}
+      <InsightsSection insights={insights || []} delay={0.4} />
     </motion.div>
   );
 }

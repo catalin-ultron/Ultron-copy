@@ -2,8 +2,10 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { ChevronRight, Lightbulb } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import InsightsSection from "./shared/InsightsSection";
+import { hoverCard } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -36,7 +38,7 @@ function nodeStyle(type: TreeNode["type"]) {
     case "question":
       return {
         bg: "bg-sky-400/[0.06]",
-        border: "border-sky-400/[0.15]",
+        border: "border-sky-400/[0.12]",
         accent: "text-sky-400",
         dot: "bg-sky-400",
         glow: "rgba(56,189,248,0.08)",
@@ -44,7 +46,7 @@ function nodeStyle(type: TreeNode["type"]) {
     case "action":
       return {
         bg: "bg-amber-400/[0.06]",
-        border: "border-amber-400/[0.15]",
+        border: "border-amber-400/[0.12]",
         accent: "text-amber-400",
         dot: "bg-amber-400",
         glow: "rgba(251,191,36,0.08)",
@@ -52,7 +54,7 @@ function nodeStyle(type: TreeNode["type"]) {
     case "outcome":
       return {
         bg: "bg-emerald-400/[0.06]",
-        border: "border-emerald-400/[0.15]",
+        border: "border-emerald-400/[0.12]",
         accent: "text-emerald-400",
         dot: "bg-emerald-400",
         glow: "rgba(52,211,153,0.08)",
@@ -92,12 +94,13 @@ function NodeCard({
           "relative rounded-xl border p-4",
           style.bg,
           style.border,
+          hoverCard,
         )}
       >
         {/* Type badge */}
         <span
           className={cn(
-            "inline-block text-[9px] font-bold uppercase tracking-wider mb-2",
+            "inline-block text-[10px] font-bold uppercase tracking-wider mb-2",
             style.accent,
           )}
         >
@@ -111,7 +114,7 @@ function NodeCard({
 
         {/* Description */}
         {node.description && (
-          <p className="text-[11px] text-white/35 leading-relaxed mt-1">
+          <p className="text-[11px] text-white/40 leading-relaxed mt-1">
             {node.description}
           </p>
         )}
@@ -121,7 +124,7 @@ function NodeCard({
       {node.children && node.children.length > 0 && (
         <div className="pl-5 space-y-2 relative">
           {/* Vertical connector */}
-          <div className="absolute left-2 top-0 bottom-4 w-px bg-white/[0.06]" />
+          <div className="absolute left-2 top-0 bottom-4 w-px bg-white/[0.08]" />
 
           {node.children.map((branch, bi) => (
             <div key={bi} className="relative">
@@ -136,7 +139,7 @@ function NodeCard({
                 <div
                   className={cn("w-1.5 h-1.5 rounded-full shrink-0", style.dot)}
                 />
-                <ChevronRight className="w-3 h-3 text-white/15 shrink-0" />
+                <ChevronRight className="w-3 h-3 text-white/20 shrink-0" />
                 <span className="text-[10px] font-medium text-white/40 italic">
                   {branch.edge_label}
                 </span>
@@ -159,31 +162,6 @@ function NodeCard({
 }
 
 // ---------------------------------------------------------------------------
-// Insights
-// ---------------------------------------------------------------------------
-
-function InsightsSection({ insights }: { insights: string[] }) {
-  return (
-    <div className="mt-6 rounded-xl border border-amber-500/[0.08] bg-amber-500/[0.04] p-4">
-      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400/70">
-        <Lightbulb className="h-3.5 w-3.5" />
-        Key Insights
-      </div>
-      <ul className="space-y-2.5">
-        {insights.map((insight, i) => (
-          <li key={i} className="flex items-start gap-2.5">
-            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/50" />
-            <span className="text-sm leading-relaxed text-white/60">
-              {insight}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
 
@@ -198,9 +176,7 @@ export default function DecisionTree({
         <h2 className="mb-4 text-sm font-semibold text-white/90">{title}</h2>
       )}
       <NodeCard node={root} depth={0} index={0} />
-      {insights && insights.length > 0 && (
-        <InsightsSection insights={insights} />
-      )}
+      <InsightsSection insights={insights || []} />
     </div>
   );
 }

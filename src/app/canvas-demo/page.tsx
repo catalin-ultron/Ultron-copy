@@ -296,11 +296,11 @@ const pieChartData = {
 
 const timelineData = {
   events: [
-    { date: "Mar 2024", title: "Seed Round", description: "Raised $2.5M seed led by Gradient Ventures. Focused on building core AI agent infrastructure and assembling the founding team.", color: "#34C759", icon: "🌱" },
-    { date: "Jul 2024", title: "Product Launch", description: "Launched v1.0 with 5 AI agents: Sentinel, Cortex, Specter, Striker, Pulse. Onboarded first 50 beta customers.", color: "#0098F3", icon: "🚀" },
-    { date: "Nov 2024", title: "Series A", description: "Closed $12M Series A at $60M valuation. Expanding team to 25 people, building enterprise features and SOC2.", color: "#AF52DE", icon: "💰" },
-    { date: "Feb 2025", title: "Enterprise Launch", description: "Deployed for 3 Fortune 500 companies. Launched SOC2 compliance, SSO, advanced analytics, and custom agent builder.", color: "#FFD60A", icon: "🏢" },
-    { date: "Mar 2026", title: "Platform v3.0", description: "Canvas visual components, client portal, deployment system, and composable agent architecture. 500+ active teams.", color: "#DA4E24", icon: "⚡" },
+    { date: "Mar 2024", title: "Seed Round", description: "Raised $2.5M seed led by Gradient Ventures. Focused on building core AI agent infrastructure and assembling the founding team.", color: "#34C759" },
+    { date: "Jul 2024", title: "Product Launch", description: "Launched v1.0 with 5 AI agents: Sentinel, Cortex, Specter, Striker, Pulse. Onboarded first 50 beta customers.", color: "#0098F3" },
+    { date: "Nov 2024", title: "Series A", description: "Closed $12M Series A at $60M valuation. Expanding team to 25 people, building enterprise features and SOC2.", color: "#AF52DE" },
+    { date: "Feb 2025", title: "Enterprise Launch", description: "Deployed for 3 Fortune 500 companies. Launched SOC2 compliance, SSO, advanced analytics, and custom agent builder.", color: "#FFD60A" },
+    { date: "Mar 2026", title: "Platform v3.0", description: "Canvas visual components, client portal, deployment system, and composable agent architecture. 500+ active teams.", color: "#DA4E24" },
   ],
   insights: [
     "18 months from seed to enterprise deployment — faster than industry average of 24 months.",
@@ -330,20 +330,20 @@ const matrixData = {
   quadrants: ["Quick Wins", "Strategic Bets", "Deprioritize", "Optimize"] as [string, string, string, string],
   items: {
     tl: [
-      { name: "LinkedIn organic posts", description: "3x/week thought leadership — already generating 40% of inbound", icon: "💡" },
-      { name: "Email nurture drips", description: "Automated sequences for trial users, 22% conversion rate", icon: "📧" },
+      { name: "LinkedIn organic posts", description: "3x/week thought leadership — already generating 40% of inbound" },
+      { name: "Email nurture drips", description: "Automated sequences for trial users, 22% conversion rate" },
     ],
     tr: [
-      { name: "Podcast launch", description: "Weekly B2B GTM podcast — high authority building, 6-month ramp", icon: "🎙️" },
-      { name: "Partner ecosystem", description: "Co-sell with HubSpot/Salesforce partners, complex but high LTV", icon: "🤝" },
+      { name: "Podcast launch", description: "Weekly B2B GTM podcast — high authority building, 6-month ramp" },
+      { name: "Partner ecosystem", description: "Co-sell with HubSpot/Salesforce partners, complex but high LTV" },
     ],
     bl: [
-      { name: "Print advertising", description: "Low ROI for SaaS, expensive CPM, hard to track", icon: "📰" },
+      { name: "Print advertising", description: "Low ROI for SaaS, expensive CPM, hard to track" },
       { name: "Trade show booths", description: "$15K+ per event, inconsistent lead quality" },
     ],
     br: [
-      { name: "Google Ads", description: "Running but CPA is $180 — needs landing page optimization", icon: "🎯" },
-      { name: "Cold outbound", description: "2% reply rate, improve targeting and personalization", icon: "📞" },
+      { name: "Google Ads", description: "Running but CPA is $180 — needs landing page optimization" },
+      { name: "Cold outbound", description: "2% reply rate, improve targeting and personalization" },
     ],
   },
   insights: [

@@ -1,8 +1,8 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
+import InsightsSection from "./shared/InsightsSection";
 
 interface TimelineEvent {
   date: string;
@@ -15,32 +15,6 @@ interface TimelineEvent {
 interface TimelineProps {
   events: TimelineEvent[];
   insights?: string[];
-}
-
-function InsightsSection({ insights }: { insights: string[] }) {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.3, duration: 0.4 }}
-      className="mt-6 rounded-xl border border-amber-500/[0.08] bg-amber-500/[0.04] p-4"
-    >
-      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400/70">
-        <Lightbulb className="h-3.5 w-3.5" />
-        Key Insights
-      </div>
-      <ul className="space-y-2.5">
-        {insights.map((insight, i) => (
-          <li key={i} className="flex items-start gap-2.5">
-            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/50" />
-            <span className="text-sm leading-relaxed text-white/60">
-              {insight}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </motion.div>
-  );
 }
 
 export default function Timeline({ events, insights }: TimelineProps) {
@@ -101,9 +75,6 @@ export default function Timeline({ events, insights }: TimelineProps) {
                 >
                   <div className="flex items-start justify-between gap-3 mb-1.5">
                     <div className="flex items-center gap-2">
-                      {event.icon && (
-                        <span className="text-sm leading-none">{event.icon}</span>
-                      )}
                       <h4 className="text-[13px] font-semibold text-white group-hover:text-white transition-colors">
                         {event.title}
                       </h4>
@@ -123,9 +94,7 @@ export default function Timeline({ events, insights }: TimelineProps) {
       </div>
 
       {/* Insights callout */}
-      {insights && insights.length > 0 && (
-        <InsightsSection insights={insights} />
-      )}
+      <InsightsSection insights={insights || []} />
     </div>
   );
 }

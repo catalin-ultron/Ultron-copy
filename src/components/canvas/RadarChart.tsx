@@ -2,8 +2,8 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
+import InsightsSection from "./shared/InsightsSection";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -37,7 +37,6 @@ function polarToCartesian(
   angle: number,
   radius: number,
 ): { x: number; y: number } {
-  // Start from top (angle 0 = 12 o'clock), go clockwise
   const rad = ((angle - 90) * Math.PI) / 180;
   return {
     x: CX + radius * Math.cos(rad),
@@ -62,31 +61,6 @@ function buildPolygonPoints(
 }
 
 // ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
-
-function InsightsSection({ insights }: { insights: string[] }) {
-  return (
-    <div className="mt-6 rounded-xl border border-amber-500/[0.08] bg-amber-500/[0.04] p-4">
-      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400/70">
-        <Lightbulb className="h-3.5 w-3.5" />
-        Key Insights
-      </div>
-      <ul className="space-y-2.5">
-        {insights.map((insight, i) => (
-          <li key={i} className="flex items-start gap-2.5">
-            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/50" />
-            <span className="text-sm leading-relaxed text-white/60">
-              {insight}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
 
@@ -97,7 +71,7 @@ export default function RadarChart({
   insights,
 }: RadarChartProps) {
   const count = axes.length;
-  if (count < 3) return null; // Need at least 3 axes for a radar
+  if (count < 3) return null;
 
   const angleStep = 360 / count;
   const maxValues = axes.map((a) => a.max || 100);
@@ -108,7 +82,6 @@ export default function RadarChart({
     ? buildPolygonPoints(comparison.values, maxValues, count)
     : null;
 
-  // Overall average score
   const avgScore = Math.round(
     values.reduce((sum, v, i) => sum + (v / maxValues[i]) * 100, 0) / count,
   );
@@ -120,12 +93,10 @@ export default function RadarChart({
       )}
 
       <div className="flex flex-col items-center gap-4">
-        {/* SVG Radar */}
+        {/* SVG Radar — responsive via max-w + w-full */}
         <svg
-          width={SIZE}
-          height={SIZE}
           viewBox={`0 0 ${SIZE} ${SIZE}`}
-          className="overflow-visible"
+          className="w-full max-w-[320px] overflow-visible"
         >
           {/* Concentric rings */}
           {Array.from({ length: RINGS }).map((_, ri) => {
@@ -321,9 +292,7 @@ export default function RadarChart({
         </div>
       </div>
 
-      {insights && insights.length > 0 && (
-        <InsightsSection insights={insights} />
-      )}
+      <InsightsSection insights={insights || []} />
     </div>
   );
 }

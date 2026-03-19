@@ -2,7 +2,8 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { GripVertical, Lightbulb } from "lucide-react";
+import { GripVertical } from "lucide-react";
+import InsightsSection from "./shared/InsightsSection";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -100,27 +101,6 @@ function ScoreRing({
           {score}
         </span>
       </div>
-    </div>
-  );
-}
-
-function InsightsSection({ insights }: { insights: string[] }) {
-  return (
-    <div className="mt-6 rounded-xl border border-amber-500/[0.08] bg-amber-500/[0.04] p-4">
-      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400/70">
-        <Lightbulb className="h-3.5 w-3.5" />
-        Key Insights
-      </div>
-      <ul className="space-y-2.5">
-        {insights.map((insight, i) => (
-          <li key={i} className="flex items-start gap-2.5">
-            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/50" />
-            <span className="text-sm leading-relaxed text-white/60">
-              {insight}
-            </span>
-          </li>
-        ))}
-      </ul>
     </div>
   );
 }
@@ -274,9 +254,7 @@ export default function KanbanBoard({ columns, insights }: KanbanBoardProps) {
       </div>
 
       {/* Insights */}
-      {insights && insights.length > 0 && (
-        <InsightsSection insights={insights} />
-      )}
+      <InsightsSection insights={insights || []} />
     </div>
   );
 }

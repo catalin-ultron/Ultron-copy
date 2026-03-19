@@ -2,8 +2,9 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
+import InsightsSection from "./shared/InsightsSection";
+import { hoverCard } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -97,32 +98,37 @@ function QuadrantCell({
         style.border,
       )}
     >
-      {/* Quadrant label */}
-      <span
-        className={cn(
-          "text-[10px] font-bold uppercase tracking-wider",
-          style.accent,
-        )}
-      >
-        {label}
-      </span>
+      {/* Quadrant label + count */}
+      <div className="flex items-center justify-between">
+        <span
+          className={cn(
+            "text-[10px] font-bold uppercase tracking-wider",
+            style.accent,
+          )}
+        >
+          {label}
+        </span>
+        <span className="text-[10px] font-bold tabular-nums text-white/20">
+          {items.length}
+        </span>
+      </div>
 
       {/* Items */}
       <div className="flex flex-col gap-2">
         {items.map((item, i) => (
           <div
             key={i}
-            className="flex items-start gap-2 rounded-lg bg-white/[0.03] px-3 py-2 border border-white/[0.04]"
-          >
-            {item.icon && (
-              <span className="text-sm leading-none mt-0.5">{item.icon}</span>
+            className={cn(
+              "flex items-start gap-2 rounded-lg bg-white/[0.03] px-3 py-2 border border-white/[0.06]",
+              hoverCard,
             )}
+          >
             <div className="min-w-0 flex-1">
               <p className="text-[12px] font-medium text-white/80 leading-tight">
                 {item.name}
               </p>
               {item.description && (
-                <p className="text-[10px] text-white/30 leading-relaxed mt-0.5 line-clamp-2">
+                <p className="text-[11px] text-white/35 leading-relaxed mt-0.5 line-clamp-2">
                   {item.description}
                 </p>
               )}
@@ -134,27 +140,6 @@ function QuadrantCell({
         )}
       </div>
     </motion.div>
-  );
-}
-
-function InsightsSection({ insights }: { insights: string[] }) {
-  return (
-    <div className="mt-6 rounded-xl border border-amber-500/[0.08] bg-amber-500/[0.04] p-4">
-      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400/70">
-        <Lightbulb className="h-3.5 w-3.5" />
-        Key Insights
-      </div>
-      <ul className="space-y-2.5">
-        {insights.map((insight, i) => (
-          <li key={i} className="flex items-start gap-2.5">
-            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/50" />
-            <span className="text-sm leading-relaxed text-white/60">
-              {insight}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }
 
@@ -211,9 +196,7 @@ export default function Matrix({
         </div>
       </div>
 
-      {insights && insights.length > 0 && (
-        <InsightsSection insights={insights} />
-      )}
+      <InsightsSection insights={insights || []} />
     </div>
   );
 }
