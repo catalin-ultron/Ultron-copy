@@ -1,12 +1,60 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import {
   CheckCircle, XCircle, Loader2, Trash2, Eye, EyeOff,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import MarkdownContent from "@/components/MarkdownContent";
+import CanvasBlock from "@/components/canvas/CanvasBlock";
 import type { DeploymentOutput } from "@/lib/supabase";
+
+// ---------------------------------------------------------------------------
+// Canvas block detection – try to parse body as structured canvas output
+// ---------------------------------------------------------------------------
+
+interface CanvasBlockData {
+  type: string;
+  title?: string;
+  data: Record<string, unknown>;
+}
+
+function parseCanvasBlocks(body: string): CanvasBlockData[] | null {
+  try {
+    const parsed = JSON.parse(body);
+
+    // Single block: { type: "score_card", data: { ... } }
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      !Array.isArray(parsed) &&
+      typeof parsed.type === "string" &&
+      parsed.data &&
+      typeof parsed.data === "object"
+    ) {
+      return [parsed as CanvasBlockData];
+    }
+
+    // Composite: [{ type: "score_card", data: { ... } }, ...]
+    if (
+      Array.isArray(parsed) &&
+      parsed.length > 0 &&
+      parsed.every(
+        (b: unknown) =>
+          b &&
+          typeof b === "object" &&
+          typeof (b as Record<string, unknown>).type === "string" &&
+          (b as Record<string, unknown>).data &&
+          typeof (b as Record<string, unknown>).data === "object",
+      )
+    ) {
+      return parsed as CanvasBlockData[];
+    }
+  } catch {
+    // Not JSON – fall through to markdown rendering
+  }
+  return null;
+}
 
 const typeBadge: Record<string, string> = {
   text: "bg-[rgba(0,152,243,0.1)] text-[#0098F3] border-[rgba(0,152,243,0.2)]",
@@ -22,6 +70,70 @@ const approvalBadge: Record<string, { class: string; label: string }> = {
   rejected: { class: "text-[#FF453A] bg-[rgba(255,69,58,0.1)] border-[rgba(255,69,58,0.2)]", label: "Rejected" },
   pending:  { class: "text-[#FFD60A] bg-[rgba(255,214,10,0.1)] border-[rgba(255,214,10,0.2)]", label: "Pending" },
 };
+
+// ---------------------------------------------------------------------------
+// Body renderer – canvas blocks vs markdown fallback
+// ---------------------------------------------------------------------------
+
+function OutputBody({
+  body,
+  expanded,
+  onToggle,
+}: {
+  body: string;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const blocks = useMemo(() => parseCanvasBlocks(body), [body]);
+
+  // Structured canvas output
+  if (blocks) {
+    return (
+      <div className="space-y-4">
+        {blocks.map((block, i) => (
+          <div key={i}>
+            {block.title && (
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-white/40 mb-2">
+                {block.title}
+              </p>
+            )}
+            <CanvasBlock
+              type={block.type}
+              data={block.data as Record<string, unknown>}
+            />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  // Markdown fallback
+  return (
+    <div className="space-y-2">
+      <div className={cn(
+        "text-sm text-[rgba(255,255,255,0.7)] leading-relaxed bg-[rgba(255,255,255,0.03)] rounded-lg p-4 border border-[rgba(255,255,255,0.06)]",
+        !expanded && body.length > 300 && "max-h-[120px] overflow-hidden relative"
+      )}>
+        <MarkdownContent content={expanded ? body : (body.length > 300 ? body.slice(0, 300) + "..." : body)} />
+        {!expanded && body.length > 300 && (
+          <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-[#0a0a0a] to-transparent" />
+        )}
+      </div>
+      {body.length > 300 && (
+        <button
+          onClick={onToggle}
+          className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors font-medium"
+        >
+          {expanded ? "Show less" : "Show full output"}
+        </button>
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// OutputCard
+// ---------------------------------------------------------------------------
 
 interface OutputCardProps {
   output: DeploymentOutput;
@@ -111,25 +223,7 @@ export default function OutputCard({
       </div>
 
       {output.body && (
-        <div className="space-y-2">
-          <div className={cn(
-            "text-sm text-[rgba(255,255,255,0.7)] leading-relaxed bg-[rgba(255,255,255,0.03)] rounded-lg p-4 border border-[rgba(255,255,255,0.06)]",
-            !expanded && output.body.length > 300 && "max-h-[120px] overflow-hidden relative"
-          )}>
-            <MarkdownContent content={expanded ? output.body : (output.body.length > 300 ? output.body.slice(0, 300) + "..." : output.body)} />
-            {!expanded && output.body.length > 300 && (
-              <div className="absolute bottom-0 left-0 right-0 h-12 bg-gradient-to-t from-[#0a0a0a] to-transparent" />
-            )}
-          </div>
-          {output.body.length > 300 && (
-            <button
-              onClick={() => setExpanded(!expanded)}
-              className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors font-medium"
-            >
-              {expanded ? "Show less" : "Show full output"}
-            </button>
-          )}
-        </div>
+        <OutputBody body={output.body} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
       )}
 
       {/* Approve / Reject buttons */}

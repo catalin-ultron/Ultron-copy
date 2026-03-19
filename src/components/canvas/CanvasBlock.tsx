@@ -22,6 +22,11 @@ const registry: Record<string, React.ComponentType<any>> = {
   timeline: dynamic(() => import("./Timeline"), { ssr: false }),
   html_preview: dynamic(() => import("./HTMLPreview"), { ssr: false }),
   funnel: dynamic(() => import("./FunnelChart"), { ssr: false }),
+  matrix: dynamic(() => import("./Matrix"), { ssr: false }),
+  checklist: dynamic(() => import("./Checklist"), { ssr: false }),
+  decision_tree: dynamic(() => import("./DecisionTree"), { ssr: false }),
+  swot_grid: dynamic(() => import("./SwotGrid"), { ssr: false }),
+  radar_chart: dynamic(() => import("./RadarChart"), { ssr: false }),
 };
 
 // ---------------------------------------------------------------------------
