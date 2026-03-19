@@ -20,7 +20,6 @@ const registry: Record<string, React.ComponentType<any>> = {
   pricing_cards: dynamic(() => import("./PricingCards"), { ssr: false }),
   chart: dynamic(() => import("./Chart"), { ssr: false }),
   timeline: dynamic(() => import("./Timeline"), { ssr: false }),
-  html_preview: dynamic(() => import("./HTMLPreview"), { ssr: false }),
   funnel: dynamic(() => import("./FunnelChart"), { ssr: false }),
   matrix: dynamic(() => import("./Matrix"), { ssr: false }),
   checklist: dynamic(() => import("./Checklist"), { ssr: false }),

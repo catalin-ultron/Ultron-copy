@@ -109,46 +109,113 @@ const calendarData = {
   week_start: "2026-03-16",
   days: [
     {
-      date: "Mar 16",
+      date: "Mon, Mar 16",
       posts: [
-        { platform: "linkedin" as const, title: "5 AI trends reshaping B2B sales in 2026", status: "published" as const, time: "09:00" },
-        { platform: "blog" as const, title: "How to Build an AI Sales Pipeline from Scratch", status: "published" as const, time: "14:00" },
+        {
+          platform: "linkedin" as const,
+          title: "5 AI trends reshaping B2B sales in 2026",
+          status: "published" as const,
+          time: "09:00",
+          hook: "Your SDR team is about to become obsolete. Here's what replaces them.",
+          preview: "We analyzed 1,200 B2B companies using AI in their sales stack. The top 5 patterns that separate the winners from everyone else.",
+          cta: "Follow for more AI sales insights",
+          hashtags: ["AI", "B2BSales", "SalesAutomation"],
+        },
+        {
+          platform: "blog" as const,
+          title: "How to Build an AI Sales Pipeline from Scratch",
+          status: "published" as const,
+          time: "14:00",
+          preview: "Step-by-step guide covering lead scoring, automated outreach, and AI-powered follow-ups. Includes templates and real pipeline data from 3 case studies.",
+          cta: "Start your free pipeline audit",
+        },
       ],
     },
     {
-      date: "Mar 17",
+      date: "Tue, Mar 17",
       posts: [
-        { platform: "twitter" as const, title: "Thread: Why your sales team needs AI agents (not just tools)", status: "published" as const, time: "11:00" },
-        { platform: "blog" as const, title: "The Complete Guide to AI-Powered Outreach", status: "scheduled" as const, time: "14:00" },
+        {
+          platform: "twitter" as const,
+          title: "Thread: Why your sales team needs AI agents (not just tools)",
+          status: "published" as const,
+          time: "11:00",
+          hook: "Tools automate tasks. Agents automate decisions. Here's the difference.",
+          preview: "1/ Most companies buy AI tools and bolt them onto broken processes. That's like putting a turbo on a car with flat tires. You need agents that own the workflow end-to-end.",
+          hashtags: ["AIAgents", "SalesTech"],
+        },
+        {
+          platform: "blog" as const,
+          title: "The Complete Guide to AI-Powered Outreach",
+          status: "scheduled" as const,
+          time: "14:00",
+          preview: "2,800-word guide covering cold email personalization, optimal send times, and multi-channel sequencing powered by AI. SEO-optimized for 'AI outreach' cluster.",
+          notes: "Internal review by marketing team before publish. Check competitor backlinks for link building opportunities.",
+        },
       ],
     },
     {
-      date: "Mar 18",
+      date: "Wed, Mar 18",
       posts: [
-        { platform: "instagram" as const, title: "Behind the scenes: Building Ultron's agent architecture", status: "scheduled" as const, time: "10:00" },
+        {
+          platform: "instagram" as const,
+          title: "Behind the scenes: Building Ultron's agent architecture",
+          status: "scheduled" as const,
+          time: "10:00",
+          preview: "Carousel post showing the architecture diagram, agent communication flow, and real dashboard screenshots.",
+          notes: "Need to redact customer data from screenshots. Design team creating carousel template.",
+        },
       ],
     },
     {
-      date: "Mar 19",
+      date: "Thu, Mar 19",
       posts: [
-        { platform: "linkedin" as const, title: "Case study: How Acme Corp 3x'd their pipeline with AI agents in 60 days", status: "draft" as const, time: "09:00" },
-        { platform: "twitter" as const, title: "Poll: What's your biggest sales bottleneck in 2026?", status: "draft" as const, time: "15:00" },
+        {
+          platform: "linkedin" as const,
+          title: "Case study: How Acme Corp 3x'd their pipeline with AI agents in 60 days",
+          status: "draft" as const,
+          time: "09:00",
+          hook: "Acme Corp went from 20 to 85 qualified leads per month. No new hires. No new tools. Just agents.",
+          preview: "Full breakdown of the 60-day implementation: Week 1-2 setup, Week 3-4 optimization, Week 5-8 scaling. Includes before/after metrics and the exact agent config.",
+          cta: "Book a demo to see how this works for your pipeline",
+          hashtags: ["CaseStudy", "AIAgents", "B2B"],
+        },
+        {
+          platform: "twitter" as const,
+          title: "Poll: What's your biggest sales bottleneck in 2026?",
+          status: "draft" as const,
+          time: "15:00",
+          preview: "Options: Lead quality, Follow-up speed, Pipeline visibility, Closing rate. Follow up with thread addressing top answer.",
+        },
       ],
     },
     {
-      date: "Mar 20",
+      date: "Fri, Mar 20",
       posts: [
-        { platform: "blog" as const, title: "AI Agents vs Traditional Automation: A Deep Dive Comparison", status: "draft" as const, time: "10:00" },
+        {
+          platform: "blog" as const,
+          title: "AI Agents vs Traditional Automation: A Deep Dive Comparison",
+          status: "draft" as const,
+          time: "10:00",
+          preview: "Side-by-side comparison covering 8 dimensions: cost, accuracy, speed, scalability, maintenance, flexibility, learning curve, and ROI timeline.",
+          notes: "Target keyword: 'AI agents vs automation'. Current SERP difficulty: 34. Should rank within 4-6 weeks.",
+        },
       ],
     },
     {
-      date: "Mar 21",
+      date: "Sat, Mar 21",
       posts: [
-        { platform: "linkedin" as const, title: "Weekend read: The future of autonomous business operations", status: "draft" as const, time: "08:00" },
+        {
+          platform: "linkedin" as const,
+          title: "Weekend read: The future of autonomous business operations",
+          status: "draft" as const,
+          time: "08:00",
+          hook: "In 3 years, the average SaaS company will run with 40% fewer people and 3x the output.",
+          preview: "Long-form thought leadership piece on where autonomous agents are headed. Covers hiring implications, skill shifts, and what founders should invest in now.",
+        },
       ],
     },
     {
-      date: "Mar 22",
+      date: "Sun, Mar 22",
       posts: [],
     },
   ],
@@ -533,47 +600,6 @@ const radarChartData = {
   ],
 };
 
-const htmlPreviewData = {
-  title: "Product Landing Page",
-  html: `<!DOCTYPE html>
-<html>
-<head>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0a0a0f; color: white; }
-  .hero { padding: 60px 40px; text-align: center; background: linear-gradient(135deg, #0a0a0f 0%, #1a1025 50%, #0a0a0f 100%); }
-  .hero h1 { font-size: 42px; font-weight: 800; margin-bottom: 16px; background: linear-gradient(135deg, #fff, #DA4E24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-  .hero p { font-size: 18px; color: rgba(255,255,255,0.6); max-width: 500px; margin: 0 auto 32px; line-height: 1.6; }
-  .btn { display: inline-block; padding: 14px 32px; background: #DA4E24; color: white; border-radius: 12px; text-decoration: none; font-weight: 600; font-size: 15px; transition: transform 0.2s; }
-  .btn:hover { transform: scale(1.05); }
-  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 60px 40px; max-width: 900px; margin: 0 auto; }
-  .feature { padding: 24px; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; background: rgba(255,255,255,0.02); }
-  .feature h3 { font-size: 16px; margin-bottom: 8px; }
-  .feature p { font-size: 13px; color: rgba(255,255,255,0.5); line-height: 1.5; }
-  .stats { display: flex; justify-content: center; gap: 48px; padding: 40px; border-top: 1px solid rgba(255,255,255,0.06); }
-  .stat-num { font-size: 32px; font-weight: 800; color: #DA4E24; }
-  .stat-label { font-size: 12px; color: rgba(255,255,255,0.4); margin-top: 4px; }
-</style>
-</head>
-<body>
-  <div class="hero">
-    <h1>Automate Everything</h1>
-    <p>Deploy AI agents that research, sell, and create content for your business — on autopilot.</p>
-    <a href="#" class="btn">Start Free Trial</a>
-  </div>
-  <div class="features">
-    <div class="feature"><h3>🔍 Research</h3><p>Cortex finds leads, analyzes competitors, and monitors your market 24/7.</p></div>
-    <div class="feature"><h3>💰 Sales</h3><p>Striker manages your pipeline, scores leads, and tracks deals to close.</p></div>
-    <div class="feature"><h3>📝 Content</h3><p>Pulse creates posts, emails, and reports across every channel.</p></div>
-  </div>
-  <div class="stats">
-    <div><div class="stat-num">500+</div><div class="stat-label">Active Teams</div></div>
-    <div><div class="stat-num">2.4M</div><div class="stat-label">Tasks Completed</div></div>
-    <div><div class="stat-num">98%</div><div class="stat-label">Uptime</div></div>
-  </div>
-</body>
-</html>`,
-};
 
 // ─── SECTIONS ───────────────────────────────────────────────
 
@@ -594,7 +620,6 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Lead Qualification Flow", type: "decision_tree", data: decisionTreeData },
   { title: "GTM SWOT Analysis", type: "swot_grid", data: swotGridData },
   { title: "GTM Readiness Radar", type: "radar_chart", data: radarChartData },
-  { title: "Landing Page Preview", type: "html_preview", data: htmlPreviewData },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────

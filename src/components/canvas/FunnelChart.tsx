@@ -3,7 +3,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { ArrowDown, Filter } from "lucide-react";
+import { Filter, TrendingDown } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { surface, brand } from "./shared/tokens";
 
@@ -26,62 +26,9 @@ interface FunnelChartProps {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Single-hue brand gradient: full opacity at top, fades toward bottom.
- * No rainbow — just the brand orange getting lighter.
- */
-function stageColor(index: number, total: number): string {
-  if (total <= 1) return "#DA4E24";
-  // Interpolate opacity from 1.0 (top) to 0.35 (bottom)
-  const ratio = index / (total - 1);
-  const opacity = 1.0 - ratio * 0.65;
-  // Blend toward white by reducing saturation
-  const r = Math.round(218 + (255 - 218) * ratio * 0.5);
-  const g = Math.round(78 + (255 - 78) * ratio * 0.5);
-  const b = Math.round(36 + (255 - 36) * ratio * 0.5);
-  return `rgba(${r},${g},${b},${opacity})`;
-}
-
 function conversionRate(prev: number, current: number): number {
   if (prev === 0) return 0;
   return Math.round((current / prev) * 100);
-}
-
-// ---------------------------------------------------------------------------
-// Sub-components
-// ---------------------------------------------------------------------------
-
-function DropOffConnector({
-  dropOff,
-  conversion,
-  color,
-}: {
-  dropOff: number;
-  conversion: number;
-  color: string;
-}) {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ delay: 0.4, duration: 0.3 }}
-      className="flex items-center justify-center gap-3 py-1.5"
-    >
-      <div className="flex items-center gap-1.5">
-        <ArrowDown className="w-3 h-3 text-white/10" />
-        <span className="text-[9px] font-bold text-red-400/60 tabular-nums">
-          -{dropOff}% drop-off
-        </span>
-      </div>
-      <div className={cn("h-px w-6", surface.subtle.border)} />
-      <span
-        className="text-[9px] font-bold tabular-nums px-1.5 py-0.5 rounded"
-        style={{ background: `${color}12`, color }}
-      >
-        {conversion}% conv.
-      </span>
-    </motion.div>
-  );
 }
 
 // ---------------------------------------------------------------------------
@@ -102,7 +49,8 @@ export default function FunnelChart({ stages, insights }: FunnelChartProps) {
       const drop =
         stages[i - 1].count > 0
           ? Math.round(
-              ((stages[i - 1].count - stages[i].count) / stages[i - 1].count) * 100,
+              ((stages[i - 1].count - stages[i].count) / stages[i - 1].count) *
+                100,
             )
           : 0;
       if (drop > maxDrop) {
@@ -116,9 +64,14 @@ export default function FunnelChart({ stages, insights }: FunnelChartProps) {
   return (
     <div className="w-full">
       {/* Summary header */}
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex items-center justify-between mb-6">
         <div className="flex items-center gap-2.5">
-          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
+          <div
+            className={cn(
+              "w-8 h-8 rounded-lg flex items-center justify-center",
+              brand.iconBox,
+            )}
+          >
             <Filter className="w-4 h-4 text-[#DA4E24]" />
           </div>
           <h2 className="text-sm font-semibold text-white/90">Funnel</h2>
@@ -147,97 +100,130 @@ export default function FunnelChart({ stages, insights }: FunnelChartProps) {
         </div>
       </div>
 
-      <div className="space-y-0.5">
+      {/* Funnel visualization */}
+      <div className="space-y-0">
         {stages.map((stage, i) => {
-          const color = stageColor(i, stages.length);
+          // Width: first stage = 100%, last = 35%, linear interpolation
           const widthPct =
             stages.length <= 1
               ? 100
-              : 100 - (i / (stages.length - 1)) * 70;
+              : 100 - (i / (stages.length - 1)) * 65;
+
+          // Opacity: full at top, slightly faded at bottom
+          const opacity = 1 - (i / Math.max(stages.length - 1, 1)) * 0.4;
+
           const dropOff =
-            i > 0
+            i > 0 && stages[i - 1].count > 0
               ? Math.round(
                   ((stages[i - 1].count - stage.count) /
-                    Math.max(stages[i - 1].count, 1)) *
+                    stages[i - 1].count) *
                     100,
                 )
               : null;
           const conv =
             i > 0 ? conversionRate(stages[i - 1].count, stage.count) : null;
 
+          const isWorstDrop =
+            biggestDrop && dropOff === biggestDrop.pct && dropOff > 0;
+
           return (
-            <div key={stage.name}>
-              {/* Drop-off connector */}
-              {dropOff !== null && dropOff > 0 && conv !== null && (
-                <DropOffConnector
-                  dropOff={dropOff}
-                  conversion={conv}
-                  color={color}
-                />
+            <div key={stage.name} className="flex flex-col items-center">
+              {/* Drop-off indicator between stages */}
+              {dropOff !== null && dropOff > 0 && (
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ delay: i * 0.1, duration: 0.3 }}
+                  className="flex items-center gap-3 py-2"
+                >
+                  <TrendingDown
+                    className={cn(
+                      "w-3 h-3",
+                      isWorstDrop ? "text-red-400/50" : "text-white/10",
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      "text-[9px] font-bold tabular-nums",
+                      isWorstDrop ? "text-red-400/60" : "text-white/20",
+                    )}
+                  >
+                    -{dropOff}% drop
+                  </span>
+                  {conv !== null && (
+                    <>
+                      <div className={cn("w-4 h-px", surface.subtle.border)} />
+                      <span className="text-[9px] font-bold tabular-nums text-white/15">
+                        {conv}% converted
+                      </span>
+                    </>
+                  )}
+                </motion.div>
               )}
 
-              {/* Stage bar */}
+              {/* Stage bar — trapezoid-like appearance via width transitions */}
               <motion.div
                 initial={{ opacity: 0, scaleX: 0 }}
                 animate={{ opacity: 1, scaleX: 1 }}
                 transition={{
-                  delay: i * 0.1,
-                  duration: 0.45,
+                  delay: i * 0.12,
+                  duration: 0.5,
                   ease: "easeOut",
                 }}
-                style={{
-                  width: `${widthPct}%`,
-                  originX: 0.5,
-                }}
-                className="mx-auto"
+                style={{ width: `${widthPct}%` }}
               >
                 <div
                   className={cn(
-                    "relative rounded-xl overflow-hidden flex items-center justify-between",
-                    "px-5 h-16 group cursor-default",
-                    "hover:brightness-110 hover:shadow-lg transition-all duration-200",
+                    "relative flex items-center justify-between",
+                    "px-6 py-4 group",
+                    "transition-all duration-200",
+                    i === 0
+                      ? "rounded-t-2xl"
+                      : "",
+                    i === stages.length - 1
+                      ? "rounded-b-2xl"
+                      : "",
                   )}
                   style={{
-                    background: `linear-gradient(135deg, ${color}20, ${color}08)`,
-                    border: `1px solid ${color}25`,
-                    boxShadow: `0 0 24px ${color}08`,
+                    background: `rgba(218, 78, 36, ${0.06 + (1 - i / Math.max(stages.length - 1, 1)) * 0.08})`,
+                    borderLeft: `1px solid rgba(218, 78, 36, ${opacity * 0.15})`,
+                    borderRight: `1px solid rgba(218, 78, 36, ${opacity * 0.15})`,
+                    borderTop:
+                      i === 0
+                        ? `1px solid rgba(218, 78, 36, ${opacity * 0.15})`
+                        : "none",
+                    borderBottom:
+                      i === stages.length - 1
+                        ? `1px solid rgba(218, 78, 36, ${opacity * 0.15})`
+                        : "none",
                   }}
                 >
-                  {/* Glow bar on left */}
-                  <div
-                    className="absolute left-0 top-0 bottom-0 w-1 rounded-l-xl"
-                    style={{ background: color }}
-                  />
-
-                  {/* Left: name + conversion badge */}
-                  <div className="flex items-center gap-3 pl-2 min-w-0">
-                    <span className="text-xs font-semibold text-white/80 truncate">
+                  {/* Stage name */}
+                  <div className="flex items-center gap-3 min-w-0 flex-1">
+                    <span
+                      className="text-sm font-semibold leading-tight"
+                      style={{ color: `rgba(255,255,255,${0.5 + opacity * 0.4})` }}
+                    >
                       {stage.name}
                     </span>
-                    {conv !== null && (
-                      <span
-                        className="hidden sm:inline-block text-[9px] font-medium px-1.5 py-0.5 rounded tabular-nums"
-                        style={{
-                          background: `${color}12`,
-                          color: `${color}cc`,
-                        }}
-                      >
-                        {conv}% from prev
-                      </span>
-                    )}
                   </div>
 
-                  {/* Right: count + percentage */}
-                  <div className="flex items-center gap-3 flex-shrink-0">
+                  {/* Count + percentage */}
+                  <div className="flex items-center gap-4 flex-shrink-0">
                     <span
-                      className="text-lg font-black tabular-nums"
-                      style={{ color }}
+                      className="text-xl font-black tabular-nums"
+                      style={{
+                        color: `rgba(218, 78, 36, ${opacity})`,
+                      }}
                     >
                       {stage.count.toLocaleString()}
                     </span>
                     <span
-                      className="text-[10px] font-mono px-2 py-0.5 rounded-md tabular-nums"
-                      style={{ background: `${color}15`, color }}
+                      className="text-[11px] font-mono font-bold tabular-nums px-2.5 py-1 rounded-lg"
+                      style={{
+                        background: `rgba(218, 78, 36, ${opacity * 0.08})`,
+                        color: `rgba(218, 78, 36, ${opacity * 0.8})`,
+                      }}
                     >
                       {stage.percentage}%
                     </span>

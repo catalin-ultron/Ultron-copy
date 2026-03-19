@@ -11,6 +11,9 @@ import {
   Calendar,
   ChevronDown,
   Clock,
+  CheckCircle2,
+  Circle,
+  Pencil,
 } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { surface, brand, hoverCard } from "./shared/tokens";
@@ -48,149 +51,54 @@ interface ContentCalendarProps {
 
 const PLATFORM: Record<
   string,
-  { icon: React.ReactNode; label: string; color: string }
+  { Icon: typeof Linkedin; label: string; color: string }
 > = {
-  linkedin: {
-    icon: <Linkedin className="w-3.5 h-3.5" />,
-    label: "LinkedIn",
-    color: "#0A66C2",
+  linkedin: { Icon: Linkedin, label: "LinkedIn", color: "#0A66C2" },
+  twitter: { Icon: Twitter, label: "Twitter", color: "#1DA1F2" },
+  instagram: { Icon: Instagram, label: "Instagram", color: "#E4405F" },
+  blog: { Icon: FileText, label: "Blog", color: "#DA4E24" },
+};
+
+const STATUS_CONFIG: Record<
+  string,
+  { Icon: typeof CheckCircle2; label: string; color: string; dotClass: string }
+> = {
+  published: {
+    Icon: CheckCircle2,
+    label: "Published",
+    color: "#34d399",
+    dotClass: "bg-emerald-400",
   },
-  twitter: {
-    icon: <Twitter className="w-3.5 h-3.5" />,
-    label: "Twitter",
-    color: "#1DA1F2",
-  },
-  instagram: {
-    icon: <Instagram className="w-3.5 h-3.5" />,
-    label: "Instagram",
-    color: "#E4405F",
-  },
-  blog: {
-    icon: <FileText className="w-3.5 h-3.5" />,
-    label: "Blog",
+  scheduled: {
+    Icon: Clock,
+    label: "Scheduled",
     color: "#DA4E24",
+    dotClass: "bg-[#DA4E24]",
+  },
+  draft: {
+    Icon: Pencil,
+    label: "Draft",
+    color: "rgba(255,255,255,0.30)",
+    dotClass: "bg-white/30",
   },
 };
-
-const STATUS: Record<string, { dot: string; label: string }> = {
-  draft: { dot: "bg-white/30", label: "Draft" },
-  scheduled: { dot: "bg-[#DA4E24]", label: "Scheduled" },
-  published: { dot: "bg-emerald-400", label: "Published" },
-};
-
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 // ---------------------------------------------------------------------------
 // Sub-components
 // ---------------------------------------------------------------------------
 
-function ExpandedPostDetail({ post }: { post: CalendarPost }) {
-  const plat = PLATFORM[post.platform] || PLATFORM.blog;
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, height: 0 }}
-      animate={{ opacity: 1, height: "auto" }}
-      exit={{ opacity: 0, height: 0 }}
-      transition={{ duration: 0.2, ease: "easeOut" }}
-      className="overflow-hidden"
-    >
-      <div
-        className={cn(
-          "mt-1.5 rounded-lg border px-3 py-2.5 space-y-2",
-          surface.subtle.border,
-          surface.subtle.bg,
-        )}
-      >
-        {/* Preview text */}
-        {post.preview && (
-          <div>
-            <span className="text-[9px] font-bold uppercase tracking-wider text-white/20">
-              Preview
-            </span>
-            <p className="text-[11px] text-white/50 leading-relaxed mt-0.5">
-              {post.preview}
-            </p>
-          </div>
-        )}
-
-        {/* Hook */}
-        {post.hook && (
-          <div>
-            <span className="text-[9px] font-bold uppercase tracking-wider text-white/20">
-              Hook
-            </span>
-            <p className="text-[11px] text-white/60 font-medium leading-snug mt-0.5 italic">
-              &ldquo;{post.hook}&rdquo;
-            </p>
-          </div>
-        )}
-
-        {/* CTA */}
-        {post.cta && (
-          <div className="flex items-center gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-white/20">
-              CTA
-            </span>
-            <span className="text-[10px] text-white/50">{post.cta}</span>
-          </div>
-        )}
-
-        {/* Hashtags */}
-        {post.hashtags && post.hashtags.length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {post.hashtags.map((tag) => (
-              <span
-                key={tag}
-                className={cn(
-                  "text-[9px] px-1.5 py-0.5 rounded border font-medium",
-                  surface.subtle.border,
-                  "text-white/30",
-                )}
-              >
-                #{tag}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Notes */}
-        {post.notes && (
-          <p className="text-[10px] text-white/25 leading-relaxed border-t border-white/[0.04] pt-1.5">
-            {post.notes}
-          </p>
-        )}
-
-        {/* Platform + time footer */}
-        <div className="flex items-center justify-between pt-1 border-t border-white/[0.04]">
-          <span className="text-[9px] text-white/20">
-            {plat.label}
-          </span>
-          {post.time && (
-            <span className="text-[9px] text-white/20 flex items-center gap-1">
-              <Clock className="w-2.5 h-2.5" />
-              {post.time}
-            </span>
-          )}
-        </div>
-      </div>
-    </motion.div>
-  );
-}
-
-function PostCard({
+function PostRow({
   post,
-  dayIndex,
-  postIndex,
+  index,
 }: {
   post: CalendarPost;
-  dayIndex: number;
-  postIndex: number;
+  index: number;
 }) {
   const [expanded, setExpanded] = useState(false);
   const plat = PLATFORM[post.platform] || PLATFORM.blog;
-  const st = STATUS[post.status] || STATUS.draft;
-  const hasDetails = post.preview || post.hook || post.cta || post.notes || (post.hashtags && post.hashtags.length > 0);
+  const st = STATUS_CONFIG[post.status] || STATUS_CONFIG.draft;
+  const hasDetails =
+    post.preview || post.hook || post.cta || post.notes || (post.hashtags && post.hashtags.length > 0);
 
   const toggle = useCallback(() => {
     if (hasDetails) setExpanded((prev) => !prev);
@@ -198,57 +106,141 @@ function PostCard({
 
   return (
     <motion.div
-      initial={{ opacity: 0, scale: 0.92 }}
-      animate={{ opacity: 1, scale: 1 }}
-      transition={{
-        delay: dayIndex * 0.04 + postIndex * 0.06,
-        duration: 0.3,
-      }}
+      initial={{ opacity: 0, y: 4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.03, duration: 0.3 }}
       onClick={toggle}
       className={cn(
-        "rounded-lg border p-3 space-y-1.5",
+        "group rounded-xl border p-4",
         surface.subtle.border,
+        "bg-gradient-to-r from-white/[0.02] to-transparent",
         hasDetails ? "cursor-pointer" : "cursor-default",
         hoverCard,
       )}
-      style={{
-        borderLeftWidth: 3,
-        borderLeftColor: plat.color,
-      }}
     >
-      {/* Post header: platform + time + status + expand */}
-      <div className="flex items-center justify-between gap-1.5">
-        <div className="flex items-center gap-2">
-          <span className="flex-shrink-0" style={{ color: plat.color }}>
-            {plat.icon}
-          </span>
-          {post.time && (
-            <span className="text-[9px] text-white/25 font-mono tracking-wide">
-              {post.time}
-            </span>
-          )}
+      {/* Main row */}
+      <div className="flex items-center gap-4">
+        {/* Platform icon */}
+        <div
+          className="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0"
+          style={{ background: `${plat.color}15` }}
+        >
+          <plat.Icon className="w-4 h-4" style={{ color: plat.color }} />
         </div>
-        <div className="flex items-center gap-1.5">
-          <div className={cn("w-1.5 h-1.5 rounded-full flex-shrink-0", st.dot)} />
-          {hasDetails && (
-            <motion.div
-              animate={{ rotate: expanded ? 180 : 0 }}
-              transition={{ duration: 0.15 }}
-            >
-              <ChevronDown className="w-3 h-3 text-white/15" />
-            </motion.div>
-          )}
-        </div>
-      </div>
 
-      {/* Post title */}
-      <p className="text-[11px] text-white/60 font-medium leading-snug line-clamp-2">
-        {post.title}
-      </p>
+        {/* Title + platform label */}
+        <div className="flex-1 min-w-0">
+          <p className="text-[13px] font-medium text-white/80 leading-tight truncate group-hover:text-white/90 transition-colors">
+            {post.title}
+          </p>
+          <div className="flex items-center gap-2 mt-1">
+            <span className="text-[10px] text-white/25">{plat.label}</span>
+            {post.time && (
+              <>
+                <span className="text-[10px] text-white/10">at</span>
+                <span className="text-[10px] text-white/30 font-mono">
+                  {post.time}
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Status badge */}
+        <div
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg flex-shrink-0"
+          style={{ background: `${st.color}12` }}
+        >
+          <st.Icon className="w-3 h-3" style={{ color: st.color }} />
+          <span
+            className="text-[10px] font-bold uppercase tracking-wider"
+            style={{ color: st.color }}
+          >
+            {st.label}
+          </span>
+        </div>
+
+        {/* Expand indicator */}
+        {hasDetails && (
+          <motion.div
+            animate={{ rotate: expanded ? 180 : 0 }}
+            transition={{ duration: 0.15 }}
+            className="flex-shrink-0"
+          >
+            <ChevronDown className="w-4 h-4 text-white/15" />
+          </motion.div>
+        )}
+      </div>
 
       {/* Expandable detail section */}
       <AnimatePresence>
-        {expanded && hasDetails && <ExpandedPostDetail post={post} />}
+        {expanded && hasDetails && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, ease: "easeOut" }}
+            className="overflow-hidden"
+          >
+            <div
+              className={cn(
+                "mt-3 ml-[52px] rounded-lg border px-4 py-3 space-y-2.5",
+                surface.subtle.border,
+                surface.subtle.bg,
+              )}
+            >
+              {post.preview && (
+                <div>
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-white/20">
+                    Preview
+                  </span>
+                  <p className="text-[12px] text-white/50 leading-relaxed mt-0.5">
+                    {post.preview}
+                  </p>
+                </div>
+              )}
+              {post.hook && (
+                <div>
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-white/20">
+                    Hook
+                  </span>
+                  <p className="text-[12px] text-white/60 font-medium leading-snug mt-0.5 italic">
+                    &ldquo;{post.hook}&rdquo;
+                  </p>
+                </div>
+              )}
+              {post.cta && (
+                <div className="flex items-center gap-2">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-white/20">
+                    CTA
+                  </span>
+                  <span className="text-[11px] text-white/50">{post.cta}</span>
+                </div>
+              )}
+              {post.hashtags && post.hashtags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5">
+                  {post.hashtags.map((tag) => (
+                    <span
+                      key={tag}
+                      className={cn(
+                        "text-[10px] px-2 py-0.5 rounded border font-medium",
+                        surface.subtle.border,
+                        "text-white/30",
+                      )}
+                    >
+                      #{tag}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {post.notes && (
+                <p className="text-[11px] text-white/25 leading-relaxed border-t border-white/[0.04] pt-2">
+                  {post.notes}
+                </p>
+              )}
+            </div>
+          </motion.div>
+        )}
       </AnimatePresence>
     </motion.div>
   );
@@ -263,9 +255,6 @@ export default function ContentCalendar({
   days,
   insights,
 }: ContentCalendarProps) {
-  const padded = [...days];
-  while (padded.length < 7) padded.push({ date: "", posts: [] });
-
   const totalPosts = days.reduce((sum, d) => sum + d.posts.length, 0);
 
   // Status counts
@@ -290,12 +279,29 @@ export default function ContentCalendar({
     return counts;
   }, [days]);
 
+  // Track which days are expanded (all expanded by default)
+  const [collapsedDays, setCollapsedDays] = useState<Set<number>>(new Set());
+
+  const toggleDay = useCallback((dayIdx: number) => {
+    setCollapsedDays((prev) => {
+      const next = new Set(prev);
+      if (next.has(dayIdx)) next.delete(dayIdx);
+      else next.add(dayIdx);
+      return next;
+    });
+  }, []);
+
   return (
     <div className="w-full space-y-5">
       {/* Summary header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
+          <div
+            className={cn(
+              "w-8 h-8 rounded-lg flex items-center justify-center",
+              brand.iconBox,
+            )}
+          >
             <Calendar className="w-4 h-4 text-[#DA4E24]" />
           </div>
           <div>
@@ -309,21 +315,21 @@ export default function ContentCalendar({
         </div>
 
         <div className="flex items-center gap-4">
-          {/* Post count */}
           <span className="text-[10px] font-bold tabular-nums text-white/40">
-            {totalPosts} post{totalPosts !== 1 ? "s" : ""}
+            {totalPosts} posts
           </span>
 
           {/* Platform breakdown */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {Object.entries(platformCounts).map(([plat, count]) => {
               const p = PLATFORM[plat];
               if (!p) return null;
               return (
                 <div key={plat} className="flex items-center gap-1">
-                  <span style={{ color: p.color }} className="opacity-60">
-                    {p.icon}
-                  </span>
+                  <p.Icon
+                    className="w-3 h-3 opacity-50"
+                    style={{ color: p.color }}
+                  />
                   <span className="text-[9px] font-bold tabular-nums text-white/25">
                     {count}
                   </span>
@@ -333,114 +339,95 @@ export default function ContentCalendar({
           </div>
 
           {/* Status legend */}
-          <div className="flex items-center gap-2.5">
-            {Object.entries(STATUS).map(([key, val]) => (
-              <div key={key} className="flex items-center gap-1">
-                <div className={cn("w-1.5 h-1.5 rounded-full", val.dot)} />
-                <span className="text-[9px] text-white/20 font-medium">
-                  {statusCounts[key as keyof typeof statusCounts] || 0}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Calendar Grid */}
-      <div className="overflow-x-auto pb-1 -mx-1 px-1">
-        <div className="min-w-[900px]">
-          {/* Day headers */}
-          <div className="grid grid-cols-7 gap-2 mb-2">
-            {WEEKDAYS.map((day, i) => {
-              const dateStr = padded[i]?.date || "";
-              const isToday =
-                dateStr.toLowerCase().includes("today") ||
-                dateStr ===
-                  new Date().toLocaleDateString("en-US", {
-                    month: "short",
-                    day: "numeric",
-                  });
-
+          <div className="flex items-center gap-3">
+            {(["published", "scheduled", "draft"] as const).map((key) => {
+              const cfg = STATUS_CONFIG[key];
               return (
-                <motion.div
-                  key={day}
-                  initial={{ opacity: 0, y: -6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.03, duration: 0.3 }}
-                  className={cn(
-                    "text-center py-2.5 rounded-xl transition-colors",
-                    isToday
-                      ? `${brand.bg} ${brand.border}`
-                      : "border border-transparent",
-                  )}
-                >
-                  <span
-                    className={cn(
-                      "text-[10px] font-bold uppercase tracking-[0.15em]",
-                      isToday ? "text-[#DA4E24]" : "text-white/30",
-                    )}
-                  >
-                    {day}
+                <div key={key} className="flex items-center gap-1">
+                  <div className={cn("w-1.5 h-1.5 rounded-full", cfg.dotClass)} />
+                  <span className="text-[9px] text-white/20 font-medium">
+                    {statusCounts[key]}
                   </span>
-                  {dateStr && (
-                    <p
-                      className={cn(
-                        "text-[10px] mt-1 font-medium",
-                        isToday ? "text-[#DA4E24]/70" : "text-white/15",
-                      )}
-                    >
-                      {dateStr}
-                    </p>
-                  )}
-                </motion.div>
-              );
-            })}
-          </div>
-
-          {/* Day cells */}
-          <div className="grid grid-cols-7 gap-2">
-            {padded.map((day, di) => {
-              const hasPosts = day.posts.length > 0;
-
-              return (
-                <motion.div
-                  key={di}
-                  initial={{ opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: di * 0.04, duration: 0.35 }}
-                  className={cn(
-                    "rounded-xl border min-h-[150px] p-2.5 space-y-2 transition-all duration-200",
-                    hasPosts
-                      ? `${surface.subtle.border} bg-gradient-to-b from-white/[0.02] to-transparent hover:border-white/[0.10]`
-                      : "border-white/[0.04] border-dashed bg-transparent",
-                  )}
-                >
-                  {day.posts.map((post, pi) => (
-                    <PostCard
-                      key={pi}
-                      post={post}
-                      dayIndex={di}
-                      postIndex={pi}
-                    />
-                  ))}
-
-                  {/* Empty state */}
-                  {!hasPosts && day.date && (
-                    <div className="flex items-center justify-center h-full min-h-[100px]">
-                      <span className="text-[10px] text-white/10 font-medium">
-                        No posts
-                      </span>
-                    </div>
-                  )}
-                </motion.div>
+                </div>
               );
             })}
           </div>
         </div>
       </div>
 
-      {/* Insights */}
-      <InsightsSection insights={insights || []} delay={0.4} />
+      {/* Agenda view — grouped by day */}
+      <div className="space-y-4">
+        {days.map((day, di) => {
+          if (day.posts.length === 0) return null;
+          const isCollapsed = collapsedDays.has(di);
+
+          return (
+            <motion.div
+              key={di}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: di * 0.05, duration: 0.3 }}
+            >
+              {/* Day header */}
+              <button
+                onClick={() => toggleDay(di)}
+                className="flex items-center gap-3 mb-2 w-full group/day"
+              >
+                <span className="text-[11px] font-bold text-white/50 uppercase tracking-wider">
+                  {day.date}
+                </span>
+                <div className="flex-1 h-px bg-white/[0.04]" />
+                <span className="text-[10px] text-white/20 tabular-nums">
+                  {day.posts.length} post{day.posts.length !== 1 ? "s" : ""}
+                </span>
+                <motion.div
+                  animate={{ rotate: isCollapsed ? -90 : 0 }}
+                  transition={{ duration: 0.15 }}
+                >
+                  <ChevronDown className="w-3.5 h-3.5 text-white/15" />
+                </motion.div>
+              </button>
+
+              {/* Posts */}
+              <AnimatePresence>
+                {!isCollapsed && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: "auto" }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                    className="space-y-2 overflow-hidden"
+                  >
+                    {day.posts.map((post, pi) => (
+                      <PostRow
+                        key={pi}
+                        post={post}
+                        index={di * 3 + pi}
+                      />
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
+          );
+        })}
+
+        {/* Days with no posts summary */}
+        {days.filter((d) => d.posts.length === 0).length > 0 && (
+          <div className="flex items-center gap-2 pt-2">
+            <Circle className="w-3 h-3 text-white/10" />
+            <span className="text-[10px] text-white/15">
+              {days.filter((d) => d.posts.length === 0).length} day
+              {days.filter((d) => d.posts.length === 0).length !== 1
+                ? "s"
+                : ""}{" "}
+              with no content planned
+            </span>
+          </div>
+        )}
+      </div>
+
+      <InsightsSection insights={insights || []} delay={0.3} />
     </div>
   );
 }
