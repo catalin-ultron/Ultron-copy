@@ -1,7 +1,15 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { ExternalLink, Copy, Check, ZoomIn, ZoomOut, Monitor } from "lucide-react";
+import { motion } from "framer-motion";
+import {
+  ExternalLink,
+  Copy,
+  Check,
+  ZoomIn,
+  ZoomOut,
+  Monitor,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface HTMLPreviewProps {
@@ -29,47 +37,76 @@ export default function HTMLPreview({ html, title }: HTMLPreviewProps) {
   };
 
   return (
-    <div className="space-y-0 rounded-2xl border border-white/[0.06] overflow-hidden">
-      {/* Toolbar */}
-      <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-white/[0.03] to-transparent border-b border-white/[0.06]">
+    <motion.div
+      initial={{ opacity: 0, y: 12 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: [0.25, 0.46, 0.45, 0.94] }}
+      className="rounded-2xl border border-white/[0.06] overflow-hidden"
+    >
+      {/* Browser chrome toolbar */}
+      <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-white/[0.04] to-white/[0.01] border-b border-white/[0.06]">
         <div className="flex items-center gap-2.5">
-          {/* Traffic lights */}
+          {/* Traffic light dots */}
           <div className="flex items-center gap-1.5 mr-2">
             <div className="w-2.5 h-2.5 rounded-full bg-[#FF5F57]" />
             <div className="w-2.5 h-2.5 rounded-full bg-[#FEBC2E]" />
             <div className="w-2.5 h-2.5 rounded-full bg-[#28C840]" />
           </div>
-          {title && (
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-white/[0.03] border border-white/[0.04]">
-              <Monitor className="w-3 h-3 text-white/25" />
-              <span className="text-[10px] font-medium text-white/40">{title}</span>
-            </div>
-          )}
+
+          {/* Title bar */}
+          <div className="flex items-center gap-1.5 px-3 py-1 rounded-md bg-white/[0.03] border border-white/[0.05]">
+            <Monitor className="w-3 h-3 text-white/25" />
+            <span className="text-[10px] font-medium text-white/40">
+              {title || "Preview"}
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-0.5">
+          {/* Zoom controls */}
           <button
-            onClick={() => setZoom(Math.max(50, zoom - 25))}
-            className={cn("p-2 rounded-lg hover:bg-white/[0.06] text-white/25 hover:text-white/60 transition-colors")}
+            onClick={() => setZoom((z) => Math.max(50, z - 25))}
+            disabled={zoom <= 50}
+            className={cn(
+              "p-2 rounded-lg transition-colors",
+              zoom <= 50
+                ? "text-white/10 cursor-not-allowed"
+                : "text-white/25 hover:text-white/60 hover:bg-white/[0.06]"
+            )}
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
-          <span className="text-[10px] text-white/20 font-mono w-8 text-center tabular-nums">{zoom}%</span>
+          <span className="text-[10px] text-white/25 font-mono w-9 text-center tabular-nums select-none">
+            {zoom}%
+          </span>
           <button
-            onClick={() => setZoom(Math.min(150, zoom + 25))}
-            className="p-2 rounded-lg hover:bg-white/[0.06] text-white/25 hover:text-white/60 transition-colors"
+            onClick={() => setZoom((z) => Math.min(150, z + 25))}
+            disabled={zoom >= 150}
+            className={cn(
+              "p-2 rounded-lg transition-colors",
+              zoom >= 150
+                ? "text-white/10 cursor-not-allowed"
+                : "text-white/25 hover:text-white/60 hover:bg-white/[0.06]"
+            )}
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
 
           <div className="w-px h-4 bg-white/[0.06] mx-2" />
 
+          {/* Copy button */}
           <button
             onClick={handleCopy}
             className="p-2 rounded-lg hover:bg-white/[0.06] text-white/25 hover:text-white/60 transition-colors"
           >
-            {copied ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+            {copied ? (
+              <Check className="w-3.5 h-3.5 text-emerald-400" />
+            ) : (
+              <Copy className="w-3.5 h-3.5" />
+            )}
           </button>
+
+          {/* Open in new tab */}
           <button
             onClick={handleOpenTab}
             className="p-2 rounded-lg hover:bg-white/[0.06] text-white/25 hover:text-white/60 transition-colors"
@@ -79,13 +116,13 @@ export default function HTMLPreview({ html, title }: HTMLPreviewProps) {
         </div>
       </div>
 
-      {/* Preview */}
-      <div className="bg-white" style={{ height: 420 }}>
+      {/* Preview area */}
+      <div className="bg-white" style={{ height: 420, overflow: "hidden" }}>
         <iframe
           ref={iframeRef}
           srcDoc={html}
           sandbox="allow-scripts"
-          className="w-full h-full border-0"
+          className="border-0"
           style={{
             transform: `scale(${zoom / 100})`,
             transformOrigin: "top left",
@@ -95,6 +132,6 @@ export default function HTMLPreview({ html, title }: HTMLPreviewProps) {
           title={title || "HTML Preview"}
         />
       </div>
-    </div>
+    </motion.div>
   );
 }

@@ -1,97 +1,100 @@
 "use client";
 
+import React, { Suspense } from "react";
 import dynamic from "next/dynamic";
+import { motion } from "framer-motion";
+import { cn } from "@/lib/utils";
 
-const ComparisonTable = dynamic(() => import("./ComparisonTable"), { ssr: false });
-const KanbanBoard = dynamic(() => import("./KanbanBoard"), { ssr: false });
-const ScoreCard = dynamic(() => import("./ScoreCard"), { ssr: false });
-const ContentCalendar = dynamic(() => import("./ContentCalendar"), { ssr: false });
-const SequenceBuilder = dynamic(() => import("./SequenceBuilder"), { ssr: false });
-const PricingCards = dynamic(() => import("./PricingCards"), { ssr: false });
-const ChartComponent = dynamic(() => import("./Chart"), { ssr: false });
-const Timeline = dynamic(() => import("./Timeline"), { ssr: false });
-const HTMLPreview = dynamic(() => import("./HTMLPreview"), { ssr: false });
-const FunnelChart = dynamic(() => import("./FunnelChart"), { ssr: false });
+// ---------------------------------------------------------------------------
+// Dynamic registry – every canvas type maps to a lazy-loaded component.
+// SSR is disabled so heavy visualisations don't bloat the initial payload.
+// ---------------------------------------------------------------------------
 
-interface CanvasBlockProps {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const registry: Record<string, React.ComponentType<any>> = {
+  comparison_table: dynamic(() => import("./ComparisonTable"), { ssr: false }),
+  kanban: dynamic(() => import("./KanbanBoard"), { ssr: false }),
+  score_card: dynamic(() => import("./ScoreCard"), { ssr: false }),
+  content_calendar: dynamic(() => import("./ContentCalendar"), { ssr: false }),
+  sequence: dynamic(() => import("./SequenceBuilder"), { ssr: false }),
+  pricing_cards: dynamic(() => import("./PricingCards"), { ssr: false }),
+  chart: dynamic(() => import("./Chart"), { ssr: false }),
+  timeline: dynamic(() => import("./Timeline"), { ssr: false }),
+  html_preview: dynamic(() => import("./HTMLPreview"), { ssr: false }),
+  funnel: dynamic(() => import("./FunnelChart"), { ssr: false }),
+};
+
+// ---------------------------------------------------------------------------
+// Loading indicator – three softly pulsing dots
+// ---------------------------------------------------------------------------
+
+function LoadingDots() {
+  return (
+    <div className="flex items-center justify-center py-20">
+      <div className="flex items-center gap-1.5">
+        {[0, 1, 2].map((i) => (
+          <motion.span
+            key={i}
+            className="block h-1.5 w-1.5 rounded-full bg-white/30"
+            animate={{ opacity: [0.2, 0.7, 0.2], scale: [0.85, 1.15, 0.85] }}
+            transition={{
+              duration: 1.4,
+              repeat: Infinity,
+              ease: "easeInOut",
+              delay: i * 0.18,
+            }}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Unknown-type fallback
+// ---------------------------------------------------------------------------
+
+function UnknownBlock({ type }: { type: string }) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+      <span className="inline-block rounded-full border border-amber-500/20 bg-amber-500/[0.06] px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+        {type}
+      </span>
+      <p className="text-sm text-white/40">
+        This component type is not available yet.
+      </p>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// CanvasBlock – public API
+// ---------------------------------------------------------------------------
+
+export interface CanvasBlockProps {
   type: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   data: Record<string, any>;
-  loading?: boolean;
+  className?: string;
 }
 
-function Skeleton() {
+export default function CanvasBlock({ type, data, className }: CanvasBlockProps) {
+  const Component = registry[type];
+
   return (
-    <div className="rounded-2xl border border-white/[0.06] p-6 space-y-4 overflow-hidden relative">
-      {/* Shimmer overlay */}
-      <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-white/[0.03] to-transparent" />
-
-      <div className="flex items-center gap-3">
-        <div className="w-8 h-8 rounded-lg bg-white/[0.04]" />
-        <div className="h-4 w-1/4 rounded-md bg-white/[0.04]" />
-      </div>
-      <div className="space-y-2.5">
-        <div className="h-3 w-full rounded bg-white/[0.03]" />
-        <div className="h-3 w-5/6 rounded bg-white/[0.03]" />
-        <div className="h-3 w-3/4 rounded bg-white/[0.03]" />
-      </div>
-      <div className="grid grid-cols-3 gap-3 pt-2">
-        <div className="h-24 rounded-xl bg-white/[0.02] border border-white/[0.03]" />
-        <div className="h-24 rounded-xl bg-white/[0.02] border border-white/[0.03]" />
-        <div className="h-24 rounded-xl bg-white/[0.02] border border-white/[0.03]" />
-      </div>
-
-      <style jsx>{`
-        @keyframes shimmer {
-          100% { transform: translateX(200%); }
-        }
-      `}</style>
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-white/[0.02] to-transparent p-6",
+        className,
+      )}
+    >
+      {Component ? (
+        <Suspense fallback={<LoadingDots />}>
+          <Component {...data} />
+        </Suspense>
+      ) : (
+        <UnknownBlock type={type} />
+      )}
     </div>
   );
 }
-
-function FallbackJSON({ type, data }: { type: string; data: Record<string, unknown> }) {
-  return (
-    <div className="rounded-2xl border border-white/[0.06] p-5 space-y-3 bg-gradient-to-b from-white/[0.02] to-transparent">
-      <div className="flex items-center gap-2.5">
-        <span className="text-[10px] px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/15 font-mono font-bold">
-          {type}
-        </span>
-        <span className="text-[10px] text-white/25">Unknown component type</span>
-      </div>
-      <pre className="text-[10px] text-white/35 font-mono overflow-auto max-h-[200px] bg-white/[0.01] rounded-xl p-4 border border-white/[0.04] leading-relaxed">
-        {JSON.stringify(data, null, 2)}
-      </pre>
-    </div>
-  );
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const REGISTRY: Record<string, React.ComponentType<any>> = {
-  comparison_table: ComparisonTable,
-  kanban: KanbanBoard,
-  score_card: ScoreCard,
-  content_calendar: ContentCalendar,
-  sequence: SequenceBuilder,
-  pricing_cards: PricingCards,
-  chart: ChartComponent,
-  timeline: Timeline,
-  html_preview: HTMLPreview,
-  funnel: FunnelChart,
-};
-
-export default function CanvasBlock({ type, data, loading }: CanvasBlockProps) {
-  if (loading) return <Skeleton />;
-
-  const Component = REGISTRY[type];
-
-  if (!Component) return <FallbackJSON type={type} data={data} />;
-
-  return (
-    <div className="rounded-2xl border border-white/[0.06] p-6 bg-gradient-to-b from-white/[0.015] to-transparent">
-      <Component {...data} />
-    </div>
-  );
-}
-
-export { REGISTRY };

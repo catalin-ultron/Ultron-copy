@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import React from "react";
 import { motion } from "framer-motion";
+import { ExternalLink, Lightbulb } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { ExternalLink, TrendingUp, TrendingDown, Minus } from "lucide-react";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
 
 interface DimensionValue {
   value: string;
@@ -17,155 +21,272 @@ interface Entity {
   dimensions: Record<string, DimensionValue>;
 }
 
-interface ComparisonTableProps {
+export interface ComparisonTableProps {
   entities: Entity[];
+  insights?: string[];
 }
 
-function getScoreGrade(score?: number) {
-  if (score === undefined) return { label: "—", color: "text-white/30", bg: "", icon: Minus };
-  if (score >= 8) return { label: "Excellent", color: "text-emerald-400", bg: "bg-emerald-500/[0.07]", icon: TrendingUp };
-  if (score >= 6) return { label: "Good", color: "text-sky-400", bg: "bg-sky-500/[0.07]", icon: TrendingUp };
-  if (score >= 4) return { label: "Fair", color: "text-amber-400", bg: "bg-amber-500/[0.07]", icon: Minus };
-  return { label: "Weak", color: "text-red-400", bg: "bg-red-500/[0.07]", icon: TrendingDown };
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+function scoreColor(score: number): string {
+  if (score >= 8) return "bg-emerald-400";
+  if (score >= 6) return "bg-sky-400";
+  if (score >= 4) return "bg-amber-400";
+  return "bg-red-400";
 }
 
-function ScoreBar({ score }: { score?: number }) {
-  if (score === undefined) return null;
-  const pct = score * 10;
-  const color = score >= 8 ? "#34d399" : score >= 6 ? "#38bdf8" : score >= 4 ? "#fbbf24" : "#f87171";
+function initial(name: string): string {
+  return name.charAt(0).toUpperCase();
+}
+
+function initialBg(name: string): string {
+  const colors = [
+    "bg-[#DA4E24]/20 text-[#DA4E24]",
+    "bg-sky-500/20 text-sky-400",
+    "bg-emerald-500/20 text-emerald-400",
+    "bg-violet-500/20 text-violet-400",
+    "bg-amber-500/20 text-amber-400",
+    "bg-pink-500/20 text-pink-400",
+  ];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  }
+  return colors[Math.abs(hash) % colors.length];
+}
+
+// ---------------------------------------------------------------------------
+// Sub-components
+// ---------------------------------------------------------------------------
+
+function EntityHeader({ entity }: { entity: Entity }) {
   return (
-    <div className="w-full h-1 rounded-full bg-white/[0.04] mt-1.5 overflow-hidden">
-      <motion.div
-        className="h-full rounded-full"
-        style={{ background: color }}
-        initial={{ width: 0 }}
-        animate={{ width: `${pct}%` }}
-        transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
-      />
+    <div className="flex flex-col items-center gap-2.5 px-2">
+      {entity.logo ? (
+        <img
+          src={entity.logo}
+          alt={entity.name}
+          className="h-10 w-10 rounded-xl object-cover"
+        />
+      ) : (
+        <div
+          className={cn(
+            "flex h-10 w-10 items-center justify-center rounded-xl text-base font-bold",
+            initialBg(entity.name),
+          )}
+        >
+          {initial(entity.name)}
+        </div>
+      )}
+      <span className="text-center text-sm font-semibold text-white/90">
+        {entity.name}
+      </span>
     </div>
   );
 }
 
-export default function ComparisonTable({ entities }: ComparisonTableProps) {
-  const [hoveredCell, setHoveredCell] = useState<string | null>(null);
-
-  if (entities.length === 0) return null;
-  const dimensions = Object.keys(entities[0].dimensions);
-
-  // Find winner per dimension
-  const winners: Record<string, string> = {};
-  dimensions.forEach((dim) => {
-    let best = -1;
-    let bestName = "";
-    entities.forEach((e) => {
-      const s = e.dimensions[dim]?.score ?? -1;
-      if (s > best) { best = s; bestName = e.name; }
-    });
-    if (best > 0) winners[dim] = bestName;
-  });
+function ScoreBar({
+  score,
+  delay,
+  isBest,
+}: {
+  score: number;
+  delay: number;
+  isBest: boolean;
+}) {
+  const pct = Math.min(Math.max((score / 10) * 100, 0), 100);
 
   return (
-    <div className="space-y-4">
-      {/* Entity Headers */}
-      <div className="grid gap-3" style={{ gridTemplateColumns: `180px repeat(${entities.length}, 1fr)` }}>
-        <div />
-        {entities.map((entity, i) => (
-          <motion.div
-            key={entity.name}
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: i * 0.1 }}
-            className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent border border-white/[0.06]"
+    <div className="mt-2 flex items-center gap-2">
+      <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-white/[0.04]">
+        <motion.div
+          className={cn("absolute inset-y-0 left-0 rounded-full", scoreColor(score))}
+          initial={{ width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: 0.6, ease: "easeOut", delay }}
+        />
+      </div>
+      {isBest && (
+        <span className="shrink-0 rounded bg-emerald-400/10 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-emerald-400">
+          Best
+        </span>
+      )}
+    </div>
+  );
+}
+
+function CellValue({
+  dimValue,
+  delay,
+  isBest,
+}: {
+  dimValue: DimensionValue | undefined;
+  delay: number;
+  isBest: boolean;
+}) {
+  if (!dimValue) {
+    return (
+      <div className="p-5 text-sm text-white/20">&mdash;</div>
+    );
+  }
+
+  return (
+    <div className="group relative p-5">
+      <div className="flex items-start gap-1.5">
+        <span className="text-sm leading-relaxed text-white/70">
+          {dimValue.value}
+        </span>
+        {dimValue.source_url && (
+          <a
+            href={dimValue.source_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-0.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
           >
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-white/[0.1] to-white/[0.03] border border-white/[0.08] flex items-center justify-center text-sm font-bold text-white/70">
-              {entity.name[0]}
-            </div>
-            <div>
-              <p className="text-sm font-semibold text-white">{entity.name}</p>
-            </div>
-          </motion.div>
+            <ExternalLink className="h-3 w-3 text-white/30 hover:text-white/60" />
+          </a>
+        )}
+      </div>
+      {dimValue.score !== undefined && (
+        <ScoreBar score={dimValue.score} delay={delay} isBest={isBest} />
+      )}
+    </div>
+  );
+}
+
+function InsightsSection({ insights }: { insights: string[] }) {
+  return (
+    <div className="mt-6 rounded-xl border border-amber-500/[0.08] bg-amber-500/[0.04] p-4">
+      <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400/70">
+        <Lightbulb className="h-3.5 w-3.5" />
+        Key Insights
+      </div>
+      <ul className="space-y-2.5">
+        {insights.map((insight, i) => (
+          <li key={i} className="flex items-start gap-2.5">
+            <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400/50" />
+            <span className="text-sm leading-relaxed text-white/60">
+              {insight}
+            </span>
+          </li>
         ))}
+      </ul>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Main component
+// ---------------------------------------------------------------------------
+
+export default function ComparisonTable({
+  entities,
+  insights,
+}: ComparisonTableProps) {
+  // Collect all unique dimension keys, maintaining insertion order from the
+  // first entity that declares them.
+  const dimensionKeys = React.useMemo(() => {
+    const seen = new Set<string>();
+    const keys: string[] = [];
+    for (const entity of entities) {
+      for (const key of Object.keys(entity.dimensions)) {
+        if (!seen.has(key)) {
+          seen.add(key);
+          keys.push(key);
+        }
+      }
+    }
+    return keys;
+  }, [entities]);
+
+  // Pre-compute best entity index per dimension (highest score wins).
+  const bestPerDimension = React.useMemo(() => {
+    const map: Record<string, number> = {};
+    for (const dim of dimensionKeys) {
+      let bestIdx = -1;
+      let bestScore = -1;
+      entities.forEach((entity, idx) => {
+        const s = entity.dimensions[dim]?.score;
+        if (s !== undefined && s > bestScore) {
+          bestScore = s;
+          bestIdx = idx;
+        }
+      });
+      if (bestIdx >= 0) map[dim] = bestIdx;
+    }
+    return map;
+  }, [entities, dimensionKeys]);
+
+  // Column width: dimension label gets a fixed min, entities share the rest.
+  const entityColStyle: React.CSSProperties = {
+    minWidth: entities.length > 3 ? 220 : undefined,
+  };
+
+  return (
+    <div className="w-full">
+      {/* Scrollable wrapper */}
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse">
+          {/* ---- Header row: entity cards ---- */}
+          <thead>
+            <tr>
+              {/* Spacer for the dimension label column */}
+              <th className="min-w-[180px] p-5" />
+              {entities.map((entity, i) => (
+                <th key={i} className="p-5" style={entityColStyle}>
+                  <EntityHeader entity={entity} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+
+          {/* ---- Dimension rows ---- */}
+          <tbody>
+            {dimensionKeys.map((dim, rowIdx) => (
+              <motion.tr
+                key={dim}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{
+                  duration: 0.35,
+                  ease: "easeOut",
+                  delay: rowIdx * 0.03,
+                }}
+                className="border-t border-white/[0.04]"
+              >
+                {/* Dimension label */}
+                <td className="min-w-[180px] p-5 align-top">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-white/40">
+                    {dim.replace(/_/g, " ")}
+                  </span>
+                </td>
+
+                {/* Entity values */}
+                {entities.map((entity, eIdx) => (
+                  <td
+                    key={eIdx}
+                    className="align-top"
+                    style={entityColStyle}
+                  >
+                    <CellValue
+                      dimValue={entity.dimensions[dim]}
+                      delay={rowIdx * 0.03 + 0.15}
+                      isBest={bestPerDimension[dim] === eIdx}
+                    />
+                  </td>
+                ))}
+              </motion.tr>
+            ))}
+          </tbody>
+        </table>
       </div>
 
-      {/* Dimension Rows */}
-      <div className="rounded-xl border border-white/[0.06] overflow-hidden">
-        {dimensions.map((dim, di) => (
-          <motion.div
-            key={dim}
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: di * 0.05 }}
-            className={cn(
-              "grid gap-0 items-stretch",
-              di < dimensions.length - 1 && "border-b border-white/[0.04]"
-            )}
-            style={{ gridTemplateColumns: `180px repeat(${entities.length}, 1fr)` }}
-          >
-            {/* Dimension label */}
-            <div className="px-4 py-3.5 flex items-center border-r border-white/[0.04] bg-white/[0.01]">
-              <span className="text-[11px] font-semibold text-white/50 uppercase tracking-wider">
-                {dim.replace(/_/g, " ")}
-              </span>
-            </div>
-
-            {/* Entity cells */}
-            {entities.map((entity, ei) => {
-              const cell = entity.dimensions[dim];
-              if (!cell) return <div key={entity.name} className="px-4 py-3.5 text-xs text-white/20">—</div>;
-
-              const grade = getScoreGrade(cell.score);
-              const isWinner = winners[dim] === entity.name;
-              const cellKey = `${entity.name}-${dim}`;
-              const isHovered = hoveredCell === cellKey;
-
-              return (
-                <div
-                  key={entity.name}
-                  className={cn(
-                    "px-4 py-3.5 relative transition-colors duration-200",
-                    grade.bg,
-                    ei < entities.length - 1 && "border-r border-white/[0.04]",
-                    isHovered && "bg-white/[0.03]"
-                  )}
-                  onMouseEnter={() => setHoveredCell(cellKey)}
-                  onMouseLeave={() => setHoveredCell(null)}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs text-white/80 leading-relaxed">{cell.value}</p>
-                      <ScoreBar score={cell.score} />
-                    </div>
-                    <div className="flex items-center gap-1.5 flex-shrink-0">
-                      {cell.score !== undefined && (
-                        <span className={cn("text-[11px] font-bold tabular-nums", grade.color)}>
-                          {cell.score}
-                        </span>
-                      )}
-                      {isWinner && (
-                        <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold border border-emerald-500/20">
-                          TOP
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Source tooltip */}
-                  {cell.source_url && isHovered && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="absolute z-20 bottom-full left-4 mb-2 flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] bg-[#16161b] border border-white/[0.1] rounded-lg text-white/50 shadow-2xl shadow-black/40"
-                    >
-                      <ExternalLink className="w-2.5 h-2.5" />
-                      {cell.source_url}
-                    </motion.div>
-                  )}
-                </div>
-              );
-            })}
-          </motion.div>
-        ))}
-      </div>
+      {/* ---- Insights ---- */}
+      {insights && insights.length > 0 && (
+        <InsightsSection insights={insights} />
+      )}
     </div>
   );
 }
