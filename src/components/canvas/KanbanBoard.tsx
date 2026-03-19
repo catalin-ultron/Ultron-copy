@@ -1,5 +1,8 @@
 "use client";
 
+import { motion } from "framer-motion";
+import { GripVertical } from "lucide-react";
+
 interface KanbanCard {
   id: string;
   title: string;
@@ -19,88 +22,117 @@ interface KanbanBoardProps {
   columns: KanbanColumn[];
 }
 
-function scoreRing(score?: number) {
-  if (score === undefined) return null;
-  const color = score >= 70 ? "#34C759" : score >= 40 ? "#FFD60A" : "#FF453A";
+const COLUMN_ACCENTS: Record<string, string> = {
+  new: "#6366f1",
+  contacted: "#8b5cf6",
+  qualified: "#f59e0b",
+  won: "#22c55e",
+  lost: "#ef4444",
+};
+
+function getAccent(name: string): string {
+  return COLUMN_ACCENTS[name.toLowerCase()] || "#DA4E24";
+}
+
+function ScoreRing({ score }: { score: number }) {
+  const r = 13;
+  const circ = 2 * Math.PI * r;
+  const offset = circ - (score / 100) * circ;
+  const color = score >= 70 ? "#22c55e" : score >= 40 ? "#f59e0b" : "#ef4444";
+
   return (
-    <div
-      className="w-7 h-7 rounded-full flex items-center justify-center text-[9px] font-bold flex-shrink-0"
-      style={{
-        background: `conic-gradient(${color} ${score * 3.6}deg, rgba(255,255,255,0.06) 0deg)`,
-      }}
-    >
-      <div className="w-5 h-5 rounded-full bg-[#0a0a0f] flex items-center justify-center" style={{ color }}>
-        {score}
+    <div className="relative w-9 h-9 flex-shrink-0">
+      <svg width="36" height="36" className="-rotate-90">
+        <circle cx="18" cy="18" r={r} fill="none" stroke="rgba(255,255,255,0.04)" strokeWidth="3" />
+        <motion.circle
+          cx="18" cy="18" r={r} fill="none"
+          stroke={color} strokeWidth="3"
+          strokeDasharray={circ}
+          strokeLinecap="round"
+          initial={{ strokeDashoffset: circ }}
+          animate={{ strokeDashoffset: offset }}
+          transition={{ duration: 0.8, ease: "easeOut", delay: 0.3 }}
+        />
+      </svg>
+      <div className="absolute inset-0 flex items-center justify-center">
+        <span className="text-[9px] font-bold tabular-nums" style={{ color }}>{score}</span>
       </div>
     </div>
   );
 }
 
-const columnColors: Record<string, string> = {
-  new: "#0098F3",
-  contacted: "#AF52DE",
-  qualified: "#FFD60A",
-  won: "#34C759",
-  lost: "#FF453A",
-};
-
-function getColumnColor(name: string): string {
-  const key = name.toLowerCase();
-  return columnColors[key] || "#DA4E24";
-}
-
 export default function KanbanBoard({ columns }: KanbanBoardProps) {
   return (
-    <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(200px, 1fr))` }}>
-      {columns.map((col) => {
-        const color = getColumnColor(col.name);
-        return (
-          <div key={col.id} className="space-y-2">
-            <div className="flex items-center justify-between px-3 py-2 rounded-lg" style={{ background: `${color}08`, borderLeft: `2px solid ${color}` }}>
-              <span className="text-xs font-semibold text-white">{col.name}</span>
-              <span
-                className="text-[10px] font-mono px-1.5 py-0.5 rounded"
-                style={{ background: `${color}15`, color }}
-              >
-                {col.cards.length}
-              </span>
-            </div>
-            <div className="space-y-2">
-              {col.cards.map((card) => (
-                <div
-                  key={card.id}
-                  className="border border-white/[0.06] rounded-lg p-3 space-y-2 hover:border-white/[0.12] transition-all hover:bg-white/[0.01] cursor-default"
+    <div className="overflow-x-auto pb-2">
+      <div className="grid gap-3 min-w-[800px]" style={{ gridTemplateColumns: `repeat(${columns.length}, minmax(200px, 1fr))` }}>
+        {columns.map((col, ci) => {
+          const accent = getAccent(col.name);
+          return (
+            <motion.div
+              key={col.id}
+              initial={{ opacity: 0, y: 15 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: ci * 0.08 }}
+              className="space-y-2.5"
+            >
+              {/* Column header */}
+              <div className="flex items-center gap-2.5 px-1">
+                <div className="w-2 h-2 rounded-full" style={{ background: accent }} />
+                <span className="text-xs font-semibold text-white/80 flex-1">{col.name}</span>
+                <span
+                  className="text-[10px] font-bold tabular-nums px-2 py-0.5 rounded-md"
+                  style={{ background: `${accent}15`, color: accent }}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-white truncate">{card.title}</p>
-                      {card.subtitle && (
-                        <p className="text-[10px] text-white/40 truncate mt-0.5">{card.subtitle}</p>
-                      )}
+                  {col.cards.length}
+                </span>
+              </div>
+
+              {/* Cards */}
+              <div className="space-y-2">
+                {col.cards.map((card, ki) => (
+                  <motion.div
+                    key={card.id}
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: ci * 0.08 + ki * 0.05 }}
+                    className="group rounded-xl border border-white/[0.06] bg-gradient-to-b from-white/[0.025] to-transparent p-3.5 space-y-2.5 hover:border-white/[0.12] hover:shadow-lg hover:shadow-black/20 transition-all duration-200 cursor-default"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-start gap-2 min-w-0 flex-1">
+                        <GripVertical className="w-3.5 h-3.5 text-white/[0.08] group-hover:text-white/20 mt-0.5 flex-shrink-0 transition-colors" />
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-medium text-white leading-tight truncate">{card.title}</p>
+                          {card.subtitle && (
+                            <p className="text-[10px] text-white/35 mt-0.5 truncate">{card.subtitle}</p>
+                          )}
+                        </div>
+                      </div>
+                      {card.score !== undefined && <ScoreRing score={card.score} />}
                     </div>
-                    {scoreRing(card.score)}
-                  </div>
-                  {card.note && (
-                    <p className="text-[10px] text-white/35 line-clamp-2">{card.note}</p>
-                  )}
-                  {card.tags && card.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {card.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="text-[9px] px-1.5 py-0.5 rounded bg-white/[0.04] text-white/40 border border-white/[0.06]"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        );
-      })}
+
+                    {card.note && (
+                      <p className="text-[10px] text-white/30 leading-relaxed line-clamp-2 pl-5">{card.note}</p>
+                    )}
+
+                    {card.tags && card.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-1 pl-5">
+                        {card.tags.map((tag) => (
+                          <span
+                            key={tag}
+                            className="text-[9px] px-2 py-0.5 rounded-full bg-white/[0.03] text-white/35 border border-white/[0.06] font-medium"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </motion.div>
+                ))}
+              </div>
+            </motion.div>
+          );
+        })}
+      </div>
     </div>
   );
 }

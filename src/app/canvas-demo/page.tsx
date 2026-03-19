@@ -324,34 +324,54 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
 export default function CanvasDemoPage() {
   return (
     <div className="min-h-screen bg-[#0a0a0f] text-white p-6 lg:p-10">
-      <div className="max-w-5xl mx-auto space-y-10">
+      <div className="max-w-5xl mx-auto space-y-12">
         {/* Header */}
-        <div className="space-y-2">
-          <h1 className="text-2xl font-bold text-white tracking-tight">Ultron Canvas Components</h1>
-          <p className="text-sm text-white/40">
-            Visual component library for rich agent outputs. These render in chat, deployments, and client portals.
+        <div className="space-y-3 pt-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#DA4E24] to-[#DA4E24]/60 flex items-center justify-center text-white font-black text-sm">
+              U
+            </div>
+            <div>
+              <h1 className="text-2xl font-black text-white tracking-tight">Ultron Canvas</h1>
+              <p className="text-xs text-white/30 mt-0.5">Visual component library &middot; Internal review</p>
+            </div>
+          </div>
+          <p className="text-sm text-white/40 max-w-xl leading-relaxed">
+            Rich visual outputs for chat, deployments, and client portals. Each component is data-driven and renders from structured JSON.
           </p>
         </div>
 
         {/* Skeleton Loading Demo */}
         <div className="space-y-3">
-          <h2 className="text-xs font-semibold text-white/40 uppercase tracking-wider">Loading State</h2>
+          <div className="flex items-center gap-2">
+            <div className="w-1 h-4 rounded-full bg-white/10" />
+            <h2 className="text-xs font-bold text-white/40 uppercase tracking-widest">Loading State</h2>
+          </div>
           <CanvasBlock type="comparison_table" data={{}} loading />
         </div>
 
         {/* Fallback Demo */}
         <div className="space-y-3">
-          <h2 className="text-xs font-semibold text-white/40 uppercase tracking-wider">Unknown Type Fallback</h2>
+          <div className="flex items-center gap-2">
+            <div className="w-1 h-4 rounded-full bg-amber-500/30" />
+            <h2 className="text-xs font-bold text-white/40 uppercase tracking-widest">Unknown Type Fallback</h2>
+          </div>
           <CanvasBlock type="unknown_widget" data={{ message: "This type is not registered", count: 42 }} />
         </div>
 
         {/* All Components */}
-        {SECTIONS.map((section) => (
-          <div key={section.title} className="space-y-3">
-            <h2 className="text-xs font-semibold text-white/40 uppercase tracking-wider">{section.title}</h2>
-            <CanvasBlock type={section.type} data={section.data} />
-          </div>
-        ))}
+        {SECTIONS.map((section, i) => {
+          const colors = ["#DA4E24", "#3b82f6", "#22c55e", "#a855f7", "#f59e0b", "#ef4444", "#0ea5e9", "#ec4899", "#6366f1", "#14b8a6", "#f97316", "#8b5cf6"];
+          return (
+            <div key={section.title} className="space-y-3">
+              <div className="flex items-center gap-2">
+                <div className="w-1 h-4 rounded-full" style={{ background: colors[i % colors.length] }} />
+                <h2 className="text-xs font-bold text-white/40 uppercase tracking-widest">{section.title}</h2>
+              </div>
+              <CanvasBlock type={section.type} data={section.data} />
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { cn } from "@/lib/utils";
 
 const ComparisonTable = dynamic(() => import("./ComparisonTable"), { ssr: false });
 const KanbanBoard = dynamic(() => import("./KanbanBoard"), { ssr: false });
@@ -23,32 +22,44 @@ interface CanvasBlockProps {
 
 function Skeleton() {
   return (
-    <div className="rounded-xl border border-white/[0.06] p-5 space-y-3 animate-pulse">
-      <div className="h-4 w-1/3 rounded bg-white/[0.06]" />
-      <div className="space-y-2">
-        <div className="h-3 w-full rounded bg-white/[0.04]" />
-        <div className="h-3 w-5/6 rounded bg-white/[0.04]" />
-        <div className="h-3 w-4/6 rounded bg-white/[0.04]" />
+    <div className="rounded-2xl border border-white/[0.06] p-6 space-y-4 overflow-hidden relative">
+      {/* Shimmer overlay */}
+      <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-white/[0.03] to-transparent" />
+
+      <div className="flex items-center gap-3">
+        <div className="w-8 h-8 rounded-lg bg-white/[0.04]" />
+        <div className="h-4 w-1/4 rounded-md bg-white/[0.04]" />
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        <div className="h-20 rounded-lg bg-white/[0.03]" />
-        <div className="h-20 rounded-lg bg-white/[0.03]" />
-        <div className="h-20 rounded-lg bg-white/[0.03]" />
+      <div className="space-y-2.5">
+        <div className="h-3 w-full rounded bg-white/[0.03]" />
+        <div className="h-3 w-5/6 rounded bg-white/[0.03]" />
+        <div className="h-3 w-3/4 rounded bg-white/[0.03]" />
       </div>
+      <div className="grid grid-cols-3 gap-3 pt-2">
+        <div className="h-24 rounded-xl bg-white/[0.02] border border-white/[0.03]" />
+        <div className="h-24 rounded-xl bg-white/[0.02] border border-white/[0.03]" />
+        <div className="h-24 rounded-xl bg-white/[0.02] border border-white/[0.03]" />
+      </div>
+
+      <style jsx>{`
+        @keyframes shimmer {
+          100% { transform: translateX(200%); }
+        }
+      `}</style>
     </div>
   );
 }
 
 function FallbackJSON({ type, data }: { type: string; data: Record<string, unknown> }) {
   return (
-    <div className="rounded-xl border border-white/[0.06] p-4 space-y-2">
-      <div className="flex items-center gap-2">
-        <span className="text-[10px] px-2 py-0.5 rounded bg-[rgba(255,214,10,0.1)] text-[#FFD60A] border border-[rgba(255,214,10,0.2)] font-mono">
+    <div className="rounded-2xl border border-white/[0.06] p-5 space-y-3 bg-gradient-to-b from-white/[0.02] to-transparent">
+      <div className="flex items-center gap-2.5">
+        <span className="text-[10px] px-2.5 py-1 rounded-md bg-amber-500/10 text-amber-400 border border-amber-500/15 font-mono font-bold">
           {type}
         </span>
-        <span className="text-[10px] text-white/30">Unknown block type</span>
+        <span className="text-[10px] text-white/25">Unknown component type</span>
       </div>
-      <pre className="text-[10px] text-white/40 font-mono overflow-auto max-h-[200px] bg-white/[0.02] rounded-lg p-3 border border-white/[0.04]">
+      <pre className="text-[10px] text-white/35 font-mono overflow-auto max-h-[200px] bg-white/[0.01] rounded-xl p-4 border border-white/[0.04] leading-relaxed">
         {JSON.stringify(data, null, 2)}
       </pre>
     </div>
@@ -77,7 +88,7 @@ export default function CanvasBlock({ type, data, loading }: CanvasBlockProps) {
   if (!Component) return <FallbackJSON type={type} data={data} />;
 
   return (
-    <div className={cn("rounded-xl border border-white/[0.06] p-5 bg-white/[0.01]")}>
+    <div className="rounded-2xl border border-white/[0.06] p-6 bg-gradient-to-b from-white/[0.015] to-transparent">
       <Component {...data} />
     </div>
   );

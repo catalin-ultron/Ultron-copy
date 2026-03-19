@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { ExternalLink, TrendingUp, TrendingDown, Minus } from "lucide-react";
 
 interface DimensionValue {
   value: string;
@@ -19,103 +21,151 @@ interface ComparisonTableProps {
   entities: Entity[];
 }
 
-function scoreColor(score?: number): string {
-  if (score === undefined) return "text-[rgba(255,255,255,0.6)]";
-  if (score >= 7) return "text-[#34C759]";
-  if (score >= 4) return "text-[#FFD60A]";
-  return "text-[#FF453A]";
+function getScoreGrade(score?: number) {
+  if (score === undefined) return { label: "—", color: "text-white/30", bg: "", icon: Minus };
+  if (score >= 8) return { label: "Excellent", color: "text-emerald-400", bg: "bg-emerald-500/[0.07]", icon: TrendingUp };
+  if (score >= 6) return { label: "Good", color: "text-sky-400", bg: "bg-sky-500/[0.07]", icon: TrendingUp };
+  if (score >= 4) return { label: "Fair", color: "text-amber-400", bg: "bg-amber-500/[0.07]", icon: Minus };
+  return { label: "Weak", color: "text-red-400", bg: "bg-red-500/[0.07]", icon: TrendingDown };
 }
 
-function scoreBg(score?: number): string {
-  if (score === undefined) return "";
-  if (score >= 7) return "bg-[rgba(52,199,89,0.06)]";
-  if (score >= 4) return "bg-[rgba(255,214,10,0.06)]";
-  return "bg-[rgba(255,69,58,0.06)]";
+function ScoreBar({ score }: { score?: number }) {
+  if (score === undefined) return null;
+  const pct = score * 10;
+  const color = score >= 8 ? "#34d399" : score >= 6 ? "#38bdf8" : score >= 4 ? "#fbbf24" : "#f87171";
+  return (
+    <div className="w-full h-1 rounded-full bg-white/[0.04] mt-1.5 overflow-hidden">
+      <motion.div
+        className="h-full rounded-full"
+        style={{ background: color }}
+        initial={{ width: 0 }}
+        animate={{ width: `${pct}%` }}
+        transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
+      />
+    </div>
+  );
 }
 
 export default function ComparisonTable({ entities }: ComparisonTableProps) {
-  const [tooltip, setTooltip] = useState<{ key: string; url: string } | null>(null);
+  const [hoveredCell, setHoveredCell] = useState<string | null>(null);
 
   if (entities.length === 0) return null;
-
   const dimensions = Object.keys(entities[0].dimensions);
 
+  // Find winner per dimension
+  const winners: Record<string, string> = {};
+  dimensions.forEach((dim) => {
+    let best = -1;
+    let bestName = "";
+    entities.forEach((e) => {
+      const s = e.dimensions[dim]?.score ?? -1;
+      if (s > best) { best = s; bestName = e.name; }
+    });
+    if (best > 0) winners[dim] = bestName;
+  });
+
   return (
-    <div className="overflow-x-auto rounded-xl border border-white/[0.06]">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-white/[0.06]">
-            <th className="text-left px-4 py-3 text-[11px] font-medium text-[rgba(255,255,255,0.4)] uppercase tracking-wider">
-              Dimension
-            </th>
-            {entities.map((entity) => (
-              <th key={entity.name} className="text-left px-4 py-3">
-                <div className="flex items-center gap-2">
-                  {entity.logo && (
-                    <div className="w-6 h-6 rounded-md bg-white/[0.06] flex items-center justify-center text-[10px] font-bold text-white/60">
-                      {entity.name[0]}
-                    </div>
-                  )}
-                  <span className="text-xs font-semibold text-white">{entity.name}</span>
-                </div>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {dimensions.map((dim, i) => (
-            <tr
-              key={dim}
-              className={cn(
-                "border-b border-white/[0.03] transition-colors hover:bg-white/[0.02]",
-                i === dimensions.length - 1 && "border-b-0"
-              )}
-            >
-              <td className="px-4 py-3 text-xs font-medium text-[rgba(255,255,255,0.5)] capitalize">
+    <div className="space-y-4">
+      {/* Entity Headers */}
+      <div className="grid gap-3" style={{ gridTemplateColumns: `180px repeat(${entities.length}, 1fr)` }}>
+        <div />
+        {entities.map((entity, i) => (
+          <motion.div
+            key={entity.name}
+            initial={{ opacity: 0, y: -10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: i * 0.1 }}
+            className="flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-b from-white/[0.04] to-transparent border border-white/[0.06]"
+          >
+            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-white/[0.1] to-white/[0.03] border border-white/[0.08] flex items-center justify-center text-sm font-bold text-white/70">
+              {entity.name[0]}
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-white">{entity.name}</p>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+
+      {/* Dimension Rows */}
+      <div className="rounded-xl border border-white/[0.06] overflow-hidden">
+        {dimensions.map((dim, di) => (
+          <motion.div
+            key={dim}
+            initial={{ opacity: 0, x: -10 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: di * 0.05 }}
+            className={cn(
+              "grid gap-0 items-stretch",
+              di < dimensions.length - 1 && "border-b border-white/[0.04]"
+            )}
+            style={{ gridTemplateColumns: `180px repeat(${entities.length}, 1fr)` }}
+          >
+            {/* Dimension label */}
+            <div className="px-4 py-3.5 flex items-center border-r border-white/[0.04] bg-white/[0.01]">
+              <span className="text-[11px] font-semibold text-white/50 uppercase tracking-wider">
                 {dim.replace(/_/g, " ")}
-              </td>
-              {entities.map((entity) => {
-                const cell = entity.dimensions[dim];
-                if (!cell) return <td key={entity.name} className="px-4 py-3 text-xs text-white/30">—</td>;
+              </span>
+            </div>
 
-                const cellKey = `${entity.name}-${dim}`;
+            {/* Entity cells */}
+            {entities.map((entity, ei) => {
+              const cell = entity.dimensions[dim];
+              if (!cell) return <div key={entity.name} className="px-4 py-3.5 text-xs text-white/20">—</div>;
 
-                return (
-                  <td
-                    key={entity.name}
-                    className={cn("px-4 py-3 relative", scoreBg(cell.score))}
-                    onMouseEnter={() => cell.source_url && setTooltip({ key: cellKey, url: cell.source_url })}
-                    onMouseLeave={() => setTooltip(null)}
-                  >
-                    <div className="flex items-center gap-2">
-                      <span className={cn("text-xs", scoreColor(cell.score))}>
-                        {cell.value}
-                      </span>
+              const grade = getScoreGrade(cell.score);
+              const isWinner = winners[dim] === entity.name;
+              const cellKey = `${entity.name}-${dim}`;
+              const isHovered = hoveredCell === cellKey;
+
+              return (
+                <div
+                  key={entity.name}
+                  className={cn(
+                    "px-4 py-3.5 relative transition-colors duration-200",
+                    grade.bg,
+                    ei < entities.length - 1 && "border-r border-white/[0.04]",
+                    isHovered && "bg-white/[0.03]"
+                  )}
+                  onMouseEnter={() => setHoveredCell(cellKey)}
+                  onMouseLeave={() => setHoveredCell(null)}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs text-white/80 leading-relaxed">{cell.value}</p>
+                      <ScoreBar score={cell.score} />
+                    </div>
+                    <div className="flex items-center gap-1.5 flex-shrink-0">
                       {cell.score !== undefined && (
-                        <span className={cn(
-                          "text-[9px] font-mono px-1.5 py-0.5 rounded-md border",
-                          cell.score >= 7
-                            ? "border-[rgba(52,199,89,0.2)] text-[#34C759]"
-                            : cell.score >= 4
-                            ? "border-[rgba(255,214,10,0.2)] text-[#FFD60A]"
-                            : "border-[rgba(255,69,58,0.2)] text-[#FF453A]"
-                        )}>
-                          {cell.score}/10
+                        <span className={cn("text-[11px] font-bold tabular-nums", grade.color)}>
+                          {cell.score}
+                        </span>
+                      )}
+                      {isWinner && (
+                        <span className="text-[8px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 font-bold border border-emerald-500/20">
+                          TOP
                         </span>
                       )}
                     </div>
-                    {tooltip?.key === cellKey && (
-                      <div className="absolute z-10 bottom-full left-4 mb-1 px-2.5 py-1.5 text-[10px] bg-[#1a1a1f] border border-white/10 rounded-lg text-white/60 whitespace-nowrap shadow-xl">
-                        Source: {tooltip.url}
-                      </div>
-                    )}
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+                  </div>
+
+                  {/* Source tooltip */}
+                  {cell.source_url && isHovered && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="absolute z-20 bottom-full left-4 mb-2 flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] bg-[#16161b] border border-white/[0.1] rounded-lg text-white/50 shadow-2xl shadow-black/40"
+                    >
+                      <ExternalLink className="w-2.5 h-2.5" />
+                      {cell.source_url}
+                    </motion.div>
+                  )}
+                </div>
+              );
+            })}
+          </motion.div>
+        ))}
+      </div>
     </div>
   );
 }
