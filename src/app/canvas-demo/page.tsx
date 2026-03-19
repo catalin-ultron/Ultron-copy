@@ -323,6 +323,216 @@ const funnelData = {
   ],
 };
 
+const matrixData = {
+  title: "Channel Priority Matrix",
+  x_axis: ["Low Effort", "High Effort"] as [string, string],
+  y_axis: ["Low Impact", "High Impact"] as [string, string],
+  quadrants: ["Quick Wins", "Strategic Bets", "Deprioritize", "Optimize"] as [string, string, string, string],
+  items: {
+    tl: [
+      { name: "LinkedIn organic posts", description: "3x/week thought leadership — already generating 40% of inbound", icon: "💡" },
+      { name: "Email nurture drips", description: "Automated sequences for trial users, 22% conversion rate", icon: "📧" },
+    ],
+    tr: [
+      { name: "Podcast launch", description: "Weekly B2B GTM podcast — high authority building, 6-month ramp", icon: "🎙️" },
+      { name: "Partner ecosystem", description: "Co-sell with HubSpot/Salesforce partners, complex but high LTV", icon: "🤝" },
+    ],
+    bl: [
+      { name: "Print advertising", description: "Low ROI for SaaS, expensive CPM, hard to track", icon: "📰" },
+      { name: "Trade show booths", description: "$15K+ per event, inconsistent lead quality" },
+    ],
+    br: [
+      { name: "Google Ads", description: "Running but CPA is $180 — needs landing page optimization", icon: "🎯" },
+      { name: "Cold outbound", description: "2% reply rate, improve targeting and personalization", icon: "📞" },
+    ],
+  },
+  insights: [
+    "LinkedIn organic and email nurture are your highest-ROI channels right now — double down on content velocity.",
+    "Google Ads CPA of $180 is 2x target. A/B test landing pages before increasing spend.",
+    "Podcast is a 6-month play but compounds — start now for Q4 pipeline impact.",
+  ],
+};
+
+const checklistData = {
+  title: "GTM Readiness Audit",
+  sections: [
+    {
+      name: "Positioning & Messaging",
+      items: [
+        { label: "ICP clearly defined with firmographic + behavioral criteria", status: "pass" as const, detail: "3 ICP segments documented with scoring model" },
+        { label: "Value proposition tested with 10+ prospects", status: "pass" as const, detail: "Win rate improved 18% after positioning refresh" },
+        { label: "Competitive battle cards up to date", status: "warning" as const, detail: "Last updated 45 days ago — Lindy.ai launched new features since" },
+        { label: "Pricing page reflects current packaging", status: "fail" as const, detail: "Enterprise tier still shows old feature set" },
+      ],
+    },
+    {
+      name: "Sales Infrastructure",
+      items: [
+        { label: "CRM pipeline stages match buyer journey", status: "pass" as const },
+        { label: "Lead scoring model active and calibrated", status: "pass" as const, detail: "MQL threshold set at 65, validated against last 200 conversions" },
+        { label: "Sales playbook documented for each ICP", status: "warning" as const, detail: "Only 2 of 3 ICPs have playbooks — mid-market segment missing" },
+        { label: "Demo environment stable and up to date", status: "pass" as const },
+      ],
+    },
+    {
+      name: "Content & Demand Gen",
+      items: [
+        { label: "Blog publishing cadence ≥ 2x/week", status: "fail" as const, detail: "Currently averaging 0.8 posts/week — content team understaffed" },
+        { label: "Email sequences for each funnel stage", status: "pass" as const },
+        { label: "Case studies for top 2 verticals", status: "warning" as const, detail: "Have SaaS case study, missing fintech vertical" },
+        { label: "SEO keyword strategy documented", status: "pass" as const, detail: "Targeting 45 keywords, ranking page 1 for 12" },
+      ],
+    },
+  ],
+  insights: [
+    "Overall readiness is 67% — the pricing page and blog cadence are the two critical blockers to fix this week.",
+    "Sales infrastructure is the strongest area (75%). Positioning needs the competitive battle cards refreshed.",
+    "Missing mid-market playbook is a risk — this segment represents 35% of pipeline.",
+  ],
+};
+
+const decisionTreeData = {
+  title: "Lead Qualification Flow",
+  root: {
+    id: "q1",
+    label: "Does the lead match our ICP firmographics?",
+    description: "Check: B2B SaaS, 10-500 employees, Series A+, US/EU",
+    type: "question" as const,
+    children: [
+      {
+        edge_label: "Yes — ICP match confirmed",
+        node: {
+          id: "q2",
+          label: "Has the lead shown buying intent?",
+          description: "Signals: pricing page visit, demo request, G2 comparison, or content download",
+          type: "question" as const,
+          children: [
+            {
+              edge_label: "Yes — high intent signals",
+              node: {
+                id: "a1",
+                label: "Route to AE for immediate outreach",
+                description: "SLA: contact within 4 hours. Use enterprise playbook.",
+                type: "action" as const,
+                children: [
+                  {
+                    edge_label: "After qualification call",
+                    node: {
+                      id: "o1",
+                      label: "SQL — Add to pipeline with deal score",
+                      description: "Expected close rate: 35%. Average deal size: $18K ARR.",
+                      type: "outcome" as const,
+                    },
+                  },
+                ],
+              },
+            },
+            {
+              edge_label: "No — low/no intent",
+              node: {
+                id: "a2",
+                label: "Enroll in nurture sequence",
+                description: "6-email drip over 3 weeks with case studies and ROI calculator",
+                type: "action" as const,
+                children: [
+                  {
+                    edge_label: "After nurture completes",
+                    node: {
+                      id: "o2",
+                      label: "MQL — Re-evaluate after engagement scoring",
+                      description: "Move to AE queue if engagement score exceeds 65.",
+                      type: "outcome" as const,
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      {
+        edge_label: "No — outside ICP",
+        node: {
+          id: "a3",
+          label: "Tag as non-ICP, add to general newsletter",
+          description: "Don't discard — 12% of non-ICP leads convert through referrals",
+          type: "action" as const,
+          children: [
+            {
+              edge_label: "Result",
+              node: {
+                id: "o3",
+                label: "Passive — Monitor for ICP changes",
+                description: "Re-evaluate if company raises funding or enters target vertical.",
+                type: "outcome" as const,
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+  insights: [
+    "High-intent ICP leads have a 35% close rate — the 4-hour SLA is critical, response time drops close rate 10% per hour after that.",
+    "12% of non-ICP leads convert via referrals — don't burn this bridge with aggressive disqualification.",
+    "Nurture sequence converts 18% of low-intent ICP leads to SQL within 30 days.",
+  ],
+};
+
+const swotGridData = {
+  title: "Ultron GTM SWOT Analysis",
+  strengths: [
+    { text: "AI-native product architecture", detail: "Built from ground up for autonomous agents, not retrofitted" },
+    { text: "Fast time-to-value", detail: "Average customer deploys first agent in 47 minutes" },
+    { text: "Strong founder-market fit", detail: "Founding team has 40+ years combined B2B SaaS experience" },
+    { text: "Pricing advantage", detail: "30-50% cheaper than Relevance AI and Lindy.ai at feature parity" },
+  ],
+  weaknesses: [
+    { text: "Small brand awareness", detail: "DR 28, only 47 referring domains vs competitors at 200+" },
+    { text: "Limited case studies", detail: "Only 3 published case studies, need 10+ for enterprise credibility" },
+    { text: "No SOC2 Type II yet", detail: "Type I complete, Type II audit in progress — blocks some enterprise deals" },
+  ],
+  opportunities: [
+    { text: "AI agent market growing 340% YoY", detail: "Gartner predicts $12B market by 2028" },
+    { text: "Competitor gaps in mid-market", detail: "Zapier too simple, Relevance too complex — sweet spot is underserved" },
+    { text: "Platform ecosystem play", detail: "Agent marketplace could create network effects and lock-in" },
+    { text: "Channel partnerships", detail: "HubSpot and Salesforce ecosystems have no strong AI agent partner yet" },
+  ],
+  threats: [
+    { text: "Big tech entering space", detail: "Microsoft Copilot, Google Duet expanding to agent workflows" },
+    { text: "Funding environment tightening", detail: "Series B valuations compressed 30% — need to hit profitability milestones" },
+    { text: "Customer AI fatigue", detail: "Buyers overwhelmed by AI tool proliferation, harder to differentiate" },
+  ],
+  insights: [
+    "The mid-market gap is the #1 opportunity — position as 'Zapier intelligence, enterprise power, startup speed'.",
+    "SOC2 Type II is the most urgent weakness — it's blocking 4 enterprise deals worth $280K ARR.",
+    "Big tech threat is real but their agent products are horizontal. Our vertical GTM focus is defensible for 18-24 months.",
+  ],
+};
+
+const radarChartData = {
+  title: "GTM Readiness Assessment",
+  axes: [
+    { label: "Positioning", value: 78 },
+    { label: "Sales Process", value: 82 },
+    { label: "Content", value: 55 },
+    { label: "Demand Gen", value: 64 },
+    { label: "Product", value: 91 },
+    { label: "Team", value: 72 },
+    { label: "Analytics", value: 68 },
+    { label: "Partnerships", value: 35 },
+  ],
+  comparison: {
+    label: "Industry Avg",
+    values: [65, 60, 70, 58, 72, 65, 55, 50],
+  },
+  insights: [
+    "Product (91) and Sales Process (82) are standout strengths — well above industry average of 72 and 60 respectively.",
+    "Partnerships (35) is the biggest gap and below industry average (50). Channel strategy needs immediate attention.",
+    "Content (55) is below industry average (70) — the blog cadence issue is dragging this down significantly.",
+  ],
+};
+
 const htmlPreviewData = {
   title: "Product Landing Page",
   html: `<!DOCTYPE html>
@@ -379,6 +589,11 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Feature Scores (Bar Chart)", type: "chart", data: barChartData },
   { title: "Market Share (Pie Chart)", type: "chart", data: pieChartData },
   { title: "Company Roadmap", type: "timeline", data: timelineData },
+  { title: "Channel Priority Matrix", type: "matrix", data: matrixData },
+  { title: "GTM Readiness Audit", type: "checklist", data: checklistData },
+  { title: "Lead Qualification Flow", type: "decision_tree", data: decisionTreeData },
+  { title: "GTM SWOT Analysis", type: "swot_grid", data: swotGridData },
+  { title: "GTM Readiness Radar", type: "radar_chart", data: radarChartData },
   { title: "Landing Page Preview", type: "html_preview", data: htmlPreviewData },
 ];
 
