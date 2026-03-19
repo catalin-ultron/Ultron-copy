@@ -1,0 +1,358 @@
+"use client";
+
+import CanvasBlock from "@/components/canvas/CanvasBlock";
+
+// ─── MOCK DATA ──────────────────────────────────────────────
+
+const comparisonData = {
+  entities: [
+    {
+      name: "Lindy.ai",
+      logo: "L",
+      dimensions: {
+        pricing:          { value: "$49-499/mo", score: 7, source_url: "lindy.ai/pricing" },
+        features:         { value: "AI agents, automations, 80+ integrations", score: 8 },
+        integrations:     { value: "Slack, Gmail, HubSpot, Salesforce", score: 7 },
+        ease_of_use:      { value: "No-code builder, quick setup", score: 9, source_url: "g2.com/lindy" },
+        customer_support: { value: "Email + chat, knowledge base", score: 6 },
+      },
+    },
+    {
+      name: "Relevance AI",
+      logo: "R",
+      dimensions: {
+        pricing:          { value: "$19-599/mo", score: 8, source_url: "relevanceai.com/pricing" },
+        features:         { value: "AI workforce, tool builder, multi-step chains", score: 9 },
+        integrations:     { value: "Zapier, webhooks, APIs, Snowflake", score: 8 },
+        ease_of_use:      { value: "Low-code, steeper learning curve", score: 6 },
+        customer_support: { value: "Priority support on paid plans", score: 7, source_url: "g2.com/relevance" },
+      },
+    },
+    {
+      name: "Zapier",
+      logo: "Z",
+      dimensions: {
+        pricing:          { value: "$0-599/mo", score: 6, source_url: "zapier.com/pricing" },
+        features:         { value: "Zaps, tables, interfaces, AI actions", score: 7 },
+        integrations:     { value: "7000+ app integrations", score: 10 },
+        ease_of_use:      { value: "Very intuitive, drag-and-drop", score: 10, source_url: "g2.com/zapier" },
+        customer_support: { value: "Community, docs, email support", score: 5 },
+      },
+    },
+  ],
+};
+
+const kanbanData = {
+  columns: [
+    {
+      id: "new", name: "New",
+      cards: [
+        { id: "1", title: "Acme Corp", subtitle: "Enterprise SaaS", score: 35, note: "Inbound from LinkedIn ad campaign", tags: ["enterprise", "inbound"] },
+        { id: "2", title: "TechFlow Inc", subtitle: "AI startup, Series A", score: 42, note: "CTO showed interest in demo", tags: ["startup", "warm"] },
+        { id: "3", title: "GlobalRetail", subtitle: "E-commerce", score: 28, note: "Downloaded whitepaper", tags: ["e-commerce"] },
+      ],
+    },
+    {
+      id: "contacted", name: "Contacted",
+      cards: [
+        { id: "4", title: "DataPrime", subtitle: "Analytics platform", score: 65, note: "Had intro call, scheduling demo for next week", tags: ["analytics", "demo"] },
+        { id: "5", title: "CloudBase", subtitle: "Infrastructure", score: 55, note: "Replied to cold email, interested in pricing" },
+      ],
+    },
+    {
+      id: "qualified", name: "Qualified",
+      cards: [
+        { id: "6", title: "FinServe Solutions", subtitle: "Fintech, $2M ARR", score: 82, note: "Budget confirmed, decision maker engaged", tags: ["fintech", "high-value"] },
+        { id: "7", title: "MedTech Global", subtitle: "Healthcare SaaS", score: 78, note: "Needs HIPAA compliance, checking with legal" },
+      ],
+    },
+    {
+      id: "won", name: "Won",
+      cards: [
+        { id: "8", title: "StartupOS", subtitle: "Dev tools", score: 95, note: "Signed $24K annual contract", tags: ["closed", "annual"] },
+        { id: "9", title: "EduPlatform", subtitle: "EdTech", score: 90, note: "Monthly plan, $1.2K MRR" },
+      ],
+    },
+  ],
+};
+
+const scoreCardData = {
+  title: "SEO Health Check",
+  overallScore: 72,
+  metrics: [
+    { name: "Page Speed", score: 85, detail: "Desktop 92ms, Mobile 1.8s — above average", status: "good" as const },
+    { name: "Mobile Usability", score: 91, detail: "All pages mobile-friendly, responsive design verified", status: "good" as const },
+    { name: "SSL Certificate", score: 100, detail: "Valid TLS 1.3, HSTS enabled, no mixed content", status: "good" as const },
+    { name: "Indexing", score: 45, detail: "23 pages indexed of 48 total, sitemap needs update", status: "warning" as const },
+    { name: "Backlinks", score: 32, detail: "47 referring domains, DR 28 — need link building campaign", status: "critical" as const },
+    { name: "Core Web Vitals", score: 68, detail: "LCP 2.4s (needs work), FID 95ms (good), CLS 0.08 (good)", status: "warning" as const },
+  ],
+};
+
+const calendarData = {
+  week_start: "2026-03-16",
+  days: [
+    {
+      date: "Mar 16",
+      posts: [
+        { platform: "linkedin" as const, title: "5 AI trends reshaping B2B sales in 2026", status: "published" as const, time: "09:00" },
+      ],
+    },
+    {
+      date: "Mar 17",
+      posts: [
+        { platform: "twitter" as const, title: "Thread: Why your sales team needs AI agents", status: "published" as const, time: "11:00" },
+        { platform: "blog" as const, title: "The Complete Guide to AI-Powered Outreach", status: "scheduled" as const, time: "14:00" },
+      ],
+    },
+    {
+      date: "Mar 18",
+      posts: [
+        { platform: "instagram" as const, title: "Behind the scenes: Building Ultron", status: "scheduled" as const, time: "10:00" },
+      ],
+    },
+    {
+      date: "Mar 19",
+      posts: [
+        { platform: "linkedin" as const, title: "Case study: How Acme Corp 3x'd pipeline with AI", status: "draft" as const, time: "09:00" },
+        { platform: "twitter" as const, title: "Poll: What's your biggest sales bottleneck?", status: "draft" as const, time: "15:00" },
+      ],
+    },
+    {
+      date: "Mar 20",
+      posts: [
+        { platform: "blog" as const, title: "AI Agents vs Traditional Automation: A Deep Dive", status: "draft" as const, time: "10:00" },
+      ],
+    },
+    {
+      date: "Mar 21",
+      posts: [
+        { platform: "linkedin" as const, title: "Weekend read: The future of autonomous business ops", status: "draft" as const, time: "08:00" },
+      ],
+    },
+    {
+      date: "Mar 22",
+      posts: [],
+    },
+  ],
+};
+
+const sequenceData = {
+  sequence_name: "Cold Outreach — SaaS Decision Makers",
+  steps: [
+    {
+      step: 1,
+      subject: "Quick question about {{company}} growth",
+      preview: "Hi {{first_name}}, I noticed {{company}} just raised Series A — congrats! I work with similar-stage companies to automate their outbound pipeline using AI agents. Would a 15-min demo be useful?",
+      send_day: 1,
+      status: "sent" as const,
+    },
+    {
+      step: 2,
+      subject: "Re: {{company}} — case study inside",
+      preview: "Following up on my last note. Thought you might find this relevant — we helped DataPrime go from 20 to 85 qualified leads/month using autonomous AI agents. Here's the full breakdown...",
+      send_day: 4,
+      status: "active" as const,
+    },
+    {
+      step: 3,
+      subject: "Last one — free audit for {{company}}",
+      preview: "I know you're busy so I'll keep this short. We're offering a free pipeline audit for high-growth SaaS companies this month. No strings. If the timing isn't right, no worries at all.",
+      send_day: 7,
+      status: "draft" as const,
+    },
+  ],
+};
+
+const pricingData = {
+  cards: [
+    {
+      company: "Lindy.ai",
+      plan: "Pro",
+      price: "$99",
+      period: "month",
+      features: [
+        { name: "5 AI agents", included: true },
+        { name: "Unlimited automations", included: true },
+        { name: "Slack integration", included: true },
+        { name: "Custom workflows", included: false },
+        { name: "API access", included: false },
+        { name: "Priority support", included: false },
+      ],
+    },
+    {
+      company: "Ultron",
+      plan: "Max",
+      price: "$79",
+      period: "month",
+      highlighted: true,
+      features: [
+        { name: "5 AI agents", included: true },
+        { name: "Unlimited automations", included: true },
+        { name: "All integrations", included: true },
+        { name: "Custom workflows", included: true },
+        { name: "API access", included: true },
+        { name: "Priority support", included: true },
+      ],
+    },
+    {
+      company: "Relevance AI",
+      plan: "Business",
+      price: "$199",
+      period: "month",
+      features: [
+        { name: "10 AI agents", included: true },
+        { name: "Unlimited automations", included: true },
+        { name: "Enterprise integrations", included: true },
+        { name: "Custom workflows", included: true },
+        { name: "API access", included: true },
+        { name: "Dedicated support", included: false },
+      ],
+    },
+  ],
+};
+
+const lineChartData = {
+  type: "line" as const,
+  title: "Monthly Revenue Trend",
+  data: [
+    { name: "Jan", value: 12000 },
+    { name: "Feb", value: 15000 },
+    { name: "Mar", value: 18500 },
+    { name: "Apr", value: 17200 },
+    { name: "May", value: 22000 },
+    { name: "Jun", value: 28000 },
+    { name: "Jul", value: 32000 },
+    { name: "Aug", value: 35500 },
+  ],
+};
+
+const barChartData = {
+  type: "bar" as const,
+  title: "Feature Comparison Scores",
+  data: [
+    { name: "AI Quality", value: 92 },
+    { name: "Integrations", value: 78 },
+    { name: "Ease of Use", value: 85 },
+    { name: "Support", value: 70 },
+    { name: "Pricing", value: 88 },
+  ],
+};
+
+const pieChartData = {
+  type: "pie" as const,
+  title: "Market Share Distribution",
+  data: [
+    { name: "Zapier", value: 42 },
+    { name: "Lindy.ai", value: 18 },
+    { name: "Relevance AI", value: 15 },
+    { name: "Others", value: 25 },
+  ],
+};
+
+const timelineData = {
+  events: [
+    { date: "Mar 2024", title: "Seed Round", description: "Raised $2.5M seed led by Gradient Ventures. Focused on building core AI agent infrastructure.", color: "#34C759" },
+    { date: "Jul 2024", title: "Product Launch", description: "Launched v1.0 with 5 AI agents: Sentinel, Cortex, Specter, Striker, Pulse. First 50 beta customers.", color: "#0098F3" },
+    { date: "Nov 2024", title: "Series A", description: "Closed $12M Series A at $60M valuation. Expanding team to 25, building enterprise features.", color: "#AF52DE" },
+    { date: "Feb 2025", title: "Enterprise Launch", description: "Deployed for 3 Fortune 500 companies. Launched SOC2 compliance, SSO, and advanced analytics.", color: "#FFD60A" },
+    { date: "Mar 2026", title: "Platform v3.0", description: "Canvas visual components, client portal, deployment system. 500+ active teams.", color: "#DA4E24" },
+  ],
+};
+
+const htmlPreviewData = {
+  title: "Product Landing Page",
+  html: `<!DOCTYPE html>
+<html>
+<head>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0a0a0f; color: white; }
+  .hero { padding: 60px 40px; text-align: center; background: linear-gradient(135deg, #0a0a0f 0%, #1a1025 50%, #0a0a0f 100%); }
+  .hero h1 { font-size: 42px; font-weight: 800; margin-bottom: 16px; background: linear-gradient(135deg, #fff, #DA4E24); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .hero p { font-size: 18px; color: rgba(255,255,255,0.6); max-width: 500px; margin: 0 auto 32px; line-height: 1.6; }
+  .btn { display: inline-block; padding: 14px 32px; background: #DA4E24; color: white; border-radius: 12px; text-decoration: none; font-weight: 600; font-size: 15px; }
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; padding: 60px 40px; max-width: 900px; margin: 0 auto; }
+  .feature { padding: 24px; border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; }
+  .feature h3 { font-size: 16px; margin-bottom: 8px; }
+  .feature p { font-size: 13px; color: rgba(255,255,255,0.5); line-height: 1.5; }
+</style>
+</head>
+<body>
+  <div class="hero">
+    <h1>Automate Everything</h1>
+    <p>Deploy AI agents that research, sell, and create content for your business — on autopilot.</p>
+    <a href="#" class="btn">Start Free Trial</a>
+  </div>
+  <div class="features">
+    <div class="feature"><h3>🔍 Research</h3><p>Cortex finds leads, analyzes competitors, and monitors your market 24/7.</p></div>
+    <div class="feature"><h3>💰 Sales</h3><p>Striker manages your pipeline, scores leads, and tracks deals to close.</p></div>
+    <div class="feature"><h3>📝 Content</h3><p>Pulse creates posts, emails, and reports across every channel.</p></div>
+  </div>
+</body>
+</html>`,
+};
+
+const funnelData = {
+  stages: [
+    { name: "Website Visitors", count: 12500, percentage: 100 },
+    { name: "Signups", count: 3200, percentage: 25.6 },
+    { name: "Activated Trial", count: 1800, percentage: 14.4 },
+    { name: "Paid Conversion", count: 420, percentage: 3.4 },
+  ],
+};
+
+// ─── SECTIONS ───────────────────────────────────────────────
+
+const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknown> }> = [
+  { title: "Competitor Battle Map", type: "comparison_table", data: comparisonData },
+  { title: "Sales Pipeline", type: "kanban", data: kanbanData },
+  { title: "SEO Health Check", type: "score_card", data: scoreCardData },
+  { title: "Sales Funnel", type: "funnel", data: funnelData },
+  { title: "Content Calendar", type: "content_calendar", data: calendarData },
+  { title: "Outreach Sequence", type: "sequence", data: sequenceData },
+  { title: "Pricing Comparison", type: "pricing_cards", data: pricingData },
+  { title: "Revenue Trend (Line Chart)", type: "chart", data: lineChartData },
+  { title: "Feature Scores (Bar Chart)", type: "chart", data: barChartData },
+  { title: "Market Share (Pie Chart)", type: "chart", data: pieChartData },
+  { title: "Company Timeline", type: "timeline", data: timelineData },
+  { title: "Landing Page Preview", type: "html_preview", data: htmlPreviewData },
+];
+
+// ─── PAGE ───────────────────────────────────────────────────
+
+export default function CanvasDemoPage() {
+  return (
+    <div className="min-h-screen bg-[#0a0a0f] text-white p-6 lg:p-10">
+      <div className="max-w-5xl mx-auto space-y-10">
+        {/* Header */}
+        <div className="space-y-2">
+          <h1 className="text-2xl font-bold text-white tracking-tight">Ultron Canvas Components</h1>
+          <p className="text-sm text-white/40">
+            Visual component library for rich agent outputs. These render in chat, deployments, and client portals.
+          </p>
+        </div>
+
+        {/* Skeleton Loading Demo */}
+        <div className="space-y-3">
+          <h2 className="text-xs font-semibold text-white/40 uppercase tracking-wider">Loading State</h2>
+          <CanvasBlock type="comparison_table" data={{}} loading />
+        </div>
+
+        {/* Fallback Demo */}
+        <div className="space-y-3">
+          <h2 className="text-xs font-semibold text-white/40 uppercase tracking-wider">Unknown Type Fallback</h2>
+          <CanvasBlock type="unknown_widget" data={{ message: "This type is not registered", count: 42 }} />
+        </div>
+
+        {/* All Components */}
+        {SECTIONS.map((section) => (
+          <div key={section.title} className="space-y-3">
+            <h2 className="text-xs font-semibold text-white/40 uppercase tracking-wider">{section.title}</h2>
+            <CanvasBlock type={section.type} data={section.data} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
