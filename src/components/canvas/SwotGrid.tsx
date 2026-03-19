@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Shield, Zap, AlertTriangle, Target, BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
-import { hoverCard, surface } from "./shared/tokens";
+import { hoverCard, surface, brand } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -36,10 +36,10 @@ const QUADRANTS = [
     letter: "S",
     Icon: Shield,
     color: "text-emerald-400",
-    bg: "bg-emerald-400/[0.04]",
-    border: "border-emerald-400/[0.10]",
-    itemBg: "bg-emerald-400/[0.06]",
-    itemBorder: "border-emerald-400/[0.08]",
+    bg: "bg-emerald-400/[0.03]",
+    border: "border-emerald-400/[0.08]",
+    itemBg: "bg-emerald-400/[0.04]",
+    itemBorder: "border-emerald-400/[0.06]",
     dot: "bg-emerald-400",
     hex: "#34d399",
   },
@@ -49,10 +49,10 @@ const QUADRANTS = [
     letter: "W",
     Icon: AlertTriangle,
     color: "text-red-400",
-    bg: "bg-red-400/[0.04]",
-    border: "border-red-400/[0.10]",
-    itemBg: "bg-red-400/[0.06]",
-    itemBorder: "border-red-400/[0.08]",
+    bg: "bg-red-400/[0.03]",
+    border: "border-red-400/[0.08]",
+    itemBg: "bg-red-400/[0.04]",
+    itemBorder: "border-red-400/[0.06]",
     dot: "bg-red-400",
     hex: "#f87171",
   },
@@ -61,13 +61,13 @@ const QUADRANTS = [
     label: "Opportunities",
     letter: "O",
     Icon: Target,
-    color: "text-sky-400",
-    bg: "bg-sky-400/[0.04]",
-    border: "border-sky-400/[0.10]",
-    itemBg: "bg-sky-400/[0.06]",
-    itemBorder: "border-sky-400/[0.08]",
-    dot: "bg-sky-400",
-    hex: "#38bdf8",
+    color: "text-[#DA4E24]",
+    bg: "bg-[#DA4E24]/[0.03]",
+    border: "border-[#DA4E24]/[0.08]",
+    itemBg: "bg-[#DA4E24]/[0.04]",
+    itemBorder: "border-[#DA4E24]/[0.06]",
+    dot: "bg-[#DA4E24]",
+    hex: "#DA4E24",
   },
   {
     key: "threats" as const,
@@ -75,10 +75,10 @@ const QUADRANTS = [
     letter: "T",
     Icon: Zap,
     color: "text-amber-400",
-    bg: "bg-amber-400/[0.04]",
-    border: "border-amber-400/[0.10]",
-    itemBg: "bg-amber-400/[0.06]",
-    itemBorder: "border-amber-400/[0.08]",
+    bg: "bg-amber-400/[0.03]",
+    border: "border-amber-400/[0.08]",
+    itemBg: "bg-amber-400/[0.04]",
+    itemBorder: "border-amber-400/[0.06]",
     dot: "bg-amber-400",
     hex: "#fbbf24",
   },
@@ -206,8 +206,8 @@ export default function SwotGrid({
       {/* Summary header */}
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-violet-400/[0.08] border border-violet-400/[0.12] flex items-center justify-center">
-            <BarChart3 className="w-4 h-4 text-violet-400" />
+          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
+            <BarChart3 className="w-4 h-4 text-[#DA4E24]" />
           </div>
           <h2 className="text-sm font-semibold text-white/90">
             {title || "SWOT Analysis"}

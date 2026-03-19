@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Grid3X3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
-import { hoverCard, surface } from "./shared/tokens";
+import { hoverCard, surface, brand } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -34,33 +34,30 @@ export interface MatrixProps {
 // Quadrant accent colours
 // ---------------------------------------------------------------------------
 
+/** All quadrants use the same neutral styling — differentiated by label, not hue */
 const QUADRANT_STYLES: Record<
   string,
-  { bg: string; border: string; accent: string; glow: string }
+  { bg: string; border: string; accent: string }
 > = {
   tl: {
-    bg: "bg-amber-400/[0.04]",
-    border: "border-amber-400/[0.10]",
-    accent: "text-amber-400",
-    glow: "rgba(251,191,36,0.06)",
+    bg: "bg-white/[0.03]",
+    border: surface.normal.border,
+    accent: "text-white/60",
   },
   tr: {
-    bg: "bg-emerald-400/[0.04]",
-    border: "border-emerald-400/[0.10]",
-    accent: "text-emerald-400",
-    glow: "rgba(52,211,153,0.06)",
+    bg: "bg-[#DA4E24]/[0.03]",
+    border: "border-[#DA4E24]/[0.08]",
+    accent: "text-[#DA4E24]",
   },
   bl: {
     bg: "bg-white/[0.02]",
     border: surface.subtle.border,
-    accent: "text-white/50",
-    glow: "rgba(255,255,255,0.02)",
+    accent: "text-white/40",
   },
   br: {
-    bg: "bg-sky-400/[0.04]",
-    border: "border-sky-400/[0.10]",
-    accent: "text-sky-400",
-    glow: "rgba(56,189,248,0.06)",
+    bg: "bg-white/[0.03]",
+    border: surface.normal.border,
+    accent: "text-white/60",
   },
 };
 
@@ -168,8 +165,8 @@ export default function Matrix({
       {/* Summary header */}
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-sky-400/[0.08] border border-sky-400/[0.12] flex items-center justify-center">
-            <Grid3X3 className="w-4 h-4 text-sky-400" />
+          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
+            <Grid3X3 className="w-4 h-4 text-[#DA4E24]" />
           </div>
           <h2 className="text-sm font-semibold text-white/90">
             {title || "Matrix"}

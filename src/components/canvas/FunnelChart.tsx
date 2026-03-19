@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { ArrowDown, Filter } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
-import { surface } from "./shared/tokens";
+import { surface, brand } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -26,20 +26,20 @@ interface FunnelChartProps {
 // Helpers
 // ---------------------------------------------------------------------------
 
-const FUNNEL_COLORS = [
-  "#22c55e",
-  "#3b82f6",
-  "#8b5cf6",
-  "#f59e0b",
-  "#f97316",
-  "#ef4444",
-];
-
+/**
+ * Single-hue brand gradient: full opacity at top, fades toward bottom.
+ * No rainbow — just the brand orange getting lighter.
+ */
 function stageColor(index: number, total: number): string {
-  if (total <= 1) return FUNNEL_COLORS[0];
+  if (total <= 1) return "#DA4E24";
+  // Interpolate opacity from 1.0 (top) to 0.35 (bottom)
   const ratio = index / (total - 1);
-  const colorIdx = Math.round(ratio * (FUNNEL_COLORS.length - 1));
-  return FUNNEL_COLORS[colorIdx];
+  const opacity = 1.0 - ratio * 0.65;
+  // Blend toward white by reducing saturation
+  const r = Math.round(218 + (255 - 218) * ratio * 0.5);
+  const g = Math.round(78 + (255 - 78) * ratio * 0.5);
+  const b = Math.round(36 + (255 - 36) * ratio * 0.5);
+  return `rgba(${r},${g},${b},${opacity})`;
 }
 
 function conversionRate(prev: number, current: number): number {
@@ -118,8 +118,8 @@ export default function FunnelChart({ stages, insights }: FunnelChartProps) {
       {/* Summary header */}
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-emerald-400/[0.08] border border-emerald-400/[0.12] flex items-center justify-center">
-            <Filter className="w-4 h-4 text-emerald-400" />
+          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
+            <Filter className="w-4 h-4 text-[#DA4E24]" />
           </div>
           <h2 className="text-sm font-semibold text-white/90">Funnel</h2>
         </div>

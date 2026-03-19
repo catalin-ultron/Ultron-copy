@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { ExternalLink, Scale } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { cn } from "@/lib/utils";
-import { surface } from "./shared/tokens";
+import { surface, brand } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -34,7 +34,7 @@ export interface ComparisonTableProps {
 
 function scoreColor(score: number): string {
   if (score >= 8) return "bg-emerald-400";
-  if (score >= 6) return "bg-sky-400";
+  if (score >= 6) return "bg-[#DA4E24]";
   if (score >= 4) return "bg-amber-400";
   return "bg-red-400";
 }
@@ -43,20 +43,19 @@ function initial(name: string): string {
   return name.charAt(0).toUpperCase();
 }
 
+/** Neutral monochrome initials — no rainbow */
 function initialBg(name: string): string {
-  const colors = [
-    "bg-[#DA4E24]/20 text-[#DA4E24]",
-    "bg-sky-500/20 text-sky-400",
-    "bg-emerald-500/20 text-emerald-400",
-    "bg-violet-500/20 text-violet-400",
-    "bg-amber-500/20 text-amber-400",
-    "bg-pink-500/20 text-pink-400",
+  const opacities = [
+    "bg-white/[0.06] text-white/50",
+    "bg-white/[0.08] text-white/60",
+    "bg-[#DA4E24]/[0.10] text-[#DA4E24]/80",
+    "bg-white/[0.05] text-white/40",
   ];
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
   }
-  return colors[Math.abs(hash) % colors.length];
+  return opacities[Math.abs(hash) % opacities.length];
 }
 
 // ---------------------------------------------------------------------------
@@ -216,8 +215,8 @@ export default function ComparisonTable({
       {/* Summary header */}
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-amber-400/[0.08] border border-amber-400/[0.12] flex items-center justify-center">
-            <Scale className="w-4 h-4 text-amber-400" />
+          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
+            <Scale className="w-4 h-4 text-[#DA4E24]" />
           </div>
           <h2 className="text-sm font-semibold text-white/90">Comparison</h2>
         </div>

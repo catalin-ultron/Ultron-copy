@@ -41,7 +41,7 @@ function grade(score: number): string {
 
 function overallColor(score: number) {
   if (score >= 80) return { stroke: "#34d399", glow: "rgba(52,211,153,0.15)", text: "text-emerald-400" };
-  if (score >= 60) return { stroke: "#38bdf8", glow: "rgba(56,189,248,0.15)", text: "text-sky-400" };
+  if (score >= 60) return { stroke: "#DA4E24", glow: "rgba(218,78,36,0.15)", text: "text-[#DA4E24]" };
   if (score >= 40) return { stroke: "#fbbf24", glow: "rgba(251,191,36,0.15)", text: "text-amber-400" };
   return { stroke: "#f87171", glow: "rgba(248,113,113,0.15)", text: "text-red-400" };
 }

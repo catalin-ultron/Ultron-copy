@@ -36,13 +36,14 @@ interface ChartProps {
 // Constants
 // ---------------------------------------------------------------------------
 
+/** Brand-first palette: primary accent, then muted neutrals */
 const COLORS = [
   "#DA4E24",
-  "#3b82f6",
-  "#22c55e",
-  "#a855f7",
-  "#f59e0b",
-  "#ef4444",
+  "rgba(255,255,255,0.40)",
+  "rgba(255,255,255,0.25)",
+  "rgba(218,78,36,0.50)",
+  "rgba(255,255,255,0.15)",
+  "rgba(218,78,36,0.30)",
 ];
 
 const tooltipStyle = {

@@ -3,7 +3,23 @@
  *
  * Shared constants for all canvas block components.
  * Three-tier border/surface system + standardized status colors.
+ *
+ * COLOR PHILOSOPHY:
+ *   Brand accent (#DA4E24) is the single primary color.
+ *   Status colors (emerald/amber/red) appear ONLY for semantic meaning.
+ *   Everything else is white at varying opacities.
+ *   No decorative colors — premium means restraint.
  */
+
+// ─── BRAND ──────────────────────────────────────────────────
+export const brand = {
+  hex: "#DA4E24",
+  text: "text-[#DA4E24]",
+  bg: "bg-[#DA4E24]/[0.06]",
+  border: "border-[#DA4E24]/[0.12]",
+  /** For icon containers in summary headers */
+  iconBox: "bg-[#DA4E24]/[0.08] border border-[#DA4E24]/[0.12]",
+} as const;
 
 // ─── BORDER + SURFACE TIERS ────────────────────────────────
 // Use these instead of ad-hoc opacity values.
@@ -33,7 +49,7 @@ export const hoverCard =
   "transition-all duration-200 hover:border-white/[0.12] hover:bg-white/[0.04]";
 
 // ─── STATUS COLORS ─────────────────────────────────────────
-// Unified status palette used across all blocks.
+// These are the ONLY colors besides brand. Use ONLY for semantic status.
 
 export const status = {
   good: {
@@ -57,13 +73,6 @@ export const status = {
     dot: "bg-red-400",
     fill: "#f87171",
   },
-  info: {
-    text: "text-sky-400",
-    bg: "bg-sky-400/[0.06]",
-    border: "border-sky-400/[0.10]",
-    dot: "bg-sky-400",
-    fill: "#38bdf8",
-  },
   neutral: {
     text: "text-white/40",
     bg: "bg-white/[0.03]",
@@ -71,18 +80,6 @@ export const status = {
     dot: "bg-white/30",
     fill: "rgba(255,255,255,0.3)",
   },
-} as const;
-
-// ─── SEMANTIC COLORS ───────────────────────────────────────
-// Named palette for specific block contexts.
-
-export const semantic = {
-  primary: "#DA4E24",
-  secondary: "#0098F3",
-  success: "#34C759",
-  warning: "#FFD60A",
-  danger: "#FF453A",
-  accent: "#FF8918",
 } as const;
 
 // ─── SCORE COLOR ───────────────────────────────────────────
@@ -93,6 +90,15 @@ export function scoreStatus(score: number): keyof typeof status {
   if (score >= 50) return "warning";
   return "critical";
 }
+
+// ─── PLATFORM COLORS ──────────────────────────────────────
+// Only for platform-branded icons. These are not "our" colors.
+export const platform = {
+  linkedin: "#0A66C2",
+  twitter: "#1DA1F2",
+  instagram: "#E4405F",
+  blog: "#DA4E24",
+} as const;
 
 // ─── TYPOGRAPHY SCALE ──────────────────────────────────────
 // Reference only — use these class strings directly in components.

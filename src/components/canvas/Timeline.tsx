@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
-import { surface } from "./shared/tokens";
+import { surface, brand } from "./shared/tokens";
 
 interface TimelineEvent {
   date: string;
@@ -26,8 +26,8 @@ export default function Timeline({ events, insights }: TimelineProps) {
       {/* Summary header */}
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-sky-400/[0.08] border border-sky-400/[0.12] flex items-center justify-center">
-            <Clock className="w-4 h-4 text-sky-400" />
+          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
+            <Clock className="w-4 h-4 text-[#DA4E24]" />
           </div>
           <h2 className="text-sm font-semibold text-white/90">Timeline</h2>
         </div>

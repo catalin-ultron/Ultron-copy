@@ -1,5 +1,6 @@
 "use client";
 
+import React from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
@@ -11,6 +12,11 @@ import {
   Zap,
 } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
+import { surface, brand } from "./shared/tokens";
+
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
 
 interface SequenceStep {
   step: number;
@@ -26,29 +32,37 @@ interface SequenceBuilderProps {
   insights?: string[];
 }
 
+// ---------------------------------------------------------------------------
+// Constants — restrained palette
+// ---------------------------------------------------------------------------
+
 const STEP_STATUS: Record<
   string,
   { color: string; bg: string; Icon: typeof Send; label: string }
 > = {
   draft: {
-    color: "#6b7280",
-    bg: "from-gray-500/[0.04] to-transparent",
+    color: "rgba(255,255,255,0.30)",
+    bg: "from-white/[0.02] to-transparent",
     Icon: FileEdit,
     label: "Draft",
   },
   active: {
-    color: "#3b82f6",
-    bg: "from-blue-500/[0.06] to-transparent",
+    color: "#DA4E24",
+    bg: "from-[#DA4E24]/[0.04] to-transparent",
     Icon: Zap,
     label: "Active",
   },
   sent: {
-    color: "#22c55e",
-    bg: "from-emerald-500/[0.06] to-transparent",
+    color: "#34d399",
+    bg: "from-emerald-400/[0.04] to-transparent",
     Icon: Send,
     label: "Sent",
   },
 };
+
+// ---------------------------------------------------------------------------
+// Main component
+// ---------------------------------------------------------------------------
 
 export default function SequenceBuilder({
   sequence_name,
@@ -56,29 +70,50 @@ export default function SequenceBuilder({
   insights,
 }: SequenceBuilderProps) {
   const totalDays = steps.length > 0 ? steps[steps.length - 1].send_day : 0;
+  const sentCount = steps.filter((s) => s.status === "sent").length;
+  const activeCount = steps.filter((s) => s.status === "active").length;
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      transition={{ duration: 0.4 }}
-      className="space-y-5"
-    >
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-[#DA4E24]/20 to-[#DA4E24]/5 border border-[#DA4E24]/20 flex items-center justify-center">
-          <Mail className="w-4.5 h-4.5 text-[#DA4E24]" />
+    <div className="w-full space-y-5">
+      {/* Summary header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <div
+            className={cn(
+              "w-8 h-8 rounded-lg flex items-center justify-center",
+              brand.iconBox,
+            )}
+          >
+            <Mail className="w-4 h-4 text-[#DA4E24]" />
+          </div>
+          <div>
+            <h2 className="text-sm font-semibold text-white/90">
+              {sequence_name}
+            </h2>
+            <p className="text-[10px] text-white/25 mt-0.5">
+              {steps.length} step{steps.length !== 1 ? "s" : ""} over{" "}
+              {totalDays} days
+            </p>
+          </div>
         </div>
-        <div>
-          <h3 className="text-sm font-bold text-white/90">{sequence_name}</h3>
-          <p className="text-[10px] text-white/30 mt-0.5">
-            {steps.length} step{steps.length !== 1 ? "s" : ""} &middot;{" "}
-            {totalDays} day sequence
-          </p>
+        <div className="flex items-center gap-3">
+          {sentCount > 0 && (
+            <span className="text-[10px] font-bold tabular-nums text-emerald-400/60">
+              {sentCount} sent
+            </span>
+          )}
+          {activeCount > 0 && (
+            <span className="text-[10px] font-bold tabular-nums text-[#DA4E24]/70">
+              {activeCount} active
+            </span>
+          )}
+          <span className="text-[10px] text-white/25">
+            {steps.length - sentCount - activeCount} draft
+          </span>
         </div>
       </div>
 
-      {/* Steps flow - centered, wrappable */}
+      {/* Steps flow */}
       <div className="flex flex-wrap items-center justify-center gap-y-4 pb-2">
         {steps.map((step, i) => {
           const st = STEP_STATUS[step.status || "draft"];
@@ -88,29 +123,33 @@ export default function SequenceBuilder({
               : 0;
 
           return (
-            <div
-              key={step.step}
-              className="flex items-center flex-shrink-0"
-            >
+            <div key={step.step} className="flex items-center flex-shrink-0">
               {/* Step card */}
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{
-                  delay: i * 0.1,
+                  delay: i * 0.08,
                   duration: 0.35,
-                  ease: [0.25, 0.46, 0.45, 0.94],
+                  ease: "easeOut",
                 }}
                 className={cn(
-                  "min-w-[260px] max-w-[280px] rounded-xl border border-white/[0.06] overflow-hidden",
+                  "min-w-[260px] max-w-[280px] rounded-xl border overflow-hidden",
+                  surface.subtle.border,
                   "bg-gradient-to-br",
                   st.bg,
-                  "hover:border-white/[0.14] hover:shadow-xl hover:shadow-black/20 transition-all duration-250 group"
+                  "hover:border-white/[0.12] hover:shadow-xl hover:shadow-black/20 transition-all duration-200 group",
                 )}
                 style={{ borderTopWidth: 3, borderTopColor: st.color }}
               >
                 {/* Status header */}
-                <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.04] bg-white/[0.01]">
+                <div
+                  className={cn(
+                    "flex items-center justify-between px-4 py-3 border-b",
+                    surface.subtle.border,
+                    "bg-white/[0.01]",
+                  )}
+                >
                   <div className="flex items-center gap-2.5">
                     <div
                       className="w-6 h-6 rounded-lg flex items-center justify-center"
@@ -128,7 +167,14 @@ export default function SequenceBuilder({
                       {st.label}
                     </span>
                   </div>
-                  <span className="text-[10px] font-mono px-2.5 py-1 rounded-lg bg-white/[0.03] text-white/25 flex items-center gap-1.5 border border-white/[0.04]">
+                  <span
+                    className={cn(
+                      "text-[10px] font-mono px-2.5 py-1 rounded-lg border flex items-center gap-1.5",
+                      surface.subtle.bg,
+                      surface.subtle.border,
+                      "text-white/25",
+                    )}
+                  >
                     <Clock className="w-2.5 h-2.5" />
                     Day {step.send_day}
                   </span>
@@ -151,19 +197,19 @@ export default function SequenceBuilder({
                   initial={{ opacity: 0, scaleX: 0 }}
                   animate={{ opacity: 1, scaleX: 1 }}
                   transition={{
-                    delay: i * 0.1 + 0.08,
-                    duration: 0.25,
+                    delay: i * 0.08 + 0.06,
+                    duration: 0.2,
                   }}
                   className="flex items-center px-3 flex-shrink-0"
                 >
-                  <div className="w-6 h-px bg-gradient-to-r from-white/[0.1] to-white/[0.06]" />
+                  <div className="w-6 h-px bg-gradient-to-r from-white/[0.08] to-white/[0.04]" />
                   <div className="flex flex-col items-center mx-0.5">
-                    <ChevronRight className="w-3.5 h-3.5 text-white/20" />
-                    <span className="text-[8px] text-white/20 font-mono mt-0.5 whitespace-nowrap font-semibold">
+                    <ChevronRight className="w-3.5 h-3.5 text-white/15" />
+                    <span className="text-[8px] text-white/15 font-mono mt-0.5 whitespace-nowrap font-semibold">
                       +{dayGap}d
                     </span>
                   </div>
-                  <div className="w-6 h-px bg-gradient-to-r from-white/[0.06] to-white/[0.1]" />
+                  <div className="w-6 h-px bg-gradient-to-r from-white/[0.04] to-white/[0.08]" />
                 </motion.div>
               )}
             </div>
@@ -171,8 +217,7 @@ export default function SequenceBuilder({
         })}
       </div>
 
-      {/* Insights */}
       <InsightsSection insights={insights || []} delay={0.4} />
-    </motion.div>
+    </div>
   );
 }

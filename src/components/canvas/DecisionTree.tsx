@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { GitBranch, CircleDot, Play, Flag } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
-import { hoverCard } from "./shared/tokens";
+import { hoverCard, brand } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -36,18 +36,18 @@ function nodeStyle(type: TreeNode["type"]) {
   switch (type) {
     case "question":
       return {
-        bg: "bg-sky-400/[0.06]",
-        border: "border-sky-400/[0.12]",
-        accent: "text-sky-400",
-        accentHex: "#38bdf8",
+        bg: "bg-[#DA4E24]/[0.06]",
+        border: "border-[#DA4E24]/[0.12]",
+        accent: "text-[#DA4E24]",
+        accentHex: "#DA4E24",
         Icon: CircleDot,
       };
     case "action":
       return {
-        bg: "bg-amber-400/[0.06]",
-        border: "border-amber-400/[0.12]",
-        accent: "text-amber-400",
-        accentHex: "#fbbf24",
+        bg: "bg-white/[0.04]",
+        border: "border-white/[0.10]",
+        accent: "text-white/60",
+        accentHex: "rgba(255,255,255,0.6)",
         Icon: Play,
       };
     case "outcome":
@@ -206,8 +206,8 @@ export default function DecisionTree({
       {/* Summary header */}
       <div className="flex items-center justify-between mb-5">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-sky-400/[0.08] border border-sky-400/[0.12] flex items-center justify-center">
-            <GitBranch className="w-4 h-4 text-sky-400" />
+          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
+            <GitBranch className="w-4 h-4 text-[#DA4E24]" />
           </div>
           {title ? (
             <h2 className="text-sm font-semibold text-white/90">{title}</h2>
@@ -217,7 +217,7 @@ export default function DecisionTree({
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <CircleDot className="h-3 w-3 text-sky-400" />
+            <CircleDot className="h-3 w-3 text-[#DA4E24]" />
             <span className="text-[10px] font-bold tabular-nums text-white/40">
               {counts.question}
             </span>
