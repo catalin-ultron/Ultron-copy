@@ -2,10 +2,10 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Shield, Zap, AlertTriangle, Target } from "lucide-react";
+import { Shield, Zap, AlertTriangle, Target, BarChart3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
-import { hoverCard } from "./shared/tokens";
+import { hoverCard, surface } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -33,6 +33,7 @@ const QUADRANTS = [
   {
     key: "strengths" as const,
     label: "Strengths",
+    letter: "S",
     Icon: Shield,
     color: "text-emerald-400",
     bg: "bg-emerald-400/[0.04]",
@@ -40,10 +41,12 @@ const QUADRANTS = [
     itemBg: "bg-emerald-400/[0.06]",
     itemBorder: "border-emerald-400/[0.08]",
     dot: "bg-emerald-400",
+    hex: "#34d399",
   },
   {
     key: "weaknesses" as const,
     label: "Weaknesses",
+    letter: "W",
     Icon: AlertTriangle,
     color: "text-red-400",
     bg: "bg-red-400/[0.04]",
@@ -51,10 +54,12 @@ const QUADRANTS = [
     itemBg: "bg-red-400/[0.06]",
     itemBorder: "border-red-400/[0.08]",
     dot: "bg-red-400",
+    hex: "#f87171",
   },
   {
     key: "opportunities" as const,
     label: "Opportunities",
+    letter: "O",
     Icon: Target,
     color: "text-sky-400",
     bg: "bg-sky-400/[0.04]",
@@ -62,10 +67,12 @@ const QUADRANTS = [
     itemBg: "bg-sky-400/[0.06]",
     itemBorder: "border-sky-400/[0.08]",
     dot: "bg-sky-400",
+    hex: "#38bdf8",
   },
   {
     key: "threats" as const,
     label: "Threats",
+    letter: "T",
     Icon: Zap,
     color: "text-amber-400",
     bg: "bg-amber-400/[0.04]",
@@ -73,6 +80,7 @@ const QUADRANTS = [
     itemBg: "bg-amber-400/[0.06]",
     itemBorder: "border-amber-400/[0.08]",
     dot: "bg-amber-400",
+    hex: "#fbbf24",
   },
 ];
 
@@ -93,15 +101,23 @@ function SwotQuadrant({
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.4, ease: "easeOut", delay }}
+      transition={{ duration: 0.35, ease: "easeOut", delay }}
       className={cn(
-        "relative flex flex-col gap-3 rounded-xl border p-4 min-h-[140px]",
+        "relative flex flex-col gap-3 rounded-xl border p-4 min-h-[140px] overflow-hidden",
         config.bg,
         config.border,
       )}
     >
+      {/* Watermark letter */}
+      <div
+        className="absolute -bottom-4 -right-2 text-[80px] font-black leading-none pointer-events-none select-none"
+        style={{ color: `${config.hex}06` }}
+      >
+        {config.letter}
+      </div>
+
       {/* Header */}
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 relative z-10">
         <config.Icon className={cn("h-4 w-4", config.color)} />
         <span
           className={cn(
@@ -117,7 +133,7 @@ function SwotQuadrant({
       </div>
 
       {/* Items */}
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-1.5 relative z-10">
         {items.map((item, i) => (
           <motion.div
             key={i}
@@ -178,23 +194,105 @@ export default function SwotGrid({
     threats,
   };
 
+  const totalItems =
+    strengths.length + weaknesses.length + opportunities.length + threats.length;
+
+  // Internal vs external split
+  const internalCount = strengths.length + weaknesses.length;
+  const externalCount = opportunities.length + threats.length;
+
   return (
     <div className="w-full">
-      {title && (
-        <h2 className="mb-4 text-sm font-semibold text-white/90">{title}</h2>
-      )}
-
-      {/* 2×2 grid */}
-      <div className="grid grid-cols-2 gap-3">
-        {QUADRANTS.map((q, i) => (
-          <SwotQuadrant
-            key={q.key}
-            config={q}
-            items={data[q.key]}
-            delay={i * 0.08}
-          />
-        ))}
+      {/* Summary header */}
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-violet-400/[0.08] border border-violet-400/[0.12] flex items-center justify-center">
+            <BarChart3 className="w-4 h-4 text-violet-400" />
+          </div>
+          <h2 className="text-sm font-semibold text-white/90">
+            {title || "SWOT Analysis"}
+          </h2>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] font-bold tabular-nums text-white/40">
+            {totalItems} factors
+          </span>
+          <div className={cn("h-3 w-px", surface.subtle.border)} />
+          <span className="text-[10px] text-white/25">
+            {internalCount} internal
+          </span>
+          <span className="text-[10px] text-white/25">
+            {externalCount} external
+          </span>
+        </div>
       </div>
+
+      {/* Internal / External row labels + 2x2 grid */}
+      <div className="relative">
+        {/* Row labels */}
+        <div className="absolute -left-1 top-0 bottom-0 flex flex-col pointer-events-none z-10">
+          <div className="flex-1 flex items-center">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-white/15 -rotate-90 origin-center whitespace-nowrap">
+              Internal
+            </span>
+          </div>
+          <div className="flex-1 flex items-center">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-white/15 -rotate-90 origin-center whitespace-nowrap">
+              External
+            </span>
+          </div>
+        </div>
+
+        {/* Column labels */}
+        <div className="ml-6 flex justify-around mb-2">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-white/15">
+            Helpful
+          </span>
+          <span className="text-[9px] font-bold uppercase tracking-wider text-white/15">
+            Harmful
+          </span>
+        </div>
+
+        {/* Grid: S/W top row (internal), O/T bottom row (external) */}
+        <div className="ml-6 grid grid-cols-2 gap-3">
+          {QUADRANTS.map((q, i) => (
+            <SwotQuadrant
+              key={q.key}
+              config={q}
+              items={data[q.key]}
+              delay={i * 0.08}
+            />
+          ))}
+        </div>
+      </div>
+
+      {/* Summary bar */}
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.4, duration: 0.35 }}
+        className={cn(
+          "mt-4 flex items-center gap-4 rounded-lg border px-4 py-2.5",
+          surface.subtle.border,
+          surface.subtle.bg,
+        )}
+      >
+        {QUADRANTS.map((q) => {
+          const count = data[q.key].length;
+          const pct = totalItems > 0 ? Math.round((count / totalItems) * 100) : 0;
+          return (
+            <div key={q.key} className="flex items-center gap-2 flex-1">
+              <div className={cn("w-2 h-2 rounded-full", q.dot)} />
+              <span className="text-[10px] text-white/40">{q.label}</span>
+              <span
+                className={cn("text-[10px] font-bold tabular-nums ml-auto", q.color)}
+              >
+                {pct}%
+              </span>
+            </div>
+          );
+        })}
+      </motion.div>
 
       <InsightsSection insights={insights || []} />
     </div>

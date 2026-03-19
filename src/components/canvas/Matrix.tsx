@@ -2,9 +2,10 @@
 
 import React from "react";
 import { motion } from "framer-motion";
+import { Grid3X3 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
-import { hoverCard } from "./shared/tokens";
+import { hoverCard, surface } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -51,7 +52,7 @@ const QUADRANT_STYLES: Record<
   },
   bl: {
     bg: "bg-white/[0.02]",
-    border: "border-white/[0.06]",
+    border: surface.subtle.border,
     accent: "text-white/50",
     glow: "rgba(255,255,255,0.02)",
   },
@@ -91,7 +92,7 @@ function QuadrantCell({
     <motion.div
       initial={{ opacity: 0, scale: 0.95 }}
       animate={{ opacity: 1, scale: 1 }}
-      transition={{ duration: 0.4, ease: "easeOut", delay }}
+      transition={{ duration: 0.35, ease: "easeOut", delay }}
       className={cn(
         "relative flex flex-col gap-3 rounded-xl border p-4 min-h-[160px]",
         style.bg,
@@ -119,7 +120,9 @@ function QuadrantCell({
           <div
             key={i}
             className={cn(
-              "flex items-start gap-2 rounded-lg bg-white/[0.03] px-3 py-2 border border-white/[0.06]",
+              "flex items-start gap-2 rounded-lg px-3 py-2 border",
+              surface.subtle.bg,
+              surface.subtle.border,
               hoverCard,
             )}
           >
@@ -155,11 +158,30 @@ export default function Matrix({
   items,
   insights,
 }: MatrixProps) {
+  const totalItems = QUADRANT_KEYS.reduce(
+    (sum, k) => sum + (items[k]?.length || 0),
+    0,
+  );
+
   return (
     <div className="w-full">
-      {title && (
-        <h2 className="mb-4 text-sm font-semibold text-white/90">{title}</h2>
-      )}
+      {/* Summary header */}
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-sky-400/[0.08] border border-sky-400/[0.12] flex items-center justify-center">
+            <Grid3X3 className="w-4 h-4 text-sky-400" />
+          </div>
+          <h2 className="text-sm font-semibold text-white/90">
+            {title || "Matrix"}
+          </h2>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] font-bold tabular-nums text-white/40">
+            {totalItems} items
+          </span>
+          <span className="text-[10px] text-white/20">4 quadrants</span>
+        </div>
+      </div>
 
       <div className="relative">
         {/* Y-axis labels */}
@@ -172,7 +194,7 @@ export default function Matrix({
           </span>
         </div>
 
-        {/* 2×2 grid */}
+        {/* 2x2 grid */}
         <div className="ml-6 grid grid-cols-2 gap-3">
           {QUADRANT_KEYS.map((qKey, i) => (
             <QuadrantCell

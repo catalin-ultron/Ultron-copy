@@ -1,8 +1,11 @@
 "use client";
 
+import React from "react";
 import { motion } from "framer-motion";
+import { Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
+import { surface } from "./shared/tokens";
 
 interface TimelineEvent {
   date: string;
@@ -19,7 +22,27 @@ interface TimelineProps {
 
 export default function Timeline({ events, insights }: TimelineProps) {
   return (
-    <div className="space-y-0">
+    <div className="w-full">
+      {/* Summary header */}
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-sky-400/[0.08] border border-sky-400/[0.12] flex items-center justify-center">
+            <Clock className="w-4 h-4 text-sky-400" />
+          </div>
+          <h2 className="text-sm font-semibold text-white/90">Timeline</h2>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] font-bold tabular-nums text-white/40">
+            {events.length} events
+          </span>
+          {events.length >= 2 && (
+            <span className="text-[10px] text-white/20">
+              {events[0].date} — {events[events.length - 1].date}
+            </span>
+          )}
+        </div>
+      </div>
+
       {/* Roadmap timeline */}
       <div className="relative pl-10">
         {/* Vertical connecting line */}
@@ -35,9 +58,9 @@ export default function Timeline({ events, insights }: TimelineProps) {
                 initial={{ opacity: 0, x: -20 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{
-                  delay: i * 0.1,
-                  duration: 0.4,
-                  ease: [0.25, 0.46, 0.45, 0.94],
+                  delay: i * 0.08,
+                  duration: 0.35,
+                  ease: "easeOut",
                 }}
                 className="relative group"
               >
@@ -45,7 +68,7 @@ export default function Timeline({ events, insights }: TimelineProps) {
                 <div className="absolute -left-10 top-4 z-10">
                   <div className="relative flex items-center justify-center">
                     <div
-                      className="w-[22px] h-[22px] rounded-full flex items-center justify-center transition-all duration-300"
+                      className="w-[22px] h-[22px] rounded-full flex items-center justify-center transition-all duration-200"
                       style={{
                         background: `${color}15`,
                         border: `2px solid ${color}40`,
@@ -56,9 +79,8 @@ export default function Timeline({ events, insights }: TimelineProps) {
                         style={{ background: color }}
                       />
                     </div>
-                    {/* Glow on hover */}
                     <div
-                      className="absolute inset-0 rounded-full blur-md opacity-0 group-hover:opacity-40 transition-opacity duration-300"
+                      className="absolute inset-0 rounded-full blur-md opacity-0 group-hover:opacity-40 transition-opacity duration-200"
                       style={{ background: color }}
                     />
                   </div>
@@ -67,10 +89,11 @@ export default function Timeline({ events, insights }: TimelineProps) {
                 {/* Content card */}
                 <div
                   className={cn(
-                    "rounded-xl border border-white/[0.05] p-4",
+                    "rounded-xl border p-4",
+                    surface.subtle.border,
                     "bg-gradient-to-r from-white/[0.03] to-transparent",
-                    "group-hover:border-white/[0.1] group-hover:shadow-lg group-hover:shadow-black/20",
-                    "transition-all duration-300"
+                    "group-hover:border-white/[0.12] group-hover:shadow-lg group-hover:shadow-black/20",
+                    "transition-all duration-200",
                   )}
                 >
                   <div className="flex items-start justify-between gap-3 mb-1.5">
@@ -79,7 +102,13 @@ export default function Timeline({ events, insights }: TimelineProps) {
                         {event.title}
                       </h4>
                     </div>
-                    <span className="text-[10px] text-white/25 font-mono flex-shrink-0 bg-white/[0.03] px-2 py-0.5 rounded-md border border-white/[0.05]">
+                    <span
+                      className={cn(
+                        "text-[10px] text-white/25 font-mono flex-shrink-0 px-2 py-0.5 rounded-md border",
+                        surface.subtle.bg,
+                        surface.subtle.border,
+                      )}
+                    >
                       {event.date}
                     </span>
                   </div>
@@ -93,7 +122,6 @@ export default function Timeline({ events, insights }: TimelineProps) {
         </div>
       </div>
 
-      {/* Insights callout */}
       <InsightsSection insights={insights || []} />
     </div>
   );

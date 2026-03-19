@@ -2,9 +2,10 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Scale } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { cn } from "@/lib/utils";
+import { surface } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -106,7 +107,7 @@ function ScoreBar({
           className={cn("absolute inset-y-0 left-0 rounded-full", scoreColor(score))}
           initial={{ width: 0 }}
           animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.6, ease: "easeOut", delay }}
+          transition={{ duration: 0.5, ease: "easeOut", delay }}
         />
       </div>
       {isBest && (
@@ -165,8 +166,6 @@ export default function ComparisonTable({
   entities,
   insights,
 }: ComparisonTableProps) {
-  // Collect all unique dimension keys, maintaining insertion order from the
-  // first entity that declares them.
   const dimensionKeys = React.useMemo(() => {
     const seen = new Set<string>();
     const keys: string[] = [];
@@ -181,7 +180,6 @@ export default function ComparisonTable({
     return keys;
   }, [entities]);
 
-  // Pre-compute best entity index per dimension (highest score wins).
   const bestPerDimension = React.useMemo(() => {
     const map: Record<string, number> = {};
     for (const dim of dimensionKeys) {
@@ -199,30 +197,64 @@ export default function ComparisonTable({
     return map;
   }, [entities, dimensionKeys]);
 
-  // Column width: dimension label gets a fixed min, entities share the rest.
+  // Count how many "Best" badges each entity has
+  const winsPerEntity = React.useMemo(() => {
+    const wins = new Array(entities.length).fill(0);
+    for (const dim of dimensionKeys) {
+      const idx = bestPerDimension[dim];
+      if (idx !== undefined) wins[idx]++;
+    }
+    return wins;
+  }, [entities, dimensionKeys, bestPerDimension]);
+
   const entityColStyle: React.CSSProperties = {
     minWidth: entities.length > 3 ? 220 : undefined,
   };
 
   return (
     <div className="w-full">
+      {/* Summary header */}
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-amber-400/[0.08] border border-amber-400/[0.12] flex items-center justify-center">
+            <Scale className="w-4 h-4 text-amber-400" />
+          </div>
+          <h2 className="text-sm font-semibold text-white/90">Comparison</h2>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] font-bold tabular-nums text-white/40">
+            {entities.length} entities
+          </span>
+          <div className={cn("h-3 w-px", surface.subtle.border)} />
+          <span className="text-[10px] font-bold tabular-nums text-white/40">
+            {dimensionKeys.length} dimensions
+          </span>
+        </div>
+      </div>
+
       {/* Scrollable wrapper */}
       <div className="overflow-x-auto">
         <table className="w-full border-collapse">
-          {/* ---- Header row: entity cards ---- */}
+          {/* Header row: entity cards */}
           <thead>
             <tr>
-              {/* Spacer for the dimension label column */}
               <th className="min-w-[180px] p-5" />
               {entities.map((entity, i) => (
                 <th key={i} className="p-5" style={entityColStyle}>
                   <EntityHeader entity={entity} />
+                  {winsPerEntity[i] > 0 && (
+                    <div className="mt-2 text-center">
+                      <span className="text-[9px] font-bold text-emerald-400/60 tabular-nums">
+                        {winsPerEntity[i]} best
+                      </span>
+                    </div>
+                  )}
                 </th>
               ))}
             </tr>
           </thead>
 
-          {/* ---- Dimension rows ---- */}
+          {/* Dimension rows */}
           <tbody>
             {dimensionKeys.map((dim, rowIdx) => (
               <motion.tr
@@ -234,16 +266,13 @@ export default function ComparisonTable({
                   ease: "easeOut",
                   delay: rowIdx * 0.03,
                 }}
-                className="border-t border-white/[0.04]"
+                className={cn("border-t", surface.subtle.border)}
               >
-                {/* Dimension label */}
                 <td className="min-w-[180px] p-5 align-top">
                   <span className="text-xs font-semibold uppercase tracking-wider text-white/40">
                     {dim.replace(/_/g, " ")}
                   </span>
                 </td>
-
-                {/* Entity values */}
                 {entities.map((entity, eIdx) => (
                   <td
                     key={eIdx}
@@ -263,7 +292,6 @@ export default function ComparisonTable({
         </table>
       </div>
 
-      {/* ---- Insights ---- */}
       <InsightsSection insights={insights || []} />
     </div>
   );

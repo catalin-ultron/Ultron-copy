@@ -2,8 +2,10 @@
 
 import React from "react";
 import { motion } from "framer-motion";
+import { Radar } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
+import { scoreStatus, status } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -86,14 +88,52 @@ export default function RadarChart({
     values.reduce((sum, v, i) => sum + (v / maxValues[i]) * 100, 0) / count,
   );
 
+  const avgStatus = scoreStatus(avgScore);
+  const highCount = values.filter((v, i) => (v / maxValues[i]) * 100 >= 75).length;
+  const lowCount = values.filter((v, i) => (v / maxValues[i]) * 100 < 50).length;
+
   return (
     <div className="w-full">
-      {title && (
-        <h2 className="mb-4 text-sm font-semibold text-white/90">{title}</h2>
-      )}
+      {/* Summary header */}
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-2.5">
+          <div
+            className={cn(
+              "w-8 h-8 rounded-lg flex items-center justify-center",
+              status[avgStatus].bg,
+              status[avgStatus].border,
+              "border",
+            )}
+          >
+            <Radar className={cn("w-4 h-4", status[avgStatus].text)} />
+          </div>
+          <h2 className="text-sm font-semibold text-white/90">
+            {title || "Radar Chart"}
+          </h2>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <div className={cn("w-2 h-2 rounded-full", status.good.dot)} />
+            <span className="text-[10px] font-bold tabular-nums text-white/40">
+              {highCount} strong
+            </span>
+          </div>
+          {lowCount > 0 && (
+            <div className="flex items-center gap-1.5">
+              <div className={cn("w-2 h-2 rounded-full", status.critical.dot)} />
+              <span className="text-[10px] font-bold tabular-nums text-white/40">
+                {lowCount} weak
+              </span>
+            </div>
+          )}
+          <span className={cn("text-[10px] font-bold tabular-nums", status[avgStatus].text)}>
+            {avgScore} avg
+          </span>
+        </div>
+      </div>
 
       <div className="flex flex-col items-center gap-4">
-        {/* SVG Radar — responsive via max-w + w-full */}
+        {/* SVG Radar */}
         <svg
           viewBox={`0 0 ${SIZE} ${SIZE}`}
           className="w-full max-w-[320px] overflow-visible"
@@ -144,7 +184,7 @@ export default function RadarChart({
               strokeLinejoin="round"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              transition={{ duration: 0.6, delay: 0.4 }}
+              transition={{ duration: 0.5, delay: 0.4 }}
             />
           )}
 
@@ -157,7 +197,7 @@ export default function RadarChart({
             strokeLinejoin="round"
             initial={{ opacity: 0, scale: 0 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.6, ease: "easeOut", delay: 0.15 }}
+            transition={{ duration: 0.5, ease: "easeOut", delay: 0.15 }}
             style={{ transformOrigin: `${CX}px ${CY}px` }}
           />
 
@@ -242,18 +282,9 @@ export default function RadarChart({
           {axes.map((axis, i) => {
             const max = maxValues[i];
             const pct = Math.round((axis.value / max) * 100);
-            const color =
-              pct >= 75
-                ? "text-emerald-400"
-                : pct >= 50
-                  ? "text-amber-400"
-                  : "text-red-400";
-            const barColor =
-              pct >= 75
-                ? "bg-emerald-400"
-                : pct >= 50
-                  ? "bg-amber-400"
-                  : "bg-red-400";
+            const s = scoreStatus(pct);
+            const barColor = status[s].dot;
+            const textColor = status[s].text;
 
             return (
               <motion.div
@@ -272,7 +303,7 @@ export default function RadarChart({
                     initial={{ width: 0 }}
                     animate={{ width: `${pct}%` }}
                     transition={{
-                      duration: 0.6,
+                      duration: 0.5,
                       ease: "easeOut",
                       delay: 0.5 + i * 0.04,
                     }}
@@ -281,7 +312,7 @@ export default function RadarChart({
                 <span
                   className={cn(
                     "text-[10px] font-bold tabular-nums w-8 text-right",
-                    color,
+                    textColor,
                   )}
                 >
                   {axis.value}

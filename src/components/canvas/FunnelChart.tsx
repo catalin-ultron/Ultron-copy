@@ -3,8 +3,9 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { ArrowDown } from "lucide-react";
+import { ArrowDown, Filter } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
+import { surface } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -72,7 +73,7 @@ function DropOffConnector({
           -{dropOff}% drop-off
         </span>
       </div>
-      <div className="h-px w-6 bg-white/[0.06]" />
+      <div className={cn("h-px w-6", surface.subtle.border)} />
       <span
         className="text-[9px] font-bold tabular-nums px-1.5 py-0.5 rounded"
         style={{ background: `${color}12`, color }}
@@ -88,12 +89,67 @@ function DropOffConnector({
 // ---------------------------------------------------------------------------
 
 export default function FunnelChart({ stages, insights }: FunnelChartProps) {
+  const overallConversion =
+    stages.length >= 2 && stages[0].count > 0
+      ? Math.round((stages[stages.length - 1].count / stages[0].count) * 100)
+      : 100;
+
+  const biggestDrop = React.useMemo(() => {
+    if (stages.length < 2) return null;
+    let maxDrop = 0;
+    let dropStage = "";
+    for (let i = 1; i < stages.length; i++) {
+      const drop =
+        stages[i - 1].count > 0
+          ? Math.round(
+              ((stages[i - 1].count - stages[i].count) / stages[i - 1].count) * 100,
+            )
+          : 0;
+      if (drop > maxDrop) {
+        maxDrop = drop;
+        dropStage = stages[i].name;
+      }
+    }
+    return maxDrop > 0 ? { stage: dropStage, pct: maxDrop } : null;
+  }, [stages]);
+
   return (
     <div className="w-full">
+      {/* Summary header */}
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-lg bg-emerald-400/[0.08] border border-emerald-400/[0.12] flex items-center justify-center">
+            <Filter className="w-4 h-4 text-emerald-400" />
+          </div>
+          <h2 className="text-sm font-semibold text-white/90">Funnel</h2>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] font-bold tabular-nums text-white/40">
+            {stages.length} stages
+          </span>
+          <span
+            className={cn(
+              "text-[10px] font-bold tabular-nums",
+              overallConversion >= 50
+                ? "text-emerald-400"
+                : overallConversion >= 25
+                  ? "text-amber-400"
+                  : "text-red-400",
+            )}
+          >
+            {overallConversion}% overall
+          </span>
+          {biggestDrop && (
+            <span className="text-[10px] text-white/25">
+              max drop: {biggestDrop.stage}
+            </span>
+          )}
+        </div>
+      </div>
+
       <div className="space-y-0.5">
         {stages.map((stage, i) => {
           const color = stageColor(i, stages.length);
-          // Progressive narrowing: top stage = 100%, bottom stage = min 30%
           const widthPct =
             stages.length <= 1
               ? 100
@@ -125,8 +181,8 @@ export default function FunnelChart({ stages, insights }: FunnelChartProps) {
                 initial={{ opacity: 0, scaleX: 0 }}
                 animate={{ opacity: 1, scaleX: 1 }}
                 transition={{
-                  delay: i * 0.12,
-                  duration: 0.5,
+                  delay: i * 0.1,
+                  duration: 0.45,
                   ease: "easeOut",
                 }}
                 style={{
@@ -193,7 +249,6 @@ export default function FunnelChart({ stages, insights }: FunnelChartProps) {
         })}
       </div>
 
-      {/* Insights */}
       <InsightsSection insights={insights || []} />
     </div>
   );
