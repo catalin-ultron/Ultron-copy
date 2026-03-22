@@ -87,6 +87,7 @@ export async function POST(req: Request) {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       customer: customerId,
+      billing_address_collection: "required",
       line_items: [{ price: priceId, quantity: 1 }],
       success_url: "https://app.51ultron.com/dashboard/settings?credits=added",
       cancel_url: "https://app.51ultron.com/dashboard/settings",
