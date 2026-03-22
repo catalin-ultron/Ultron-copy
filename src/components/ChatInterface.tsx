@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, User, ChevronRight, ArrowRight, X } from "lucide-react";
+import { StopCircle, AlertCircle, User, ChevronRight, ArrowRight, X, ChevronDown, Globe, Plus, FileText, Image as ImageIcon, Link2, Code2, Mic, Table } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
@@ -24,6 +24,42 @@ type ChatInterfaceProps = {
   onDepartmentChange?: (department: Department) => void;
   onAgentDispatched?: (agentTab: string) => void;
 };
+
+// ── Model & Tools selectors (UI-only, not wired to backend) ─────────────────
+
+const MODELS = [
+  { label: "Sonnet 4", shortIcon: "S4" },
+  { label: "Claude Code", shortIcon: "CC" },
+  { label: "OpenClaw", shortIcon: "OC" },
+  { label: "Sonnet 3.5", shortIcon: "S3" },
+  { label: "Opus 4.6", shortIcon: "O4" },
+];
+
+const INTEGRATIONS = [
+  { id: "hubspot", label: "HubSpot" },
+  { id: "gmail", label: "Gmail" },
+  { id: "apollo", label: "Apollo" },
+  { id: "notion", label: "Notion" },
+  { id: "airtable", label: "Airtable" },
+  { id: "clickup", label: "ClickUp" },
+  { id: "calendly", label: "Calendly" },
+  { id: "n8n", label: "n8n" },
+  { id: "apify", label: "Apify" },
+  { id: "brave", label: "Brave" },
+  { id: "instagram", label: "Instagram" },
+  { id: "telegram", label: "Telegram" },
+  { id: "maps", label: "Maps" },
+  { id: "meet", label: "Meet" },
+];
+
+const PLUS_MENU_ITEMS = [
+  { label: "Upload File", icon: FileText },
+  { label: "Add Image", icon: ImageIcon },
+  { label: "Paste Link", icon: Link2 },
+  { label: "Code Snippet", icon: Code2 },
+  { label: "Voice Note", icon: Mic },
+  { label: "Import Data", icon: Table },
+];
 
 const QUICK_TASKS = [
   "Find 10 companies in my industry that recently raised funding",
@@ -272,9 +308,18 @@ export default function ChatInterface({
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
   // Track the ID of the currently-streaming assistant message
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
+  // UI-only selectors (not wired to backend)
+  const [selectedModel, setSelectedModel] = useState(0);
+  const [modelOpen, setModelOpen] = useState(false);
+  const [integrationsOpen, setIntegrationsOpen] = useState(false);
+  const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const modelRef = useRef<HTMLDivElement>(null);
+  const integrationsRef = useRef<HTMLDivElement>(null);
+  const plusMenuRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -336,6 +381,27 @@ export default function ChatInterface({
       if (profile?.plan === "max") setUserPlan("max");
     }
     fetchProfile();
+  }, []);
+
+  // Close dropdowns on outside click
+  useEffect(() => {
+    if (!modelOpen && !integrationsOpen && !plusMenuOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
+      if (integrationsOpen && !integrationsRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
+      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) setPlusMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [modelOpen, integrationsOpen, plusMenuOpen]);
+
+  const toggleIntegration = useCallback((id: string) => {
+    setSelectedIntegrations((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   }, []);
 
   function autoResizeTextarea() {
@@ -729,7 +795,99 @@ export default function ChatInterface({
               : "border-[rgba(255,255,255,0.08)]"
           )}>
             <form onSubmit={handleSubmit}>
-              <div className="px-4 pt-4 pb-2">
+              {/* Top row: Model selector + Tools selector */}
+              <div className="flex items-center gap-2 px-4 pt-3 pb-1">
+                {/* Model selector */}
+                <div className="relative" ref={modelRef}>
+                  <button
+                    type="button"
+                    onClick={() => { setModelOpen(!modelOpen); setIntegrationsOpen(false); setPlusMenuOpen(false); }}
+                    className="flex items-center gap-1.5 border border-[rgba(255,255,255,0.08)] rounded-full px-2.5 py-1 hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                  >
+                    <span className="w-4 h-4 rounded-sm bg-[rgba(255,255,255,0.08)] flex items-center justify-center text-[8px] font-bold text-[rgba(255,255,255,0.6)] flex-shrink-0">
+                      {MODELS[selectedModel].shortIcon}
+                    </span>
+                    <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">{MODELS[selectedModel].label}</span>
+                    <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform", modelOpen && "rotate-180")} />
+                  </button>
+                  {modelOpen && (
+                    <div className="absolute top-full left-0 mt-1.5 w-44 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                      {MODELS.map((model, i) => (
+                        <button
+                          key={model.label}
+                          type="button"
+                          onClick={() => { setSelectedModel(i); setModelOpen(false); }}
+                          className={cn(
+                            "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors",
+                            i === selectedModel ? "text-white bg-[rgba(255,255,255,0.06)]" : "text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white",
+                            i < MODELS.length - 1 && "border-b border-[rgba(255,255,255,0.04)]"
+                          )}
+                        >
+                          <span className="w-4 h-4 rounded-sm bg-[rgba(255,255,255,0.08)] flex items-center justify-center text-[8px] font-bold text-[rgba(255,255,255,0.5)] flex-shrink-0">
+                            {model.shortIcon}
+                          </span>
+                          {model.label}
+                          {i === selectedModel && (
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#DA4E24" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="ml-auto">
+                              <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Tools / Integrations selector */}
+                <div className="relative" ref={integrationsRef}>
+                  <button
+                    type="button"
+                    onClick={() => { setIntegrationsOpen(!integrationsOpen); setModelOpen(false); setPlusMenuOpen(false); }}
+                    className="flex items-center gap-1.5 border border-[rgba(255,255,255,0.08)] rounded-full px-2.5 py-1 hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.6)]" />
+                    <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">
+                      {selectedIntegrations.size > 0
+                        ? `${selectedIntegrations.size} ${selectedIntegrations.size === 1 ? "tool" : "tools"}`
+                        : "Tools"}
+                    </span>
+                    <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform", integrationsOpen && "rotate-180")} />
+                  </button>
+                  {integrationsOpen && (
+                    <div className="absolute top-full left-0 mt-1.5 w-48 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                      <div className="max-h-[240px] overflow-y-auto">
+                        {INTEGRATIONS.map((item, i) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => toggleIntegration(item.id)}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors hover:bg-[rgba(255,255,255,0.04)]",
+                              selectedIntegrations.has(item.id) ? "text-white" : "text-[rgba(255,255,255,0.5)]",
+                              i < INTEGRATIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                            )}
+                          >
+                            <span className="flex-1 text-left">{item.label}</span>
+                            <span className={cn(
+                              "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
+                              selectedIntegrations.has(item.id) ? "bg-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.4)]" : "border-[rgba(255,255,255,0.15)] bg-transparent"
+                            )}>
+                              {selectedIntegrations.has(item.id) && (
+                                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                              )}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Textarea */}
+              <div className="px-4 pt-2 pb-2">
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -742,8 +900,46 @@ export default function ChatInterface({
                 />
               </div>
 
-              {/* Bottom row: send button */}
-              <div className="flex items-center justify-end px-4 pb-3 pt-1">
+              {/* Bottom row: + button + send button */}
+              <div className="flex items-center justify-between px-4 pb-3 pt-1">
+                {/* + button with dummy menu */}
+                <div className="relative" ref={plusMenuRef}>
+                  <button
+                    type="button"
+                    onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); }}
+                    className={cn(
+                      "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
+                      plusMenuOpen
+                        ? "bg-[#DA4E24] text-white"
+                        : "bg-transparent text-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:text-white"
+                    )}
+                  >
+                    <Plus className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
+                  </button>
+                  {plusMenuOpen && (
+                    <div className="absolute bottom-full left-0 mb-2 w-44 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                      {PLUS_MENU_ITEMS.map((item, i) => {
+                        const Icon = item.icon;
+                        return (
+                          <button
+                            key={item.label}
+                            type="button"
+                            onClick={() => setPlusMenuOpen(false)}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left",
+                              i < PLUS_MENU_ITEMS.length - 1 && "border-b border-[rgba(255,255,255,0.04)]"
+                            )}
+                          >
+                            <Icon className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                            {item.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Send / Stop button */}
                 {streaming ? (
                   <button type="button" onClick={handleStop} className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors">
                     <StopCircle className="w-5 h-5 text-danger" />
