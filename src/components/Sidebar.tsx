@@ -29,8 +29,10 @@ const navItems = [
   { href: "/dashboard/agents", label: "Agents", icon: Users },
   { href: "/dashboard/leads", label: "Leads", icon: Target },
   { href: "/dashboard/memory", label: "Memory", icon: Brain },
-  { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
-  { href: "/dashboard/settings", label: "Settings", icon: Settings },
+  // Integrations — hidden (accessible via Tools selector in chat input)
+  // { href: "/dashboard/integrations", label: "Integrations", icon: Plug },
+  // Settings — hidden (accessible via "My account" at bottom)
+  // { href: "/dashboard/settings", label: "Settings", icon: Settings },
 ];
 
 export default function Sidebar() {
