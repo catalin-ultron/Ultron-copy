@@ -4,7 +4,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, User, ChevronRight, ArrowRight, X, ChevronDown, Globe, Plus, FileText, Image as ImageIcon, Link2, Code2, Mic, Table } from "lucide-react";
+import { StopCircle, AlertCircle, User, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Image as ImageIcon, Link2, Code2, Mic, Table, MessageSquare } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
@@ -28,28 +28,28 @@ type ChatInterfaceProps = {
 // ── Model & Tools selectors (UI-only, not wired to backend) ─────────────────
 
 const MODELS = [
-  { label: "Sonnet 4", shortIcon: "S4" },
-  { label: "Claude Code", shortIcon: "CC" },
-  { label: "OpenClaw", shortIcon: "OC" },
-  { label: "Sonnet 3.5", shortIcon: "S3" },
-  { label: "Opus 4.6", shortIcon: "O4" },
+  { label: "Sonnet 4", logo: "/logo claude.png" },
+  { label: "Claude Code", logo: "/logo claude code.png" },
+  { label: "OpenClaw", logo: "/logo openclaw.png" },
+  { label: "Sonnet 3.5", logo: "/logo claude.png" },
+  { label: "Opus 4.6", logo: "/logo claude.png" },
 ];
 
 const INTEGRATIONS = [
-  { id: "hubspot", label: "HubSpot" },
-  { id: "gmail", label: "Gmail" },
-  { id: "apollo", label: "Apollo" },
-  { id: "notion", label: "Notion" },
-  { id: "airtable", label: "Airtable" },
-  { id: "clickup", label: "ClickUp" },
-  { id: "calendly", label: "Calendly" },
-  { id: "n8n", label: "n8n" },
-  { id: "apify", label: "Apify" },
-  { id: "brave", label: "Brave" },
-  { id: "instagram", label: "Instagram" },
-  { id: "telegram", label: "Telegram" },
-  { id: "maps", label: "Maps" },
-  { id: "meet", label: "Meet" },
+  { id: "hubspot", label: "HubSpot", logo: "/hubspot.png" },
+  { id: "gmail", label: "Gmail", logo: "/gmail.png" },
+  { id: "apollo", label: "Apollo", logo: "/apollo.png" },
+  { id: "notion", label: "Notion", logo: "/notion.png" },
+  { id: "airtable", label: "Airtable", logo: "/airtable.png" },
+  { id: "clickup", label: "ClickUp", logo: "/clickup.png" },
+  { id: "calendly", label: "Calendly", logo: "/calendly.png" },
+  { id: "n8n", label: "n8n", logo: "/n8n.png" },
+  { id: "apify", label: "Apify", logo: "/apify.png" },
+  { id: "brave", label: "Brave", logo: "/brave.png" },
+  { id: "instagram", label: "Instagram", logo: "/instagram.png" },
+  { id: "telegram", label: "Telegram", logo: "/telegram.png" },
+  { id: "maps", label: "Maps", logo: "/maps.png" },
+  { id: "meet", label: "Meet", logo: "/meet.png" },
 ];
 
 const PLUS_MENU_ITEMS = [
@@ -314,6 +314,7 @@ export default function ChatInterface({
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [chatCollapsed, setChatCollapsed] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -640,6 +641,26 @@ export default function ChatInterface({
             </div>
           </div>
         ) : (
+        <>
+        {/* Chat collapse/expand toggle */}
+        <div className="max-w-2xl mx-auto mb-3">
+          <button
+            onClick={() => setChatCollapsed(!chatCollapsed)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors group w-full"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
+            <span className="text-xs text-[rgba(255,255,255,0.35)] group-hover:text-[rgba(255,255,255,0.6)] transition-colors">
+              {chatCollapsed ? `Show conversation (${messages.length} messages)` : "Hide conversation"}
+            </span>
+            <div className="flex-1" />
+            {chatCollapsed ? (
+              <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.5)] transition-colors" />
+            ) : (
+              <ChevronUp className="w-3 h-3 text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.5)] transition-colors" />
+            )}
+          </button>
+        </div>
+        {!chatCollapsed && (
         <div className="max-w-2xl mx-auto space-y-5">
           {messages.map((msg) => {
             const isCreditError = msg.content.startsWith("__CREDIT_ERROR__");
@@ -752,6 +773,8 @@ export default function ChatInterface({
           <div ref={messagesEndRef} />
         </div>
         )}
+        </>
+        )}
       </div>
 
       {/* Input bar */}
@@ -789,7 +812,7 @@ export default function ChatInterface({
           )}
 
           <div className={cn(
-            "border rounded-2xl overflow-hidden transition-colors",
+            "border rounded-2xl transition-colors relative",
             dailyLimitReached
               ? "border-[rgba(255,255,255,0.04)] opacity-50"
               : "border-[rgba(255,255,255,0.08)]"
@@ -804,14 +827,12 @@ export default function ChatInterface({
                     onClick={() => { setModelOpen(!modelOpen); setIntegrationsOpen(false); setPlusMenuOpen(false); }}
                     className="flex items-center gap-1.5 border border-[rgba(255,255,255,0.08)] rounded-full px-2.5 py-1 hover:border-[rgba(255,255,255,0.2)] transition-colors"
                   >
-                    <span className="w-4 h-4 rounded-sm bg-[rgba(255,255,255,0.08)] flex items-center justify-center text-[8px] font-bold text-[rgba(255,255,255,0.6)] flex-shrink-0">
-                      {MODELS[selectedModel].shortIcon}
-                    </span>
+                    <Image src={MODELS[selectedModel].logo} alt="" width={14} height={14} className="rounded-sm flex-shrink-0" />
                     <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">{MODELS[selectedModel].label}</span>
                     <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform", modelOpen && "rotate-180")} />
                   </button>
                   {modelOpen && (
-                    <div className="absolute top-full left-0 mt-1.5 w-44 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                    <div className="absolute bottom-full left-0 mb-1.5 w-44 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
                       {MODELS.map((model, i) => (
                         <button
                           key={model.label}
@@ -823,9 +844,7 @@ export default function ChatInterface({
                             i < MODELS.length - 1 && "border-b border-[rgba(255,255,255,0.04)]"
                           )}
                         >
-                          <span className="w-4 h-4 rounded-sm bg-[rgba(255,255,255,0.08)] flex items-center justify-center text-[8px] font-bold text-[rgba(255,255,255,0.5)] flex-shrink-0">
-                            {model.shortIcon}
-                          </span>
+                          <Image src={model.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" />
                           {model.label}
                           {i === selectedModel && (
                             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#DA4E24" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="ml-auto">
@@ -854,8 +873,8 @@ export default function ChatInterface({
                     <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform", integrationsOpen && "rotate-180")} />
                   </button>
                   {integrationsOpen && (
-                    <div className="absolute top-full left-0 mt-1.5 w-48 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
-                      <div className="max-h-[240px] overflow-y-auto">
+                    <div className="absolute bottom-full left-0 mb-1.5 w-48 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+                      <div className="max-h-[280px] overflow-y-auto">
                         {INTEGRATIONS.map((item, i) => (
                           <button
                             key={item.id}
@@ -867,6 +886,7 @@ export default function ChatInterface({
                               i < INTEGRATIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
                             )}
                           >
+                            <Image src={item.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" />
                             <span className="flex-1 text-left">{item.label}</span>
                             <span className={cn(
                               "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
