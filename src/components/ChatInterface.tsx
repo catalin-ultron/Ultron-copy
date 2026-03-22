@@ -840,8 +840,8 @@ export default function ChatInterface({
                   >
                     {selectedModels.size === 1 ? (
                       <>
-                        <Image src={MODELS.find(m => m.id === [...selectedModels][0])?.logo || MODELS[0].logo} alt="" width={14} height={14} className="rounded-sm flex-shrink-0" />
-                        <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">{MODELS.find(m => m.id === [...selectedModels][0])?.label || MODELS[0].label}</span>
+                        <Image src={MODELS.find(m => m.id === Array.from(selectedModels)[0])?.logo || MODELS[0].logo} alt="" width={14} height={14} className="rounded-sm flex-shrink-0" />
+                        <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">{MODELS.find(m => m.id === Array.from(selectedModels)[0])?.label || MODELS[0].label}</span>
                       </>
                     ) : (
                       <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">{selectedModels.size} models</span>
