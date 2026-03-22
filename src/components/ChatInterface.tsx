@@ -28,11 +28,9 @@ type ChatInterfaceProps = {
 // ── Model & Tools selectors (UI-only, not wired to backend) ─────────────────
 
 const MODELS = [
-  { label: "Sonnet 4", logo: "/logo claude.png" },
-  { label: "Claude Code", logo: "/logo claude code.png" },
-  { label: "OpenClaw", logo: "/logo openclaw.png" },
-  { label: "Sonnet 3.5", logo: "/logo claude.png" },
-  { label: "Opus 4.6", logo: "/logo claude.png" },
+  { id: "sonnet4", label: "Sonnet 4", logo: "/logo claude.png" },
+  { id: "claude-code", label: "Claude Code", logo: "/logo claude code.png" },
+  { id: "openclaw", label: "OpenClaw", logo: "/logo openclaw.png" },
 ];
 
 const INTEGRATIONS = [
@@ -309,7 +307,7 @@ export default function ChatInterface({
   // Track the ID of the currently-streaming assistant message
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   // UI-only selectors (not wired to backend)
-  const [selectedModel, setSelectedModel] = useState(0);
+  const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set(["sonnet4"]));
   const [modelOpen, setModelOpen] = useState(false);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
@@ -395,6 +393,19 @@ export default function ChatInterface({
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, [modelOpen, integrationsOpen, plusMenuOpen]);
+
+  const toggleModel = useCallback((id: string) => {
+    setSelectedModels((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        // Don't allow deselecting the last model
+        if (next.size > 1) next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
 
   const toggleIntegration = useCallback((id: string) => {
     setSelectedIntegrations((prev) => {
@@ -643,7 +654,7 @@ export default function ChatInterface({
         ) : (
         <>
         {/* Chat collapse/expand toggle */}
-        <div className="max-w-2xl mx-auto mb-3">
+        <div className="max-w-3xl mx-auto mb-3">
           <button
             onClick={() => setChatCollapsed(!chatCollapsed)}
             className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors group w-full"
@@ -661,7 +672,7 @@ export default function ChatInterface({
           </button>
         </div>
         {!chatCollapsed && (
-        <div className="max-w-2xl mx-auto space-y-5">
+        <div className="max-w-3xl mx-auto space-y-5">
           {messages.map((msg) => {
             const isCreditError = msg.content.startsWith("__CREDIT_ERROR__");
             const creditErrorText = isCreditError ? msg.content.replace("__CREDIT_ERROR__", "") : "";
@@ -779,7 +790,7 @@ export default function ChatInterface({
 
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
-        <div className="max-w-2xl mx-auto">
+        <div className="max-w-3xl mx-auto">
           {/* Low balance warning banner */}
           {lowBalance && !dailyLimitReached && (
             <div className="mb-2 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EF4444]">
@@ -820,37 +831,48 @@ export default function ChatInterface({
             <form onSubmit={handleSubmit}>
               {/* Top row: Model selector + Tools selector */}
               <div className="flex items-center gap-2 px-4 pt-3 pb-1">
-                {/* Model selector */}
+                {/* Model selector (multi-select) */}
                 <div className="relative" ref={modelRef}>
                   <button
                     type="button"
                     onClick={() => { setModelOpen(!modelOpen); setIntegrationsOpen(false); setPlusMenuOpen(false); }}
                     className="flex items-center gap-1.5 border border-[rgba(255,255,255,0.08)] rounded-full px-2.5 py-1 hover:border-[rgba(255,255,255,0.2)] transition-colors"
                   >
-                    <Image src={MODELS[selectedModel].logo} alt="" width={14} height={14} className="rounded-sm flex-shrink-0" />
-                    <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">{MODELS[selectedModel].label}</span>
+                    {selectedModels.size === 1 ? (
+                      <>
+                        <Image src={MODELS.find(m => m.id === [...selectedModels][0])?.logo || MODELS[0].logo} alt="" width={14} height={14} className="rounded-sm flex-shrink-0" />
+                        <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">{MODELS.find(m => m.id === [...selectedModels][0])?.label || MODELS[0].label}</span>
+                      </>
+                    ) : (
+                      <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">{selectedModels.size} models</span>
+                    )}
                     <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform", modelOpen && "rotate-180")} />
                   </button>
                   {modelOpen && (
                     <div className="absolute bottom-full left-0 mb-1.5 w-44 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
                       {MODELS.map((model, i) => (
                         <button
-                          key={model.label}
+                          key={model.id}
                           type="button"
-                          onClick={() => { setSelectedModel(i); setModelOpen(false); }}
+                          onClick={() => toggleModel(model.id)}
                           className={cn(
                             "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors",
-                            i === selectedModel ? "text-white bg-[rgba(255,255,255,0.06)]" : "text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white",
+                            selectedModels.has(model.id) ? "text-white bg-[rgba(255,255,255,0.06)]" : "text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white",
                             i < MODELS.length - 1 && "border-b border-[rgba(255,255,255,0.04)]"
                           )}
                         >
                           <Image src={model.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" />
-                          {model.label}
-                          {i === selectedModel && (
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#DA4E24" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="ml-auto">
-                              <polyline points="20 6 9 17 4 12" />
-                            </svg>
-                          )}
+                          <span className="flex-1 text-left">{model.label}</span>
+                          <span className={cn(
+                            "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
+                            selectedModels.has(model.id) ? "bg-[#DA4E24] border-[#DA4E24]" : "border-[rgba(255,255,255,0.15)] bg-transparent"
+                          )}>
+                            {selectedModels.has(model.id) && (
+                              <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                <polyline points="20 6 9 17 4 12" />
+                              </svg>
+                            )}
+                          </span>
                         </button>
                       ))}
                     </div>
@@ -969,21 +991,16 @@ export default function ChatInterface({
                     type="submit"
                     disabled={!input.trim() || dailyLimitReached}
                     className={cn(
-                      "w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200",
+                      "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200",
                       input.trim() && !dailyLimitReached
                         ? "bg-[#DA4E24] hover:bg-[#E8622C]"
-                        : "bg-[rgba(255,255,255,0.04)]"
+                        : "bg-[rgba(255,255,255,0.06)]"
                     )}
                   >
-                    <Image
-                      src="/logo.png"
-                      alt="Send"
-                      width={14}
-                      height={14}
-                      style={{
-                        opacity: input.trim() && !dailyLimitReached ? 1 : 0.3,
-                      }}
-                    />
+                    <ArrowRight className={cn(
+                      "w-3.5 h-3.5 -rotate-45 transition-colors",
+                      input.trim() && !dailyLimitReached ? "text-white" : "text-[rgba(255,255,255,0.2)]"
+                    )} />
                   </button>
                 )}
               </div>

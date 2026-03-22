@@ -73,19 +73,18 @@ function ChatPageInner() {
   return (
     <div className="flex h-full">
       {/* Conversation history — collapsible panel */}
-      <div className="w-56 shrink-0 border-r border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex flex-col">
+      <div className={cn(
+        "shrink-0 border-r border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex flex-col transition-all duration-200 overflow-hidden",
+        historyOpen ? "w-56" : "w-0 border-r-0"
+      )}>
         {/* Header: History toggle + New Chat */}
-        <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1.5">
+        <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1.5 min-w-[224px]">
           <button
             onClick={() => setHistoryOpen(!historyOpen)}
             className="flex items-center gap-1.5 hover:bg-[rgba(255,255,255,0.04)] rounded px-1 py-0.5 transition-colors"
           >
             <span className="font-heading text-[10px] text-[rgba(255,255,255,0.55)] uppercase tracking-wider">History</span>
-            {historyOpen ? (
-              <ChevronUp className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-            ) : (
-              <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-            )}
+            <ChevronUp className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
           </button>
           <div className="flex-1" />
           <button
@@ -97,11 +96,8 @@ function ChatPageInner() {
           </button>
         </div>
 
-        {/* Conversation list — collapsible */}
-        <div className={cn(
-          "flex-1 overflow-y-auto transition-all duration-200",
-          !historyOpen && "h-0 flex-none overflow-hidden"
-        )}>
+        {/* Conversation list */}
+        <div className="flex-1 overflow-y-auto min-w-[224px]">
           {conversations.map((conv) => (
             <button
               key={conv.id}
@@ -135,6 +131,17 @@ function ChatPageInner() {
           )}
         </div>
       </div>
+
+      {/* History expand button — visible when collapsed */}
+      {!historyOpen && (
+        <button
+          onClick={() => setHistoryOpen(true)}
+          className="shrink-0 flex items-center px-2 py-2 border-r border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] hover:bg-[rgba(255,255,255,0.03)] transition-colors"
+          title="Show history"
+        >
+          <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)] rotate-[-90deg]" />
+        </button>
+      )}
 
       {/* Chat area */}
       <div className="flex-1 flex flex-col">
