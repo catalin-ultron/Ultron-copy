@@ -7,8 +7,8 @@ import { Department } from "@/lib/skills";
 import { Conversation } from "@/lib/supabase";
 import ChatInterface from "@/components/ChatInterface";
 import AgentActivitySidebar from "@/components/AgentActivitySidebar";
-import { cn, formatRelativeTime } from "@/lib/utils";
-import { MessageSquare, Trash2, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Trash2, Plus, ChevronDown, ChevronUp } from "lucide-react";
 
 function ChatPageInner() {
   const searchParams = useSearchParams();
@@ -19,6 +19,7 @@ function ChatPageInner() {
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [dispatchedAgent, setDispatchedAgent] = useState<{ agent: string; time: number } | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(true);
 
   // Load conversations — called on mount and after creating/deleting
   const loadConversations = useCallback(async (uid: string, autoSelect?: boolean) => {
@@ -71,10 +72,22 @@ function ChatPageInner() {
 
   return (
     <div className="flex h-full">
-      {/* Conversation history */}
+      {/* Conversation history — collapsible panel */}
       <div className="w-56 shrink-0 border-r border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex flex-col">
-        <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center justify-between">
-          <span className="font-heading text-[10px] text-[rgba(255,255,255,0.55)] uppercase tracking-wider">History</span>
+        {/* Header: History toggle + New Chat */}
+        <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1.5">
+          <button
+            onClick={() => setHistoryOpen(!historyOpen)}
+            className="flex items-center gap-1.5 hover:bg-[rgba(255,255,255,0.04)] rounded px-1 py-0.5 transition-colors"
+          >
+            <span className="font-heading text-[10px] text-[rgba(255,255,255,0.55)] uppercase tracking-wider">History</span>
+            {historyOpen ? (
+              <ChevronUp className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+            ) : (
+              <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+            )}
+          </button>
+          <div className="flex-1" />
           <button
             onClick={() => setActiveConversation(null)}
             className="p-1 rounded hover:bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
@@ -83,7 +96,12 @@ function ChatPageInner() {
             <Plus className="w-3.5 h-3.5" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto">
+
+        {/* Conversation list — collapsible */}
+        <div className={cn(
+          "flex-1 overflow-y-auto transition-all duration-200",
+          !historyOpen && "h-0 flex-none overflow-hidden"
+        )}>
           {conversations.map((conv) => (
             <button
               key={conv.id}
@@ -92,22 +110,19 @@ function ChatPageInner() {
                 if (conv.department) setDepartment(conv.department as Department);
               }}
               className={cn(
-                "w-full px-3 py-3 text-left border-b border-[rgba(255,255,255,0.04)] hover:bg-[rgba(255,255,255,0.03)] transition-colors group flex items-start gap-2",
-                activeConversation === conv.id && "bg-[rgba(255,255,255,0.04)]"
+                "w-full px-3 py-2 text-left border-b border-[rgba(255,255,255,0.03)] hover:bg-[rgba(255,255,255,0.03)] transition-colors group flex items-center gap-2",
+                activeConversation === conv.id && "bg-[rgba(255,255,255,0.05)]"
               )}
             >
-              <MessageSquare className="w-3.5 h-3.5 text-[rgba(255,255,255,0.25)] flex-shrink-0 mt-0.5" />
-              <div className="flex-1 min-w-0">
-                <p className="text-xs text-white truncate">
-                  {conv.title || "New conversation"}
-                </p>
-                <p className="text-[10px] text-[rgba(255,255,255,0.5)] mt-0.5">
-                  {formatRelativeTime(conv.updated_at)}
-                </p>
-              </div>
+              <p className={cn(
+                "text-xs truncate flex-1 min-w-0",
+                activeConversation === conv.id ? "text-white" : "text-[rgba(255,255,255,0.5)]"
+              )}>
+                {conv.title || "New conversation"}
+              </p>
               <button
                 onClick={(e) => handleDeleteConversation(conv.id, e)}
-                className="opacity-0 group-hover:opacity-100 p-1 text-[rgba(255,255,255,0.25)] hover:text-danger transition-all"
+                className="opacity-0 group-hover:opacity-100 p-0.5 text-[rgba(255,255,255,0.25)] hover:text-danger transition-all flex-shrink-0"
               >
                 <Trash2 className="w-3 h-3" />
               </button>
@@ -115,7 +130,7 @@ function ChatPageInner() {
           ))}
           {conversations.length === 0 && (
             <div className="p-4 text-center">
-              <p className="text-[11px] text-[rgba(255,255,255,0.5)]">No conversations yet</p>
+              <p className="text-[11px] text-[rgba(255,255,255,0.3)]">No conversations yet</p>
             </div>
           )}
         </div>
