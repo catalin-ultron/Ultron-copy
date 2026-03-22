@@ -65,12 +65,6 @@ export default function SignUpPage() {
         provider: "google",
         options: {
           redirectTo: `${window.location.origin}/api/auth/callback`,
-          scopes:
-            "openid email profile https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/gmail.readonly",
-          queryParams: {
-            access_type: "offline",
-            prompt: "consent",
-          },
         },
       });
       if (googleError) throw googleError;

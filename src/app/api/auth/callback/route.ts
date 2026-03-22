@@ -103,16 +103,17 @@ export async function GET(request: Request) {
             .from("google_tokens")
             .upsert(tokenData, { onConflict: "user_id" });
 
-          // Upsert gmail + google_calendar integrations
-          const integrationRows = ["gmail", "google_calendar"].map((provider) => ({
-            user_id: userId,
-            provider,
-            status: "active",
-            updated_at: now,
-          }));
-          await adminDb
-            .from("integrations")
-            .upsert(integrationRows, { onConflict: "user_id,provider" });
+          // Sensitive scopes temporarily disabled — Google verification pending.
+          // Don't register gmail/google_calendar integrations until scopes are re-enabled.
+          // const integrationRows = ["gmail", "google_calendar"].map((provider) => ({
+          //   user_id: userId,
+          //   provider,
+          //   status: "active",
+          //   updated_at: now,
+          // }));
+          // await adminDb
+          //   .from("integrations")
+          //   .upsert(integrationRows, { onConflict: "user_id,provider" });
 
           console.log(
             "[Auth Callback] Saved Google tokens for user:",
