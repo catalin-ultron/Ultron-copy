@@ -43,14 +43,16 @@ async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User }
   return null;
 }
 
+// Sensitive scopes temporarily disabled — Google verification pending.
+// Uncomment when verification is approved:
+// "https://www.googleapis.com/auth/gmail.send",
+// "https://www.googleapis.com/auth/gmail.readonly",
+// "https://www.googleapis.com/auth/calendar",
+// "https://www.googleapis.com/auth/calendar.events",
 const SCOPES = [
   "openid",
   "email",
   "profile",
-  "https://www.googleapis.com/auth/gmail.send",
-  "https://www.googleapis.com/auth/gmail.readonly",
-  "https://www.googleapis.com/auth/calendar",
-  "https://www.googleapis.com/auth/calendar.events",
 ].join(" ");
 
 export async function GET(req: Request) {

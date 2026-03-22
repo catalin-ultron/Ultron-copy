@@ -7,11 +7,13 @@ import { encrypt } from "@/lib/encryption";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-// Only create integration entries for services we actually have scopes for
-const GOOGLE_SERVICES = [
-  "gmail",
-  "google_calendar",
-];
+// Sensitive scopes temporarily disabled — Google verification pending.
+// Uncomment when verification is approved:
+// const GOOGLE_SERVICES = [
+//   "gmail",
+//   "google_calendar",
+// ];
+const GOOGLE_SERVICES: string[] = [];
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);

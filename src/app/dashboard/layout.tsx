@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Sidebar from "@/components/Sidebar";
 import FreePlanBanner from "@/components/FreePlanBanner";
+import MobileBlocker from "@/components/MobileBlocker";
 
 export default function DashboardLayout({
   children,
@@ -49,6 +50,9 @@ export default function DashboardLayout({
 
   return (
     <div className="flex h-screen bg-background overflow-hidden relative">
+      {/* Block mobile users after onboarding */}
+      <MobileBlocker />
+
       {/* Ambient glow */}
       <div className="ambient-glow" />
 
