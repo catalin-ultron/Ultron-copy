@@ -4,10 +4,11 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, User, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Image as ImageIcon, Link2, Code2, Mic, Table, MessageSquare } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
+import CanvasBlock from "@/components/canvas/CanvasBlock";
 
 type ChatMessage = {
   id: string;
@@ -50,13 +51,36 @@ const INTEGRATIONS = [
   { id: "meet", label: "Meet", logo: "/meet.png" },
 ];
 
-const PLUS_MENU_ITEMS = [
-  { label: "Upload File", icon: FileText },
-  { label: "Add Image", icon: ImageIcon },
-  { label: "Paste Link", icon: Link2 },
-  { label: "Code Snippet", icon: Code2 },
-  { label: "Voice Note", icon: Mic },
-  { label: "Import Data", icon: Table },
+const CANVAS_TYPES = [
+  { id: "comparison_table", label: "Comparison Table", description: "Compare options side by side" },
+  { id: "kanban", label: "Kanban Board", description: "Pipeline & workflow stages" },
+  { id: "score_card", label: "Score Card", description: "Health checks & metrics" },
+  { id: "content_calendar", label: "Content Calendar", description: "Schedule posts & content" },
+  { id: "sequence", label: "Sequence Builder", description: "Email & outreach flows" },
+  { id: "pricing_cards", label: "Pricing Cards", description: "Pricing comparison" },
+  { id: "chart", label: "Chart", description: "Line, bar, or pie charts" },
+  { id: "timeline", label: "Timeline", description: "Milestones & roadmaps" },
+  { id: "funnel", label: "Funnel Chart", description: "Conversion & pipeline analysis" },
+  { id: "matrix", label: "Matrix", description: "2x2 prioritization grids" },
+  { id: "checklist", label: "Checklist", description: "Audit & readiness checks" },
+  { id: "decision_tree", label: "Decision Tree", description: "Qualification & logic flows" },
+  { id: "swot_grid", label: "SWOT Grid", description: "Strategic analysis" },
+  { id: "radar_chart", label: "Radar Chart", description: "Multi-dimension scoring" },
+];
+
+const STYLE_OPTIONS = [
+  { id: "custom", label: "Custom" },
+  { id: "normal", label: "Normal" },
+  { id: "direct", label: "Direct" },
+  { id: "formal", label: "Formal" },
+  { id: "concise", label: "Concise" },
+];
+
+const THINKING_MESSAGES = [
+  "Ultron is thinking...",
+  "Activating neural pathways...",
+  "Processing at lightspeed...",
+  "Assembling your answer...",
 ];
 
 const QUICK_TASKS = [
@@ -224,10 +248,8 @@ function ExecutionPlanSteps({
 
       {/* Streaming cursor */}
       {isStreaming && (
-        <span className="inline-flex items-center gap-1.5 mb-3">
-          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
-          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
-          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
+        <span className="inline-flex items-center gap-2 mb-3 text-[rgba(255,255,255,0.4)]">
+          <span className="text-xs animate-pulse">Processing...</span>
         </span>
       )}
 
@@ -289,6 +311,80 @@ function ExecutionPlanMessage({
   );
 }
 
+// ── Canvas-aware assistant message renderer ─────────────────────────────────
+
+interface CanvasBlockData {
+  type: string;
+  title?: string;
+  data: Record<string, unknown>;
+}
+
+function parseCanvasFromContent(content: string): { text: string; blocks: CanvasBlockData[] } {
+  // Try to find JSON canvas blocks in the content
+  // Format 1: entire message is a JSON canvas block or array
+  // Format 2: text followed by ```json ... ``` code fences containing canvas blocks
+  const blocks: CanvasBlockData[] = [];
+  let textContent = content;
+
+  // Try: content has a code fence with JSON canvas
+  const fenceRegex = /```json\s*\n?([\s\S]*?)```/g;
+  let match;
+  while ((match = fenceRegex.exec(content)) !== null) {
+    try {
+      const parsed = JSON.parse(match[1].trim());
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item.type && item.data) blocks.push(item);
+        }
+      } else if (parsed.type && parsed.data) {
+        blocks.push(parsed);
+      }
+      if (blocks.length > 0) {
+        textContent = content.slice(0, match.index).trim();
+      }
+    } catch { /* not valid JSON, skip */ }
+  }
+
+  // Try: entire content is JSON
+  if (blocks.length === 0) {
+    try {
+      const parsed = JSON.parse(content.trim());
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item.type && item.data) blocks.push(item);
+        }
+      } else if (parsed.type && parsed.data) {
+        blocks.push(parsed);
+      }
+      if (blocks.length > 0) textContent = "";
+    } catch { /* not JSON */ }
+  }
+
+  return { text: textContent, blocks };
+}
+
+function AssistantMessage({ content }: { content: string }) {
+  const { text, blocks } = parseCanvasFromContent(content);
+
+  return (
+    <div className="space-y-4">
+      {text && (
+        <div className="text-sm leading-relaxed text-[rgba(255,255,255,0.9)]">
+          <MarkdownContent content={text} />
+        </div>
+      )}
+      {blocks.map((block, i) => (
+        <div key={i} className="max-w-full">
+          {block.title && (
+            <p className="text-xs font-medium text-[rgba(255,255,255,0.5)] mb-2">{block.title}</p>
+          )}
+          <CanvasBlock type={block.type} data={block.data} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Main component ──────────────────────────────────────────────────────────
 
 export default function ChatInterface({
@@ -312,6 +408,13 @@ export default function ChatInterface({
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [canvasSubOpen, setCanvasSubOpen] = useState(false);
+  const [styleSubOpen, setStyleSubOpen] = useState(false);
+  const [selectedCanvas, setSelectedCanvas] = useState<string | null>(null);
+  const [selectedStyle, setSelectedStyle] = useState("custom");
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const [webSearchOn] = useState(true);
+  const [thinkingIndex, setThinkingIndex] = useState(0);
   const [chatCollapsed, setChatCollapsed] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -382,13 +485,22 @@ export default function ChatInterface({
     fetchProfile();
   }, []);
 
+  // Rotate thinking messages while streaming
+  useEffect(() => {
+    if (!streaming) { setThinkingIndex(0); return; }
+    const interval = setInterval(() => {
+      setThinkingIndex((prev) => (prev + 1) % THINKING_MESSAGES.length);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [streaming]);
+
   // Close dropdowns on outside click
   useEffect(() => {
     if (!modelOpen && !integrationsOpen && !plusMenuOpen) return;
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !integrationsRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
-      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) setPlusMenuOpen(false);
+      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setCanvasSubOpen(false); setStyleSubOpen(false); }
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
@@ -430,6 +542,7 @@ export default function ChatInterface({
 
     const userMessage = input.trim();
     setInput("");
+    setSelectedCanvas(null);
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     const userMsg: ChatMessage = {
@@ -463,7 +576,7 @@ export default function ChatInterface({
       const response = await fetch("/api/chat", {
         method: "POST",
         headers,
-        body: JSON.stringify({ message: userMessage, department, conversationId }),
+        body: JSON.stringify({ message: userMessage, department, conversationId, canvasType: selectedCanvas }),
         signal: abortControllerRef.current.signal,
       });
 
@@ -723,19 +836,11 @@ export default function ChatInterface({
                 key={msg.id}
                 className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}
               >
-                {/* AI avatar */}
-                {msg.role === "assistant" && (
-                  <div className="flex-shrink-0 mt-1.5">
-                    <Image src="/logo.png" alt="Ultron" width={20} height={20} />
-                  </div>
-                )}
-
-                {/* Message bubble */}
+                {/* Message content */}
                 <div className={cn(
-                  "max-w-[85%]",
                   msg.role === "user"
-                    ? "message-bubble order-first"
-                    : ""
+                    ? "message-bubble max-w-[85%]"
+                    : "max-w-[85%]"
                 )}>
                   {msg.content ? (
                     msg.role === "assistant" ? (
@@ -747,9 +852,7 @@ export default function ChatInterface({
                           onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
                         />
                       ) : (
-                      <div className="text-sm leading-relaxed text-[rgba(255,255,255,0.9)]">
-                        <MarkdownContent content={msg.content} />
-                      </div>
+                        <AssistantMessage content={msg.content} />
                       )
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
@@ -757,27 +860,11 @@ export default function ChatInterface({
                       </div>
                     )
                   ) : (
-                    msg.status ? (
-                      <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
-                        <span className="w-3 h-3 border border-[rgba(255,255,255,0.2)] border-t-primary rounded-full animate-spin" />
-                        <span className="text-xs">{msg.status}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
-                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
-                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
-                      </span>
-                    )
+                    <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
+                      <span className="text-xs animate-pulse">{THINKING_MESSAGES[thinkingIndex]}</span>
+                    </span>
                   )}
                 </div>
-
-                {/* User avatar */}
-                {msg.role === "user" && (
-                  <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 mt-2 border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.1)] flex items-center justify-center">
-                    <User className="w-4 h-4 text-[rgba(255,255,255,0.6)]" />
-                  </div>
-                )}
               </div>
             );
           })}
@@ -945,40 +1032,133 @@ export default function ChatInterface({
               {/* Bottom row: + button + send button */}
               <div className="flex items-center justify-between px-4 pb-3 pt-1">
                 {/* + button with dummy menu */}
-                <div className="relative" ref={plusMenuRef}>
-                  <button
-                    type="button"
-                    onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); }}
-                    className={cn(
-                      "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
-                      plusMenuOpen
-                        ? "bg-[#DA4E24] text-white"
-                        : "bg-transparent text-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:text-white"
-                    )}
-                  >
-                    <Plus className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
-                  </button>
-                  {plusMenuOpen && (
-                    <div className="absolute bottom-full left-0 mb-2 w-44 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
-                      {PLUS_MENU_ITEMS.map((item, i) => {
-                        const Icon = item.icon;
-                        return (
-                          <button
-                            key={item.label}
-                            type="button"
-                            onClick={() => setPlusMenuOpen(false)}
-                            className={cn(
-                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left",
-                              i < PLUS_MENU_ITEMS.length - 1 && "border-b border-[rgba(255,255,255,0.04)]"
-                            )}
-                          >
-                            <Icon className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                            {item.label}
-                          </button>
-                        );
-                      })}
-                    </div>
+                <div className="flex items-center gap-2">
+                  {/* Selected canvas indicator */}
+                  {selectedCanvas && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] text-[10px] text-[#DA4E24] font-medium">
+                      <LayoutGrid className="w-3 h-3" />
+                      {CANVAS_TYPES.find(c => c.id === selectedCanvas)?.label}
+                      <button type="button" onClick={() => setSelectedCanvas(null)} className="ml-0.5 hover:text-white transition-colors">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
                   )}
+
+                  {/* + button */}
+                  <div className="relative" ref={plusMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); setCanvasSubOpen(false); setStyleSubOpen(false); }}
+                      className={cn(
+                        "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
+                        plusMenuOpen
+                          ? "bg-[#DA4E24] text-white"
+                          : "bg-transparent text-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:text-white"
+                      )}
+                    >
+                      <Plus className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
+                    </button>
+                    {plusMenuOpen && (
+                      <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                        {/* Add files or photos */}
+                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Add files or photos
+                        </button>
+
+                        {/* Take a screenshot */}
+                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Camera className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Take a screenshot
+                        </button>
+
+                        {/* Memory */}
+                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Memory
+                        </button>
+
+                        {/* Leads */}
+                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Leads
+                        </button>
+
+                        {/* Canvas → submenu */}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onMouseEnter={() => { setCanvasSubOpen(true); setStyleSubOpen(false); }}
+                            onClick={() => setCanvasSubOpen(!canvasSubOpen)}
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]"
+                          >
+                            <LayoutGrid className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                            <span className="flex-1">Canvas</span>
+                            <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
+                          </button>
+                          {canvasSubOpen && (
+                            <div className="absolute left-full top-0 ml-1 w-52 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50 max-h-[320px] overflow-y-auto">
+                              {CANVAS_TYPES.map((canvas, i) => (
+                                <button
+                                  key={canvas.id}
+                                  type="button"
+                                  onClick={() => { setSelectedCanvas(canvas.id); setPlusMenuOpen(false); setCanvasSubOpen(false); }}
+                                  className={cn(
+                                    "w-full flex flex-col px-3.5 py-2 text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
+                                    selectedCanvas === canvas.id && "bg-[rgba(218,78,36,0.08)]",
+                                    i < CANVAS_TYPES.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                                  )}
+                                >
+                                  <span className={cn("text-xs", selectedCanvas === canvas.id ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.7)]")}>{canvas.label}</span>
+                                  <span className="text-[10px] text-[rgba(255,255,255,0.3)]">{canvas.description}</span>
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Web search — always on */}
+                        <div className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] border-b border-[rgba(255,255,255,0.04)]">
+                          <Search className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          <span className="flex-1">Web search</span>
+                          <Check className="w-3 h-3 text-[#DA4E24]" />
+                        </div>
+
+                        {/* Use style → submenu */}
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onMouseEnter={() => { setStyleSubOpen(true); setCanvasSubOpen(false); }}
+                            onClick={() => setStyleSubOpen(!styleSubOpen)}
+                            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left"
+                          >
+                            <Palette className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                            <span className="flex-1">Use style</span>
+                            <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
+                          </button>
+                          {styleSubOpen && (
+                            <div className="absolute left-full top-0 ml-1 w-40 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                              {STYLE_OPTIONS.map((style, i) => (
+                                <button
+                                  key={style.id}
+                                  type="button"
+                                  onClick={() => { setSelectedStyle(style.id); setStyleSubOpen(false); setPlusMenuOpen(false); }}
+                                  className={cn(
+                                    "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
+                                    selectedStyle === style.id ? "text-white" : "text-[rgba(255,255,255,0.5)]",
+                                    i < STYLE_OPTIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                                  )}
+                                >
+                                  <span className="flex-1">{style.label}</span>
+                                  {selectedStyle === style.id && <Check className="w-3 h-3 text-[#DA4E24]" />}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Send / Stop button */}
