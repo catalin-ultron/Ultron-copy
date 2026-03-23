@@ -1129,7 +1129,7 @@ export default function ChatInterface({
     if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen) return;
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
-      if (integrationsOpen && !integrationsRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
+      if (integrationsOpen && !plusMenuRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
       if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setStyleSubOpen(false); setIntegrationsOpen(false); setMoreSubOpen(false); }
       if (canvasOpen && !canvasRef.current?.contains(e.target as Node)) setCanvasOpen(false);
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
@@ -2400,8 +2400,8 @@ export default function ChatInterface({
               onClick={() => setProfileModalOpen(true)}
               className="flex items-center gap-2 hover:opacity-80 transition-opacity group"
             >
-              <Cloud className="w-4 h-4 text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.45)] transition-colors flex-shrink-0" />
-              <span className="text-xs text-[rgba(255,255,255,0.35)] group-hover:text-[rgba(255,255,255,0.55)] transition-colors">
+              <Cloud className="w-4 h-4 text-[rgba(255,255,255,0.5)] group-hover:text-[rgba(255,255,255,0.7)] transition-colors flex-shrink-0" />
+              <span className="text-sm text-white group-hover:text-white transition-colors font-medium">
                 {profileData?.business_name || "Set up profile"}
               </span>
             </button>
@@ -2413,8 +2413,8 @@ export default function ChatInterface({
                 onClick={() => setProfileModalOpen(true)}
                 className="flex items-center gap-1 ml-auto group"
               >
-                <AlertTriangle className="w-3 h-3 text-amber-500/60 group-hover:text-amber-500 transition-colors" />
-                <span className="text-[10px] text-amber-500/50 group-hover:text-amber-500/80 transition-colors">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-500 group-hover:text-amber-400 transition-colors" />
+                <span className="text-xs text-white group-hover:text-amber-400 transition-colors font-medium">
                   Profile {pct}%
                 </span>
               </button>
