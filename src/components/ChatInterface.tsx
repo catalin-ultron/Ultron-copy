@@ -390,18 +390,56 @@ function extractStreamingPreview(rawJson: string): StreamingCanvasPreview {
   const titleMatch = rawJson.match(/"title"\s*:\s*"([^"]+)"/);
   if (titleMatch) preview.title = titleMatch[1];
 
-  // Extract section/heading names
-  const sectionRegex = /(?:"name"|"heading")\s*:\s*"([^"]+)"/g;
+  // Use structure-aware extraction based on type
+  // Different canvas types nest data differently, so we parse the
+  // structure to find meaningful top-level groups vs leaf items.
+
+  // Find all key-value string pairs to build a smarter picture
+  const allStrings: { key: string; value: string; pos: number }[] = [];
+  const kvRegex = /"(\w+)"\s*:\s*"([^"]+)"/g;
   let m;
-  while ((m = sectionRegex.exec(rawJson)) !== null) {
-    if (m[1] !== preview.title) preview.sections.push(m[1]);
+  while ((m = kvRegex.exec(rawJson)) !== null) {
+    allStrings.push({ key: m[1], value: m[2], pos: m.index });
   }
 
-  // Extract item labels (first 8 max for display)
-  const labelRegex = /"label"\s*:\s*"([^"]+)"/g;
-  while ((m = labelRegex.exec(rawJson)) !== null) {
-    preview.itemCount++;
-    if (preview.items.length < 8) preview.items.push(m[1]);
+  // Group keys define section-level entries (columns, sections, stages, events, etc.)
+  const groupKeys = new Set(["heading", "stage", "category", "week_start", "date", "period"]);
+  // Item keys define leaf-level entries
+  const itemKeys = new Set(["label", "description", "hook", "cta", "metric", "question"]);
+  // Name can be either group or item depending on context — use nesting depth
+  // We approximate depth by counting opening braces/brackets before the position
+  const depthAt = (pos: number) => {
+    let depth = 0;
+    for (let i = 0; i < pos && i < rawJson.length; i++) {
+      if (rawJson[i] === "{" || rawJson[i] === "[") depth++;
+      if (rawJson[i] === "}" || rawJson[i] === "]") depth--;
+    }
+    return depth;
+  };
+
+  const seenValues = new Set<string>();
+  if (preview.title) seenValues.add(preview.title);
+  // Skip "type" value
+  if (preview.type) seenValues.add(preview.type);
+
+  for (const { key, value, pos } of allStrings) {
+    if (seenValues.has(value)) continue;
+    if (key === "type" || key === "status" || key === "color" || key === "icon" || key === "platform" || key === "priority") continue;
+
+    const depth = depthAt(pos);
+
+    if (groupKeys.has(key) || (key === "name" && depth <= 4)) {
+      if (!preview.sections.includes(value)) {
+        preview.sections.push(value);
+        seenValues.add(value);
+      }
+    } else if (itemKeys.has(key) || (key === "name" && depth > 4) || key === "title" && depth > 3) {
+      preview.itemCount++;
+      if (preview.items.length < 10 && !seenValues.has(value)) {
+        preview.items.push(value);
+        seenValues.add(value);
+      }
+    }
   }
 
   return preview;
@@ -460,8 +498,8 @@ function CanvasStreamingPreview({ rawJson }: { rawJson: string }) {
         )}
 
         {/* Items preview */}
-        {preview.items.length > 0 && preview.sections.length === 0 && (
-          <div className="pl-3 space-y-1 border-l border-white/[0.06]">
+        {preview.items.length > 0 && (
+          <div className={cn("space-y-1 border-l border-white/[0.06]", preview.sections.length > 0 ? "pl-6 ml-3" : "pl-3")}>
             {preview.items.map((item, i) => (
               <div key={i} className="flex items-center gap-2">
                 <div className="w-1 h-1 rounded-full bg-white/10" />

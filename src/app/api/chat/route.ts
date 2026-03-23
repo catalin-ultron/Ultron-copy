@@ -937,15 +937,22 @@ Google Workspace is NOT connected for this user. If they ask about email, calend
       systemPrompt += `\n\nCANVAS OUTPUT REQUIRED: The user has requested a "${canvasType}" canvas visualization. You MUST respond with a brief text introduction (1-2 sentences) followed by a JSON code block containing the structured canvas data. Use this exact schema:\n\`\`\`json\n${schema}\n\`\`\`\nFill in real, relevant data based on the user's request. The JSON must be inside a \`\`\`json code fence. Include meaningful insights in the insights array. Make the data comprehensive and useful.`;
     }
 
+    // Tell the AI about available data context
+    const hasMemories = attachedMemories?.length > 0;
+    const hasLeads = attachedLeads?.length > 0;
+    if (!hasMemories && !hasLeads) {
+      systemPrompt += `\n\nDATA CONTEXT: The user has NOT attached any leads or memories to this message. When creating canvas visualizations (kanban boards, charts, tables, etc.), use realistic TEMPLATE data with placeholder labels like "Company A", "Lead 1", etc. and clearly state that this is a template. Do NOT fabricate specific fake company names, dollar amounts, or metrics — instead use generic placeholders the user can fill in with their real data. If the user asks for something that requires their actual data, let them know they can attach leads or memories using the attachment buttons.`;
+    }
+
     // Inject attached memories and leads as context
-    if (attachedMemories?.length > 0) {
+    if (hasMemories) {
       const memCtx = attachedMemories.map((m: { text: string; agent: string; tags: string[] }) =>
         `- [${m.agent}] ${m.text}${m.tags?.length ? ` (tags: ${m.tags.join(", ")})` : ""}`
       ).join("\n");
       systemPrompt += `\n\nATTACHED MEMORIES (user selected these as context for this message):\n${memCtx}\n\nUse these memories as relevant context when responding. Reference them naturally.`;
     }
 
-    if (attachedLeads?.length > 0) {
+    if (hasLeads) {
       const leadCtx = attachedLeads.map((l: { name: string; company: string; title: string; email: string; score: number; status: string }) =>
         `- ${l.name || "Unknown"} | ${l.title || ""} at ${l.company || ""} | ${l.email || ""} | Score: ${l.score} | Status: ${l.status}`
       ).join("\n");
