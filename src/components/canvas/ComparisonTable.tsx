@@ -6,6 +6,7 @@ import { ExternalLink, Scale } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { cn } from "@/lib/utils";
 import { surface, brand } from "./shared/tokens";
+import { getBrandLogo } from "@/lib/brand-logos";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -63,13 +64,19 @@ function initialBg(name: string): string {
 // ---------------------------------------------------------------------------
 
 function EntityHeader({ entity }: { entity: Entity }) {
+  // Auto-resolve logo from brand name if not explicitly provided
+  const logo = entity.logo || getBrandLogo(entity.name);
+  const [imgFailed, setImgFailed] = React.useState(false);
+
   return (
     <div className="flex flex-col items-center gap-2.5 px-2">
-      {entity.logo ? (
+      {logo && !imgFailed ? (
+        // eslint-disable-next-line @next/next/no-img-element
         <img
-          src={entity.logo}
+          src={logo}
           alt={entity.name}
-          className="h-10 w-10 rounded-xl object-cover"
+          className="h-10 w-10 rounded-xl object-contain"
+          onError={() => setImgFailed(true)}
         />
       ) : (
         <div
@@ -212,24 +219,8 @@ export default function ComparisonTable({
 
   return (
     <div className="w-full">
-      {/* Summary header */}
-      <div className="flex items-center justify-between mb-5">
-        <div className="flex items-center gap-2.5">
-          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
-            <Scale className="w-4 h-4 text-[#DA4E24]" />
-          </div>
-          <h2 className="text-sm font-semibold text-white/90">Comparison</h2>
-        </div>
-        <div className="flex items-center gap-3">
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
-            {entities.length} entities
-          </span>
-          <div className={cn("h-3 w-px", surface.subtle.border)} />
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
-            {dimensionKeys.length} dimensions
-          </span>
-        </div>
-      </div>
+      {/* Subtle separator before table */}
+      <div className="mb-4 border-t border-white/[0.06]" />
 
       {/* Scrollable wrapper */}
       <div className="overflow-x-auto">

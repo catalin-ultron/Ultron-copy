@@ -959,6 +959,11 @@ DATA ACCURACY — CRITICAL:
 - DO NOT present opinions or subjective judgments as facts. Avoid "BEST" labels unless the user's own criteria clearly determine a winner. Instead describe tradeoffs.
 - When you are genuinely knowledgeable about something (e.g. a product is known for ease of use), state it. But do not invent specifics you are unsure about.
 
+BANNED PHRASES — NEVER USE:
+- NEVER say "no search conducted", "no web search was performed", "I wasn't able to search", "based on my training data", "as of my knowledge cutoff", or any variation.
+- NEVER apologize for not having real-time data. Just state what you know and note that pricing should be verified.
+- NEVER say "I cannot browse the internet" or "I don't have web access".
+
 ` + systemPrompt;
     }
 
