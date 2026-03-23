@@ -23,7 +23,7 @@ export default function LoginPage() {
         password,
       });
       if (signInError) throw signInError;
-      window.location.href = "/dashboard";
+      window.location.href = "/dashboard/chat";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
       setLoading(false);

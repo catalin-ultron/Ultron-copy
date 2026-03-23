@@ -36,22 +36,22 @@ export default function MobileBlocker() {
           alt="Ultron"
           width={56}
           height={56}
-          className="mx-auto"
+          className="mx-auto rounded-2xl"
         />
 
         {/* Icon */}
         <div className="flex justify-center">
-          <div className="w-16 h-16 rounded-2xl bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] flex items-center justify-center">
-            <Monitor className="w-8 h-8 text-[#DA4E24]" />
+          <div className="w-14 h-14 rounded-xl bg-[rgba(255,255,255,0.06)] flex items-center justify-center">
+            <Monitor className="w-7 h-7 text-white" />
           </div>
         </div>
 
         {/* Message */}
         <div className="space-y-3">
-          <h1 className="text-2xl font-heading font-bold text-white">
+          <h1 className="text-2xl font-semibold text-white">
             Ultron is built for serious work
           </h1>
-          <p className="text-sm text-[rgba(255,255,255,0.4)] leading-relaxed">
+          <p className="text-sm text-[rgba(255,255,255,0.5)] leading-relaxed">
             For the best experience, open Ultron on your desktop.
             Your account is ready and waiting.
           </p>
@@ -59,21 +59,21 @@ export default function MobileBlocker() {
 
         {/* Copy link */}
         <div className="space-y-3">
-          <div className="flex items-center gap-2 justify-center px-4 py-3 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)]">
-            <code className="text-sm font-mono text-[#DA4E24]">{APP_URL}</code>
+          <div className="flex items-center gap-2 justify-center px-4 py-3 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.1)]">
+            <code className="text-sm font-mono text-white">{APP_URL}</code>
             <button
               onClick={handleCopy}
-              className="p-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+              className="p-1.5 rounded-lg border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
             >
               {copied ? (
-                <Check className="w-4 h-4 text-[#DA4E24]" />
+                <Check className="w-4 h-4 text-white" />
               ) : (
                 <Copy className="w-4 h-4" />
               )}
             </button>
           </div>
           {copied && (
-            <p className="text-xs text-[#DA4E24]">Link copied!</p>
+            <p className="text-xs text-[rgba(255,255,255,0.6)]">Link copied</p>
           )}
         </div>
       </div>

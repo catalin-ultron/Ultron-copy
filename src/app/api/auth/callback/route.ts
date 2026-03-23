@@ -135,12 +135,12 @@ export async function GET(request: Request) {
         return NextResponse.redirect(new URL("/onboarding", request.url));
       }
       if (existing.onboarding_completed) {
-        return NextResponse.redirect(new URL("/dashboard", request.url));
+        return NextResponse.redirect(new URL("/dashboard/chat", request.url));
       } else {
         return NextResponse.redirect(new URL("/onboarding", request.url));
       }
     }
   }
 
-  return NextResponse.redirect(new URL("/dashboard", request.url));
+  return NextResponse.redirect(new URL("/dashboard/chat", request.url));
 }
