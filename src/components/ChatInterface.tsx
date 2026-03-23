@@ -946,8 +946,29 @@ function parseCanvasFromContent(content: string): ParseResult {
   return { text: textContent, blocks, streamingRawJson };
 }
 
-function AssistantMessage({ content }: { content: string }) {
+function AssistantMessage({ content, messageId }: { content: string; messageId?: string }) {
   const { text, blocks, streamingRawJson } = parseCanvasFromContent(content);
+
+  // Emit deliverable events for completed canvas blocks
+  const emittedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!messageId || blocks.length === 0) return;
+    for (const block of blocks) {
+      const key = `${messageId}-${block.type}-${block.title || ""}`;
+      if (emittedRef.current.has(key)) continue;
+      emittedRef.current.add(key);
+      window.dispatchEvent(new CustomEvent("ultron:deliverable", {
+        detail: {
+          id: key,
+          messageId,
+          type: block.type,
+          title: block.title || block.type.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
+          timestamp: new Date().toISOString(),
+          source: "canvas",
+        },
+      }));
+    }
+  }, [blocks, messageId]);
 
   return (
     <div className="space-y-4">
@@ -1055,6 +1076,9 @@ export default function ChatInterface({
   }, []);
 
   useEffect(() => {
+    // Clear deliverables when conversation changes
+    window.dispatchEvent(new CustomEvent("ultron:clear-deliverables"));
+
     if (!conversationId) {
       setMessages([]);
       return;
@@ -1644,7 +1668,8 @@ export default function ChatInterface({
             return (
               <div
                 key={msg.id}
-                className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}
+                data-message-id={msg.id}
+                className={cn("flex gap-3 transition-all duration-500", msg.role === "user" ? "justify-end" : "justify-start")}
               >
                 {/* Message content */}
                 <div className={cn(
@@ -1662,7 +1687,7 @@ export default function ChatInterface({
                           onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
                         />
                       ) : (
-                        <AssistantMessage content={msg.content} />
+                        <AssistantMessage content={msg.content} messageId={msg.id} />
                       )
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
