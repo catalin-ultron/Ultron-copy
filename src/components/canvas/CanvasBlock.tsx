@@ -46,6 +46,7 @@ const registry: Record<string, React.ComponentType<any>> = {
   score_card: dynamic(() => import("./ScoreCard"), { ssr: false }),
   content_calendar: dynamic(() => import("./ContentCalendar"), { ssr: false }),
   sequence: dynamic(() => import("./SequenceBuilder"), { ssr: false }),
+  email_sequence: dynamic(() => import("./SequenceBuilder"), { ssr: false }),
   pricing_cards: dynamic(() => import("./PricingCards"), { ssr: false }),
   chart: dynamic(() => import("./Chart"), { ssr: false }),
   timeline: dynamic(() => import("./Timeline"), { ssr: false }),

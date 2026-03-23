@@ -77,3 +77,17 @@ export const BRAND_REGEX = new RegExp(`\\b(${escaped.join("|")})\\b`, "gi");
 export function getBrandLogo(name: string): string | null {
   return BRAND_MAP.get(name.toLowerCase()) || null;
 }
+
+/**
+ * Preprocess a markdown string: inject inline <img> HTML before each brand name.
+ * Returns a new markdown string with raw HTML image tags that rehype-raw will render.
+ */
+export function injectBrandLogos(markdown: string): string {
+  BRAND_REGEX.lastIndex = 0;
+  return markdown.replace(BRAND_REGEX, (match) => {
+    const logo = BRAND_MAP.get(match.toLowerCase());
+    if (!logo) return match;
+    // Inline HTML img — rendered by rehype-raw
+    return `<img src="${logo}" alt="" width="14" height="14" style="display:inline-block;vertical-align:middle;margin:-1px 2px 0 0;border-radius:2px;" onerror="this.style.display='none'" />${match}`;
+  });
+}
