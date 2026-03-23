@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase, Lead } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
@@ -961,7 +961,6 @@ export default function ChatInterface({
   const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [canvasOpen, setCanvasOpen] = useState(false);
-  const [canvasSubOpen, setCanvasSubOpen] = useState(false);
   const [styleSubOpen, setStyleSubOpen] = useState(false);
   const [selectedCanvas, setSelectedCanvas] = useState<string | null>(null);
   const [selectedStyle, setSelectedStyle] = useState("custom");
@@ -1074,7 +1073,7 @@ export default function ChatInterface({
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !integrationsRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
-      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setCanvasSubOpen(false); setStyleSubOpen(false); setIntegrationsOpen(false); }
+      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setStyleSubOpen(false); setIntegrationsOpen(false); }
       if (canvasOpen && !canvasRef.current?.contains(e.target as Node)) setCanvasOpen(false);
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
@@ -1776,6 +1775,9 @@ export default function ChatInterface({
                     <Brain className="w-3.5 h-3.5 text-[#A78BFA]" />
                     <span className="text-xs font-medium text-white">Attach Memory</span>
                     <div className="flex-1" />
+                    <Link href="/dashboard/memory" className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[#A78BFA] transition-colors flex items-center gap-1">
+                      Go to Memory <ExternalLink className="w-2.5 h-2.5" />
+                    </Link>
                     <button type="button" onClick={() => setMemoryPanelOpen(false)} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1836,6 +1838,9 @@ export default function ChatInterface({
                     <Users className="w-3.5 h-3.5 text-[#60A5FA]" />
                     <span className="text-xs font-medium text-white">Attach Leads</span>
                     <div className="flex-1" />
+                    <Link href="/dashboard/leads" className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[#60A5FA] transition-colors flex items-center gap-1">
+                      Go to Leads <ExternalLink className="w-2.5 h-2.5" />
+                    </Link>
                     <button type="button" onClick={() => setLeadsPanelOpen(false)} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -1907,7 +1912,7 @@ export default function ChatInterface({
                   <div className="relative" ref={plusMenuRef}>
                     <button
                       type="button"
-                      onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); setCanvasSubOpen(false); setStyleSubOpen(false); }}
+                      onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); setStyleSubOpen(false); }}
                       className={cn(
                         "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
                         plusMenuOpen
@@ -1934,12 +1939,12 @@ export default function ChatInterface({
                         {/* Tools / Integrations → submenu */}
                         <div
                           className="relative"
-                          onMouseEnter={() => { setIntegrationsOpen(true); setCanvasSubOpen(false); setStyleSubOpen(false); }}
+                          onMouseEnter={() => { setIntegrationsOpen(true); setStyleSubOpen(false); }}
                           onMouseLeave={() => setIntegrationsOpen(false)}
                         >
                           <button
                             type="button"
-                            onClick={() => { setIntegrationsOpen(!integrationsOpen); setCanvasSubOpen(false); setStyleSubOpen(false); }}
+                            onClick={() => { setIntegrationsOpen(!integrationsOpen); setStyleSubOpen(false); }}
                             className={cn(
                               "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]",
                               integrationsOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
@@ -2002,61 +2007,6 @@ export default function ChatInterface({
                           )}
                         </button>
 
-                        {/* Canvas → submenu */}
-                        <div
-                          className="relative"
-                          onMouseEnter={() => { setCanvasSubOpen(true); setStyleSubOpen(false); }}
-                          onMouseLeave={() => setCanvasSubOpen(false)}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => { setCanvasSubOpen(!canvasSubOpen); setStyleSubOpen(false); }}
-                            className={cn(
-                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]",
-                              canvasSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
-                            )}
-                          >
-                            <LayoutGrid className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                            <span className="flex-1">Canvas</span>
-                            <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
-                          </button>
-                          {canvasSubOpen && (
-                            <div className="absolute left-full bottom-0 ml-1 w-56 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60] max-h-[360px] overflow-y-auto">
-                              {CANVAS_TYPES.map((canvas, i) => {
-                                const Icon = canvas.icon;
-                                return (
-                                  <button
-                                    key={canvas.id}
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedCanvas(canvas.id);
-                                      setPlusMenuOpen(false);
-                                      setCanvasSubOpen(false);
-                                      if (!input.trim() && CANVAS_PROMPTS[canvas.id]) {
-                                        setInput(CANVAS_PROMPTS[canvas.id]);
-                                        setTimeout(() => textareaRef.current?.focus(), 0);
-                                      }
-                                    }}
-                                    className={cn(
-                                      "w-full flex items-center gap-2.5 px-3.5 py-2 text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
-                                      selectedCanvas === canvas.id && "bg-[rgba(218,78,36,0.08)]",
-                                      i === 0 && "rounded-t-xl",
-                                      i === CANVAS_TYPES.length - 1 && "rounded-b-xl",
-                                      i < CANVAS_TYPES.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
-                                    )}
-                                  >
-                                    <Icon className={cn("w-3.5 h-3.5 flex-shrink-0", selectedCanvas === canvas.id ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
-                                    <div className="flex-1 min-w-0">
-                                      <span className={cn("text-xs block", selectedCanvas === canvas.id ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.7)]")}>{canvas.label}</span>
-                                      <span className="text-[10px] text-[rgba(255,255,255,0.3)]">{canvas.description}</span>
-                                    </div>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          )}
-                        </div>
-
                         {/* Web search — always on */}
                         <div className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] border-b border-[rgba(255,255,255,0.04)]">
                           <Search className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
@@ -2067,12 +2017,12 @@ export default function ChatInterface({
                         {/* Use style → submenu */}
                         <div
                           className="relative"
-                          onMouseEnter={() => { setStyleSubOpen(true); setCanvasSubOpen(false); }}
+                          onMouseEnter={() => { setStyleSubOpen(true); }}
                           onMouseLeave={() => setStyleSubOpen(false)}
                         >
                           <button
                             type="button"
-                            onClick={() => { setStyleSubOpen(!styleSubOpen); setCanvasSubOpen(false); }}
+                            onClick={() => { setStyleSubOpen(!styleSubOpen); }}
                             className={cn(
                               "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl",
                               styleSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
@@ -2121,7 +2071,7 @@ export default function ChatInterface({
                       )}
                     >
                       <LayoutGrid className={cn("w-3.5 h-3.5", selectedCanvas ? "text-[#DA4E24]" : "text-current")} />
-                      {selectedCanvas && (
+                      {selectedCanvas ? (
                         <>
                           <span className="text-xs font-medium text-[#DA4E24]">
                             {CANVAS_TYPES.find(c => c.id === selectedCanvas)?.label}
@@ -2134,6 +2084,8 @@ export default function ChatInterface({
                             <X className="w-2.5 h-2.5" />
                           </button>
                         </>
+                      ) : (
+                        <span className="text-xs text-[rgba(255,255,255,0.3)]">Templates</span>
                       )}
                     </button>
                     {canvasOpen && (
