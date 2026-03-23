@@ -11,22 +11,24 @@ import { hoverCard } from "./shared/tokens";
 // Types
 // ---------------------------------------------------------------------------
 
-type CheckStatus = "pass" | "fail" | "warning" | "na";
+type CheckStatus = "pass" | "fail" | "warning" | "na" | "pending" | "done" | "completed" | "in_progress";
 
 interface CheckItem {
   label: string;
   status: CheckStatus;
   detail?: string;
+  note?: string;
 }
 
-interface CheckSection {
-  name: string;
+interface RawCheckSection {
+  name?: string;
+  heading?: string;
   items: CheckItem[];
 }
 
 export interface ChecklistProps {
   title: string;
-  sections: CheckSection[];
+  sections: RawCheckSection[];
   insights?: string[];
 }
 
@@ -34,9 +36,11 @@ export interface ChecklistProps {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function statusConfig(status: CheckStatus) {
+function statusConfig(status: string) {
   switch (status) {
     case "pass":
+    case "done":
+    case "completed":
       return {
         Icon: CheckCircle2,
         color: "text-emerald-400",
@@ -45,6 +49,7 @@ function statusConfig(status: CheckStatus) {
         label: "Pass",
       };
     case "fail":
+    case "failed":
       return {
         Icon: AlertCircle,
         color: "text-red-400",
@@ -53,20 +58,22 @@ function statusConfig(status: CheckStatus) {
         label: "Fail",
       };
     case "warning":
+    case "in_progress":
       return {
         Icon: AlertCircle,
         color: "text-amber-400",
         bg: "bg-amber-400/[0.06]",
         border: "border-amber-400/[0.10]",
-        label: "Warning",
+        label: status === "in_progress" ? "In Progress" : "Warning",
       };
-    case "na":
+    default:
+      // "pending", "na", or any unknown status
       return {
         Icon: Circle,
         color: "text-white/20",
         bg: "bg-white/[0.02]",
         border: "border-white/[0.06]",
-        label: "N/A",
+        label: status === "na" ? "N/A" : "Pending",
       };
   }
 }
@@ -187,11 +194,20 @@ export default function Checklist({
   sections,
   insights,
 }: ChecklistProps) {
+  // Normalize sections: accept "heading" or "name", and "note" or "detail"
+  const safeSections = (sections ?? []).map((s) => ({
+    name: s.name || s.heading || "Untitled",
+    items: (s.items ?? []).map((item) => ({
+      ...item,
+      detail: item.detail || item.note,
+    })),
+  }));
+
   // Overall score
   const overall = React.useMemo(() => {
-    const all = sections.flatMap((s) => s.items);
+    const all = safeSections.flatMap((s) => s.items);
     return sectionScore(all);
-  }, [sections]);
+  }, [safeSections]);
 
   return (
     <div className="w-full">
@@ -219,7 +235,7 @@ export default function Checklist({
 
       {/* Sections */}
       <div className="space-y-5">
-        {sections.map((section, si) => {
+        {safeSections.map((section, si) => {
           const score = sectionScore(section.items);
           return (
             <div key={si} className="space-y-2.5">
