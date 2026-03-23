@@ -1630,7 +1630,7 @@ export default function ChatInterface({
 
             {/* Expanded profile details */}
             {profileContextExpanded && (
-              <div className="px-4 pb-3 pt-1 border-t border-[rgba(255,255,255,0.04)]">
+              <div className="px-4 pb-3 pt-1">
                 <div className="grid grid-cols-2 gap-x-6 gap-y-2">
                   <div className="flex items-center gap-2">
                     <UserCheck className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
@@ -1676,7 +1676,7 @@ export default function ChatInterface({
 
           {/* Main chatbox — keeps ALL borders including top */}
           <div className={cn(
-            "border rounded-b-2xl transition-colors relative",
+            "border rounded-b-2xl rounded-t-none transition-colors relative",
             dailyLimitReached
               ? "border-[rgba(255,255,255,0.04)] opacity-50"
               : "border-[rgba(255,255,255,0.08)]"
