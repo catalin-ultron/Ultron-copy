@@ -346,11 +346,152 @@ interface CanvasBlockData {
   data: Record<string, unknown>;
 }
 
-function parseCanvasFromContent(content: string): { text: string; blocks: CanvasBlockData[] } {
+// Friendly labels for canvas types
+const CANVAS_TYPE_LABELS: Record<string, { label: string; icon: string }> = {
+  checklist: { label: "Checklist", icon: "☑" },
+  comparison_table: { label: "Comparison Table", icon: "⊞" },
+  pricing_cards: { label: "Pricing Cards", icon: "⊡" },
+  kanban: { label: "Kanban Board", icon: "▦" },
+  score_card: { label: "Score Card", icon: "◈" },
+  content_calendar: { label: "Content Calendar", icon: "▤" },
+  sequence: { label: "Sequence", icon: "⟶" },
+  chart: { label: "Chart", icon: "◔" },
+  timeline: { label: "Timeline", icon: "⏤" },
+  funnel: { label: "Funnel Chart", icon: "▽" },
+  matrix: { label: "Matrix", icon: "⊞" },
+  decision_tree: { label: "Decision Tree", icon: "⑂" },
+  swot_grid: { label: "SWOT Analysis", icon: "◫" },
+  radar_chart: { label: "Radar Chart", icon: "◎" },
+};
+
+// Extract partial structured info from an incomplete JSON code fence during streaming
+interface StreamingCanvasPreview {
+  type: string | null;
+  title: string | null;
+  sections: string[];
+  items: string[];
+  itemCount: number;
+}
+
+function extractStreamingPreview(rawJson: string): StreamingCanvasPreview {
+  const preview: StreamingCanvasPreview = {
+    type: null,
+    title: null,
+    sections: [],
+    items: [],
+    itemCount: 0,
+  };
+
+  // Extract type
+  const typeMatch = rawJson.match(/"type"\s*:\s*"([^"]+)"/);
+  if (typeMatch) preview.type = typeMatch[1];
+
+  // Extract title
+  const titleMatch = rawJson.match(/"title"\s*:\s*"([^"]+)"/);
+  if (titleMatch) preview.title = titleMatch[1];
+
+  // Extract section/heading names
+  const sectionRegex = /(?:"name"|"heading")\s*:\s*"([^"]+)"/g;
+  let m;
+  while ((m = sectionRegex.exec(rawJson)) !== null) {
+    if (m[1] !== preview.title) preview.sections.push(m[1]);
+  }
+
+  // Extract item labels (first 8 max for display)
+  const labelRegex = /"label"\s*:\s*"([^"]+)"/g;
+  while ((m = labelRegex.exec(rawJson)) !== null) {
+    preview.itemCount++;
+    if (preview.items.length < 8) preview.items.push(m[1]);
+  }
+
+  return preview;
+}
+
+// Streaming preview component — shows structured build progress
+function CanvasStreamingPreview({ rawJson }: { rawJson: string }) {
+  const preview = extractStreamingPreview(rawJson);
+  const typeInfo = preview.type ? CANVAS_TYPE_LABELS[preview.type] : null;
+  const label = typeInfo?.label || (preview.type ? preview.type.replace(/_/g, " ") : "Canvas");
+
+  return (
+    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-white/[0.04]">
+        <div className="relative flex items-center justify-center w-5 h-5">
+          <div className="absolute inset-0 rounded-full border border-white/10 border-t-white/40 animate-spin" />
+        </div>
+        <span className="text-xs font-semibold text-white/60 uppercase tracking-wider">
+          Building {label}
+        </span>
+        {preview.itemCount > 0 && (
+          <span className="text-[10px] text-white/25 tabular-nums ml-auto">
+            {preview.itemCount} item{preview.itemCount !== 1 ? "s" : ""}
+          </span>
+        )}
+      </div>
+
+      {/* Structured content */}
+      <div className="px-4 py-3 space-y-2">
+        {/* Title */}
+        {preview.title && (
+          <div className="flex items-center gap-2">
+            <div className="w-1 h-1 rounded-full bg-white/20" />
+            <span className="text-[13px] font-medium text-white/70">{preview.title}</span>
+          </div>
+        )}
+
+        {/* Sections */}
+        {preview.sections.length > 0 && (
+          <div className="pl-3 space-y-1.5 border-l border-white/[0.06]">
+            {preview.sections.map((section, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <div className="w-1 h-1 rounded-full bg-white/15" />
+                <span className="text-xs text-white/40">{section}</span>
+                {i === preview.sections.length - 1 && (
+                  <div className="flex gap-0.5 ml-1">
+                    <div className="w-1 h-1 rounded-full bg-white/20 animate-pulse" />
+                    <div className="w-1 h-1 rounded-full bg-white/15 animate-pulse" style={{ animationDelay: "0.2s" }} />
+                    <div className="w-1 h-1 rounded-full bg-white/10 animate-pulse" style={{ animationDelay: "0.4s" }} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Items preview */}
+        {preview.items.length > 0 && preview.sections.length === 0 && (
+          <div className="pl-3 space-y-1 border-l border-white/[0.06]">
+            {preview.items.map((item, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <div className="w-1 h-1 rounded-full bg-white/10" />
+                <span className="text-[11px] text-white/30 truncate">{item}</span>
+              </div>
+            ))}
+            {preview.itemCount > preview.items.length && (
+              <span className="text-[10px] text-white/15 pl-3">
+                +{preview.itemCount - preview.items.length} more
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface ParseResult {
+  text: string;
+  blocks: CanvasBlockData[];
+  streamingRawJson: string | null;
+}
+
+function parseCanvasFromContent(content: string): ParseResult {
   const blocks: CanvasBlockData[] = [];
   let textContent = content;
+  let streamingRawJson: string | null = null;
 
-  // Try: content has a code fence with JSON canvas
+  // Try: content has a complete code fence with JSON canvas
   const fenceRegex = /```json\s*\n?([\s\S]*?)```/g;
   let match;
   while ((match = fenceRegex.exec(content)) !== null) {
@@ -366,13 +507,26 @@ function parseCanvasFromContent(content: string): { text: string; blocks: Canvas
     } catch { /* not valid JSON, skip */ }
   }
 
-  // If we found canvas blocks, strip the code fences from the displayed text
+  // If we found complete canvas blocks, strip the code fences from displayed text
   if (blocks.length > 0) {
     textContent = content.replace(/```json\s*\n?[\s\S]*?```/g, "").trim();
   }
 
-  // Try: entire content is JSON
+  // Check for incomplete/streaming code fence (no closing ```)
   if (blocks.length === 0) {
+    const incompleteMatch = content.match(/```json\s*\n?([\s\S]*)$/);
+    if (incompleteMatch) {
+      const partial = incompleteMatch[1];
+      // Check if it looks like a canvas block (has "type":)
+      if (partial.match(/"type"\s*:/)) {
+        streamingRawJson = partial;
+        textContent = content.slice(0, incompleteMatch.index).trim();
+      }
+    }
+  }
+
+  // Try: entire content is JSON
+  if (blocks.length === 0 && !streamingRawJson) {
     try {
       const parsed = JSON.parse(content.trim());
       if (Array.isArray(parsed)) {
@@ -386,11 +540,11 @@ function parseCanvasFromContent(content: string): { text: string; blocks: Canvas
     } catch { /* not JSON */ }
   }
 
-  return { text: textContent, blocks };
+  return { text: textContent, blocks, streamingRawJson };
 }
 
 function AssistantMessage({ content }: { content: string }) {
-  const { text, blocks } = parseCanvasFromContent(content);
+  const { text, blocks, streamingRawJson } = parseCanvasFromContent(content);
 
   return (
     <div className="space-y-4">
@@ -399,6 +553,11 @@ function AssistantMessage({ content }: { content: string }) {
           <MarkdownContent content={text} />
         </div>
       )}
+      {/* Streaming preview — show structured build progress instead of raw JSON */}
+      {streamingRawJson && (
+        <CanvasStreamingPreview rawJson={streamingRawJson} />
+      )}
+      {/* Completed canvas blocks */}
       {blocks.map((block, i) => (
         <div key={i} className="w-full overflow-x-auto">
           {block.title && (
