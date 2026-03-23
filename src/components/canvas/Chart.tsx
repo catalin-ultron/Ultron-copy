@@ -211,7 +211,7 @@ function PieChartView({
 export default function Chart({
   type,
   title,
-  data,
+  data = [],
   xKey = "name",
   yKey = "value",
   colors = COLORS,

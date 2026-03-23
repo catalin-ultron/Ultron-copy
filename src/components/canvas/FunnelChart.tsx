@@ -35,7 +35,7 @@ function conversionRate(prev: number, current: number): number {
 // Main component
 // ---------------------------------------------------------------------------
 
-export default function FunnelChart({ stages, insights }: FunnelChartProps) {
+export default function FunnelChart({ stages = [], insights }: FunnelChartProps) {
   const overallConversion =
     stages.length >= 2 && stages[0].count > 0
       ? Math.round((stages[stages.length - 1].count / stages[0].count) * 100)

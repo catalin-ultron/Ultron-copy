@@ -173,7 +173,7 @@ function CellValue({
 // ---------------------------------------------------------------------------
 
 export default function ComparisonTable({
-  entities: rawEntities,
+  entities: rawEntities = [],
   insights,
 }: ComparisonTableProps) {
   // Normalize entities: AI may send dimensions as an array [{label, value, score}]

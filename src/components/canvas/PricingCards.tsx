@@ -60,7 +60,7 @@ function FeatureRow({ feature }: { feature: PricingFeature }) {
 // Main component
 // ---------------------------------------------------------------------------
 
-export default function PricingCards({ cards, insights }: PricingCardsProps) {
+export default function PricingCards({ cards = [], insights }: PricingCardsProps) {
   const colCount = Math.min(cards.length, 4);
 
   return (

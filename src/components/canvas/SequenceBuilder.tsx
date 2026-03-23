@@ -66,7 +66,7 @@ const STEP_STATUS: Record<
 
 export default function SequenceBuilder({
   sequence_name,
-  steps,
+  steps = [],
   insights,
 }: SequenceBuilderProps) {
   const totalDays = steps.length > 0 ? steps[steps.length - 1].send_day : 0;

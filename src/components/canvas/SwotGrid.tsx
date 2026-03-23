@@ -181,10 +181,10 @@ function SwotQuadrant({
 
 export default function SwotGrid({
   title,
-  strengths,
-  weaknesses,
-  opportunities,
-  threats,
+  strengths = [],
+  weaknesses = [],
+  opportunities = [],
+  threats = [],
   insights,
 }: SwotGridProps) {
   const data: Record<string, SwotItem[]> = {

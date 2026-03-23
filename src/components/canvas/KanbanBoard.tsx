@@ -107,7 +107,7 @@ function ScoreRing({ score, delay }: { score: number; delay: number }) {
 // Main component
 // ---------------------------------------------------------------------------
 
-export default function KanbanBoard({ columns, insights }: KanbanBoardProps) {
+export default function KanbanBoard({ columns = [], insights }: KanbanBoardProps) {
   const totalCards = columns.reduce((sum, col) => sum + col.cards.length, 0);
 
   // Conversion hint: cards flowing from first to last column

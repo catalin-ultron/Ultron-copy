@@ -20,7 +20,7 @@ interface TimelineProps {
   insights?: string[];
 }
 
-export default function Timeline({ events, insights }: TimelineProps) {
+export default function Timeline({ events = [], insights }: TimelineProps) {
   return (
     <div className="w-full">
       {/* Summary header */}

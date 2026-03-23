@@ -152,7 +152,7 @@ export default function Matrix({
   x_axis,
   y_axis,
   quadrants,
-  items,
+  items = { tl: [], tr: [], bl: [], br: [] },
   insights,
 }: MatrixProps) {
   const totalItems = QUADRANT_KEYS.reduce(

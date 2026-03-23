@@ -195,7 +195,7 @@ function MetricCard({ metric, index }: { metric: Metric; index: number }) {
 export default function ScoreCard({
   title,
   overallScore,
-  metrics,
+  metrics = [],
   insights,
 }: ScoreCardProps) {
   const colors = overallColor(overallScore);
