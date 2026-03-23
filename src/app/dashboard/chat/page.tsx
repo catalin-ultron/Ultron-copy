@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { Department } from "@/lib/skills";
 import { Conversation } from "@/lib/supabase";
+import { ChevronDown } from "lucide-react";
 import ChatInterface from "@/components/ChatInterface";
 import AgentActivitySidebar from "@/components/AgentActivitySidebar";
 
@@ -77,21 +78,35 @@ function ChatPageInner() {
     return () => window.removeEventListener("ultron:sidebar-action", onSidebarAction);
   }, [conversations, activeConversation, userId, loadConversations]);
 
+  const activeTitle = conversations.find(c => c.id === activeConversation)?.title;
+
   return (
-    <div className="flex h-full">
-      {/* Chat area — full width, no separate history panel */}
-      <div className="flex-1 flex flex-col">
-        <ChatInterface
-          conversationId={activeConversation}
-          department={department}
-          onConversationCreated={handleConversationCreated}
-          onDepartmentChange={setDepartment}
-          onAgentDispatched={(agent) => setDispatchedAgent({ agent, time: Date.now() })}
-        />
+    <div className="flex flex-col h-full">
+      {/* Top bar — session name like Claude Code */}
+      <div className="flex items-center justify-center px-4 py-2 border-b border-[rgba(255,255,255,0.06)] flex-shrink-0">
+        <button className="flex items-center gap-1.5 hover:bg-[rgba(255,255,255,0.04)] px-3 py-1 rounded-lg transition-colors">
+          <span className="text-sm text-[rgba(255,255,255,0.7)]">
+            {activeTitle || "New session"}
+          </span>
+          <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+        </button>
       </div>
 
-      {/* Right sidebar — live agent activity */}
-      <AgentActivitySidebar dispatchedAgent={dispatchedAgent as { agent: "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE"; time: number } | null} />
+      <div className="flex flex-1 min-h-0">
+        {/* Chat area */}
+        <div className="flex-1 flex flex-col">
+          <ChatInterface
+            conversationId={activeConversation}
+            department={department}
+            onConversationCreated={handleConversationCreated}
+            onDepartmentChange={setDepartment}
+            onAgentDispatched={(agent) => setDispatchedAgent({ agent, time: Date.now() })}
+          />
+        </div>
+
+        {/* Right sidebar — live agent activity */}
+        <AgentActivitySidebar dispatchedAgent={dispatchedAgent as { agent: "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE"; time: number } | null} />
+      </div>
     </div>
   );
 }
