@@ -946,7 +946,85 @@ function parseCanvasFromContent(content: string): ParseResult {
   return { text: textContent, blocks, streamingRawJson };
 }
 
-function AssistantMessage({ content, messageId }: { content: string; messageId?: string }) {
+/** Generate a meaningful subtitle from canvas data */
+function generateCanvasSubtitle(type: string, data: Record<string, unknown>): string {
+  try {
+    switch (type) {
+      case "comparison_table": {
+        const entities = data.entities as { name: string }[] | undefined;
+        if (entities?.length) return entities.map(e => e.name).join(" vs ");
+        return "Side-by-side comparison";
+      }
+      case "kanban": {
+        const columns = data.columns as { cards?: unknown[] }[] | undefined;
+        const cardCount = columns?.reduce((sum, c) => sum + (c.cards?.length || 0), 0) || 0;
+        return `${columns?.length || 0} columns, ${cardCount} cards`;
+      }
+      case "score_card": {
+        const metrics = data.metrics as unknown[] | undefined;
+        const score = data.overallScore as number | undefined;
+        return `${metrics?.length || 0} metrics${score != null ? ` · Score: ${score}/100` : ""}`;
+      }
+      case "content_calendar": {
+        const posts = data.posts as { platform?: string }[] | undefined;
+        if (!posts?.length) return "Content schedule";
+        const platforms = Array.from(new Set(posts.map(p => p.platform).filter(Boolean)));
+        return `${posts.length} posts · ${platforms.join(", ")}`;
+      }
+      case "sequence": {
+        const steps = data.steps as unknown[] | undefined;
+        const name = data.sequence_name as string | undefined;
+        return name || `${steps?.length || 0} steps`;
+      }
+      case "pricing_cards": {
+        const cards = data.cards as { company?: string }[] | undefined;
+        if (cards?.length) return cards.map(c => c.company || "Plan").join(", ");
+        return "Pricing comparison";
+      }
+      case "chart": {
+        const chartType = data.type as string | undefined;
+        const title = data.title as string | undefined;
+        return title || `${chartType || "Data"} visualization`;
+      }
+      case "timeline": {
+        const events = data.events as unknown[] | undefined;
+        return `${events?.length || 0} milestones`;
+      }
+      case "funnel": {
+        const stages = data.stages as unknown[] | undefined;
+        return `${stages?.length || 0} stages`;
+      }
+      case "matrix": {
+        const title = data.title as string | undefined;
+        return title || "2x2 prioritization";
+      }
+      case "checklist": {
+        const sections = data.sections as { checks?: unknown[] }[] | undefined;
+        const checkCount = sections?.reduce((sum, s) => sum + (s.checks?.length || 0), 0) || 0;
+        return `${checkCount} items across ${sections?.length || 0} sections`;
+      }
+      case "decision_tree": {
+        const title = data.title as string | undefined;
+        return title || "Decision flow";
+      }
+      case "swot_grid": {
+        const title = data.title as string | undefined;
+        return title || "Strategic analysis";
+      }
+      case "radar_chart": {
+        const axes = data.axes as unknown[] | undefined;
+        const entities = data.entities as unknown[] | undefined;
+        return `${axes?.length || entities?.length || 0} dimensions`;
+      }
+      default:
+        return type.replace(/_/g, " ");
+    }
+  } catch {
+    return type.replace(/_/g, " ");
+  }
+}
+
+function AssistantMessage({ content, messageId, createdAt }: { content: string; messageId?: string; createdAt?: string }) {
   const { text, blocks, streamingRawJson } = parseCanvasFromContent(content);
 
   // Emit deliverable events for completed canvas blocks
@@ -962,13 +1040,15 @@ function AssistantMessage({ content, messageId }: { content: string; messageId?:
           id: key,
           messageId,
           type: block.type,
-          title: block.title || block.type.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
-          timestamp: new Date().toISOString(),
+          title: block.title || block.type.replace(/_/g, " ").replace(/\b\w/g, (c: string) => c.toUpperCase()),
+          subtitle: generateCanvasSubtitle(block.type, block.data),
+          timestamp: createdAt || new Date().toISOString(),
           source: "canvas",
+          data: block.data,
         },
       }));
     }
-  }, [blocks, messageId]);
+  }, [blocks, messageId, createdAt]);
 
   return (
     <div className="space-y-4">
@@ -1687,7 +1767,7 @@ export default function ChatInterface({
                           onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
                         />
                       ) : (
-                        <AssistantMessage content={msg.content} messageId={msg.id} />
+                        <AssistantMessage content={msg.content} messageId={msg.id} createdAt={msg.created_at} />
                       )
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">

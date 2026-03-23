@@ -84,9 +84,11 @@ export interface Deliverable {
   messageId: string;
   type: string;         // canvas type e.g. "comparison_table"
   title: string;
+  subtitle?: string;    // data-driven description
   timestamp: string;
   source: "canvas" | "agent";
   agentName?: string;
+  data?: Record<string, unknown>;  // raw canvas data for export
 }
 
 interface ActivityEntry {
@@ -258,13 +260,31 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
     const el = document.querySelector(`[data-message-id="${messageId}"]`);
     if (el) {
       el.scrollIntoView({ behavior: "smooth", block: "center" });
-      // Brief highlight effect
       el.classList.add("ring-1", "ring-[rgba(218,78,36,0.4)]", "rounded-xl");
       setTimeout(() => {
         el.classList.remove("ring-1", "ring-[rgba(218,78,36,0.4)]", "rounded-xl");
       }, 2000);
     }
   }, []);
+
+  // Download all deliverables as JSON
+  const downloadAll = useCallback(() => {
+    const exportData = deliverables.map(d => ({
+      title: d.title,
+      type: d.type,
+      subtitle: d.subtitle,
+      timestamp: d.timestamp,
+      source: d.source,
+      data: d.data || null,
+    }));
+    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `ultron-deliverables-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }, [deliverables]);
 
   return (
     <div className="w-[350px] shrink-0 border-l border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex flex-col h-full">
@@ -417,9 +437,12 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
               {/* Download all */}
               {deliverables.length > 1 && (
                 <div className="flex items-center justify-end px-1 pb-1">
-                  <button className="flex items-center gap-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors">
+                  <button
+                    onClick={downloadAll}
+                    className="flex items-center gap-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+                  >
                     <Download className="w-3 h-3" />
-                    Download all
+                    Export all
                   </button>
                 </div>
               )}
@@ -445,14 +468,12 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
                       <p className="text-xs font-medium text-white truncate">
                         {d.title}
                       </p>
-                      <div className="flex items-center gap-2 mt-0.5">
-                        <span className="text-[10px] text-[rgba(255,255,255,0.4)]">
-                          {typeLabel}
-                        </span>
-                        <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
-                          {formatRelativeTime(d.timestamp)}
-                        </span>
-                      </div>
+                      <p className="text-[10px] text-[rgba(255,255,255,0.4)] truncate mt-0.5">
+                        {d.subtitle || typeLabel}
+                      </p>
+                      <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
+                        {formatRelativeTime(d.timestamp)}
+                      </span>
                     </div>
 
                     {/* Source badge */}
