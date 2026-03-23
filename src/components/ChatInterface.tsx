@@ -442,15 +442,6 @@ const THINKING_MESSAGES = [
   "Assembling your answer...",
 ];
 
-const QUICK_TASKS = [
-  "Find 10 companies in my industry that recently raised funding",
-  "Research my top 3 competitors and their GTM strategy",
-  "Scan my inbox and flag deal opportunities I missed",
-  "Write a LinkedIn post about why my niche is broken",
-  "Visit my website and tell me what's killing conversions",
-  "Build a cold outreach sequence for my target buyer",
-];
-
 // ── Category pills for empty state (Claude-style) ────────────────────────────
 const CATEGORY_PILLS: { icon: React.ComponentType<{ className?: string }>; label: string; prompt: string; suggestions: { label: string; prompt: string }[] }[] = [
   { icon: Search, label: "Research", prompt: "Research ", suggestions: [
@@ -1036,7 +1027,6 @@ export default function ChatInterface({
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modelRef = useRef<HTMLDivElement>(null);
-  const integrationsRef = useRef<HTMLDivElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const memoryPanelRef = useRef<HTMLDivElement>(null);
@@ -1459,10 +1449,6 @@ export default function ChatInterface({
       const form = document.querySelector("form");
       if (form) form.requestSubmit();
     }, 0);
-  }
-
-  function handleChipClick(text: string) {
-    sendMessage(text);
   }
 
   // Count how many execution plan messages exist so far to determine plan level
