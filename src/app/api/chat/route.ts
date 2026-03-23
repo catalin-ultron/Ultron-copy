@@ -915,26 +915,45 @@ Google Workspace is NOT connected for this user. If they ask about email, calend
     const squadContext = buildSquadContext(agentsList, recentActions);
     let systemPrompt = basePrompt + integrationContext + squadContext;
 
-    // Canvas rendering instructions
+    // Canvas rendering instructions — OVERRIDE dispatcher mode when canvas is selected
     if (canvasType) {
       const canvasSchemas: Record<string, string> = {
-        comparison_table: '{"type":"comparison_table","data":{"entities":[{"name":"Option A","dimensions":[{"label":"Feature","value":"...","score":85}]}],"insights":["insight1"]}}',
-        kanban: '{"type":"kanban","data":{"columns":[{"title":"Stage","cards":[{"title":"Item","subtitle":"Detail","tags":["tag"]}]}],"insights":["insight1"]}}',
-        score_card: '{"type":"score_card","data":{"title":"Title","overallScore":85,"metrics":[{"label":"Metric","score":80,"detail":"Detail"}],"insights":["insight1"]}}',
-        content_calendar: '{"type":"content_calendar","data":{"week_start":"2026-03-23","days":[{"day":"Monday","date":"2026-03-23","items":[{"time":"09:00","title":"Post","platform":"linkedin","status":"scheduled","type":"post"}]}],"insights":["insight1"]}}',
-        sequence: '{"type":"sequence","data":{"sequence_name":"Sequence","steps":[{"step":1,"type":"email","subject":"Subject","body":"Body","delay_days":0,"notes":"Note"}],"insights":["insight1"]}}',
-        pricing_cards: '{"type":"pricing_cards","data":{"cards":[{"name":"Plan","price":"$X/mo","period":"month","features":["feature1"],"highlighted":true,"cta":"Get Started"}],"insights":["insight1"]}}',
-        chart: '{"type":"chart","data":{"type":"bar","title":"Title","data":[{"label":"A","value":100}],"insights":["insight1"]}}',
-        timeline: '{"type":"timeline","data":{"events":[{"date":"2026-03","title":"Event","description":"Detail","color":"emerald"}],"insights":["insight1"]}}',
-        funnel: '{"type":"funnel","data":{"stages":[{"label":"Stage","value":1000,"conversion":100}],"insights":["insight1"]}}',
-        matrix: '{"type":"matrix","data":{"title":"Matrix","x_axis":{"label":"Effort","low":"Low","high":"High"},"y_axis":{"label":"Impact","low":"Low","high":"High"},"quadrants":[{"position":"top-left","label":"Quick Wins","items":["item"]}],"insights":["insight1"]}}',
-        checklist: '{"type":"checklist","data":{"title":"Checklist","sections":[{"heading":"Section","items":[{"label":"Item","status":"pass","note":"Note"}]}],"insights":["insight1"]}}',
-        decision_tree: '{"type":"decision_tree","data":{"title":"Decision","root":{"question":"Question?","yes":{"label":"Yes result"},"no":{"label":"No result"}},"insights":["insight1"]}}',
-        swot_grid: '{"type":"swot_grid","data":{"title":"SWOT","strengths":["s1"],"weaknesses":["w1"],"opportunities":["o1"],"threats":["t1"],"insights":["insight1"]}}',
-        radar_chart: '{"type":"radar_chart","data":{"title":"Assessment","axes":[{"label":"Axis","value":80,"max":100}],"insights":["insight1"]}}',
+        comparison_table: '{"type":"comparison_table","data":{"entities":[{"name":"Option A","dimensions":[{"label":"Pricing","value":"$99/mo","score":85},{"label":"Features","value":"Full suite","score":90},{"label":"Ease of Use","value":"Intuitive","score":75}]},{"name":"Option B","dimensions":[{"label":"Pricing","value":"$149/mo","score":60},{"label":"Features","value":"Limited","score":50},{"label":"Ease of Use","value":"Complex","score":40}]}],"insights":["Option A dominates on pricing and features","Option B struggles with ease of use"]}}',
+        kanban: '{"type":"kanban","data":{"columns":[{"title":"Lead","cards":[{"title":"Company A","subtitle":"$15K deal","tags":["SaaS","Enterprise"]}]},{"title":"Qualified","cards":[{"title":"Company B","subtitle":"$8K deal","tags":["SMB"]}]},{"title":"Proposal","cards":[]},{"title":"Closed","cards":[]}],"insights":["2 active deals in pipeline","No proposals pending — follow up needed"]}}',
+        score_card: '{"type":"score_card","data":{"title":"Business Health Score","overallScore":78,"metrics":[{"label":"Revenue Growth","score":85,"detail":"15% MoM increase"},{"label":"Customer Retention","score":92,"detail":"8% churn rate"},{"label":"Lead Pipeline","score":65,"detail":"Below target by 20%"},{"label":"Team Velocity","score":70,"detail":"Sprint completion at 70%"}],"insights":["Revenue growth is strong","Lead pipeline needs attention — increase top-of-funnel activity"]}}',
+        content_calendar: '{"type":"content_calendar","data":{"week_start":"2026-03-23","days":[{"day":"Monday","date":"2026-03-23","items":[{"time":"09:00","title":"Industry Trends Thread","platform":"twitter","status":"scheduled","type":"thread"},{"time":"14:00","title":"Case Study Post","platform":"linkedin","status":"draft","type":"post"}]},{"day":"Tuesday","date":"2026-03-24","items":[{"time":"10:00","title":"Product Tips","platform":"twitter","status":"scheduled","type":"post"}]},{"day":"Wednesday","date":"2026-03-25","items":[{"time":"09:00","title":"Behind the Scenes","platform":"linkedin","status":"draft","type":"post"}]},{"day":"Thursday","date":"2026-03-26","items":[{"time":"11:00","title":"Customer Spotlight","platform":"twitter","status":"scheduled","type":"post"}]},{"day":"Friday","date":"2026-03-27","items":[{"time":"09:00","title":"Week in Review","platform":"linkedin","status":"draft","type":"post"}]}],"insights":["Balanced mix of LinkedIn and Twitter content","Consider adding Instagram for visual reach"]}}',
+        sequence: '{"type":"sequence","data":{"sequence_name":"Cold Outreach Sequence","steps":[{"step":1,"type":"email","subject":"Quick question about [pain point]","body":"Hi {first_name}, I noticed {company} is scaling fast...","delay_days":0,"notes":"Personalize with recent company news"},{"step":2,"type":"email","subject":"Re: Quick question","body":"Following up on my last note...","delay_days":3,"notes":"Add social proof"},{"step":3,"type":"email","subject":"Resource you might find useful","body":"I put together a quick analysis...","delay_days":5,"notes":"Attach value piece"}],"insights":["3-step sequence keeps it concise","Space emails 3-5 days apart for optimal open rates"]}}',
+        pricing_cards: '{"type":"pricing_cards","data":{"cards":[{"name":"Starter","price":"$29/mo","period":"month","features":["5 users","Basic analytics","Email support","1 integration"],"highlighted":false,"cta":"Start Free Trial"},{"name":"Pro","price":"$79/mo","period":"month","features":["25 users","Advanced analytics","Priority support","10 integrations","API access"],"highlighted":true,"cta":"Get Started"},{"name":"Enterprise","price":"Custom","period":"month","features":["Unlimited users","Custom analytics","Dedicated CSM","Unlimited integrations","SSO & SAML","SLA guarantee"],"highlighted":false,"cta":"Contact Sales"}],"insights":["Pro tier offers best value for growing teams","Enterprise includes compliance features for regulated industries"]}}',
+        chart: '{"type":"chart","data":{"type":"bar","title":"Monthly Revenue","data":[{"label":"Jan","value":42000},{"label":"Feb","value":48000},{"label":"Mar","value":55000},{"label":"Apr","value":51000},{"label":"May","value":63000},{"label":"Jun","value":71000}],"insights":["Revenue grew 69% from Jan to Jun","May-Jun spike suggests seasonal demand"]}}',
+        timeline: '{"type":"timeline","data":{"events":[{"date":"2026-03","title":"Planning Phase","description":"Define scope, assemble team, finalize requirements","color":"blue"},{"date":"2026-04","title":"Development Sprint","description":"Build core features and integrations","color":"emerald"},{"date":"2026-05","title":"Beta Launch","description":"Invite early adopters for feedback","color":"amber"},{"date":"2026-06","title":"Public Launch","description":"Full market release with marketing push","color":"emerald"}],"insights":["4-month timeline from planning to launch","Beta phase critical for gathering user feedback"]}}',
+        funnel: '{"type":"funnel","data":{"stages":[{"label":"Website Visitors","value":10000,"conversion":100},{"label":"Sign Ups","value":1200,"conversion":12},{"label":"Activated","value":480,"conversion":40},{"label":"Paying Customers","value":144,"conversion":30}],"insights":["12% visitor-to-signup rate is above industry average","Activation rate of 40% — focus on onboarding improvements"]}}',
+        matrix: '{"type":"matrix","data":{"title":"Feature Priority Matrix","x_axis":{"label":"Effort","low":"Low","high":"High"},"y_axis":{"label":"Impact","low":"Low","high":"High"},"quadrants":[{"position":"top-left","label":"Quick Wins","items":["Dark mode","Email templates","CSV export"]},{"position":"top-right","label":"Major Projects","items":["API v2","Mobile app"]},{"position":"bottom-left","label":"Fill-ins","items":["Tooltip improvements","Footer redesign"]},{"position":"bottom-right","label":"Avoid","items":["Custom font support"]}],"insights":["3 quick wins can ship this sprint","Mobile app is high-impact but needs dedicated resources"]}}',
+        checklist: '{"type":"checklist","data":{"title":"Launch Readiness Checklist","sections":[{"heading":"Marketing","items":[{"label":"Landing page live","status":"pass","note":"Deployed last week"},{"label":"Press kit prepared","status":"warn","note":"Missing screenshots"},{"label":"Email campaign scheduled","status":"fail","note":"Not started"}]},{"heading":"Engineering","items":[{"label":"Load testing complete","status":"pass","note":"Handles 10K concurrent"},{"label":"Monitoring alerts configured","status":"pass","note":"PagerDuty integrated"}]}],"insights":["Engineering is launch-ready","Marketing needs attention — email campaign is critical path"]}}',
+        decision_tree: '{"type":"decision_tree","data":{"title":"Lead Qualification","root":{"question":"Budget > $10K?","yes":{"question":"Decision maker?","yes":{"question":"Timeline < 3 months?","yes":{"label":"Hot Lead — Priority follow-up"},"no":{"label":"Warm Lead — Nurture sequence"}},"no":{"label":"Champion — Ask for intro to DM"}},"no":{"label":"SMB Track — Self-serve offer"}},"insights":["Budget is the primary qualifier","Always identify the decision maker early"]}}',
+        swot_grid: '{"type":"swot_grid","data":{"title":"SWOT Analysis","strengths":["Strong product-market fit","Low customer churn","Experienced engineering team"],"weaknesses":["Limited brand awareness","Small sales team","No mobile app yet"],"opportunities":["Expanding market demand","Competitor pricing increases","Partnership opportunities"],"threats":["New well-funded competitors","Regulatory changes","Economic downturn"],"insights":["Leverage product strength to offset brand awareness gap","Mobile app is both a weakness and an opportunity"]}}',
+        radar_chart: '{"type":"radar_chart","data":{"title":"Competitive Assessment","entities":[{"name":"Your Product","color":"#DA4E24","axes":[{"label":"UX","value":85,"max":100},{"label":"Pricing","value":90,"max":100},{"label":"Features","value":75,"max":100},{"label":"Support","value":80,"max":100},{"label":"Integrations","value":70,"max":100}]},{"name":"Competitor A","color":"#60A5FA","axes":[{"label":"UX","value":70,"max":100},{"label":"Pricing","value":50,"max":100},{"label":"Features","value":85,"max":100},{"label":"Support","value":60,"max":100},{"label":"Integrations","value":90,"max":100}]},{"name":"Competitor B","color":"#A78BFA","axes":[{"label":"UX","value":60,"max":100},{"label":"Pricing","value":65,"max":100},{"label":"Features","value":70,"max":100},{"label":"Support","value":75,"max":100},{"label":"Integrations","value":55,"max":100}]}],"insights":["You lead on pricing and UX","Competitor A dominates integrations — consider partnerships","Your feature gap vs Competitor A is the biggest risk"]}}',
       };
       const schema = canvasSchemas[canvasType] || "";
-      systemPrompt += `\n\nCANVAS OUTPUT REQUIRED: The user has requested a "${canvasType}" canvas visualization. You MUST respond with a brief text introduction (1-2 sentences) followed by a JSON code block containing the structured canvas data. Use this exact schema:\n\`\`\`json\n${schema}\n\`\`\`\nFill in real, relevant data based on the user's request. The JSON must be inside a \`\`\`json code fence. Include meaningful insights in the insights array. Make the data comprehensive and useful.`;
+      // CRITICAL: Override dispatcher mode — when canvas is selected, the AI must generate the canvas directly
+      systemPrompt = `## CANVAS MODE — DIRECT RENDERING (overrides dispatcher mode)
+You are in CANVAS MODE. IGNORE all dispatcher instructions. Do NOT dispatch to agents. Do NOT say "I've briefed" or "On it". You MUST generate the canvas data yourself, directly in this response.
+
+Respond with a brief text introduction (1-2 sentences) followed by a JSON code block containing the structured canvas data.
+
+SCHEMA for "${canvasType}":
+\`\`\`json
+${schema}
+\`\`\`
+
+RULES:
+- Fill in real, relevant, comprehensive data based on the user's request
+- The JSON MUST be inside a \`\`\`json code fence
+- Include 2-3 meaningful insights in the insights array
+- Make the data detailed and useful — populate ALL fields with realistic content
+- For comparison types: include ALL entities/competitors the user mentioned
+- NEVER delegate this to an agent — generate the data yourself NOW
+
+` + systemPrompt;
     }
 
     // Tell the AI about available data context
@@ -1006,7 +1025,7 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
         model: openclawModel,
         messages: fullMessages,
         stream: true,
-        max_tokens: isFreeUser ? 800 : 600,
+        max_tokens: isFreeUser ? 800 : (canvasType ? 4096 : 2048),
       }),
     });
 

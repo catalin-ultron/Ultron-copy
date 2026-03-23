@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase, Lead } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Zap, Crosshair, Swords, Activity, Shield } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
@@ -101,6 +101,15 @@ const STYLE_OPTIONS = [
   { id: "direct", label: "Direct" },
   { id: "formal", label: "Formal" },
   { id: "concise", label: "Concise" },
+];
+
+// ── Agent definitions for "/" slash commands ─────────────────────────────────
+const AGENTS = [
+  { id: "cortex", label: "Cortex", description: "Research & intelligence", icon: Brain, color: "#A78BFA", examples: ["Research my competitors", "Analyze market trends", "Deep dive into industry"] },
+  { id: "specter", label: "Specter", description: "Outreach & lead generation", icon: Crosshair, color: "#60A5FA", examples: ["Find 10 SaaS leads in Austin", "Build a prospect list", "Enrich my contacts"] },
+  { id: "striker", label: "Striker", description: "Sales & deal tracking", icon: Swords, color: "#F59E0B", examples: ["Draft a cold email sequence", "Follow up on stale deals", "Create a pitch deck"] },
+  { id: "pulse", label: "Pulse", description: "Content & social media", icon: Activity, color: "#34D399", examples: ["Write a LinkedIn post", "Plan a content calendar", "Draft a newsletter"] },
+  { id: "sentinel", label: "Sentinel", description: "Infrastructure & monitoring", icon: Shield, color: "#F87171", examples: ["Audit my website", "Check SSL certificates", "Monitor uptime"] },
 ];
 
 const THINKING_MESSAGES = [
@@ -651,6 +660,10 @@ export default function ChatInterface({
   const [leadsLoading, setLeadsLoading] = useState(false);
   const [thinkingIndex, setThinkingIndex] = useState(0);
   const [chatCollapsed, setChatCollapsed] = useState(false);
+  // Slash command state
+  const [slashOpen, setSlashOpen] = useState(false);
+  const [slashFilter, setSlashFilter] = useState("");
+  const [slashSelectedIdx, setSlashSelectedIdx] = useState(0);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -852,6 +865,8 @@ export default function ChatInterface({
     setSelectedLeads([]);
     setMemoryPanelOpen(false);
     setLeadsPanelOpen(false);
+    setSlashOpen(false);
+    setSlashFilter("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     const userMsg: ChatMessage = {
@@ -1016,10 +1031,47 @@ export default function ChatInterface({
   }
 
   function handleKeyDown(e: React.KeyboardEvent) {
+    // Slash command navigation
+    if (slashOpen) {
+      const filtered = AGENTS.filter(a =>
+        !slashFilter || a.label.toLowerCase().includes(slashFilter.toLowerCase()) || a.description.toLowerCase().includes(slashFilter.toLowerCase())
+      );
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setSlashSelectedIdx(prev => Math.min(prev + 1, filtered.length - 1));
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setSlashSelectedIdx(prev => Math.max(prev - 1, 0));
+        return;
+      }
+      if (e.key === "Enter" || e.key === "Tab") {
+        e.preventDefault();
+        if (filtered[slashSelectedIdx]) {
+          selectSlashAgent(filtered[slashSelectedIdx]);
+        }
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setSlashOpen(false);
+        setSlashFilter("");
+        return;
+      }
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
     }
+  }
+
+  function selectSlashAgent(agent: typeof AGENTS[0]) {
+    setSlashOpen(false);
+    setSlashFilter("");
+    setSlashSelectedIdx(0);
+    setInput(`/${agent.id} `);
+    setTimeout(() => textareaRef.current?.focus(), 0);
   }
 
   function sendMessage(text: string) {
@@ -1327,7 +1379,7 @@ export default function ChatInterface({
                               i < INTEGRATIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
                             )}
                           >
-                            <Image src={item.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" />
+                            <Image src={item.logo} alt="" width={32} height={32} unoptimized className="rounded-sm flex-shrink-0 w-5 h-5" />
                             <span className="flex-1 text-left">{item.label}</span>
                             <span className={cn(
                               "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
@@ -1352,9 +1404,26 @@ export default function ChatInterface({
                 <textarea
                   ref={textareaRef}
                   value={input}
-                  onChange={(e) => { setInput(e.target.value); autoResizeTextarea(); }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setInput(val);
+                    autoResizeTextarea();
+                    // Detect "/" at start of input for slash commands
+                    if (val === "/") {
+                      setSlashOpen(true);
+                      setSlashFilter("");
+                      setSlashSelectedIdx(0);
+                    } else if (val.startsWith("/") && !val.includes(" ")) {
+                      setSlashOpen(true);
+                      setSlashFilter(val.slice(1));
+                      setSlashSelectedIdx(0);
+                    } else if (slashOpen && !val.startsWith("/")) {
+                      setSlashOpen(false);
+                      setSlashFilter("");
+                    }
+                  }}
                   onKeyDown={handleKeyDown}
-                  placeholder={dailyLimitReached ? "Daily limit reached — upgrade to continue" : "Message Ultron..."}
+                  placeholder={dailyLimitReached ? "Daily limit reached — upgrade to continue" : "Message Ultron or type / to assign agents"}
                   rows={1}
                   className="w-full bg-transparent text-white placeholder-[rgba(255,255,255,0.2)] resize-none text-sm outline-none min-h-[32px] max-h-[160px] leading-relaxed"
                   disabled={chatDisabled}
@@ -1382,6 +1451,53 @@ export default function ChatInterface({
                       </button>
                     </span>
                   ))}
+                </div>
+              )}
+
+              {/* Slash command agent selector */}
+              {slashOpen && (
+                <div className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+                  <div className="px-3.5 py-2 border-b border-[rgba(255,255,255,0.06)]">
+                    <span className="text-[10px] font-medium text-white/30 uppercase tracking-wider">Assign to agent</span>
+                  </div>
+                  {AGENTS
+                    .filter(a => !slashFilter || a.label.toLowerCase().includes(slashFilter.toLowerCase()) || a.description.toLowerCase().includes(slashFilter.toLowerCase()) || a.id.includes(slashFilter.toLowerCase()))
+                    .map((agent, i) => {
+                      const Icon = agent.icon;
+                      return (
+                        <button
+                          key={agent.id}
+                          type="button"
+                          onClick={() => selectSlashAgent(agent)}
+                          className={cn(
+                            "w-full flex items-center gap-3 px-3.5 py-3 text-left transition-colors",
+                            i === slashSelectedIdx ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]",
+                            i < AGENTS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                          )}
+                          onMouseEnter={() => setSlashSelectedIdx(i)}
+                        >
+                          <div
+                            className="w-8 h-8 rounded-lg flex items-center justify-center border flex-shrink-0"
+                            style={{ backgroundColor: `${agent.color}10`, borderColor: `${agent.color}30` }}
+                          >
+                            <Icon className="w-4 h-4" style={{ color: agent.color }} />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold text-white">{agent.label}</span>
+                              <span className="text-[10px] text-white/25 font-mono">/{agent.id}</span>
+                            </div>
+                            <span className="text-[10px] text-white/35">{agent.description}</span>
+                          </div>
+                          {i === slashSelectedIdx && (
+                            <span className="text-[9px] text-white/20 border border-white/10 rounded px-1.5 py-0.5 flex-shrink-0">Enter</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  {AGENTS.filter(a => !slashFilter || a.label.toLowerCase().includes(slashFilter.toLowerCase()) || a.description.toLowerCase().includes(slashFilter.toLowerCase()) || a.id.includes(slashFilter.toLowerCase())).length === 0 && (
+                    <div className="text-center py-6 text-xs text-white/25">No matching agent</div>
+                  )}
                 </div>
               )}
 
@@ -1701,7 +1817,7 @@ export default function ChatInterface({
                               i < MODELS.length - 1 && "border-b border-[rgba(255,255,255,0.04)]"
                             )}
                           >
-                            <img src={model.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" />
+                            <img src={model.logo} alt="" width={32} height={32} className="rounded-sm flex-shrink-0 w-5 h-5" style={{ imageRendering: "auto" }} />
                             <span className="flex-1 text-left">{model.label}</span>
                             <span className={cn(
                               "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
