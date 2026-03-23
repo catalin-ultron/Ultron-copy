@@ -363,11 +363,12 @@ function parseCanvasFromContent(content: string): { text: string; blocks: Canvas
       } else if (parsed.type && parsed.data) {
         blocks.push(parsed);
       }
-      if (blocks.length > 0) {
-        // Remove ALL code fences from textContent, keep surrounding text
-        textContent = content.replace(fenceRegex, "").trim();
-      }
     } catch { /* not valid JSON, skip */ }
+  }
+
+  // If we found canvas blocks, strip the code fences from the displayed text
+  if (blocks.length > 0) {
+    textContent = content.replace(/```json\s*\n?[\s\S]*?```/g, "").trim();
   }
 
   // Try: entire content is JSON
