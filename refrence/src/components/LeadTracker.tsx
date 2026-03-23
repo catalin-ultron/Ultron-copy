@@ -4,6 +4,7 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "../../convex/_generated/api";
 import { useState } from "react";
 import { Id } from "../../convex/_generated/dataModel";
+import { CompanyLogo } from "./CompanyLogo";
 
 type LeadStatus = "new" | "contacted" | "replied" | "meeting" | "proposal" | "won" | "lost" | "nurture";
 
@@ -82,7 +83,10 @@ export function LeadTracker() {
                   >
                     <div className="font-mono text-sm text-white mb-1">{lead.name}</div>
                     {lead.company && (
-                      <div className="text-xs text-[#737373] mb-2">{lead.company}</div>
+                      <div className="flex items-center gap-1.5 text-xs text-[#737373] mb-2">
+                        <CompanyLogo name={lead.company} size={14} />
+                        {lead.company}
+                      </div>
                     )}
                     
                     {lead.value && (
@@ -137,7 +141,14 @@ export function LeadTracker() {
           {leads?.map(lead => (
             <tr key={lead._id} className="border-b border-[#1e1e1e] hover:bg-[#1e1e1e] transition-colors">
               <td className="px-4 py-3 font-mono text-sm text-white">{lead.name}</td>
-              <td className="px-4 py-3 text-sm text-[#737373]">{lead.company || "—"}</td>
+              <td className="px-4 py-3 text-sm text-[#737373]">
+                {lead.company ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <CompanyLogo name={lead.company} size={14} />
+                    {lead.company}
+                  </span>
+                ) : "—"}
+              </td>
               <td className="px-4 py-3">
                 <select
                   value={lead.status}
