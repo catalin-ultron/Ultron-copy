@@ -1466,10 +1466,10 @@ export default function ChatInterface({
       {isEmpty ? (
         /* ── Empty state: centered greeting + chatbar + pills ── */
         <div className="flex-1 flex flex-col items-center justify-center px-6">
-          {/* Greeting */}
-          <div className="flex items-center gap-3 mb-8">
-            <Image src="/ultron-logo.svg" alt="" width={36} height={36} className="rounded-lg" />
-            <h1 className="text-2xl font-heading font-semibold text-white tracking-tight">
+          {/* Greeting — large logo like Claude */}
+          <div className="flex flex-col items-center gap-6 mb-10">
+            <Image src="/newlogo.png" alt="" width={64} height={64} />
+            <h1 className="text-3xl font-heading font-semibold text-white tracking-tight">
               {firstName ? `${firstName}, what are you working on?` : "What are you working on?"}
             </h1>
           </div>
