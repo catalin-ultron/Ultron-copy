@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase, Lead } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Sparkles } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
@@ -1590,47 +1590,31 @@ export default function ChatInterface({
             </div>
           )}
 
-          {/* Profile context bar — no bottom border, flows into chatbox below */}
-          <div
-            className={cn(
-              "border border-b-0 rounded-t-2xl transition-colors",
-              dailyLimitReached
-                ? "border-[rgba(255,255,255,0.04)] opacity-50"
-                : "border-[rgba(255,255,255,0.08)]"
-            )}
-          >
+          {/* Unified chatbox — single rounded box */}
+          <div className={cn(
+            "border rounded-2xl transition-colors relative",
+            dailyLimitReached
+              ? "border-[rgba(255,255,255,0.04)] opacity-50"
+              : "border-[rgba(255,255,255,0.08)]"
+          )}>
+            {/* Collapsible Configurations — like Claude Code's "> 2 repos" */}
             <button
               type="button"
               onClick={() => setProfileContextExpanded(!profileContextExpanded)}
-              className="w-full flex items-center gap-2.5 px-4 py-2.5 hover:bg-[rgba(255,255,255,0.02)] transition-colors group"
+              className="w-full flex items-center gap-2 px-4 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors group rounded-t-2xl"
             >
-              <Sparkles className="w-3.5 h-3.5 text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.5)] transition-colors flex-shrink-0" />
-              <div className="flex items-center gap-2 flex-1 min-w-0">
-                <span className="text-xs text-[rgba(255,255,255,0.5)] truncate">
-                  {DUMMY_PROFILE.businessName}
-                </span>
-                <span className="text-[rgba(255,255,255,0.15)]">·</span>
-                <span className="text-[10px] text-[rgba(255,255,255,0.3)] truncate">
-                  {ICP_PRESETS.find(p => p.id === DUMMY_PROFILE.selectedIcp)?.label}
-                </span>
-                <span className="text-[rgba(255,255,255,0.15)]">·</span>
-                <span className="text-[10px] text-[rgba(255,255,255,0.3)] truncate">
-                  {TONE_PRESETS.find(p => p.id === DUMMY_PROFILE.selectedTone)?.label}
-                </span>
-                <span className="text-[rgba(255,255,255,0.15)]">·</span>
-                <span className="text-[10px] text-[rgba(255,255,255,0.3)] truncate">
-                  {CONTENT_STRATEGY_PRESETS.find(p => p.id === DUMMY_PROFILE.selectedStrategy)?.label}
-                </span>
-              </div>
-              <ChevronDown className={cn(
-                "w-3 h-3 text-[rgba(255,255,255,0.2)] transition-transform flex-shrink-0",
-                profileContextExpanded && "rotate-180"
+              <ChevronRight className={cn(
+                "w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform flex-shrink-0",
+                profileContextExpanded && "rotate-90"
               )} />
+              <span className="text-xs text-[rgba(255,255,255,0.4)] group-hover:text-[rgba(255,255,255,0.6)] transition-colors">
+                Configurations
+              </span>
             </button>
 
-            {/* Expanded profile details */}
+            {/* Expanded configuration details */}
             {profileContextExpanded && (
-              <div className="px-4 pb-3 pt-1">
+              <div className="px-4 pb-3 pt-0">
                 <div className="grid grid-cols-2 gap-x-6 gap-y-2">
                   <div className="flex items-center gap-2">
                     <UserCheck className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
@@ -1672,15 +1656,6 @@ export default function ChatInterface({
                 </button>
               </div>
             )}
-          </div>
-
-          {/* Main chatbox — keeps ALL borders including top */}
-          <div className={cn(
-            "border rounded-b-2xl rounded-t-none transition-colors relative",
-            dailyLimitReached
-              ? "border-[rgba(255,255,255,0.04)] opacity-50"
-              : "border-[rgba(255,255,255,0.08)]"
-          )}>
             <form onSubmit={handleSubmit}>
 
               {/* Textarea */}
@@ -2271,9 +2246,7 @@ export default function ChatInterface({
               onClick={() => setProfileModalOpen(true)}
               className="flex items-center gap-2 hover:opacity-80 transition-opacity group"
             >
-              <div className="w-5 h-5 rounded bg-[rgba(218,78,36,0.15)] flex items-center justify-center flex-shrink-0">
-                <Sparkles className="w-3 h-3 text-[#DA4E24]" />
-              </div>
+              <Cloud className="w-4 h-4 text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.45)] transition-colors flex-shrink-0" />
               <span className="text-xs text-[rgba(255,255,255,0.35)] group-hover:text-[rgba(255,255,255,0.55)] transition-colors">
                 {DUMMY_PROFILE.businessName}
               </span>
