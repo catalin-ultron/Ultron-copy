@@ -1,13 +1,15 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { supabase } from "@/lib/supabase";
+
+import { supabase, Lead } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, User, ChevronRight, ArrowRight, X } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
+import CanvasBlock from "@/components/canvas/CanvasBlock";
 
 type ChatMessage = {
   id: string;
@@ -24,6 +26,89 @@ type ChatInterfaceProps = {
   onDepartmentChange?: (department: Department) => void;
   onAgentDispatched?: (agentTab: string) => void;
 };
+
+type MemoryItem = {
+  id: string;
+  agent: string;
+  text: string;
+  tags: string[];
+  created_at: string;
+};
+
+// ── Model & Tools selectors (UI-only, not wired to backend) ─────────────────
+
+const MODELS = [
+  { id: "sonnet4", label: "Sonnet 4", logo: "/logo-claude.png" },
+  { id: "claude-code", label: "Claude Code", logo: "/logo-claude-code.png" },
+  { id: "openclaw", label: "OpenClaw", logo: "/logo-openclaw.png" },
+];
+
+const INTEGRATIONS = [
+  { id: "hubspot", label: "HubSpot", logo: "/hubspot.png" },
+  { id: "gmail", label: "Gmail", logo: "/gmail.png" },
+  { id: "apollo", label: "Apollo", logo: "/apollo.png" },
+  { id: "notion", label: "Notion", logo: "/notion.png" },
+  { id: "airtable", label: "Airtable", logo: "/airtable.png" },
+  { id: "clickup", label: "ClickUp", logo: "/clickup.png" },
+  { id: "calendly", label: "Calendly", logo: "/calendly.png" },
+  { id: "n8n", label: "n8n", logo: "/n8n.png" },
+  { id: "apify", label: "Apify", logo: "/apify.png" },
+  { id: "brave", label: "Brave", logo: "/brave.png" },
+  { id: "instagram", label: "Instagram", logo: "/instagram.png" },
+  { id: "telegram", label: "Telegram", logo: "/telegram.png" },
+  { id: "maps", label: "Maps", logo: "/maps.png" },
+  { id: "meet", label: "Meet", logo: "/meet.png" },
+];
+
+const CANVAS_TYPES: { id: string; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: "comparison_table", label: "Comparison Table", description: "Compare options side by side", icon: Table2 },
+  { id: "kanban", label: "Kanban Board", description: "Pipeline & workflow stages", icon: Columns3 },
+  { id: "score_card", label: "Score Card", description: "Health checks & metrics", icon: Gauge },
+  { id: "content_calendar", label: "Content Calendar", description: "Schedule posts & content", icon: CalendarDays },
+  { id: "sequence", label: "Sequence Builder", description: "Email & outreach flows", icon: Mail },
+  { id: "pricing_cards", label: "Pricing Cards", description: "Pricing comparison", icon: CreditCard },
+  { id: "chart", label: "Chart", description: "Line, bar, or pie charts", icon: BarChart3 },
+  { id: "timeline", label: "Timeline", description: "Milestones & roadmaps", icon: Clock },
+  { id: "funnel", label: "Funnel Chart", description: "Conversion & pipeline analysis", icon: Triangle },
+  { id: "matrix", label: "Matrix", description: "2x2 prioritization grids", icon: Grid3X3 },
+  { id: "checklist", label: "Checklist", description: "Audit & readiness checks", icon: CheckSquare },
+  { id: "decision_tree", label: "Decision Tree", description: "Qualification & logic flows", icon: GitBranch },
+  { id: "swot_grid", label: "SWOT Grid", description: "Strategic analysis", icon: Target },
+  { id: "radar_chart", label: "Radar Chart", description: "Multi-dimension scoring", icon: Radar },
+];
+
+// Pre-built canvas prompts so users know what each canvas can do
+const CANVAS_PROMPTS: Record<string, string> = {
+  comparison_table: "Compare [Option A] vs [Option B] vs [Option C] across pricing, features, and ease of use",
+  kanban: "Create a kanban board for my sales pipeline with stages: Lead → Qualified → Proposal → Negotiation → Closed",
+  score_card: "Build a health score card for my business across revenue, growth, retention, and team metrics",
+  content_calendar: "Plan a 2-week content calendar for LinkedIn and Twitter with daily posts",
+  sequence: "Build a 5-step cold outreach email sequence for reaching CTOs at Series A startups",
+  pricing_cards: "Create pricing cards comparing Starter, Pro, and Enterprise tiers for a SaaS product",
+  chart: "Chart my monthly revenue growth over the last 12 months",
+  timeline: "Create a product launch timeline with milestones from now to Q4",
+  funnel: "Build a conversion funnel from website visitors → signups → activated → paying customers",
+  matrix: "Create a priority matrix for my top 8 features based on impact vs effort",
+  checklist: "Build a product launch readiness checklist covering marketing, engineering, and support",
+  decision_tree: "Create a lead qualification decision tree based on budget, authority, need, and timeline",
+  swot_grid: "Run a SWOT analysis for my company entering the [market] space",
+  radar_chart: "Score my product against 3 competitors across UX, pricing, features, support, and integrations",
+};
+
+const STYLE_OPTIONS = [
+  { id: "custom", label: "Custom" },
+  { id: "normal", label: "Normal" },
+  { id: "direct", label: "Direct" },
+  { id: "formal", label: "Formal" },
+  { id: "concise", label: "Concise" },
+];
+
+const THINKING_MESSAGES = [
+  "Ultron is thinking...",
+  "Activating neural pathways...",
+  "Processing at lightspeed...",
+  "Assembling your answer...",
+];
 
 const QUICK_TASKS = [
   "Find 10 companies in my industry that recently raised funding",
@@ -190,10 +275,8 @@ function ExecutionPlanSteps({
 
       {/* Streaming cursor */}
       {isStreaming && (
-        <span className="inline-flex items-center gap-1.5 mb-3">
-          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
-          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
-          <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
+        <span className="inline-flex items-center gap-2 mb-3">
+          <span className="text-xs animate-pulse text-[#DA4E24]">Processing...</span>
         </span>
       )}
 
@@ -255,6 +338,276 @@ function ExecutionPlanMessage({
   );
 }
 
+// ── Canvas-aware assistant message renderer ─────────────────────────────────
+
+interface CanvasBlockData {
+  type: string;
+  title?: string;
+  data: Record<string, unknown>;
+}
+
+// Friendly labels for canvas types
+const CANVAS_TYPE_LABELS: Record<string, { label: string; icon: string }> = {
+  checklist: { label: "Checklist", icon: "☑" },
+  comparison_table: { label: "Comparison Table", icon: "⊞" },
+  pricing_cards: { label: "Pricing Cards", icon: "⊡" },
+  kanban: { label: "Kanban Board", icon: "▦" },
+  score_card: { label: "Score Card", icon: "◈" },
+  content_calendar: { label: "Content Calendar", icon: "▤" },
+  sequence: { label: "Sequence", icon: "⟶" },
+  chart: { label: "Chart", icon: "◔" },
+  timeline: { label: "Timeline", icon: "⏤" },
+  funnel: { label: "Funnel Chart", icon: "▽" },
+  matrix: { label: "Matrix", icon: "⊞" },
+  decision_tree: { label: "Decision Tree", icon: "⑂" },
+  swot_grid: { label: "SWOT Analysis", icon: "◫" },
+  radar_chart: { label: "Radar Chart", icon: "◎" },
+};
+
+// Extract partial structured info from an incomplete JSON code fence during streaming
+interface StreamingCanvasPreview {
+  type: string | null;
+  title: string | null;
+  sections: string[];
+  items: string[];
+  itemCount: number;
+}
+
+function extractStreamingPreview(rawJson: string): StreamingCanvasPreview {
+  const preview: StreamingCanvasPreview = {
+    type: null,
+    title: null,
+    sections: [],
+    items: [],
+    itemCount: 0,
+  };
+
+  // Extract type
+  const typeMatch = rawJson.match(/"type"\s*:\s*"([^"]+)"/);
+  if (typeMatch) preview.type = typeMatch[1];
+
+  // Extract title
+  const titleMatch = rawJson.match(/"title"\s*:\s*"([^"]+)"/);
+  if (titleMatch) preview.title = titleMatch[1];
+
+  // Use structure-aware extraction based on type
+  // Different canvas types nest data differently, so we parse the
+  // structure to find meaningful top-level groups vs leaf items.
+
+  // Find all key-value string pairs to build a smarter picture
+  const allStrings: { key: string; value: string; pos: number }[] = [];
+  const kvRegex = /"(\w+)"\s*:\s*"([^"]+)"/g;
+  let m;
+  while ((m = kvRegex.exec(rawJson)) !== null) {
+    allStrings.push({ key: m[1], value: m[2], pos: m.index });
+  }
+
+  // Group keys define section-level entries (columns, sections, stages, events, etc.)
+  const groupKeys = new Set(["heading", "stage", "category", "week_start", "date", "period"]);
+  // Item keys define leaf-level entries
+  const itemKeys = new Set(["label", "description", "hook", "cta", "metric", "question"]);
+  // Name can be either group or item depending on context — use nesting depth
+  // We approximate depth by counting opening braces/brackets before the position
+  const depthAt = (pos: number) => {
+    let depth = 0;
+    for (let i = 0; i < pos && i < rawJson.length; i++) {
+      if (rawJson[i] === "{" || rawJson[i] === "[") depth++;
+      if (rawJson[i] === "}" || rawJson[i] === "]") depth--;
+    }
+    return depth;
+  };
+
+  const seenValues = new Set<string>();
+  if (preview.title) seenValues.add(preview.title);
+  // Skip "type" value
+  if (preview.type) seenValues.add(preview.type);
+
+  for (const { key, value, pos } of allStrings) {
+    if (seenValues.has(value)) continue;
+    if (key === "type" || key === "status" || key === "color" || key === "icon" || key === "platform" || key === "priority") continue;
+
+    const depth = depthAt(pos);
+
+    if (groupKeys.has(key) || (key === "name" && depth <= 4)) {
+      if (!preview.sections.includes(value)) {
+        preview.sections.push(value);
+        seenValues.add(value);
+      }
+    } else if (itemKeys.has(key) || (key === "name" && depth > 4) || key === "title" && depth > 3) {
+      preview.itemCount++;
+      if (preview.items.length < 10 && !seenValues.has(value)) {
+        preview.items.push(value);
+        seenValues.add(value);
+      }
+    }
+  }
+
+  return preview;
+}
+
+// Streaming preview component — shows structured build progress
+function CanvasStreamingPreview({ rawJson }: { rawJson: string }) {
+  const preview = extractStreamingPreview(rawJson);
+  const typeInfo = preview.type ? CANVAS_TYPE_LABELS[preview.type] : null;
+  const label = typeInfo?.label || (preview.type ? preview.type.replace(/_/g, " ") : "Canvas");
+
+  return (
+    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-white/[0.04]">
+        <div className="relative flex items-center justify-center w-5 h-5">
+          <div className="absolute inset-0 rounded-full border border-white/10 border-t-white/40 animate-spin" />
+        </div>
+        <span className="text-xs font-semibold text-white/60 uppercase tracking-wider">
+          Building {label}
+        </span>
+        {preview.itemCount > 0 && (
+          <span className="text-[10px] text-white/25 tabular-nums ml-auto">
+            {preview.itemCount} item{preview.itemCount !== 1 ? "s" : ""}
+          </span>
+        )}
+      </div>
+
+      {/* Structured content */}
+      <div className="px-4 py-3 space-y-2">
+        {/* Title */}
+        {preview.title && (
+          <div className="flex items-center gap-2">
+            <div className="w-1 h-1 rounded-full bg-white/20" />
+            <span className="text-[13px] font-medium text-white/70">{preview.title}</span>
+          </div>
+        )}
+
+        {/* Sections */}
+        {preview.sections.length > 0 && (
+          <div className="pl-3 space-y-1.5 border-l border-white/[0.06]">
+            {preview.sections.map((section, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <div className="w-1 h-1 rounded-full bg-white/15" />
+                <span className="text-xs text-white/40">{section}</span>
+                {i === preview.sections.length - 1 && (
+                  <div className="flex gap-0.5 ml-1">
+                    <div className="w-1 h-1 rounded-full bg-white/20 animate-pulse" />
+                    <div className="w-1 h-1 rounded-full bg-white/15 animate-pulse" style={{ animationDelay: "0.2s" }} />
+                    <div className="w-1 h-1 rounded-full bg-white/10 animate-pulse" style={{ animationDelay: "0.4s" }} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Items preview */}
+        {preview.items.length > 0 && (
+          <div className={cn("space-y-1 border-l border-white/[0.06]", preview.sections.length > 0 ? "pl-6 ml-3" : "pl-3")}>
+            {preview.items.map((item, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <div className="w-1 h-1 rounded-full bg-white/10" />
+                <span className="text-[11px] text-white/30 truncate">{item}</span>
+              </div>
+            ))}
+            {preview.itemCount > preview.items.length && (
+              <span className="text-[10px] text-white/15 pl-3">
+                +{preview.itemCount - preview.items.length} more
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+interface ParseResult {
+  text: string;
+  blocks: CanvasBlockData[];
+  streamingRawJson: string | null;
+}
+
+function parseCanvasFromContent(content: string): ParseResult {
+  const blocks: CanvasBlockData[] = [];
+  let textContent = content;
+  let streamingRawJson: string | null = null;
+
+  // Try: content has a complete code fence with JSON canvas
+  const fenceRegex = /```json\s*\n?([\s\S]*?)```/g;
+  let match;
+  while ((match = fenceRegex.exec(content)) !== null) {
+    try {
+      const parsed = JSON.parse(match[1].trim());
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item.type && item.data) blocks.push(item);
+        }
+      } else if (parsed.type && parsed.data) {
+        blocks.push(parsed);
+      }
+    } catch { /* not valid JSON, skip */ }
+  }
+
+  // If we found complete canvas blocks, strip the code fences from displayed text
+  if (blocks.length > 0) {
+    textContent = content.replace(/```json\s*\n?[\s\S]*?```/g, "").trim();
+  }
+
+  // Check for incomplete/streaming code fence (no closing ```)
+  if (blocks.length === 0) {
+    const incompleteMatch = content.match(/```json\s*\n?([\s\S]*)$/);
+    if (incompleteMatch) {
+      const partial = incompleteMatch[1];
+      // Check if it looks like a canvas block (has "type":)
+      if (partial.match(/"type"\s*:/)) {
+        streamingRawJson = partial;
+        textContent = content.slice(0, incompleteMatch.index).trim();
+      }
+    }
+  }
+
+  // Try: entire content is JSON
+  if (blocks.length === 0 && !streamingRawJson) {
+    try {
+      const parsed = JSON.parse(content.trim());
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item.type && item.data) blocks.push(item);
+        }
+      } else if (parsed.type && parsed.data) {
+        blocks.push(parsed);
+      }
+      if (blocks.length > 0) textContent = "";
+    } catch { /* not JSON */ }
+  }
+
+  return { text: textContent, blocks, streamingRawJson };
+}
+
+function AssistantMessage({ content }: { content: string }) {
+  const { text, blocks, streamingRawJson } = parseCanvasFromContent(content);
+
+  return (
+    <div className="space-y-4">
+      {text && (
+        <div className="text-sm leading-relaxed text-[rgba(255,255,255,0.9)]">
+          <MarkdownContent content={text} />
+        </div>
+      )}
+      {/* Streaming preview — show structured build progress instead of raw JSON */}
+      {streamingRawJson && (
+        <CanvasStreamingPreview rawJson={streamingRawJson} />
+      )}
+      {/* Completed canvas blocks */}
+      {blocks.map((block, i) => (
+        <div key={i} className="w-full overflow-x-auto">
+          {block.title && (
+            <p className="text-xs font-medium text-[rgba(255,255,255,0.5)] mb-2">{block.title}</p>
+          )}
+          <CanvasBlock type={block.type} data={block.data} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 // ── Main component ──────────────────────────────────────────────────────────
 
 export default function ChatInterface({
@@ -272,9 +625,41 @@ export default function ChatInterface({
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
   // Track the ID of the currently-streaming assistant message
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
+  // UI-only selectors (not wired to backend)
+  const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set(["sonnet4"]));
+  const [modelOpen, setModelOpen] = useState(false);
+  const [integrationsOpen, setIntegrationsOpen] = useState(false);
+  const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
+  const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [canvasOpen, setCanvasOpen] = useState(false);
+  const [canvasSubOpen, setCanvasSubOpen] = useState(false);
+  const [styleSubOpen, setStyleSubOpen] = useState(false);
+  const [selectedCanvas, setSelectedCanvas] = useState<string | null>(null);
+  const [selectedStyle, setSelectedStyle] = useState("custom");
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const [webSearchOn] = useState(true);
+  // Memory & Leads attachment panels
+  const [memoryPanelOpen, setMemoryPanelOpen] = useState(false);
+  const [leadsPanelOpen, setLeadsPanelOpen] = useState(false);
+  const [selectedMemories, setSelectedMemories] = useState<MemoryItem[]>([]);
+  const [selectedLeads, setSelectedLeads] = useState<Lead[]>([]);
+  const [memoryItems, setMemoryItems] = useState<MemoryItem[]>([]);
+  const [leadsItems, setLeadsItems] = useState<Lead[]>([]);
+  const [memorySearch, setMemorySearch] = useState("");
+  const [leadsSearch, setLeadsSearch] = useState("");
+  const [memoryLoading, setMemoryLoading] = useState(false);
+  const [leadsLoading, setLeadsLoading] = useState(false);
+  const [thinkingIndex, setThinkingIndex] = useState(0);
+  const [chatCollapsed, setChatCollapsed] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const modelRef = useRef<HTMLDivElement>(null);
+  const integrationsRef = useRef<HTMLDivElement>(null);
+  const plusMenuRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const memoryPanelRef = useRef<HTMLDivElement>(null);
+  const leadsPanelRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -338,6 +723,116 @@ export default function ChatInterface({
     fetchProfile();
   }, []);
 
+  // Rotate thinking messages while streaming
+  useEffect(() => {
+    if (!streaming) { setThinkingIndex(0); return; }
+    const interval = setInterval(() => {
+      setThinkingIndex((prev) => (prev + 1) % THINKING_MESSAGES.length);
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [streaming]);
+
+  // Close dropdowns on outside click
+  useEffect(() => {
+    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen) return;
+    const handleClick = (e: MouseEvent) => {
+      if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
+      if (integrationsOpen && !integrationsRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
+      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setCanvasSubOpen(false); setStyleSubOpen(false); }
+      if (canvasOpen && !canvasRef.current?.contains(e.target as Node)) setCanvasOpen(false);
+      if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
+      if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
+    };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen]);
+
+  const toggleModel = useCallback((id: string) => {
+    setSelectedModels((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) {
+        // Don't allow deselecting the last model
+        if (next.size > 1) next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }, []);
+
+  const toggleIntegration = useCallback((id: string) => {
+    setSelectedIntegrations((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  // Fetch recent memories when panel opens
+  const fetchMemories = useCallback(async () => {
+    setMemoryLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      const res = await fetch("/api/memory/browse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ action: "recent", days: 30, limit: 50 }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMemoryItems(data.memories || []);
+      }
+    } catch { /* ignore */ }
+    setMemoryLoading(false);
+  }, []);
+
+  // Fetch leads when panel opens
+  const fetchLeads = useCallback(async () => {
+    setLeadsLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      const res = await fetch("/api/mc/leads", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLeadsItems(data.leads || []);
+      }
+    } catch { /* ignore */ }
+    setLeadsLoading(false);
+  }, []);
+
+  // Open memory panel
+  const openMemoryPanel = useCallback(() => {
+    setPlusMenuOpen(false);
+    setLeadsPanelOpen(false);
+    setMemoryPanelOpen(true);
+    if (memoryItems.length === 0) fetchMemories();
+  }, [memoryItems.length, fetchMemories]);
+
+  // Open leads panel
+  const openLeadsPanel = useCallback(() => {
+    setPlusMenuOpen(false);
+    setMemoryPanelOpen(false);
+    setLeadsPanelOpen(true);
+    if (leadsItems.length === 0) fetchLeads();
+  }, [leadsItems.length, fetchLeads]);
+
+  const toggleMemory = useCallback((mem: MemoryItem) => {
+    setSelectedMemories(prev =>
+      prev.some(m => m.id === mem.id) ? prev.filter(m => m.id !== mem.id) : [...prev, mem]
+    );
+  }, []);
+
+  const toggleLead = useCallback((lead: Lead) => {
+    setSelectedLeads(prev =>
+      prev.some(l => l.id === lead.id) ? prev.filter(l => l.id !== lead.id) : [...prev, lead]
+    );
+  }, []);
+
   function autoResizeTextarea() {
     const textarea = textareaRef.current;
     if (textarea) {
@@ -352,6 +847,11 @@ export default function ChatInterface({
 
     const userMessage = input.trim();
     setInput("");
+    setSelectedCanvas(null);
+    setSelectedMemories([]);
+    setSelectedLeads([]);
+    setMemoryPanelOpen(false);
+    setLeadsPanelOpen(false);
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     const userMsg: ChatMessage = {
@@ -385,7 +885,14 @@ export default function ChatInterface({
       const response = await fetch("/api/chat", {
         method: "POST",
         headers,
-        body: JSON.stringify({ message: userMessage, department, conversationId }),
+        body: JSON.stringify({
+          message: userMessage,
+          department,
+          conversationId,
+          canvasType: selectedCanvas,
+          attachedMemories: selectedMemories.length > 0 ? selectedMemories.map(m => ({ id: m.id, text: m.text, agent: m.agent, tags: m.tags })) : undefined,
+          attachedLeads: selectedLeads.length > 0 ? selectedLeads.map(l => ({ id: l.id, name: l.name, company: l.company, title: l.title, email: l.email, score: l.score, status: l.status })) : undefined,
+        }),
         signal: abortControllerRef.current.signal,
       });
 
@@ -556,10 +1063,8 @@ export default function ChatInterface({
       <div className="flex-1 overflow-y-auto px-6 py-8">
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full gap-8">
-            <Image src="/logo.png" alt="Ultron" width={28} height={28} />
             <div className="text-center">
-              <h2 className="text-lg font-heading font-semibold text-white mb-1">Start working with Ultron</h2>
-              <p className="text-sm text-[rgba(255,255,255,0.35)]">The growth engine behind founder-led businesses</p>
+              <h2 className="text-lg font-heading font-semibold text-white mb-1">What are you working on?</h2>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-xl">
               {QUICK_TASKS.map((task) => (
@@ -574,7 +1079,27 @@ export default function ChatInterface({
             </div>
           </div>
         ) : (
-        <div className="max-w-2xl mx-auto space-y-5">
+        <>
+        {/* Chat collapse/expand toggle */}
+        <div className="max-w-3xl mx-auto mb-3">
+          <button
+            onClick={() => setChatCollapsed(!chatCollapsed)}
+            className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors group w-full"
+          >
+            <MessageSquare className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
+            <span className="text-xs text-[rgba(255,255,255,0.35)] group-hover:text-[rgba(255,255,255,0.6)] transition-colors">
+              {chatCollapsed ? `Show conversation (${messages.length} messages)` : "Hide conversation"}
+            </span>
+            <div className="flex-1" />
+            {chatCollapsed ? (
+              <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.5)] transition-colors" />
+            ) : (
+              <ChevronUp className="w-3 h-3 text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.5)] transition-colors" />
+            )}
+          </button>
+        </div>
+        {!chatCollapsed && (
+        <div className="max-w-3xl mx-auto space-y-5">
           {messages.map((msg) => {
             const isCreditError = msg.content.startsWith("__CREDIT_ERROR__");
             const creditErrorText = isCreditError ? msg.content.replace("__CREDIT_ERROR__", "") : "";
@@ -619,25 +1144,18 @@ export default function ChatInterface({
             }
 
             const isMsgStreaming = msg.id === streamingMsgId;
+            const hasCanvas = msg.role === "assistant" && msg.content && parseCanvasFromContent(msg.content).blocks.length > 0;
 
             return (
               <div
                 key={msg.id}
                 className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}
               >
-                {/* AI avatar */}
-                {msg.role === "assistant" && (
-                  <div className="flex-shrink-0 mt-1.5">
-                    <Image src="/logo.png" alt="Ultron" width={20} height={20} />
-                  </div>
-                )}
-
-                {/* Message bubble */}
+                {/* Message content */}
                 <div className={cn(
-                  "max-w-[85%]",
                   msg.role === "user"
-                    ? "message-bubble order-first"
-                    : ""
+                    ? "message-bubble max-w-[85%]"
+                    : hasCanvas ? "w-full" : "max-w-[85%]"
                 )}>
                   {msg.content ? (
                     msg.role === "assistant" ? (
@@ -649,9 +1167,7 @@ export default function ChatInterface({
                           onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
                         />
                       ) : (
-                      <div className="text-sm leading-relaxed text-[rgba(255,255,255,0.9)]">
-                        <MarkdownContent content={msg.content} />
-                      </div>
+                        <AssistantMessage content={msg.content} />
                       )
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
@@ -659,38 +1175,24 @@ export default function ChatInterface({
                       </div>
                     )
                   ) : (
-                    msg.status ? (
-                      <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
-                        <span className="w-3 h-3 border border-[rgba(255,255,255,0.2)] border-t-primary rounded-full animate-spin" />
-                        <span className="text-xs">{msg.status}</span>
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse" />
-                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:150ms]" />
-                        <span className="w-1.5 h-1.5 bg-primary rounded-full animate-pulse [animation-delay:300ms]" />
-                      </span>
-                    )
+                    <span className="inline-flex items-center gap-2">
+                      <span className="text-xs animate-pulse text-[#DA4E24]">{THINKING_MESSAGES[thinkingIndex]}</span>
+                    </span>
                   )}
                 </div>
-
-                {/* User avatar */}
-                {msg.role === "user" && (
-                  <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0 mt-2 border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.1)] flex items-center justify-center">
-                    <User className="w-4 h-4 text-[rgba(255,255,255,0.6)]" />
-                  </div>
-                )}
               </div>
             );
           })}
           <div ref={messagesEndRef} />
         </div>
         )}
+        </>
+        )}
       </div>
 
       {/* Input bar */}
       <div className="px-6 pb-6 pt-2">
-        <div className="max-w-2xl mx-auto">
+        <div className="max-w-3xl mx-auto">
           {/* Low balance warning banner */}
           {lowBalance && !dailyLimitReached && (
             <div className="mb-2 flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EF4444]">
@@ -723,13 +1225,130 @@ export default function ChatInterface({
           )}
 
           <div className={cn(
-            "border rounded-2xl overflow-hidden transition-colors",
+            "border rounded-2xl transition-colors relative",
             dailyLimitReached
               ? "border-[rgba(255,255,255,0.04)] opacity-50"
               : "border-[rgba(255,255,255,0.08)]"
           )}>
             <form onSubmit={handleSubmit}>
-              <div className="px-4 pt-4 pb-2">
+              {/* Top row: Canvas selector (replaced models) + Tools selector */}
+              <div className="flex items-center gap-2 px-4 pt-3 pb-1">
+                {/* Canvas selector (promoted from + menu) */}
+                <div className="relative" ref={canvasRef}>
+                  <button
+                    type="button"
+                    onClick={() => { setCanvasOpen(!canvasOpen); setModelOpen(false); setIntegrationsOpen(false); setPlusMenuOpen(false); }}
+                    className={cn(
+                      "flex items-center gap-1.5 border rounded-full px-2.5 py-1 transition-colors",
+                      selectedCanvas
+                        ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.08)]"
+                        : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.2)]"
+                    )}
+                  >
+                    <LayoutGrid className={cn("w-3.5 h-3.5", selectedCanvas ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.5)]")} />
+                    <span className={cn("text-xs font-medium", selectedCanvas ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.6)]")}>
+                      {selectedCanvas ? CANVAS_TYPES.find(c => c.id === selectedCanvas)?.label : "Canvas"}
+                    </span>
+                    {selectedCanvas && (
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setSelectedCanvas(null); }}
+                        className="ml-0.5 text-[#DA4E24] hover:text-white transition-colors"
+                      >
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    )}
+                    <ChevronDown className={cn("w-3 h-3 transition-transform", selectedCanvas ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]", canvasOpen && "rotate-180")} />
+                  </button>
+                  {canvasOpen && (
+                    <div className="absolute bottom-full left-0 mb-1.5 w-64 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[400px] overflow-y-auto">
+                      {CANVAS_TYPES.map((canvas, i) => {
+                        const Icon = canvas.icon;
+                        return (
+                          <button
+                            key={canvas.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedCanvas(canvas.id);
+                              setCanvasOpen(false);
+                              // Insert pre-built prompt if input is empty
+                              if (!input.trim() && CANVAS_PROMPTS[canvas.id]) {
+                                setInput(CANVAS_PROMPTS[canvas.id]);
+                                setTimeout(() => textareaRef.current?.focus(), 0);
+                              }
+                            }}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
+                              selectedCanvas === canvas.id && "bg-[rgba(218,78,36,0.08)]",
+                              i === 0 && "rounded-t-xl",
+                              i === CANVAS_TYPES.length - 1 && "rounded-b-xl",
+                              i < CANVAS_TYPES.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                            )}
+                          >
+                            <Icon className={cn("w-4 h-4 flex-shrink-0", selectedCanvas === canvas.id ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.35)]")} />
+                            <div className="flex-1 min-w-0">
+                              <span className={cn("text-xs block", selectedCanvas === canvas.id ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.7)]")}>{canvas.label}</span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.3)] block">{canvas.description}</span>
+                            </div>
+                            {selectedCanvas === canvas.id && <Check className="w-3 h-3 text-[#DA4E24] flex-shrink-0" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Tools / Integrations selector */}
+                <div className="relative" ref={integrationsRef}>
+                  <button
+                    type="button"
+                    onClick={() => { setIntegrationsOpen(!integrationsOpen); setModelOpen(false); setCanvasOpen(false); setPlusMenuOpen(false); }}
+                    className="flex items-center gap-1.5 border border-[rgba(255,255,255,0.08)] rounded-full px-2.5 py-1 hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                  >
+                    <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.6)]" />
+                    <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">
+                      {selectedIntegrations.size > 0
+                        ? `${selectedIntegrations.size} ${selectedIntegrations.size === 1 ? "tool" : "tools"}`
+                        : "Tools"}
+                    </span>
+                    <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform", integrationsOpen && "rotate-180")} />
+                  </button>
+                  {integrationsOpen && (
+                    <div className="absolute bottom-full left-0 mb-1.5 w-48 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+                      <div className="max-h-[280px] overflow-y-auto">
+                        {INTEGRATIONS.map((item, i) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => toggleIntegration(item.id)}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors hover:bg-[rgba(255,255,255,0.04)]",
+                              selectedIntegrations.has(item.id) ? "text-white" : "text-[rgba(255,255,255,0.5)]",
+                              i < INTEGRATIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                            )}
+                          >
+                            <Image src={item.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" />
+                            <span className="flex-1 text-left">{item.label}</span>
+                            <span className={cn(
+                              "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
+                              selectedIntegrations.has(item.id) ? "bg-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.4)]" : "border-[rgba(255,255,255,0.15)] bg-transparent"
+                            )}>
+                              {selectedIntegrations.has(item.id) && (
+                                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                              )}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Textarea */}
+              <div className="px-4 pt-2 pb-2">
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -742,34 +1361,387 @@ export default function ChatInterface({
                 />
               </div>
 
-              {/* Bottom row: send button */}
-              <div className="flex items-center justify-end px-4 pb-3 pt-1">
-                {streaming ? (
-                  <button type="button" onClick={handleStop} className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors">
-                    <StopCircle className="w-5 h-5 text-danger" />
-                  </button>
-                ) : (
-                  <button
-                    type="submit"
-                    disabled={!input.trim() || dailyLimitReached}
-                    className={cn(
-                      "w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-200",
-                      input.trim() && !dailyLimitReached
-                        ? "bg-[#DA4E24] hover:bg-[#E8622C]"
-                        : "bg-[rgba(255,255,255,0.04)]"
-                    )}
-                  >
-                    <Image
-                      src="/logo.png"
-                      alt="Send"
-                      width={14}
-                      height={14}
-                      style={{
-                        opacity: input.trim() && !dailyLimitReached ? 1 : 0.3,
-                      }}
+              {/* Attachment chips (Memory + Leads) */}
+              {(selectedMemories.length > 0 || selectedLeads.length > 0) && (
+                <div className="flex flex-wrap gap-1.5 px-4 pb-2">
+                  {selectedMemories.map(mem => (
+                    <span key={mem.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(139,92,246,0.1)] border border-[rgba(139,92,246,0.2)] text-[10px] text-[#A78BFA] font-medium">
+                      <Brain className="w-2.5 h-2.5" />
+                      <span className="max-w-[120px] truncate">{mem.text}</span>
+                      <button type="button" onClick={() => toggleMemory(mem)} className="ml-0.5 hover:text-white transition-colors">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                  {selectedLeads.map(lead => (
+                    <span key={lead.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(59,130,246,0.1)] border border-[rgba(59,130,246,0.2)] text-[10px] text-[#60A5FA] font-medium">
+                      <Users className="w-2.5 h-2.5" />
+                      <span className="max-w-[120px] truncate">{lead.name || lead.company || lead.email || "Lead"}</span>
+                      <button type="button" onClick={() => toggleLead(lead)} className="ml-0.5 hover:text-white transition-colors">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Memory attachment panel */}
+              {memoryPanelOpen && (
+                <div ref={memoryPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
+                  <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+                    <Brain className="w-3.5 h-3.5 text-[#A78BFA]" />
+                    <span className="text-xs font-medium text-white">Attach Memory</span>
+                    <div className="flex-1" />
+                    <button type="button" onClick={() => setMemoryPanelOpen(false)} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="px-3 py-2 border-b border-[rgba(255,255,255,0.04)]">
+                    <input
+                      type="text"
+                      value={memorySearch}
+                      onChange={(e) => setMemorySearch(e.target.value)}
+                      placeholder="Search memories..."
+                      className="w-full bg-transparent text-xs text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
                     />
-                  </button>
-                )}
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    {memoryLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <div className="w-4 h-4 border-2 border-[#A78BFA] border-t-transparent rounded-full animate-spin" />
+                      </div>
+                    ) : memoryItems.length === 0 ? (
+                      <div className="text-center py-8 text-xs text-[rgba(255,255,255,0.3)]">No memories yet</div>
+                    ) : (
+                      memoryItems
+                        .filter(m => !memorySearch || m.text.toLowerCase().includes(memorySearch.toLowerCase()) || m.tags.some(t => t.toLowerCase().includes(memorySearch.toLowerCase())))
+                        .map(mem => {
+                          const isSelected = selectedMemories.some(m => m.id === mem.id);
+                          return (
+                            <button
+                              key={mem.id}
+                              type="button"
+                              onClick={() => toggleMemory(mem)}
+                              className={cn(
+                                "w-full flex items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors border-b border-[rgba(255,255,255,0.03)]",
+                                isSelected ? "bg-[rgba(139,92,246,0.08)]" : "hover:bg-[rgba(255,255,255,0.03)]"
+                              )}
+                            >
+                              <div className="flex-1 min-w-0">
+                                <p className={cn("text-xs leading-relaxed line-clamp-2", isSelected ? "text-[#A78BFA]" : "text-[rgba(255,255,255,0.7)]")}>{mem.text}</p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <span className="text-[10px] text-[rgba(255,255,255,0.25)]">{mem.agent}</span>
+                                  {mem.tags.slice(0, 2).map(tag => (
+                                    <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.3)]">{tag}</span>
+                                  ))}
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[#A78BFA] flex-shrink-0 mt-0.5" />}
+                            </button>
+                          );
+                        })
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Leads attachment panel */}
+              {leadsPanelOpen && (
+                <div ref={leadsPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
+                  <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+                    <Users className="w-3.5 h-3.5 text-[#60A5FA]" />
+                    <span className="text-xs font-medium text-white">Attach Leads</span>
+                    <div className="flex-1" />
+                    <button type="button" onClick={() => setLeadsPanelOpen(false)} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="px-3 py-2 border-b border-[rgba(255,255,255,0.04)]">
+                    <input
+                      type="text"
+                      value={leadsSearch}
+                      onChange={(e) => setLeadsSearch(e.target.value)}
+                      placeholder="Search leads..."
+                      className="w-full bg-transparent text-xs text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
+                    />
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    {leadsLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <div className="w-4 h-4 border-2 border-[#60A5FA] border-t-transparent rounded-full animate-spin" />
+                      </div>
+                    ) : leadsItems.length === 0 ? (
+                      <div className="text-center py-8 text-xs text-[rgba(255,255,255,0.3)]">No leads yet</div>
+                    ) : (
+                      leadsItems
+                        .filter(l => {
+                          if (!leadsSearch) return true;
+                          const q = leadsSearch.toLowerCase();
+                          return (l.name?.toLowerCase().includes(q) || l.company?.toLowerCase().includes(q) || l.email?.toLowerCase().includes(q) || l.title?.toLowerCase().includes(q));
+                        })
+                        .map(lead => {
+                          const isSelected = selectedLeads.some(l => l.id === lead.id);
+                          return (
+                            <button
+                              key={lead.id}
+                              type="button"
+                              onClick={() => toggleLead(lead)}
+                              className={cn(
+                                "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors border-b border-[rgba(255,255,255,0.03)]",
+                                isSelected ? "bg-[rgba(59,130,246,0.08)]" : "hover:bg-[rgba(255,255,255,0.03)]"
+                              )}
+                            >
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className={cn("text-xs font-medium", isSelected ? "text-[#60A5FA]" : "text-white")}>{lead.name || "—"}</span>
+                                  {lead.score > 0 && (
+                                    <span className={cn("text-[10px] font-medium", lead.score >= 80 ? "text-emerald-400" : lead.score >= 50 ? "text-amber-400" : "text-[rgba(255,255,255,0.3)]")}>
+                                      {lead.score}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  {lead.title && <span className="text-[10px] text-[rgba(255,255,255,0.35)] truncate">{lead.title}</span>}
+                                  {lead.title && lead.company && <span className="text-[10px] text-[rgba(255,255,255,0.15)]">·</span>}
+                                  {lead.company && <span className="text-[10px] text-[rgba(255,255,255,0.35)] truncate">{lead.company}</span>}
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[#60A5FA] flex-shrink-0" />}
+                            </button>
+                          );
+                        })
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Bottom row: + button + model selector + send button */}
+              <div className="flex items-center justify-between px-4 pb-3 pt-1">
+                {/* + button */}
+                <div className="flex items-center gap-2">
+                  {/* + button */}
+                  <div className="relative" ref={plusMenuRef}>
+                    <button
+                      type="button"
+                      onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); setCanvasSubOpen(false); setStyleSubOpen(false); }}
+                      className={cn(
+                        "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
+                        plusMenuOpen
+                          ? "bg-[#DA4E24] text-white"
+                          : "bg-transparent text-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:text-white"
+                      )}
+                    >
+                      <Plus className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
+                    </button>
+                    {plusMenuOpen && (
+                      <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50">
+                        {/* Add files or photos */}
+                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]">
+                          <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Add files or photos
+                        </button>
+
+                        {/* Take a screenshot */}
+                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Camera className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Take a screenshot
+                        </button>
+
+                        {/* Memory — opens attachment panel */}
+                        <button type="button" onClick={openMemoryPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Memory
+                          {selectedMemories.length > 0 && (
+                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedMemories.length}</span>
+                          )}
+                        </button>
+
+                        {/* Leads — opens attachment panel */}
+                        <button type="button" onClick={openLeadsPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Leads
+                          {selectedLeads.length > 0 && (
+                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedLeads.length}</span>
+                          )}
+                        </button>
+
+                        {/* Canvas → submenu */}
+                        <div
+                          className="relative"
+                          onMouseEnter={() => { setCanvasSubOpen(true); setStyleSubOpen(false); }}
+                          onMouseLeave={() => setCanvasSubOpen(false)}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => { setCanvasSubOpen(!canvasSubOpen); setStyleSubOpen(false); }}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]",
+                              canvasSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
+                            )}
+                          >
+                            <LayoutGrid className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                            <span className="flex-1">Canvas</span>
+                            <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
+                          </button>
+                          {canvasSubOpen && (
+                            <div className="absolute left-full bottom-0 ml-1 w-56 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60] max-h-[360px] overflow-y-auto">
+                              {CANVAS_TYPES.map((canvas, i) => {
+                                const Icon = canvas.icon;
+                                return (
+                                  <button
+                                    key={canvas.id}
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedCanvas(canvas.id);
+                                      setPlusMenuOpen(false);
+                                      setCanvasSubOpen(false);
+                                      if (!input.trim() && CANVAS_PROMPTS[canvas.id]) {
+                                        setInput(CANVAS_PROMPTS[canvas.id]);
+                                        setTimeout(() => textareaRef.current?.focus(), 0);
+                                      }
+                                    }}
+                                    className={cn(
+                                      "w-full flex items-center gap-2.5 px-3.5 py-2 text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
+                                      selectedCanvas === canvas.id && "bg-[rgba(218,78,36,0.08)]",
+                                      i === 0 && "rounded-t-xl",
+                                      i === CANVAS_TYPES.length - 1 && "rounded-b-xl",
+                                      i < CANVAS_TYPES.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                                    )}
+                                  >
+                                    <Icon className={cn("w-3.5 h-3.5 flex-shrink-0", selectedCanvas === canvas.id ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+                                    <div className="flex-1 min-w-0">
+                                      <span className={cn("text-xs block", selectedCanvas === canvas.id ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.7)]")}>{canvas.label}</span>
+                                      <span className="text-[10px] text-[rgba(255,255,255,0.3)]">{canvas.description}</span>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Web search — always on */}
+                        <div className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] border-b border-[rgba(255,255,255,0.04)]">
+                          <Search className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          <span className="flex-1">Web search</span>
+                          <Check className="w-3 h-3 text-[#DA4E24]" />
+                        </div>
+
+                        {/* Use style → submenu */}
+                        <div
+                          className="relative"
+                          onMouseEnter={() => { setStyleSubOpen(true); setCanvasSubOpen(false); }}
+                          onMouseLeave={() => setStyleSubOpen(false)}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => { setStyleSubOpen(!styleSubOpen); setCanvasSubOpen(false); }}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl",
+                              styleSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
+                            )}
+                          >
+                            <Palette className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                            <span className="flex-1">Use style</span>
+                            <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
+                          </button>
+                          {styleSubOpen && (
+                            <div className="absolute left-full bottom-0 ml-1 w-40 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60]">
+                              {STYLE_OPTIONS.map((style, i) => (
+                                <button
+                                  key={style.id}
+                                  type="button"
+                                  onClick={() => { setSelectedStyle(style.id); setStyleSubOpen(false); setPlusMenuOpen(false); }}
+                                  className={cn(
+                                    "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
+                                    selectedStyle === style.id ? "text-white" : "text-[rgba(255,255,255,0.5)]",
+                                    i === 0 && "rounded-t-xl",
+                                    i === STYLE_OPTIONS.length - 1 && "rounded-b-xl",
+                                    i < STYLE_OPTIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                                  )}
+                                >
+                                  <span className="flex-1">{style.label}</span>
+                                  {selectedStyle === style.id && <Check className="w-3 h-3 text-[#DA4E24]" />}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Model selector + Send/Stop button */}
+                <div className="flex items-center gap-2">
+                  {/* Model selector (next to send, like Claude Code) */}
+                  <div className="relative" ref={modelRef}>
+                    <button
+                      type="button"
+                      onClick={() => { setModelOpen(!modelOpen); setIntegrationsOpen(false); setCanvasOpen(false); setPlusMenuOpen(false); }}
+                      className="flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-[rgba(255,255,255,0.04)] transition-colors"
+                    >
+                      <span className="text-xs text-[rgba(255,255,255,0.45)]">
+                        {selectedModels.size > 1
+                          ? "Hybrid"
+                          : MODELS.find(m => m.id === Array.from(selectedModels)[0])?.label || "Sonnet 4"}
+                      </span>
+                      <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.25)] transition-transform", modelOpen && "rotate-180")} />
+                    </button>
+                    {modelOpen && (
+                      <div className="absolute bottom-full right-0 mb-1.5 w-44 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                        {MODELS.map((model, i) => (
+                          <button
+                            key={model.id}
+                            type="button"
+                            onClick={() => toggleModel(model.id)}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors",
+                              selectedModels.has(model.id) ? "text-white bg-[rgba(255,255,255,0.06)]" : "text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white",
+                              i < MODELS.length - 1 && "border-b border-[rgba(255,255,255,0.04)]"
+                            )}
+                          >
+                            <img src={model.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" />
+                            <span className="flex-1 text-left">{model.label}</span>
+                            <span className={cn(
+                              "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
+                              selectedModels.has(model.id) ? "bg-[#DA4E24] border-[#DA4E24]" : "border-[rgba(255,255,255,0.15)] bg-transparent"
+                            )}>
+                              {selectedModels.has(model.id) && (
+                                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                  <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                              )}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Send / Stop button */}
+                  {streaming ? (
+                    <button type="button" onClick={handleStop} className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors">
+                      <StopCircle className="w-5 h-5 text-danger" />
+                    </button>
+                  ) : (
+                    <button
+                      type="submit"
+                      disabled={!input.trim() || dailyLimitReached}
+                      className={cn(
+                        "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200",
+                        input.trim() && !dailyLimitReached
+                          ? "bg-[#DA4E24] hover:bg-[#E8622C]"
+                          : "bg-[rgba(255,255,255,0.06)]"
+                      )}
+                    >
+                      <ArrowRight className={cn(
+                        "w-3.5 h-3.5 -rotate-45 transition-colors",
+                        input.trim() && !dailyLimitReached ? "text-white" : "text-[rgba(255,255,255,0.2)]"
+                      )} />
+                    </button>
+                  )}
+                </div>
               </div>
             </form>
           </div>

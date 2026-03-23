@@ -9,10 +9,10 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        background: "#000000",
+        background: "#0A0A0A",
         surface: "#0A0A0A",
-        "surface-elevated": "#111111",
-        "surface-hover": "#161616",
+        "surface-elevated": "#0A0A0A",
+        "surface-hover": "#141414",
         border: "rgba(255, 255, 255, 0.08)",
         "border-light": "rgba(255, 255, 255, 0.12)",
         primary: "#DA4E24",

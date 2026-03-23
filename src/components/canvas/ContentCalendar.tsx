@@ -255,29 +255,30 @@ export default function ContentCalendar({
   days,
   insights,
 }: ContentCalendarProps) {
-  const totalPosts = days.reduce((sum, d) => sum + d.posts.length, 0);
+  const safeDays = days ?? [];
+  const totalPosts = safeDays.reduce((sum, d) => sum + (d.posts?.length ?? 0), 0);
 
   // Status counts
   const statusCounts = React.useMemo(() => {
     const counts = { draft: 0, scheduled: 0, published: 0 };
-    for (const day of days) {
-      for (const post of day.posts) {
+    for (const day of safeDays) {
+      for (const post of (day.posts ?? [])) {
         if (post.status in counts) counts[post.status]++;
       }
     }
     return counts;
-  }, [days]);
+  }, [safeDays]);
 
   // Platform counts
   const platformCounts = React.useMemo(() => {
     const counts: Record<string, number> = {};
-    for (const day of days) {
-      for (const post of day.posts) {
+    for (const day of safeDays) {
+      for (const post of (day.posts ?? [])) {
         counts[post.platform] = (counts[post.platform] || 0) + 1;
       }
     }
     return counts;
-  }, [days]);
+  }, [safeDays]);
 
   // Track which days are expanded (all expanded by default)
   const [collapsedDays, setCollapsedDays] = useState<Set<number>>(new Set());
@@ -357,8 +358,8 @@ export default function ContentCalendar({
 
       {/* Agenda view — grouped by day */}
       <div className="space-y-4">
-        {days.map((day, di) => {
-          if (day.posts.length === 0) return null;
+        {safeDays.map((day, di) => {
+          if ((day.posts?.length ?? 0) === 0) return null;
           const isCollapsed = collapsedDays.has(di);
 
           return (
@@ -378,7 +379,7 @@ export default function ContentCalendar({
                 </span>
                 <div className="flex-1 h-px bg-white/[0.04]" />
                 <span className="text-[10px] text-white/20 tabular-nums">
-                  {day.posts.length} post{day.posts.length !== 1 ? "s" : ""}
+                  {day.posts?.length ?? 0} post{(day.posts?.length ?? 0) !== 1 ? "s" : ""}
                 </span>
                 <motion.div
                   animate={{ rotate: isCollapsed ? -90 : 0 }}
@@ -398,7 +399,7 @@ export default function ContentCalendar({
                     transition={{ duration: 0.2 }}
                     className="space-y-2 overflow-hidden"
                   >
-                    {day.posts.map((post, pi) => (
+                    {(day.posts ?? []).map((post, pi) => (
                       <PostRow
                         key={pi}
                         post={post}
@@ -413,12 +414,12 @@ export default function ContentCalendar({
         })}
 
         {/* Days with no posts summary */}
-        {days.filter((d) => d.posts.length === 0).length > 0 && (
+        {safeDays.filter((d) => (d.posts?.length ?? 0) === 0).length > 0 && (
           <div className="flex items-center gap-2 pt-2">
             <Circle className="w-3 h-3 text-white/10" />
             <span className="text-[10px] text-white/15">
-              {days.filter((d) => d.posts.length === 0).length} day
-              {days.filter((d) => d.posts.length === 0).length !== 1
+              {safeDays.filter((d) => (d.posts?.length ?? 0) === 0).length} day
+              {safeDays.filter((d) => (d.posts?.length ?? 0) === 0).length !== 1
                 ? "s"
                 : ""}{" "}
               with no content planned

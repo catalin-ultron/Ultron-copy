@@ -28,7 +28,7 @@ export default function MobileBlocker() {
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-[#000000] flex items-center justify-center px-6">
+    <div className="fixed inset-0 z-[9999] bg-[#0A0A0A] flex items-center justify-center px-6">
       <div className="w-full max-w-[400px] text-center space-y-8">
         {/* Logo */}
         <Image

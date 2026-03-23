@@ -6,6 +6,35 @@ import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
+// Error boundary – catches render crashes in canvas components
+// ---------------------------------------------------------------------------
+
+class CanvasErrorBoundary extends React.Component<
+  { type: string; children: React.ReactNode },
+  { error: Error | null }
+> {
+  constructor(props: { type: string; children: React.ReactNode }) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="flex flex-col items-center justify-center gap-2 py-10 text-center">
+          <p className="text-xs text-white/30">
+            Failed to render <span className="font-mono text-white/50">{this.props.type}</span>
+          </p>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Dynamic registry – every canvas type maps to a lazy-loaded component.
 // SSR is disabled so heavy visualisations don't bloat the initial payload.
 // ---------------------------------------------------------------------------
@@ -93,9 +122,11 @@ export default function CanvasBlock({ type, data, className }: CanvasBlockProps)
       )}
     >
       {Component ? (
-        <Suspense fallback={<LoadingDots />}>
-          <Component {...data} />
-        </Suspense>
+        <CanvasErrorBoundary type={type}>
+          <Suspense fallback={<LoadingDots />}>
+            <Component {...data} />
+          </Suspense>
+        </CanvasErrorBoundary>
       ) : (
         <UnknownBlock type={type} />
       )}

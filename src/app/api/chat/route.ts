@@ -580,7 +580,7 @@ async function handleEmailDirect(
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId } = await req.json();
+    const { message, department, conversationId, canvasType, attachedMemories, attachedLeads } = await req.json();
 
     if (!message || !department) {
       return Response.json(
@@ -914,6 +914,53 @@ Google Workspace is NOT connected for this user. If they ask about email, calend
 
     const squadContext = buildSquadContext(agentsList, recentActions);
     let systemPrompt = basePrompt + integrationContext + squadContext;
+
+    // Canvas rendering instructions
+    if (canvasType) {
+      const canvasSchemas: Record<string, string> = {
+        comparison_table: '{"type":"comparison_table","data":{"entities":[{"name":"Option A","dimensions":[{"label":"Feature","value":"...","score":85}]}],"insights":["insight1"]}}',
+        kanban: '{"type":"kanban","data":{"columns":[{"title":"Stage","cards":[{"title":"Item","subtitle":"Detail","tags":["tag"]}]}],"insights":["insight1"]}}',
+        score_card: '{"type":"score_card","data":{"title":"Title","overallScore":85,"metrics":[{"label":"Metric","score":80,"detail":"Detail"}],"insights":["insight1"]}}',
+        content_calendar: '{"type":"content_calendar","data":{"week_start":"2026-03-23","days":[{"day":"Monday","date":"2026-03-23","items":[{"time":"09:00","title":"Post","platform":"linkedin","status":"scheduled","type":"post"}]}],"insights":["insight1"]}}',
+        sequence: '{"type":"sequence","data":{"sequence_name":"Sequence","steps":[{"step":1,"type":"email","subject":"Subject","body":"Body","delay_days":0,"notes":"Note"}],"insights":["insight1"]}}',
+        pricing_cards: '{"type":"pricing_cards","data":{"cards":[{"name":"Plan","price":"$X/mo","period":"month","features":["feature1"],"highlighted":true,"cta":"Get Started"}],"insights":["insight1"]}}',
+        chart: '{"type":"chart","data":{"type":"bar","title":"Title","data":[{"label":"A","value":100}],"insights":["insight1"]}}',
+        timeline: '{"type":"timeline","data":{"events":[{"date":"2026-03","title":"Event","description":"Detail","color":"emerald"}],"insights":["insight1"]}}',
+        funnel: '{"type":"funnel","data":{"stages":[{"label":"Stage","value":1000,"conversion":100}],"insights":["insight1"]}}',
+        matrix: '{"type":"matrix","data":{"title":"Matrix","x_axis":{"label":"Effort","low":"Low","high":"High"},"y_axis":{"label":"Impact","low":"Low","high":"High"},"quadrants":[{"position":"top-left","label":"Quick Wins","items":["item"]}],"insights":["insight1"]}}',
+        checklist: '{"type":"checklist","data":{"title":"Checklist","sections":[{"heading":"Section","items":[{"label":"Item","status":"pass","note":"Note"}]}],"insights":["insight1"]}}',
+        decision_tree: '{"type":"decision_tree","data":{"title":"Decision","root":{"question":"Question?","yes":{"label":"Yes result"},"no":{"label":"No result"}},"insights":["insight1"]}}',
+        swot_grid: '{"type":"swot_grid","data":{"title":"SWOT","strengths":["s1"],"weaknesses":["w1"],"opportunities":["o1"],"threats":["t1"],"insights":["insight1"]}}',
+        radar_chart: '{"type":"radar_chart","data":{"title":"Assessment","axes":[{"label":"Axis","value":80,"max":100}],"insights":["insight1"]}}',
+      };
+      const schema = canvasSchemas[canvasType] || "";
+      systemPrompt += `\n\nCANVAS OUTPUT REQUIRED: The user has requested a "${canvasType}" canvas visualization. You MUST respond with a brief text introduction (1-2 sentences) followed by a JSON code block containing the structured canvas data. Use this exact schema:\n\`\`\`json\n${schema}\n\`\`\`\nFill in real, relevant data based on the user's request. The JSON must be inside a \`\`\`json code fence. Include meaningful insights in the insights array. Make the data comprehensive and useful.`;
+    }
+
+    // Tell the AI about available data context
+    const hasMemories = attachedMemories?.length > 0;
+    const hasLeads = attachedLeads?.length > 0;
+    if (!hasMemories && !hasLeads) {
+      systemPrompt += `\n\nCRITICAL — NO FAKE DATA: The user has NOT attached any leads or memories. You MUST NOT invent specific company names, people names, dollar amounts, revenue figures, percentages, or any fake metrics. Instead:
+- For structural/framework requests (checklists, decision trees, templates, workflows): Generate the STRUCTURE with real framework content (e.g. real BANT criteria, real checklist categories) but leave data fields as descriptive placeholders.
+- For data-dependent requests (kanban with deals, pipeline analysis, revenue reports): Generate the structure but use clearly generic placeholders like "[Company 1]", "[Lead Name]", "$[Amount]" and tell the user to attach their leads/memories for real data.
+- NEVER write things like "Acme Corp - $15K potential" or "Monthly recurring revenue: $125K" — these look real but are completely fabricated and misleading.`;
+    }
+
+    // Inject attached memories and leads as context
+    if (hasMemories) {
+      const memCtx = attachedMemories.map((m: { text: string; agent: string; tags: string[] }) =>
+        `- [${m.agent}] ${m.text}${m.tags?.length ? ` (tags: ${m.tags.join(", ")})` : ""}`
+      ).join("\n");
+      systemPrompt += `\n\nATTACHED MEMORIES (user selected these as context for this message):\n${memCtx}\n\nUse these memories as relevant context when responding. Reference them naturally.`;
+    }
+
+    if (hasLeads) {
+      const leadCtx = attachedLeads.map((l: { name: string; company: string; title: string; email: string; score: number; status: string }) =>
+        `- ${l.name || "Unknown"} | ${l.title || ""} at ${l.company || ""} | ${l.email || ""} | Score: ${l.score} | Status: ${l.status}`
+      ).join("\n");
+      systemPrompt += `\n\nATTACHED LEADS (user selected these leads as context for this message):\n${leadCtx}\n\nUse these lead details when responding. Reference them by name and provide relevant insights.`;
+    }
 
     if (isFreeUser) {
       systemPrompt += `\n\nIMPORTANT: This user is on the free plan. You CANNOT dispatch agents. Never say On it, I have briefed, task created, assigned to, or any dispatch language.
