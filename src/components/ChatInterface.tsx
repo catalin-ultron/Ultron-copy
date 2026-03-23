@@ -347,16 +347,17 @@ interface CanvasBlockData {
 }
 
 function parseCanvasFromContent(content: string): { text: string; blocks: CanvasBlockData[] } {
-  // Try to find JSON canvas blocks in the content
-  // Format 1: entire message is a JSON canvas block or array
-  // Format 2: text followed by ```json ... ``` code fences containing canvas blocks
   const blocks: CanvasBlockData[] = [];
   let textContent = content;
 
-  // Try: content has a code fence with JSON canvas
-  const fenceRegex = /```json\s*\n?([\s\S]*?)```/g;
+  // Always strip JSON code fences that look like canvas blocks (even during streaming
+  // when JSON is incomplete) so raw JSON never leaks into the rendered markdown.
+  // Match both complete (```json...```) and incomplete/in-progress (```json... without closing ```)
+  const completeFenceRegex = /```json\s*\n?([\s\S]*?)```/g;
+  const incompleteFenceRegex = /```json\s*\n?[\s\S]*$/;
+
   let match;
-  while ((match = fenceRegex.exec(content)) !== null) {
+  while ((match = completeFenceRegex.exec(content)) !== null) {
     try {
       const parsed = JSON.parse(match[1].trim());
       if (Array.isArray(parsed)) {
@@ -366,14 +367,16 @@ function parseCanvasFromContent(content: string): { text: string; blocks: Canvas
       } else if (parsed.type && parsed.data) {
         blocks.push(parsed);
       }
-      if (blocks.length > 0) {
-        textContent = content.slice(0, match.index).trim();
-      }
     } catch { /* not valid JSON, skip */ }
+    // Always remove the code fence from displayed text, whether parsed or not
+    textContent = textContent.replace(match[0], "").trim();
   }
 
-  // Try: entire content is JSON
-  if (blocks.length === 0) {
+  // Also strip any trailing incomplete code fence (still streaming)
+  textContent = textContent.replace(incompleteFenceRegex, "").trim();
+
+  // Try: entire content is JSON (no code fence)
+  if (blocks.length === 0 && !textContent) {
     try {
       const parsed = JSON.parse(content.trim());
       if (Array.isArray(parsed)) {
