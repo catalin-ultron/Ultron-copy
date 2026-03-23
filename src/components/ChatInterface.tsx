@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase, Lead } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
@@ -1957,7 +1957,8 @@ export default function ChatInterface({
                             <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                           </button>
                           {integrationsOpen && (
-                            <div className="absolute left-full bottom-0 ml-1 w-48 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60] max-h-[320px] overflow-y-auto">
+                            <div className="absolute left-full bottom-0 -ml-1 pl-2 z-[60]">
+                              <div className="w-48 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] max-h-[320px] overflow-y-auto">
                               {INTEGRATIONS.map((item, i) => (
                                 <button
                                   key={item.id}
@@ -1985,6 +1986,7 @@ export default function ChatInterface({
                                   </span>
                                 </button>
                               ))}
+                              </div>
                             </div>
                           )}
                         </div>
@@ -2033,24 +2035,26 @@ export default function ChatInterface({
                             <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                           </button>
                           {styleSubOpen && (
-                            <div className="absolute left-full bottom-0 ml-1 w-40 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60]">
-                              {STYLE_OPTIONS.map((style, i) => (
-                                <button
-                                  key={style.id}
-                                  type="button"
-                                  onClick={() => { setSelectedStyle(style.id); setStyleSubOpen(false); setPlusMenuOpen(false); }}
-                                  className={cn(
-                                    "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
-                                    selectedStyle === style.id ? "text-white" : "text-[rgba(255,255,255,0.5)]",
-                                    i === 0 && "rounded-t-xl",
-                                    i === STYLE_OPTIONS.length - 1 && "rounded-b-xl",
-                                    i < STYLE_OPTIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
-                                  )}
-                                >
-                                  <span className="flex-1">{style.label}</span>
-                                  {selectedStyle === style.id && <Check className="w-3 h-3 text-[#DA4E24]" />}
-                                </button>
-                              ))}
+                            <div className="absolute left-full bottom-0 -ml-1 pl-2 z-[60]">
+                              <div className="w-40 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+                                {STYLE_OPTIONS.map((style, i) => (
+                                  <button
+                                    key={style.id}
+                                    type="button"
+                                    onClick={() => { setSelectedStyle(style.id); setStyleSubOpen(false); setPlusMenuOpen(false); }}
+                                    className={cn(
+                                      "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
+                                      selectedStyle === style.id ? "text-white" : "text-[rgba(255,255,255,0.5)]",
+                                      i === 0 && "rounded-t-xl",
+                                      i === STYLE_OPTIONS.length - 1 && "rounded-b-xl",
+                                      i < STYLE_OPTIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                                    )}
+                                  >
+                                    <span className="flex-1">{style.label}</span>
+                                    {selectedStyle === style.id && <Check className="w-3 h-3 text-[#DA4E24]" />}
+                                  </button>
+                                ))}
+                              </div>
                             </div>
                           )}
                         </div>
@@ -2189,8 +2193,8 @@ export default function ChatInterface({
                           : "bg-[rgba(255,255,255,0.06)]"
                       )}
                     >
-                      <ArrowRight className={cn(
-                        "w-3.5 h-3.5 -rotate-45 transition-colors",
+                      <ArrowUp className={cn(
+                        "w-3.5 h-3.5 transition-colors",
                         input.trim() && !dailyLimitReached ? "text-white" : "text-[rgba(255,255,255,0.2)]"
                       )} />
                     </button>
