@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { formatRelativeTime } from "@/lib/utils";
 import {
@@ -190,6 +191,13 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
         <span className="font-heading text-xs text-[rgba(255,255,255,0.55)] uppercase tracking-wider">
           Agent Activity
         </span>
+        <div className="flex-1" />
+        <Link
+          href="/dashboard/mission-control/content"
+          className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-white transition-colors"
+        >
+          Outputs
+        </Link>
       </div>
 
       {/* Tabs */}
