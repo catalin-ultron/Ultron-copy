@@ -24,7 +24,9 @@ interface TreeNode {
 
 export interface DecisionTreeProps {
   title?: string;
-  root: TreeNode;
+  root?: TreeNode;
+  tree?: TreeNode;
+  nodes?: TreeNode[];
   insights?: string[];
 }
 
@@ -32,9 +34,10 @@ export interface DecisionTreeProps {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function nodeStyle(type: TreeNode["type"]) {
+function nodeStyle(type: string) {
   switch (type) {
     case "question":
+    case "decision":
       return {
         bg: "bg-[#DA4E24]/[0.06]",
         border: "border-[#DA4E24]/[0.12]",
@@ -43,6 +46,8 @@ function nodeStyle(type: TreeNode["type"]) {
         Icon: CircleDot,
       };
     case "action":
+    case "step":
+    case "process":
       return {
         bg: "bg-white/[0.04]",
         border: "border-white/[0.10]",
@@ -51,6 +56,8 @@ function nodeStyle(type: TreeNode["type"]) {
         Icon: Play,
       };
     case "outcome":
+    case "result":
+    case "end":
       return {
         bg: "bg-emerald-400/[0.06]",
         border: "border-emerald-400/[0.12]",
@@ -58,30 +65,44 @@ function nodeStyle(type: TreeNode["type"]) {
         accentHex: "#34d399",
         Icon: Flag,
       };
+    default:
+      return {
+        bg: "bg-white/[0.04]",
+        border: "border-white/[0.10]",
+        accent: "text-white/60",
+        accentHex: "rgba(255,255,255,0.6)",
+        Icon: CircleDot,
+      };
   }
 }
 
-const TYPE_LABELS: Record<TreeNode["type"], string> = {
+const TYPE_LABELS: Record<string, string> = {
   question: "Decision",
+  decision: "Decision",
   action: "Action",
+  step: "Action",
+  process: "Action",
   outcome: "Outcome",
+  result: "Outcome",
+  end: "Outcome",
 };
 
 /** Count nodes by type recursively */
-function countNodes(node: TreeNode): Record<string, number> {
+function countNodes(node: TreeNode | null): Record<string, number> {
   const counts: Record<string, number> = { question: 0, action: 0, outcome: 0 };
+  if (!node) return counts;
   function walk(n: TreeNode) {
     counts[n.type] = (counts[n.type] || 0) + 1;
-    n.children?.forEach((c) => walk(c.node));
+    n.children?.forEach((c) => c?.node && walk(c.node));
   }
   walk(node);
   return counts;
 }
 
 /** Calculate max depth */
-function maxDepth(node: TreeNode): number {
-  if (!node.children || node.children.length === 0) return 1;
-  return 1 + Math.max(...node.children.map((c) => maxDepth(c.node)));
+function maxDepth(node: TreeNode | null): number {
+  if (!node || !node.children || node.children.length === 0) return 1;
+  return 1 + Math.max(...node.children.filter((c) => c?.node).map((c) => maxDepth(c.node)));
 }
 
 // ---------------------------------------------------------------------------
@@ -124,7 +145,7 @@ function NodeCard({
               style.accent,
             )}
           >
-            {TYPE_LABELS[node.type]}
+            {TYPE_LABELS[node.type] || node.type}
           </span>
         </div>
 
@@ -196,10 +217,23 @@ function NodeCard({
 export default function DecisionTree({
   title,
   root,
+  tree,
+  nodes,
   insights,
 }: DecisionTreeProps) {
-  const counts = React.useMemo(() => countNodes(root), [root]);
-  const depth = React.useMemo(() => maxDepth(root), [root]);
+  // Accept root, tree, or first element of nodes array
+  const resolvedRoot = root || tree || (nodes && nodes.length > 0 ? nodes[0] : null);
+
+  const counts = React.useMemo(() => countNodes(resolvedRoot), [resolvedRoot]);
+  const depth = React.useMemo(() => maxDepth(resolvedRoot), [resolvedRoot]);
+
+  if (!resolvedRoot) {
+    return (
+      <div className="flex items-center justify-center py-10 text-xs text-white/30">
+        No decision tree data available
+      </div>
+    );
+  }
 
   return (
     <div className="w-full">
@@ -240,7 +274,7 @@ export default function DecisionTree({
         </div>
       </div>
 
-      <NodeCard node={root} depth={0} index={0} />
+      <NodeCard node={resolvedRoot} depth={0} index={0} />
       <InsightsSection insights={insights || []} />
     </div>
   );

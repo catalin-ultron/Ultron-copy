@@ -941,7 +941,10 @@ Google Workspace is NOT connected for this user. If they ask about email, calend
     const hasMemories = attachedMemories?.length > 0;
     const hasLeads = attachedLeads?.length > 0;
     if (!hasMemories && !hasLeads) {
-      systemPrompt += `\n\nDATA CONTEXT: The user has NOT attached any leads or memories to this message. When creating canvas visualizations (kanban boards, charts, tables, etc.), use realistic TEMPLATE data with placeholder labels like "Company A", "Lead 1", etc. and clearly state that this is a template. Do NOT fabricate specific fake company names, dollar amounts, or metrics — instead use generic placeholders the user can fill in with their real data. If the user asks for something that requires their actual data, let them know they can attach leads or memories using the attachment buttons.`;
+      systemPrompt += `\n\nCRITICAL — NO FAKE DATA: The user has NOT attached any leads or memories. You MUST NOT invent specific company names, people names, dollar amounts, revenue figures, percentages, or any fake metrics. Instead:
+- For structural/framework requests (checklists, decision trees, templates, workflows): Generate the STRUCTURE with real framework content (e.g. real BANT criteria, real checklist categories) but leave data fields as descriptive placeholders.
+- For data-dependent requests (kanban with deals, pipeline analysis, revenue reports): Generate the structure but use clearly generic placeholders like "[Company 1]", "[Lead Name]", "$[Amount]" and tell the user to attach their leads/memories for real data.
+- NEVER write things like "Acme Corp - $15K potential" or "Monthly recurring revenue: $125K" — these look real but are completely fabricated and misleading.`;
     }
 
     // Inject attached memories and leads as context
