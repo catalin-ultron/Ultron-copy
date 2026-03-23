@@ -1725,65 +1725,79 @@ export default function ChatInterface({
               ? "border-[rgba(255,255,255,0.04)] opacity-50"
               : "border-[rgba(255,255,255,0.08)]"
           )}>
-            {/* Collapsible Configurations — like Claude Code's "> 2 repos" */}
+            {/* Collapsible Configurations */}
             <button
               type="button"
               onClick={() => setProfileContextExpanded(!profileContextExpanded)}
-              className="w-full flex items-center gap-2 px-4 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors group rounded-t-2xl"
+              className="w-full flex items-center gap-2.5 px-4 py-2.5 hover:bg-[rgba(255,255,255,0.02)] transition-colors group rounded-t-2xl"
             >
-              <ChevronRight className={cn(
-                "w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform flex-shrink-0",
-                profileContextExpanded && "rotate-90"
+              <ChevronDown className={cn(
+                "w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] transition-transform flex-shrink-0",
+                !profileContextExpanded && "-rotate-90"
               )} />
-              <span className="text-xs text-[rgba(255,255,255,0.6)] group-hover:text-[rgba(255,255,255,0.8)] transition-colors">
+              <span className="text-sm text-[rgba(255,255,255,0.7)] group-hover:text-white transition-colors font-medium">
                 Configurations
               </span>
+              <div className="flex-1" />
+              {profileContextExpanded && (
+                <span
+                  onClick={(e) => { e.stopPropagation(); setProfileModalOpen(true); setProfileContextExpanded(false); }}
+                  className="text-sm text-[rgba(255,255,255,0.45)] hover:text-white transition-colors cursor-pointer"
+                >
+                  Edit Profile
+                </span>
+              )}
             </button>
 
             {/* Expanded configuration details */}
             {profileContextExpanded && (
-              <div className="px-4 pb-3 pt-0">
-                <div className="grid grid-cols-2 gap-x-6 gap-y-2">
-                  <div className="flex items-center gap-2">
-                    <UserCheck className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
-                    <span className="text-[10px] text-[rgba(255,255,255,0.3)]">ICP:</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{ICPS.find(p => p.id === profileData?.icp_template)?.label || "Not set"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Megaphone className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
-                    <span className="text-[10px] text-[rgba(255,255,255,0.3)]">Tone:</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{TONES.find(p => p.id === profileData?.voice_tone)?.label || "Not set"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Briefcase className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
-                    <span className="text-[10px] text-[rgba(255,255,255,0.3)]">Industry:</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{INDUSTRIES.find(p => p.id === profileData?.industry)?.label || "Not set"}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Target className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
-                    <span className="text-[10px] text-[rgba(255,255,255,0.3)]">Strategy:</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{STRATEGIES.find(p => p.id === profileData?.strategy)?.label || "Not set"}</span>
-                  </div>
-                  {profileData?.platforms && profileData.platforms.length > 0 && (
-                    <div className="flex items-center gap-2 col-span-2">
-                      <Globe className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
-                      <span className="text-[10px] text-[rgba(255,255,255,0.3)]">Platforms:</span>
-                      <div className="flex items-center gap-1.5">
-                        {profileData.platforms.map(p => (
-                          <span key={p} className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.5)]">{p}</span>
-                        ))}
-                      </div>
+              <div className="px-5 pb-4 pt-1">
+                <div className="grid grid-cols-2 gap-x-8 gap-y-3">
+                  {/* ICP */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <UserCheck className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                      <span className="text-sm text-white font-medium">[{ICPS.find(p => p.id === profileData?.icp_template)?.label || "Not set"}]</span>
                     </div>
-                  )}
+                    <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{ICPS.find(p => p.id === profileData?.icp_template)?.buyers || "Select your ICP"}</span>
+                  </div>
+                  {/* Tone */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <Megaphone className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                      <span className="text-sm text-white font-medium">[{TONES.find(p => p.id === profileData?.voice_tone)?.label || "Not set"}]</span>
+                    </div>
+                    <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{TONES.find(p => p.id === profileData?.voice_tone)?.sub || "Select your tone"}</span>
+                  </div>
+                  {/* Industry */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <Briefcase className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                      <span className="text-sm text-white font-medium">[{INDUSTRIES.find(p => p.id === profileData?.industry)?.label || "Not set"}]</span>
+                    </div>
+                    <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{INDUSTRIES.find(p => p.id === profileData?.industry)?.sub || "Select your industry"}</span>
+                  </div>
+                  {/* Strategy */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-0.5">
+                      <Target className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                      <span className="text-sm text-white font-medium">[{STRATEGIES.find(p => p.id === profileData?.strategy)?.label || "Not set"}]</span>
+                    </div>
+                    <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{STRATEGIES.find(p => p.id === profileData?.strategy)?.sub || "Select your strategy"}</span>
+                  </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => { setProfileModalOpen(true); setProfileContextExpanded(false); }}
-                  className="mt-3 flex items-center gap-1.5 text-[10px] text-[#DA4E24] hover:text-[#E8622C] transition-colors"
-                >
-                  <Settings className="w-3 h-3" />
-                  Edit Profile
-                </button>
+                {/* Platforms row */}
+                {profileData?.platforms && profileData.platforms.length > 0 && (
+                  <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
+                    <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                    <span className="text-xs text-[rgba(255,255,255,0.5)]">Selected publishing channels:</span>
+                    <div className="flex items-center gap-1.5">
+                      {profileData.platforms.map(p => (
+                        <span key={p} className="text-xs px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.7)] font-medium">[{p}]</span>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             )}
             <form onSubmit={handleSubmit}>
