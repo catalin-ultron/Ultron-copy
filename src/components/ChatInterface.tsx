@@ -2,7 +2,8 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 
-import { supabase, Lead } from "@/lib/supabase";
+import { supabase, Lead, Profile } from "@/lib/supabase";
+import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
 import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink } from "lucide-react";
@@ -103,67 +104,89 @@ const STYLE_OPTIONS = [
   { id: "concise", label: "Concise" },
 ];
 
-// ── Predefined profile presets (dummy data — not wired) ──────────────────────
-
-const ICP_PRESETS = [
-  { id: "b2b-saas", label: "B2B SaaS", description: "Series A–C, 50–500 employees, US/EU" },
-  { id: "ecommerce-dtc", label: "E-commerce DTC", description: "Direct-to-consumer brands, $1M–$50M revenue" },
-  { id: "professional-services", label: "Professional Services", description: "Law, accounting, consulting firms" },
-  { id: "enterprise-it", label: "Enterprise IT", description: "CTO/CIO buyers, 1000+ employees" },
-  { id: "smb-retail", label: "SMB Retail", description: "Small-medium retail businesses, local markets" },
-  { id: "agency", label: "Agency / Consulting", description: "Marketing, creative, or tech agencies" },
-  { id: "fintech", label: "FinTech", description: "Banking, payments, insurance technology" },
-  { id: "healthtech", label: "HealthTech", description: "Healthcare providers, MedTech, digital health" },
-];
-
-const TONE_PRESETS = [
-  { id: "thought-leader", label: "Thought Leader", description: "Authoritative, data-backed, insightful" },
-  { id: "challenger", label: "Challenger", description: "Bold, contrarian, provocative" },
-  { id: "educator", label: "Educator", description: "Helpful, clear, approachable" },
-  { id: "conversational", label: "Conversational", description: "Casual, relatable, human" },
-  { id: "enterprise", label: "Enterprise", description: "Formal, polished, trust-building" },
-  { id: "no-bs", label: "No-BS", description: "Direct, sharp, no fluff" },
-];
-
-const INDUSTRY_PRESETS = [
-  { id: "saas-tech", label: "SaaS / Tech" },
-  { id: "finance", label: "Finance" },
-  { id: "healthcare", label: "Healthcare" },
-  { id: "real-estate", label: "Real Estate" },
-  { id: "agency-consulting", label: "Agency / Consulting" },
-  { id: "ecommerce", label: "E-commerce" },
-  { id: "education", label: "Education" },
-  { id: "manufacturing", label: "Manufacturing" },
-];
-
-const CONTENT_STRATEGY_PRESETS = [
-  { id: "linkedin-b2b", label: "LinkedIn-first B2B", description: "Thought leadership + inbound" },
-  { id: "multi-platform", label: "Multi-platform Engine", description: "LinkedIn + Twitter + Newsletter" },
-  { id: "email-outbound", label: "Email-heavy Outbound", description: "Cold email sequences + follow-ups" },
-  { id: "seo-inbound", label: "SEO / Blog-first", description: "Long-form content + organic traffic" },
-];
-
-// Dummy profile state for UI preview
-const DUMMY_PROFILE = {
-  businessName: "Nexity Network",
-  businessDescription: "AI-powered GTM automation for B2B companies",
-  selectedIcp: "b2b-saas",
-  selectedTone: "no-bs",
-  selectedIndustry: "saas-tech",
-  selectedStrategy: "linkedin-b2b",
-  platforms: ["LinkedIn", "Email", "Twitter"],
-  competitors: ["Apollo.io", "Clay", "Instantly"],
-  completeness: 85,
-};
-
 // ── Profile Settings Modal ──────────────────────────────────────────────────
 
-function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [activeTab, setActiveTab] = useState<"icp" | "tone" | "industry" | "strategy" | "business">("business");
-  const [selectedIcp, setSelectedIcp] = useState(DUMMY_PROFILE.selectedIcp);
-  const [selectedTone, setSelectedTone] = useState(DUMMY_PROFILE.selectedTone);
-  const [selectedIndustry, setSelectedIndustry] = useState(DUMMY_PROFILE.selectedIndustry);
-  const [selectedStrategy, setSelectedStrategy] = useState(DUMMY_PROFILE.selectedStrategy);
+function ProfileSettingsModal({ open, onClose, profile, onSaved }: {
+  open: boolean;
+  onClose: () => void;
+  profile: Partial<Profile> | null;
+  onSaved: (p: Profile) => void;
+}) {
+  const [activeTab, setActiveTab] = useState<"business" | "icp" | "tone" | "industry" | "strategy">("business");
+  const [saving, setSaving] = useState(false);
+
+  // ── Editable state, seeded from profile ──
+  const [businessName, setBusinessName] = useState("");
+  const [businessDescription, setBusinessDescription] = useState("");
+  const [selectedPlatforms, setSelectedPlatforms] = useState<string[]>([]);
+  const [competitors, setCompetitors] = useState<string[]>([]);
+  const [newCompetitor, setNewCompetitor] = useState("");
+  const [companySize, setCompanySize] = useState("");
+  const [companyStage, setCompanyStage] = useState("");
+  const [selectedIcp, setSelectedIcp] = useState("");
+  const [icpNotes, setIcpNotes] = useState("");
+  const [selectedTone, setSelectedTone] = useState("");
+  const [selectedIndustry, setSelectedIndustry] = useState("");
+  const [selectedStrategy, setSelectedStrategy] = useState("");
+
+  // Seed state when profile arrives or modal opens
+  useEffect(() => {
+    if (!profile) return;
+    setBusinessName(profile.business_name || "");
+    setBusinessDescription(profile.business_description || "");
+    setSelectedPlatforms(profile.platforms || []);
+    setCompetitors(profile.competitors || []);
+    setCompanySize(profile.company_size || "");
+    setCompanyStage(profile.company_stage || "");
+    setSelectedIcp(profile.icp_template || "");
+    setIcpNotes(profile.icp_description || "");
+    setSelectedTone(profile.voice_tone || "");
+    setSelectedIndustry(profile.industry || "");
+    setSelectedStrategy(profile.strategy || "");
+  }, [profile, open]);
+
+  const togglePlatform = (p: string) => {
+    setSelectedPlatforms(prev => prev.includes(p) ? prev.filter(x => x !== p) : [...prev, p]);
+  };
+
+  const removeCompetitor = (c: string) => setCompetitors(prev => prev.filter(x => x !== c));
+  const addCompetitor = () => {
+    const v = newCompetitor.trim();
+    if (v && !competitors.includes(v)) { setCompetitors(prev => [...prev, v]); setNewCompetitor(""); }
+  };
+
+  const currentProfile = {
+    business_name: businessName,
+    business_description: businessDescription,
+    platforms: selectedPlatforms,
+    competitors,
+    company_size: companySize,
+    company_stage: companyStage,
+    icp_template: selectedIcp,
+    icp_description: icpNotes,
+    voice_tone: selectedTone,
+    industry: selectedIndustry,
+    strategy: selectedStrategy,
+  };
+  const completeness = calcCompleteness(currentProfile);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const res = await fetch("/api/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ ...currentProfile, updated_at: new Date().toISOString() }),
+      });
+      if (res.ok) {
+        const { profile: updated } = await res.json();
+        onSaved(updated);
+        onClose();
+      }
+    } finally { setSaving(false); }
+  };
 
   if (!open) return null;
 
@@ -175,12 +198,30 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
     { id: "strategy" as const, label: "Strategy", icon: Target },
   ];
 
+  const inputCls = "w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-sm text-white placeholder-[rgba(255,255,255,0.2)] outline-none focus:border-[rgba(218,78,36,0.3)] transition-colors";
+  const labelCls = "text-[11px] font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 block";
+
+  const RadioCard = ({ selected, onSelect, label, sub }: { selected: boolean; onSelect: () => void; label: string; sub?: string }) => (
+    <button
+      onClick={onSelect}
+      className={cn(
+        "w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all",
+        selected ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.06)]" : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] hover:bg-[rgba(255,255,255,0.02)]"
+      )}
+    >
+      <div className={cn("w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0", selected ? "border-[#DA4E24]" : "border-[rgba(255,255,255,0.15)]")}>
+        {selected && <div className="w-2 h-2 rounded-full bg-[#DA4E24]" />}
+      </div>
+      <div className="flex-1 min-w-0">
+        <span className={cn("text-sm font-medium block", selected ? "text-white" : "text-[rgba(255,255,255,0.7)]")}>{label}</span>
+        {sub && <span className="text-[11px] text-[rgba(255,255,255,0.35)] block truncate">{sub}</span>}
+      </div>
+    </button>
+  );
+
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center">
-      {/* Backdrop */}
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
-
-      {/* Modal */}
       <div className="relative w-full max-w-2xl mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.8)] max-h-[80vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-[rgba(255,255,255,0.06)]">
@@ -194,11 +235,7 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <Link
-              href="/dashboard/settings"
-              className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors p-1"
-              title="Account Settings"
-            >
+            <Link href="/dashboard/settings" className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors p-1" title="Account Settings">
               <Settings className="w-4 h-4" />
             </Link>
             <button onClick={onClose} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors p-1">
@@ -212,16 +249,10 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={cn(
-                  "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors",
-                  activeTab === tab.id
-                    ? "bg-[rgba(218,78,36,0.1)] text-[#DA4E24] border border-[rgba(218,78,36,0.2)]"
-                    : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.04)]"
-                )}
-              >
+              <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={cn(
+                "flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-colors",
+                activeTab === tab.id ? "bg-[rgba(218,78,36,0.1)] text-[#DA4E24] border border-[rgba(218,78,36,0.2)]" : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.04)]"
+              )}>
                 <Icon className="w-3 h-3" />
                 {tab.label}
               </button>
@@ -234,51 +265,65 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           {activeTab === "business" && (
             <div className="space-y-4">
               <div>
-                <label className="text-[11px] font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 block">Business Name</label>
-                <input
-                  type="text"
-                  defaultValue={DUMMY_PROFILE.businessName}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-sm text-white placeholder-[rgba(255,255,255,0.2)] outline-none focus:border-[rgba(218,78,36,0.3)] transition-colors"
-                />
+                <label className={labelCls}>Business Name</label>
+                <input type="text" value={businessName} onChange={e => setBusinessName(e.target.value)} className={inputCls} placeholder="Your company name" />
               </div>
               <div>
-                <label className="text-[11px] font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 block">Business Description</label>
-                <textarea
-                  defaultValue={DUMMY_PROFILE.businessDescription}
-                  rows={3}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-sm text-white placeholder-[rgba(255,255,255,0.2)] outline-none focus:border-[rgba(218,78,36,0.3)] transition-colors resize-none"
-                />
+                <label className={labelCls}>Business Description</label>
+                <textarea value={businessDescription} onChange={e => setBusinessDescription(e.target.value)} rows={3} className={cn(inputCls, "resize-none")} placeholder="What does your business do?" />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className={labelCls}>Company Size</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {COMPANY_SIZES.map(s => (
+                      <button key={s.id} onClick={() => setCompanySize(s.id)} className={cn(
+                        "px-2.5 py-1.5 rounded-lg text-xs border transition-colors",
+                        companySize === s.id ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.08)] text-[#DA4E24]" : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:border-[rgba(255,255,255,0.2)]"
+                      )}>{s.label}</button>
+                    ))}
+                  </div>
+                </div>
+                <div>
+                  <label className={labelCls}>Stage</label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {COMPANY_STAGES.map(s => (
+                      <button key={s.id} onClick={() => setCompanyStage(s.id)} className={cn(
+                        "px-2.5 py-1.5 rounded-lg text-xs border transition-colors",
+                        companyStage === s.id ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.08)] text-[#DA4E24]" : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:border-[rgba(255,255,255,0.2)]"
+                      )}>{s.label}</button>
+                    ))}
+                  </div>
+                </div>
               </div>
               <div>
-                <label className="text-[11px] font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 block">Platforms</label>
+                <label className={labelCls}>Platforms</label>
                 <div className="flex flex-wrap gap-2">
-                  {["LinkedIn", "Twitter", "Instagram", "Email", "Substack", "Blog"].map(p => (
-                    <button
-                      key={p}
-                      className={cn(
-                        "px-3 py-1.5 rounded-full text-xs border transition-colors",
-                        DUMMY_PROFILE.platforms.includes(p)
-                          ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.08)] text-[#DA4E24]"
-                          : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:border-[rgba(255,255,255,0.2)]"
-                      )}
-                    >
-                      {p}
-                    </button>
+                  {PLATFORMS.map(p => (
+                    <button key={p} onClick={() => togglePlatform(p)} className={cn(
+                      "px-3 py-1.5 rounded-full text-xs border transition-colors",
+                      selectedPlatforms.includes(p) ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.08)] text-[#DA4E24]" : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:border-[rgba(255,255,255,0.2)]"
+                    )}>{p}</button>
                   ))}
                 </div>
               </div>
               <div>
-                <label className="text-[11px] font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 block">Key Competitors</label>
+                <label className={labelCls}>Key Competitors</label>
                 <div className="flex flex-wrap gap-2">
-                  {DUMMY_PROFILE.competitors.map(c => (
+                  {competitors.map(c => (
                     <span key={c} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-xs text-[rgba(255,255,255,0.6)]">
                       {c}
-                      <X className="w-2.5 h-2.5 text-[rgba(255,255,255,0.3)] hover:text-white cursor-pointer" />
+                      <X className="w-2.5 h-2.5 text-[rgba(255,255,255,0.3)] hover:text-white cursor-pointer" onClick={() => removeCompetitor(c)} />
                     </span>
                   ))}
-                  <button className="px-2.5 py-1 rounded-full border border-dashed border-[rgba(255,255,255,0.1)] text-xs text-[rgba(255,255,255,0.3)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-colors">
-                    + Add
-                  </button>
+                  <form onSubmit={e => { e.preventDefault(); addCompetitor(); }} className="inline-flex">
+                    <input
+                      value={newCompetitor}
+                      onChange={e => setNewCompetitor(e.target.value)}
+                      placeholder="+ Add"
+                      className="w-20 px-2.5 py-1 rounded-full border border-dashed border-[rgba(255,255,255,0.1)] text-xs text-[rgba(255,255,255,0.5)] bg-transparent outline-none focus:border-[rgba(218,78,36,0.3)] placeholder-[rgba(255,255,255,0.3)]"
+                    />
+                  </form>
                 </div>
               </div>
             </div>
@@ -287,36 +332,18 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           {activeTab === "icp" && (
             <div className="space-y-3">
               <p className="text-xs text-[rgba(255,255,255,0.4)] mb-4">Select a preset that best describes your ideal customer, then customize the details.</p>
-              {ICP_PRESETS.map(preset => (
-                <button
+              {ICPS.map(preset => (
+                <RadioCard
                   key={preset.id}
-                  onClick={() => setSelectedIcp(preset.id)}
-                  className={cn(
-                    "w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all",
-                    selectedIcp === preset.id
-                      ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.06)]"
-                      : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] hover:bg-[rgba(255,255,255,0.02)]"
-                  )}
-                >
-                  <div className={cn(
-                    "w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0",
-                    selectedIcp === preset.id ? "border-[#DA4E24]" : "border-[rgba(255,255,255,0.15)]"
-                  )}>
-                    {selectedIcp === preset.id && <div className="w-2 h-2 rounded-full bg-[#DA4E24]" />}
-                  </div>
-                  <div className="flex-1">
-                    <span className={cn("text-sm font-medium block", selectedIcp === preset.id ? "text-white" : "text-[rgba(255,255,255,0.7)]")}>{preset.label}</span>
-                    <span className="text-[11px] text-[rgba(255,255,255,0.35)]">{preset.description}</span>
-                  </div>
-                </button>
+                  selected={selectedIcp === preset.id}
+                  onSelect={() => setSelectedIcp(preset.id)}
+                  label={preset.label}
+                  sub={`${preset.buyers} — ${preset.pain}`}
+                />
               ))}
               <div className="mt-4 pt-4 border-t border-[rgba(255,255,255,0.04)]">
-                <label className="text-[11px] font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 block">Custom ICP Notes</label>
-                <textarea
-                  placeholder="Add specific details about your ideal customer..."
-                  rows={2}
-                  className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-sm text-white placeholder-[rgba(255,255,255,0.2)] outline-none focus:border-[rgba(218,78,36,0.3)] transition-colors resize-none"
-                />
+                <label className={labelCls}>Custom ICP Notes</label>
+                <textarea value={icpNotes} onChange={e => setIcpNotes(e.target.value)} placeholder="Add specific details about your ideal customer..." rows={2} className={cn(inputCls, "resize-none")} />
               </div>
             </div>
           )}
@@ -325,19 +352,13 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
             <div className="space-y-3">
               <p className="text-xs text-[rgba(255,255,255,0.4)] mb-4">Choose a voice that matches your brand. This affects all content Ultron generates.</p>
               <div className="grid grid-cols-2 gap-2">
-                {TONE_PRESETS.map(preset => (
-                  <button
-                    key={preset.id}
-                    onClick={() => setSelectedTone(preset.id)}
-                    className={cn(
-                      "flex flex-col items-start gap-1 px-4 py-3 rounded-xl border text-left transition-all",
-                      selectedTone === preset.id
-                        ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.06)]"
-                        : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] hover:bg-[rgba(255,255,255,0.02)]"
-                    )}
-                  >
+                {TONES.map(preset => (
+                  <button key={preset.id} onClick={() => setSelectedTone(preset.id)} className={cn(
+                    "flex flex-col items-start gap-1 px-4 py-3 rounded-xl border text-left transition-all",
+                    selectedTone === preset.id ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.06)]" : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] hover:bg-[rgba(255,255,255,0.02)]"
+                  )}>
                     <span className={cn("text-sm font-medium", selectedTone === preset.id ? "text-white" : "text-[rgba(255,255,255,0.7)]")}>{preset.label}</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.35)]">{preset.description}</span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.35)]">{preset.sub}</span>
                     {selectedTone === preset.id && <Check className="w-3 h-3 text-[#DA4E24] mt-1" />}
                   </button>
                 ))}
@@ -349,24 +370,18 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
             <div className="space-y-3">
               <p className="text-xs text-[rgba(255,255,255,0.4)] mb-4">Select your industry for specialized agent behavior and context.</p>
               <div className="grid grid-cols-2 gap-2">
-                {INDUSTRY_PRESETS.map(preset => (
-                  <button
-                    key={preset.id}
-                    onClick={() => setSelectedIndustry(preset.id)}
-                    className={cn(
-                      "flex items-center gap-2.5 px-4 py-3 rounded-xl border text-left transition-all",
-                      selectedIndustry === preset.id
-                        ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.06)]"
-                        : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] hover:bg-[rgba(255,255,255,0.02)]"
-                    )}
-                  >
-                    <div className={cn(
-                      "w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0",
-                      selectedIndustry === preset.id ? "border-[#DA4E24]" : "border-[rgba(255,255,255,0.15)]"
-                    )}>
-                      {selectedIndustry === preset.id && <div className="w-2 h-2 rounded-full bg-[#DA4E24]" />}
+                {INDUSTRIES.map(preset => (
+                  <button key={preset.id} onClick={() => setSelectedIndustry(preset.id)} className={cn(
+                    "flex flex-col items-start gap-1 px-4 py-3 rounded-xl border text-left transition-all",
+                    selectedIndustry === preset.id ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.06)]" : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] hover:bg-[rgba(255,255,255,0.02)]"
+                  )}>
+                    <div className="flex items-center gap-2 w-full">
+                      <div className={cn("w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0", selectedIndustry === preset.id ? "border-[#DA4E24]" : "border-[rgba(255,255,255,0.15)]")}>
+                        {selectedIndustry === preset.id && <div className="w-2 h-2 rounded-full bg-[#DA4E24]" />}
+                      </div>
+                      <span className={cn("text-sm font-medium", selectedIndustry === preset.id ? "text-white" : "text-[rgba(255,255,255,0.7)]")}>{preset.label}</span>
                     </div>
-                    <span className={cn("text-sm font-medium", selectedIndustry === preset.id ? "text-white" : "text-[rgba(255,255,255,0.7)]")}>{preset.label}</span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.3)] pl-6">{preset.sub}</span>
                   </button>
                 ))}
               </div>
@@ -376,28 +391,14 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
           {activeTab === "strategy" && (
             <div className="space-y-3">
               <p className="text-xs text-[rgba(255,255,255,0.4)] mb-4">Pick a content strategy that drives your GTM motion.</p>
-              {CONTENT_STRATEGY_PRESETS.map(preset => (
-                <button
+              {STRATEGIES.map(preset => (
+                <RadioCard
                   key={preset.id}
-                  onClick={() => setSelectedStrategy(preset.id)}
-                  className={cn(
-                    "w-full flex items-center gap-3 px-4 py-3 rounded-xl border text-left transition-all",
-                    selectedStrategy === preset.id
-                      ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.06)]"
-                      : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] hover:bg-[rgba(255,255,255,0.02)]"
-                  )}
-                >
-                  <div className={cn(
-                    "w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0",
-                    selectedStrategy === preset.id ? "border-[#DA4E24]" : "border-[rgba(255,255,255,0.15)]"
-                  )}>
-                    {selectedStrategy === preset.id && <div className="w-2 h-2 rounded-full bg-[#DA4E24]" />}
-                  </div>
-                  <div className="flex-1">
-                    <span className={cn("text-sm font-medium block", selectedStrategy === preset.id ? "text-white" : "text-[rgba(255,255,255,0.7)]")}>{preset.label}</span>
-                    <span className="text-[11px] text-[rgba(255,255,255,0.35)]">{preset.description}</span>
-                  </div>
-                </button>
+                  selected={selectedStrategy === preset.id}
+                  onSelect={() => setSelectedStrategy(preset.id)}
+                  label={preset.label}
+                  sub={preset.sub}
+                />
               ))}
             </div>
           )}
@@ -406,15 +407,13 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
         {/* Footer */}
         <div className="flex items-center justify-between px-6 py-4 border-t border-[rgba(255,255,255,0.06)]">
           <div className="flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-[#DA4E24]" />
-            <span className="text-[11px] text-[rgba(255,255,255,0.4)]">{DUMMY_PROFILE.completeness}% complete</span>
+            <div className={cn("w-2 h-2 rounded-full", completeness >= 100 ? "bg-green-500" : "bg-[#DA4E24]")} />
+            <span className="text-[11px] text-[rgba(255,255,255,0.4)]">{completeness}% complete</span>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={onClose} className="px-4 py-1.5 rounded-lg text-xs text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">
-              Cancel
-            </button>
-            <button onClick={onClose} className="px-4 py-1.5 rounded-lg text-xs bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors font-medium">
-              Save Profile
+            <button onClick={onClose} className="px-4 py-1.5 rounded-lg text-xs text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">Cancel</button>
+            <button onClick={handleSave} disabled={saving} className="px-4 py-1.5 rounded-lg text-xs bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors font-medium disabled:opacity-50">
+              {saving ? "Saving..." : "Save Profile"}
             </button>
           </div>
         </div>
@@ -982,6 +981,7 @@ export default function ChatInterface({
   // Profile modal & context bar
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileContextExpanded, setProfileContextExpanded] = useState(false);
+  const [profileData, setProfileData] = useState<Profile | null>(null);
   // Slash command state
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashFilter, setSlashFilter] = useState("");
@@ -1003,6 +1003,17 @@ export default function ChatInterface({
   useEffect(() => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
+
+  // Load profile on mount
+  useEffect(() => {
+    async function loadProfile() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      const res = await fetch("/api/profile", { headers: { Authorization: `Bearer ${session.access_token}` } });
+      if (res.ok) { const { profile } = await res.json(); setProfileData(profile); }
+    }
+    loadProfile();
+  }, []);
 
   useEffect(() => {
     if (!conversationId) {
@@ -1627,32 +1638,34 @@ export default function ChatInterface({
                   <div className="flex items-center gap-2">
                     <UserCheck className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                     <span className="text-[10px] text-[rgba(255,255,255,0.3)]">ICP:</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{ICP_PRESETS.find(p => p.id === DUMMY_PROFILE.selectedIcp)?.label}</span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{ICPS.find(p => p.id === profileData?.icp_template)?.label || "Not set"}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Megaphone className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                     <span className="text-[10px] text-[rgba(255,255,255,0.3)]">Tone:</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{TONE_PRESETS.find(p => p.id === DUMMY_PROFILE.selectedTone)?.label}</span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{TONES.find(p => p.id === profileData?.voice_tone)?.label || "Not set"}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Briefcase className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                     <span className="text-[10px] text-[rgba(255,255,255,0.3)]">Industry:</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{INDUSTRY_PRESETS.find(p => p.id === DUMMY_PROFILE.selectedIndustry)?.label}</span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{INDUSTRIES.find(p => p.id === profileData?.industry)?.label || "Not set"}</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Target className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                     <span className="text-[10px] text-[rgba(255,255,255,0.3)]">Strategy:</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{CONTENT_STRATEGY_PRESETS.find(p => p.id === DUMMY_PROFILE.selectedStrategy)?.label}</span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.6)]">{STRATEGIES.find(p => p.id === profileData?.strategy)?.label || "Not set"}</span>
                   </div>
-                  <div className="flex items-center gap-2 col-span-2">
-                    <Globe className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
-                    <span className="text-[10px] text-[rgba(255,255,255,0.3)]">Platforms:</span>
-                    <div className="flex items-center gap-1.5">
-                      {DUMMY_PROFILE.platforms.map(p => (
-                        <span key={p} className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.5)]">{p}</span>
-                      ))}
+                  {profileData?.platforms && profileData.platforms.length > 0 && (
+                    <div className="flex items-center gap-2 col-span-2">
+                      <Globe className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
+                      <span className="text-[10px] text-[rgba(255,255,255,0.3)]">Platforms:</span>
+                      <div className="flex items-center gap-1.5">
+                        {profileData.platforms.map(p => (
+                          <span key={p} className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.5)]">{p}</span>
+                        ))}
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -2204,7 +2217,7 @@ export default function ChatInterface({
             </form>
           </div>
 
-          {/* Profile summary bar — below chatbox, like Claude Code's "NXT Enterprise Private" */}
+          {/* Profile summary bar — below chatbox */}
           <div className="flex items-center gap-2 px-3 py-2 mt-1">
             <button
               type="button"
@@ -2213,12 +2226,12 @@ export default function ChatInterface({
             >
               <Cloud className="w-4 h-4 text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.45)] transition-colors flex-shrink-0" />
               <span className="text-xs text-[rgba(255,255,255,0.35)] group-hover:text-[rgba(255,255,255,0.55)] transition-colors">
-                {DUMMY_PROFILE.businessName}
+                {profileData?.business_name || "Set up profile"}
               </span>
             </button>
 
             {/* Incomplete profile warning */}
-            {DUMMY_PROFILE.completeness < 100 && (
+            {(() => { const pct = profileData ? calcCompleteness(profileData as unknown as Record<string, unknown>) : 0; return pct < 100 ? (
               <button
                 type="button"
                 onClick={() => setProfileModalOpen(true)}
@@ -2226,16 +2239,16 @@ export default function ChatInterface({
               >
                 <AlertTriangle className="w-3 h-3 text-amber-500/60 group-hover:text-amber-500 transition-colors" />
                 <span className="text-[10px] text-amber-500/50 group-hover:text-amber-500/80 transition-colors">
-                  Profile {DUMMY_PROFILE.completeness}%
+                  Profile {pct}%
                 </span>
               </button>
-            )}
+            ) : null; })()}
           </div>
         </div>
       </div>
 
       {/* Profile Settings Modal */}
-      <ProfileSettingsModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} />
+      <ProfileSettingsModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} profile={profileData} onSaved={setProfileData} />
     </div>
   );
 }

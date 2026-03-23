@@ -13,9 +13,15 @@ export type Profile = {
   website_url: string | null;
   business_description: string | null;
   icp_description: string | null;
+  icp_template: string | null;
   platforms: string[] | null;
   voice_tone: string | null;
   voice_samples: string[] | null;
+  company_size: string | null;
+  company_stage: string | null;
+  industry: string | null;
+  strategy: string | null;
+  competitors: string[] | null;
   business_profile: Record<string, unknown> | null;
   workspace_code: string | null;
   plan: string;

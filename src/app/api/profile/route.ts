@@ -65,7 +65,9 @@ export async function PATCH(req: Request) {
 
     const allowed = [
       "full_name", "business_name", "website_url", "business_description",
-      "icp_description", "voice_tone", "platforms", "updated_at",
+      "icp_description", "icp_template", "voice_tone", "platforms",
+      "company_size", "company_stage", "industry", "strategy", "competitors",
+      "updated_at",
     ];
     const updates: Record<string, unknown> = {};
     for (const key of allowed) {

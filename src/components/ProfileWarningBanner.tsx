@@ -16,18 +16,17 @@ export default function ProfileWarningBanner() {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("business_name, business_description, icp, tone, industry, strategy")
+        .select("business_name, business_description, icp_template, voice_tone, industry, strategy, platforms, competitors, company_size, company_stage, icp_description")
         .eq("id", session.user.id)
         .single();
 
       if (!profile) return;
 
-      // Count filled fields
       const fields = [
         profile.business_name,
         profile.business_description,
-        profile.icp,
-        profile.tone,
+        profile.icp_template,
+        profile.voice_tone,
         profile.industry,
         profile.strategy,
       ];
