@@ -811,60 +811,107 @@ function extractStreamingPreview(rawJson: string): StreamingCanvasPreview {
   return preview;
 }
 
-// Streaming preview component — inline progress indicator (no box)
+// Streaming preview component — Claude Code style tree layout
 function CanvasStreamingPreview({ rawJson }: { rawJson: string }) {
   const preview = extractStreamingPreview(rawJson);
   const typeInfo = preview.type ? CANVAS_TYPE_LABELS[preview.type] : null;
   const label = typeInfo?.label || (preview.type ? preview.type.replace(/_/g, " ") : "Canvas");
 
+  // Build flat tree entries: sections are top-level, items nest under them
+  const allSections = preview.sections;
+  const allItems = preview.items;
+  const hasOverflow = preview.itemCount > allItems.length;
+
   return (
-    <div className="text-sm leading-relaxed text-white/90">
-      {/* Status line */}
-      <div className="flex items-center gap-2 mb-2">
-        <div className="relative flex items-center justify-center w-3.5 h-3.5">
-          <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#DA4E24] animate-spin" />
+    <div className="rounded-xl border border-white/[0.06] bg-[#0A0A0A] overflow-hidden font-mono text-[13px] leading-[1.7]">
+      {/* Header bar */}
+      <div className="flex items-center gap-2.5 px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.06]">
+        <div className="relative flex items-center justify-center w-4 h-4">
+          <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-white/60 animate-spin" />
         </div>
-        <span className="text-white/70 font-medium text-sm">
+        <span className="text-[11px] font-medium text-white/80 uppercase tracking-widest">
           Building {label}
-          {preview.itemCount > 0 && (
-            <span className="text-white/40 font-normal ml-1.5">
-              ({preview.itemCount} item{preview.itemCount !== 1 ? "s" : ""})
-            </span>
-          )}
         </span>
+        {preview.itemCount > 0 && (
+          <span className="text-[11px] text-white/40 tabular-nums ml-auto">
+            {preview.itemCount} item{preview.itemCount !== 1 ? "s" : ""}
+          </span>
+        )}
       </div>
 
-      {/* Sections as simple list */}
-      {preview.sections.length > 0 && (
-        <div className="space-y-1 ml-5.5">
-          {preview.sections.map((section, i) => {
-            const isLast = i === preview.sections.length - 1;
-            return (
-              <div key={i} className="flex items-center gap-2 text-sm">
-                <span className="text-white/80">{section}</span>
-                {isLast && <span className="text-white/30 animate-pulse">...</span>}
+      {/* Claude Code style tree */}
+      <div className="px-4 py-3">
+        {/* Sections — top-level tree nodes */}
+        {allSections.map((section, i) => {
+          const isLastSection = i === allSections.length - 1;
+          const hasChildren = isLastSection && (allItems.length > 0 || hasOverflow);
+          const isTerminal = isLastSection && !hasChildren;
+          const connector = isTerminal ? "╰" : isLastSection && hasChildren ? "├" : "├";
+          const continueChar = isTerminal ? " " : "│";
+
+          return (
+            <div key={i}>
+              {/* Section line */}
+              <div className="flex items-baseline gap-0">
+                <span className="text-white/25 select-none w-4 text-center shrink-0">{connector}</span>
+                <span className="text-white/90 ml-1">{section}</span>
+                {isLastSection && (
+                  <span className="text-white/30 ml-1.5 animate-pulse">···</span>
+                )}
               </div>
-            );
-          })}
-        </div>
-      )}
 
-      {/* Items as comma-separated inline text */}
-      {preview.items.length > 0 && (
-        <div className="ml-5.5 text-sm text-white/50 mt-1">
-          {preview.items.join(", ")}
-          {preview.itemCount > preview.items.length && (
-            <span className="text-white/30"> +{preview.itemCount - preview.items.length} more</span>
-          )}
-        </div>
-      )}
+              {/* Nested items under last section */}
+              {isLastSection && allItems.length > 0 && (
+                <div>
+                  {allItems.map((item, j) => {
+                    const isLastItem = j === allItems.length - 1 && !hasOverflow;
+                    return (
+                      <div key={`item-${j}`} className="flex items-baseline gap-0">
+                        <span className="text-white/25 select-none w-4 text-center shrink-0">{isLastItem ? " " : continueChar}</span>
+                        <span className="text-white/25 select-none w-4 text-center shrink-0 ml-0">{isLastItem ? "╰" : "├"}</span>
+                        <span className="text-white/60 ml-1 truncate">{item}</span>
+                      </div>
+                    );
+                  })}
+                  {hasOverflow && (
+                    <div className="flex items-baseline gap-0">
+                      <span className="text-white/25 select-none w-4 text-center shrink-0">{" "}</span>
+                      <span className="text-white/25 select-none w-4 text-center shrink-0 ml-0">╰</span>
+                      <span className="text-white/40 ml-1">+{preview.itemCount - allItems.length} more</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
 
-      {/* Initial loading state */}
-      {preview.sections.length === 0 && preview.items.length === 0 && !preview.title && (
-        <div className="ml-5.5 text-sm text-white/40 animate-pulse">
-          Analyzing...
-        </div>
-      )}
+        {/* If no sections yet, show items at top level */}
+        {allSections.length === 0 && allItems.length > 0 && allItems.map((item, i) => {
+          const isLast = i === allItems.length - 1 && !hasOverflow;
+          return (
+            <div key={`item-${i}`} className="flex items-baseline gap-0">
+              <span className="text-white/25 select-none w-4 text-center shrink-0">{isLast ? "╰" : "├"}</span>
+              <span className="text-white/70 ml-1 truncate">{item}</span>
+            </div>
+          );
+        })}
+
+        {allSections.length === 0 && allItems.length > 0 && hasOverflow && (
+          <div className="flex items-baseline gap-0">
+            <span className="text-white/25 select-none w-4 text-center shrink-0">╰</span>
+            <span className="text-white/40 ml-1">+{preview.itemCount - allItems.length} more</span>
+          </div>
+        )}
+
+        {/* Empty state */}
+        {allSections.length === 0 && allItems.length === 0 && !preview.title && (
+          <div className="flex items-baseline gap-0">
+            <span className="text-white/25 select-none w-4 text-center shrink-0">╰</span>
+            <span className="text-white/50 ml-1 animate-pulse">Parsing structure···</span>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

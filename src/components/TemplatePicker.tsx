@@ -100,7 +100,7 @@ export function substituteVariables(template: string, values: Record<string, str
   return result;
 }
 
-// ── Single Select — RadioCard style ─────────────────────────────────────────
+// ── Single Select — RadioCard style (matches Ultron Profile wizard) ─────────
 
 function SingleSelect({
   variable,
@@ -114,10 +114,10 @@ function SingleSelect({
   const options = normalizeOptions(variable.options);
   return (
     <div>
-      <label className="text-sm font-medium text-white/80 mb-3 block">
+      <label className="text-xs font-medium text-white/60 mb-2 block">
         {variable.label}
       </label>
-      <div className="space-y-2">
+      <div className="space-y-1.5">
         {options.map((option) => {
           const selected = value === option.id;
           return (
@@ -132,11 +132,12 @@ function SingleSelect({
                   : "border-white/[0.08] hover:border-white/15 hover:bg-white/[0.03]"
               )}
             >
+              {/* Radio circle indicator */}
               <div className={cn(
-                "w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0",
+                "w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0",
                 selected ? "border-white" : "border-white/20"
               )}>
-                {selected && <div className="w-2.5 h-2.5 rounded-full bg-white" />}
+                {selected && <div className="w-2 h-2 rounded-full bg-white" />}
               </div>
               <div className="flex-1 min-w-0">
                 <span className={cn(
@@ -159,7 +160,7 @@ function SingleSelect({
   );
 }
 
-// ── Multi Select — Chip/Pill style ──────────────────────────────────────────
+// ── Multi Select — Chip/Pill style (matches Profile platforms style) ────────
 
 function MultiSelect({
   variable,
@@ -182,7 +183,7 @@ function MultiSelect({
 
   return (
     <div>
-      <label className="text-sm font-medium text-white/80 mb-3 block">
+      <label className="text-xs font-medium text-white/60 mb-2 block">
         {variable.label}
       </label>
       <div className="flex flex-wrap gap-2">
@@ -210,52 +211,34 @@ function MultiSelect({
   );
 }
 
-// ── Text Input — card style with icon ───────────────────────────────────────
+// ── Text Input (matches Profile input style) ────────────────────────────────
 
 function TextInput({
   variable,
   value,
   onChange,
-  index,
 }: {
   variable: TemplateVariable;
   value: string;
   onChange: (val: string) => void;
-  index: number;
 }) {
-  const letters = ["A", "B", "C", "D", "E", "F"];
-  const letter = letters[index] || String(index + 1);
-
   return (
     <div>
-      <label className="text-sm font-medium text-white/80 mb-2 block">
+      <label className="text-xs font-medium text-white/60 mb-2 block">
         {variable.label}
       </label>
-      <div className={cn(
-        "flex items-center gap-3 rounded-xl border px-4 py-3 transition-all",
-        value
-          ? "border-white/20 bg-white/[0.04]"
-          : "border-white/[0.08] bg-white/[0.02]"
-      )}>
-        <span className={cn(
-          "flex-shrink-0 w-7 h-7 rounded-lg flex items-center justify-center text-xs font-bold",
-          value ? "bg-[#DA4E24]/20 text-[#DA4E24]" : "bg-white/[0.06] text-white/30"
-        )}>
-          {letter}
-        </span>
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          placeholder={variable.placeholder}
-          className="flex-1 bg-transparent text-sm text-white placeholder-white/30 outline-none"
-        />
-      </div>
+      <input
+        type="text"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={variable.placeholder}
+        className="w-full bg-white/[0.04] border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/30 outline-none focus:border-white/30 transition-colors"
+      />
     </div>
   );
 }
 
-// ── Main TemplatePicker — wizard-style modal ────────────────────────────────
+// ── Main TemplatePicker — inline in chat ─────────────────────────────────────
 
 export default function TemplatePicker({
   variables,
@@ -277,89 +260,51 @@ export default function TemplatePicker({
     return val && val.trim().length > 0;
   });
 
-  const filledCount = variables.filter((v) => {
-    const val = values[v.key];
-    return val && val.trim().length > 0;
-  }).length;
-
-  let textInputIndex = 0;
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="w-full max-w-lg mx-4 rounded-2xl border border-white/[0.08] bg-[#0C0C0C] shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4">
-          <div>
-            <h2 className="text-base font-semibold text-white">Customize Your Prompt</h2>
-            <p className="text-xs text-white/40 mt-1">Fill in the details below to get started</p>
-          </div>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="text-white/30 hover:text-white/60 transition-colors p-2 rounded-lg hover:bg-white/[0.06]"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Body — scrollable */}
-        <div className="px-6 pb-4 space-y-5 max-h-[60vh] overflow-y-auto">
-          {variables.map((variable) => {
-            const val = values[variable.key] || "";
-
-            switch (variable.type) {
-              case "single_select":
-                return <SingleSelect key={variable.key} variable={variable} value={val} onChange={(v) => setValue(variable.key, v)} />;
-              case "multi_select":
-                return <MultiSelect key={variable.key} variable={variable} value={val} onChange={(v) => setValue(variable.key, v)} />;
-              case "text_input": {
-                const idx = textInputIndex++;
-                return <TextInput key={variable.key} variable={variable} value={val} onChange={(v) => setValue(variable.key, v)} index={idx} />;
-              }
-            }
-          })}
-        </div>
-
-        {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-white/[0.06]">
-          {/* Progress */}
-          <div className="flex items-center gap-2">
-            <div className="w-16 h-1 rounded-full bg-white/[0.06] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[#DA4E24] transition-all duration-300"
-                style={{ width: `${variables.length > 0 ? (filledCount / variables.length) * 100 : 0}%` }}
-              />
-            </div>
-            <span className="text-[10px] text-white/30 tabular-nums">
-              {filledCount}/{variables.length}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={onCancel}
-              className="px-4 py-2 text-sm text-white/50 hover:text-white/80 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              onClick={() => onSubmit(values)}
-              disabled={!allFilled}
-              className={cn(
-                "flex items-center gap-2 px-5 py-2 rounded-lg text-sm font-medium transition-all",
-                allFilled
-                  ? "bg-[#DA4E24] text-white hover:bg-[#c44420]"
-                  : "bg-white/[0.04] text-white/25 cursor-not-allowed"
-              )}
-            >
-              Apply & Send
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
+    <div className="mx-4 mb-2 p-4 rounded-xl bg-white/[0.02] border border-white/[0.08] space-y-5">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-medium text-white/60">
+          Fill in the details to customize your prompt
+        </span>
+        <button
+          type="button"
+          onClick={onCancel}
+          className="text-white/30 hover:text-white/60 transition-colors p-1.5 rounded-lg hover:bg-white/[0.06]"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
       </div>
+
+      {/* Variable fields */}
+      {variables.map((variable) => {
+        const val = values[variable.key] || "";
+
+        switch (variable.type) {
+          case "single_select":
+            return <SingleSelect key={variable.key} variable={variable} value={val} onChange={(v) => setValue(variable.key, v)} />;
+          case "multi_select":
+            return <MultiSelect key={variable.key} variable={variable} value={val} onChange={(v) => setValue(variable.key, v)} />;
+          case "text_input":
+            return <TextInput key={variable.key} variable={variable} value={val} onChange={(v) => setValue(variable.key, v)} />;
+        }
+      })}
+
+      {/* Submit */}
+      <button
+        type="button"
+        onClick={() => onSubmit(values)}
+        disabled={!allFilled}
+        className={cn(
+          "w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all",
+          allFilled
+            ? "bg-white text-black hover:bg-white/90"
+            : "bg-white/[0.04] text-white/25 cursor-not-allowed border border-white/[0.06]"
+        )}
+      >
+        Apply & Send
+        <ChevronRight className="w-3.5 h-3.5" />
+      </button>
     </div>
   );
 }

@@ -169,9 +169,26 @@ function CellValue({
 // ---------------------------------------------------------------------------
 
 export default function ComparisonTable({
-  entities,
+  entities: rawEntities,
   insights,
 }: ComparisonTableProps) {
+  // Normalize entities: AI may send dimensions as an array [{label, value, score}]
+  // but we need Record<string, DimensionValue>
+  const entities = React.useMemo(() => {
+    return rawEntities.map((entity) => {
+      if (Array.isArray(entity.dimensions)) {
+        const record: Record<string, DimensionValue> = {};
+        for (const dim of entity.dimensions as unknown as { label: string; value: string; score?: number; source_url?: string }[]) {
+          if (dim.label) {
+            record[dim.label] = { value: dim.value, score: dim.score, source_url: dim.source_url };
+          }
+        }
+        return { ...entity, dimensions: record };
+      }
+      return entity;
+    });
+  }, [rawEntities]);
+
   const dimensionKeys = React.useMemo(() => {
     const seen = new Set<string>();
     const keys: string[] = [];
@@ -219,8 +236,24 @@ export default function ComparisonTable({
 
   return (
     <div className="w-full">
-      {/* Subtle separator before table */}
-      <div className="mb-4 border-t border-white/[0.06]" />
+      {/* Summary header */}
+      <div className="flex items-center justify-between mb-5">
+        <div className="flex items-center gap-2.5">
+          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
+            <Scale className="w-4 h-4 text-[#DA4E24]" />
+          </div>
+          <h2 className="text-sm font-semibold text-white/90">Comparison</h2>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="text-[10px] font-bold tabular-nums text-white/40">
+            {entities.length} entities
+          </span>
+          <div className={cn("h-3 w-px", surface.subtle.border)} />
+          <span className="text-[10px] font-bold tabular-nums text-white/40">
+            {dimensionKeys.length} dimensions
+          </span>
+        </div>
+      </div>
 
       {/* Scrollable wrapper */}
       <div className="overflow-x-auto">

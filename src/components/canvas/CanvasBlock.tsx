@@ -116,7 +116,12 @@ export default function CanvasBlock({ type, data, className }: CanvasBlockProps)
   const Component = registry[type];
 
   return (
-    <div className={cn("relative", className)}>
+    <div
+      className={cn(
+        "relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-white/[0.02] to-transparent p-6",
+        className,
+      )}
+    >
       {Component ? (
         <CanvasErrorBoundary type={type}>
           <Suspense fallback={<LoadingDots />}>
