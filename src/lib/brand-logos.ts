@@ -73,15 +73,3 @@ export function getBrandLogo(name: string): string | null {
   return BRAND_MAP.get(name.toLowerCase()) || null;
 }
 
-/**
- * Preprocess a markdown string: inject raw HTML <img> tags inline before each brand name.
- * rehype-raw in MarkdownContent will render the HTML tags.
- */
-export function injectBrandLogos(markdown: string): string {
-  BRAND_REGEX.lastIndex = 0;
-  return markdown.replace(BRAND_REGEX, (match) => {
-    const logo = BRAND_MAP.get(match.toLowerCase());
-    if (!logo) return match;
-    return `<img src="${logo}" alt="" width="14" height="14" style="display:inline-block;vertical-align:middle;margin:0 2px;border-radius:2px" onerror="this.style.display='none'">${match}`;
-  });
-}
