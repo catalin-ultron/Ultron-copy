@@ -87,7 +87,7 @@ export function injectBrandLogos(markdown: string): string {
   return markdown.replace(BRAND_REGEX, (match) => {
     const logo = BRAND_MAP.get(match.toLowerCase());
     if (!logo) return match;
-    // Inline HTML img — rendered by rehype-raw
-    return `<img src="${logo}" alt="" width="14" height="14" style="display:inline-block;vertical-align:middle;margin:-1px 2px 0 0;border-radius:2px;" onerror="this.style.display='none'" />${match}`;
+    // Markdown image syntax — rendered natively by react-markdown
+    return `![${match}](${logo})${match}`;
   });
 }
