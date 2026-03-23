@@ -393,7 +393,7 @@ function AssistantMessage({ content }: { content: string }) {
         </div>
       )}
       {blocks.map((block, i) => (
-        <div key={i} className="max-w-full">
+        <div key={i} className="w-full overflow-x-auto">
           {block.title && (
             <p className="text-xs font-medium text-[rgba(255,255,255,0.5)] mb-2">{block.title}</p>
           )}
@@ -853,6 +853,7 @@ export default function ChatInterface({
             }
 
             const isMsgStreaming = msg.id === streamingMsgId;
+            const hasCanvas = msg.role === "assistant" && msg.content && parseCanvasFromContent(msg.content).blocks.length > 0;
 
             return (
               <div
@@ -863,7 +864,7 @@ export default function ChatInterface({
                 <div className={cn(
                   msg.role === "user"
                     ? "message-bubble max-w-[85%]"
-                    : "max-w-[85%]"
+                    : hasCanvas ? "w-full" : "max-w-[85%]"
                 )}>
                   {msg.content ? (
                     msg.role === "assistant" ? (
