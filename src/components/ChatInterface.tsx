@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import { supabase } from "@/lib/supabase";
+
+import { supabase, Lead } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
 import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar } from "lucide-react";
@@ -25,6 +25,14 @@ type ChatInterfaceProps = {
   onConversationCreated?: (id: string) => void;
   onDepartmentChange?: (department: Department) => void;
   onAgentDispatched?: (agentTab: string) => void;
+};
+
+type MemoryItem = {
+  id: string;
+  agent: string;
+  text: string;
+  tags: string[];
+  created_at: string;
 };
 
 // ── Model & Tools selectors (UI-only, not wired to backend) ─────────────────
@@ -412,7 +420,6 @@ export default function ChatInterface({
   onConversationCreated,
   onAgentDispatched,
 }: ChatInterfaceProps) {
-  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -435,6 +442,17 @@ export default function ChatInterface({
   const [selectedStyle, setSelectedStyle] = useState("custom");
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [webSearchOn] = useState(true);
+  // Memory & Leads attachment panels
+  const [memoryPanelOpen, setMemoryPanelOpen] = useState(false);
+  const [leadsPanelOpen, setLeadsPanelOpen] = useState(false);
+  const [selectedMemories, setSelectedMemories] = useState<MemoryItem[]>([]);
+  const [selectedLeads, setSelectedLeads] = useState<Lead[]>([]);
+  const [memoryItems, setMemoryItems] = useState<MemoryItem[]>([]);
+  const [leadsItems, setLeadsItems] = useState<Lead[]>([]);
+  const [memorySearch, setMemorySearch] = useState("");
+  const [leadsSearch, setLeadsSearch] = useState("");
+  const [memoryLoading, setMemoryLoading] = useState(false);
+  const [leadsLoading, setLeadsLoading] = useState(false);
   const [thinkingIndex, setThinkingIndex] = useState(0);
   const [chatCollapsed, setChatCollapsed] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -444,6 +462,8 @@ export default function ChatInterface({
   const integrationsRef = useRef<HTMLDivElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const memoryPanelRef = useRef<HTMLDivElement>(null);
+  const leadsPanelRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -518,16 +538,18 @@ export default function ChatInterface({
 
   // Close dropdowns on outside click
   useEffect(() => {
-    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen) return;
+    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen) return;
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !integrationsRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
       if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setCanvasSubOpen(false); setStyleSubOpen(false); }
       if (canvasOpen && !canvasRef.current?.contains(e.target as Node)) setCanvasOpen(false);
+      if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
+      if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen]);
+  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen]);
 
   const toggleModel = useCallback((id: string) => {
     setSelectedModels((prev) => {
@@ -551,6 +573,70 @@ export default function ChatInterface({
     });
   }, []);
 
+  // Fetch recent memories when panel opens
+  const fetchMemories = useCallback(async () => {
+    setMemoryLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      const res = await fetch("/api/memory/browse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ action: "recent", days: 30, limit: 50 }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setMemoryItems(data.memories || []);
+      }
+    } catch { /* ignore */ }
+    setMemoryLoading(false);
+  }, []);
+
+  // Fetch leads when panel opens
+  const fetchLeads = useCallback(async () => {
+    setLeadsLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      const res = await fetch("/api/mc/leads", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLeadsItems(data.leads || []);
+      }
+    } catch { /* ignore */ }
+    setLeadsLoading(false);
+  }, []);
+
+  // Open memory panel
+  const openMemoryPanel = useCallback(() => {
+    setPlusMenuOpen(false);
+    setLeadsPanelOpen(false);
+    setMemoryPanelOpen(true);
+    if (memoryItems.length === 0) fetchMemories();
+  }, [memoryItems.length, fetchMemories]);
+
+  // Open leads panel
+  const openLeadsPanel = useCallback(() => {
+    setPlusMenuOpen(false);
+    setMemoryPanelOpen(false);
+    setLeadsPanelOpen(true);
+    if (leadsItems.length === 0) fetchLeads();
+  }, [leadsItems.length, fetchLeads]);
+
+  const toggleMemory = useCallback((mem: MemoryItem) => {
+    setSelectedMemories(prev =>
+      prev.some(m => m.id === mem.id) ? prev.filter(m => m.id !== mem.id) : [...prev, mem]
+    );
+  }, []);
+
+  const toggleLead = useCallback((lead: Lead) => {
+    setSelectedLeads(prev =>
+      prev.some(l => l.id === lead.id) ? prev.filter(l => l.id !== lead.id) : [...prev, lead]
+    );
+  }, []);
+
   function autoResizeTextarea() {
     const textarea = textareaRef.current;
     if (textarea) {
@@ -566,6 +652,10 @@ export default function ChatInterface({
     const userMessage = input.trim();
     setInput("");
     setSelectedCanvas(null);
+    setSelectedMemories([]);
+    setSelectedLeads([]);
+    setMemoryPanelOpen(false);
+    setLeadsPanelOpen(false);
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
     const userMsg: ChatMessage = {
@@ -599,7 +689,14 @@ export default function ChatInterface({
       const response = await fetch("/api/chat", {
         method: "POST",
         headers,
-        body: JSON.stringify({ message: userMessage, department, conversationId, canvasType: selectedCanvas }),
+        body: JSON.stringify({
+          message: userMessage,
+          department,
+          conversationId,
+          canvasType: selectedCanvas,
+          attachedMemories: selectedMemories.length > 0 ? selectedMemories.map(m => ({ id: m.id, text: m.text, agent: m.agent, tags: m.tags })) : undefined,
+          attachedLeads: selectedLeads.length > 0 ? selectedLeads.map(l => ({ id: l.id, name: l.name, company: l.company, title: l.title, email: l.email, score: l.score, status: l.status })) : undefined,
+        }),
         signal: abortControllerRef.current.signal,
       });
 
@@ -1070,6 +1167,160 @@ export default function ChatInterface({
                 />
               </div>
 
+              {/* Attachment chips (Memory + Leads) */}
+              {(selectedMemories.length > 0 || selectedLeads.length > 0) && (
+                <div className="flex flex-wrap gap-1.5 px-4 pb-2">
+                  {selectedMemories.map(mem => (
+                    <span key={mem.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(139,92,246,0.1)] border border-[rgba(139,92,246,0.2)] text-[10px] text-[#A78BFA] font-medium">
+                      <Brain className="w-2.5 h-2.5" />
+                      <span className="max-w-[120px] truncate">{mem.text}</span>
+                      <button type="button" onClick={() => toggleMemory(mem)} className="ml-0.5 hover:text-white transition-colors">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                  {selectedLeads.map(lead => (
+                    <span key={lead.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(59,130,246,0.1)] border border-[rgba(59,130,246,0.2)] text-[10px] text-[#60A5FA] font-medium">
+                      <Users className="w-2.5 h-2.5" />
+                      <span className="max-w-[120px] truncate">{lead.name || lead.company || lead.email || "Lead"}</span>
+                      <button type="button" onClick={() => toggleLead(lead)} className="ml-0.5 hover:text-white transition-colors">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              {/* Memory attachment panel */}
+              {memoryPanelOpen && (
+                <div ref={memoryPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
+                  <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+                    <Brain className="w-3.5 h-3.5 text-[#A78BFA]" />
+                    <span className="text-xs font-medium text-white">Attach Memory</span>
+                    <div className="flex-1" />
+                    <button type="button" onClick={() => setMemoryPanelOpen(false)} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="px-3 py-2 border-b border-[rgba(255,255,255,0.04)]">
+                    <input
+                      type="text"
+                      value={memorySearch}
+                      onChange={(e) => setMemorySearch(e.target.value)}
+                      placeholder="Search memories..."
+                      className="w-full bg-transparent text-xs text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
+                    />
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    {memoryLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <div className="w-4 h-4 border-2 border-[#A78BFA] border-t-transparent rounded-full animate-spin" />
+                      </div>
+                    ) : memoryItems.length === 0 ? (
+                      <div className="text-center py-8 text-xs text-[rgba(255,255,255,0.3)]">No memories yet</div>
+                    ) : (
+                      memoryItems
+                        .filter(m => !memorySearch || m.text.toLowerCase().includes(memorySearch.toLowerCase()) || m.tags.some(t => t.toLowerCase().includes(memorySearch.toLowerCase())))
+                        .map(mem => {
+                          const isSelected = selectedMemories.some(m => m.id === mem.id);
+                          return (
+                            <button
+                              key={mem.id}
+                              type="button"
+                              onClick={() => toggleMemory(mem)}
+                              className={cn(
+                                "w-full flex items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors border-b border-[rgba(255,255,255,0.03)]",
+                                isSelected ? "bg-[rgba(139,92,246,0.08)]" : "hover:bg-[rgba(255,255,255,0.03)]"
+                              )}
+                            >
+                              <div className="flex-1 min-w-0">
+                                <p className={cn("text-xs leading-relaxed line-clamp-2", isSelected ? "text-[#A78BFA]" : "text-[rgba(255,255,255,0.7)]")}>{mem.text}</p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <span className="text-[10px] text-[rgba(255,255,255,0.25)]">{mem.agent}</span>
+                                  {mem.tags.slice(0, 2).map(tag => (
+                                    <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.3)]">{tag}</span>
+                                  ))}
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[#A78BFA] flex-shrink-0 mt-0.5" />}
+                            </button>
+                          );
+                        })
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Leads attachment panel */}
+              {leadsPanelOpen && (
+                <div ref={leadsPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
+                  <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+                    <Users className="w-3.5 h-3.5 text-[#60A5FA]" />
+                    <span className="text-xs font-medium text-white">Attach Leads</span>
+                    <div className="flex-1" />
+                    <button type="button" onClick={() => setLeadsPanelOpen(false)} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="px-3 py-2 border-b border-[rgba(255,255,255,0.04)]">
+                    <input
+                      type="text"
+                      value={leadsSearch}
+                      onChange={(e) => setLeadsSearch(e.target.value)}
+                      placeholder="Search leads..."
+                      className="w-full bg-transparent text-xs text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
+                    />
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    {leadsLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <div className="w-4 h-4 border-2 border-[#60A5FA] border-t-transparent rounded-full animate-spin" />
+                      </div>
+                    ) : leadsItems.length === 0 ? (
+                      <div className="text-center py-8 text-xs text-[rgba(255,255,255,0.3)]">No leads yet</div>
+                    ) : (
+                      leadsItems
+                        .filter(l => {
+                          if (!leadsSearch) return true;
+                          const q = leadsSearch.toLowerCase();
+                          return (l.name?.toLowerCase().includes(q) || l.company?.toLowerCase().includes(q) || l.email?.toLowerCase().includes(q) || l.title?.toLowerCase().includes(q));
+                        })
+                        .map(lead => {
+                          const isSelected = selectedLeads.some(l => l.id === lead.id);
+                          return (
+                            <button
+                              key={lead.id}
+                              type="button"
+                              onClick={() => toggleLead(lead)}
+                              className={cn(
+                                "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors border-b border-[rgba(255,255,255,0.03)]",
+                                isSelected ? "bg-[rgba(59,130,246,0.08)]" : "hover:bg-[rgba(255,255,255,0.03)]"
+                              )}
+                            >
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className={cn("text-xs font-medium", isSelected ? "text-[#60A5FA]" : "text-white")}>{lead.name || "—"}</span>
+                                  {lead.score > 0 && (
+                                    <span className={cn("text-[10px] font-medium", lead.score >= 80 ? "text-emerald-400" : lead.score >= 50 ? "text-amber-400" : "text-[rgba(255,255,255,0.3)]")}>
+                                      {lead.score}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 mt-0.5">
+                                  {lead.title && <span className="text-[10px] text-[rgba(255,255,255,0.35)] truncate">{lead.title}</span>}
+                                  {lead.title && lead.company && <span className="text-[10px] text-[rgba(255,255,255,0.15)]">·</span>}
+                                  {lead.company && <span className="text-[10px] text-[rgba(255,255,255,0.35)] truncate">{lead.company}</span>}
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-3.5 h-3.5 text-[#60A5FA] flex-shrink-0" />}
+                            </button>
+                          );
+                        })
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Bottom row: + button + model selector + send button */}
               <div className="flex items-center justify-between px-4 pb-3 pt-1">
                 {/* + button */}
@@ -1102,16 +1353,22 @@ export default function ChatInterface({
                           Take a screenshot
                         </button>
 
-                        {/* Memory — navigates to /dashboard/memory */}
-                        <button type="button" onClick={() => { setPlusMenuOpen(false); router.push("/dashboard/memory"); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                        {/* Memory — opens attachment panel */}
+                        <button type="button" onClick={openMemoryPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                           Memory
+                          {selectedMemories.length > 0 && (
+                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedMemories.length}</span>
+                          )}
                         </button>
 
-                        {/* Leads — navigates to /dashboard/leads */}
-                        <button type="button" onClick={() => { setPlusMenuOpen(false); router.push("/dashboard/leads"); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                        {/* Leads — opens attachment panel */}
+                        <button type="button" onClick={openLeadsPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                           Leads
+                          {selectedLeads.length > 0 && (
+                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedLeads.length}</span>
+                          )}
                         </button>
 
                         {/* Canvas → submenu */}

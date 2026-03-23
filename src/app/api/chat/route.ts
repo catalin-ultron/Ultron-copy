@@ -580,7 +580,7 @@ async function handleEmailDirect(
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType } = await req.json();
+    const { message, department, conversationId, canvasType, attachedMemories, attachedLeads } = await req.json();
 
     if (!message || !department) {
       return Response.json(
@@ -935,6 +935,21 @@ Google Workspace is NOT connected for this user. If they ask about email, calend
       };
       const schema = canvasSchemas[canvasType] || "";
       systemPrompt += `\n\nCANVAS OUTPUT REQUIRED: The user has requested a "${canvasType}" canvas visualization. You MUST respond with a brief text introduction (1-2 sentences) followed by a JSON code block containing the structured canvas data. Use this exact schema:\n\`\`\`json\n${schema}\n\`\`\`\nFill in real, relevant data based on the user's request. The JSON must be inside a \`\`\`json code fence. Include meaningful insights in the insights array. Make the data comprehensive and useful.`;
+    }
+
+    // Inject attached memories and leads as context
+    if (attachedMemories?.length > 0) {
+      const memCtx = attachedMemories.map((m: { text: string; agent: string; tags: string[] }) =>
+        `- [${m.agent}] ${m.text}${m.tags?.length ? ` (tags: ${m.tags.join(", ")})` : ""}`
+      ).join("\n");
+      systemPrompt += `\n\nATTACHED MEMORIES (user selected these as context for this message):\n${memCtx}\n\nUse these memories as relevant context when responding. Reference them naturally.`;
+    }
+
+    if (attachedLeads?.length > 0) {
+      const leadCtx = attachedLeads.map((l: { name: string; company: string; title: string; email: string; score: number; status: string }) =>
+        `- ${l.name || "Unknown"} | ${l.title || ""} at ${l.company || ""} | ${l.email || ""} | Score: ${l.score} | Status: ${l.status}`
+      ).join("\n");
+      systemPrompt += `\n\nATTACHED LEADS (user selected these leads as context for this message):\n${leadCtx}\n\nUse these lead details when responding. Reference them by name and provide relevant insights.`;
     }
 
     if (isFreeUser) {
