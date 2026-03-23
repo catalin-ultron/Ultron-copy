@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import Sidebar from "@/components/Sidebar";
 import FreePlanBanner from "@/components/FreePlanBanner";
+import ProfileWarningBanner from "@/components/ProfileWarningBanner";
 import MobileBlocker from "@/components/MobileBlocker";
 
 export default function DashboardLayout({
@@ -60,6 +61,7 @@ export default function DashboardLayout({
       <Sidebar />
       <main className="flex-1 relative z-10 flex flex-col overflow-hidden">
         <FreePlanBanner />
+        <ProfileWarningBanner />
         <div className="flex-1 overflow-y-auto">
           {children}
         </div>

@@ -25,9 +25,9 @@ interface ConversationItem {
 }
 
 const navItems = [
-  { href: "/dashboard", label: "Command Center", icon: Shield },
   { href: "/dashboard/chat", label: "Projects", icon: FolderKanban },
   { href: "/dashboard/agents", label: "Agents", icon: Users },
+  { href: "/dashboard", label: "Command Center", icon: Shield },
 ];
 
 export default function Sidebar() {

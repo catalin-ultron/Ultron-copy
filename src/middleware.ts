@@ -76,14 +76,14 @@ export async function middleware(request: NextRequest) {
   // On auth pages (login/signup/forgot) → redirect away
   if (isAuthRoute) {
     const url = request.nextUrl.clone();
-    url.pathname = onboardingDone ? "/dashboard" : "/onboarding";
+    url.pathname = onboardingDone ? "/dashboard/chat" : "/onboarding";
     return NextResponse.redirect(url);
   }
 
   // Root → redirect based on onboarding
   if (isRoot) {
     const url = request.nextUrl.clone();
-    url.pathname = onboardingDone ? "/dashboard" : "/onboarding";
+    url.pathname = onboardingDone ? "/dashboard/chat" : "/onboarding";
     return NextResponse.redirect(url);
   }
 
@@ -94,10 +94,10 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // Onboarding done + on /onboarding → send to dashboard
+  // Onboarding done + on /onboarding → send to chat
   if (onboardingDone && isOnboarding) {
     const url = request.nextUrl.clone();
-    url.pathname = "/dashboard";
+    url.pathname = "/dashboard/chat";
     return NextResponse.redirect(url);
   }
 
