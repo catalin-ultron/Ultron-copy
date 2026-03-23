@@ -1463,124 +1463,16 @@ export default function ChatInterface({
 
   return (
     <div className="flex flex-col h-full">
-      {isEmpty ? (
-        /* ── Empty state: centered greeting + chatbar + pills ── */
-        <div className="flex-1 flex flex-col items-center justify-center px-6">
-          {/* Greeting — large logo like Claude */}
-          <div className="flex flex-col items-center gap-6 mb-10">
-            <Image src="/newlogo.png" alt="" width={64} height={64} />
-            <h1 className="text-3xl font-heading font-semibold text-white tracking-tight">
+      {/* Messages or Empty State */}
+      <div className="flex-1 overflow-y-auto px-6 py-8">
+        {isEmpty ? (
+          <div className="flex flex-col items-center justify-center h-full">
+            <h1 className="text-3xl font-heading font-semibold text-white tracking-tight mb-6">
               {firstName ? `${firstName}, what are you working on?` : "What are you working on?"}
             </h1>
           </div>
-
-          {/* Chatbar — rendered inline in empty state */}
-          <div className="w-full max-w-2xl">
-            <div className={cn(
-              "border rounded-2xl transition-colors relative",
-              dailyLimitReached ? "border-[rgba(255,255,255,0.04)] opacity-50" : "border-[rgba(255,255,255,0.08)]"
-            )}>
-              <form onSubmit={handleSubmit}>
-                <div className="px-4 pt-3 pb-2">
-                  <textarea
-                    ref={textareaRef}
-                    value={input}
-                    onChange={(e) => {
-                      const val = e.target.value;
-                      setInput(val);
-                      autoResizeTextarea();
-                      if (val === "/") { setSlashOpen(true); setSlashFilter(""); setSlashSelectedIdx(0); }
-                      else if (val.startsWith("/") && !val.includes(" ")) { setSlashOpen(true); setSlashFilter(val.slice(1)); setSlashSelectedIdx(0); }
-                      else if (slashOpen && !val.startsWith("/")) { setSlashOpen(false); setSlashFilter(""); }
-                    }}
-                    onKeyDown={handleKeyDown}
-                    placeholder={dailyLimitReached ? "Daily limit reached — upgrade to continue" : "Message Ultron or type / to assign agents"}
-                    rows={1}
-                    className="w-full bg-transparent text-white placeholder-[rgba(255,255,255,0.45)] resize-none text-sm outline-none min-h-[32px] max-h-[160px] leading-relaxed"
-                    disabled={chatDisabled}
-                  />
-                </div>
-                <div className="flex items-center justify-between px-4 pb-3 pt-1">
-                  <div className="flex items-center gap-2">
-                    <div className="relative" ref={plusMenuRef}>
-                      <button
-                        type="button"
-                        onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); }}
-                        className={cn(
-                          "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
-                          plusMenuOpen ? "bg-[#DA4E24] text-white" : "bg-transparent text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.2)] hover:border-[rgba(255,255,255,0.4)] hover:text-white"
-                        )}
-                      >
-                        <Plus className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
-                      </button>
-                    </div>
-                    <div className="relative" ref={canvasRef}>
-                      <button
-                        type="button"
-                        onClick={() => { setCanvasOpen(!canvasOpen); setModelOpen(false); setPlusMenuOpen(false); }}
-                        className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[rgba(255,255,255,0.55)] hover:text-[rgba(255,255,255,0.75)] transition-colors"
-                      >
-                        <LayoutGrid className="w-3.5 h-3.5" />
-                        <span className="text-xs">Templates</span>
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <div className="relative" ref={modelRef}>
-                      <button
-                        type="button"
-                        onClick={() => { setModelOpen(!modelOpen); setPlusMenuOpen(false); }}
-                        className="flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-[rgba(255,255,255,0.04)] transition-colors"
-                      >
-                        <span className="text-xs text-[rgba(255,255,255,0.45)]">
-                          {selectedModels.size > 1 ? "Hybrid" : MODELS.find(m => m.id === Array.from(selectedModels)[0])?.label || "Sonnet 4"}
-                        </span>
-                        <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.25)] transition-transform", modelOpen && "rotate-180")} />
-                      </button>
-                    </div>
-                    {streaming ? (
-                      <button type="button" onClick={handleStop} className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors">
-                        <StopCircle className="w-5 h-5 text-danger" />
-                      </button>
-                    ) : (
-                      <button
-                        type="submit"
-                        disabled={!input.trim() || dailyLimitReached}
-                        className={cn(
-                          "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200",
-                          input.trim() && !dailyLimitReached ? "bg-[#DA4E24] hover:bg-[#E8622C]" : "bg-[rgba(255,255,255,0.06)]"
-                        )}
-                      >
-                        <ArrowUp className={cn("w-3.5 h-3.5 transition-colors", input.trim() && !dailyLimitReached ? "text-white" : "text-[rgba(255,255,255,0.2)]")} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </form>
-            </div>
-
-            {/* Category pills — clean, small */}
-            <div className="flex items-center justify-center gap-2 mt-4">
-              {CATEGORY_PILLS.map(pill => {
-                const Icon = pill.icon;
-                return (
-                  <button
-                    key={pill.label}
-                    onClick={() => { setInput(pill.prompt); setTimeout(() => textareaRef.current?.focus(), 0); }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)] transition-all text-xs"
-                  >
-                    <Icon className="w-3 h-3" />
-                    {pill.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      ) : (
-      /* ── Active conversation ── */
-      <>
-      <div className="flex-1 overflow-y-auto px-6 py-8">
+        ) : (
+        <>
         {/* Chat collapse/expand toggle */}
         <div className="max-w-3xl mx-auto mb-3">
           <button
@@ -1686,6 +1578,8 @@ export default function ChatInterface({
           })}
           <div ref={messagesEndRef} />
         </div>
+        )}
+        </>
         )}
       </div>
 
@@ -2358,9 +2252,27 @@ export default function ChatInterface({
               </button>
             ) : null; })()}
           </div>
+
+          {/* Category pills — only on empty state */}
+          {isEmpty && (
+            <div className="flex items-center justify-center gap-2 mt-2">
+              {CATEGORY_PILLS.map(pill => {
+                const Icon = pill.icon;
+                return (
+                  <button
+                    key={pill.label}
+                    onClick={() => { setInput(pill.prompt); setTimeout(() => textareaRef.current?.focus(), 0); }}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)] transition-all text-xs"
+                  >
+                    <Icon className="w-3 h-3" />
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
-      </>)}
 
       {/* Profile Settings Modal */}
       <ProfileSettingsModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} profile={profileData} onSaved={setProfileData} />
