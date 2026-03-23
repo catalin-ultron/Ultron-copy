@@ -14,11 +14,11 @@ const AGENT_TABS = ["SENTINEL", "CORTEX", "SPECTER", "STRIKER", "PULSE"] as cons
 type AgentTab = (typeof AGENT_TABS)[number];
 
 const AGENT_META: Record<AgentTab, { color: string; icon: LucideIcon }> = {
-  SENTINEL: { color: "#F59E0B", icon: Shield },
-  CORTEX: { color: "#3B82F6", icon: Brain },
-  SPECTER: { color: "#8B5CF6", icon: Eye },
-  STRIKER: { color: "#EF4444", icon: Zap },
-  PULSE: { color: "#10B981", icon: Activity },
+  SENTINEL: { color: "rgba(255,255,255,0.6)", icon: Shield },
+  CORTEX: { color: "rgba(255,255,255,0.6)", icon: Brain },
+  SPECTER: { color: "rgba(255,255,255,0.6)", icon: Eye },
+  STRIKER: { color: "rgba(255,255,255,0.6)", icon: Zap },
+  PULSE: { color: "rgba(255,255,255,0.6)", icon: Activity },
 };
 
 // ── Step icon mapping ──────────────────────────────────────────────────────

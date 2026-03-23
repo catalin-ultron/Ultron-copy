@@ -1063,10 +1063,8 @@ export default function ChatInterface({
       <div className="flex-1 overflow-y-auto px-6 py-8">
         {isEmpty ? (
           <div className="flex flex-col items-center justify-center h-full gap-8">
-            <Image src="/logo.png" alt="Ultron" width={28} height={28} />
             <div className="text-center">
-              <h2 className="text-lg font-heading font-semibold text-white mb-1">Start working with Ultron</h2>
-              <p className="text-sm text-[rgba(255,255,255,0.35)]">The growth engine behind founder-led businesses</p>
+              <h2 className="text-lg font-heading font-semibold text-white mb-1">What are you working on?</h2>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-xl">
               {QUICK_TASKS.map((task) => (
