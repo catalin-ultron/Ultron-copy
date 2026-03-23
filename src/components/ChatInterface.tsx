@@ -452,41 +452,41 @@ const QUICK_TASKS = [
 ];
 
 // ── Category pills for empty state (Claude-style) ────────────────────────────
-const CATEGORY_PILLS: { icon: React.ComponentType<{ className?: string }>; label: string; prompt: string; suggestions: string[] }[] = [
+const CATEGORY_PILLS: { icon: React.ComponentType<{ className?: string }>; label: string; prompt: string; suggestions: { label: string; prompt: string }[] }[] = [
   { icon: Search, label: "Research", prompt: "Research ", suggestions: [
-    "Research competitors in my industry",
-    "Find market trends for my niche",
-    "Analyze a company before outreach",
-    "Research buying signals for my ICP",
-    "Find industry reports and data",
+    { label: "Research competitors in my industry", prompt: "Research my top competitors. Identify their positioning, pricing models, key differentiators, recent funding, and any weaknesses I can exploit. Present findings in a comparison table." },
+    { label: "Find market trends for my niche", prompt: "Analyze current market trends in my industry. Include emerging technologies, shifting buyer behaviors, regulatory changes, and growth opportunities I should capitalize on. Back it up with data." },
+    { label: "Analyze a company before outreach", prompt: "I want to research a specific company before reaching out. Help me find their tech stack, recent news, hiring patterns, leadership changes, and potential pain points so I can personalize my approach." },
+    { label: "Research buying signals for my ICP", prompt: "Identify the top buying signals that indicate my ideal customer is ready to purchase. Include digital signals (job postings, tech adoption, funding rounds) and behavioral signals (content engagement, event attendance)." },
+    { label: "Find industry reports and data", prompt: "Find the most relevant and recent industry reports, market research, and data sources for my niche. Summarize key takeaways and link to sources I can reference in my content and sales conversations." },
   ]},
   { icon: Crosshair, label: "Prospect", prompt: "Find leads ", suggestions: [
-    "Find decision-makers at target companies",
-    "Build a lead list for my ICP",
-    "Identify high-intent prospects",
-    "Find companies hiring for roles I sell to",
-    "Score and prioritize my existing leads",
+    { label: "Find decision-makers at target companies", prompt: "Help me identify the right decision-makers and stakeholders at my target companies. I need names, titles, LinkedIn profiles, and the best channels to reach them based on my ICP." },
+    { label: "Build a lead list for my ICP", prompt: "Build a qualified lead list of 20 companies that match my ideal customer profile. For each, include company name, industry, size, key contact, and why they're a good fit." },
+    { label: "Identify high-intent prospects", prompt: "Analyze signals to find prospects that are most likely to buy right now. Look for companies showing intent through hiring, tech changes, funding events, or content engagement patterns." },
+    { label: "Find companies hiring for roles I sell to", prompt: "Find companies actively hiring for roles related to my product or service. These hiring signals indicate budget allocation and pain points I can address. List companies with job posting details." },
+    { label: "Score and prioritize my existing leads", prompt: "Help me score and prioritize my current leads based on fit, intent, and engagement. Create a tiered ranking system so I know exactly who to focus on first and why." },
   ]},
   { icon: Mail, label: "Outreach", prompt: "Draft an outreach sequence ", suggestions: [
-    "Write a cold email sequence",
-    "Create a LinkedIn connection message",
-    "Draft a follow-up after no response",
-    "Write a re-engagement email for cold leads",
-    "Create a multi-channel outreach cadence",
+    { label: "Write a cold email sequence", prompt: "Write a 3-step cold email sequence for my ICP. Each email should be under 120 words, personalized, and focused on a specific pain point. Include subject lines with high open-rate potential." },
+    { label: "Create a LinkedIn connection message", prompt: "Draft 3 LinkedIn connection request messages and follow-up sequences. Keep them conversational, non-salesy, and focused on starting a genuine dialogue. Include variations for different buyer personas." },
+    { label: "Draft a follow-up after no response", prompt: "Write 3 creative follow-up emails for prospects who haven't responded. Each should take a different angle — add value, create urgency, or try a pattern interrupt. Keep them short and human." },
+    { label: "Write a re-engagement email for cold leads", prompt: "Create a re-engagement email sequence for leads that went cold. Use a mix of value-add content, new developments, and soft CTAs to restart the conversation without being pushy." },
+    { label: "Create a multi-channel outreach cadence", prompt: "Design a 2-week multi-channel outreach cadence combining email, LinkedIn, and phone. Map out the exact sequence, timing, and messaging for each touchpoint with my ICP in mind." },
   ]},
   { icon: Activity, label: "Content", prompt: "Write a LinkedIn post ", suggestions: [
-    "Write a thought leadership LinkedIn post",
-    "Create a content calendar for this month",
-    "Draft a case study from a recent win",
-    "Write an engaging newsletter intro",
-    "Create a carousel post outline",
+    { label: "Write a thought leadership post", prompt: "Write a LinkedIn post that positions me as a thought leader in my space. Pick a contrarian take or insight from my industry and craft it into an engaging, scroll-stopping post with a strong hook." },
+    { label: "Create a content calendar for this month", prompt: "Build a 4-week content calendar for my brand. Include post topics, formats (carousel, text, video), target audience for each, and key CTAs. Align everything with my business goals and ICP." },
+    { label: "Draft a case study from a recent win", prompt: "Help me write a compelling case study. Structure it as: challenge the client faced, solution we provided, specific results with numbers, and a quotable takeaway. Make it concise enough for LinkedIn and detailed enough for the website." },
+    { label: "Write an engaging newsletter intro", prompt: "Draft 3 newsletter intro variations for my next send. Each should hook the reader in the first line, preview the value inside, and feel personal — not corporate. Match my brand voice." },
+    { label: "Create a carousel post outline", prompt: "Outline a 10-slide LinkedIn carousel on a topic relevant to my ICP. Include the hook slide, key points per slide, and a strong CTA on the final slide. Make it educational and shareable." },
   ]},
   { icon: Target, label: "Strategize", prompt: "Help me build a strategy ", suggestions: [
-    "Build a go-to-market strategy",
-    "Create a quarterly sales plan",
-    "Design my ideal customer profile",
-    "Plan a product launch campaign",
-    "Develop a competitive positioning strategy",
+    { label: "Build a go-to-market strategy", prompt: "Help me build a comprehensive go-to-market strategy. Cover target market definition, positioning, channel strategy, pricing approach, launch timeline, and key metrics to track. Be specific to my business context." },
+    { label: "Create a quarterly sales plan", prompt: "Create a detailed 90-day sales plan with weekly milestones. Include pipeline targets, outreach volume, conversion benchmarks, and specific actions I need to take each week to hit my revenue goal." },
+    { label: "Design my ideal customer profile", prompt: "Help me define and refine my ideal customer profile from scratch. Walk me through firmographics, demographics, psychographics, buying triggers, objections, and the channels where they spend time." },
+    { label: "Plan a product launch campaign", prompt: "Design a product launch campaign plan covering pre-launch buzz, launch day execution, and post-launch follow-up. Include email sequences, social content, partner activations, and PR angles." },
+    { label: "Develop a competitive positioning strategy", prompt: "Help me craft a competitive positioning strategy. Analyze where I sit vs. competitors, identify my unique wedge, and create messaging frameworks that highlight my advantages for each buyer persona." },
   ]},
 ];
 
@@ -1554,7 +1554,7 @@ export default function ChatInterface({
                         key={i}
                         type="button"
                         onClick={() => {
-                          setInput(suggestion);
+                          setInput(suggestion.prompt);
                           setActivePill(null);
                           setTimeout(() => {
                             textareaRef.current?.focus();
@@ -1563,7 +1563,7 @@ export default function ChatInterface({
                         }}
                         className="w-full flex items-center justify-between px-4 py-2.5 text-left text-sm text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
                       >
-                        <span>{suggestion}</span>
+                        <span>{suggestion.label}</span>
                         <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-[rgba(255,255,255,0.3)]" />
                       </button>
                     ))}
@@ -1844,14 +1844,14 @@ export default function ChatInterface({
               )}
 
               {/* Slash command agent selector */}
-              {slashOpen && (
-                <div className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
-                  <div className="px-3.5 py-2 border-b border-[rgba(255,255,255,0.06)]">
-                    <span className="text-[10px] font-medium text-white/30 uppercase tracking-wider">Assign to agent</span>
+              {slashOpen && (() => {
+                const filtered = AGENTS.filter(a => !slashFilter || a.label.toLowerCase().includes(slashFilter.toLowerCase()) || a.description.toLowerCase().includes(slashFilter.toLowerCase()) || a.id.includes(slashFilter.toLowerCase()));
+                return (
+                <div className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
+                    <span className="text-sm font-semibold text-white">Assign to Agent</span>
                   </div>
-                  {AGENTS
-                    .filter(a => !slashFilter || a.label.toLowerCase().includes(slashFilter.toLowerCase()) || a.description.toLowerCase().includes(slashFilter.toLowerCase()) || a.id.includes(slashFilter.toLowerCase()))
-                    .map((agent, i) => {
+                  {filtered.map((agent, i) => {
                       const Icon = agent.icon;
                       return (
                         <button
@@ -1859,36 +1859,33 @@ export default function ChatInterface({
                           type="button"
                           onClick={() => selectSlashAgent(agent)}
                           className={cn(
-                            "w-full flex items-center gap-3 px-3.5 py-3 text-left transition-colors",
+                            "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors",
                             i === slashSelectedIdx ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]",
-                            i < AGENTS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
                           )}
                           onMouseEnter={() => setSlashSelectedIdx(i)}
                         >
-                          <div
-                            className="w-8 h-8 rounded-lg flex items-center justify-center border flex-shrink-0"
-                            style={{ backgroundColor: `${agent.color}10`, borderColor: `${agent.color}30` }}
-                          >
-                            <Icon className="w-4 h-4" style={{ color: agent.color }} />
+                          <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                            <Icon className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="text-xs font-semibold text-white">{agent.label}</span>
-                              <span className="text-[10px] text-white/25 font-mono">/{agent.id}</span>
+                              <span className="text-sm font-medium text-white">{agent.label}</span>
+                              <span className="text-xs text-[rgba(255,255,255,0.3)] font-mono">/{agent.id}</span>
                             </div>
-                            <span className="text-[10px] text-white/35">{agent.description}</span>
+                            <span className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5 block">{agent.description}</span>
                           </div>
                           {i === slashSelectedIdx && (
-                            <span className="text-[9px] text-white/20 border border-white/10 rounded px-1.5 py-0.5 flex-shrink-0">Enter</span>
+                            <span className="text-[10px] text-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.12)] rounded-md px-2 py-0.5 flex-shrink-0 font-medium">Enter</span>
                           )}
                         </button>
                       );
                     })}
-                  {AGENTS.filter(a => !slashFilter || a.label.toLowerCase().includes(slashFilter.toLowerCase()) || a.description.toLowerCase().includes(slashFilter.toLowerCase()) || a.id.includes(slashFilter.toLowerCase())).length === 0 && (
-                    <div className="text-center py-6 text-xs text-white/25">No matching agent</div>
+                  {filtered.length === 0 && (
+                    <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No matching agent</div>
                   )}
                 </div>
-              )}
+                );
+              })()}
 
               {/* Memory attachment panel */}
               {memoryPanelOpen && (
