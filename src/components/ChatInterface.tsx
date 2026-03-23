@@ -30,9 +30,9 @@ type ChatInterfaceProps = {
 // ── Model & Tools selectors (UI-only, not wired to backend) ─────────────────
 
 const MODELS = [
-  { id: "sonnet4", label: "Sonnet 4", logo: "/logo claude.png" },
-  { id: "claude-code", label: "Claude Code", logo: "/logo claude code.png" },
-  { id: "openclaw", label: "OpenClaw", logo: "/logo openclaw.png" },
+  { id: "sonnet4", label: "Sonnet 4", logo: "/logo-claude.png" },
+  { id: "claude-code", label: "Claude Code", logo: "/logo-claude-code.png" },
+  { id: "openclaw", label: "OpenClaw", logo: "/logo-openclaw.png" },
 ];
 
 const INTEGRATIONS = [
