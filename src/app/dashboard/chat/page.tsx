@@ -17,6 +17,7 @@ function ChatPageInner() {
   const [activeConversation, setActiveConversation] = useState<string | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
   const [dispatchedAgent, setDispatchedAgent] = useState<{ agent: string; time: number } | null>(null);
+  const [chatIsEmpty, setChatIsEmpty] = useState(true);
 
   const loadConversations = useCallback(async (uid: string, autoSelect?: boolean) => {
     const { data } = await supabase
@@ -87,11 +88,17 @@ function ChatPageInner() {
           onConversationCreated={handleConversationCreated}
           onDepartmentChange={setDepartment}
           onAgentDispatched={(agent) => setDispatchedAgent({ agent, time: Date.now() })}
+          onEmptyStateChange={setChatIsEmpty}
         />
       </div>
 
-      {/* Right sidebar — live agent activity */}
-      <AgentActivitySidebar dispatchedAgent={dispatchedAgent as { agent: "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE"; time: number } | null} />
+      {/* Right sidebar — live agent activity, hidden on empty state with slide animation */}
+      <div
+        className="shrink-0 overflow-hidden transition-all duration-500 ease-in-out"
+        style={{ width: chatIsEmpty ? 0 : 350, opacity: chatIsEmpty ? 0 : 1 }}
+      >
+        <AgentActivitySidebar dispatchedAgent={dispatchedAgent as { agent: "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE"; time: number } | null} />
+      </div>
     </div>
   );
 }
