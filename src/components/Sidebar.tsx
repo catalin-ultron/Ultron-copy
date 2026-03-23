@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
-import { Trash2 } from "lucide-react";
+import { Trash2, Pencil, Check, X as XIcon } from "lucide-react";
 import {
   FolderKanban,
   Plus,
@@ -38,7 +38,11 @@ export default function Sidebar() {
   // Session list state (synced from chat page via events)
   const [sessions, setSessions] = useState<ConversationItem[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editValue, setEditValue] = useState("");
+  const editInputRef = useRef<HTMLInputElement>(null);
   const isOnChat = pathname.startsWith("/dashboard/chat");
+  const [hovered, setHovered] = useState(false);
 
   // Listen for session data from chat page
   useEffect(() => {
@@ -51,8 +55,28 @@ export default function Sidebar() {
     return () => window.removeEventListener("ultron:chat-sessions", onChatSessions);
   }, []);
 
-  const dispatchAction = useCallback((action: string, id?: string, department?: string) => {
-    window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action, id, department } }));
+  const dispatchAction = useCallback((action: string, id?: string, extra?: string) => {
+    window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action, id, department: extra, title: extra } }));
+  }, []);
+
+  const startRename = useCallback((id: string, currentTitle: string) => {
+    setEditingId(id);
+    setEditValue(currentTitle || "New session");
+    setTimeout(() => editInputRef.current?.select(), 0);
+  }, []);
+
+  const confirmRename = useCallback(() => {
+    if (editingId && editValue.trim()) {
+      dispatchAction("rename", editingId, editValue.trim());
+      setSessions(prev => prev.map(s => s.id === editingId ? { ...s, title: editValue.trim() } : s));
+    }
+    setEditingId(null);
+    setEditValue("");
+  }, [editingId, editValue, dispatchAction]);
+
+  const cancelRename = useCallback(() => {
+    setEditingId(null);
+    setEditValue("");
   }, []);
 
   const isActive = (href: string) => {
@@ -138,26 +162,48 @@ export default function Sidebar() {
             </span>
           </div>
           {sessions.map((session) => (
-            <button
-              key={session.id}
-              onClick={() => dispatchAction("select", session.id, session.department)}
-              className={cn(
-                "w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] transition-all duration-200 group",
-                activeSessionId === session.id
-                  ? "text-white bg-[rgba(255,255,255,0.06)]"
-                  : "text-[rgba(255,255,255,0.45)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.03)]"
+            <div key={session.id} className="group">
+              {editingId === session.id ? (
+                <div className="flex items-center gap-1 px-2 py-1">
+                  <input
+                    ref={editInputRef}
+                    value={editValue}
+                    onChange={(e) => setEditValue(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") confirmRename(); if (e.key === "Escape") cancelRename(); }}
+                    onBlur={confirmRename}
+                    className="flex-1 min-w-0 bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.15)] rounded-md px-2 py-1 text-[12px] text-white outline-none focus:border-[rgba(255,255,255,0.3)]"
+                    autoFocus
+                  />
+                </div>
+              ) : (
+                <button
+                  onClick={() => dispatchAction("select", session.id, session.department)}
+                  onDoubleClick={() => startRename(session.id, session.title || "")}
+                  className={cn(
+                    "w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] transition-all duration-200",
+                    activeSessionId === session.id
+                      ? "text-white bg-[rgba(255,255,255,0.06)]"
+                      : "text-[rgba(255,255,255,0.45)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.03)]"
+                  )}
+                >
+                  <span className="truncate flex-1 text-left">
+                    {session.title || "New session"}
+                  </span>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); startRename(session.id, session.title || ""); }}
+                    className="opacity-0 group-hover:opacity-100 p-0.5 text-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.6)] transition-all flex-shrink-0"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
+                  <button
+                    onClick={(e) => { e.stopPropagation(); dispatchAction("delete", session.id); }}
+                    className="opacity-0 group-hover:opacity-100 p-0.5 text-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.6)] transition-all flex-shrink-0"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </button>
               )}
-            >
-              <span className="truncate flex-1 text-left">
-                {session.title || "New session"}
-              </span>
-              <button
-                onClick={(e) => { e.stopPropagation(); dispatchAction("delete", session.id); }}
-                className="opacity-0 group-hover:opacity-100 p-0.5 text-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.6)] transition-all flex-shrink-0"
-              >
-                <Trash2 className="w-3 h-3" />
-              </button>
-            </button>
+            </div>
           ))}
         </div>
       )}
@@ -210,11 +256,20 @@ export default function Sidebar() {
       </div>
 
       {/* Desktop sidebar */}
-      <aside className={cn("hidden lg:flex flex-col flex-shrink-0 relative transition-all duration-200", collapsed ? "w-10" : "w-48")}>
+      <aside
+        className={cn(
+          "hidden lg:flex flex-col flex-shrink-0 relative transition-all duration-300 ease-in-out",
+          collapsed
+            ? hovered ? "w-56" : "w-10"
+            : hovered ? "w-56" : "w-48"
+        )}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => { setHovered(false); if (editingId) confirmRename(); }}
+      >
         <div className="absolute inset-0 bg-[#0A0A0A]" />
         <div className="absolute top-0 right-0 bottom-0 w-px bg-[rgba(255,255,255,0.06)]" />
         <div className="relative z-10 flex flex-col h-full">
-          {collapsed ? collapsedContent : expandedContent}
+          {collapsed && !hovered ? collapsedContent : expandedContent}
         </div>
       </aside>
     </>

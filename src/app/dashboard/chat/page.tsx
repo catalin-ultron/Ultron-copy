@@ -61,7 +61,7 @@ function ChatPageInner() {
 
     // Listener for sidebar actions
     function onSidebarAction(e: Event) {
-      const { action, id, department: dept } = (e as CustomEvent).detail;
+      const { action, id, department: dept, title } = (e as CustomEvent).detail;
       if (action === "select") {
         setActiveConversation(id);
         if (dept) setDepartment(dept as Department);
@@ -70,6 +70,10 @@ function ChatPageInner() {
       } else if (action === "delete" && userId) {
         supabase.from("conversations").delete().eq("id", id).eq("user_id", userId).then(() => {
           if (activeConversation === id) setActiveConversation(null);
+          loadConversations(userId);
+        });
+      } else if (action === "rename" && userId && title) {
+        supabase.from("conversations").update({ title }).eq("id", id).eq("user_id", userId).then(() => {
           loadConversations(userId);
         });
       }
