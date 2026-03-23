@@ -7,6 +7,97 @@ import { canExecuteAgentWork } from "@/lib/plan-guard";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
+// ─── Brave Search helper for canvas pre-research ────────────────────────────
+
+interface BraveSearchResult {
+  title: string;
+  url: string;
+  description: string;
+}
+
+async function braveSearch(query: string, count = 5): Promise<BraveSearchResult[]> {
+  const key = process.env.BRAVE_API_KEY;
+  if (!key) return [];
+  try {
+    const res = await fetch(
+      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${count}`,
+      {
+        headers: {
+          Accept: "application/json",
+          "Accept-Encoding": "gzip",
+          "X-Subscription-Token": key,
+        },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.web?.results || []).map((r: { title?: string; url?: string; description?: string }) => ({
+      title: r.title || "",
+      url: r.url || "",
+      description: r.description || "",
+    }));
+  } catch (err) {
+    console.warn("[braveSearch] failed:", err);
+    return [];
+  }
+}
+
+/**
+ * Pre-research for canvas mode: run web searches for entities being compared
+ * or topics being analyzed. Returns formatted context string.
+ */
+async function canvasPreResearch(userMessage: string, canvasType: string): Promise<string> {
+  // Only research for types that benefit from real-world data
+  const researchTypes = new Set([
+    "comparison_table", "score_card", "pricing_cards", "swot_grid",
+    "radar_chart", "funnel", "checklist",
+  ]);
+  if (!researchTypes.has(canvasType)) return "";
+
+  // Extract entity/product names from the user message
+  // Common patterns: "compare X vs Y vs Z", "X pricing", "analyze X"
+  const cleaned = userMessage.replace(/compare\s+/i, "").replace(/\s+across\s+.*/i, "");
+  const entities = cleaned
+    .split(/\s+(?:vs\.?|versus|against|and|,|&)\s+/i)
+    .map(e => e.trim().replace(/^["']|["']$/g, ""))
+    .filter(e => e.length > 1 && e.length < 60);
+
+  if (entities.length === 0) {
+    // Fallback: search the whole user message
+    const results = await braveSearch(userMessage, 5);
+    if (results.length === 0) return "";
+    return formatSearchResults("General research", results);
+  }
+
+  // Run parallel searches for each entity
+  const searches = entities.slice(0, 4).map(async (entity) => {
+    // Search for entity + relevant context
+    const query = canvasType === "comparison_table"
+      ? `${entity} pricing features review 2026`
+      : canvasType === "pricing_cards"
+      ? `${entity} pricing plans tiers 2026`
+      : `${entity} overview features`;
+    const results = await braveSearch(query, 4);
+    return { entity, results };
+  });
+
+  const allResults = await Promise.all(searches);
+  const sections = allResults
+    .filter(r => r.results.length > 0)
+    .map(r => formatSearchResults(r.entity, r.results));
+
+  if (sections.length === 0) return "";
+
+  return `\n\nWEB RESEARCH RESULTS (searched before generating canvas):\n${sections.join("\n")}
+Use these search results to provide accurate, current information in the canvas data. Cite specific details from the results.`;
+}
+
+function formatSearchResults(label: string, results: BraveSearchResult[]): string {
+  const lines = results.map(r => `  - ${r.title}: ${r.description} [${r.url}]`);
+  return `\n### ${label}\n${lines.join("\n")}`;
+}
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -955,10 +1046,10 @@ RULES:
 - Use the user's requested dimensions as the "label" fields. If the user says "pricing, features, and ease of use" — use exactly those as labels.
 
 DATA ACCURACY — CRITICAL:
-- NEVER fabricate specific pricing, dollar amounts, plan names, or statistics as if they are current facts. Your training data has a cutoff and pricing changes frequently.
-- For comparisons of real products/services: describe positioning, strengths, and tradeoffs qualitatively. For pricing, say "Check [product].com/pricing for current rates" or give broad positioning like "Premium tier" / "Budget-friendly" / "Enterprise-priced" instead of fake dollar amounts.
+- Web search results may be provided below this prompt under "WEB RESEARCH RESULTS". If present, USE THEM as your primary data source. Cite specific details, numbers, and facts from the search results.
+- When search results are available, prioritize that data over your training knowledge. Include specific pricing, feature counts, and details found in the search results.
+- NEVER fabricate specific pricing, dollar amounts, plan names, or statistics. If search results provide pricing, use those exact figures. If not available, say "Check [product].com/pricing for current rates".
 - For structural/framework requests (SWOT, checklists, decision trees, timelines): generate real framework content with thoughtful analysis.
-- For data-dependent requests where the user provides specifics (e.g. "compare HubSpot vs Salesforce"): focus on well-known qualitative differences (ease of use, target market, ecosystem) and flag that pricing should be verified.
 - DO NOT present opinions or subjective judgments as facts. Avoid "BEST" labels unless the user's own criteria clearly determine a winner. Instead describe tradeoffs.
 - When you are genuinely knowledgeable about something (e.g. a product is known for ease of use), state it. But do not invent specifics you are unsure about.
 
@@ -1012,6 +1103,25 @@ Specter would then score each company against your ICP (B2B SaaS, $500K-$5M ARR)
 Expected output: 10 qualified leads with funding data, contact info, and ICP match score delivered to your dashboard in under 3 minutes.
 Upgrade to Max to put the agents to work.
 Then continue the conversation naturally. Answer follow-up questions. Help them refine their request. The goal is to show them exactly what they are missing so they want to upgrade.`;
+    }
+
+    // ── Canvas pre-research: search the web BEFORE generating canvas data ────
+    if (canvasType) {
+      const lastUserMsg = [...messages].reverse().find((m: { role: string }) => m.role === "user");
+      const rawContent = lastUserMsg?.content;
+      const userText = typeof rawContent === "string"
+        ? rawContent
+        : Array.isArray(rawContent)
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        ? (rawContent as any[]).map((b: { type: string; text?: string }) => b.type === "text" ? b.text : "").join(" ")
+        : "";
+      if (userText) {
+        const researchCtx = await canvasPreResearch(userText, canvasType);
+        if (researchCtx) {
+          systemPrompt += researchCtx;
+          console.log(`[Chat] canvas pre-research injected (${researchCtx.length} chars)`);
+        }
+      }
     }
 
     const fullMessages = [

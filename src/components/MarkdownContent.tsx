@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, ReactNode } from "react";
+import { memo, ReactNode } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
 import { BRAND_REGEX, getBrandLogo } from "@/lib/brand-logos";
 

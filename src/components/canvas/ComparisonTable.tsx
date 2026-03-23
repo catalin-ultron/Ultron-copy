@@ -6,7 +6,7 @@ import { ExternalLink, Scale } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { cn } from "@/lib/utils";
 import { surface, brand } from "./shared/tokens";
-import { getBrandLogo } from "@/lib/brand-logos";
+import { getBrandLogo, getBrandLogoByDomain } from "@/lib/brand-logos";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -64,8 +64,12 @@ function initialBg(name: string): string {
 // ---------------------------------------------------------------------------
 
 function EntityHeader({ entity }: { entity: Entity }) {
-  // Auto-resolve logo from brand name if not explicitly provided
-  const logo = entity.logo || getBrandLogo(entity.name);
+  // Auto-resolve logo: static map → Hunter.io by guessed domain → null
+  const logo = entity.logo || getBrandLogo(entity.name) || (() => {
+    // Guess domain from brand name (e.g. "Gumloop" → "gumloop.com")
+    const slug = entity.name.toLowerCase().replace(/[^a-z0-9]/g, "");
+    return getBrandLogoByDomain(`${slug}.com`);
+  })();
   const [imgFailed, setImgFailed] = React.useState(false);
 
   return (

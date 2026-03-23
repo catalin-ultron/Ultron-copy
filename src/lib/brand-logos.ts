@@ -1,164 +1,121 @@
 // Brand name → logo URL mapping
-// Uses simple-icons npm package (3,400+ icons) for SVG data URIs,
-// local PNGs for custom integrations, CDN fallback for anything else.
+// Uses Hunter.io Logo API (16M+ companies, no API key) as primary source.
+// Falls back to local PNGs for custom integrations.
 
-// ── Local PNGs for integrations without simple-icons entries ─────────────────
+// ── Brand name → domain mapping ─────────────────────────────────────────────
+// Hunter.io uses domains, so we map brand names to their domains.
 
-const LOCAL_BRANDS: Record<string, string> = {
-  hubspot: "/hubspot.png",
-  gmail: "/gmail.png",
-  apollo: "/apollo.png",
-  notion: "/notion.png",
-  airtable: "/airtable.png",
-  clickup: "/clickup.png",
-  calendly: "/calendly.png",
-  n8n: "/n8n.png",
-  apify: "/apify.png",
-  brave: "/brave.png",
-  instagram: "/instagram.png",
-  telegram: "/telegram.png",
-  "google maps": "/maps.png",
-  "google meet": "/meet.png",
+const BRAND_DOMAINS: Record<string, string> = {
+  // CRM & Sales
+  hubspot: "hubspot.com",
+  salesforce: "salesforce.com",
+  pipedrive: "pipedrive.com",
+  zoho: "zoho.com",
+  freshdesk: "freshdesk.com",
+  // Collaboration & PM
+  slack: "slack.com",
+  notion: "notion.so",
+  airtable: "airtable.com",
+  clickup: "clickup.com",
+  trello: "trello.com",
+  asana: "asana.com",
+  jira: "atlassian.com",
+  confluence: "atlassian.com",
+  "monday.com": "monday.com",
+  basecamp: "basecamp.com",
+  miro: "miro.com",
+  loom: "loom.com",
+  // Dev tools
+  github: "github.com",
+  figma: "figma.com",
+  vercel: "vercel.com",
+  netlify: "netlify.com",
+  supabase: "supabase.com",
+  webflow: "webflow.com",
+  docker: "docker.com",
+  kubernetes: "kubernetes.io",
+  // Databases
+  mongodb: "mongodb.com",
+  postgresql: "postgresql.org",
+  redis: "redis.io",
+  snowflake: "snowflake.com",
+  databricks: "databricks.com",
+  // Marketing & Analytics
+  mailchimp: "mailchimp.com",
+  mixpanel: "mixpanel.com",
+  amplitude: "amplitude.com",
+  segment: "segment.com",
+  intercom: "intercom.com",
+  // E-commerce & Payments
+  stripe: "stripe.com",
+  shopify: "shopify.com",
+  // Communication
+  twilio: "twilio.com",
+  sendgrid: "sendgrid.com",
+  discord: "discord.com",
+  whatsapp: "whatsapp.com",
+  // Social
+  linkedin: "linkedin.com",
+  twitter: "x.com",
+  facebook: "facebook.com",
+  youtube: "youtube.com",
+  instagram: "instagram.com",
+  telegram: "telegram.org",
+  // Big tech
+  google: "google.com",
+  microsoft: "microsoft.com",
+  apple: "apple.com",
+  amazon: "amazon.com",
+  // Automation
+  zapier: "zapier.com",
+  n8n: "n8n.io",
+  gumloop: "gumloop.com",
+  apify: "apify.com",
+  // Productivity
+  canva: "canva.com",
+  dropbox: "dropbox.com",
+  calendly: "calendly.com",
+  // Other
+  zendesk: "zendesk.com",
+  "power bi": "powerbi.com",
+  "microsoft teams": "teams.microsoft.com",
+  "google sheets": "google.com",
+  "google drive": "google.com",
+  "google cloud": "cloud.google.com",
+  "google ads": "ads.google.com",
+  "google analytics": "analytics.google.com",
+  "google maps": "maps.google.com",
+  "google meet": "meet.google.com",
+  aws: "aws.amazon.com",
+  "amazon web services": "aws.amazon.com",
+  "vs code": "code.visualstudio.com",
+  "visual studio code": "code.visualstudio.com",
+  "power automate": "powerautomate.microsoft.com",
+  gmail: "gmail.com",
+  apollo: "apollo.io",
+  brave: "brave.com",
 };
 
-// ── simple-icons: name → export key mapping ─────────────────────────────────
-// The npm package exports icons as siPascalCase (e.g. siZapier, siGithub)
-// For names that don't follow the pattern, we map manually.
+// ── Local PNGs — override for brands where we have custom assets ────────────
 
-const SI_KEY_OVERRIDES: Record<string, string> = {
-  "google sheets": "siGooglesheets",
-  "google drive": "siGoogledrive",
-  "google cloud": "siGooglecloud",
-  "google ads": "siGoogleads",
-  "google analytics": "siGoogleanalytics",
-  aws: "siAmazonwebservices",
-  "amazon web services": "siAmazonwebservices",
-  "vs code": "siVisualstudiocode",
-  "visual studio code": "siVisualstudiocode",
-  "power bi": "siPowerbi",
-  "microsoft teams": "siMicrosoftteams",
-  "power automate": "siPowerautomate",
-  "monday.com": "siMondaydotcom",
-  github: "siGithub",
-  linkedin: "siLinkedin",
-  youtube: "siYoutube",
-  whatsapp: "siWhatsapp",
-  postgresql: "siPostgresql",
-  sendgrid: "siSendgrid",
+const LOCAL_OVERRIDES: Record<string, string> = {
+  // Only use local PNGs where we specifically want a custom version
+  // Hunter.io handles everything else
 };
-
-// CDN slug overrides for brands not in the npm package
-const CDN_SLUG_OVERRIDES: Record<string, string> = {
-  "google sheets": "googlesheets",
-  "google drive": "googledrive",
-  "google cloud": "googlecloud",
-  "google ads": "googleads",
-  "google analytics": "googleanalytics",
-  aws: "amazonaws",
-  "amazon web services": "amazonaws",
-  "vs code": "visualstudiocode",
-  "visual studio code": "visualstudiocode",
-  "power bi": "powerbi",
-  "microsoft teams": "microsoftteams",
-  "power automate": "powerautomate",
-};
-
-// ── Build SVG data URI from simple-icons ────────────────────────────────────
-
-let simpleIcons: Record<string, { svg: string; hex: string; path: string; title: string; slug: string }> | null = null;
-
-function getSimpleIcons() {
-  if (!simpleIcons) {
-    try {
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      simpleIcons = require("simple-icons") as typeof simpleIcons;
-    } catch {
-      simpleIcons = {};
-    }
-  }
-  return simpleIcons!;
-}
-
-function makeSvgDataUri(svg: string, hex: string): string {
-  // Inject fill color into the SVG
-  const colored = svg.replace("<svg ", `<svg fill="#${hex}" `);
-  return `data:image/svg+xml,${encodeURIComponent(colored)}`;
-}
-
-function getSimpleIconUrl(name: string): string | null {
-  const icons = getSimpleIcons();
-  const lower = name.toLowerCase();
-
-  // Try explicit override first
-  const overrideKey = SI_KEY_OVERRIDES[lower];
-  if (overrideKey && icons[overrideKey]) {
-    const icon = icons[overrideKey];
-    return makeSvgDataUri(icon.svg, icon.hex);
-  }
-
-  // Try standard siPascalCase key
-  const pascalKey = "si" + lower.charAt(0).toUpperCase() + lower.slice(1).replace(/[^a-zA-Z0-9]/g, "");
-  // Also try exact case match from Object.keys
-  const exactKey = Object.keys(icons).find(k => k.toLowerCase() === pascalKey.toLowerCase());
-  if (exactKey && icons[exactKey]) {
-    const icon = icons[exactKey];
-    return makeSvgDataUri(icon.svg, icon.hex);
-  }
-
-  // Try finding by slug
-  const targetSlug = lower.replace(/[^a-z0-9]/g, "");
-  const bySlug = Object.values(icons).find(i => i?.slug === targetSlug);
-  if (bySlug) {
-    return makeSvgDataUri(bySlug.svg, bySlug.hex);
-  }
-
-  return null;
-}
-
-// ── Brand list ──────────────────────────────────────────────────────────────
-
-const BRAND_NAMES_LIST = [
-  // These are all the brand names we detect in text
-  "Stripe", "Shopify", "Zendesk", "Intercom", "Mailchimp", "Mixpanel",
-  "Zoho", "GitHub", "Figma", "Dropbox", "Slack", "Trello",
-  "Asana", "Jira", "Confluence", "Twilio", "SendGrid",
-  "Zapier", "Webflow", "Supabase", "Vercel", "Netlify",
-  "Docker", "Kubernetes", "MongoDB", "PostgreSQL", "Redis",
-  "Snowflake", "Databricks", "Segment", "Amplitude",
-  "Salesforce", "LinkedIn", "Twitter", "Facebook", "YouTube",
-  "Google", "Microsoft", "Apple", "Amazon",
-  "Freshdesk", "Pipedrive", "Monday.com", "Basecamp",
-  "Loom", "Miro", "Canva", "Discord", "WhatsApp",
-  "HubSpot", "Gmail", "Apollo", "Notion", "Airtable",
-  "ClickUp", "Calendly", "n8n", "Apify", "Brave",
-  "Instagram", "Telegram", "Gumloop",
-];
 
 // ── Build lookup map ────────────────────────────────────────────────────────
 
 function buildBrandMap(): Map<string, string> {
   const entries: [string, string][] = [];
 
-  // 1. Local PNGs first (highest priority)
-  for (const [name, url] of Object.entries(LOCAL_BRANDS)) {
-    entries.push([name, url]);
-  }
-
-  // 2. For each brand name, try simple-icons npm package, then CDN fallback
-  for (const name of BRAND_NAMES_LIST) {
-    const lower = name.toLowerCase();
-    if (LOCAL_BRANDS[lower]) continue; // Already covered by local PNGs
-
-    // Try simple-icons npm package first
-    const siUrl = getSimpleIconUrl(lower);
-    if (siUrl) {
-      entries.push([lower, siUrl]);
-      continue;
+  for (const [name, domain] of Object.entries(BRAND_DOMAINS)) {
+    // Check for local override first
+    if (LOCAL_OVERRIDES[name]) {
+      entries.push([name, LOCAL_OVERRIDES[name]]);
+    } else {
+      // Use Hunter.io Logo API — free, no API key, 16M+ companies
+      entries.push([name, `https://logos.hunter.io/${domain}`]);
     }
-
-    // Fallback to CDN
-    const slug = CDN_SLUG_OVERRIDES[lower] || lower.replace(/[^a-z0-9]/g, "");
-    entries.push([lower, `https://cdn.simpleicons.org/${slug}`]);
   }
 
   return new Map(entries);
@@ -175,4 +132,9 @@ export const BRAND_REGEX = new RegExp(`\\b(${escaped.join("|")})\\b`, "gi");
 
 export function getBrandLogo(name: string): string | null {
   return BRAND_MAP.get(name.toLowerCase()) || null;
+}
+
+// Dynamic lookup — for brands not in the static map, try Hunter.io by guessing the domain
+export function getBrandLogoByDomain(domain: string): string {
+  return `https://logos.hunter.io/${domain}`;
 }
