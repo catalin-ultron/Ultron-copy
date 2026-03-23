@@ -5,7 +5,7 @@ import { useState, useRef, useEffect, useCallback } from "react";
 import { supabase, Lead } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Zap, Crosshair, Swords, Activity, Shield } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
