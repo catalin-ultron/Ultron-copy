@@ -1590,10 +1590,10 @@ export default function ChatInterface({
             </div>
           )}
 
-          {/* Profile context bar — sits ABOVE the chatbox, shares border (no bottom border) */}
+          {/* Profile context bar — separate box above the chatbox */}
           <div
             className={cn(
-              "border border-b-0 rounded-t-2xl transition-colors",
+              "border rounded-2xl transition-colors mb-2",
               dailyLimitReached
                 ? "border-[rgba(255,255,255,0.04)] opacity-50"
                 : "border-[rgba(255,255,255,0.08)]"
@@ -1674,9 +1674,9 @@ export default function ChatInterface({
             )}
           </div>
 
-          {/* Main chatbox — shares border with profile context bar above (no top rounded corners) */}
+          {/* Main chatbox — its own fully rounded border */}
           <div className={cn(
-            "border border-t-0 rounded-b-2xl transition-colors relative",
+            "border rounded-2xl transition-colors relative",
             dailyLimitReached
               ? "border-[rgba(255,255,255,0.04)] opacity-50"
               : "border-[rgba(255,255,255,0.08)]"
@@ -2120,6 +2120,71 @@ export default function ChatInterface({
                             </div>
                           )}
                         </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Canvas selector (next to +) */}
+                  <div className="relative" ref={canvasRef}>
+                    <button
+                      type="button"
+                      onClick={() => { setCanvasOpen(!canvasOpen); setModelOpen(false); setPlusMenuOpen(false); }}
+                      className={cn(
+                        "flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors",
+                        selectedCanvas
+                          ? "border border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.08)]"
+                          : "text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]"
+                      )}
+                    >
+                      <LayoutGrid className={cn("w-3.5 h-3.5", selectedCanvas ? "text-[#DA4E24]" : "text-current")} />
+                      {selectedCanvas && (
+                        <>
+                          <span className="text-xs font-medium text-[#DA4E24]">
+                            {CANVAS_TYPES.find(c => c.id === selectedCanvas)?.label}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); setSelectedCanvas(null); }}
+                            className="ml-0.5 text-[#DA4E24] hover:text-white transition-colors"
+                          >
+                            <X className="w-2.5 h-2.5" />
+                          </button>
+                        </>
+                      )}
+                    </button>
+                    {canvasOpen && (
+                      <div className="absolute bottom-full left-0 mb-1.5 w-64 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[400px] overflow-y-auto">
+                        {CANVAS_TYPES.map((canvas, i) => {
+                          const Icon = canvas.icon;
+                          return (
+                            <button
+                              key={canvas.id}
+                              type="button"
+                              onClick={() => {
+                                setSelectedCanvas(canvas.id);
+                                setCanvasOpen(false);
+                                if (!input.trim() && CANVAS_PROMPTS[canvas.id]) {
+                                  setInput(CANVAS_PROMPTS[canvas.id]);
+                                  setTimeout(() => textareaRef.current?.focus(), 0);
+                                }
+                              }}
+                              className={cn(
+                                "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
+                                selectedCanvas === canvas.id && "bg-[rgba(218,78,36,0.08)]",
+                                i === 0 && "rounded-t-xl",
+                                i === CANVAS_TYPES.length - 1 && "rounded-b-xl",
+                                i < CANVAS_TYPES.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                              )}
+                            >
+                              <Icon className={cn("w-4 h-4 flex-shrink-0", selectedCanvas === canvas.id ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.35)]")} />
+                              <div className="flex-1 min-w-0">
+                                <span className={cn("text-xs block", selectedCanvas === canvas.id ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.7)]")}>{canvas.label}</span>
+                                <span className="text-[10px] text-[rgba(255,255,255,0.3)] block">{canvas.description}</span>
+                              </div>
+                              {selectedCanvas === canvas.id && <Check className="w-3 h-3 text-[#DA4E24] flex-shrink-0" />}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
