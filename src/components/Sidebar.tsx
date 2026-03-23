@@ -217,7 +217,7 @@ export default function Sidebar() {
             "relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 group overflow-hidden",
             commandCenterActive
               ? "text-white border border-[rgba(218,78,36,0.3)]"
-              : "text-[rgba(255,255,255,0.55)] hover:text-white border border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.1)]"
+              : "text-[rgba(255,255,255,0.65)] hover:text-white border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.12)]"
           )}
         >
           {/* Subtle gradient background */}
@@ -292,7 +292,7 @@ export default function Sidebar() {
           "p-2 rounded-lg transition-colors mb-2",
           commandCenterActive
             ? "text-[#DA4E24] bg-[rgba(218,78,36,0.1)]"
-            : "text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.06)]"
+            : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.06)]"
         )}
         title="Command Center"
       >
