@@ -1590,7 +1590,7 @@ export default function ChatInterface({
             </div>
           )}
 
-          {/* Profile context bar — top of chatbox, no bottom border */}
+          {/* Profile context bar — no bottom border, flows into chatbox below */}
           <div
             className={cn(
               "border border-b-0 rounded-t-2xl transition-colors",
@@ -1674,9 +1674,9 @@ export default function ChatInterface({
             )}
           </div>
 
-          {/* Main chatbox — bottom of shared border, no top border */}
+          {/* Main chatbox — keeps ALL borders including top */}
           <div className={cn(
-            "border border-t-0 rounded-b-2xl transition-colors relative",
+            "border rounded-b-2xl transition-colors relative",
             dailyLimitReached
               ? "border-[rgba(255,255,255,0.04)] opacity-50"
               : "border-[rgba(255,255,255,0.08)]"
