@@ -11,10 +11,8 @@ import {
   Plus,
   Menu,
   X,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Shield,
-  Users,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react";
 
 interface ConversationItem {
@@ -26,8 +24,6 @@ interface ConversationItem {
 
 const navItems = [
   { href: "/dashboard/chat", label: "Projects", icon: FolderKanban },
-  { href: "/dashboard/agents", label: "Agents", icon: Users },
-  { href: "/dashboard", label: "Command Center", icon: Shield },
 ];
 
 export default function Sidebar() {
@@ -86,21 +82,23 @@ export default function Sidebar() {
     return pathname.startsWith(href);
   };
 
+  const commandCenterActive = isActive("/dashboard") && !pathname.startsWith("/dashboard/chat") && !pathname.startsWith("/dashboard/agents") && !pathname.startsWith("/dashboard/settings") && !pathname.startsWith("/dashboard/leads") && !pathname.startsWith("/dashboard/memory") && !pathname.startsWith("/dashboard/integrations") && !pathname.startsWith("/dashboard/content") && !pathname.startsWith("/dashboard/deals") && !pathname.startsWith("/dashboard/deployments");
+
   /* ─── Expanded sidebar content ─── */
   const expandedContent = (
     <div className="flex flex-col h-full">
       {/* Logo */}
-      <div className="flex items-center gap-3 px-5 pt-6 pb-5">
-        <Image src="/logo.png" alt="Ultron" width={32} height={32} className="flex-shrink-0" />
-        <span className="text-base font-heading font-semibold text-white tracking-wide">
+      <div className="flex items-center gap-2.5 px-5 pt-6 pb-5">
+        <Image src="/logo.png" alt="Ultron" width={28} height={28} className="flex-shrink-0" />
+        <span className="text-sm font-heading font-semibold text-white tracking-wide">
           Ultron
         </span>
         <button
-          onClick={() => setCollapsed(true)}
-          className="flex-shrink-0 hidden lg:block p-1 rounded hover:bg-[rgba(255,255,255,0.06)] transition-colors ml-auto"
+          onClick={(e) => { e.stopPropagation(); setCollapsed(true); setHovered(false); }}
+          className="flex-shrink-0 hidden lg:flex items-center justify-center w-6 h-6 rounded-md hover:bg-[rgba(255,255,255,0.06)] transition-colors ml-auto"
           title="Collapse sidebar"
         >
-          <PanelLeftClose className="w-4 h-4 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
+          <ChevronsLeft className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
         </button>
       </div>
 
@@ -211,8 +209,35 @@ export default function Sidebar() {
       {/* Spacer when not on chat */}
       {!isOnChat && <div className="flex-1" />}
 
-      {/* Bottom spacer */}
-      <div className="py-3" />
+      {/* Command Center — bottom power button */}
+      <div className="px-3 pb-4 pt-2 mt-auto border-t border-[rgba(255,255,255,0.06)]">
+        <Link
+          href="/dashboard"
+          onClick={() => setMobileOpen(false)}
+          className={cn(
+            "flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 group",
+            commandCenterActive
+              ? "bg-gradient-to-r from-[rgba(218,78,36,0.15)] to-[rgba(218,78,36,0.05)] border border-[rgba(218,78,36,0.25)] text-white"
+              : "text-[rgba(255,255,255,0.55)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] border border-transparent"
+          )}
+        >
+          {/* Radar/pulse icon for Command Center */}
+          <div className={cn(
+            "relative w-5 h-5 flex items-center justify-center flex-shrink-0",
+          )}>
+            <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="12" cy="12" r="10" className={commandCenterActive ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]"} />
+              <circle cx="12" cy="12" r="6" className={commandCenterActive ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.2)]"} />
+              <circle cx="12" cy="12" r="2" className={commandCenterActive ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.15)]"} />
+              <line x1="12" y1="2" x2="12" y2="6" className={commandCenterActive ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.2)]"} />
+            </svg>
+            {commandCenterActive && (
+              <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#DA4E24] animate-pulse" />
+            )}
+          </div>
+          Command Center
+        </Link>
+      </div>
     </div>
   );
 
@@ -220,11 +245,11 @@ export default function Sidebar() {
   const collapsedContent = (
     <div className="flex flex-col items-center h-full py-4">
       <button
-        onClick={() => setCollapsed(false)}
+        onClick={(e) => { e.stopPropagation(); setCollapsed(false); }}
         className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.06)] transition-colors"
         title="Expand sidebar"
       >
-        <PanelLeftOpen className="w-4 h-4 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
+        <ChevronsRight className="w-4 h-4 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
       </button>
     </div>
   );
@@ -246,7 +271,7 @@ export default function Sidebar() {
 
       {/* Mobile sidebar */}
       <div className={cn(
-        "lg:hidden fixed inset-y-0 left-0 z-50 w-48 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] transform transition-transform duration-300",
+        "lg:hidden fixed inset-y-0 left-0 z-50 w-56 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] transform transition-transform duration-300",
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <button onClick={() => setMobileOpen(false)} className="absolute top-5 right-4 p-1 rounded text-[rgba(255,255,255,0.55)] hover:text-white">
@@ -260,8 +285,8 @@ export default function Sidebar() {
         className={cn(
           "hidden lg:flex flex-col flex-shrink-0 relative transition-all duration-300 ease-in-out",
           collapsed
-            ? hovered ? "w-56" : "w-10"
-            : hovered ? "w-56" : "w-48"
+            ? hovered ? "w-60" : "w-10"
+            : hovered ? "w-60" : "w-52"
         )}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => { setHovered(false); if (editingId) confirmRename(); }}

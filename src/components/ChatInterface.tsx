@@ -6,7 +6,7 @@ import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
@@ -315,13 +315,16 @@ function ProfileSettingsModal({ open, onClose, profile, onSaved }: {
                       <X className="w-3 h-3 text-[rgba(255,255,255,0.4)] hover:text-white cursor-pointer transition-colors" onClick={() => removeCompetitor(c)} />
                     </span>
                   ))}
-                  <form onSubmit={e => { e.preventDefault(); addCompetitor(); }} className="inline-flex">
+                  <form onSubmit={e => { e.preventDefault(); addCompetitor(); }} className="inline-flex items-center gap-1">
                     <input
                       value={newCompetitor}
                       onChange={e => setNewCompetitor(e.target.value)}
-                      placeholder="+ Add"
-                      className="w-20 px-3 py-1.5 rounded-full border border-dashed border-[rgba(255,255,255,0.15)] text-xs text-[rgba(255,255,255,0.6)] bg-transparent outline-none focus:border-[rgba(255,255,255,0.35)] placeholder-[rgba(255,255,255,0.35)] transition-colors"
+                      placeholder="Add competitor"
+                      className="w-24 px-3 py-1.5 rounded-full border border-dashed border-[rgba(255,255,255,0.15)] text-xs text-[rgba(255,255,255,0.6)] bg-transparent outline-none focus:border-[rgba(255,255,255,0.35)] placeholder-[rgba(255,255,255,0.35)] transition-colors"
                     />
+                    <button type="submit" className="w-6 h-6 rounded-full flex items-center justify-center text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] transition-colors" title="Add competitor">
+                      <PlusCircle className="w-4 h-4" />
+                    </button>
                   </form>
                 </div>
               </div>
@@ -1779,7 +1782,7 @@ export default function ChatInterface({
                     <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
                     <span className="text-sm text-[rgba(255,255,255,0.5)]">Publishing channels:</span>
                     <div className="flex items-center gap-1.5">
-                      {profileData.platforms.map(p => (
+                      {Array.from(new Set(profileData.platforms.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()))).map(p => (
                         <span key={p} className="text-sm px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-white font-medium">{p}</span>
                       ))}
                     </div>
@@ -2050,6 +2053,12 @@ export default function ChatInterface({
                           Add files or photos
                         </button>
 
+                        {/* Agents */}
+                        <Link href="/dashboard/agents" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Sparkles className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Agents
+                        </Link>
+
                         {/* Memory — opens attachment panel */}
                         <button type="button" onClick={openMemoryPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
@@ -2195,7 +2204,7 @@ export default function ChatInterface({
                               moreSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
                             )}
                           >
-                            <Settings className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                            <MoreHorizontal className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                             <span className="flex-1">More</span>
                             <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                           </button>
@@ -2386,7 +2395,10 @@ export default function ChatInterface({
               onClick={() => setProfileModalOpen(true)}
               className="flex items-center gap-2 hover:opacity-80 transition-opacity group"
             >
-              <Cloud className="w-4 h-4 text-[rgba(255,255,255,0.5)] group-hover:text-[rgba(255,255,255,0.7)] transition-colors flex-shrink-0" />
+              <span className="relative flex-shrink-0">
+                <Cloud className="w-4 h-4 text-[rgba(255,255,255,0.5)] group-hover:text-[rgba(255,255,255,0.7)] transition-colors" />
+                <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-blue-500 border border-[#0A0A0A]" title="Connected" />
+              </span>
               <span className="text-sm text-white group-hover:text-white transition-colors font-medium">
                 {profileData?.business_name || "Set up profile"}
               </span>

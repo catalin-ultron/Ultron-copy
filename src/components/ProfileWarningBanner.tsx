@@ -22,18 +22,17 @@ export default function ProfileWarningBanner() {
 
       if (!profile) return;
 
-      const fields = [
+      // Core onboarding fields — only show banner if none of the key fields are filled
+      const coreFields = [
         profile.business_name,
-        profile.business_description,
-        profile.icp_template,
-        profile.voice_tone,
         profile.industry,
         profile.strategy,
+        profile.icp_template,
       ];
-      const filled = fields.filter(Boolean).length;
-      const completeness = Math.round((filled / fields.length) * 100);
+      const filled = coreFields.filter(Boolean).length;
 
-      if (completeness < 50) {
+      // Only show if user hasn't started profile at all (0-1 core fields)
+      if (filled <= 1) {
         setShow(true);
       }
     }

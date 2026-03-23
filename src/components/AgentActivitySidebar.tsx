@@ -196,7 +196,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
           href="/dashboard/mission-control/content"
           className="text-xs font-medium text-white px-3 py-1.5 rounded-lg bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.12)] hover:border-[rgba(255,255,255,0.15)] transition-colors"
         >
-          Outputs
+          OUTPUTS
         </Link>
       </div>
 

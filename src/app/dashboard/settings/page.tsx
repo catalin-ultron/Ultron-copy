@@ -9,7 +9,6 @@ import {
   Save,
   Loader2,
   User,
-  Building2,
   CreditCard,
   AlertTriangle,
   Check,
@@ -25,7 +24,6 @@ import {
   ChevronUp,
 } from "lucide-react";
 import type { CreditTransaction } from "@/lib/supabase";
-import { Globe } from "lucide-react";
 
 export default function SettingsPage() {
   const searchParams = useSearchParams();
@@ -365,104 +363,9 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 mb-6">
-            <Building2 className="w-5 h-5 text-white" />
-            <h3 className="text-sm font-heading font-semibold text-white">Business Profile</h3>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
-                Business name
-              </label>
-              <input
-                type="text"
-                value={profile.business_name || ""}
-                onChange={(e) => setProfile({ ...profile, business_name: e.target.value })}
-                className="input-field w-full"
-                placeholder="Your company name"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
-                <Globe className="w-3.5 h-3.5 inline mr-1.5 -mt-0.5" />
-                Website URL
-              </label>
-              <input
-                type="url"
-                value={profile.website_url || ""}
-                onChange={(e) => setProfile({ ...profile, website_url: e.target.value })}
-                className="input-field w-full"
-                placeholder="https://yoursite.com"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
-              Business description
-            </label>
-            <textarea
-              value={profile.business_description || ""}
-              onChange={(e) => setProfile({ ...profile, business_description: e.target.value })}
-              className="input-field w-full h-24 resize-none"
-              placeholder="What does your business do?"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
-              Ideal Customer Profile (ICP)
-            </label>
-            <textarea
-              value={profile.icp_description || ""}
-              onChange={(e) => setProfile({ ...profile, icp_description: e.target.value })}
-              className="input-field w-full h-24 resize-none"
-              placeholder="Describe your ideal customer: industry, company size, role, pain points..."
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
-              Voice / Tone
-            </label>
-            <input
-              type="text"
-              value={profile.voice_tone || ""}
-              onChange={(e) => setProfile({ ...profile, voice_tone: e.target.value })}
-              className="input-field w-full"
-              placeholder="e.g., Professional, conversational, witty, authoritative..."
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-[rgba(255,255,255,0.5)] mb-1.5">
-              Active platforms
-            </label>
-            <div className="flex flex-wrap gap-2">
-              {["linkedin", "twitter", "instagram", "substack", "blog", "email"].map((platform) => {
-                const isActive = profile.platforms?.includes(platform);
-                return (
-                  <button
-                    key={platform}
-                    onClick={() => {
-                      const current = profile.platforms || [];
-                      setProfile({
-                        ...profile,
-                        platforms: isActive
-                          ? current.filter((p) => p !== platform)
-                          : [...current, platform],
-                      });
-                    }}
-                    className={cn(
-                      "px-3 py-1.5 rounded-lg text-sm font-medium capitalize transition-colors border",
-                      isActive
-                        ? "bg-[rgba(218,78,36,0.1)] text-[#DA4E24] border-[rgba(218,78,36,0.2)]"
-                        : "bg-transparent text-[rgba(255,255,255,0.5)] border-[rgba(255,255,255,0.08)] hover:text-[rgba(255,255,255,0.5)]"
-                    )}
-                  >
-                    {platform}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <p className="text-xs text-[rgba(255,255,255,0.35)] mt-2">
+            Business profile settings are managed from the chat Configurations panel.
+          </p>
         </div>
 
         <div className="flex items-center gap-3 mt-6 pt-6 border-t border-[rgba(255,255,255,0.06)]">
@@ -693,8 +596,8 @@ export default function SettingsPage() {
         </div>
       </section>
 
-      {/* Section 3: Connected Channels */}
-      <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
+      {/* Section 3: Connected Channels — hidden for now */}
+      {false && <section className="border border-[rgba(255,255,255,0.08)] rounded-xl p-6">
         <div className="flex items-center gap-3 mb-6">
           <Send className="w-5 h-5 text-[#DA4E24]" />
           <h2 className="text-base font-heading font-semibold text-white">Connected Channels</h2>
@@ -752,7 +655,7 @@ export default function SettingsPage() {
             );
           })}
         </div>
-      </section>
+      </section>}
 
       {/* Section 4: Danger Zone */}
       <section className="rounded-xl p-6 border border-[rgba(255,255,255,0.08)]">
