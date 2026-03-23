@@ -15,7 +15,7 @@ html {
 }
 
 body {
-  background: #111111;
+  background: #1a1a1a;
   color: #FFFFFF;
   font-family: "IBM Plex Sans", sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -102,21 +102,9 @@ h1, h2, h3, h4, h5, h6 {
   .pill-active:hover { background: #E8622C; border-color: #E8622C; }
 }
 
-/* ========== AMBIENT BACKGROUND GLOW ========== */
+/* ========== AMBIENT BACKGROUND GLOW (disabled — clean dark bg) ========== */
 .ambient-glow {
-  position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
-}
-.ambient-glow::before {
-  content: ""; position: absolute; bottom: -20%; left: -10%;
-  width: 50%; height: 50%;
-  background: radial-gradient(ellipse at center, rgba(218, 78, 36, 0.06) 0%, transparent 70%);
-  filter: blur(80px);
-}
-.ambient-glow::after {
-  content: ""; position: absolute; bottom: -15%; right: -10%;
-  width: 45%; height: 50%;
-  background: radial-gradient(ellipse at center, rgba(218, 78, 36, 0.03) 0%, transparent 70%);
-  filter: blur(80px);
+  display: none;
 }
 
 /* ========== APP FRAME ========== */
