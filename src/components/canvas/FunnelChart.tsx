@@ -216,7 +216,7 @@ export default function FunnelChart({ stages, insights }: FunnelChartProps) {
                         color: `rgba(218, 78, 36, ${opacity})`,
                       }}
                     >
-                      {stage.count.toLocaleString()}
+                      {(stage.count ?? 0).toLocaleString()}
                     </span>
                     <span
                       className="text-[11px] font-mono font-bold tabular-nums px-2.5 py-1 rounded-lg"
