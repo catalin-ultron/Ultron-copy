@@ -449,12 +449,42 @@ const QUICK_TASKS = [
 ];
 
 // ── Category pills for empty state (Claude-style) ────────────────────────────
-const CATEGORY_PILLS: { icon: React.ComponentType<{ className?: string }>; label: string; prompt: string }[] = [
-  { icon: Search, label: "Research", prompt: "Research " },
-  { icon: Crosshair, label: "Prospect", prompt: "Find leads " },
-  { icon: Mail, label: "Outreach", prompt: "Draft an outreach sequence " },
-  { icon: Activity, label: "Content", prompt: "Write a LinkedIn post " },
-  { icon: Target, label: "Strategize", prompt: "Help me build a strategy " },
+const CATEGORY_PILLS: { icon: React.ComponentType<{ className?: string }>; label: string; prompt: string; suggestions: string[] }[] = [
+  { icon: Search, label: "Research", prompt: "Research ", suggestions: [
+    "Research competitors in my industry",
+    "Find market trends for my niche",
+    "Analyze a company before outreach",
+    "Research buying signals for my ICP",
+    "Find industry reports and data",
+  ]},
+  { icon: Crosshair, label: "Prospect", prompt: "Find leads ", suggestions: [
+    "Find decision-makers at target companies",
+    "Build a lead list for my ICP",
+    "Identify high-intent prospects",
+    "Find companies hiring for roles I sell to",
+    "Score and prioritize my existing leads",
+  ]},
+  { icon: Mail, label: "Outreach", prompt: "Draft an outreach sequence ", suggestions: [
+    "Write a cold email sequence",
+    "Create a LinkedIn connection message",
+    "Draft a follow-up after no response",
+    "Write a re-engagement email for cold leads",
+    "Create a multi-channel outreach cadence",
+  ]},
+  { icon: Activity, label: "Content", prompt: "Write a LinkedIn post ", suggestions: [
+    "Write a thought leadership LinkedIn post",
+    "Create a content calendar for this month",
+    "Draft a case study from a recent win",
+    "Write an engaging newsletter intro",
+    "Create a carousel post outline",
+  ]},
+  { icon: Target, label: "Strategize", prompt: "Help me build a strategy ", suggestions: [
+    "Build a go-to-market strategy",
+    "Create a quarterly sales plan",
+    "Design my ideal customer profile",
+    "Plan a product launch campaign",
+    "Develop a competitive positioning strategy",
+  ]},
 ];
 
 // ── Markdown renderer for assistant messages ────────────────────────────────
@@ -970,6 +1000,7 @@ export default function ChatInterface({
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [activePill, setActivePill] = useState<string | null>(null);
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [styleSubOpen, setStyleSubOpen] = useState(false);
   const [selectedCanvas, setSelectedCanvas] = useState<string | null>(null);
@@ -1464,12 +1495,79 @@ export default function ChatInterface({
   return (
     <div className="flex flex-col h-full">
       {/* Messages or Empty State */}
-      <div className="flex-1 overflow-y-auto px-6 py-8">
+      <div className={cn("flex-1 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
         {isEmpty ? (
-          <div className="flex flex-col items-center justify-center h-full">
-            <h1 className="text-3xl font-heading font-semibold text-white tracking-tight mb-6">
+          <div className="max-w-3xl mx-auto w-full pb-4">
+            <h1 className="text-3xl font-heading font-semibold text-white tracking-tight mb-4 text-center">
               {firstName ? `${firstName}, what are you working on?` : "What are you working on?"}
             </h1>
+
+            {/* Pills row */}
+            <div className="flex items-center justify-center gap-2 mb-3">
+              {CATEGORY_PILLS.map(pill => {
+                const Icon = pill.icon;
+                const isActive = activePill === pill.label;
+                return (
+                  <button
+                    key={pill.label}
+                    onClick={() => setActivePill(isActive ? null : pill.label)}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all text-xs",
+                      isActive
+                        ? "border-[rgba(255,255,255,0.2)] text-white bg-[rgba(255,255,255,0.06)]"
+                        : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)]"
+                    )}
+                  >
+                    <Icon className="w-3 h-3" />
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Suggestion dropdown — appears when a pill is active */}
+            {activePill && (() => {
+              const pill = CATEGORY_PILLS.find(p => p.label === activePill);
+              if (!pill) return null;
+              const Icon = pill.icon;
+              return (
+                <div className="mb-3 border border-[rgba(255,255,255,0.08)] rounded-xl bg-[rgba(255,255,255,0.02)] overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <div className="flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
+                      <Icon className="w-3.5 h-3.5" />
+                      <span className="text-xs font-medium">{pill.label}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActivePill(null)}
+                      className="text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="border-t border-[rgba(255,255,255,0.06)]">
+                    {pill.suggestions.map((suggestion, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          setInput(suggestion);
+                          setActivePill(null);
+                          setTimeout(() => {
+                            textareaRef.current?.focus();
+                            autoResizeTextarea();
+                          }, 0);
+                        }}
+                        className="w-full flex items-center justify-between px-4 py-2.5 text-left text-sm text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
+                      >
+                        <span>{suggestion}</span>
+                        <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-[rgba(255,255,255,0.3)]" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         ) : (
         <>
@@ -2253,24 +2351,6 @@ export default function ChatInterface({
             ) : null; })()}
           </div>
 
-          {/* Category pills — only on empty state */}
-          {isEmpty && (
-            <div className="flex items-center justify-center gap-2 mt-2">
-              {CATEGORY_PILLS.map(pill => {
-                const Icon = pill.icon;
-                return (
-                  <button
-                    key={pill.label}
-                    onClick={() => { setInput(pill.prompt); setTimeout(() => textareaRef.current?.focus(), 0); }}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)] transition-all text-xs"
-                  >
-                    <Icon className="w-3 h-3" />
-                    {pill.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
         </div>
       </div>
 
