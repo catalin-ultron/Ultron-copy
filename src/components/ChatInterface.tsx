@@ -193,9 +193,18 @@ function ProfileSettingsModal({ open, onClose }: { open: boolean; onClose: () =>
               <p className="text-[10px] text-[rgba(255,255,255,0.35)]">Configure how Ultron understands your business</p>
             </div>
           </div>
-          <button onClick={onClose} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors p-1">
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1">
+            <Link
+              href="/dashboard/settings"
+              className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors p-1"
+              title="Account Settings"
+            >
+              <Settings className="w-4 h-4" />
+            </Link>
+            <button onClick={onClose} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors p-1">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Tab navigation */}
@@ -1607,7 +1616,7 @@ export default function ChatInterface({
                 "w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform flex-shrink-0",
                 profileContextExpanded && "rotate-90"
               )} />
-              <span className="text-xs text-[rgba(255,255,255,0.4)] group-hover:text-[rgba(255,255,255,0.6)] transition-colors">
+              <span className="text-xs text-[rgba(255,255,255,0.6)] group-hover:text-[rgba(255,255,255,0.8)] transition-colors">
                 Configurations
               </span>
             </button>

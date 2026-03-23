@@ -9,15 +9,12 @@ import { Trash2 } from "lucide-react";
 import {
   FolderKanban,
   Plus,
-  User,
   Menu,
   X,
   PanelLeftClose,
   PanelLeftOpen,
   Shield,
   Users,
-  Brain,
-  Target,
 } from "lucide-react";
 
 interface ConversationItem {
@@ -31,8 +28,6 @@ const navItems = [
   { href: "/dashboard", label: "Command Center", icon: Shield },
   { href: "/dashboard/chat", label: "Projects", icon: FolderKanban },
   { href: "/dashboard/agents", label: "Agents", icon: Users },
-  { href: "/dashboard/leads", label: "Leads", icon: Target },
-  { href: "/dashboard/memory", label: "Memory", icon: Brain },
 ];
 
 export default function Sidebar() {
@@ -170,16 +165,8 @@ export default function Sidebar() {
       {/* Spacer when not on chat */}
       {!isOnChat && <div className="flex-1" />}
 
-      {/* Bottom */}
-      <div className="py-5 space-y-0.5 border-t border-[rgba(255,255,255,0.04)] px-3">
-        <Link
-          href="/dashboard/settings"
-          className="flex items-center gap-3 px-3 py-2 rounded-lg text-[13px] text-[rgba(255,255,255,0.55)] hover:text-[rgba(255,255,255,0.65)] transition-all duration-200"
-        >
-          <User className="w-[16px] h-[16px] text-[rgba(255,255,255,0.25)]" />
-          My account
-        </Link>
-      </div>
+      {/* Bottom spacer */}
+      <div className="py-3" />
     </div>
   );
 
@@ -213,7 +200,7 @@ export default function Sidebar() {
 
       {/* Mobile sidebar */}
       <div className={cn(
-        "lg:hidden fixed inset-y-0 left-0 z-50 w-60 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] transform transition-transform duration-300",
+        "lg:hidden fixed inset-y-0 left-0 z-50 w-48 bg-[#0A0A0A] border-r border-[rgba(255,255,255,0.06)] transform transition-transform duration-300",
         mobileOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         <button onClick={() => setMobileOpen(false)} className="absolute top-5 right-4 p-1 rounded text-[rgba(255,255,255,0.55)] hover:text-white">
@@ -223,7 +210,7 @@ export default function Sidebar() {
       </div>
 
       {/* Desktop sidebar */}
-      <aside className={cn("hidden lg:flex flex-col flex-shrink-0 relative transition-all duration-200", collapsed ? "w-10" : "w-60")}>
+      <aside className={cn("hidden lg:flex flex-col flex-shrink-0 relative transition-all duration-200", collapsed ? "w-10" : "w-48")}>
         <div className="absolute inset-0 bg-[#0A0A0A]" />
         <div className="absolute top-0 right-0 bottom-0 w-px bg-[rgba(255,255,255,0.06)]" />
         <div className="relative z-10 flex flex-col h-full">
