@@ -929,7 +929,7 @@ export default function ChatInterface({
                   >
                     {selectedModels.size === 1 ? (
                       <>
-                        <Image src={MODELS.find(m => m.id === Array.from(selectedModels)[0])?.logo || MODELS[0].logo} alt="" width={14} height={14} className="rounded-sm flex-shrink-0" />
+                        <img src={MODELS.find(m => m.id === Array.from(selectedModels)[0])?.logo || MODELS[0].logo} alt="" width={14} height={14} className="rounded-sm flex-shrink-0" />
                         <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">{MODELS.find(m => m.id === Array.from(selectedModels)[0])?.label || MODELS[0].label}</span>
                       </>
                     ) : (
@@ -950,7 +950,7 @@ export default function ChatInterface({
                             i < MODELS.length - 1 && "border-b border-[rgba(255,255,255,0.04)]"
                           )}
                         >
-                          <Image src={model.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" />
+                          <img src={model.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" />
                           <span className="flex-1 text-left">{model.label}</span>
                           <span className={cn(
                             "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
