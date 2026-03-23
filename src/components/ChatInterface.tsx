@@ -6,7 +6,7 @@ import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Camera, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
@@ -1006,6 +1006,7 @@ export default function ChatInterface({
   const [activePill, setActivePill] = useState<string | null>(null);
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [styleSubOpen, setStyleSubOpen] = useState(false);
+  const [moreSubOpen, setMoreSubOpen] = useState(false);
   const [selectedCanvas, setSelectedCanvas] = useState<string | null>(null);
   const [selectedStyle, setSelectedStyle] = useState("custom");
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -1129,7 +1130,7 @@ export default function ChatInterface({
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !integrationsRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
-      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setStyleSubOpen(false); setIntegrationsOpen(false); }
+      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setStyleSubOpen(false); setIntegrationsOpen(false); setMoreSubOpen(false); }
       if (canvasOpen && !canvasRef.current?.contains(e.target as Node)) setCanvasOpen(false);
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
@@ -2045,7 +2046,7 @@ export default function ChatInterface({
                   <div className="relative" ref={plusMenuRef}>
                     <button
                       type="button"
-                      onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); setStyleSubOpen(false); }}
+                      onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); setStyleSubOpen(false); setMoreSubOpen(false); }}
                       className={cn(
                         "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
                         plusMenuOpen
@@ -2063,21 +2064,40 @@ export default function ChatInterface({
                           Add files or photos
                         </button>
 
-                        {/* Take a screenshot */}
-                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
-                          <Camera className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                          Take a screenshot
+                        {/* Memory — opens attachment panel */}
+                        <button type="button" onClick={openMemoryPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Memory
+                          {selectedMemories.length > 0 && (
+                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedMemories.length}</span>
+                          )}
                         </button>
+
+                        {/* Leads — opens attachment panel */}
+                        <button type="button" onClick={openLeadsPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Leads
+                          {selectedLeads.length > 0 && (
+                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedLeads.length}</span>
+                          )}
+                        </button>
+
+                        {/* Web search — always on */}
+                        <div className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] border-b border-[rgba(255,255,255,0.04)]">
+                          <Search className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          <span className="flex-1">Web search</span>
+                          <Check className="w-3 h-3 text-[#DA4E24]" />
+                        </div>
 
                         {/* Tools / Integrations → submenu */}
                         <div
                           className="relative"
-                          onMouseEnter={() => { setIntegrationsOpen(true); setStyleSubOpen(false); }}
+                          onMouseEnter={() => { setIntegrationsOpen(true); setStyleSubOpen(false); setMoreSubOpen(false); }}
                           onMouseLeave={() => setIntegrationsOpen(false)}
                         >
                           <button
                             type="button"
-                            onClick={() => { setIntegrationsOpen(!integrationsOpen); setStyleSubOpen(false); }}
+                            onClick={(e) => { e.stopPropagation(); setIntegrationsOpen(!integrationsOpen); setStyleSubOpen(false); setMoreSubOpen(false); }}
                             className={cn(
                               "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]",
                               integrationsOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
@@ -2090,13 +2110,17 @@ export default function ChatInterface({
                             <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                           </button>
                           {integrationsOpen && (
-                            <div className="absolute left-full bottom-0 -ml-1 pl-2 z-[60]">
+                            <div
+                              className="absolute left-full bottom-0 pl-1 z-[60]"
+                              onMouseEnter={() => setIntegrationsOpen(true)}
+                              onMouseLeave={() => setIntegrationsOpen(false)}
+                            >
                               <div className="w-48 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] max-h-[320px] overflow-y-auto">
                               {INTEGRATIONS.map((item, i) => (
                                 <button
                                   key={item.id}
                                   type="button"
-                                  onClick={() => toggleIntegration(item.id)}
+                                  onClick={(e) => { e.stopPropagation(); toggleIntegration(item.id); }}
                                   className={cn(
                                     "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors hover:bg-[rgba(255,255,255,0.04)]",
                                     selectedIntegrations.has(item.id) ? "text-white" : "text-[rgba(255,255,255,0.5)]",
@@ -2124,42 +2148,17 @@ export default function ChatInterface({
                           )}
                         </div>
 
-                        {/* Memory — opens attachment panel */}
-                        <button type="button" onClick={openMemoryPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
-                          <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                          Memory
-                          {selectedMemories.length > 0 && (
-                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedMemories.length}</span>
-                          )}
-                        </button>
-
-                        {/* Leads — opens attachment panel */}
-                        <button type="button" onClick={openLeadsPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
-                          <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                          Leads
-                          {selectedLeads.length > 0 && (
-                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedLeads.length}</span>
-                          )}
-                        </button>
-
-                        {/* Web search — always on */}
-                        <div className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] border-b border-[rgba(255,255,255,0.04)]">
-                          <Search className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                          <span className="flex-1">Web search</span>
-                          <Check className="w-3 h-3 text-[#DA4E24]" />
-                        </div>
-
                         {/* Use style → submenu */}
                         <div
                           className="relative"
-                          onMouseEnter={() => { setStyleSubOpen(true); }}
+                          onMouseEnter={() => { setStyleSubOpen(true); setIntegrationsOpen(false); setMoreSubOpen(false); }}
                           onMouseLeave={() => setStyleSubOpen(false)}
                         >
                           <button
                             type="button"
-                            onClick={() => { setStyleSubOpen(!styleSubOpen); }}
+                            onClick={() => { setStyleSubOpen(!styleSubOpen); setIntegrationsOpen(false); setMoreSubOpen(false); }}
                             className={cn(
-                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl",
+                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]",
                               styleSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
                             )}
                           >
@@ -2168,7 +2167,11 @@ export default function ChatInterface({
                             <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                           </button>
                           {styleSubOpen && (
-                            <div className="absolute left-full bottom-0 -ml-1 pl-2 z-[60]">
+                            <div
+                              className="absolute left-full bottom-0 pl-1 z-[60]"
+                              onMouseEnter={() => setStyleSubOpen(true)}
+                              onMouseLeave={() => setStyleSubOpen(false)}
+                            >
                               <div className="w-40 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
                                 {STYLE_OPTIONS.map((style, i) => (
                                   <button
@@ -2186,6 +2189,59 @@ export default function ChatInterface({
                                     <span className="flex-1">{style.label}</span>
                                     {selectedStyle === style.id && <Check className="w-3 h-3 text-[#DA4E24]" />}
                                   </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* More → submenu */}
+                        <div
+                          className="relative"
+                          onMouseEnter={() => { setMoreSubOpen(true); setIntegrationsOpen(false); setStyleSubOpen(false); }}
+                          onMouseLeave={() => setMoreSubOpen(false)}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => { setMoreSubOpen(!moreSubOpen); setIntegrationsOpen(false); setStyleSubOpen(false); }}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl",
+                              moreSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
+                            )}
+                          >
+                            <Settings className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                            <span className="flex-1">More</span>
+                            <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
+                          </button>
+                          {moreSubOpen && (
+                            <div
+                              className="absolute left-full bottom-0 pl-1 z-[60]"
+                              onMouseEnter={() => setMoreSubOpen(true)}
+                              onMouseLeave={() => setMoreSubOpen(false)}
+                            >
+                              <div className="w-48 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+                                {[
+                                  { label: "Client Kit", href: "https://www.51ultron.com/client-kit/" },
+                                  { label: "RFP Builder", href: "https://www.51ultron.com/rfp/" },
+                                  { label: "Agent Library", href: "https://www.51ultron.com/agents-map/" },
+                                  { label: "Documentation", href: "https://docs.51ultron.com/get-started/introduction" },
+                                  { label: "Support", href: "https://www.51ultron.com/contact/" },
+                                ].map((item, i, arr) => (
+                                  <a
+                                    key={item.label}
+                                    href={item.href}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className={cn(
+                                      "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left",
+                                      i === 0 && "rounded-t-xl",
+                                      i === arr.length - 1 && "rounded-b-xl",
+                                      i < arr.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
+                                    )}
+                                  >
+                                    <span className="flex-1">{item.label}</span>
+                                    <ExternalLink className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
+                                  </a>
                                 ))}
                               </div>
                             </div>
