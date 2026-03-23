@@ -1067,7 +1067,7 @@ export default function ChatInterface({
                     <ChevronDown className={cn("w-3 h-3 transition-transform", selectedCanvas ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]", canvasOpen && "rotate-180")} />
                   </button>
                   {canvasOpen && (
-                    <div className="absolute bottom-full left-0 mb-1.5 w-64 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[400px] overflow-y-auto">
+                    <div className="absolute bottom-full left-0 mb-1.5 w-64 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[400px] overflow-y-auto">
                       {CANVAS_TYPES.map((canvas, i) => {
                         const Icon = canvas.icon;
                         return (
@@ -1120,7 +1120,7 @@ export default function ChatInterface({
                     <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform", integrationsOpen && "rotate-180")} />
                   </button>
                   {integrationsOpen && (
-                    <div className="absolute bottom-full left-0 mb-1.5 w-48 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+                    <div className="absolute bottom-full left-0 mb-1.5 w-48 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
                       <div className="max-h-[280px] overflow-y-auto">
                         {INTEGRATIONS.map((item, i) => (
                           <button
@@ -1193,7 +1193,7 @@ export default function ChatInterface({
 
               {/* Memory attachment panel */}
               {memoryPanelOpen && (
-                <div ref={memoryPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
+                <div ref={memoryPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
                   <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
                     <Brain className="w-3.5 h-3.5 text-[#A78BFA]" />
                     <span className="text-xs font-medium text-white">Attach Memory</span>
@@ -1253,7 +1253,7 @@ export default function ChatInterface({
 
               {/* Leads attachment panel */}
               {leadsPanelOpen && (
-                <div ref={leadsPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
+                <div ref={leadsPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
                   <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
                     <Users className="w-3.5 h-3.5 text-[#60A5FA]" />
                     <span className="text-xs font-medium text-white">Attach Leads</span>
@@ -1340,7 +1340,7 @@ export default function ChatInterface({
                       <Plus className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
                     </button>
                     {plusMenuOpen && (
-                      <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50">
+                      <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50">
                         {/* Add files or photos */}
                         <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]">
                           <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
@@ -1390,7 +1390,7 @@ export default function ChatInterface({
                             <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                           </button>
                           {canvasSubOpen && (
-                            <div className="absolute left-full bottom-0 ml-1 w-56 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60] max-h-[360px] overflow-y-auto">
+                            <div className="absolute left-full bottom-0 ml-1 w-56 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60] max-h-[360px] overflow-y-auto">
                               {CANVAS_TYPES.map((canvas, i) => {
                                 const Icon = canvas.icon;
                                 return (
@@ -1452,7 +1452,7 @@ export default function ChatInterface({
                             <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                           </button>
                           {styleSubOpen && (
-                            <div className="absolute left-full bottom-0 ml-1 w-40 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60]">
+                            <div className="absolute left-full bottom-0 ml-1 w-40 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60]">
                               {STYLE_OPTIONS.map((style, i) => (
                                 <button
                                   key={style.id}
@@ -1495,7 +1495,7 @@ export default function ChatInterface({
                       <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.25)] transition-transform", modelOpen && "rotate-180")} />
                     </button>
                     {modelOpen && (
-                      <div className="absolute bottom-full right-0 mb-1.5 w-44 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                      <div className="absolute bottom-full right-0 mb-1.5 w-44 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
                         {MODELS.map((model, i) => (
                           <button
                             key={model.id}

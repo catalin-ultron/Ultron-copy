@@ -626,7 +626,7 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
 
 export default function CanvasDemoPage() {
   return (
-    <div className="min-h-screen bg-[#0a0a0f] text-white p-6 lg:p-10">
+    <div className="min-h-screen bg-[#0A0A0A] text-white p-6 lg:p-10">
       <div className="max-w-5xl mx-auto space-y-12">
         {/* Header */}
         <div className="space-y-3 pt-4">

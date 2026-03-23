@@ -181,7 +181,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"
           onClick={(e) => { if (e.target === e.currentTarget) closeModal(); }}
         >
-          <div className="bg-[#141414] border border-[rgba(255,255,255,0.1)] rounded-2xl p-6 w-full max-w-md mx-4 shadow-2xl">
+          <div className="bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-2xl p-6 w-full max-w-md mx-4 shadow-2xl">
             {/* Modal header */}
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3">
