@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Check, X, ChevronRight } from "lucide-react";
+import { X, ChevronRight, Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 // ── Variable types ───────────────────────────────────────────────────────────
@@ -12,19 +12,33 @@ export interface TemplateVariable {
   key: string;           // matches [key] in template
   label: string;         // display label e.g. "What market?"
   type: VariableType;
-  options?: string[];    // for single_select / multi_select
+  options?: { id: string; label: string; sub?: string }[] | string[];
   placeholder?: string;  // for text_input
 }
 
+// Normalize options to always be { id, label, sub? }
+function normalizeOptions(options?: TemplateVariable["options"]): { id: string; label: string; sub?: string }[] {
+  if (!options) return [];
+  return options.map(o => typeof o === "string" ? { id: o, label: o } : o);
+}
+
 // ── Variable config for canvas prompts ──────────────────────────────────────
-// Maps canvas prompt variable keys to their picker config
 
 export const TEMPLATE_VARIABLES: Record<string, TemplateVariable> = {
   market: {
     key: "market",
     label: "What market?",
     type: "single_select",
-    options: ["SaaS", "Fintech", "Healthcare", "E-commerce", "AI/ML", "Cybersecurity", "EdTech", "Real Estate"],
+    options: [
+      { id: "SaaS", label: "B2B SaaS", sub: "Software-as-a-service platforms" },
+      { id: "Fintech", label: "Fintech / Finance", sub: "Payments, banking, lending, insurance" },
+      { id: "Healthcare", label: "Healthcare / HealthTech", sub: "Digital health, telemedicine, wellness" },
+      { id: "E-commerce", label: "E-commerce / DTC", sub: "Online retail, marketplaces, D2C brands" },
+      { id: "AI/ML", label: "AI / Machine Learning", sub: "AI-native products, data platforms" },
+      { id: "Cybersecurity", label: "Cybersecurity", sub: "Security tools, compliance, identity" },
+      { id: "EdTech", label: "EdTech", sub: "Learning platforms, training, upskilling" },
+      { id: "Real Estate", label: "Real Estate / PropTech", sub: "Property tech, listings, management" },
+    ],
   },
   "Option A": {
     key: "Option A",
@@ -56,7 +70,7 @@ export function extractVariables(template: string): TemplateVariable[] {
   const vars: TemplateVariable[] = [];
 
   for (const match of matches) {
-    const key = match.slice(1, -1); // strip [ ]
+    const key = match.slice(1, -1);
     if (seen.has(key)) continue;
     seen.add(key);
 
@@ -64,7 +78,6 @@ export function extractVariables(template: string): TemplateVariable[] {
     if (config) {
       vars.push(config);
     } else {
-      // Default to text_input for unknown variables
       vars.push({
         key,
         label: key,
@@ -87,7 +100,7 @@ export function substituteVariables(template: string, values: Record<string, str
   return result;
 }
 
-// ── Single Select (Radio Card style) ────────────────────────────────────────
+// ── Single Select — RadioCard style (matches Ultron Profile wizard) ─────────
 
 function SingleSelect({
   variable,
@@ -98,34 +111,56 @@ function SingleSelect({
   value: string;
   onChange: (val: string) => void;
 }) {
+  const options = normalizeOptions(variable.options);
   return (
     <div>
-      <label className="text-[11px] font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 block">
+      <label className="text-xs font-medium text-[rgba(255,255,255,0.6)] mb-2 block">
         {variable.label}
       </label>
-      <div className="flex flex-wrap gap-1.5">
-        {variable.options?.map((option) => (
-          <button
-            key={option}
-            type="button"
-            onClick={() => onChange(option)}
-            className={cn(
-              "px-3 py-1.5 rounded-lg text-xs font-medium transition-all border",
-              value === option
-                ? "bg-[rgba(218,78,36,0.12)] border-[rgba(218,78,36,0.4)] text-[#DA4E24]"
-                : "bg-[rgba(255,255,255,0.03)] border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] hover:border-[rgba(255,255,255,0.15)] hover:text-[rgba(255,255,255,0.8)]"
-            )}
-          >
-            {value === option && <Check className="w-3 h-3 inline mr-1 -mt-0.5" />}
-            {option}
-          </button>
-        ))}
+      <div className="space-y-1.5">
+        {options.map((option) => {
+          const selected = value === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => onChange(option.id)}
+              className={cn(
+                "w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border text-left transition-all",
+                selected
+                  ? "border-[rgba(255,255,255,0.25)] bg-[rgba(255,255,255,0.06)]"
+                  : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)]"
+              )}
+            >
+              {/* Radio circle indicator */}
+              <div className={cn(
+                "w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0",
+                selected ? "border-white" : "border-[rgba(255,255,255,0.2)]"
+              )}>
+                {selected && <div className="w-2 h-2 rounded-full bg-white" />}
+              </div>
+              <div className="flex-1 min-w-0">
+                <span className={cn(
+                  "text-sm font-medium block",
+                  selected ? "text-white" : "text-[rgba(255,255,255,0.7)]"
+                )}>
+                  {option.label}
+                </span>
+                {option.sub && (
+                  <span className="text-xs text-[rgba(255,255,255,0.4)] block mt-0.5">
+                    {option.sub}
+                  </span>
+                )}
+              </div>
+            </button>
+          );
+        })}
       </div>
     </div>
   );
 }
 
-// ── Multi Select (Chip/Pill style) ──────────────────────────────────────────
+// ── Multi Select — Chip/Pill style (matches Profile platforms style) ────────
 
 function MultiSelect({
   variable,
@@ -136,37 +171,38 @@ function MultiSelect({
   value: string;
   onChange: (val: string) => void;
 }) {
+  const options = normalizeOptions(variable.options);
   const selected = new Set(value ? value.split(", ") : []);
 
-  const toggle = (option: string) => {
+  const toggle = (optionId: string) => {
     const next = new Set(selected);
-    if (next.has(option)) next.delete(option);
-    else next.add(option);
+    if (next.has(optionId)) next.delete(optionId);
+    else next.add(optionId);
     onChange(Array.from(next).join(", "));
   };
 
   return (
     <div>
-      <label className="text-[11px] font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 block">
+      <label className="text-xs font-medium text-[rgba(255,255,255,0.6)] mb-2 block">
         {variable.label}
       </label>
-      <div className="flex flex-wrap gap-1.5">
-        {variable.options?.map((option) => {
-          const active = selected.has(option);
+      <div className="flex flex-wrap gap-2">
+        {options.map((option) => {
+          const active = selected.has(option.id);
           return (
             <button
-              key={option}
+              key={option.id}
               type="button"
-              onClick={() => toggle(option)}
+              onClick={() => toggle(option.id)}
               className={cn(
-                "inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium transition-all border",
+                "px-3.5 py-2 rounded-full text-xs border transition-all",
                 active
-                  ? "bg-[rgba(218,78,36,0.12)] border-[rgba(218,78,36,0.4)] text-[#DA4E24]"
-                  : "bg-[rgba(255,255,255,0.03)] border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:border-[rgba(255,255,255,0.15)]"
+                  ? "border-[rgba(255,255,255,0.3)] bg-[rgba(255,255,255,0.1)] text-white font-medium"
+                  : "border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.5)] hover:border-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.8)]"
               )}
             >
-              {active && <Check className="w-3 h-3" />}
-              {option}
+              {active && <Check className="w-3 h-3 inline mr-1 -mt-0.5" />}
+              {option.label}
             </button>
           );
         })}
@@ -175,7 +211,7 @@ function MultiSelect({
   );
 }
 
-// ── Text Input ──────────────────────────────────────────────────────────────
+// ── Text Input (matches Profile input style) ────────────────────────────────
 
 function TextInput({
   variable,
@@ -188,7 +224,7 @@ function TextInput({
 }) {
   return (
     <div>
-      <label className="text-[11px] font-medium text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-1.5 block">
+      <label className="text-xs font-medium text-[rgba(255,255,255,0.6)] mb-2 block">
         {variable.label}
       </label>
       <input
@@ -196,7 +232,7 @@ function TextInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={variable.placeholder}
-        className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.1)] rounded-lg px-3 py-1.5 text-sm text-white placeholder-[rgba(255,255,255,0.3)] outline-none focus:border-[rgba(218,78,36,0.4)] transition-colors"
+        className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.1)] rounded-xl px-4 py-3 text-sm text-white placeholder-[rgba(255,255,255,0.3)] outline-none focus:border-[rgba(255,255,255,0.3)] transition-colors"
       />
     </div>
   );
@@ -225,7 +261,7 @@ export default function TemplatePicker({
   });
 
   return (
-    <div className="mx-4 mb-2 p-4 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.08)] space-y-4">
+    <div className="mx-4 mb-2 p-4 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.08)] space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium text-[rgba(255,255,255,0.6)]">
@@ -234,7 +270,7 @@ export default function TemplatePicker({
         <button
           type="button"
           onClick={onCancel}
-          className="text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors"
+          className="text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)]"
         >
           <X className="w-3.5 h-3.5" />
         </button>
@@ -260,7 +296,7 @@ export default function TemplatePicker({
         onClick={() => onSubmit(values)}
         disabled={!allFilled}
         className={cn(
-          "w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg text-xs font-medium transition-all",
+          "w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium transition-all",
           allFilled
             ? "bg-[#DA4E24] text-white hover:bg-[#c44420]"
             : "bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.25)] cursor-not-allowed border border-[rgba(255,255,255,0.06)]"

@@ -2,7 +2,8 @@
 
 import { memo, useMemo } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
-import { injectBrandLogos, BRAND_MAP } from "@/lib/brand-logos";
+import rehypeRaw from "rehype-raw";
+import { injectBrandLogos } from "@/lib/brand-logos";
 
 export const mdComponents: Components = {
   p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
@@ -31,35 +32,13 @@ export const mdComponents: Components = {
   table: ({ children }) => <div className="overflow-x-auto mb-3 last:mb-0"><table className="text-xs w-full">{children}</table></div>,
   th: ({ children }) => <th className="text-left font-medium text-[rgba(255,255,255,0.5)] pb-1.5 pr-4 border-b border-[rgba(255,255,255,0.06)]">{children}</th>,
   td: ({ children }) => <td className="py-1.5 pr-4 text-[rgba(255,255,255,0.8)] border-b border-[rgba(255,255,255,0.04)]">{children}</td>,
-  // Brand logo images — rendered inline as tiny icons
-  img: ({ src, alt }) => {
-    // Check if this is a brand logo (alt text matches a brand name)
-    const isBrand = alt && BRAND_MAP.has(alt.toLowerCase());
-    if (isBrand && src) {
-      return (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={src}
-          alt=""
-          width={14}
-          height={14}
-          className="inline-block align-middle mx-[2px] -mt-[1px] rounded-sm"
-          style={{ width: 14, height: 14 }}
-          onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
-        />
-      );
-    }
-    // Regular images
-    // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={alt || ""} className="max-w-full rounded-lg my-2" />;
-  },
 };
 
 const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
   const processed = useMemo(() => injectBrandLogos(content), [content]);
 
   return (
-    <ReactMarkdown components={mdComponents}>
+    <ReactMarkdown components={mdComponents} rehypePlugins={[rehypeRaw]}>
       {processed}
     </ReactMarkdown>
   );

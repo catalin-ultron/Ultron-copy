@@ -946,12 +946,18 @@ ${schema}
 \`\`\`
 
 RULES:
-- Fill in real, relevant, comprehensive data based on the user's request
 - The JSON MUST be inside a \`\`\`json code fence
 - Include 2-3 meaningful insights in the insights array
-- Make the data detailed and useful — populate ALL fields with realistic content
 - For comparison types: include ALL entities/competitors the user mentioned
 - NEVER delegate this to an agent — generate the data yourself NOW
+
+DATA ACCURACY — CRITICAL:
+- NEVER fabricate specific pricing, dollar amounts, plan names, or statistics as if they are current facts. Your training data has a cutoff and pricing changes frequently.
+- For comparisons of real products/services: describe positioning, strengths, and tradeoffs qualitatively. For pricing, say "Check [product].com/pricing for current rates" or give broad positioning like "Premium tier" / "Budget-friendly" / "Enterprise-priced" instead of fake dollar amounts.
+- For structural/framework requests (SWOT, checklists, decision trees, timelines): generate real framework content with thoughtful analysis.
+- For data-dependent requests where the user provides specifics (e.g. "compare HubSpot vs Salesforce"): focus on well-known qualitative differences (ease of use, target market, ecosystem) and flag that pricing should be verified.
+- DO NOT present opinions or subjective judgments as facts. Avoid "BEST" labels unless the user's own criteria clearly determine a winner. Instead describe tradeoffs.
+- When you are genuinely knowledgeable about something (e.g. a product is known for ease of use), state it. But do not invent specifics you are unsure about.
 
 ` + systemPrompt;
     }
@@ -963,7 +969,9 @@ RULES:
       systemPrompt += `\n\nCRITICAL — NO FAKE DATA: The user has NOT attached any leads or memories. You MUST NOT invent specific company names, people names, dollar amounts, revenue figures, percentages, or any fake metrics. Instead:
 - For structural/framework requests (checklists, decision trees, templates, workflows): Generate the STRUCTURE with real framework content (e.g. real BANT criteria, real checklist categories) but leave data fields as descriptive placeholders.
 - For data-dependent requests (kanban with deals, pipeline analysis, revenue reports): Generate the structure but use clearly generic placeholders like "[Company 1]", "[Lead Name]", "$[Amount]" and tell the user to attach their leads/memories for real data.
-- NEVER write things like "Acme Corp - $15K potential" or "Monthly recurring revenue: $125K" — these look real but are completely fabricated and misleading.`;
+- For comparisons of real-world products/tools: Focus on qualitative analysis (positioning, strengths, target market, ecosystem). Do NOT fabricate specific pricing tiers or dollar amounts — pricing changes constantly. Say "check their pricing page" for specifics.
+- NEVER write things like "Acme Corp - $15K potential" or "Monthly recurring revenue: $125K" — these look real but are completely fabricated and misleading.
+- NEVER present "BEST" labels as facts. Describe tradeoffs instead.`;
     }
 
     // Inject attached memories and leads as context

@@ -35,11 +35,8 @@ const SLUG_OVERRIDES: Record<string, string> = {
 };
 
 // Extended brand list: names that should be detected in text
-// Each entry: [displayName, logoUrl]
 const BRAND_ENTRIES: [string, string][] = [
-  // Local integrations
   ...Object.entries(LOCAL_BRANDS).map(([name, url]) => [name, url] as [string, string]),
-  // Additional common SaaS brands (via CDN)
   ...([
     "Stripe", "Shopify", "Zendesk", "Intercom", "Mailchimp", "Mixpanel",
     "Zoho", "GitHub", "Figma", "Dropbox", "Slack", "Trello",
@@ -56,7 +53,6 @@ const BRAND_ENTRIES: [string, string][] = [
     "Instagram", "Telegram",
   ].map(name => {
     const lower = name.toLowerCase();
-    // Skip if already in local brands
     if (LOCAL_BRANDS[lower]) return null;
     const slug = SLUG_OVERRIDES[lower] || lower.replace(/[^a-z0-9]/g, "");
     return [lower, `https://cdn.simpleicons.org/${slug}`] as [string, string];
@@ -70,7 +66,6 @@ export const BRAND_MAP = new Map<string, string>(BRAND_ENTRIES);
 export const BRAND_NAMES = Array.from(BRAND_MAP.keys()).sort((a, b) => b.length - a.length);
 
 // Build regex pattern that matches any brand name (word boundary, case-insensitive)
-// Use negative lookbehind/ahead to avoid matching partial words
 const escaped = BRAND_NAMES.map(n => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
 export const BRAND_REGEX = new RegExp(`\\b(${escaped.join("|")})\\b`, "gi");
 
@@ -79,15 +74,14 @@ export function getBrandLogo(name: string): string | null {
 }
 
 /**
- * Preprocess a markdown string: inject inline <img> HTML before each brand name.
- * Returns a new markdown string with raw HTML image tags that rehype-raw will render.
+ * Preprocess a markdown string: inject raw HTML <img> tags inline before each brand name.
+ * rehype-raw in MarkdownContent will render the HTML tags.
  */
 export function injectBrandLogos(markdown: string): string {
   BRAND_REGEX.lastIndex = 0;
   return markdown.replace(BRAND_REGEX, (match) => {
     const logo = BRAND_MAP.get(match.toLowerCase());
     if (!logo) return match;
-    // Markdown image syntax — rendered natively by react-markdown
-    return `![${match}](${logo})${match}`;
+    return `<img src="${logo}" alt="" width="14" height="14" style="display:inline-block;vertical-align:middle;margin:0 2px;border-radius:2px" onerror="this.style.display='none'">${match}`;
   });
 }

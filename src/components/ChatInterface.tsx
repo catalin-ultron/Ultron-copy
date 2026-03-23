@@ -811,72 +811,79 @@ function extractStreamingPreview(rawJson: string): StreamingCanvasPreview {
   return preview;
 }
 
-// Streaming preview component — shows structured build progress
+// Streaming preview component — terminal-style build log (Claude Code inspired)
 function CanvasStreamingPreview({ rawJson }: { rawJson: string }) {
   const preview = extractStreamingPreview(rawJson);
   const typeInfo = preview.type ? CANVAS_TYPE_LABELS[preview.type] : null;
   const label = typeInfo?.label || (preview.type ? preview.type.replace(/_/g, " ") : "Canvas");
 
   return (
-    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
-      {/* Header */}
-      <div className="flex items-center gap-2.5 px-4 py-3 border-b border-white/[0.04]">
-        <div className="relative flex items-center justify-center w-5 h-5">
-          <div className="absolute inset-0 rounded-full border border-white/10 border-t-white/40 animate-spin" />
+    <div className="rounded-xl border border-white/[0.06] bg-[#0A0A0A] overflow-hidden font-mono">
+      {/* Header bar — dark terminal style */}
+      <div className="flex items-center gap-2.5 px-4 py-2.5 bg-white/[0.03] border-b border-white/[0.06]">
+        <div className="relative flex items-center justify-center w-4 h-4">
+          <div className="absolute inset-0 rounded-full border-2 border-transparent border-t-[#DA4E24] animate-spin" />
         </div>
-        <span className="text-xs font-semibold text-white/60 uppercase tracking-wider">
+        <span className="text-[11px] font-medium text-white/50 uppercase tracking-widest">
           Building {label}
         </span>
         {preview.itemCount > 0 && (
-          <span className="text-[10px] text-white/25 tabular-nums ml-auto">
+          <span className="text-[10px] text-white/20 tabular-nums ml-auto">
             {preview.itemCount} item{preview.itemCount !== 1 ? "s" : ""}
           </span>
         )}
       </div>
 
-      {/* Structured content */}
-      <div className="px-4 py-3 space-y-2">
-        {/* Title */}
+      {/* Terminal-style build log */}
+      <div className="px-4 py-3 space-y-0.5 text-[12px] leading-[1.6]">
+        {/* Title line */}
         {preview.title && (
           <div className="flex items-center gap-2">
-            <div className="w-1 h-1 rounded-full bg-white/20" />
-            <span className="text-[13px] font-medium text-white/70">{preview.title}</span>
+            <span className="text-[#DA4E24]/60 select-none">▸</span>
+            <span className="text-white/60">{preview.title}</span>
           </div>
         )}
 
-        {/* Sections */}
-        {preview.sections.length > 0 && (
-          <div className="pl-3 space-y-1.5 border-l border-white/[0.06]">
-            {preview.sections.map((section, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <div className="w-1 h-1 rounded-full bg-white/15" />
-                <span className="text-xs text-white/40">{section}</span>
-                {i === preview.sections.length - 1 && (
-                  <div className="flex gap-0.5 ml-1">
-                    <div className="w-1 h-1 rounded-full bg-white/20 animate-pulse" />
-                    <div className="w-1 h-1 rounded-full bg-white/15 animate-pulse" style={{ animationDelay: "0.2s" }} />
-                    <div className="w-1 h-1 rounded-full bg-white/10 animate-pulse" style={{ animationDelay: "0.4s" }} />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Items preview */}
-        {preview.items.length > 0 && (
-          <div className={cn("space-y-1 border-l border-white/[0.06]", preview.sections.length > 0 ? "pl-6 ml-3" : "pl-3")}>
-            {preview.items.map((item, i) => (
-              <div key={i} className="flex items-center gap-2">
-                <div className="w-1 h-1 rounded-full bg-white/10" />
-                <span className="text-[11px] text-white/30 truncate">{item}</span>
-              </div>
-            ))}
-            {preview.itemCount > preview.items.length && (
-              <span className="text-[10px] text-white/15 pl-3">
-                +{preview.itemCount - preview.items.length} more
+        {/* Section lines — each section is a tree entry */}
+        {preview.sections.map((section, i) => {
+          const isLast = i === preview.sections.length - 1;
+          return (
+            <div key={i} className="flex items-center gap-2">
+              <span className="text-white/15 select-none">{isLast ? "└" : "├"}</span>
+              <span className={cn("text-white/40", isLast && "text-white/50")}>
+                {section}
               </span>
-            )}
+              {isLast && (
+                <span className="text-white/20 animate-pulse">···</span>
+              )}
+            </div>
+          );
+        })}
+
+        {/* Item lines — nested under sections */}
+        {preview.items.length > 0 && preview.items.map((item, i) => {
+          const isLast = i === preview.items.length - 1 && preview.itemCount <= preview.items.length;
+          return (
+            <div key={`item-${i}`} className="flex items-center gap-2 pl-4">
+              <span className="text-white/10 select-none">{isLast ? "└" : "├"}</span>
+              <span className="text-white/25 truncate">{item}</span>
+            </div>
+          );
+        })}
+
+        {/* Overflow count */}
+        {preview.itemCount > preview.items.length && (
+          <div className="flex items-center gap-2 pl-4">
+            <span className="text-white/10 select-none">└</span>
+            <span className="text-white/15">+{preview.itemCount - preview.items.length} more</span>
+          </div>
+        )}
+
+        {/* Cursor blink line */}
+        {preview.sections.length === 0 && preview.items.length === 0 && !preview.title && (
+          <div className="flex items-center gap-1.5">
+            <span className="text-[#DA4E24]/60 select-none">▸</span>
+            <span className="text-white/20 animate-pulse">Parsing structure···</span>
           </div>
         )}
       </div>
