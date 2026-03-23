@@ -1742,7 +1742,7 @@ export default function ChatInterface({
               {profileContextExpanded && (
                 <span
                   onClick={(e) => { e.stopPropagation(); setProfileModalOpen(true); setProfileContextExpanded(false); }}
-                  className="text-sm text-[rgba(255,255,255,0.45)] hover:text-white transition-colors cursor-pointer"
+                  className="text-sm text-[#DA4E24] hover:text-[#E8622C] transition-colors cursor-pointer font-medium"
                 >
                   Edit Profile
                 </span>
@@ -1757,7 +1757,7 @@ export default function ChatInterface({
                   <div>
                     <div className="flex items-center gap-2 mb-0.5">
                       <UserCheck className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                      <span className="text-sm text-white font-medium">[{ICPS.find(p => p.id === profileData?.icp_template)?.label || "Not set"}]</span>
+                      <span className="text-sm text-white font-medium">{ICPS.find(p => p.id === profileData?.icp_template)?.label || "Not set"}</span>
                     </div>
                     <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{ICPS.find(p => p.id === profileData?.icp_template)?.buyers || "Select your ICP"}</span>
                   </div>
@@ -1765,7 +1765,7 @@ export default function ChatInterface({
                   <div>
                     <div className="flex items-center gap-2 mb-0.5">
                       <Megaphone className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                      <span className="text-sm text-white font-medium">[{TONES.find(p => p.id === profileData?.voice_tone)?.label || "Not set"}]</span>
+                      <span className="text-sm text-white font-medium">{TONES.find(p => p.id === profileData?.voice_tone)?.label || "Not set"}</span>
                     </div>
                     <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{TONES.find(p => p.id === profileData?.voice_tone)?.sub || "Select your tone"}</span>
                   </div>
@@ -1773,7 +1773,7 @@ export default function ChatInterface({
                   <div>
                     <div className="flex items-center gap-2 mb-0.5">
                       <Briefcase className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                      <span className="text-sm text-white font-medium">[{INDUSTRIES.find(p => p.id === profileData?.industry)?.label || "Not set"}]</span>
+                      <span className="text-sm text-white font-medium">{INDUSTRIES.find(p => p.id === profileData?.industry)?.label || "Not set"}</span>
                     </div>
                     <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{INDUSTRIES.find(p => p.id === profileData?.industry)?.sub || "Select your industry"}</span>
                   </div>
@@ -1781,7 +1781,7 @@ export default function ChatInterface({
                   <div>
                     <div className="flex items-center gap-2 mb-0.5">
                       <Target className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                      <span className="text-sm text-white font-medium">[{STRATEGIES.find(p => p.id === profileData?.strategy)?.label || "Not set"}]</span>
+                      <span className="text-sm text-white font-medium">{STRATEGIES.find(p => p.id === profileData?.strategy)?.label || "Not set"}</span>
                     </div>
                     <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{STRATEGIES.find(p => p.id === profileData?.strategy)?.sub || "Select your strategy"}</span>
                   </div>
@@ -1790,10 +1790,10 @@ export default function ChatInterface({
                 {profileData?.platforms && profileData.platforms.length > 0 && (
                   <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
                     <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                    <span className="text-xs text-[rgba(255,255,255,0.5)]">Selected publishing channels:</span>
+                    <span className="text-sm text-[rgba(255,255,255,0.5)]">Publishing channels:</span>
                     <div className="flex items-center gap-1.5">
                       {profileData.platforms.map(p => (
-                        <span key={p} className="text-xs px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.7)] font-medium">[{p}]</span>
+                        <span key={p} className="text-sm px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-white font-medium">{p}</span>
                       ))}
                     </div>
                   </div>
