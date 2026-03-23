@@ -1692,7 +1692,7 @@ export default function ChatInterface({
                   onKeyDown={handleKeyDown}
                   placeholder={dailyLimitReached ? "Daily limit reached — upgrade to continue" : "Message Ultron or type / to assign agents"}
                   rows={1}
-                  className="w-full bg-transparent text-white placeholder-[rgba(255,255,255,0.2)] resize-none text-sm outline-none min-h-[32px] max-h-[160px] leading-relaxed"
+                  className="w-full bg-transparent text-white placeholder-[rgba(255,255,255,0.45)] resize-none text-sm outline-none min-h-[32px] max-h-[160px] leading-relaxed"
                   disabled={chatDisabled}
                 />
               </div>
@@ -1917,7 +1917,7 @@ export default function ChatInterface({
                         "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
                         plusMenuOpen
                           ? "bg-[#DA4E24] text-white"
-                          : "bg-transparent text-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:text-white"
+                          : "bg-transparent text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.2)] hover:border-[rgba(255,255,255,0.4)] hover:text-white"
                       )}
                     >
                       <Plus className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
@@ -2071,7 +2071,7 @@ export default function ChatInterface({
                         "flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors",
                         selectedCanvas
                           ? "border border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.08)]"
-                          : "text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]"
+                          : "text-[rgba(255,255,255,0.55)] hover:text-[rgba(255,255,255,0.75)]"
                       )}
                     >
                       <LayoutGrid className={cn("w-3.5 h-3.5", selectedCanvas ? "text-[#DA4E24]" : "text-current")} />
@@ -2089,7 +2089,7 @@ export default function ChatInterface({
                           </button>
                         </>
                       ) : (
-                        <span className="text-xs text-[rgba(255,255,255,0.3)]">Templates</span>
+                        <span className="text-xs text-[rgba(255,255,255,0.55)]">Templates</span>
                       )}
                     </button>
                     {canvasOpen && (
