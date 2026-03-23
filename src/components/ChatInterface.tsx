@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
@@ -248,8 +249,8 @@ function ExecutionPlanSteps({
 
       {/* Streaming cursor */}
       {isStreaming && (
-        <span className="inline-flex items-center gap-2 mb-3 text-[rgba(255,255,255,0.4)]">
-          <span className="text-xs animate-pulse">Processing...</span>
+        <span className="inline-flex items-center gap-2 mb-3">
+          <span className="text-xs animate-pulse text-[#DA4E24]">Processing...</span>
         </span>
       )}
 
@@ -393,6 +394,7 @@ export default function ChatInterface({
   onConversationCreated,
   onAgentDispatched,
 }: ChatInterfaceProps) {
+  const router = useRouter();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -860,8 +862,8 @@ export default function ChatInterface({
                       </div>
                     )
                   ) : (
-                    <span className="inline-flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
-                      <span className="text-xs animate-pulse">{THINKING_MESSAGES[thinkingIndex]}</span>
+                    <span className="inline-flex items-center gap-2">
+                      <span className="text-xs animate-pulse text-[#DA4E24]">{THINKING_MESSAGES[thinkingIndex]}</span>
                     </span>
                   )}
                 </div>
@@ -1059,9 +1061,9 @@ export default function ChatInterface({
                       <Plus className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
                     </button>
                     {plusMenuOpen && (
-                      <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                      <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50">
                         {/* Add files or photos */}
-                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]">
                           <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                           Add files or photos
                         </button>
@@ -1072,32 +1074,38 @@ export default function ChatInterface({
                           Take a screenshot
                         </button>
 
-                        {/* Memory */}
-                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                        {/* Memory — navigates to /dashboard/memory */}
+                        <button type="button" onClick={() => { setPlusMenuOpen(false); router.push("/dashboard/memory"); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                           Memory
                         </button>
 
-                        {/* Leads */}
-                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                        {/* Leads — navigates to /dashboard/leads */}
+                        <button type="button" onClick={() => { setPlusMenuOpen(false); router.push("/dashboard/leads"); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                           Leads
                         </button>
 
                         {/* Canvas → submenu */}
-                        <div className="relative">
+                        <div
+                          className="relative"
+                          onMouseEnter={() => { setCanvasSubOpen(true); setStyleSubOpen(false); }}
+                          onMouseLeave={() => setCanvasSubOpen(false)}
+                        >
                           <button
                             type="button"
-                            onMouseEnter={() => { setCanvasSubOpen(true); setStyleSubOpen(false); }}
-                            onClick={() => setCanvasSubOpen(!canvasSubOpen)}
-                            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]"
+                            onClick={() => { setCanvasSubOpen(!canvasSubOpen); setStyleSubOpen(false); }}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]",
+                              canvasSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
+                            )}
                           >
                             <LayoutGrid className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                             <span className="flex-1">Canvas</span>
                             <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                           </button>
                           {canvasSubOpen && (
-                            <div className="absolute left-full top-0 ml-1 w-52 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50 max-h-[320px] overflow-y-auto">
+                            <div className="absolute left-full bottom-0 ml-1 w-52 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60] max-h-[360px] overflow-y-auto">
                               {CANVAS_TYPES.map((canvas, i) => (
                                 <button
                                   key={canvas.id}
@@ -1106,6 +1114,8 @@ export default function ChatInterface({
                                   className={cn(
                                     "w-full flex flex-col px-3.5 py-2 text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
                                     selectedCanvas === canvas.id && "bg-[rgba(218,78,36,0.08)]",
+                                    i === 0 && "rounded-t-xl",
+                                    i === CANVAS_TYPES.length - 1 && "rounded-b-xl",
                                     i < CANVAS_TYPES.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
                                   )}
                                 >
@@ -1125,19 +1135,25 @@ export default function ChatInterface({
                         </div>
 
                         {/* Use style → submenu */}
-                        <div className="relative">
+                        <div
+                          className="relative"
+                          onMouseEnter={() => { setStyleSubOpen(true); setCanvasSubOpen(false); }}
+                          onMouseLeave={() => setStyleSubOpen(false)}
+                        >
                           <button
                             type="button"
-                            onMouseEnter={() => { setStyleSubOpen(true); setCanvasSubOpen(false); }}
-                            onClick={() => setStyleSubOpen(!styleSubOpen)}
-                            className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left"
+                            onClick={() => { setStyleSubOpen(!styleSubOpen); setCanvasSubOpen(false); }}
+                            className={cn(
+                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl",
+                              styleSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
+                            )}
                           >
                             <Palette className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                             <span className="flex-1">Use style</span>
                             <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                           </button>
                           {styleSubOpen && (
-                            <div className="absolute left-full top-0 ml-1 w-40 bg-[#111] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
+                            <div className="absolute left-full bottom-0 ml-1 w-40 bg-[#161616] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-[60]">
                               {STYLE_OPTIONS.map((style, i) => (
                                 <button
                                   key={style.id}
@@ -1146,6 +1162,8 @@ export default function ChatInterface({
                                   className={cn(
                                     "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
                                     selectedStyle === style.id ? "text-white" : "text-[rgba(255,255,255,0.5)]",
+                                    i === 0 && "rounded-t-xl",
+                                    i === STYLE_OPTIONS.length - 1 && "rounded-b-xl",
                                     i < STYLE_OPTIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
                                   )}
                                 >
