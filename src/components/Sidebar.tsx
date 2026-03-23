@@ -173,11 +173,14 @@ export default function Sidebar() {
                   />
                 </div>
               ) : (
-                <button
+                <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => dispatchAction("select", session.id, session.department)}
                   onDoubleClick={() => startRename(session.id, session.title || "")}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); dispatchAction("select", session.id, session.department); } }}
                   className={cn(
-                    "w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] transition-all duration-200",
+                    "w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-[12px] transition-all duration-200 cursor-pointer",
                     activeSessionId === session.id
                       ? "text-white bg-[rgba(255,255,255,0.06)]"
                       : "text-[rgba(255,255,255,0.45)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.03)]"
@@ -198,7 +201,7 @@ export default function Sidebar() {
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
-                </button>
+                </div>
               )}
             </div>
           ))}
