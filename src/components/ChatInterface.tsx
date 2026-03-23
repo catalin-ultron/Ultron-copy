@@ -11,6 +11,7 @@ import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
 import CanvasBlock from "@/components/canvas/CanvasBlock";
+import TemplatePicker, { extractVariables, substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
 
 type ChatMessage = {
   id: string;
@@ -1104,6 +1105,9 @@ export default function ChatInterface({
   const [moreSubOpen, setMoreSubOpen] = useState(false);
   const [selectedCanvas, setSelectedCanvas] = useState<string | null>(null);
   const [selectedStyle, setSelectedStyle] = useState("custom");
+  // Template variable picker state
+  const [pickerVars, setPickerVars] = useState<TemplateVariable[]>([]);
+  const [pickerTemplate, setPickerTemplate] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [webSearchOn] = useState(true);
   // Memory & Leads attachment panels
@@ -1337,6 +1341,8 @@ export default function ChatInterface({
     const userMessage = input.trim();
     setInput("");
     setSelectedCanvas(null);
+    setPickerVars([]);
+    setPickerTemplate(null);
     setSelectedMemories([]);
     setSelectedLeads([]);
     setMemoryPanelOpen(false);
@@ -1908,6 +1914,24 @@ export default function ChatInterface({
             )}
             <form onSubmit={handleSubmit}>
 
+              {/* Template variable picker */}
+              {pickerVars.length > 0 && pickerTemplate && (
+                <TemplatePicker
+                  variables={pickerVars}
+                  onSubmit={(values) => {
+                    const finalPrompt = substituteVariables(pickerTemplate, values);
+                    setPickerVars([]);
+                    setPickerTemplate(null);
+                    sendMessage(finalPrompt);
+                  }}
+                  onCancel={() => {
+                    setPickerVars([]);
+                    setPickerTemplate(null);
+                    setSelectedCanvas(null);
+                  }}
+                />
+              )}
+
               {/* Textarea */}
               <div className="px-4 pt-2 pb-2">
                 <textarea
@@ -2403,9 +2427,23 @@ export default function ChatInterface({
                               onClick={() => {
                                 setSelectedCanvas(canvas.id);
                                 setCanvasOpen(false);
-                                if (!input.trim() && CANVAS_PROMPTS[canvas.id]) {
-                                  setInput(CANVAS_PROMPTS[canvas.id]);
-                                  setTimeout(() => textareaRef.current?.focus(), 0);
+                                const prompt = CANVAS_PROMPTS[canvas.id];
+                                if (prompt) {
+                                  const vars = extractVariables(prompt);
+                                  if (vars.length > 0) {
+                                    // Has variables — show picker
+                                    setPickerTemplate(prompt);
+                                    setPickerVars(vars);
+                                    setInput("");
+                                  } else {
+                                    // No variables — set directly
+                                    if (!input.trim()) {
+                                      setInput(prompt);
+                                      setTimeout(() => textareaRef.current?.focus(), 0);
+                                    }
+                                    setPickerTemplate(null);
+                                    setPickerVars([]);
+                                  }
                                 }
                               }}
                               className={cn(
