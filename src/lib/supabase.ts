@@ -26,6 +26,7 @@ export type Profile = {
   workspace_code: string | null;
   plan: string;
   onboarding_completed: boolean;
+  onboarding_wizard_dismissed: boolean;
   stripe_customer_id: string | null;
   stripe_subscription_id: string | null;
   credit_balance: number;

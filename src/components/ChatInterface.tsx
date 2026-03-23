@@ -6,7 +6,8 @@ import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes } from "lucide-react";
+import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
@@ -424,6 +425,213 @@ function ProfileSettingsModal({ open, onClose, profile, onSaved }: {
               {saving ? "Saving..." : "Save Profile"}
             </button>
           </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── Onboarding Wizard ────────────────────────────────────────────────────────
+
+function OnboardingWizard({ open, onClose, firstName, onOpenProfile, onOpenTemplates, onOpenSlash }: {
+  open: boolean;
+  onClose: () => void;
+  firstName: string;
+  onOpenProfile: () => void;
+  onOpenTemplates: () => void;
+  onOpenSlash: () => void;
+}) {
+  const router = useRouter();
+  const [dismissing, setDismissing] = useState(false);
+
+  const handleDismiss = async () => {
+    setDismissing(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        await fetch("/api/profile", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+          body: JSON.stringify({ onboarding_wizard_dismissed: true, updated_at: new Date().toISOString() }),
+        });
+      }
+    } catch { /* ignore */ }
+    onClose();
+    setDismissing(false);
+  };
+
+  if (!open) return null;
+
+  const sections = [
+    {
+      icon: User,
+      title: "Complete your profile",
+      subtitle: "Set me up with the right business context",
+      description: "Your profile helps me understand:",
+      bullets: [
+        "Who you sell to",
+        "What industry you operate in",
+        "How you want me to sound",
+        "What kind of outcomes you want me to optimize for",
+      ],
+      footer: "The better your profile, the better my outputs. Complete your profile before doing anything else.",
+      buttonLabel: "Complete Profile",
+      action: () => { onClose(); onOpenProfile(); },
+    },
+    {
+      icon: LayoutGrid,
+      title: "Use templates for instant value",
+      subtitle: "Start with a template and I will do the heavy lifting",
+      description: "Inside the chat box, you will find a library of pre-built templates across:",
+      bullets: [
+        "Marketing",
+        "Sales",
+        "Content",
+        "Finance",
+        "Fundraising",
+      ],
+      footer: "Choose one, and I will generate structured outputs, dashboards, and insights to help you quickly see what is missing, what can be improved, and what to do next. This is the fastest way to get a first result.",
+      buttonLabel: "Browse Templates",
+      action: () => { onClose(); onOpenTemplates(); },
+    },
+    {
+      icon: Terminal,
+      title: "Activate specialized agents",
+      subtitle: "Use agents when you want me to execute deeper work in parallel",
+      description: "If you want me to route work to specialized agents, use the / slash command in chat.",
+      bullets: [
+        "I will dispatch the right tasks across research, prospecting, outreach, strategy, and content",
+        "Work runs in parallel instead of one step at a time",
+      ],
+      footer: "Use this when you want more than a simple answer. Use it when you want execution.",
+      helperLine: "Best for: deeper research, multi-step tasks, prospecting, and agent workflows",
+      buttonLabel: "Learn Agent Commands",
+      action: () => { onClose(); onOpenSlash(); },
+    },
+    {
+      icon: Boxes,
+      title: "Build and deliver agent systems",
+      subtitle: "Create blueprints, deploy agents, and deliver work to clients",
+      description: "If you want to build and deliver agent systems:",
+      bullets: [
+        "Go to the Agents tab",
+        "Create a blueprint based on your client needs",
+        "Use the Request for Proposal builder to gather requirements",
+        "Finalize the spec and deploy the system",
+      ],
+      footer: "Once deployed, I can help spawn specialized subagents that run on demand. You can generate deliverables, share them through the client portal, and manage work from one place. This is how you turn Ultron into your operating layer for the businesses you serve.",
+      buttonLabel: "Go to Agents",
+      action: () => { onClose(); router.push("/dashboard/agents"); },
+    },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-2xl mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.8)] max-h-[85vh] flex flex-col">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 pt-6 pb-4">
+          <div>
+            <h2 className="text-xl font-semibold text-white">
+              {firstName ? `Welcome, ${firstName}` : "Welcome"}
+            </h2>
+            <p className="text-sm text-[rgba(255,255,255,0.5)] mt-1">
+              I will point you to a couple of fast tracks to get me set up for your business regardless of your stage.
+            </p>
+          </div>
+          <button onClick={onClose} className="text-[rgba(255,255,255,0.4)] hover:text-white transition-colors p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)]">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Intro text */}
+        <div className="px-6 pb-4">
+          <p className="text-sm text-[rgba(255,255,255,0.5)] leading-relaxed">
+            Start by completing your profile. The more context I have about your company, market, and goals, the better I can tailor strategy, content, outreach, and research to your exact needs.
+          </p>
+          <p className="text-sm text-[rgba(255,255,255,0.5)] leading-relaxed mt-2">
+            You can also switch my personality and operating mode depending on what you are working on.
+          </p>
+        </div>
+
+        {/* Divider */}
+        <div className="border-t border-[rgba(255,255,255,0.08)]" />
+
+        {/* Scrollable sections */}
+        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+          {sections.map((section, idx) => {
+            const Icon = section.icon;
+            return (
+              <div
+                key={idx}
+                className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 hover:border-[rgba(255,255,255,0.15)] transition-colors"
+              >
+                {/* Section header */}
+                <div className="flex items-center gap-3 mb-3">
+                  <div className="w-8 h-8 rounded-lg bg-[rgba(255,255,255,0.06)] flex items-center justify-center">
+                    <Icon className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-medium text-white">{section.title}</h3>
+                    <p className="text-xs text-[rgba(255,255,255,0.45)]">{section.subtitle}</p>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <p className="text-sm text-[rgba(255,255,255,0.5)] mb-3">{section.description}</p>
+
+                {/* Bullets */}
+                <div className="space-y-1.5 mb-3">
+                  {section.bullets.map((bullet, i) => (
+                    <div key={i} className="flex items-start gap-2.5">
+                      <div className="w-1 h-1 rounded-full bg-[rgba(255,255,255,0.35)] mt-1.5 flex-shrink-0" />
+                      <span className="text-sm text-white">{bullet}</span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Footer text */}
+                <p className="text-xs text-[rgba(255,255,255,0.4)] mb-4 leading-relaxed">{section.footer}</p>
+
+                {/* Helper line */}
+                {section.helperLine && (
+                  <p className="text-xs text-[rgba(255,255,255,0.3)] italic mb-4">{section.helperLine}</p>
+                )}
+
+                {/* Action button */}
+                <button
+                  onClick={section.action}
+                  className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all"
+                >
+                  {section.buttonLabel}
+                  <ArrowRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
+                </button>
+              </div>
+            );
+          })}
+
+          {/* Closing line */}
+          <p className="text-sm text-[rgba(255,255,255,0.4)] text-center pt-2 pb-1">
+            You do not need to learn everything at once. Start with your profile and one template, and I will guide the rest from there.
+          </p>
+        </div>
+
+        {/* Footer */}
+        <div className="border-t border-[rgba(255,255,255,0.08)]" />
+        <div className="flex items-center justify-end px-6 py-4 gap-3">
+          <button
+            onClick={handleDismiss}
+            disabled={dismissing}
+            className="px-4 py-2 rounded-lg text-sm text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+          >
+            Don&apos;t show again
+          </button>
+          <button
+            onClick={onClose}
+            className="px-5 py-2 rounded-lg text-sm bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)] transition-colors font-medium"
+          >
+            Got it
+          </button>
         </div>
       </div>
     </div>
@@ -1159,6 +1367,8 @@ export default function ChatInterface({
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileContextExpanded, setProfileContextExpanded] = useState(false);
   const [profileData, setProfileData] = useState<Profile | null>(null);
+  // Onboarding wizard state
+  const [onboardingWizardOpen, setOnboardingWizardOpen] = useState(false);
   // Slash command state
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashFilter, setSlashFilter] = useState("");
@@ -1714,6 +1924,23 @@ export default function ChatInterface({
                 </div>
               );
             })()}
+
+            {/* Onboarding wizard trigger — only show if not dismissed */}
+            {!profileData?.onboarding_wizard_dismissed && (
+              <div className="mt-4">
+                <button
+                  onClick={() => setOnboardingWizardOpen(true)}
+                  className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors group w-full"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
+                  <span className="text-xs text-[rgba(255,255,255,0.35)] group-hover:text-[rgba(255,255,255,0.6)] transition-colors">
+                    Here are the fastest ways to get value from Ultron
+                  </span>
+                  <div className="flex-1" />
+                  <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.5)] transition-colors" />
+                </button>
+              </div>
+            )}
           </div>
         ) : (
         <>
@@ -2610,6 +2837,22 @@ export default function ChatInterface({
 
       {/* Profile Settings Modal */}
       <ProfileSettingsModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} profile={profileData} onSaved={setProfileData} />
+
+      {/* Onboarding Wizard */}
+      <OnboardingWizard
+        open={onboardingWizardOpen}
+        onClose={() => setOnboardingWizardOpen(false)}
+        firstName={firstName}
+        onOpenProfile={() => setProfileModalOpen(true)}
+        onOpenTemplates={() => { setCanvasOpen(true); setModelOpen(false); setPlusMenuOpen(false); }}
+        onOpenSlash={() => {
+          setInput("/");
+          setSlashOpen(true);
+          setSlashFilter("");
+          setSlashSelectedIdx(0);
+          setTimeout(() => textareaRef.current?.focus(), 0);
+        }}
+      />
     </div>
   );
 }

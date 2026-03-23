@@ -67,6 +67,7 @@ export async function PATCH(req: Request) {
       "full_name", "business_name", "website_url", "business_description",
       "icp_description", "icp_template", "voice_tone", "platforms",
       "company_size", "company_stage", "industry", "strategy", "competitors",
+      "onboarding_wizard_dismissed",
       "updated_at",
     ];
     const updates: Record<string, unknown> = {};
