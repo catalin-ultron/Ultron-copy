@@ -1557,7 +1557,7 @@ export default function ChatInterface({
       </div>
 
       {/* Input bar */}
-      <div className="px-6 pb-6 pt-2">
+      <div className="px-6 pb-3 pt-2">
         <div className="max-w-3xl mx-auto">
           {/* Low balance warning banner */}
           {lowBalance && !dailyLimitReached && (
@@ -1590,10 +1590,10 @@ export default function ChatInterface({
             </div>
           )}
 
-          {/* Profile context bar — separate box above the chatbox */}
+          {/* Profile context bar — top of chatbox, no bottom border */}
           <div
             className={cn(
-              "border rounded-2xl transition-colors mb-2",
+              "border border-b-0 rounded-t-2xl transition-colors",
               dailyLimitReached
                 ? "border-[rgba(255,255,255,0.04)] opacity-50"
                 : "border-[rgba(255,255,255,0.08)]"
@@ -1674,9 +1674,9 @@ export default function ChatInterface({
             )}
           </div>
 
-          {/* Main chatbox — its own fully rounded border */}
+          {/* Main chatbox — bottom of shared border, no top border */}
           <div className={cn(
-            "border rounded-2xl transition-colors relative",
+            "border border-t-0 rounded-b-2xl transition-colors relative",
             dailyLimitReached
               ? "border-[rgba(255,255,255,0.04)] opacity-50"
               : "border-[rgba(255,255,255,0.08)]"
