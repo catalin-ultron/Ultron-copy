@@ -38,7 +38,6 @@ export default function Sidebar() {
   const [editValue, setEditValue] = useState("");
   const editInputRef = useRef<HTMLInputElement>(null);
   const isOnChat = pathname.startsWith("/dashboard/chat");
-  const [hovered, setHovered] = useState(false);
 
   // Listen for session data from chat page
   useEffect(() => {
@@ -94,7 +93,7 @@ export default function Sidebar() {
           Ultron
         </span>
         <button
-          onClick={(e) => { e.stopPropagation(); setCollapsed(true); setHovered(false); }}
+          onClick={() => setCollapsed(true)}
           className="flex-shrink-0 hidden lg:flex items-center justify-center w-6 h-6 rounded-md hover:bg-[rgba(255,255,255,0.06)] transition-colors ml-auto"
           title="Collapse sidebar"
         >
@@ -210,32 +209,62 @@ export default function Sidebar() {
       {!isOnChat && <div className="flex-1" />}
 
       {/* Command Center — bottom power button */}
-      <div className="px-3 pb-4 pt-2 mt-auto border-t border-[rgba(255,255,255,0.06)]">
+      <div className="px-3 pb-4 pt-2 mt-auto border-t border-[rgba(255,255,255,0.04)]">
         <Link
           href="/dashboard"
           onClick={() => setMobileOpen(false)}
           className={cn(
-            "flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 group",
+            "relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 group overflow-hidden",
             commandCenterActive
-              ? "bg-gradient-to-r from-[rgba(218,78,36,0.15)] to-[rgba(218,78,36,0.05)] border border-[rgba(218,78,36,0.25)] text-white"
-              : "text-[rgba(255,255,255,0.55)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] border border-transparent"
+              ? "text-white border border-[rgba(218,78,36,0.3)]"
+              : "text-[rgba(255,255,255,0.55)] hover:text-white border border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.1)]"
           )}
         >
-          {/* Radar/pulse icon for Command Center */}
+          {/* Subtle gradient background */}
           <div className={cn(
-            "relative w-5 h-5 flex items-center justify-center flex-shrink-0",
-          )}>
-            <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="12" cy="12" r="10" className={commandCenterActive ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]"} />
-              <circle cx="12" cy="12" r="6" className={commandCenterActive ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.2)]"} />
-              <circle cx="12" cy="12" r="2" className={commandCenterActive ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.15)]"} />
-              <line x1="12" y1="2" x2="12" y2="6" className={commandCenterActive ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.2)]"} />
+            "absolute inset-0 transition-opacity duration-300",
+            commandCenterActive
+              ? "opacity-100 bg-gradient-to-r from-[rgba(218,78,36,0.12)] via-[rgba(218,78,36,0.06)] to-transparent"
+              : "opacity-0 group-hover:opacity-100 bg-gradient-to-r from-[rgba(255,255,255,0.03)] to-transparent"
+          )} />
+          {/* Scan line effect when active */}
+          {commandCenterActive && (
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+              <div className="absolute inset-x-0 h-px bg-gradient-to-r from-transparent via-[rgba(218,78,36,0.4)] to-transparent animate-pulse" style={{ top: '50%' }} />
+            </div>
+          )}
+          {/* Icon */}
+          <div className="relative flex items-center justify-center w-5 h-5 flex-shrink-0">
+            <svg viewBox="0 0 24 24" fill="none" className="w-[18px] h-[18px]" strokeLinecap="round" strokeLinejoin="round">
+              {/* Outer ring */}
+              <circle cx="12" cy="12" r="10" strokeWidth="1" className={cn(
+                "transition-colors duration-300",
+                commandCenterActive ? "stroke-[#DA4E24]" : "stroke-[rgba(255,255,255,0.15)] group-hover:stroke-[rgba(255,255,255,0.25)]"
+              )} />
+              {/* Middle ring */}
+              <circle cx="12" cy="12" r="6" strokeWidth="1" className={cn(
+                "transition-colors duration-300",
+                commandCenterActive ? "stroke-[#DA4E24] opacity-70" : "stroke-[rgba(255,255,255,0.1)] group-hover:stroke-[rgba(255,255,255,0.2)]"
+              )} />
+              {/* Center dot */}
+              <circle cx="12" cy="12" r="2" className={cn(
+                "transition-colors duration-300",
+                commandCenterActive ? "fill-[#DA4E24]" : "fill-[rgba(255,255,255,0.15)] group-hover:fill-[rgba(255,255,255,0.3)]"
+              )} />
+              {/* Sweep line */}
+              <line x1="12" y1="12" x2="12" y2="3" strokeWidth="1.5" className={cn(
+                "transition-colors duration-300",
+                commandCenterActive ? "stroke-[#DA4E24]" : "stroke-[rgba(255,255,255,0.12)] group-hover:stroke-[rgba(255,255,255,0.2)]"
+              )} />
             </svg>
+            {/* Live indicator dot */}
             {commandCenterActive && (
-              <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#DA4E24] animate-pulse" />
+              <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#DA4E24]">
+                <span className="absolute inset-0 rounded-full bg-[#DA4E24] animate-ping opacity-75" />
+              </span>
             )}
           </div>
-          Command Center
+          <span className="relative">Command Center</span>
         </Link>
       </div>
     </div>
@@ -243,14 +272,37 @@ export default function Sidebar() {
 
   /* ─── Collapsed sidebar content (desktop only) ─── */
   const collapsedContent = (
-    <div className="flex flex-col items-center h-full py-4">
+    <div className="flex flex-col items-center h-full py-4 gap-3">
+      {/* Expand button */}
       <button
-        onClick={(e) => { e.stopPropagation(); setCollapsed(false); }}
+        onClick={() => setCollapsed(false)}
         className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.06)] transition-colors"
         title="Expand sidebar"
       >
         <ChevronsRight className="w-4 h-4 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)]" />
       </button>
+
+      {/* Spacer */}
+      <div className="flex-1" />
+
+      {/* Command Center icon when collapsed */}
+      <Link
+        href="/dashboard"
+        className={cn(
+          "p-2 rounded-lg transition-colors mb-2",
+          commandCenterActive
+            ? "text-[#DA4E24] bg-[rgba(218,78,36,0.1)]"
+            : "text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.06)]"
+        )}
+        title="Command Center"
+      >
+        <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" strokeLinecap="round" strokeLinejoin="round">
+          <circle cx="12" cy="12" r="10" strokeWidth="1.5" stroke="currentColor" />
+          <circle cx="12" cy="12" r="6" strokeWidth="1" stroke="currentColor" opacity="0.6" />
+          <circle cx="12" cy="12" r="2" fill="currentColor" />
+          <line x1="12" y1="12" x2="12" y2="3" strokeWidth="1.5" stroke="currentColor" />
+        </svg>
+      </Link>
     </div>
   );
 
@@ -280,21 +332,17 @@ export default function Sidebar() {
         {expandedContent}
       </div>
 
-      {/* Desktop sidebar */}
+      {/* Desktop sidebar — no hover expand, button-only toggle */}
       <aside
         className={cn(
           "hidden lg:flex flex-col flex-shrink-0 relative transition-all duration-300 ease-in-out",
-          collapsed
-            ? hovered ? "w-60" : "w-10"
-            : hovered ? "w-60" : "w-52"
+          collapsed ? "w-10" : "w-52"
         )}
-        onMouseEnter={() => setHovered(true)}
-        onMouseLeave={() => { setHovered(false); if (editingId) confirmRename(); }}
       >
         <div className="absolute inset-0 bg-[#0A0A0A]" />
         <div className="absolute top-0 right-0 bottom-0 w-px bg-[rgba(255,255,255,0.06)]" />
-        <div className="relative z-10 flex flex-col h-full">
-          {collapsed && !hovered ? collapsedContent : expandedContent}
+        <div className="relative z-10 flex flex-col h-full overflow-hidden">
+          {collapsed ? collapsedContent : expandedContent}
         </div>
       </aside>
     </>

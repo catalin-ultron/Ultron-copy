@@ -41,6 +41,15 @@ const config: Config = {
         xl: "12px",
         lg: "10px",
       },
+      animation: {
+        "logo-spin": "logoSpin 8s linear infinite",
+      },
+      keyframes: {
+        logoSpin: {
+          from: { transform: "rotate(0deg)" },
+          to: { transform: "rotate(360deg)" },
+        },
+      },
     },
   },
   plugins: [],

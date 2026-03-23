@@ -1491,6 +1491,17 @@ export default function ChatInterface({
       <div className={cn("flex-1 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
         {isEmpty ? (
           <div className="max-w-3xl mx-auto w-full pb-4">
+            {/* Spinning Ultron logo */}
+            <div className="flex justify-center mb-8">
+              <Image
+                src="/logo.png"
+                alt="Ultron"
+                width={80}
+                height={80}
+                className="animate-logo-spin rounded-2xl"
+              />
+            </div>
+
             <h1 className="text-3xl font-heading font-semibold text-white tracking-tight mb-4 text-center">
               {firstName ? `${firstName}, what are you working on?` : "What are you working on?"}
             </h1>
@@ -1507,8 +1518,8 @@ export default function ChatInterface({
                     className={cn(
                       "flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all text-xs",
                       isActive
-                        ? "border-[rgba(255,255,255,0.2)] text-white bg-[rgba(255,255,255,0.06)]"
-                        : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)]"
+                        ? "border-[rgba(255,255,255,0.25)] text-white bg-[rgba(255,255,255,0.08)]"
+                        : "border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.6)] hover:text-white hover:border-[rgba(255,255,255,0.2)] hover:bg-[rgba(255,255,255,0.04)]"
                     )}
                   >
                     <Icon className="w-3 h-3" />
