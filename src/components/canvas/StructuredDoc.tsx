@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { CheckCircle, FileText, AlertCircle } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { cn } from "@/lib/utils";
-import { surface, brand } from "./shared/tokens";
+import { brand, text, tpl } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -57,14 +57,10 @@ function MetadataBar({ metadata }: { metadata: Metadata }) {
       {entries.map((entry) => (
         <span
           key={entry.label}
-          className={cn(
-            "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px]",
-            surface.subtle.border,
-            surface.subtle.bg,
-          )}
+          className={tpl.metaPill}
         >
-          <span className="font-medium text-white/40">{entry.label}</span>
-          <span className="text-white/60">{entry.value}</span>
+          <span className={cn(text.detail, "font-medium")}>{entry.label}</span>
+          <span className={text.detail}>{entry.value}</span>
         </span>
       ))}
     </motion.div>
@@ -76,8 +72,8 @@ function SectionBlock({ section, index }: { section: Section; index: number }) {
 
   const wrapperClasses = cn(
     "rounded-lg",
-    type === "highlight" && cn("border p-4", surface.emphasis.border, surface.emphasis.bg),
-    type === "callout" && "border-l-2 border-l-[#DA4E24]/40 bg-[#DA4E24]/[0.03] p-4 rounded-l-none",
+    type === "highlight" && cn(tpl.cardEmphasis, "p-4"),
+    type === "callout" && cn(tpl.callout, "rounded-l-none"),
   );
 
   return (
@@ -88,29 +84,29 @@ function SectionBlock({ section, index }: { section: Section; index: number }) {
     >
       {/* Heading with accent bar */}
       <div className="mb-3 flex items-center gap-3">
-        <div className="h-4 w-0.5 rounded-full bg-[#DA4E24]" />
-        <h3 className="text-sm font-semibold text-white/90">{section.heading}</h3>
+        <div className={tpl.accentBar} />
+        <h3 className={text.title}>{section.heading}</h3>
       </div>
 
       {/* Content */}
       <div className={wrapperClasses}>
         {type === "callout" && (
           <div className="mb-1.5 flex items-center gap-1.5">
-            <AlertCircle className="h-3.5 w-3.5 text-[#DA4E24]/60" />
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#DA4E24]/50">
+            <AlertCircle className={cn("h-3.5 w-3.5 opacity-60", brand.text)} />
+            <span className={cn(text.micro, brand.text, "opacity-60")}>
               Note
             </span>
           </div>
         )}
 
-        <p className="text-[12px] leading-relaxed text-white/70">{section.content}</p>
+        <p className={text.body}>{section.content}</p>
 
         {type === "list" && section.items && section.items.length > 0 && (
           <ul className="mt-3 space-y-2">
             {section.items.map((item, i) => (
               <li key={i} className="flex items-start gap-2">
-                <CheckCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400/50" />
-                <span className="text-[12px] leading-relaxed text-white/60">{item}</span>
+                <CheckCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400/70" />
+                <span className={text.bodySecondary}>{item}</span>
               </li>
             ))}
           </ul>
@@ -121,7 +117,7 @@ function SectionBlock({ section, index }: { section: Section; index: number }) {
             {section.items.map((item, i) => (
               <li key={i} className="flex items-start gap-2">
                 <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-white/30" />
-                <span className="text-[12px] leading-relaxed text-white/60">{item}</span>
+                <span className={text.bodySecondary}>{item}</span>
               </li>
             ))}
           </ul>
@@ -147,15 +143,15 @@ export default function StructuredDoc({
       {/* ---- Title Section ---- */}
       <div className="mb-5">
         <div className="flex items-center gap-2.5 mb-3">
-          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
-            <FileText className="w-4 h-4 text-[#DA4E24]" />
+          <div className={tpl.iconBox}>
+            <FileText className={cn("w-4 h-4", brand.text)} />
           </div>
           <div>
             <motion.h2
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, ease: "easeOut" }}
-              className="text-lg font-semibold text-white/90"
+              className={text.titleLg}
             >
               {title}
             </motion.h2>
@@ -164,7 +160,7 @@ export default function StructuredDoc({
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, ease: "easeOut", delay: 0.05 }}
-                className="text-[12px] text-white/40"
+                className={text.detail}
               >
                 {subtitle}
               </motion.p>
@@ -177,7 +173,7 @@ export default function StructuredDoc({
       </div>
 
       {/* ---- Divider ---- */}
-      <div className="mb-5 h-px bg-white/[0.06]" />
+      <div className={cn(tpl.divider, "mb-5")} />
 
       {/* ---- Sections ---- */}
       <div className="space-y-5">
@@ -185,7 +181,7 @@ export default function StructuredDoc({
           <React.Fragment key={i}>
             <SectionBlock section={section} index={i} />
             {i < sections.length - 1 && (
-              <div className={cn("h-px", surface.subtle.border.replace("border-", "bg-"))} />
+              <div className={tpl.divider} />
             )}
           </React.Fragment>
         ))}

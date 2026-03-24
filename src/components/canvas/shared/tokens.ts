@@ -16,7 +16,11 @@ export const brand = {
   hex: "#DA4E24",
   text: "text-[#DA4E24]",
   bg: "bg-[#DA4E24]/[0.06]",
+  bgSolid: "bg-[#DA4E24]",
   border: "border-[#DA4E24]/[0.12]",
+  borderSolid: "border-[#DA4E24]",
+  dot: "bg-[#DA4E24]",
+  line: "bg-[#DA4E24]/40",
   /** For icon containers in summary headers */
   iconBox: "bg-[#DA4E24]/[0.08] border border-[#DA4E24]/[0.12]",
 } as const;
@@ -100,12 +104,79 @@ export const platform = {
   blog: "#DA4E24",
 } as const;
 
-// ─── TYPOGRAPHY SCALE ──────────────────────────────────────
-// Reference only — use these class strings directly in components.
-//
-// Block title:    text-sm font-semibold text-white/90
-// Section label:  text-xs font-semibold uppercase tracking-wider text-white/50
-// Body text:      text-[12px] text-white/70
-// Detail/meta:    text-[11px] text-white/40
-// Micro label:    text-[10px] font-bold uppercase tracking-wider
-// Badge:          text-[10px] font-semibold tabular-nums
+// ─── TYPOGRAPHY ─────────────────────────────────────────────
+// Reusable class strings matching the platform ChatInterface patterns.
+// font-heading = Outfit, font-body = IBM Plex Sans.
+
+export const text = {
+  /** Canvas block title — e.g. "Capitalization Table" */
+  title: "text-sm font-semibold font-heading text-white/90",
+  /** Larger title for docs / infographics */
+  titleLg: "text-lg font-semibold font-heading text-white/90",
+  /** Section label — e.g. "STAGES", "TREND", "BREAKDOWN" */
+  sectionLabel: "text-xs font-semibold font-heading uppercase tracking-wider text-white/50",
+  /** Column / table headers */
+  columnHeader: "text-[10px] font-bold font-heading uppercase tracking-wider text-white/50",
+  /** Primary body text */
+  body: "text-[12px] font-body leading-relaxed text-white/70",
+  /** Secondary body — list items, cell values */
+  bodySecondary: "text-[12px] font-body text-white/70",
+  /** Detail / meta text — dates, attributions, footnotes */
+  detail: "text-[11px] font-body text-white/50",
+  /** Faint annotation — sources, footnotes */
+  faint: "text-[10px] font-body text-white/40",
+  /** Micro label — badge text, tiny uppercase labels */
+  micro: "text-[10px] font-bold font-heading uppercase tracking-wider",
+  /** Tabular number values — KPI values, table numbers */
+  value: "text-2xl font-bold font-heading tabular-nums text-white/90",
+  /** Smaller value — inline stats */
+  valueSm: "text-sm font-semibold font-heading tabular-nums text-white/90",
+  /** Large stat value — infographic hero numbers */
+  valueLg: "text-3xl font-bold font-heading tabular-nums text-white/90",
+} as const;
+
+// ─── COMPONENT TEMPLATES ────────────────────────────────────
+// Reusable class string combos for common patterns.
+// Import and use with cn() to compose.
+
+export const tpl = {
+  /** Standard card — border + bg + rounded */
+  card: `rounded-xl border ${surface.normal.border} ${surface.normal.bg}`,
+  /** Card with hover interaction */
+  cardHover: `rounded-xl border ${surface.normal.border} ${surface.normal.bg} ${hoverCard}`,
+  /** Subtle inner card (nested inside another card) */
+  cardSubtle: `rounded-lg border ${surface.subtle.border} ${surface.subtle.bg}`,
+  /** Emphasis card — highlighted, active */
+  cardEmphasis: `rounded-xl border ${surface.emphasis.border} ${surface.emphasis.bg}`,
+  /** Brand callout — left accent border with faint brand background */
+  callout: `rounded-lg border-l-2 ${brand.border} ${brand.bg} p-4`,
+  /** Section divider line */
+  divider: `h-px bg-white/[0.06]`,
+  /** Icon box — brand-colored container for header icons */
+  iconBox: `w-8 h-8 rounded-lg flex items-center justify-center ${brand.iconBox}`,
+  /** Brand accent bar — thin vertical bar before headings */
+  accentBar: `h-4 w-0.5 rounded-full ${brand.dot}`,
+  /** Badge / tag — small rounded label */
+  badge: `inline-block rounded-full px-2.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider border ${surface.subtle.border} ${surface.subtle.bg} text-white/60`,
+  /** Metadata pill — key:value pairs */
+  metaPill: `inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] ${surface.subtle.border} ${surface.subtle.bg}`,
+  /** Table row border */
+  rowBorder: `border-b ${surface.subtle.border}`,
+  /** Table header row border */
+  headerBorder: `border-b ${surface.normal.border}`,
+} as const;
+
+// ─── RECHARTS THEME ─────────────────────────────────────────
+// Shared styles for recharts components.
+
+export const chartTheme = {
+  grid: "rgba(255,255,255,0.04)",
+  tick: { fontSize: 10, fill: "rgba(255,255,255,0.4)" },
+  tooltip: {
+    background: "rgba(0,0,0,0.85)",
+    border: "1px solid rgba(255,255,255,0.08)",
+    borderRadius: 8,
+    fontSize: 11,
+    color: "rgba(255,255,255,0.7)",
+  },
+} as const;

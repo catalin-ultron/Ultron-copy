@@ -23,7 +23,7 @@ import {
 } from "recharts";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
-import { surface, brand, status, hoverCard } from "./shared/tokens";
+import { brand, status, text, tpl, chartTheme } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -105,9 +105,9 @@ function stageStyle(s: string) {
     };
   if (s === "active")
     return {
-      dot: brand.bg.replace("bg-", "bg-").replace("/[0.06]", "") || "bg-[#DA4E24]",
-      line: "bg-[#DA4E24]/40",
-      text: "text-[#DA4E24]",
+      dot: brand.dot,
+      line: brand.line,
+      text: brand.text,
       bg: brand.bg,
       border: brand.border,
     };
@@ -133,17 +133,15 @@ function KPICard({ kpi, index }: { kpi: KPI; index: number }) {
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: index * 0.06 }}
       className={cn(
-        "rounded-xl border-l-2 border p-4",
-        surface.normal.border,
-        surface.normal.bg,
+        tpl.cardHover,
+        "border-l-2 p-4",
         statusBorder(kpi.status),
-        hoverCard,
       )}
     >
-      <p className="text-[10px] font-semibold uppercase tracking-wider text-white/40">
+      <p className={cn(text.micro, "text-white/40")}>
         {kpi.label}
       </p>
-      <p className="mt-1.5 text-2xl font-bold tabular-nums text-white/90">
+      <p className={cn(text.value, "mt-1.5")}>
         {kpi.value}
       </p>
       {kpi.change && (
@@ -155,7 +153,8 @@ function KPICard({ kpi, index }: { kpi: KPI; index: number }) {
           )}
           <span
             className={cn(
-              "text-[10px] font-semibold tabular-nums",
+              text.micro,
+              "tabular-nums",
               trendColor(kpi.trend, kpi.status),
             )}
           >
@@ -175,7 +174,7 @@ function StagesTimeline({ stages }: { stages: Stage[] }) {
       transition={{ duration: 0.4, delay: 0.2 }}
       className="mt-6"
     >
-      <p className="mb-4 text-xs font-semibold uppercase tracking-wider text-white/50">
+      <p className={cn(text.sectionLabel, "mb-4")}>
         Stages
       </p>
       <div className="flex items-start gap-0">
@@ -192,7 +191,7 @@ function StagesTimeline({ stages }: { stages: Stage[] }) {
                   className={cn(
                     "h-3 w-3 shrink-0 rounded-full border-2",
                     stage.status === "active"
-                      ? "border-[#DA4E24] bg-[#DA4E24]"
+                      ? `${brand.borderSolid} ${brand.bgSolid}`
                       : stage.status === "completed"
                         ? "border-emerald-400 bg-emerald-400"
                         : "border-white/20 bg-transparent",
@@ -204,17 +203,19 @@ function StagesTimeline({ stages }: { stages: Stage[] }) {
               </div>
               {/* Label */}
               <div className="mt-3 w-full px-1 text-center">
-                <p className={cn("text-[11px] font-semibold", s.text)}>
+                <p className={cn("text-[11px] font-semibold font-heading", s.text)}>
                   {stage.name}
                 </p>
-                <p className="mt-0.5 text-[10px] text-white/30">{stage.range}</p>
-                <p className="mt-1 text-[10px] leading-relaxed text-white/40">
+                <p className={cn(text.faint, "mt-0.5 text-white/50")}>
+                  {stage.range}
+                </p>
+                <p className={cn(text.body, "mt-1 text-[10px] text-white/60")}>
                   {stage.description}
                 </p>
                 {stage.milestones.length > 0 && (
                   <div className="mt-2 space-y-1">
                     {stage.milestones.map((m, mi) => (
-                      <p key={mi} className="text-[9px] text-white/30">
+                      <p key={mi} className={cn(text.detail, "text-white/60")}>
                         • {m}
                       </p>
                     ))}
@@ -238,28 +239,20 @@ function ChartSection({ chart }: { chart: ChartConfig }) {
       case "bar":
         return (
           <BarChart data={chart.data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+            <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
             <XAxis
               dataKey={xKey}
-              tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }}
+              tick={chartTheme.tick}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }}
+              tick={chartTheme.tick}
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip
-              contentStyle={{
-                background: "rgba(0,0,0,0.85)",
-                border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: 8,
-                fontSize: 11,
-                color: "rgba(255,255,255,0.7)",
-              }}
-            />
-            <Bar dataKey={yKey} fill="#DA4E24" radius={[4, 4, 0, 0]} />
+            <Tooltip contentStyle={chartTheme.tooltip} />
+            <Bar dataKey={yKey} fill={brand.hex} radius={[4, 4, 0, 0]} />
           </BarChart>
         );
       case "area":
@@ -267,35 +260,27 @@ function ChartSection({ chart }: { chart: ChartConfig }) {
           <AreaChart data={chart.data}>
             <defs>
               <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#DA4E24" stopOpacity={0.2} />
-                <stop offset="100%" stopColor="#DA4E24" stopOpacity={0} />
+                <stop offset="0%" stopColor={brand.hex} stopOpacity={0.2} />
+                <stop offset="100%" stopColor={brand.hex} stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+            <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
             <XAxis
               dataKey={xKey}
-              tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }}
+              tick={chartTheme.tick}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }}
+              tick={chartTheme.tick}
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip
-              contentStyle={{
-                background: "rgba(0,0,0,0.85)",
-                border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: 8,
-                fontSize: 11,
-                color: "rgba(255,255,255,0.7)",
-              }}
-            />
+            <Tooltip contentStyle={chartTheme.tooltip} />
             <Area
               type="monotone"
               dataKey={yKey}
-              stroke="#DA4E24"
+              stroke={brand.hex}
               fill="url(#areaGrad)"
               strokeWidth={2}
             />
@@ -304,33 +289,25 @@ function ChartSection({ chart }: { chart: ChartConfig }) {
       default:
         return (
           <LineChart data={chart.data}>
-            <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.04)" />
+            <CartesianGrid strokeDasharray="3 3" stroke={chartTheme.grid} />
             <XAxis
               dataKey={xKey}
-              tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }}
+              tick={chartTheme.tick}
               axisLine={false}
               tickLine={false}
             />
             <YAxis
-              tick={{ fontSize: 10, fill: "rgba(255,255,255,0.3)" }}
+              tick={chartTheme.tick}
               axisLine={false}
               tickLine={false}
             />
-            <Tooltip
-              contentStyle={{
-                background: "rgba(0,0,0,0.85)",
-                border: "1px solid rgba(255,255,255,0.08)",
-                borderRadius: 8,
-                fontSize: 11,
-                color: "rgba(255,255,255,0.7)",
-              }}
-            />
+            <Tooltip contentStyle={chartTheme.tooltip} />
             <Line
               type="monotone"
               dataKey={yKey}
-              stroke="#DA4E24"
+              stroke={brand.hex}
               strokeWidth={2}
-              dot={{ fill: "#DA4E24", r: 3 }}
+              dot={{ fill: brand.hex, r: 3 }}
             />
           </LineChart>
         );
@@ -344,10 +321,10 @@ function ChartSection({ chart }: { chart: ChartConfig }) {
       transition={{ duration: 0.4, delay: 0.3 }}
       className="mt-6"
     >
-      <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/50">
+      <p className={cn(text.sectionLabel, "mb-3")}>
         Trend
       </p>
-      <div className={cn("rounded-xl border p-4", surface.normal.border, surface.normal.bg)}>
+      <div className={cn(tpl.card, "p-4")}>
         <ResponsiveContainer width="100%" height={200}>
           {chartContent()}
         </ResponsiveContainer>
@@ -364,7 +341,7 @@ function BreakdownSection({ breakdown }: { breakdown: BreakdownItem[] }) {
       transition={{ duration: 0.4, delay: 0.35 }}
       className="mt-6"
     >
-      <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/50">
+      <p className={cn(text.sectionLabel, "mb-3")}>
         Breakdown
       </p>
       <div className="space-y-2.5">
@@ -375,23 +352,22 @@ function BreakdownSection({ breakdown }: { breakdown: BreakdownItem[] }) {
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.4 + i * 0.04 }}
             className={cn(
-              "flex items-center gap-3 rounded-lg border px-3 py-2.5",
-              surface.normal.border,
-              surface.normal.bg,
+              tpl.card,
+              "flex items-center gap-3 px-3 py-2.5",
             )}
           >
-            <span className="flex-1 text-[12px] text-white/70">{item.label}</span>
+            <span className={cn(text.body, "flex-1")}>{item.label}</span>
             {item.percentage !== undefined && (
               <div className="w-20 h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
                 <motion.div
-                  className="h-full rounded-full bg-[#DA4E24]"
+                  className={cn("h-full rounded-full", brand.bgSolid)}
                   initial={{ width: 0 }}
                   animate={{ width: `${Math.min(item.percentage, 100)}%` }}
                   transition={{ duration: 0.6, ease: "easeOut", delay: 0.5 + i * 0.04 }}
                 />
               </div>
             )}
-            <span className="text-[11px] font-semibold tabular-nums text-white/60">
+            <span className={cn(text.detail, "font-semibold tabular-nums text-white/60")}>
               {item.value}
             </span>
           </motion.div>
@@ -421,18 +397,13 @@ export default function MetricsDashboard({
       {/* Header */}
       <div className="mb-5 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div
-            className={cn(
-              "flex h-8 w-8 items-center justify-center rounded-lg",
-              brand.iconBox,
-            )}
-          >
-            <BarChart3 className="h-4 w-4 text-[#DA4E24]" />
+          <div className={tpl.iconBox}>
+            <BarChart3 className={cn("h-4 w-4", brand.text)} />
           </div>
-          <h2 className="text-sm font-semibold text-white/90">{title}</h2>
+          <h2 className={text.title}>{title}</h2>
         </div>
         {period && (
-          <span className="text-[10px] font-bold uppercase tracking-wider text-white/30">
+          <span className={cn(text.micro, "text-white/30")}>
             {period}
           </span>
         )}

@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { BarChart3, ArrowDown, Quote } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { cn } from "@/lib/utils";
-import { surface, brand } from "./shared/tokens";
+import { brand, text, tpl } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -47,26 +47,26 @@ function StatSection({ items, delay }: { items: InfographicItem[]; delay: number
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.35, ease: "easeOut", delay: delay + i * 0.05 }}
           className={cn(
-            "flex flex-col items-center justify-center rounded-xl border p-4 text-center",
+            "flex flex-col items-center justify-center p-4 text-center",
             item.highlight
-              ? cn(brand.border, brand.bg)
-              : cn(surface.normal.border, surface.normal.bg),
+              ? cn("rounded-xl border", brand.border, brand.bg)
+              : tpl.card,
           )}
         >
           {item.icon && <span className="mb-1 text-lg">{item.icon}</span>}
           <span
             className={cn(
-              "text-3xl font-bold tabular-nums",
-              item.highlight ? "text-[#DA4E24]" : "text-white/90",
+              text.valueLg,
+              item.highlight && brand.text,
             )}
           >
             {item.value || item.label}
           </span>
           {item.value && (
-            <span className="mt-1 text-[11px] text-white/40">{item.label}</span>
+            <span className={cn("mt-1", text.faint)}>{item.label}</span>
           )}
           {item.detail && (
-            <span className="mt-0.5 text-[10px] text-white/30">{item.detail}</span>
+            <span className={cn("mt-0.5", text.faint)}>{item.detail}</span>
           )}
         </motion.div>
       ))}
@@ -84,10 +84,10 @@ function ListSection({ items, delay }: { items: InfographicItem[]; delay: number
           animate={{ opacity: 1, x: 0 }}
           transition={{ duration: 0.3, ease: "easeOut", delay: delay + i * 0.04 }}
           className={cn(
-            "flex items-start gap-3 rounded-lg border p-3",
+            "flex items-start gap-3 p-3",
             item.highlight
-              ? cn(brand.border, brand.bg)
-              : cn(surface.subtle.border, surface.subtle.bg),
+              ? cn("rounded-lg border", brand.border, brand.bg)
+              : tpl.cardSubtle,
           )}
         >
           {/* Number badge */}
@@ -95,19 +95,19 @@ function ListSection({ items, delay }: { items: InfographicItem[]; delay: number
             className={cn(
               "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold",
               item.highlight
-                ? "bg-[#DA4E24]/[0.12] text-[#DA4E24]"
+                ? cn(brand.bg, brand.text)
                 : "bg-white/[0.06] text-white/40",
             )}
           >
             {item.icon || i + 1}
           </span>
           <div className="min-w-0 flex-1">
-            <span className="text-[12px] font-medium text-white/80">{item.label}</span>
+            <span className={cn(text.bodySecondary, "font-medium")}>{item.label}</span>
             {item.value && (
-              <span className="ml-2 text-[12px] font-semibold text-white/60">{item.value}</span>
+              <span className={cn("ml-2", text.bodySecondary, "font-semibold")}>{item.value}</span>
             )}
             {item.detail && (
-              <p className="mt-0.5 text-[11px] text-white/40">{item.detail}</p>
+              <p className={cn("mt-0.5", text.detail)}>{item.detail}</p>
             )}
           </div>
         </motion.div>
@@ -126,19 +126,19 @@ function ComparisonSection({ items, delay }: { items: InfographicItem[]; delay: 
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: "easeOut", delay: delay + i * 0.05 }}
           className={cn(
-            "rounded-xl border p-4",
+            "p-4",
             item.highlight
-              ? cn(brand.border, brand.bg)
-              : cn(surface.normal.border, surface.normal.bg),
+              ? cn("rounded-xl border", brand.border, brand.bg)
+              : tpl.card,
           )}
         >
           {item.icon && <span className="mb-2 block text-base">{item.icon}</span>}
-          <div className="text-sm font-semibold text-white/80">{item.label}</div>
+          <div className="text-sm font-semibold font-heading text-white/80">{item.label}</div>
           {item.value && (
-            <div className="mt-1 text-[12px] font-medium text-white/60">{item.value}</div>
+            <div className={cn("mt-1", text.detail, "font-medium")}>{item.value}</div>
           )}
           {item.detail && (
-            <p className="mt-1.5 text-[11px] leading-relaxed text-white/40">{item.detail}</p>
+            <p className={cn("mt-1.5", text.detail, "leading-relaxed")}>{item.detail}</p>
           )}
         </motion.div>
       ))}
@@ -156,19 +156,19 @@ function FlowSection({ items, delay }: { items: InfographicItem[]; delay: number
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, ease: "easeOut", delay: delay + i * 0.08 }}
             className={cn(
-              "w-full max-w-md rounded-xl border p-4 text-center",
+              "w-full max-w-md p-4 text-center",
               item.highlight
-                ? cn(brand.border, brand.bg)
-                : cn(surface.normal.border, surface.normal.bg),
+                ? cn("rounded-xl border", brand.border, brand.bg)
+                : tpl.card,
             )}
           >
             {item.icon && <span className="mb-1 block text-base">{item.icon}</span>}
-            <div className="text-sm font-semibold text-white/80">{item.label}</div>
+            <div className="text-sm font-semibold font-heading text-white/80">{item.label}</div>
             {item.value && (
-              <div className="mt-1 text-[11px] font-medium text-white/50">{item.value}</div>
+              <div className={cn("mt-1", text.detail, "font-medium")}>{item.value}</div>
             )}
             {item.detail && (
-              <p className="mt-1 text-[11px] leading-relaxed text-white/40">{item.detail}</p>
+              <p className={cn("mt-1", text.detail, "leading-relaxed")}>{item.detail}</p>
             )}
           </motion.div>
 
@@ -199,18 +199,14 @@ function QuoteSection({ items, delay }: { items: InfographicItem[]; delay: numbe
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: "easeOut", delay: delay + i * 0.06 }}
-          className={cn(
-            "relative rounded-xl border p-5",
-            surface.emphasis.border,
-            surface.emphasis.bg,
-          )}
+          className={cn("relative p-5", tpl.cardEmphasis)}
         >
           <Quote className="mb-2 h-4 w-4 text-white/15" />
-          <p className="text-sm font-medium italic leading-relaxed text-white/70">
+          <p className="text-sm font-medium font-body italic leading-relaxed text-white/70">
             {item.label}
           </p>
           {(item.value || item.detail) && (
-            <p className="mt-2 text-[11px] text-white/40">
+            <p className={cn("mt-2", text.detail)}>
               {item.value && <span className="font-medium">{item.value}</span>}
               {item.value && item.detail && " — "}
               {item.detail}
@@ -268,15 +264,15 @@ export default function Infographic({
       {/* ---- Title Section ---- */}
       <div className="mb-5">
         <div className="flex items-center gap-2.5 mb-2">
-          <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
-            <BarChart3 className="w-4 h-4 text-[#DA4E24]" />
+          <div className={tpl.iconBox}>
+            <BarChart3 className={cn("w-4 h-4", brand.text)} />
           </div>
           <div>
             <motion.h2
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, ease: "easeOut" }}
-              className="text-lg font-semibold text-white/90"
+              className={text.titleLg}
             >
               {title}
             </motion.h2>
@@ -285,7 +281,7 @@ export default function Infographic({
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.35, ease: "easeOut", delay: 0.05 }}
-                className="text-[12px] text-white/40"
+                className={text.detail}
               >
                 {subtitle}
               </motion.p>
@@ -298,7 +294,7 @@ export default function Infographic({
           initial={{ scaleX: 0 }}
           animate={{ scaleX: 1 }}
           transition={{ duration: 0.5, ease: "easeOut", delay: 0.1 }}
-          className="h-0.5 w-12 origin-left rounded-full bg-[#DA4E24]/30"
+          className={cn("h-0.5 w-12 origin-left rounded-full", brand.line)}
         />
       </div>
 
@@ -316,7 +312,7 @@ export default function Infographic({
             >
               {/* Section heading */}
               <div className="mb-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-white/50">
+                <span className={text.sectionLabel}>
                   {section.heading}
                 </span>
               </div>
@@ -325,7 +321,7 @@ export default function Infographic({
 
               {/* Subtle divider between sections */}
               {i < sections.length - 1 && (
-                <div className="mt-6 h-px bg-white/[0.06]" />
+                <div className={cn("mt-6", tpl.divider)} />
               )}
             </motion.div>
           );
@@ -338,7 +334,7 @@ export default function Infographic({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.3, delay: 0.1 + sections.length * 0.08 + 0.1 }}
-          className="mt-5 text-[10px] text-white/30"
+          className={cn("mt-5", text.faint)}
         >
           Source: {source}
         </motion.p>

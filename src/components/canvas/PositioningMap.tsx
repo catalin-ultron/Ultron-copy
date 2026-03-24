@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Crosshair, AlertCircle } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { cn } from "@/lib/utils";
-import { surface, brand } from "./shared/tokens";
+import { surface, brand, text, tpl } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -54,16 +54,16 @@ export default function PositioningMap({
     <div className="w-full">
       {/* ---- Header ---- */}
       <div className="flex items-center gap-2.5 mb-5">
-        <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
-          <Crosshair className="w-4 h-4 text-[#DA4E24]" />
+        <div className={cn(tpl.iconBox)}>
+          <Crosshair className={cn("w-4 h-4", brand.text)} />
         </div>
         <div className="flex items-center gap-3">
-          <h2 className="text-sm font-semibold text-white/90">{title}</h2>
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <h2 className={cn(text.title)}>{title}</h2>
+          <span className={cn(text.faint, "tabular-nums")}>
             {anchors.length} dimensions
           </span>
           <div className={cn("h-3 w-px", surface.subtle.border)} />
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className={cn(text.faint, "tabular-nums")}>
             {competitorNames.length + 1} entities
           </span>
         </div>
@@ -76,18 +76,18 @@ export default function PositioningMap({
           <thead>
             <tr>
               <th className="min-w-[180px] p-4 text-left">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-white/30">
+                <span className={cn(text.columnHeader, "text-white/30")}>
                   Dimension
                 </span>
               </th>
               <th className="min-w-[180px] p-4 text-left">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#DA4E24]/70">
+                <span className={cn(text.columnHeader, brand.text, "opacity-70")}>
                   Your Product
                 </span>
               </th>
               {competitorNames.map((name) => (
                 <th key={name} className="min-w-[160px] p-4 text-left">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-white/40">
+                  <span className={cn(text.columnHeader)}>
                     {name}
                   </span>
                 </th>
@@ -107,15 +107,15 @@ export default function PositioningMap({
                   ease: "easeOut",
                   delay: rowIdx * 0.04,
                 }}
-                className={cn("border-t", surface.subtle.border)}
+                className={cn(tpl.rowBorder)}
               >
                 {/* Dimension column */}
                 <td className="min-w-[180px] p-4 align-top">
-                  <span className="text-xs font-semibold text-white/80">
+                  <span className="font-heading text-xs font-semibold text-white/80">
                     {anchor.dimension}
                   </span>
                   {anchor.description && (
-                    <p className="mt-1 text-[11px] leading-relaxed text-white/40">
+                    <p className={cn(text.detail, "mt-1 leading-relaxed")}>
                       {anchor.description}
                     </p>
                   )}
@@ -124,11 +124,11 @@ export default function PositioningMap({
                 {/* Your product column — highlighted */}
                 <td
                   className={cn(
-                    "min-w-[180px] p-4 align-top",
-                    "bg-[#DA4E24]/[0.04] border-l-2 border-l-[#DA4E24]/20",
+                    "min-w-[180px] p-4 align-top border-l-2",
+                    brand.bg, brand.border,
                   )}
                 >
-                  <span className="text-[12px] leading-relaxed text-white/70">
+                  <span className={cn(text.body)}>
                     {anchor.your_product}
                   </span>
                 </td>
@@ -142,7 +142,7 @@ export default function PositioningMap({
                       surface.normal.bg,
                     )}
                   >
-                    <span className="text-[12px] leading-relaxed text-white/60">
+                    <span className={cn(text.body)}>
                       {anchor.competitors[name] || "\u2014"}
                     </span>
                   </td>
@@ -159,17 +159,15 @@ export default function PositioningMap({
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: "easeOut", delay: anchors.length * 0.04 + 0.1 }}
-          className={cn(
-            "mt-5 rounded-lg border-l-2 border-l-[#DA4E24]/40 bg-[#DA4E24]/[0.03] p-4",
-          )}
+          className={cn(tpl.callout, "mt-5")}
         >
           <div className="mb-1.5 flex items-center gap-1.5">
-            <AlertCircle className="h-3.5 w-3.5 text-[#DA4E24]/60" />
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#DA4E24]/50">
+            <AlertCircle className={cn("h-3.5 w-3.5 opacity-60", brand.text)} />
+            <span className={cn(text.micro, brand.text, "opacity-50")}>
               Recommendation
             </span>
           </div>
-          <p className="text-[12px] leading-relaxed text-white/70">{recommendation}</p>
+          <p className={cn(text.body)}>{recommendation}</p>
         </motion.div>
       )}
 

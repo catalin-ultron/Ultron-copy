@@ -4,7 +4,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
-import { surface } from "./shared/tokens";
+import { brand, text, tpl } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -64,7 +64,7 @@ export default function DataTable({
   return (
     <div className="w-full">
       {/* Header */}
-      <h2 className="mb-5 text-sm font-semibold text-white/90">{title}</h2>
+      <h2 className={cn("mb-5", text.title)}>{title}</h2>
 
       {safeCols.length === 0 || safeRows.length === 0 ? (
         <div className="flex items-center justify-center py-10">
@@ -80,12 +80,13 @@ export default function DataTable({
           >
             {/* Header row */}
             <thead>
-              <tr className={cn("border-b", surface.normal.border)}>
+              <tr className={tpl.headerBorder}>
                 {safeCols.map((col) => (
                   <th
                     key={col.key}
                     className={cn(
-                      "px-3 py-2.5 text-[10px] font-bold uppercase tracking-wider text-white/40",
+                      "px-3 py-2.5",
+                      text.columnHeader,
                       isNumericType(col.type) ? "text-right" : "text-left",
                     )}
                   >
@@ -106,12 +107,12 @@ export default function DataTable({
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ duration: 0.25, delay: 0.05 + ri * 0.03 }}
                     className={cn(
-                      "border-b transition-colors duration-150",
-                      surface.subtle.border,
+                      tpl.rowBorder,
+                      "transition-colors duration-150",
                       "hover:bg-white/[0.05]",
                       hl ? "border-l-2" : "",
                     )}
-                    style={hl ? { borderLeftColor: hl.color ?? "#DA4E24" } : undefined}
+                    style={hl ? { borderLeftColor: hl.color ?? brand.hex } : undefined}
                   >
                     {safeCols.map((col) => {
                       const val = row[col.key];
@@ -121,7 +122,8 @@ export default function DataTable({
                         <td
                           key={col.key}
                           className={cn(
-                            "px-3 py-2.5 text-[12px] text-white/80",
+                            "px-3 py-2.5",
+                            text.bodySecondary,
                             isNumericType(col.type)
                               ? "text-right tabular-nums"
                               : "text-left",
@@ -131,7 +133,7 @@ export default function DataTable({
                             <div className="flex items-center justify-end gap-2">
                               <div className="h-1.5 w-16 overflow-hidden rounded-full bg-white/[0.04]">
                                 <motion.div
-                                  className="h-full rounded-full bg-[#DA4E24]"
+                                  className={cn("h-full rounded-full", brand.bgSolid)}
                                   initial={{ width: 0 }}
                                   animate={{
                                     width: `${Math.min(Math.abs(val), 100)}%`,
@@ -162,8 +164,7 @@ export default function DataTable({
                 <tr
                   className={cn(
                     "border-t",
-                    surface.emphasis.border,
-                    surface.emphasis.bg,
+                    tpl.cardEmphasis,
                   )}
                 >
                   {safeCols.map((col) => {
@@ -173,7 +174,9 @@ export default function DataTable({
                       <td
                         key={col.key}
                         className={cn(
-                          "px-3 py-3 text-[12px] font-bold text-white/90",
+                          "px-3 py-3",
+                          text.bodySecondary,
+                          "font-bold text-white/90",
                           isNumericType(col.type)
                             ? "text-right tabular-nums"
                             : "text-left",
