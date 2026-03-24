@@ -6,7 +6,7 @@ import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -125,6 +125,7 @@ const TEMPLATE_CATEGORIES: { id: Template["category"]; label: string; descriptio
   { id: "fundraising", label: "Fundraising", description: "Pitch & investors", icon: Rocket },
 ];
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const STYLE_OPTIONS = [
   { id: "custom", label: "Custom" },
   { id: "normal", label: "Normal" },
@@ -1040,6 +1041,7 @@ export default function ChatInterface({
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [activePill, setActivePill] = useState<string | null>(null);
   const [canvasOpen, setCanvasOpen] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [styleSubOpen, setStyleSubOpen] = useState(false);
   const [moreSubOpen, setMoreSubOpen] = useState(false);
   const [selectedCanvas, setSelectedCanvas] = useState<string | null>(null);
@@ -1047,6 +1049,7 @@ export default function ChatInterface({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [selectedTemplateData, setSelectedTemplateData] = useState<Record<string, any> | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<Template["category"]>("sales");
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [selectedStyle, setSelectedStyle] = useState("custom");
   // Template variable picker state
   const [pickerVars, setPickerVars] = useState<TemplateVariable[]>([]);
@@ -1833,7 +1836,6 @@ export default function ChatInterface({
                   onClick={() => setOnboardingWizardOpen(true)}
                   className="flex items-center gap-2 px-3 py-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.04)] transition-colors group w-full"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
                   <span className="text-xs text-[rgba(255,255,255,0.55)] group-hover:text-[rgba(255,255,255,0.8)] transition-colors">
                     Here are the fastest ways to get value from Ultron
                   </span>
@@ -1961,16 +1963,6 @@ export default function ChatInterface({
         )}
       </div>
 
-      {/* Sticky streaming status — above input bar */}
-      {streaming && (
-        <div className="px-6">
-          <div className="max-w-3xl mx-auto pl-1">
-            <span className="text-sm font-medium text-[#DA4E24] animate-pulse">
-              {streamStatus || STREAMING_MESSAGES[thinkingIndex % STREAMING_MESSAGES.length]}
-            </span>
-          </div>
-        </div>
-      )}
 
       {/* Input bar */}
       <div className="px-6 pb-3 pt-2">
@@ -2541,12 +2533,6 @@ export default function ChatInterface({
                           )}
                         </button>
 
-                        {/* Web search — always on */}
-                        <div className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] border-b border-[rgba(255,255,255,0.04)]">
-                          <Search className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                          <span className="flex-1">Web search</span>
-                          <Check className="w-3 h-3 text-[#DA4E24]" />
-                        </div>
 
                         {/* Tools / Integrations → submenu */}
                         <div
@@ -2607,52 +2593,6 @@ export default function ChatInterface({
                           )}
                         </div>
 
-                        {/* Use style → submenu */}
-                        <div
-                          className="relative"
-                          onMouseEnter={() => { setStyleSubOpen(true); setIntegrationsOpen(false); setMoreSubOpen(false); }}
-                          onMouseLeave={() => setStyleSubOpen(false)}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => { setStyleSubOpen(!styleSubOpen); setIntegrationsOpen(false); setMoreSubOpen(false); }}
-                            className={cn(
-                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]",
-                              styleSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.5)]"
-                            )}
-                          >
-                            <Palette className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                            <span className="flex-1">Use style</span>
-                            <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
-                          </button>
-                          {styleSubOpen && (
-                            <div
-                              className="absolute left-full bottom-0 pl-1 z-[60]"
-                              onMouseEnter={() => setStyleSubOpen(true)}
-                              onMouseLeave={() => setStyleSubOpen(false)}
-                            >
-                              <div className="w-40 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
-                                {STYLE_OPTIONS.map((style, i) => (
-                                  <button
-                                    key={style.id}
-                                    type="button"
-                                    onClick={() => { setSelectedStyle(style.id); setStyleSubOpen(false); setPlusMenuOpen(false); }}
-                                    className={cn(
-                                      "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors",
-                                      selectedStyle === style.id ? "text-white" : "text-[rgba(255,255,255,0.5)]",
-                                      i === 0 && "rounded-t-xl",
-                                      i === STYLE_OPTIONS.length - 1 && "rounded-b-xl",
-                                      i < STYLE_OPTIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
-                                    )}
-                                  >
-                                    <span className="flex-1">{style.label}</span>
-                                    {selectedStyle === style.id && <Check className="w-3 h-3 text-[#DA4E24]" />}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
 
                         {/* More → submenu */}
                         <div
