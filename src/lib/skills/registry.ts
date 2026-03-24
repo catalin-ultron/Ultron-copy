@@ -21,10 +21,10 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Competitive Analysis",
     category: "research",
     description:
-      "Use when the user asks to analyze competitors, compare products, or understand competitive landscape.",
-    tools: ["web_search", "web_search_multiple", "scrape_url", "search_memory", "calculate"],
-    model: "sonnet",
-    maxTurns: 12,
+      "Use when comparing your product against competitors, preparing for competitive deals, or building battlecards. Also use when user mentions 'competitor', 'alternative', 'vs', 'battlecard', 'win/loss', or 'competitive landscape'.",
+    tools: ["web_search_multiple", "scrape_url", "search_memory", "get_company_profile", "save_memory"],
+    model: "haiku",
+    maxTurns: 8,
     tags: ["competitors", "market", "analysis"],
   },
   {
@@ -113,7 +113,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Cold Email",
     category: "sales",
     description:
-      "Use when the user wants to draft a cold outreach email to a prospect.",
+      "Use when the user wants to write, improve, or build a sequence of B2B cold outreach emails. Also use when they mention 'cold email,' 'cold outreach,' 'prospecting email,' 'SDR email,' 'first touch,' or 'email prospecting.'",
     tools: ["web_search", "scrape_url", "lookup_leads", "search_memory", "get_company_profile", "save_content"],
     model: "sonnet",
     maxTurns: 8,
@@ -124,7 +124,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Follow-Up Email",
     category: "sales",
     description:
-      "Use when the user wants to write a follow-up email after a meeting, demo, or previous outreach.",
+      "Use when the user wants to write a follow-up email after a meeting, demo, call, conference, or previous interaction. Also use when they mention 'follow up,' 'thank you email,' 'post-meeting,' 'recap email,' or 'next steps email.'",
     tools: ["search_memory", "lookup_leads", "get_company_profile", "save_content"],
     model: "sonnet",
     maxTurns: 6,
@@ -135,7 +135,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Objection Handler",
     category: "sales",
     description:
-      "Use when the user is facing a sales objection and needs talking points or a response strategy.",
+      "Use when the user is facing a sales objection and needs talking points, a response strategy, or help reframing. Also use when they mention 'objection,' 'pushback,' 'they said no,' 'too expensive,' 'not the right time,' or 'need to think about it.'",
     tools: ["web_search", "search_memory", "get_company_profile", "lookup_leads"],
     model: "sonnet",
     maxTurns: 6,
@@ -148,7 +148,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "LinkedIn Post",
     category: "content",
     description:
-      "Use when the user wants to write a LinkedIn post — thought leadership, engagement, or announcement.",
+      "Use when the user wants to write a LinkedIn post — thought leadership, engagement bait, announcement, or story. Also use when they mention 'LinkedIn,' 'post on LinkedIn,' 'thought leadership post,' or 'professional social media.'",
     tools: ["web_search", "search_memory", "get_company_profile", "save_content"],
     model: "sonnet",
     maxTurns: 6,
@@ -159,7 +159,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Social Content",
     category: "content",
     description:
-      "Use when the user wants to create social media content for Twitter/X, Instagram, or other platforms.",
+      "Use when the user wants to create social media content for Twitter/X, Instagram, TikTok, Facebook, or multi-platform campaigns. Also use when they mention 'tweet,' 'thread,' 'reel,' 'social media calendar,' or 'content plan.'",
     tools: ["web_search", "search_memory", "get_company_profile", "save_content"],
     model: "sonnet",
     maxTurns: 6,
@@ -170,7 +170,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Blog Outline",
     category: "content",
     description:
-      "Use when the user wants to create a blog post outline or long-form content structure.",
+      "Use when the user wants to create a blog post outline, article structure, long-form content plan, or SEO content brief. Also use when they mention 'blog post,' 'article,' 'content brief,' 'SEO content,' or 'long-form.'",
     tools: ["web_search", "web_search_multiple", "scrape_url", "search_memory", "save_content"],
     model: "sonnet",
     maxTurns: 8,
@@ -183,7 +183,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Pipeline Review",
     category: "ops",
     description:
-      "Use when the user wants a summary or analysis of their sales pipeline — deals, stages, risks.",
+      "Use when the user wants a summary or analysis of their sales pipeline, deal health, forecast accuracy, or stage-by-stage breakdown. Also use when they mention 'pipeline,' 'deals,' 'forecast,' 'close rate,' 'deal velocity,' or 'stuck deals.'",
     tools: ["lookup_leads", "get_pipeline_stats", "search_memory", "calculate"],
     model: "sonnet",
     maxTurns: 8,
@@ -194,7 +194,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Morning Briefing",
     category: "ops",
     description:
-      "Use when the user wants a daily briefing — tasks, pipeline updates, calendar, and key priorities.",
+      "Use when the user wants a daily briefing, status update, or summary of what needs attention today. Also use when they mention 'morning briefing,' 'daily update,' 'what's happening today,' 'priorities,' or 'start my day.'",
     tools: ["lookup_leads", "get_pipeline_stats", "search_memory", "web_search"],
     model: "haiku",
     maxTurns: 6,
@@ -207,11 +207,11 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Canvas Intelligence",
     category: "design",
     description:
-      "Use when the user asks about design strategy, visual layout, UX patterns, or canvas/whiteboard content.",
-    tools: ["web_search", "scrape_url", "search_memory", "save_content"],
+      "Use when the user wants to create a visual deliverable, canvas, chart, infographic, dashboard, comparison table, SWOT, funnel, timeline, carousel, or any structured visual output. Also use when they say 'show me,' 'visualize,' 'create a canvas,' 'build a chart,' or 'make an infographic.'",
+    tools: ["web_search", "web_search_multiple", "scrape_url", "search_memory", "get_company_profile", "save_content", "calculate"],
     model: "sonnet",
-    maxTurns: 8,
-    tags: ["design", "canvas", "ux"],
+    maxTurns: 10,
+    tags: ["design", "canvas", "visual"],
   },
 ];
 
