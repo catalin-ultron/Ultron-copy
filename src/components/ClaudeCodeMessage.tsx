@@ -4,21 +4,6 @@ import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
 import { ChevronRight, ChevronDown, Check, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
-import { cn } from "@/lib/utils";
-
-const STREAMING_MESSAGES = [
-  "Ultron is thinking...",
-  "Processing your request...",
-  "Analyzing context...",
-  "Identifying the right agents...",
-  "Dispatching team...",
-  "Agents are on it...",
-  "Pulling some strings...",
-  "Connecting the dots...",
-  "Running parallel execution...",
-  "Assembling your answer...",
-  "Almost ready...",
-];
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -223,7 +208,7 @@ const ToolLine = memo(function ToolLine({
         <span className="text-white/35 text-[13px] leading-[22px] select-none">
           └
         </span>
-        <span className="font-mono text-[12px] leading-[22px] text-white/80 bg-white/[0.06] rounded px-1.5 py-0.5">
+        <span className="font-mono text-[12px] leading-[22px] text-white/80">
           {event.name}
         </span>
         {event.input && (
@@ -318,7 +303,7 @@ const ToolActivitySection = memo(function ToolActivitySection({
               <span className="text-white/35 text-[13px] leading-[22px] select-none">
                 └
               </span>
-              <span className="font-mono text-[12px] leading-[22px] text-white/70 bg-white/[0.06] rounded px-1.5 py-0.5">
+              <span className="font-mono text-[12px] leading-[22px] text-white/70">
                 {event.name}
               </span>
               {event.input && (
@@ -390,38 +375,6 @@ function CanvasStreamingIndicator({ rawJson }: { rawJson: string }) {
     <div className="flex items-center gap-2 text-white/40 text-[11px] my-2">
       <Loader2 className="w-3 h-3 animate-spin" />
       <span>Building canvas ({lines} lines)...</span>
-    </div>
-  );
-}
-
-// ── Streaming status component ────────────────────────────────────────────────
-
-function StreamingStatus() {
-  const [index, setIndex] = useState(0);
-  const [visible, setVisible] = useState(true);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setVisible(false);
-      setTimeout(() => {
-        setIndex((prev) => (prev + 1) % STREAMING_MESSAGES.length);
-        setVisible(true);
-      }, 300);
-    }, 3500);
-    return () => clearInterval(interval);
-  }, []);
-
-  return (
-    <div className="flex items-center gap-2 mt-3 mb-1">
-      <span className="text-[#DA4E24] text-sm font-medium select-none">✦</span>
-      <span
-        className={cn(
-          "text-sm font-medium text-[#DA4E24] transition-opacity duration-300",
-          visible ? "opacity-100" : "opacity-0"
-        )}
-      >
-        {STREAMING_MESSAGES[index]}
-      </span>
     </div>
   );
 }
@@ -518,10 +471,6 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
         <CanvasStreamingIndicator rawJson={streamingRawJson} />
       )}
 
-      {/* Streaming indicator at the end */}
-      {isStreaming && (
-        <StreamingStatus />
-      )}
     </div>
   );
 });

@@ -2,6 +2,8 @@
 
 import { memo, ReactNode } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { cn } from "@/lib/utils";
 import { BRAND_REGEX, getBrandLogo } from "@/lib/brand-logos";
 import { X, AlertTriangle, Check, Circle, Zap, Star, ArrowRight, Info, Flame, Target, Shield, Rocket, TrendingUp, Clock, Eye } from "lucide-react";
 
@@ -144,7 +146,18 @@ export const mdComponents: Components = {
   em: withLogos(({ children }) => <em className="text-[rgba(255,255,255,0.8)] italic">{children}</em>),
   ul: ({ children }) => <ul className="mb-3 last:mb-0 space-y-1 pl-4">{children}</ul>,
   ol: ({ children }) => <ol className="mb-3 last:mb-0 space-y-1 pl-4 list-decimal">{children}</ol>,
-  li: withLogos(({ children }) => <li className="text-sm leading-relaxed text-[rgba(255,255,255,0.92)] before:content-['•'] before:text-[rgba(255,255,255,0.4)] before:mr-2 list-none">{children}</li>),
+  li: withLogos(({ children, ...props }) => {
+    const className = (props as Record<string, unknown>).className as string | undefined;
+    const isTask = className?.includes("task-list-item");
+    return (
+      <li className={cn(
+        "text-sm leading-relaxed text-[rgba(255,255,255,0.92)] list-none",
+        !isTask && "before:content-['•'] before:text-[rgba(255,255,255,0.4)] before:mr-2"
+      )}>
+        {children}
+      </li>
+    );
+  }),
   h1: withLogos(({ children }) => <p className="font-semibold text-white mb-2">{children}</p>),
   h2: withLogos(({ children }) => <p className="font-semibold text-white mb-2">{children}</p>),
   h3: withLogos(({ children }) => <p className="font-medium text-white mb-1.5">{children}</p>),
@@ -161,6 +174,21 @@ export const mdComponents: Components = {
     return <code className="bg-[rgba(255,255,255,0.06)] rounded px-1.5 py-0.5 text-xs font-mono text-[#DA4E24]">{children}</code>;
   },
   pre: ({ children }) => <pre className="mb-3 last:mb-0">{children}</pre>,
+  input: ({ type, checked }) => {
+    if (type === "checkbox") {
+      return (
+        <span className={cn(
+          "inline-flex items-center justify-center w-4 h-4 rounded border mr-2 -mt-0.5 align-middle flex-shrink-0",
+          checked
+            ? "bg-[#DA4E24] border-[#DA4E24]"
+            : "border-[rgba(255,255,255,0.25)] bg-transparent"
+        )}>
+          {checked && <Check className="w-2.5 h-2.5 text-white" />}
+        </span>
+      );
+    }
+    return <input type={type} />;
+  },
   a: ({ href, children }) => <a href={href} className="text-[#DA4E24] hover:underline" target="_blank" rel="noopener noreferrer">{children}</a>,
   table: ({ children }) => <div className="overflow-x-auto mb-3 last:mb-0"><table className="text-xs w-full">{children}</table></div>,
   th: withLogos(({ children }) => <th className="text-left font-medium text-[rgba(255,255,255,0.65)] pb-1.5 pr-4 border-b border-[rgba(255,255,255,0.06)]">{children}</th>),
@@ -169,7 +197,7 @@ export const mdComponents: Components = {
 
 const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
   return (
-    <ReactMarkdown components={mdComponents}>
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
       {content}
     </ReactMarkdown>
   );

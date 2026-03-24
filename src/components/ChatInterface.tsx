@@ -665,6 +665,20 @@ const AGENTS = [
 
 const DEFAULT_STATUS = "Thinking...";
 
+const STREAMING_MESSAGES = [
+  "Ultron is thinking...",
+  "Processing your request...",
+  "Analyzing context...",
+  "Identifying the right agents...",
+  "Dispatching team...",
+  "Agents are on it...",
+  "Running parallel execution...",
+  "Connecting the dots...",
+  "Pulling some strings...",
+  "Assembling your answer...",
+  "Almost ready...",
+];
+
 // ── Category pills for empty state (Claude-style) ────────────────────────────
 const CATEGORY_PILLS: { icon: React.ComponentType<{ className?: string }>; label: string; prompt: string; suggestions: { label: string; prompt: string }[] }[] = [
   { icon: Search, label: "Research", prompt: "Research ", suggestions: [
@@ -1082,6 +1096,7 @@ export default function ChatInterface({
   const leadsPanelRef = useRef<HTMLDivElement>(null);
   const sessionMenuRef = useRef<HTMLDivElement>(null);
   const sessionsModalRef = useRef<HTMLDivElement>(null);
+  const sessionsButtonRef = useRef<HTMLDivElement>(null);
   const pendingToolEventsRef = useRef<ToolEvent[]>([]);
 
   // Initialize template registry once on mount
@@ -1141,27 +1156,30 @@ export default function ChatInterface({
         .order("created_at", { ascending: true });
 
       if (data) {
-        // Restore tool events from localStorage
+        // Restore tool events \u2014 prefer Supabase tool_events column, fallback to localStorage
+        let localToolData: Record<string, ToolEvent[]> = {};
         try {
           const stored = localStorage.getItem(`ultron:tool-events:${conversationId}`);
-          if (stored) {
-            const toolData = JSON.parse(stored) as Record<string, ToolEvent[]>;
-            const messagesWithTools = data.map(m => ({
-              ...m,
-              toolActivity: toolData[m.id] || undefined,
-            }));
-            setMessages(messagesWithTools);
-            // Also re-emit tool events to sidebar
-            const allEvents = Object.values(toolData).flat();
-            allEvents.forEach(event => {
-              window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: event }));
-            });
-          } else {
-            setMessages(data);
-          }
-        } catch {
-          setMessages(data);
-        }
+          if (stored) localToolData = JSON.parse(stored);
+        } catch { /* ignore */ }
+
+        const messagesWithTools = data.map(m => {
+          // Prefer DB-stored tool_events, fall back to localStorage
+          const dbTools = (m as Record<string, unknown>).tool_events as ToolEvent[] | null;
+          const localTools = localToolData[m.id];
+          const toolActivity = dbTools || localTools || undefined;
+          return { ...m, toolActivity };
+        });
+
+        setMessages(messagesWithTools);
+
+        // Re-emit tool events to sidebar
+        const allEvents = messagesWithTools
+          .filter(m => m.toolActivity)
+          .flatMap(m => m.toolActivity!);
+        allEvents.forEach(event => {
+          window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: event }));
+        });
       }
       setLoading(false);
     }
@@ -1234,7 +1252,7 @@ export default function ChatInterface({
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
       if (sessionMenuOpen && !sessionMenuRef.current?.contains(e.target as Node)) setSessionMenuOpen(false);
-      if (sessionsModalOpen && !sessionsModalRef.current?.contains(e.target as Node)) setSessionsModalOpen(false);
+      if (sessionsModalOpen && !sessionsModalRef.current?.contains(e.target as Node) && !sessionsButtonRef.current?.contains(e.target as Node)) setSessionsModalOpen(false);
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
@@ -1527,12 +1545,33 @@ export default function ChatInterface({
       setStreamStatus(null);
       setStreamingMsgId(null);
       abortControllerRef.current = null;
-      // Persist tool events to localStorage
+      // Persist tool events to Supabase + localStorage fallback
       const cid = newConversationId || conversationId;
       if (cid && pendingToolEventsRef.current.length > 0) {
+        const toolEventsData = pendingToolEventsRef.current;
+        // Save to Supabase: find the latest assistant message and attach tool events
+        (async () => {
+          try {
+            const { data: latestMsg } = await supabase
+              .from("messages")
+              .select("id")
+              .eq("conversation_id", cid)
+              .eq("role", "assistant")
+              .order("created_at", { ascending: false })
+              .limit(1)
+              .single();
+            if (latestMsg) {
+              await supabase
+                .from("messages")
+                .update({ tool_events: toolEventsData })
+                .eq("id", latestMsg.id);
+            }
+          } catch { /* ignore \u2014 will fall back to localStorage */ }
+        })();
+        // localStorage fallback
         try {
           const existing = JSON.parse(localStorage.getItem(`ultron:tool-events:${cid}`) || '{}');
-          existing[assistantMsg.id] = pendingToolEventsRef.current;
+          existing[assistantMsg.id] = toolEventsData;
           localStorage.setItem(`ultron:tool-events:${cid}`, JSON.stringify(existing));
         } catch { /* ignore */ }
       }
@@ -1876,7 +1915,7 @@ export default function ChatInterface({
                 <div className={cn(
                   msg.role === "user"
                     ? "message-bubble max-w-[85%]"
-                    : "w-full"
+                    : "w-full pl-1"
                 )}>
                   {msg.content ? (
                     msg.role === "assistant" ? (
@@ -1902,8 +1941,8 @@ export default function ChatInterface({
                       </div>
                     )
                   ) : (
-                    <span className="inline-flex items-center gap-2">
-                      <span className="text-xs animate-pulse text-white/40">{streamStatus || DEFAULT_STATUS}</span>
+                    <span className="text-sm font-medium text-[#DA4E24] animate-pulse">
+                      {streamStatus || STREAMING_MESSAGES[thinkingIndex % STREAMING_MESSAGES.length]}
                     </span>
                   )}
                 </div>
@@ -1916,6 +1955,17 @@ export default function ChatInterface({
         </>
         )}
       </div>
+
+      {/* Sticky streaming status — above input bar */}
+      {streaming && (
+        <div className="px-6">
+          <div className="max-w-3xl mx-auto pl-1">
+            <span className="text-sm font-medium text-[#DA4E24] animate-pulse">
+              {streamStatus || STREAMING_MESSAGES[thinkingIndex % STREAMING_MESSAGES.length]}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Input bar */}
       <div className="px-6 pb-3 pt-2">
@@ -2691,7 +2741,7 @@ export default function ChatInterface({
                 {/* Model selector + Send/Stop button */}
                 <div className="flex items-center gap-2">
                   {/* All sessions button */}
-                  <div className="relative">
+                  <div className="relative" ref={sessionsButtonRef}>
                     <button
                       type="button"
                       onClick={() => { setSessionsModalOpen(!sessionsModalOpen); setCanvasOpen(false); setPlusMenuOpen(false); }}
