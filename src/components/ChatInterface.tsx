@@ -12,7 +12,7 @@ import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
 import CanvasBlock from "@/components/canvas/CanvasBlock";
-import TemplatePicker, { extractVariables, substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
+import TemplatePicker, { substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
 import { initializeTemplateRegistry, getTemplatesByCategory, type Template } from "@/lib/templates";
 
 type ChatMessage = {
@@ -2364,27 +2364,26 @@ export default function ChatInterface({
                               setSelectedCanvas(tmpl.canvasType);
                               setSelectedTemplateName(tmpl.name);
                               setCanvasOpen(false);
-                              // Build prompt from template
-                              const prompt = `Create a ${tmpl.name}: ${tmpl.description}`;
+                              // Build a rich prompt with defaultData context
+                              const dataHint = tmpl.defaultData ? `\n\nUse this as a reference structure:\n${JSON.stringify(tmpl.defaultData, null, 2)}` : "";
                               if (tmpl.variables && tmpl.variables.length > 0) {
-                                // Template has variables — build a prompt with placeholders and show picker
-                                const varPrompt = tmpl.variables.map(v => `[${v.label}]`).join(", ");
-                                const fullPrompt = `${prompt} for ${varPrompt}`;
-                                const vars = extractVariables(fullPrompt);
-                                if (vars.length > 0) {
-                                  setPickerTemplate(fullPrompt);
-                                  setPickerVars(vars);
-                                  setInput("");
-                                } else {
-                                  if (!input.trim()) {
-                                    setInput(prompt);
-                                    setTimeout(() => textareaRef.current?.focus(), 0);
-                                  }
-                                  setPickerTemplate(null);
-                                  setPickerVars([]);
-                                }
+                                // Build prompt with [key] placeholders matching template variable keys
+                                const varPlaceholders = tmpl.variables.map(v => `[${v.key}]`).join(", ");
+                                const fullPrompt = `Create a ${tmpl.name} for ${varPlaceholders}. ${tmpl.description}${dataHint}`;
+                                // Pass the template's own variable definitions directly to TemplatePicker
+                                const pickerVariables: TemplateVariable[] = tmpl.variables.map(v => ({
+                                  key: v.key,
+                                  label: v.label,
+                                  type: v.type as TemplateVariable["type"],
+                                  options: v.options,
+                                  placeholder: v.default ? `e.g. ${v.default}` : `Enter ${v.label.toLowerCase()}...`,
+                                }));
+                                setPickerTemplate(fullPrompt);
+                                setPickerVars(pickerVariables);
+                                setInput("");
                               } else {
                                 // No variables — set prompt directly
+                                const prompt = `Create a ${tmpl.name}. ${tmpl.description}${dataHint}`;
                                 if (!input.trim()) {
                                   setInput(prompt);
                                   setTimeout(() => textareaRef.current?.focus(), 0);

@@ -67,6 +67,13 @@ async function canvasPreResearch(userMessage: string, canvasType: string): Promi
     timeline: "roadmap timeline milestones",
     matrix: "priority matrix framework analysis",
     decision_tree: "decision framework criteria process",
+    carousel: "carousel slides presentation key points",
+    metrics_dashboard: "KPIs metrics dashboard revenue growth",
+    text_cards: "copywriting frameworks hooks templates",
+    data_table: "data table financial metrics breakdown",
+    structured_doc: "proposal document template structure",
+    positioning_map: "positioning competitive landscape market",
+    infographic: "infographic statistics data visualization",
   };
   const suffix = queryContext[canvasType] || "overview features details";
 
