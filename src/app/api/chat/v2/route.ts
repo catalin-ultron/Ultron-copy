@@ -175,7 +175,7 @@ interface ContentBlock {
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads } = await req.json();
+    const { message, department, conversationId, canvasType, attachedMemories, attachedLeads } = await req.json();
 
     if (!message || !department) {
       return Response.json({ error: "Message and department are required" }, { status: 400 });

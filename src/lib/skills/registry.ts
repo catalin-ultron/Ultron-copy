@@ -10,7 +10,7 @@
 
 import fs from "fs";
 import path from "path";
-import type { Skill, SkillMeta, SkillCategory, SkillRoute, ToolName } from "./types";
+import type { Skill, SkillMeta, SkillCategory, SkillRoute } from "./types";
 
 // ─── Hardcoded Manifest ──────────────────────────────────────────────────────
 

@@ -181,9 +181,9 @@ export async function runSkillMission(params: {
   ].join("");
 
   // 4. Get tool definitions (skill tools + system tools)
-  const allToolNames: ToolName[] = [
-    ...new Set([...skill.tools, ...SYSTEM_TOOLS]),
-  ];
+  const allToolNames: ToolName[] = Array.from(
+    new Set([...skill.tools, ...SYSTEM_TOOLS])
+  );
   const tools = getToolDefinitions(allToolNames);
 
   // 5. Build user message
