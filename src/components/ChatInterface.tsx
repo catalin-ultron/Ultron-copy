@@ -1395,6 +1395,7 @@ export default function ChatInterface({
   const modelRef = useRef<HTMLDivElement>(null);
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const canvasBtnRef = useRef<HTMLDivElement>(null);
   const memoryPanelRef = useRef<HTMLDivElement>(null);
   const leadsPanelRef = useRef<HTMLDivElement>(null);
 
@@ -1493,7 +1494,7 @@ export default function ChatInterface({
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !plusMenuRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
       if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setStyleSubOpen(false); setIntegrationsOpen(false); setMoreSubOpen(false); }
-      if (canvasOpen && !canvasRef.current?.contains(e.target as Node)) setCanvasOpen(false);
+      if (canvasOpen && !canvasRef.current?.contains(e.target as Node) && !canvasBtnRef.current?.contains(e.target as Node)) setCanvasOpen(false);
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
     };
@@ -2309,6 +2310,113 @@ export default function ChatInterface({
                 );
               })()}
 
+              {/* Templates two-panel modal */}
+              {canvasOpen && (() => {
+                const categoryTemplates = getTemplatesByCategory(selectedCategoryId);
+                return (
+                <div ref={canvasRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+                  {/* Header */}
+                  <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
+                    <span className="text-sm font-semibold text-white">Templates</span>
+                  </div>
+                  {/* Two-panel layout */}
+                  <div className="flex" style={{ minHeight: "320px" }}>
+                    {/* Left panel — categories */}
+                    <div className="flex flex-col" style={{ width: "210px" }}>
+                      {TEMPLATE_CATEGORIES.map((cat) => {
+                        const CatIcon = cat.icon;
+                        const isActive = selectedCategoryId === cat.id;
+                        return (
+                          <button
+                            key={cat.id}
+                            type="button"
+                            onClick={() => setSelectedCategoryId(cat.id)}
+                            className={cn(
+                              "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors",
+                              isActive ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]",
+                            )}
+                          >
+                            <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                              <CatIcon className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <span className="text-sm font-medium text-white block">{cat.label}</span>
+                              <span className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5 block">{cat.description}</span>
+                            </div>
+                            {isActive && (
+                              <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {/* Vertical divider */}
+                    <div className="w-px bg-[rgba(255,255,255,0.08)]" />
+                    {/* Right panel — templates for selected category */}
+                    <div className="flex-1 overflow-y-auto" style={{ maxHeight: "380px" }}>
+                      {categoryTemplates.map((tmpl, i) => {
+                        const TmplIcon = TEMPLATE_ICON_MAP[tmpl.icon] || FileText;
+                        return (
+                          <button
+                            key={tmpl.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedCanvas(tmpl.canvasType);
+                              setSelectedTemplateName(tmpl.name);
+                              setCanvasOpen(false);
+                              // Build prompt from template
+                              const prompt = `Create a ${tmpl.name}: ${tmpl.description}`;
+                              if (tmpl.variables && tmpl.variables.length > 0) {
+                                // Template has variables — build a prompt with placeholders and show picker
+                                const varPrompt = tmpl.variables.map(v => `[${v.label}]`).join(", ");
+                                const fullPrompt = `${prompt} for ${varPrompt}`;
+                                const vars = extractVariables(fullPrompt);
+                                if (vars.length > 0) {
+                                  setPickerTemplate(fullPrompt);
+                                  setPickerVars(vars);
+                                  setInput("");
+                                } else {
+                                  if (!input.trim()) {
+                                    setInput(prompt);
+                                    setTimeout(() => textareaRef.current?.focus(), 0);
+                                  }
+                                  setPickerTemplate(null);
+                                  setPickerVars([]);
+                                }
+                              } else {
+                                // No variables — set prompt directly
+                                if (!input.trim()) {
+                                  setInput(prompt);
+                                  setTimeout(() => textareaRef.current?.focus(), 0);
+                                }
+                                setPickerTemplate(null);
+                                setPickerVars([]);
+                              }
+                            }}
+                            className={cn(
+                              "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-[rgba(255,255,255,0.03)]",
+                              i < categoryTemplates.length - 1 && "border-b border-[rgba(255,255,255,0.04)]",
+                            )}
+                          >
+                            <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                              <TmplIcon className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <span className="text-sm font-medium text-white block">{tmpl.name}</span>
+                              <span className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5 block truncate">{tmpl.description}</span>
+                            </div>
+                          </button>
+                        );
+                      })}
+                      {categoryTemplates.length === 0 && (
+                        <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No templates yet</div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                );
+              })()}
+
               {/* Memory attachment panel */}
               {memoryPanelOpen && (
                 <div ref={memoryPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
@@ -2665,7 +2773,7 @@ export default function ChatInterface({
                   </div>
 
                   {/* Canvas selector (next to +) */}
-                  <div className="relative" ref={canvasRef}>
+                  <div className="relative" ref={canvasBtnRef}>
                     <button
                       type="button"
                       onClick={() => { setCanvasOpen(!canvasOpen); setModelOpen(false); setPlusMenuOpen(false); }}
@@ -2694,111 +2802,6 @@ export default function ChatInterface({
                         <span className="text-xs text-[rgba(255,255,255,0.55)]">Templates</span>
                       )}
                     </button>
-                    {canvasOpen && (() => {
-                      const categoryTemplates = getTemplatesByCategory(selectedCategoryId);
-                      return (
-                      <div className="absolute bottom-full left-0 mb-2 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden" style={{ width: "580px" }}>
-                        {/* Header */}
-                        <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
-                          <span className="text-sm font-semibold text-white">Templates</span>
-                        </div>
-                        {/* Two-panel layout */}
-                        <div className="flex" style={{ minHeight: "320px" }}>
-                          {/* Left panel — categories */}
-                          <div className="flex flex-col" style={{ width: "210px" }}>
-                            {TEMPLATE_CATEGORIES.map((cat) => {
-                              const CatIcon = cat.icon;
-                              const isActive = selectedCategoryId === cat.id;
-                              return (
-                                <button
-                                  key={cat.id}
-                                  type="button"
-                                  onClick={() => setSelectedCategoryId(cat.id)}
-                                  className={cn(
-                                    "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors",
-                                    isActive ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]",
-                                  )}
-                                >
-                                  <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
-                                    <CatIcon className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
-                                  </div>
-                                  <div className="flex-1 min-w-0">
-                                    <span className="text-sm font-medium text-white block">{cat.label}</span>
-                                    <span className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5 block">{cat.description}</span>
-                                  </div>
-                                  {isActive && (
-                                    <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </div>
-                          {/* Vertical divider */}
-                          <div className="w-px bg-[rgba(255,255,255,0.08)]" />
-                          {/* Right panel — templates for selected category */}
-                          <div className="flex-1 overflow-y-auto" style={{ maxHeight: "380px" }}>
-                            {categoryTemplates.map((tmpl, i) => {
-                              const TmplIcon = TEMPLATE_ICON_MAP[tmpl.icon] || FileText;
-                              return (
-                                <button
-                                  key={tmpl.id}
-                                  type="button"
-                                  onClick={() => {
-                                    setSelectedCanvas(tmpl.canvasType);
-                                    setSelectedTemplateName(tmpl.name);
-                                    setCanvasOpen(false);
-                                    // Build prompt from template
-                                    const prompt = `Create a ${tmpl.name}: ${tmpl.description}`;
-                                    if (tmpl.variables && tmpl.variables.length > 0) {
-                                      // Template has variables — build a prompt with placeholders and show picker
-                                      const varPrompt = tmpl.variables.map(v => `[${v.label}]`).join(", ");
-                                      const fullPrompt = `${prompt} for ${varPrompt}`;
-                                      const vars = extractVariables(fullPrompt);
-                                      if (vars.length > 0) {
-                                        setPickerTemplate(fullPrompt);
-                                        setPickerVars(vars);
-                                        setInput("");
-                                      } else {
-                                        if (!input.trim()) {
-                                          setInput(prompt);
-                                          setTimeout(() => textareaRef.current?.focus(), 0);
-                                        }
-                                        setPickerTemplate(null);
-                                        setPickerVars([]);
-                                      }
-                                    } else {
-                                      // No variables — set prompt directly
-                                      if (!input.trim()) {
-                                        setInput(prompt);
-                                        setTimeout(() => textareaRef.current?.focus(), 0);
-                                      }
-                                      setPickerTemplate(null);
-                                      setPickerVars([]);
-                                    }
-                                  }}
-                                  className={cn(
-                                    "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-[rgba(255,255,255,0.03)]",
-                                    i < categoryTemplates.length - 1 && "border-b border-[rgba(255,255,255,0.04)]",
-                                  )}
-                                >
-                                  <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
-                                    <TmplIcon className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
-                                  </div>
-                                  <div className="flex-1 min-w-0">
-                                    <span className="text-sm font-medium text-white block">{tmpl.name}</span>
-                                    <span className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5 block truncate">{tmpl.description}</span>
-                                  </div>
-                                </button>
-                              );
-                            })}
-                            {categoryTemplates.length === 0 && (
-                              <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No templates yet</div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      );
-                    })()}
                   </div>
                 </div>
 
