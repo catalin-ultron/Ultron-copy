@@ -6,7 +6,7 @@ import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Bookmark, Pencil, Trash2, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Bookmark, Pencil, Trash2, FolderOpen, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -1637,7 +1637,6 @@ export default function ChatInterface({
       <div className="flex items-center gap-3 px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex-shrink-0">
         <div className="flex items-center gap-2.5">
           <Image src="/logo.png" alt="Ultron" width={20} height={20} className="flex-shrink-0" />
-          <span className="text-sm font-heading font-semibold text-white tracking-wide">Ultron</span>
         </div>
         <div className="w-px h-4 bg-[rgba(255,255,255,0.1)]" />
         <div className="relative" ref={sessionMenuRef}>
@@ -2021,36 +2020,6 @@ export default function ChatInterface({
                     <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{STRATEGIES.find(p => p.id === profileData?.strategy)?.sub || "Select your strategy"}</span>
                   </div>
                 </div>
-                {/* Model selector */}
-                <div className="mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
-                  <div className="flex items-center gap-2 mb-0.5">
-                    <Boxes className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                    <span className="text-sm text-white font-medium">
-                      {selectedModels.size > 1
-                        ? "Hybrid"
-                        : MODELS.find(m => m.id === Array.from(selectedModels)[0])?.label || "Sonnet 4"}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 pl-[22px] mt-1">
-                    {MODELS.map((model) => (
-                      <button
-                        key={model.id}
-                        type="button"
-                        onClick={() => toggleModel(model.id)}
-                        className={cn(
-                          "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border transition-all",
-                          selectedModels.has(model.id)
-                            ? "border-[rgba(255,255,255,0.25)] bg-[rgba(255,255,255,0.08)] text-white"
-                            : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:border-[rgba(255,255,255,0.15)]"
-                        )}
-                      >
-                        <img src={model.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" style={{ imageRendering: "auto" }} />
-                        {model.label}
-                        {selectedModels.has(model.id) && <Check className="w-3 h-3 text-[#DA4E24]" />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
                 {/* Platforms row */}
                 {profileData?.platforms && profileData.platforms.length > 0 && (
                   <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
@@ -2292,7 +2261,7 @@ export default function ChatInterface({
               {sessionsModalOpen && (
                 <div ref={sessionsModalRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
                   <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.08)] flex items-center justify-between">
-                    <span className="text-sm font-semibold text-white">Sessions</span>
+                    <span className="text-sm font-semibold text-white">All Projects</span>
                     <button type="button" onClick={() => { setSessionsModalOpen(false); window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "new" } })); }} className="text-xs text-[#DA4E24] hover:text-[#E8622C] font-medium transition-colors">+ New</button>
                   </div>
                   <div className="max-h-[320px] overflow-y-auto">
@@ -2699,7 +2668,7 @@ export default function ChatInterface({
                           : "text-[rgba(255,255,255,0.55)] hover:text-[rgba(255,255,255,0.75)]"
                       )}
                     >
-                      <Bookmark className={cn("w-3.5 h-3.5", selectedCanvas ? "text-[#DA4E24]" : "text-current")} />
+                      <FolderOpen className={cn("w-3.5 h-3.5", selectedCanvas ? "text-[#DA4E24]" : "text-current")} />
                       {selectedCanvas ? (
                         <>
                           <span className="text-xs font-medium text-[#DA4E24]">
@@ -2729,7 +2698,7 @@ export default function ChatInterface({
                       onClick={() => { setSessionsModalOpen(true); setCanvasOpen(false); setPlusMenuOpen(false); }}
                       className="flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-[rgba(255,255,255,0.04)] transition-colors"
                     >
-                      <span className="text-xs text-[rgba(255,255,255,0.45)]">All sessions</span>
+                      <span className="text-xs text-[rgba(255,255,255,0.7)]">All Projects</span>
                       <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
                     </button>
                   </div>
@@ -2783,10 +2752,10 @@ export default function ChatInterface({
               onClick={() => {
                 window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "new" } }));
               }}
-              className="flex items-center gap-1.5 ml-auto group"
+              className="flex items-center gap-2 ml-auto hover:opacity-80 transition-opacity group"
             >
-              <Plus className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] group-hover:text-white transition-colors" />
-              <span className="text-xs text-[rgba(255,255,255,0.6)] group-hover:text-white transition-colors font-medium">
+              <Plus className="w-4 h-4 text-white group-hover:text-white transition-colors" />
+              <span className="text-sm text-white group-hover:text-white transition-colors font-medium">
                 New Session
               </span>
             </button>

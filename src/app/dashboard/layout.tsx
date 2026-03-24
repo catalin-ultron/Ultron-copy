@@ -62,15 +62,14 @@ export default function DashboardLayout({
       {/* Ambient glow */}
       <div className="ambient-glow" />
 
-      {/* App content */}
-      <Sidebar />
+      {/* App content — sidebar hidden; navigation lives inside ChatInterface */}
+      {/* <Sidebar /> */}
       <main className="flex-1 relative z-10 flex flex-col overflow-hidden">
         {/* Top header bar — shows on non-chat pages */}
         {!isOnChat && (
           <div className="flex items-center gap-3 px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex-shrink-0">
             <div className="flex items-center gap-2.5">
               <Image src="/logo.png" alt="Ultron" width={20} height={20} className="flex-shrink-0" />
-              <span className="text-sm font-heading font-semibold text-white tracking-wide">Ultron</span>
             </div>
             <div className="w-px h-4 bg-[rgba(255,255,255,0.1)]" />
             <Link
