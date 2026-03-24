@@ -6,7 +6,7 @@ import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Bookmark, Pencil, Trash2, FolderOpen, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -44,6 +44,7 @@ type MemoryItem = {
 
 // ── Model & Tools selectors (UI-only, not wired to backend) ─────────────────
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const MODELS = [
   { id: "sonnet4", label: "Sonnet 4", logo: "/logo-claude.png" },
   { id: "claude-code", label: "Claude Code", logo: "/logo-claude-code.png" },
@@ -663,6 +664,7 @@ const AGENTS = [
   { id: "sentinel", label: "Sentinel", description: "Infrastructure & monitoring", icon: Shield, color: "#F87171", examples: ["Audit my website", "Check SSL certificates", "Monitor uptime"] },
 ];
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const DEFAULT_STATUS = "Thinking...";
 
 const STREAMING_MESSAGES = [
@@ -952,6 +954,7 @@ interface ParseResult {
   streamingRawJson: string | null;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function parseCanvasFromContent(content: string): ParseResult {
   const blocks: CanvasBlockData[] = [];
   let textContent = content;
@@ -1029,6 +1032,7 @@ export default function ChatInterface({
   // Track the ID of the currently-streaming assistant message
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   // UI-only selectors (not wired to backend)
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [selectedModels, setSelectedModels] = useState<Set<string>>(new Set(["sonnet4"]));
   const [modelOpen, setModelOpen] = useState(false);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
@@ -1258,6 +1262,7 @@ export default function ChatInterface({
     return () => document.removeEventListener("mousedown", handleClick);
   }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, sessionMenuOpen, sessionsModalOpen]);
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const toggleModel = useCallback((id: string) => {
     setSelectedModels((prev) => {
       const next = new Set(prev);

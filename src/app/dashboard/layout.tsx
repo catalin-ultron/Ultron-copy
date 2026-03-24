@@ -6,7 +6,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import Sidebar from "@/components/Sidebar";
+// Sidebar hidden — navigation now lives inside ChatInterface
+// import Sidebar from "@/components/Sidebar";
 import FreePlanBanner from "@/components/FreePlanBanner";
 import ProfileWarningBanner from "@/components/ProfileWarningBanner";
 import MobileBlocker from "@/components/MobileBlocker";
