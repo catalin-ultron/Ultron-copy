@@ -1452,7 +1452,7 @@ export default function ChatInterface({
     function onRecommendationClick(e: Event) {
       const rec = (e as CustomEvent).detail as string;
       if (rec && !streaming) {
-        sendMessage(`Help me with this: ${rec}`);
+        sendMessage(rec);
       }
     }
     window.addEventListener("ultron:recommendation-click", onRecommendationClick);

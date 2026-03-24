@@ -2,8 +2,8 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Lightbulb, Zap } from "lucide-react";
-import { tpl, text, brand } from "./tokens";
+import { Lightbulb, ArrowRight } from "lucide-react";
+import { tpl, text, surface } from "./tokens";
 
 interface InsightsSectionProps {
   insights: string[];
@@ -61,13 +61,13 @@ export default function InsightsSection({
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, ease: "easeOut", delay: recDelay }}
-          className={`rounded-xl border ${brand.border} ${brand.bg} p-4`}
+          className={`${tpl.card} p-4`}
         >
-          <div className={`mb-3 flex items-center gap-2 text-xs font-semibold font-heading uppercase tracking-wider ${brand.text}`}>
-            <Zap className={`h-3.5 w-3.5 ${brand.text}`} />
+          <div className={`mb-3 flex items-center gap-2 ${text.sectionLabel}`}>
+            <ArrowRight className="h-3.5 w-3.5 text-white/50" />
             Recommended Actions
           </div>
-          <ul className="space-y-2">
+          <ul className="space-y-1.5">
             {recommendations.map((rec, i) => (
               <motion.li
                 key={i}
@@ -82,11 +82,13 @@ export default function InsightsSection({
                       new CustomEvent("ultron:recommendation-click", { detail: rec })
                     );
                   }}
-                  className="group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.04]"
+                  className={`group flex w-full items-center gap-3 rounded-lg border ${surface.subtle.border} ${surface.subtle.bg} px-3.5 py-3 text-left transition-all duration-200 hover:border-white/[0.12] hover:bg-white/[0.05]`}
                 >
-                  <Zap className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${brand.text} opacity-50 transition-opacity group-hover:opacity-100`} />
-                  <span className={`${text.body} transition-colors group-hover:text-white/90`}>{rec}</span>
-                  <span className="ml-auto mt-0.5 shrink-0 text-[10px] text-white/0 transition-colors group-hover:text-white/30">Ask&nbsp;Ultron&nbsp;→</span>
+                  <span className="text-[12px] font-body leading-relaxed text-white/70 transition-colors group-hover:text-white/90">{rec}</span>
+                  <span className="ml-auto flex shrink-0 items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-white/30 transition-all group-hover:border-white/[0.15] group-hover:bg-white/[0.08] group-hover:text-white/60">
+                    Ask Ultron
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
                 </button>
               </motion.li>
             ))}
