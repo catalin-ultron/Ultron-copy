@@ -2418,25 +2418,21 @@ export default function ChatInterface({
 
               {/* Memory attachment panel */}
               {memoryPanelOpen && (
-                <div ref={memoryPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
-                  <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
-                    <Brain className="w-3.5 h-3.5 text-[#A78BFA]" />
-                    <span className="text-xs font-medium text-white">Attach Memory</span>
+                <div ref={memoryPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[420px] flex flex-col overflow-hidden">
+                  <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
+                    <span className="text-sm font-semibold text-white">Attach Memory</span>
                     <div className="flex-1" />
-                    <Link href="/dashboard/memory" className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[#A78BFA] transition-colors flex items-center gap-1">
-                      Go to Memory <ExternalLink className="w-2.5 h-2.5" />
+                    <Link href="/dashboard/memory" className="text-xs text-[rgba(255,255,255,0.45)] hover:text-white transition-colors font-medium">
+                      Go to Memory
                     </Link>
-                    <button type="button" onClick={() => setMemoryPanelOpen(false)} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
                   </div>
-                  <div className="px-3 py-2 border-b border-[rgba(255,255,255,0.04)]">
+                  <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
                     <input
                       type="text"
                       value={memorySearch}
                       onChange={(e) => setMemorySearch(e.target.value)}
                       placeholder="Search memories..."
-                      className="w-full bg-transparent text-xs text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
+                      className="w-full bg-transparent text-sm text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
                     />
                   </div>
                   <div className="flex-1 overflow-y-auto">
@@ -2445,7 +2441,7 @@ export default function ChatInterface({
                         <div className="w-4 h-4 border-2 border-[#A78BFA] border-t-transparent rounded-full animate-spin" />
                       </div>
                     ) : memoryItems.length === 0 ? (
-                      <div className="text-center py-8 text-xs text-[rgba(255,255,255,0.3)]">No memories yet</div>
+                      <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No memories yet</div>
                     ) : (
                       memoryItems
                         .filter(m => !memorySearch || m.text.toLowerCase().includes(memorySearch.toLowerCase()) || m.tags.some(t => t.toLowerCase().includes(memorySearch.toLowerCase())))
@@ -2457,20 +2453,23 @@ export default function ChatInterface({
                               type="button"
                               onClick={() => toggleMemory(mem)}
                               className={cn(
-                                "w-full flex items-start gap-2.5 px-3.5 py-2.5 text-left transition-colors border-b border-[rgba(255,255,255,0.03)]",
-                                isSelected ? "bg-[rgba(139,92,246,0.08)]" : "hover:bg-[rgba(255,255,255,0.03)]"
+                                "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors",
+                                isSelected ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]",
                               )}
                             >
+                              <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                                <Brain className={cn("w-4 h-4", isSelected ? "text-[#A78BFA]" : "text-[rgba(255,255,255,0.7)]")} />
+                              </div>
                               <div className="flex-1 min-w-0">
-                                <p className={cn("text-xs leading-relaxed line-clamp-2", isSelected ? "text-[#A78BFA]" : "text-[rgba(255,255,255,0.7)]")}>{mem.text}</p>
-                                <div className="flex items-center gap-2 mt-1">
-                                  <span className="text-[10px] text-[rgba(255,255,255,0.25)]">{mem.agent}</span>
+                                <p className={cn("text-sm font-medium line-clamp-1", isSelected ? "text-[#A78BFA]" : "text-white")}>{mem.text}</p>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                  <span className="text-xs text-[rgba(255,255,255,0.45)]">{mem.agent}</span>
                                   {mem.tags.slice(0, 2).map(tag => (
-                                    <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.3)]">{tag}</span>
+                                    <span key={tag} className="text-[10px] px-1.5 py-0.5 rounded-full bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.3)]">{tag}</span>
                                   ))}
                                 </div>
                               </div>
-                              {isSelected && <Check className="w-3.5 h-3.5 text-[#A78BFA] flex-shrink-0 mt-0.5" />}
+                              {isSelected && <Check className="w-4 h-4 text-[#A78BFA] flex-shrink-0" />}
                             </button>
                           );
                         })
@@ -2481,25 +2480,21 @@ export default function ChatInterface({
 
               {/* Leads attachment panel */}
               {leadsPanelOpen && (
-                <div ref={leadsPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[320px] flex flex-col overflow-hidden">
-                  <div className="flex items-center gap-2 px-3.5 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
-                    <Users className="w-3.5 h-3.5 text-[#60A5FA]" />
-                    <span className="text-xs font-medium text-white">Attach Leads</span>
+                <div ref={leadsPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[420px] flex flex-col overflow-hidden">
+                  <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
+                    <span className="text-sm font-semibold text-white">Attach Leads</span>
                     <div className="flex-1" />
-                    <Link href="/dashboard/leads" className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[#60A5FA] transition-colors flex items-center gap-1">
-                      Go to Leads <ExternalLink className="w-2.5 h-2.5" />
+                    <Link href="/dashboard/leads" className="text-xs text-[rgba(255,255,255,0.45)] hover:text-white transition-colors font-medium">
+                      Go to Leads
                     </Link>
-                    <button type="button" onClick={() => setLeadsPanelOpen(false)} className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors">
-                      <X className="w-3.5 h-3.5" />
-                    </button>
                   </div>
-                  <div className="px-3 py-2 border-b border-[rgba(255,255,255,0.04)]">
+                  <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
                     <input
                       type="text"
                       value={leadsSearch}
                       onChange={(e) => setLeadsSearch(e.target.value)}
                       placeholder="Search leads..."
-                      className="w-full bg-transparent text-xs text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
+                      className="w-full bg-transparent text-sm text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
                     />
                   </div>
                   <div className="flex-1 overflow-y-auto">
@@ -2508,7 +2503,7 @@ export default function ChatInterface({
                         <div className="w-4 h-4 border-2 border-[#60A5FA] border-t-transparent rounded-full animate-spin" />
                       </div>
                     ) : leadsItems.length === 0 ? (
-                      <div className="text-center py-8 text-xs text-[rgba(255,255,255,0.3)]">No leads yet</div>
+                      <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No leads yet</div>
                     ) : (
                       leadsItems
                         .filter(l => {
@@ -2524,26 +2519,29 @@ export default function ChatInterface({
                               type="button"
                               onClick={() => toggleLead(lead)}
                               className={cn(
-                                "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-left transition-colors border-b border-[rgba(255,255,255,0.03)]",
-                                isSelected ? "bg-[rgba(59,130,246,0.08)]" : "hover:bg-[rgba(255,255,255,0.03)]"
+                                "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors",
+                                isSelected ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]",
                               )}
                             >
+                              <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                                <User className={cn("w-4 h-4", isSelected ? "text-[#60A5FA]" : "text-[rgba(255,255,255,0.7)]")} />
+                              </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <span className={cn("text-xs font-medium", isSelected ? "text-[#60A5FA]" : "text-white")}>{lead.name || "—"}</span>
+                                  <span className={cn("text-sm font-medium", isSelected ? "text-[#60A5FA]" : "text-white")}>{lead.name || "—"}</span>
                                   {lead.score > 0 && (
-                                    <span className={cn("text-[10px] font-medium", lead.score >= 80 ? "text-emerald-400" : lead.score >= 50 ? "text-amber-400" : "text-[rgba(255,255,255,0.3)]")}>
+                                    <span className={cn("text-xs font-medium", lead.score >= 80 ? "text-emerald-400" : lead.score >= 50 ? "text-amber-400" : "text-[rgba(255,255,255,0.3)]")}>
                                       {lead.score}
                                     </span>
                                   )}
                                 </div>
                                 <div className="flex items-center gap-1.5 mt-0.5">
-                                  {lead.title && <span className="text-[10px] text-[rgba(255,255,255,0.35)] truncate">{lead.title}</span>}
-                                  {lead.title && lead.company && <span className="text-[10px] text-[rgba(255,255,255,0.15)]">·</span>}
-                                  {lead.company && <span className="text-[10px] text-[rgba(255,255,255,0.35)] truncate">{lead.company}</span>}
+                                  {lead.title && <span className="text-xs text-[rgba(255,255,255,0.45)] truncate">{lead.title}</span>}
+                                  {lead.title && lead.company && <span className="text-xs text-[rgba(255,255,255,0.15)]">·</span>}
+                                  {lead.company && <span className="text-xs text-[rgba(255,255,255,0.45)] truncate">{lead.company}</span>}
                                 </div>
                               </div>
-                              {isSelected && <Check className="w-3.5 h-3.5 text-[#60A5FA] flex-shrink-0" />}
+                              {isSelected && <Check className="w-4 h-4 text-[#60A5FA] flex-shrink-0" />}
                             </button>
                           );
                         })
