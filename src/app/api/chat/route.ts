@@ -19,8 +19,12 @@ interface BraveSearchResult {
 
 async function braveSearch(query: string, count = 8): Promise<BraveSearchResult[]> {
   const key = process.env.BRAVE_API_KEY;
-  if (!key) return [];
+  if (!key) {
+    console.warn("[braveSearch] BRAVE_API_KEY not set — skipping web search");
+    return [];
+  }
   try {
+    console.log(`[braveSearch] searching: "${query}" (count=${count})`);
     const res = await fetch(
       `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${count}&extra_snippets=true`,
       {
@@ -32,19 +36,49 @@ async function braveSearch(query: string, count = 8): Promise<BraveSearchResult[
         signal: AbortSignal.timeout(8000),
       }
     );
-    if (!res.ok) return [];
+    if (!res.ok) {
+      console.warn(`[braveSearch] HTTP ${res.status} for query: "${query}"`);
+      return [];
+    }
     const data = await res.json();
-    return (data.web?.results || []).map((r: { title?: string; url?: string; description?: string; extra_snippets?: string[] }) => ({
+    const results = (data.web?.results || []).map((r: { title?: string; url?: string; description?: string; extra_snippets?: string[] }) => ({
       title: r.title || "",
       url: r.url || "",
       description: r.description || "",
       extra_snippets: r.extra_snippets || [],
     }));
+    console.log(`[braveSearch] got ${results.length} results for: "${query}"`);
+    return results;
   } catch (err) {
     console.warn("[braveSearch] failed:", err);
     return [];
   }
 }
+
+// ─── Anti-fabrication instructions ────────────────────────────────────────────
+
+const NO_SEARCH_DATA_INSTRUCTIONS = `
+
+NO WEB SEARCH DATA AVAILABLE — ANTI-FABRICATION RULES:
+Web search was not available or returned no results. You MUST follow these rules strictly:
+- NEVER invent specific dollar amounts, pricing, percentages, revenue numbers, or statistics.
+- NEVER present fabricated data as if it were researched or factual.
+- For pricing/cost fields: write "Check [product] pricing page for current rates" or "Varies by plan".
+- For metrics you don't know: use descriptive qualitative language ("Strong", "Market-leading", "Growing") instead of fake numbers.
+- For competitor features: describe only what you are confident about from general knowledge. Say "Verify on their website" for specifics.
+- You CAN still build complete, useful frameworks — fill them with qualitative analysis, strategic recommendations, and structural guidance.
+- The canvas should still look polished — use descriptive text, not "[PLACEHOLDER]" brackets.
+- Be transparent: if the user asks about a specific data point you don't have, say you'd need to research it rather than making something up.`;
+
+const SEARCH_USAGE_INSTRUCTIONS = `
+
+CRITICAL INSTRUCTIONS FOR USING SEARCH RESULTS:
+- You MUST use the data from these search results as your primary source of truth.
+- Extract specific numbers, pricing, features, and facts from the results above.
+- If a search result mentions a specific price (e.g. "$20/mo"), USE that exact figure.
+- If search results conflict, note the discrepancy and use the most recent/authoritative source.
+- Do NOT fall back to your training data when search results provide the answer.
+- For any data point not covered by search results, explicitly note it should be verified.`;
 
 /**
  * Pre-research for canvas mode: run web searches for entities being compared
@@ -75,17 +109,25 @@ async function canvasPreResearch(userMessage: string, canvasType: string): Promi
     structured_doc: "proposal document template structure",
     positioning_map: "positioning competitive landscape market",
     infographic: "infographic statistics data visualization",
+    roi_calculator: "ROI calculator automation cost savings break-even",
   };
   const suffix = queryContext[canvasType] || "overview features details";
 
   // Extract entities using multiple strategies
   const entities = extractEntities(userMessage);
 
-  if (entities.length === 0) {
+  const noSearchAvailable = !process.env.BRAVE_API_KEY;
+
+  if (entities.length === 0 && !noSearchAvailable) {
     // Fallback: search the whole user message with canvas context
     const results = await braveSearch(`${userMessage} ${suffix}`, 8);
-    if (results.length === 0) return "";
-    return formatSearchResults("General research", results);
+    if (results.length === 0) return NO_SEARCH_DATA_INSTRUCTIONS;
+    return formatSearchResults("General research", results) + SEARCH_USAGE_INSTRUCTIONS;
+  }
+
+  if (noSearchAvailable) {
+    console.warn("[canvasPreResearch] No BRAVE_API_KEY — cannot search. AI will use NO_SEARCH_DATA_INSTRUCTIONS.");
+    return NO_SEARCH_DATA_INSTRUCTIONS;
   }
 
   // Run parallel searches for each entity (up to 5)
@@ -100,17 +142,9 @@ async function canvasPreResearch(userMessage: string, canvasType: string): Promi
     .filter(r => r.results.length > 0)
     .map(r => formatSearchResults(r.entity, r.results));
 
-  if (sections.length === 0) return "";
+  if (sections.length === 0) return NO_SEARCH_DATA_INSTRUCTIONS;
 
-  return `\n\nWEB RESEARCH RESULTS (searched before generating canvas — USE THIS DATA):\n${sections.join("\n")}
-
-CRITICAL INSTRUCTIONS FOR USING SEARCH RESULTS:
-- You MUST use the data from these search results as your primary source of truth.
-- Extract specific numbers, pricing, features, and facts from the results above.
-- If a search result mentions a specific price (e.g. "$20/mo"), USE that exact figure.
-- If search results conflict, note the discrepancy and use the most recent/authoritative source.
-- Do NOT fall back to your training data when search results provide the answer.
-- For any data point not covered by search results, explicitly note it should be verified.`;
+  return `\n\nWEB RESEARCH RESULTS (searched before generating canvas — USE THIS DATA):\n${sections.join("\n")}` + SEARCH_USAGE_INSTRUCTIONS;
 }
 
 /**
@@ -1152,8 +1186,8 @@ ${templateBase}
 INSTRUCTIONS:
 - Use the user's real business name, description, ICP, and platforms wherever relevant.
 ${templateData ? `- A TEMPLATE BASE STRUCTURE is provided above. Use it as your primary structure — keep the framework, categories, milestones, and analysis structure intact. Personalize the content with the user's business context and any research data provided. Do NOT regenerate the structure from scratch.` : "- Generate the canvas structure from scratch using the schema below."}
-- For metrics and KPIs: if the profile data contains specific numbers, use them. Otherwise generate contextually appropriate data that fits the framework.
-- The canvas must render as a polished, complete deliverable — no bracket placeholders.
+- For metrics and KPIs: if the profile data contains specific numbers, use them. If web search results provide data, use those. Otherwise use qualitative descriptions — NEVER invent specific numbers.
+- The canvas must render as a polished deliverable — use descriptive text for unknown data points, not bracket placeholders or fake numbers.
 - NEVER attribute frameworks or content to external people or sources. All content is Ultron's own.
 
 SCHEMA for "${canvasType}":
@@ -1164,9 +1198,10 @@ ${schema}
 RULES:
 - The JSON MUST be inside a \`\`\`json code fence
 - Include 2-3 meaningful insights and 2-3 actionable recommendations personalized to the user's context
-- For comparison types: include ALL entities the user mentioned. Write DETAILED values with concrete numbers.
-- Scores: genuine qualitative assessment (0-100). Differentiate clearly.
-- NEVER fabricate specific pricing or dollar amounts. If search results provide pricing, use those. Otherwise say "check their pricing page".
+- For comparison types: include ALL entities the user mentioned. Write DETAILED qualitative analysis. Only use specific numbers if they came from search results or the user's profile.
+- Scores: genuine qualitative assessment (0-100). Differentiate clearly based on known strengths/weaknesses.
+- NEVER fabricate specific pricing, dollar amounts, revenue figures, or statistics. If search results provide pricing, use those exact figures. Otherwise write descriptive text like "Check their pricing page for current rates" or "Competitive pricing available".
+- NEVER invent the user's business metrics (revenue, ARR, customer count, growth rate). If not in their profile data, don't include them.
 - NEVER say "based on my training data", "no search conducted", "I cannot browse the internet", or similar.
 
 ` + systemPrompt;
@@ -1178,9 +1213,10 @@ RULES:
     if (!hasMemories && !hasLeads) {
       systemPrompt += `\n\nDATA CONTEXT: The user has NOT attached any leads or memories. Use their profile data from USER CONTEXT above (business name, description, ICP, platforms).
 - For framework/template requests: Generate complete, polished content using the framework structure. Apply the user's business context where relevant.
-- For data-dependent requests (kanban with specific deals, pipeline with real companies): Use example data that fits the user's industry/ICP — NOT bracket placeholders. The output must look like a finished deliverable.
-- For comparisons of real-world products/tools: Focus on qualitative analysis. Do NOT fabricate specific pricing — say "check their pricing page" for specifics.
+- For data-dependent requests (kanban with specific deals, pipeline with real companies): Use illustrative examples clearly labeled as examples. Do NOT present fabricated data as the user's real data.
+- For comparisons of real-world products/tools: Focus on qualitative analysis. Only use specific numbers if they came from web search results. Otherwise use descriptive language.
 - NEVER present "BEST" labels as facts. Describe tradeoffs instead.
+- NEVER fabricate the user's revenue, ARR, customer count, team size, or any business metrics not in their profile.
 - NEVER attribute frameworks or content to external people or sources. All content is Ultron's own.`;
     }
 
