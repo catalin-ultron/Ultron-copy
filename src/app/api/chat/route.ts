@@ -4,6 +4,7 @@ import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 import { refreshGoogleToken } from "@/lib/google";
 import { canExecuteAgentWork } from "@/lib/plan-guard";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
+import { CHAT_TOOLS, TOOL_STATUS_LABELS, executeTool } from "@/lib/chat-tools";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -226,32 +227,6 @@ function formatSearchResults(label: string, results: BraveSearchResult[]): strin
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-
-/**
- * Detect if a regular (non-canvas) chat message needs web search to answer well.
- * Returns true for questions about real companies, products, pricing, current events, etc.
- * Returns false for greetings, internal commands, and generic chat.
- */
-function needsWebSearch(message: string): boolean {
-  const msg = message.toLowerCase();
-
-  // Skip: greetings, short messages, slash commands, agent dispatch language
-  if (msg.length < 15) return false;
-  if (msg.startsWith("/")) return false;
-  if (/^(hi|hey|hello|thanks|ok|sure|yes|no|good|great)\b/i.test(msg)) return false;
-
-  // Search: questions about companies, products, pricing, market data, current info
-  if (/\b(pricing|price|cost|how much|plans?|tier|compare|vs\.?|versus|review|alternative|competitor)\b/i.test(msg)) return true;
-  if (/\b(what is|who is|tell me about|research|look up|find out|latest|current|recent|news|update|trend)\b/i.test(msg)) return true;
-  if (/\b(market|industry|benchmark|statistic|data|revenue|funding|valuation|ipo)\b/i.test(msg)) return true;
-
-  // Search: contains what looks like a company/product name (capitalized proper noun)
-  const hasProperNoun = /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/.test(message);
-  const hasQuestion = /\?/.test(msg) || /\b(what|how|why|when|where|which|who)\b/i.test(msg);
-  if (hasProperNoun && hasQuestion) return true;
-
-  return false;
-}
 
 // ─── LLM-based work item extraction ─────────────────────────────────────────
 
@@ -1286,7 +1261,9 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
         let currentEventType = "";
 
         try {
-          // ── Phase 1: Research ──
+          // ── Phase 1: Canvas pre-research (canvas mode only) ──
+          // Canvas still uses pre-research because it needs structured JSON output
+          // and tool-call loops are harder to reconcile with strict JSON schemas.
           if (canvasType && userText) {
             controller.enqueue(statusEvent("Gathering profile data..."));
             controller.enqueue(statusEvent("Researching your request..."));
@@ -1299,137 +1276,197 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
             }
 
             controller.enqueue(statusEvent("Building canvas..."));
-          } else if (!canvasType && userText && needsWebSearch(userText)) {
-            controller.enqueue(statusEvent("Searching for latest data..."));
-            const results = await braveSearch(userText, 5);
-            if (results.length > 0) {
-              const searchCtx = formatSearchResults("Web search", results);
-              systemPrompt += `\n\nWEB SEARCH RESULTS (use these for accurate, current information):\n${searchCtx}\n\nUse these results to ground your response in real data. Do not fabricate information that contradicts these results.`;
-              console.log(`[Chat] regular search injected (${searchCtx.length} chars)`);
-            } else {
-              // Search returned nothing or BRAVE_API_KEY not set — prevent hallucination
-              systemPrompt += `\n\nNO SEARCH DATA AVAILABLE: Web search returned no results for this query. Do NOT fabricate specific pricing, statistics, revenue numbers, or market data. If the user is asking about specific companies or products, dispatch Cortex to research it or use qualitative descriptions. Say "I'll have Cortex pull the latest data on that" rather than inventing numbers.`;
-              console.log(`[Chat] no search results — anti-fabrication fallback injected`);
-            }
           }
 
-          // ── Phase 2: LLM call ──
-          const fullMessages = [
+          // ── Phase 2: LLM call with tool-use loop ──
+          // For regular chat: the AI gets tools and can call web_search mid-response.
+          // For canvas: no tools (structured JSON output), pre-research handles it.
+          const useTools = !canvasType && !isFreeUser && !!process.env.BRAVE_API_KEY;
+          const maxTokens = isFreeUser ? 800 : (canvasType ? 4096 : 2048);
+
+          // Add tool-use instructions to system prompt for regular chat
+          if (useTools) {
+            systemPrompt += `\n\nTOOL USE: You have access to web_search and web_search_multiple tools. Use them whenever you need specific, current data — pricing, company info, statistics, market data, recent news, etc. ALWAYS search before citing specific numbers or facts. Do NOT guess or use outdated information when you can search. When comparing products, search for EACH product.`;
+          }
+
+          const fullMessages: Array<{ role: string; content: string | null; tool_calls?: unknown[]; tool_call_id?: string }> = [
             { role: "system", content: systemPrompt },
             ...messages,
           ];
 
-          console.log(`[Chat] conversation=${convId} sending ${fullMessages.length} messages (${messages.length} history + system), agents=${agentsList.length}`);
+          console.log(`[Chat] conversation=${convId} sending ${fullMessages.length} messages (${messages.length} history + system), agents=${agentsList.length}, tools=${useTools}`);
 
-          const response = await fetch(openclawUrl + "/chat/completions", {
-            method: "POST",
-            headers: {
-              "Authorization": "Bearer " + openclawToken,
-              "Content-Type": "application/json",
-              "x-openclaw-agent-id": "main",
-            },
-            body: JSON.stringify({
-              model: openclawModel,
-              messages: fullMessages,
-              stream: true,
-              max_tokens: isFreeUser ? 800 : (canvasType ? 4096 : 2048),
-              temperature: canvasType ? 0 : 0.3,
-            }),
-          });
+          // Tool-call loop: call LLM → if it wants tools, execute them, feed back, repeat
+          const MAX_TOOL_ROUNDS = 3; // Cap tool loops to control costs (3 rounds × ~2 searches = ~6 Brave calls max)
+          let toolRound = 0;
 
-          if (!response.ok) {
-            const err = await response.text();
-            console.error("OpenClaw error:", response.status, err);
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: "Sorry, I encountered an error. Please try again." })}\n\n`));
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            controller.close();
-            return;
-          }
+          while (toolRound <= MAX_TOOL_ROUNDS) {
+            const isLastRound = toolRound === MAX_TOOL_ROUNDS;
 
-          if (!response.body) {
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: "No response received." })}\n\n`));
-            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
-            controller.close();
-            return;
-          }
+            const response = await fetch(openclawUrl + "/chat/completions", {
+              method: "POST",
+              headers: {
+                "Authorization": "Bearer " + openclawToken,
+                "Content-Type": "application/json",
+                "x-openclaw-agent-id": "main",
+              },
+              body: JSON.stringify({
+                model: openclawModel,
+                messages: fullMessages,
+                stream: true,
+                max_tokens: maxTokens,
+                temperature: canvasType ? 0 : 0.3,
+                // Pass tools on non-canvas, non-free, non-last-round calls
+                ...(useTools && !isLastRound ? { tools: CHAT_TOOLS, tool_choice: "auto" } : {}),
+              }),
+            });
 
-          if (canvasType) {
-            controller.enqueue(statusEvent("Generating your deliverable..."));
-          }
+            if (!response.ok) {
+              const err = await response.text();
+              console.error("OpenClaw error:", response.status, err);
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: "Sorry, I encountered an error. Please try again." })}\n\n`));
+              controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              controller.close();
+              return;
+            }
 
-          // ── Phase 3: Stream LLM response ──
-          const reader = response.body.getReader();
+            if (!response.body) {
+              controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: "No response received." })}\n\n`));
+              controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              controller.close();
+              return;
+            }
 
-          while (true) {
-            const { done, value } = await reader.read();
-            if (done) break;
+            if (canvasType && toolRound === 0) {
+              controller.enqueue(statusEvent("Generating your deliverable..."));
+            }
 
-            buffer += decoder.decode(value, { stream: true });
-            const lines = buffer.split("\n");
-            buffer = lines.pop() || "";
+            // ── Stream and collect the response ──
+            const reader = response.body.getReader();
+            let assistantContent = "";
+            // Accumulate tool calls from streamed deltas
+            const pendingToolCalls: Map<number, { id: string; name: string; args: string }> = new Map();
+            let finishReason = "";
 
-            for (const line of lines) {
-              // Track SSE event types (e.g. "event: status")
-              if (line.startsWith("event: ")) {
-                currentEventType = line.slice(7).trim();
-                console.log("[OpenClaw SSE] event type:", currentEventType);
-                continue;
-              }
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
 
-              if (!line.startsWith("data: ")) continue;
-              const data = line.slice(6).trim();
-              if (data === "[DONE]") continue;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split("\n");
+              buffer = lines.pop() || "";
 
-              // Log raw SSE data for debugging
-              console.log("[OpenClaw SSE]", currentEventType || "message", "→", data.slice(0, 300));
-
-              try {
-                const parsed = JSON.parse(data);
-
-                // Forward custom event types as status
-                if (currentEventType && currentEventType !== "message" && currentEventType !== "delta") {
-                  controller.enqueue(
-                    encoder.encode(`data: ${JSON.stringify({ status: parsed.message || parsed.status || parsed.text || currentEventType })}\n\n`)
-                  );
-                  currentEventType = "";
+              for (const line of lines) {
+                if (line.startsWith("event: ")) {
+                  currentEventType = line.slice(7).trim();
                   continue;
                 }
-                currentEventType = "";
 
-                // Standard content tokens
-                const text = parsed.choices?.[0]?.delta?.content;
-                if (text) {
-                  fullResponse += text;
-                  controller.enqueue(
-                    encoder.encode(`data: ${JSON.stringify({ text })}\n\n`)
-                  );
-                }
+                if (!line.startsWith("data: ")) continue;
+                const data = line.slice(6).trim();
+                if (data === "[DONE]") continue;
 
-                // Tool calls → show as status updates
-                const toolCalls = parsed.choices?.[0]?.delta?.tool_calls;
-                if (toolCalls && Array.isArray(toolCalls)) {
-                  for (const tc of toolCalls) {
-                    const fnName = tc.function?.name;
-                    if (fnName) {
-                      console.log("[OpenClaw SSE] tool_call:", fnName);
-                      controller.enqueue(
-                        encoder.encode(`data: ${JSON.stringify({ status: fnName })}\n\n`)
-                      );
+                try {
+                  const parsed = JSON.parse(data);
+
+                  // Forward custom event types as status
+                  if (currentEventType && currentEventType !== "message" && currentEventType !== "delta") {
+                    controller.enqueue(
+                      encoder.encode(`data: ${JSON.stringify({ status: parsed.message || parsed.status || parsed.text || currentEventType })}\n\n`)
+                    );
+                    currentEventType = "";
+                    continue;
+                  }
+                  currentEventType = "";
+
+                  // Track finish reason
+                  const fr = parsed.choices?.[0]?.finish_reason;
+                  if (fr) finishReason = fr;
+
+                  // Standard content tokens → stream to client
+                  const text = parsed.choices?.[0]?.delta?.content;
+                  if (text) {
+                    assistantContent += text;
+                    fullResponse += text;
+                    controller.enqueue(
+                      encoder.encode(`data: ${JSON.stringify({ text })}\n\n`)
+                    );
+                  }
+
+                  // Accumulate tool call deltas
+                  const toolCallDeltas = parsed.choices?.[0]?.delta?.tool_calls;
+                  if (toolCallDeltas && Array.isArray(toolCallDeltas)) {
+                    for (const tc of toolCallDeltas) {
+                      const idx = tc.index ?? 0;
+                      if (!pendingToolCalls.has(idx)) {
+                        pendingToolCalls.set(idx, { id: tc.id || "", name: "", args: "" });
+                      }
+                      const entry = pendingToolCalls.get(idx)!;
+                      if (tc.id) entry.id = tc.id;
+                      if (tc.function?.name) entry.name += tc.function.name;
+                      if (tc.function?.arguments) entry.args += tc.function.arguments;
                     }
                   }
-                }
 
-                // Top-level status fields some APIs use
-                if (parsed.status) {
-                  controller.enqueue(
-                    encoder.encode(`data: ${JSON.stringify({ status: parsed.status })}\n\n`)
-                  );
+                  // Top-level status
+                  if (parsed.status) {
+                    controller.enqueue(
+                      encoder.encode(`data: ${JSON.stringify({ status: parsed.status })}\n\n`)
+                    );
+                  }
+                } catch {
+                  // Unparseable SSE data
                 }
-              } catch {
-                // Log unparseable data for debugging
-                console.log("[OpenClaw SSE] unparseable:", data.slice(0, 200));
               }
             }
+
+            // ── Check if the model wants to call tools ──
+            if ((finishReason === "tool_calls" || pendingToolCalls.size > 0) && pendingToolCalls.size > 0 && !isLastRound) {
+              console.log(`[Chat] tool round ${toolRound + 1}: ${pendingToolCalls.size} tool call(s)`);
+
+              // Build the assistant message with tool_calls for the conversation
+              const toolCallsForMessage = Array.from(pendingToolCalls.values()).map(tc => ({
+                id: tc.id,
+                type: "function" as const,
+                function: { name: tc.name, arguments: tc.args },
+              }));
+
+              fullMessages.push({
+                role: "assistant",
+                content: assistantContent || null,
+                tool_calls: toolCallsForMessage,
+              });
+
+              // Execute each tool and add results
+              for (const tc of toolCallsForMessage) {
+                const statusLabel = TOOL_STATUS_LABELS[tc.function.name] || tc.function.name;
+                controller.enqueue(statusEvent(`${statusLabel}...`));
+
+                let args: Record<string, unknown> = {};
+                try {
+                  args = JSON.parse(tc.function.arguments);
+                } catch {
+                  args = {};
+                }
+
+                console.log(`[Chat] executing tool: ${tc.function.name}(${tc.function.arguments.slice(0, 200)})`);
+                const result = await executeTool(tc.function.name, args);
+                console.log(`[Chat] tool result: ${result.slice(0, 300)}`);
+
+                fullMessages.push({
+                  role: "tool",
+                  content: result,
+                  tool_call_id: tc.id,
+                });
+              }
+
+              controller.enqueue(statusEvent("Analyzing results..."));
+              toolRound++;
+              continue; // Loop back for next LLM call with tool results
+            }
+
+            // No tool calls — we're done
+            break;
           }
 
           // Save full response to Supabase and close stream immediately.
