@@ -6,7 +6,7 @@ import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, AlertTriangle, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Palette, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Bookmark, Pencil, Trash2, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -1063,6 +1063,14 @@ export default function ChatInterface({
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashFilter, setSlashFilter] = useState("");
   const [slashSelectedIdx, setSlashSelectedIdx] = useState(0);
+  // Session header state
+  const [sessionTitle, setSessionTitle] = useState<string | null>(null);
+  const [sessionMenuOpen, setSessionMenuOpen] = useState(false);
+  const [editingSessionTitle, setEditingSessionTitle] = useState(false);
+  const [editSessionValue, setEditSessionValue] = useState("");
+  // Sessions modal state
+  const [sessionsModalOpen, setSessionsModalOpen] = useState(false);
+  const [sessionsList, setSessionsList] = useState<{id: string; title: string | null; updated_at: string}[]>([]);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1072,9 +1080,22 @@ export default function ChatInterface({
   const canvasBtnRef = useRef<HTMLDivElement>(null);
   const memoryPanelRef = useRef<HTMLDivElement>(null);
   const leadsPanelRef = useRef<HTMLDivElement>(null);
+  const sessionMenuRef = useRef<HTMLDivElement>(null);
+  const sessionsModalRef = useRef<HTMLDivElement>(null);
+  const pendingToolEventsRef = useRef<ToolEvent[]>([]);
 
   // Initialize template registry once on mount
   useEffect(() => { initializeTemplateRegistry(); }, []);
+
+  // Listen for sessions data
+  useEffect(() => {
+    function onChatSessions(e: Event) {
+      const { conversations } = (e as CustomEvent).detail;
+      setSessionsList(conversations || []);
+    }
+    window.addEventListener("ultron:chat-sessions", onChatSessions);
+    return () => window.removeEventListener("ultron:chat-sessions", onChatSessions);
+  }, []);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -1102,8 +1123,14 @@ export default function ChatInterface({
 
     if (!conversationId) {
       setMessages([]);
+      setSessionTitle(null);
       return;
     }
+
+    // Fetch conversation title
+    supabase.from("conversations").select("title").eq("id", conversationId).single().then(({ data }) => {
+      if (data) setSessionTitle(data.title);
+    });
 
     async function loadMessages() {
       setLoading(true);
@@ -1113,7 +1140,29 @@ export default function ChatInterface({
         .eq("conversation_id", conversationId)
         .order("created_at", { ascending: true });
 
-      if (data) setMessages(data);
+      if (data) {
+        // Restore tool events from localStorage
+        try {
+          const stored = localStorage.getItem(`ultron:tool-events:${conversationId}`);
+          if (stored) {
+            const toolData = JSON.parse(stored) as Record<string, ToolEvent[]>;
+            const messagesWithTools = data.map(m => ({
+              ...m,
+              toolActivity: toolData[m.id] || undefined,
+            }));
+            setMessages(messagesWithTools);
+            // Also re-emit tool events to sidebar
+            const allEvents = Object.values(toolData).flat();
+            allEvents.forEach(event => {
+              window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: event }));
+            });
+          } else {
+            setMessages(data);
+          }
+        } catch {
+          setMessages(data);
+        }
+      }
       setLoading(false);
     }
 
@@ -1176,7 +1225,7 @@ export default function ChatInterface({
 
   // Close dropdowns on outside click
   useEffect(() => {
-    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen) return;
+    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen && !sessionMenuOpen && !sessionsModalOpen) return;
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !plusMenuRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
@@ -1184,10 +1233,12 @@ export default function ChatInterface({
       if (canvasOpen && !canvasRef.current?.contains(e.target as Node) && !canvasBtnRef.current?.contains(e.target as Node)) setCanvasOpen(false);
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
+      if (sessionMenuOpen && !sessionMenuRef.current?.contains(e.target as Node)) setSessionMenuOpen(false);
+      if (sessionsModalOpen && !sessionsModalRef.current?.contains(e.target as Node)) setSessionsModalOpen(false);
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen]);
+  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, sessionMenuOpen, sessionsModalOpen]);
 
   const toggleModel = useCallback((id: string) => {
     setSelectedModels((prev) => {
@@ -1400,6 +1451,7 @@ export default function ChatInterface({
 
       // Stream progressively — parse text, status, and tool events
       const pendingToolEvents: ToolEvent[] = [];
+      pendingToolEventsRef.current = pendingToolEvents;
 
       if (reader) {
         while (true) {
@@ -1475,6 +1527,16 @@ export default function ChatInterface({
       setStreamStatus(null);
       setStreamingMsgId(null);
       abortControllerRef.current = null;
+      // Persist tool events to localStorage
+      const cid = newConversationId || conversationId;
+      if (cid && pendingToolEventsRef.current.length > 0) {
+        try {
+          const existing = JSON.parse(localStorage.getItem(`ultron:tool-events:${cid}`) || '{}');
+          existing[assistantMsg.id] = pendingToolEventsRef.current;
+          localStorage.setItem(`ultron:tool-events:${cid}`, JSON.stringify(existing));
+        } catch { /* ignore */ }
+      }
+      pendingToolEventsRef.current = [];
       // Notify parent AFTER stream is done so useEffect doesn't wipe messages mid-stream
       if (newConversationId && !conversationId && onConversationCreated) {
         onConversationCreated(newConversationId);
@@ -1571,6 +1633,70 @@ export default function ChatInterface({
 
   return (
     <div className="flex flex-col h-full">
+      {/* Top session header bar */}
+      <div className="flex items-center gap-3 px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex-shrink-0">
+        <div className="flex items-center gap-2.5">
+          <Image src="/logo.png" alt="Ultron" width={20} height={20} className="flex-shrink-0" />
+          <span className="text-sm font-heading font-semibold text-white tracking-wide">Ultron</span>
+        </div>
+        <div className="w-px h-4 bg-[rgba(255,255,255,0.1)]" />
+        <div className="relative" ref={sessionMenuRef}>
+          <button
+            type="button"
+            onClick={() => setSessionMenuOpen(!sessionMenuOpen)}
+            className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-[rgba(255,255,255,0.04)] transition-colors"
+          >
+            <span className="text-sm text-[rgba(255,255,255,0.7)] max-w-[200px] truncate">
+              {sessionTitle || "New session"}
+            </span>
+            <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform", sessionMenuOpen && "rotate-180")} />
+          </button>
+          {sessionMenuOpen && (
+            <div className="absolute top-full left-0 mt-1 w-40 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+              <button
+                type="button"
+                onClick={() => { setSessionMenuOpen(false); setEditingSessionTitle(true); setEditSessionValue(sessionTitle || "New session"); }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]"
+              >
+                <Pencil className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                Rename
+              </button>
+              <button
+                type="button"
+                onClick={() => { setSessionMenuOpen(false); if (conversationId) window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "delete", id: conversationId } })); }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl"
+              >
+                <Trash2 className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                Delete
+              </button>
+            </div>
+          )}
+        </div>
+        {editingSessionTitle && (
+          <input
+            autoFocus
+            value={editSessionValue}
+            onChange={(e) => setEditSessionValue(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && editSessionValue.trim() && conversationId) {
+                window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "rename", id: conversationId, title: editSessionValue.trim() } }));
+                setSessionTitle(editSessionValue.trim());
+                setEditingSessionTitle(false);
+              }
+              if (e.key === "Escape") setEditingSessionTitle(false);
+            }}
+            onBlur={() => {
+              if (editSessionValue.trim() && conversationId) {
+                window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "rename", id: conversationId, title: editSessionValue.trim() } }));
+                setSessionTitle(editSessionValue.trim());
+              }
+              setEditingSessionTitle(false);
+            }}
+            className="bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.15)] rounded-md px-2 py-1 text-sm text-white outline-none focus:border-[rgba(255,255,255,0.3)] max-w-[200px]"
+          />
+        )}
+      </div>
+
       {/* Messages or Empty State */}
       <div className={cn("flex-1 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
         {isEmpty ? (
@@ -1895,6 +2021,36 @@ export default function ChatInterface({
                     <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{STRATEGIES.find(p => p.id === profileData?.strategy)?.sub || "Select your strategy"}</span>
                   </div>
                 </div>
+                {/* Model selector */}
+                <div className="mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
+                  <div className="flex items-center gap-2 mb-0.5">
+                    <Boxes className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                    <span className="text-sm text-white font-medium">
+                      {selectedModels.size > 1
+                        ? "Hybrid"
+                        : MODELS.find(m => m.id === Array.from(selectedModels)[0])?.label || "Sonnet 4"}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 pl-[22px] mt-1">
+                    {MODELS.map((model) => (
+                      <button
+                        key={model.id}
+                        type="button"
+                        onClick={() => toggleModel(model.id)}
+                        className={cn(
+                          "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border transition-all",
+                          selectedModels.has(model.id)
+                            ? "border-[rgba(255,255,255,0.25)] bg-[rgba(255,255,255,0.08)] text-white"
+                            : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:border-[rgba(255,255,255,0.15)]"
+                        )}
+                      >
+                        <img src={model.logo} alt="" width={16} height={16} className="rounded-sm flex-shrink-0" style={{ imageRendering: "auto" }} />
+                        {model.label}
+                        {selectedModels.has(model.id) && <Check className="w-3 h-3 text-[#DA4E24]" />}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 {/* Platforms row */}
                 {profileData?.platforms && profileData.platforms.length > 0 && (
                   <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
@@ -2132,6 +2288,46 @@ export default function ChatInterface({
                 );
               })()}
 
+              {/* Sessions modal */}
+              {sessionsModalOpen && (
+                <div ref={sessionsModalRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+                  <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.08)] flex items-center justify-between">
+                    <span className="text-sm font-semibold text-white">Sessions</span>
+                    <button type="button" onClick={() => { setSessionsModalOpen(false); window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "new" } })); }} className="text-xs text-[#DA4E24] hover:text-[#E8622C] font-medium transition-colors">+ New</button>
+                  </div>
+                  <div className="max-h-[320px] overflow-y-auto">
+                    {sessionsList.map((session) => (
+                      <button
+                        key={session.id}
+                        type="button"
+                        onClick={() => {
+                          setSessionsModalOpen(false);
+                          window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "select", id: session.id, department: (session as {department?: string}).department } }));
+                        }}
+                        className={cn(
+                          "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-[rgba(255,255,255,0.03)]",
+                          conversationId === session.id && "bg-[rgba(255,255,255,0.06)]"
+                        )}
+                      >
+                        <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                          <MessageSquare className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <span className="text-sm font-medium text-white block truncate">{session.title || "New session"}</span>
+                          <span className="text-xs text-[rgba(255,255,255,0.35)] mt-0.5 block">{new Date(session.updated_at).toLocaleDateString()}</span>
+                        </div>
+                        {conversationId === session.id && (
+                          <span className="text-[10px] text-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.12)] rounded-md px-2 py-0.5 flex-shrink-0 font-medium">Active</span>
+                        )}
+                      </button>
+                    ))}
+                    {sessionsList.length === 0 && (
+                      <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No sessions yet</div>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Memory attachment panel */}
               {memoryPanelOpen && (
                 <div ref={memoryPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[420px] flex flex-col overflow-hidden">
@@ -2282,12 +2478,18 @@ export default function ChatInterface({
                           : "bg-transparent text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.2)] hover:border-[rgba(255,255,255,0.4)] hover:text-white"
                       )}
                     >
-                      <Plus className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
+                      <LayoutGrid className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
                     </button>
                     {plusMenuOpen && (
                       <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50">
+                        {/* Command Center */}
+                        <Link href="/dashboard" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]">
+                          <Crosshair className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                          Command Center
+                        </Link>
+
                         {/* Add files or photos */}
-                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]">
+                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                           Add files or photos
                         </button>
@@ -2497,7 +2699,7 @@ export default function ChatInterface({
                           : "text-[rgba(255,255,255,0.55)] hover:text-[rgba(255,255,255,0.75)]"
                       )}
                     >
-                      <LayoutGrid className={cn("w-3.5 h-3.5", selectedCanvas ? "text-[#DA4E24]" : "text-current")} />
+                      <Bookmark className={cn("w-3.5 h-3.5", selectedCanvas ? "text-[#DA4E24]" : "text-current")} />
                       {selectedCanvas ? (
                         <>
                           <span className="text-xs font-medium text-[#DA4E24]">
@@ -2520,49 +2722,16 @@ export default function ChatInterface({
 
                 {/* Model selector + Send/Stop button */}
                 <div className="flex items-center gap-2">
-                  {/* Model selector (next to send, like Claude Code) */}
-                  <div className="relative" ref={modelRef}>
+                  {/* All sessions button */}
+                  <div className="relative">
                     <button
                       type="button"
-                      onClick={() => { setModelOpen(!modelOpen); setIntegrationsOpen(false); setCanvasOpen(false); setPlusMenuOpen(false); }}
+                      onClick={() => { setSessionsModalOpen(true); setCanvasOpen(false); setPlusMenuOpen(false); }}
                       className="flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-[rgba(255,255,255,0.04)] transition-colors"
                     >
-                      <span className="text-xs text-[rgba(255,255,255,0.45)]">
-                        {selectedModels.size > 1
-                          ? "Hybrid"
-                          : MODELS.find(m => m.id === Array.from(selectedModels)[0])?.label || "Sonnet 4"}
-                      </span>
-                      <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.25)] transition-transform", modelOpen && "rotate-180")} />
+                      <span className="text-xs text-[rgba(255,255,255,0.45)]">All sessions</span>
+                      <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
                     </button>
-                    {modelOpen && (
-                      <div className="absolute bottom-full right-0 mb-1.5 w-44 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden z-50">
-                        {MODELS.map((model, i) => (
-                          <button
-                            key={model.id}
-                            type="button"
-                            onClick={() => toggleModel(model.id)}
-                            className={cn(
-                              "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors",
-                              selectedModels.has(model.id) ? "text-white bg-[rgba(255,255,255,0.06)]" : "text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white",
-                              i < MODELS.length - 1 && "border-b border-[rgba(255,255,255,0.04)]"
-                            )}
-                          >
-                            <img src={model.logo} alt="" width={32} height={32} className="rounded-sm flex-shrink-0 w-5 h-5" style={{ imageRendering: "auto" }} />
-                            <span className="flex-1 text-left">{model.label}</span>
-                            <span className={cn(
-                              "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
-                              selectedModels.has(model.id) ? "bg-[#DA4E24] border-[#DA4E24]" : "border-[rgba(255,255,255,0.15)] bg-transparent"
-                            )}>
-                              {selectedModels.has(model.id) && (
-                                <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                                  <polyline points="20 6 9 17 4 12" />
-                                </svg>
-                              )}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
                   </div>
 
                   {/* Send / Stop button */}
@@ -2608,19 +2777,19 @@ export default function ChatInterface({
               </span>
             </button>
 
-            {/* Incomplete profile warning */}
-            {(() => { const pct = profileData ? calcCompleteness(profileData as unknown as Record<string, unknown>) : 0; return pct < 100 ? (
-              <button
-                type="button"
-                onClick={() => setProfileModalOpen(true)}
-                className="flex items-center gap-1 ml-auto group"
-              >
-                <AlertTriangle className="w-3.5 h-3.5 text-amber-500 group-hover:text-amber-400 transition-colors" />
-                <span className="text-xs text-white group-hover:text-amber-400 transition-colors font-medium">
-                  Profile {pct}%
-                </span>
-              </button>
-            ) : null; })()}
+            {/* + New Session */}
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "new" } }));
+              }}
+              className="flex items-center gap-1.5 ml-auto group"
+            >
+              <Plus className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] group-hover:text-white transition-colors" />
+              <span className="text-xs text-[rgba(255,255,255,0.6)] group-hover:text-white transition-colors font-medium">
+                New Session
+              </span>
+            </button>
           </div>
 
         </div>

@@ -81,8 +81,6 @@ export default function Sidebar() {
     return pathname.startsWith(href);
   };
 
-  const commandCenterActive = isActive("/dashboard") && !pathname.startsWith("/dashboard/chat") && !pathname.startsWith("/dashboard/agents") && !pathname.startsWith("/dashboard/settings") && !pathname.startsWith("/dashboard/leads") && !pathname.startsWith("/dashboard/memory") && !pathname.startsWith("/dashboard/integrations") && !pathname.startsWith("/dashboard/content") && !pathname.startsWith("/dashboard/deals") && !pathname.startsWith("/dashboard/deployments");
-
   /* ─── Expanded sidebar content ─── */
   const expandedContent = (
     <div className="flex flex-col h-full">
@@ -208,68 +206,8 @@ export default function Sidebar() {
         </div>
       )}
 
-      {/* Spacer when not on chat */}
+      {/* Spacer */}
       {!isOnChat && <div className="flex-1" />}
-
-      {/* Command Center — bottom power button */}
-      <div className="px-3 pb-4 pt-2 mt-auto border-t border-[rgba(255,255,255,0.04)]">
-        <Link
-          href="/dashboard"
-          onClick={() => setMobileOpen(false)}
-          className={cn(
-            "relative flex items-center gap-3 px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 group overflow-hidden",
-            commandCenterActive
-              ? "text-white border border-[rgba(218,78,36,0.3)]"
-              : "text-[rgba(255,255,255,0.65)] hover:text-white border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.12)]"
-          )}
-        >
-          {/* Subtle gradient background */}
-          <div className={cn(
-            "absolute inset-0 transition-opacity duration-300",
-            commandCenterActive
-              ? "opacity-100 bg-gradient-to-r from-[rgba(218,78,36,0.12)] via-[rgba(218,78,36,0.06)] to-transparent"
-              : "opacity-0 group-hover:opacity-100 bg-gradient-to-r from-[rgba(255,255,255,0.03)] to-transparent"
-          )} />
-          {/* Scan line effect when active */}
-          {commandCenterActive && (
-            <div className="absolute inset-0 overflow-hidden pointer-events-none">
-              <div className="absolute inset-x-0 h-px bg-gradient-to-r from-transparent via-[rgba(218,78,36,0.4)] to-transparent animate-pulse" style={{ top: '50%' }} />
-            </div>
-          )}
-          {/* Icon */}
-          <div className="relative flex items-center justify-center w-5 h-5 flex-shrink-0">
-            <svg viewBox="0 0 24 24" fill="none" className="w-[18px] h-[18px]" strokeLinecap="round" strokeLinejoin="round">
-              {/* Outer ring */}
-              <circle cx="12" cy="12" r="10" strokeWidth="1" className={cn(
-                "transition-colors duration-300",
-                commandCenterActive ? "stroke-[#DA4E24]" : "stroke-[rgba(255,255,255,0.15)] group-hover:stroke-[rgba(255,255,255,0.25)]"
-              )} />
-              {/* Middle ring */}
-              <circle cx="12" cy="12" r="6" strokeWidth="1" className={cn(
-                "transition-colors duration-300",
-                commandCenterActive ? "stroke-[#DA4E24] opacity-70" : "stroke-[rgba(255,255,255,0.1)] group-hover:stroke-[rgba(255,255,255,0.2)]"
-              )} />
-              {/* Center dot */}
-              <circle cx="12" cy="12" r="2" className={cn(
-                "transition-colors duration-300",
-                commandCenterActive ? "fill-[#DA4E24]" : "fill-[rgba(255,255,255,0.15)] group-hover:fill-[rgba(255,255,255,0.3)]"
-              )} />
-              {/* Sweep line */}
-              <line x1="12" y1="12" x2="12" y2="3" strokeWidth="1.5" className={cn(
-                "transition-colors duration-300",
-                commandCenterActive ? "stroke-[#DA4E24]" : "stroke-[rgba(255,255,255,0.12)] group-hover:stroke-[rgba(255,255,255,0.2)]"
-              )} />
-            </svg>
-            {/* Live indicator dot */}
-            {commandCenterActive && (
-              <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#DA4E24]">
-                <span className="absolute inset-0 rounded-full bg-[#DA4E24] animate-ping opacity-75" />
-              </span>
-            )}
-          </div>
-          <span className="relative">Command Center</span>
-        </Link>
-      </div>
     </div>
   );
 
@@ -287,25 +225,6 @@ export default function Sidebar() {
 
       {/* Spacer */}
       <div className="flex-1" />
-
-      {/* Command Center icon when collapsed */}
-      <Link
-        href="/dashboard"
-        className={cn(
-          "p-2 rounded-lg transition-colors mb-2",
-          commandCenterActive
-            ? "text-[#DA4E24] bg-[rgba(218,78,36,0.1)]"
-            : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.06)]"
-        )}
-        title="Command Center"
-      >
-        <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="12" cy="12" r="10" strokeWidth="1.5" stroke="currentColor" />
-          <circle cx="12" cy="12" r="6" strokeWidth="1" stroke="currentColor" opacity="0.6" />
-          <circle cx="12" cy="12" r="2" fill="currentColor" />
-          <line x1="12" y1="12" x2="12" y2="3" strokeWidth="1.5" stroke="currentColor" />
-        </svg>
-      </Link>
     </div>
   );
 
