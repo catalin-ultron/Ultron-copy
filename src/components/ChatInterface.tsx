@@ -1020,6 +1020,7 @@ export default function ChatInterface({
   const [streaming, setStreaming] = useState(false);
   const [loading, setLoading] = useState(false);
   const [lowBalance, setLowBalance] = useState(false);
+  const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [userPlan, setUserPlan] = useState<"free" | "max">("free");
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
   // Track the ID of the currently-streaming assistant message
@@ -1198,23 +1199,25 @@ export default function ChatInterface({
     return () => window.removeEventListener("ultron:recommendation-click", onRecommendationClick);
   }, [streaming]);
 
-  // Check credit balance on mount
-  useEffect(() => {
-    async function checkBalance() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.access_token) return;
-      try {
-        const res = await fetch("/api/credits/balance", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        if (res.ok) {
-          const data = await res.json();
-          setLowBalance(data.balance > 0 && data.balance < 1);
-        }
-      } catch { /* ignore */ }
-    }
-    checkBalance();
+  // Check credit balance on mount and after messages
+  const refreshCreditBalance = useCallback(async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) return;
+    try {
+      const res = await fetch("/api/credits/balance", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setCreditBalance(data.balance);
+        setLowBalance(data.balance > 0 && data.balance < 1);
+      }
+    } catch { /* ignore */ }
   }, []);
+
+  useEffect(() => {
+    refreshCreditBalance();
+  }, [refreshCreditBalance]);
 
   // Fetch user plan on mount to drive plan-conditional UI
   useEffect(() => {
@@ -1355,6 +1358,8 @@ export default function ChatInterface({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!input.trim() || streaming || dailyLimitReached) return;
+    // Block paid users with zero credits
+    if (userPlan !== "free" && creditBalance !== null && creditBalance <= 0) return;
 
     const userMessage = input.trim();
     const currentTemplateData = selectedTemplateData;
@@ -1545,6 +1550,8 @@ export default function ChatInterface({
       setStreamStatus(null);
       setStreamingMsgId(null);
       abortControllerRef.current = null;
+      // Refresh credit balance after each message
+      refreshCreditBalance();
       // Persist tool events to Supabase + localStorage fallback
       const cid = newConversationId || conversationId;
       if (cid && pendingToolEventsRef.current.length > 0) {

@@ -305,7 +305,7 @@ export default function SettingsPage() {
   }
 
   return (
-    <div className="p-6 lg:p-8 space-y-6 max-w-4xl">
+    <div className="p-6 lg:p-8 space-y-6 max-w-4xl mx-auto">
       <div>
         <h1 className="text-2xl font-heading font-bold text-white">Settings</h1>
         <p className="text-[rgba(255,255,255,0.55)] text-sm mt-1">
@@ -411,7 +411,7 @@ export default function SettingsPage() {
               <span className="text-2xl font-heading font-bold text-white">$0</span>
             </div>
             <ul className="space-y-2 mb-4">
-              {["Telegram & WhatsApp access", "5 conversations per day", "Web dashboard", "BYOK (Bring Your Own AI Key)"].map((f) => (
+              {["10 conversations per day", "Planning & Evaluation", "Command Center", "Tools & Integrations"].map((f) => (
                 <li key={f} className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.5)]">
                   <Check className="w-3.5 h-3.5 text-white flex-shrink-0" />
                   {f}
@@ -444,7 +444,7 @@ export default function SettingsPage() {
               <span className="text-sm text-[rgba(255,255,255,0.5)]">/mo per user</span>
             </div>
             <ul className="space-y-2 mb-4">
-              {["Everything in Free", "Execution & deployment", "Access all 5 departments", "Unlimited conversations"].map((f) => (
+              {["Everything in Free", "Execution & deployment", "Access to Agent Squad", "Unlimited conversations"].map((f) => (
                 <li key={f} className="flex items-center gap-2 text-sm text-[rgba(255,255,255,0.5)]">
                   <Check className="w-3.5 h-3.5 text-white flex-shrink-0" />
                   {f}
