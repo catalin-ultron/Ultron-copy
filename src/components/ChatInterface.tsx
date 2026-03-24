@@ -1679,7 +1679,7 @@ export default function ChatInterface({
   const firstName = profileData?.full_name?.split(" ")[0] || profileData?.business_name?.split(" ")[0] || "";
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex flex-col h-full bg-[#1a1a1a]">
       {/* Top session header bar */}
       <div className="flex items-center gap-3 px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex-shrink-0">
         <div className="flex items-center gap-2.5">
@@ -1744,7 +1744,7 @@ export default function ChatInterface({
       </div>
 
       {/* Messages or Empty State */}
-      <div className={cn("flex-1 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
+      <div className={cn("flex-1 min-h-0 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
         {isEmpty ? (
           <div className="max-w-3xl mx-auto w-full pb-4">
             {/* Spinning Ultron logo */}
@@ -1965,7 +1965,7 @@ export default function ChatInterface({
 
 
       {/* Input bar */}
-      <div className="px-6 pb-3 pt-2">
+      <div className="px-6 pb-3 pt-2 overflow-y-auto max-h-[60vh] flex-shrink-0">
         <div className="max-w-3xl mx-auto">
           {/* Low balance warning banner */}
           {lowBalance && !dailyLimitReached && (
@@ -2114,10 +2114,12 @@ export default function ChatInterface({
                       setSlashOpen(true);
                       setSlashFilter("");
                       setSlashSelectedIdx(0);
+                      setProfileContextExpanded(false);
                     } else if (val.startsWith("/") && !val.includes(" ")) {
                       setSlashOpen(true);
                       setSlashFilter(val.slice(1));
                       setSlashSelectedIdx(0);
+                      setProfileContextExpanded(false);
                     } else if (slashOpen && !val.startsWith("/")) {
                       setSlashOpen(false);
                       setSlashFilter("");
@@ -2654,7 +2656,7 @@ export default function ChatInterface({
                   <div className="relative" ref={canvasBtnRef}>
                     <button
                       type="button"
-                      onClick={() => { setCanvasOpen(!canvasOpen); setModelOpen(false); setPlusMenuOpen(false); }}
+                      onClick={() => { setCanvasOpen(!canvasOpen); setModelOpen(false); setPlusMenuOpen(false); setProfileContextExpanded(false); }}
                       className={cn(
                         "flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors",
                         selectedCanvas
@@ -2689,7 +2691,7 @@ export default function ChatInterface({
                   <div className="relative" ref={sessionsButtonRef}>
                     <button
                       type="button"
-                      onClick={() => { setSessionsModalOpen(!sessionsModalOpen); setCanvasOpen(false); setPlusMenuOpen(false); }}
+                      onClick={() => { setSessionsModalOpen(!sessionsModalOpen); setCanvasOpen(false); setPlusMenuOpen(false); setProfileContextExpanded(false); }}
                       className="flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-[rgba(255,255,255,0.04)] transition-colors"
                     >
                       <span className="text-xs text-[rgba(255,255,255,0.7)]">All Projects</span>
