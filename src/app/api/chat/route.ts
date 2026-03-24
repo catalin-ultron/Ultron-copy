@@ -13,14 +13,15 @@ interface BraveSearchResult {
   title: string;
   url: string;
   description: string;
+  extra_snippets: string[];
 }
 
-async function braveSearch(query: string, count = 5): Promise<BraveSearchResult[]> {
+async function braveSearch(query: string, count = 8): Promise<BraveSearchResult[]> {
   const key = process.env.BRAVE_API_KEY;
   if (!key) return [];
   try {
     const res = await fetch(
-      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${count}`,
+      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${count}&extra_snippets=true`,
       {
         headers: {
           Accept: "application/json",
@@ -32,10 +33,11 @@ async function braveSearch(query: string, count = 5): Promise<BraveSearchResult[
     );
     if (!res.ok) return [];
     const data = await res.json();
-    return (data.web?.results || []).map((r: { title?: string; url?: string; description?: string }) => ({
+    return (data.web?.results || []).map((r: { title?: string; url?: string; description?: string; extra_snippets?: string[] }) => ({
       title: r.title || "",
       url: r.url || "",
       description: r.description || "",
+      extra_snippets: r.extra_snippets || [],
     }));
   } catch (err) {
     console.warn("[braveSearch] failed:", err);
@@ -46,39 +48,42 @@ async function braveSearch(query: string, count = 5): Promise<BraveSearchResult[
 /**
  * Pre-research for canvas mode: run web searches for entities being compared
  * or topics being analyzed. Returns formatted context string.
+ * Runs for ALL canvas types — every canvas benefits from real-world data.
  */
 async function canvasPreResearch(userMessage: string, canvasType: string): Promise<string> {
-  // Only research for types that benefit from real-world data
-  const researchTypes = new Set([
-    "comparison_table", "score_card", "pricing_cards", "swot_grid",
-    "radar_chart", "funnel", "checklist",
-  ]);
-  if (!researchTypes.has(canvasType)) return "";
+  // Build a search query tailored to the canvas type
+  const queryContext: Record<string, string> = {
+    comparison_table: "pricing features review comparison",
+    score_card: "metrics performance review",
+    pricing_cards: "pricing plans tiers cost",
+    swot_grid: "SWOT strengths weaknesses opportunities threats analysis",
+    radar_chart: "comparison features capabilities review",
+    funnel: "conversion funnel metrics benchmarks",
+    checklist: "checklist requirements best practices",
+    kanban: "workflow pipeline stages",
+    content_calendar: "content strategy calendar planning",
+    sequence: "outreach sequence email cadence best practices",
+    chart: "statistics data metrics trends",
+    timeline: "roadmap timeline milestones",
+    matrix: "priority matrix framework analysis",
+    decision_tree: "decision framework criteria process",
+  };
+  const suffix = queryContext[canvasType] || "overview features details";
 
-  // Extract entity/product names from the user message
-  // Common patterns: "compare X vs Y vs Z", "X pricing", "analyze X"
-  const cleaned = userMessage.replace(/compare\s+/i, "").replace(/\s+across\s+.*/i, "");
-  const entities = cleaned
-    .split(/\s+(?:vs\.?|versus|against|and|,|&)\s+/i)
-    .map(e => e.trim().replace(/^["']|["']$/g, ""))
-    .filter(e => e.length > 1 && e.length < 60);
+  // Extract entities using multiple strategies
+  const entities = extractEntities(userMessage);
 
   if (entities.length === 0) {
-    // Fallback: search the whole user message
-    const results = await braveSearch(userMessage, 5);
+    // Fallback: search the whole user message with canvas context
+    const results = await braveSearch(`${userMessage} ${suffix}`, 8);
     if (results.length === 0) return "";
     return formatSearchResults("General research", results);
   }
 
-  // Run parallel searches for each entity
-  const searches = entities.slice(0, 4).map(async (entity) => {
-    // Search for entity + relevant context
-    const query = canvasType === "comparison_table"
-      ? `${entity} pricing features review 2026`
-      : canvasType === "pricing_cards"
-      ? `${entity} pricing plans tiers 2026`
-      : `${entity} overview features`;
-    const results = await braveSearch(query, 4);
+  // Run parallel searches for each entity (up to 5)
+  const searches = entities.slice(0, 5).map(async (entity) => {
+    const query = `${entity} ${suffix} 2026`;
+    const results = await braveSearch(query, 6);
     return { entity, results };
   });
 
@@ -89,18 +94,122 @@ async function canvasPreResearch(userMessage: string, canvasType: string): Promi
 
   if (sections.length === 0) return "";
 
-  return `\n\nWEB RESEARCH RESULTS (searched before generating canvas):\n${sections.join("\n")}
-Use these search results to provide accurate, current information in the canvas data. Cite specific details from the results.`;
+  return `\n\nWEB RESEARCH RESULTS (searched before generating canvas — USE THIS DATA):\n${sections.join("\n")}
+
+CRITICAL INSTRUCTIONS FOR USING SEARCH RESULTS:
+- You MUST use the data from these search results as your primary source of truth.
+- Extract specific numbers, pricing, features, and facts from the results above.
+- If a search result mentions a specific price (e.g. "$20/mo"), USE that exact figure.
+- If search results conflict, note the discrepancy and use the most recent/authoritative source.
+- Do NOT fall back to your training data when search results provide the answer.
+- For any data point not covered by search results, explicitly note it should be verified.`;
+}
+
+/**
+ * Extract entity/product/company names from a user message using multiple strategies.
+ */
+function extractEntities(userMessage: string): string[] {
+  const entities: string[] = [];
+
+  // Strategy 1: Explicit comparison patterns ("compare X vs Y", "X versus Y")
+  const vsMatch = userMessage.match(/(?:compare\s+)?(.+?)(?:\s+across\s+.*)?$/i);
+  if (vsMatch) {
+    const vsParts = vsMatch[1]
+      .split(/\s+(?:vs\.?|versus|against|and|,|&|or)\s+/i)
+      .map(e => e.trim().replace(/^["']|["']$/g, ""))
+      .filter(e => e.length > 1 && e.length < 60);
+    if (vsParts.length >= 2) {
+      return vsParts; // Clear comparison — use these directly
+    }
+  }
+
+  // Strategy 2: Extract quoted strings
+  const quoted = userMessage.match(/["']([^"']+)["']/g);
+  if (quoted) {
+    for (const q of quoted) {
+      entities.push(q.replace(/["']/g, ""));
+    }
+  }
+
+  // Strategy 3: Extract capitalized proper nouns (product/company names)
+  // Match sequences of capitalized words that look like names
+  const properNouns = userMessage.match(/\b[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*\b/g);
+  if (properNouns) {
+    // Filter out common English words that happen to start with a capital letter
+    const stopWords = new Set(["I", "The", "This", "That", "What", "When", "Where", "How", "Can", "Could", "Would", "Should", "Please", "Compare", "Analyze", "Create", "Make", "Build", "Show", "Find", "Give", "Tell", "Help", "Use", "SWOT", "Check"]);
+    for (const noun of properNouns) {
+      if (!stopWords.has(noun) && noun.length > 1) {
+        entities.push(noun);
+      }
+    }
+  }
+
+  // Strategy 4: Look for "X pricing", "analyze X", "X review" patterns
+  const patterns = [
+    /(?:analyze|review|assess|evaluate|audit)\s+(.+?)(?:\s+(?:pricing|features|performance|and|vs|,)|\s*$)/gi,
+    /(.+?)\s+(?:pricing|plans|features|review|comparison|analysis)/gi,
+  ];
+  for (const pattern of patterns) {
+    let match;
+    while ((match = pattern.exec(userMessage)) !== null) {
+      const extracted = match[1].trim().replace(/^["']|["']$/g, "");
+      if (extracted.length > 1 && extracted.length < 60) {
+        entities.push(extracted);
+      }
+    }
+  }
+
+  // Deduplicate (case-insensitive)
+  const seen = new Set<string>();
+  return entities.filter(e => {
+    const key = e.toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 function formatSearchResults(label: string, results: BraveSearchResult[]): string {
-  const lines = results.map(r => `  - ${r.title}: ${r.description} [${r.url}]`);
+  const lines = results.map(r => {
+    let line = `  - ${r.title}: ${r.description} [${r.url}]`;
+    // Include extra_snippets for richer context — these contain specific data points
+    if (r.extra_snippets.length > 0) {
+      line += "\n" + r.extra_snippets.map(s => `    > ${s}`).join("\n");
+    }
+    return line;
+  });
   return `\n### ${label}\n${lines.join("\n")}`;
 }
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+
+/**
+ * Detect if a regular (non-canvas) chat message needs web search to answer well.
+ * Returns true for questions about real companies, products, pricing, current events, etc.
+ * Returns false for greetings, internal commands, and generic chat.
+ */
+function needsWebSearch(message: string): boolean {
+  const msg = message.toLowerCase();
+
+  // Skip: greetings, short messages, slash commands, agent dispatch language
+  if (msg.length < 15) return false;
+  if (msg.startsWith("/")) return false;
+  if (/^(hi|hey|hello|thanks|ok|sure|yes|no|good|great)\b/i.test(msg)) return false;
+
+  // Search: questions about companies, products, pricing, market data, current info
+  if (/\b(pricing|price|cost|how much|plans?|tier|compare|vs\.?|versus|review|alternative|competitor)\b/i.test(msg)) return true;
+  if (/\b(what is|who is|tell me about|research|look up|find out|latest|current|recent|news|update|trend)\b/i.test(msg)) return true;
+  if (/\b(market|industry|benchmark|statistic|data|revenue|funding|valuation|ipo)\b/i.test(msg)) return true;
+
+  // Search: contains what looks like a company/product name (capitalized proper noun)
+  const hasProperNoun = /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\b/.test(message);
+  const hasQuestion = /\?/.test(msg) || /\b(what|how|why|when|where|which|who)\b/i.test(msg);
+  if (hasProperNoun && hasQuestion) return true;
+
+  return false;
+}
 
 // ─── LLM-based work item extraction ─────────────────────────────────────────
 
@@ -1105,22 +1214,30 @@ Upgrade to Max to put the agents to work.
 Then continue the conversation naturally. Answer follow-up questions. Help them refine their request. The goal is to show them exactly what they are missing so they want to upgrade.`;
     }
 
-    // ── Canvas pre-research: search the web BEFORE generating canvas data ────
-    if (canvasType) {
-      const lastUserMsg = [...messages].reverse().find((m: { role: string }) => m.role === "user");
-      const rawContent = lastUserMsg?.content;
-      const userText = typeof rawContent === "string"
-        ? rawContent
-        : Array.isArray(rawContent)
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        ? (rawContent as any[]).map((b: { type: string; text?: string }) => b.type === "text" ? b.text : "").join(" ")
-        : "";
-      if (userText) {
-        const researchCtx = await canvasPreResearch(userText, canvasType);
-        if (researchCtx) {
-          systemPrompt += researchCtx;
-          console.log(`[Chat] canvas pre-research injected (${researchCtx.length} chars)`);
-        }
+    // ── Web search: inject real-world data before LLM generates response ────
+    const lastUserMsg = [...messages].reverse().find((m: { role: string }) => m.role === "user");
+    const rawContent = lastUserMsg?.content;
+    const userText = typeof rawContent === "string"
+      ? rawContent
+      : Array.isArray(rawContent)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ? (rawContent as any[]).map((b: { type: string; text?: string }) => b.type === "text" ? b.text : "").join(" ")
+      : "";
+
+    if (canvasType && userText) {
+      // Canvas mode: deep research for accurate data rendering
+      const researchCtx = await canvasPreResearch(userText, canvasType);
+      if (researchCtx) {
+        systemPrompt += researchCtx;
+        console.log(`[Chat] canvas pre-research injected (${researchCtx.length} chars)`);
+      }
+    } else if (!canvasType && userText && needsWebSearch(userText)) {
+      // Regular chat: quick search when the message needs factual/current data
+      const results = await braveSearch(userText, 5);
+      if (results.length > 0) {
+        const searchCtx = formatSearchResults("Web search", results);
+        systemPrompt += `\n\nWEB SEARCH RESULTS (use these for accurate, current information):\n${searchCtx}\n\nUse these results to ground your response in real data. Do not fabricate information that contradicts these results.`;
+        console.log(`[Chat] regular search injected (${searchCtx.length} chars)`);
       }
     }
 
@@ -1152,6 +1269,9 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
         messages: fullMessages,
         stream: true,
         max_tokens: isFreeUser ? 800 : (canvasType ? 4096 : 2048),
+        // Canvas mode: temperature 0 forces the LLM to stick to search results
+        // instead of hallucinating data. Regular chat uses default temperature.
+        ...(canvasType ? { temperature: 0 } : {}),
       }),
     });
 
