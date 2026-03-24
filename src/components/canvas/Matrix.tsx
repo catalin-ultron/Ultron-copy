@@ -11,15 +11,6 @@ import { hoverCard, surface, brand } from "./shared/tokens";
 // Types
 // ---------------------------------------------------------------------------
 
-interface MatrixItem {
-  name?: string;
-  label?: string;
-  description?: string;
-  icon?: string;
-  // AI may send arbitrary shapes — we normalise in the component
-  [key: string]: unknown;
-}
-
 /** Normalise whatever the AI sends into {name, description} */
 function normalizeItem(raw: unknown): { name: string; description?: string } {
   if (typeof raw === "string") return { name: raw };

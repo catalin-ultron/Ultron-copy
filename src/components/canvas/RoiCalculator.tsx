@@ -5,7 +5,7 @@ import { motion } from "framer-motion";
 import { Calculator, TrendingUp, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
-import { brand, surface, hoverCard } from "./shared/tokens";
+import { brand, surface } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types – flexible enough to handle various AI-generated shapes
