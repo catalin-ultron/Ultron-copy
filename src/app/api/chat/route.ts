@@ -1148,11 +1148,31 @@ Google Workspace is NOT connected for this user. If they ask about email, calend
         infographic: '{"type":"infographic","data":{"title":"Infographic Title","subtitle":"Subtitle","sections":[{"heading":"Section","type":"stat","items":[{"label":"Metric","value":"100%","detail":"Description"}]}],"source":"Data source","insights":["Key metric observation"],"recommendations":["Action based on the metrics"]}}',
       };
       const schema = canvasSchemas[canvasType] || "";
+      // Build a profile summary the AI can reference directly in canvas mode
+      const profileSummary = [
+        profile?.business_name ? `Business: ${profile.business_name}` : null,
+        profile?.business_description ? `Description: ${profile.business_description}` : null,
+        profile?.icp_description ? `ICP: ${profile.icp_description}` : null,
+        profile?.full_name ? `Founder/User: ${profile.full_name}` : null,
+        profile?.platforms?.length ? `Platforms: ${profile.platforms.join(", ")}` : null,
+        profile?.business_profile ? `Profile Data: ${JSON.stringify(profile.business_profile)}` : null,
+      ].filter(Boolean).join("\n");
+
       // CRITICAL: Override dispatcher mode — when canvas is selected, the AI must generate the canvas directly
       systemPrompt = `## CANVAS MODE — DIRECT RENDERING (overrides dispatcher mode)
 You are in CANVAS MODE. IGNORE all dispatcher instructions. Do NOT dispatch to agents. Do NOT say "I've briefed" or "On it". You MUST generate the canvas data yourself, directly in this response.
 
 Respond with a brief text introduction (1-2 sentences) followed by a JSON code block containing the structured canvas data.
+
+## USER'S REAL BUSINESS DATA — USE THIS (MANDATORY)
+${profileSummary || "No profile data available — use placeholders for ALL business-specific fields."}
+
+CRITICAL — USING REAL DATA vs PLACEHOLDERS:
+- You MUST use the user's REAL business data above for any field that matches (company name, description, industry, ICP, platforms, etc.)
+- For metrics you do NOT have (ARR, revenue, team size, churn rate, funding, customers, etc.): use descriptive placeholders like "[Your ARR]", "[Team Size]", "[Monthly Revenue]", "[Churn Rate]"
+- NEVER invent realistic-looking numbers. "$1.5M ARR" or "18 people" or "Series A" — if you don't have it from the profile data above, use a placeholder.
+- The user's Configurations panel contains their real profile. If the data isn't in the profile summary above, you don't have it — use a placeholder.
+- When using placeholders, make them helpful: "[Your MRR — e.g. $10K-$50K]" is better than just "[MRR]"
 
 SCHEMA for "${canvasType}":
 \`\`\`json
@@ -1161,7 +1181,7 @@ ${schema}
 
 RULES:
 - The JSON MUST be inside a \`\`\`json code fence
-- Include 2-3 meaningful, specific "insights" — analytical observations about what the data shows
+- Include 2-3 meaningful, specific "insights" — analytical observations grounded in the user's actual context
 - Include 2-3 actionable "recommendations" — specific next steps personalized to the user's business, ICP, industry, and stage. Reference their profile context. Don't give generic advice — tell them exactly what to do next based on THEIR situation. If you don't have profile context, give practical next steps based on the data.
 - For comparison types: include ALL entities/competitors the user mentioned
 - NEVER delegate this to an agent — generate the data yourself NOW
@@ -1189,12 +1209,18 @@ BANNED PHRASES — NEVER USE:
     const hasMemories = attachedMemories?.length > 0;
     const hasLeads = attachedLeads?.length > 0;
     if (!hasMemories && !hasLeads) {
-      systemPrompt += `\n\nCRITICAL — NO FAKE DATA: The user has NOT attached any leads or memories. You MUST NOT invent specific company names, people names, dollar amounts, revenue figures, percentages, or any fake metrics. Instead:
-- For structural/framework requests (checklists, decision trees, templates, workflows): Generate the STRUCTURE with real framework content (e.g. real BANT criteria, real checklist categories) but leave data fields as descriptive placeholders.
+      systemPrompt += `\n\nCRITICAL — NO FAKE DATA: The user has NOT attached any leads or memories. You MUST NOT invent specific company names, people names, dollar amounts, revenue figures, percentages, or any fake metrics.
+
+DATA YOU HAVE (use this): The user's business name, description, ICP, and platforms from the USER CONTEXT section above. USE these real details.
+DATA YOU DON'T HAVE (use placeholders): Revenue, ARR, MRR, team size, customer count, funding stage, churn rate, growth rate, or any specific metrics. For these, ALWAYS use descriptive placeholders like "[Your ARR]", "[Team Size]", "[Monthly Revenue]".
+
+Rules:
+- For structural/framework requests (checklists, decision trees, templates, workflows): Generate the STRUCTURE with real framework content (e.g. real BANT criteria, real checklist categories) but leave metrics as descriptive placeholders.
 - For data-dependent requests (kanban with deals, pipeline analysis, revenue reports): Generate the structure but use clearly generic placeholders like "[Company 1]", "[Lead Name]", "$[Amount]" and tell the user to attach their leads/memories for real data.
 - For comparisons of real-world products/tools: Focus on qualitative analysis (positioning, strengths, target market, ecosystem). Do NOT fabricate specific pricing tiers or dollar amounts — pricing changes constantly. Say "check their pricing page" for specifics.
 - NEVER write things like "Acme Corp - $15K potential" or "Monthly recurring revenue: $125K" — these look real but are completely fabricated and misleading.
-- NEVER present "BEST" labels as facts. Describe tradeoffs instead.`;
+- NEVER present "BEST" labels as facts. Describe tradeoffs instead.
+- If the user asks for something that requires specific metrics (investor one-pager, financial projections), generate the structure and tell them to fill in their real numbers. Do NOT guess.`;
     }
 
     // Inject attached memories and leads as context
