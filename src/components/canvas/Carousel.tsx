@@ -32,6 +32,7 @@ export interface CarouselProps {
   style?: "light" | "dark";
   branding?: { name?: string; handle?: string };
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -304,6 +305,7 @@ export default function Carousel({
   style = "dark",
   branding,
   insights,
+  recommendations,
 }: CarouselProps) {
   const safeSlides = slides ?? [];
   const [current, setCurrent] = useState(0);
@@ -456,7 +458,7 @@ export default function Carousel({
         )}
       </div>
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

@@ -28,6 +28,7 @@ export interface MatrixProps {
   /** Items placed into quadrants – keys: "tl" | "tr" | "bl" | "br" */
   items: Record<"tl" | "tr" | "bl" | "br", MatrixItem[]>;
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -154,6 +155,7 @@ export default function Matrix({
   quadrants,
   items = { tl: [], tr: [], bl: [], br: [] },
   insights,
+  recommendations,
 }: MatrixProps) {
   const totalItems = QUADRANT_KEYS.reduce(
     (sum, k) => sum + (items[k]?.length || 0),
@@ -215,7 +217,7 @@ export default function Matrix({
         </div>
       </div>
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

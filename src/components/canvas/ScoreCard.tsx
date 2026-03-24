@@ -24,6 +24,7 @@ export interface ScoreCardProps {
   overallScore: number;
   metrics: Metric[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -197,6 +198,7 @@ export default function ScoreCard({
   overallScore,
   metrics = [],
   insights,
+  recommendations,
 }: ScoreCardProps) {
   const colors = overallColor(overallScore);
 
@@ -289,7 +291,7 @@ export default function ScoreCard({
       </div>
 
       {/* ---- Insights ---- */}
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

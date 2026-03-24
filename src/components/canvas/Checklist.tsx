@@ -30,6 +30,7 @@ export interface ChecklistProps {
   title: string;
   sections: RawCheckSection[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -193,6 +194,7 @@ export default function Checklist({
   title,
   sections,
   insights,
+  recommendations,
 }: ChecklistProps) {
   // Normalize sections: accept "heading" or "name", and "note" or "detail"
   const safeSections = (sections ?? []).map((s) => ({
@@ -254,7 +256,7 @@ export default function Checklist({
         })}
       </div>
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

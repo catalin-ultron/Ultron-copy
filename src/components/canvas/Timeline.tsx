@@ -18,9 +18,10 @@ interface TimelineEvent {
 interface TimelineProps {
   events: TimelineEvent[];
   insights?: string[];
+  recommendations?: string[];
 }
 
-export default function Timeline({ events = [], insights }: TimelineProps) {
+export default function Timeline({ events = [], insights, recommendations }: TimelineProps) {
   return (
     <div className="w-full">
       {/* Summary header */}
@@ -122,7 +123,7 @@ export default function Timeline({ events = [], insights }: TimelineProps) {
         </div>
       </div>
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

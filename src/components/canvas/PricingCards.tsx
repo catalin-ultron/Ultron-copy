@@ -26,6 +26,7 @@ interface PricingCard {
 interface PricingCardsProps {
   cards: PricingCard[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -60,7 +61,7 @@ function FeatureRow({ feature }: { feature: PricingFeature }) {
 // Main component
 // ---------------------------------------------------------------------------
 
-export default function PricingCards({ cards = [], insights }: PricingCardsProps) {
+export default function PricingCards({ cards = [], insights, recommendations }: PricingCardsProps) {
   const colCount = Math.min(cards.length, 4);
 
   return (
@@ -142,7 +143,7 @@ export default function PricingCards({ cards = [], insights }: PricingCardsProps
       </div>
 
       {/* Insights */}
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

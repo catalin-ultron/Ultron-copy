@@ -27,6 +27,7 @@ export interface TextCardsProps {
   cards: Card[];
   layout?: "grid" | "list" | "thread";
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -195,6 +196,7 @@ export default function TextCards({
   cards,
   layout = "grid",
   insights,
+  recommendations,
 }: TextCardsProps) {
   const safeCards = (cards ?? []).slice().sort((a, b) => {
     if (a.order !== undefined && b.order !== undefined)
@@ -245,7 +247,7 @@ export default function TextCards({
         </div>
       )}
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

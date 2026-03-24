@@ -31,6 +31,7 @@ export interface StructuredDocProps {
   sections: Section[];
   metadata?: Metadata;
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -137,6 +138,7 @@ export default function StructuredDoc({
   sections = [],
   metadata,
   insights,
+  recommendations,
 }: StructuredDocProps) {
   return (
     <div className="w-full">
@@ -188,7 +190,7 @@ export default function StructuredDoc({
       </div>
 
       {/* ---- Insights ---- */}
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

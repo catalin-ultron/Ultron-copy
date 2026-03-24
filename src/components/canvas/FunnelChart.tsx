@@ -20,6 +20,7 @@ interface FunnelStage {
 interface FunnelChartProps {
   stages: FunnelStage[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -35,7 +36,7 @@ function conversionRate(prev: number, current: number): number {
 // Main component
 // ---------------------------------------------------------------------------
 
-export default function FunnelChart({ stages = [], insights }: FunnelChartProps) {
+export default function FunnelChart({ stages = [], insights, recommendations }: FunnelChartProps) {
   const overallConversion =
     stages.length >= 2 && stages[0].count > 0
       ? Math.round((stages[stages.length - 1].count / stages[0].count) * 100)
@@ -235,7 +236,7 @@ export default function FunnelChart({ stages = [], insights }: FunnelChartProps)
         })}
       </div>
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

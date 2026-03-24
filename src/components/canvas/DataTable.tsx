@@ -23,6 +23,7 @@ export interface DataTableProps {
   totals?: Record<string, string | number>;
   highlights?: Array<{ row: number; color?: string }>;
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -57,6 +58,7 @@ export default function DataTable({
   totals,
   highlights,
   insights,
+  recommendations,
 }: DataTableProps) {
   const safeCols = columns ?? [];
   const safeRows = rows ?? [];
@@ -193,7 +195,7 @@ export default function DataTable({
         </div>
       )}
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

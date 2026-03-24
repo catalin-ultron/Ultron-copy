@@ -29,6 +29,7 @@ interface KanbanColumn {
 interface KanbanBoardProps {
   columns: KanbanColumn[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -107,7 +108,7 @@ function ScoreRing({ score, delay }: { score: number; delay: number }) {
 // Main component
 // ---------------------------------------------------------------------------
 
-export default function KanbanBoard({ columns = [], insights }: KanbanBoardProps) {
+export default function KanbanBoard({ columns = [], insights, recommendations }: KanbanBoardProps) {
   const totalCards = columns.reduce((sum, col) => sum + col.cards.length, 0);
 
   // Conversion hint: cards flowing from first to last column
@@ -302,7 +303,7 @@ export default function KanbanBoard({ columns = [], insights }: KanbanBoardProps
         </div>
       </div>
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

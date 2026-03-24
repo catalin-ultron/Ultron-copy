@@ -23,6 +23,7 @@ export interface PositioningMapProps {
   anchors: Anchor[];
   recommendation?: string;
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -34,6 +35,7 @@ export default function PositioningMap({
   anchors = [],
   recommendation,
   insights,
+  recommendations,
 }: PositioningMapProps) {
   // Collect all competitor names across anchors
   const competitorNames = React.useMemo(() => {
@@ -172,7 +174,7 @@ export default function PositioningMap({
       )}
 
       {/* ---- Insights ---- */}
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

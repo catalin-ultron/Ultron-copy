@@ -27,6 +27,7 @@ interface Entity {
 export interface ComparisonTableProps {
   entities: Entity[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -175,6 +176,7 @@ function CellValue({
 export default function ComparisonTable({
   entities: rawEntities = [],
   insights,
+  recommendations,
 }: ComparisonTableProps) {
   // Normalize entities: AI may send dimensions as an array [{label, value, score}]
   // but we need Record<string, DimensionValue>
@@ -319,7 +321,7 @@ export default function ComparisonTable({
         </table>
       </div>
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

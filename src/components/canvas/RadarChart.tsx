@@ -32,6 +32,7 @@ export interface RadarChartProps {
   /** Legacy optional second dataset for comparison */
   comparison?: { label: string; values: number[] };
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -93,6 +94,7 @@ export default function RadarChart({
   entities: rawEntities,
   comparison,
   insights,
+  recommendations,
 }: RadarChartProps) {
   // Normalize: support both legacy (axes) and new (entities) format
   const entities: RadarEntity[] = rawEntities && rawEntities.length > 0
@@ -405,7 +407,7 @@ export default function RadarChart({
         )}
       </div>
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

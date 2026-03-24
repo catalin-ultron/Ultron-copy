@@ -66,6 +66,7 @@ export interface MetricsDashboardProps {
   chart?: ChartConfig;
   breakdown?: BreakdownItem[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -389,6 +390,7 @@ export default function MetricsDashboard({
   chart,
   breakdown,
   insights,
+  recommendations,
 }: MetricsDashboardProps) {
   const safeKpis = kpis ?? [];
 
@@ -436,7 +438,7 @@ export default function MetricsDashboard({
         <BreakdownSection breakdown={breakdown} />
       )}
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

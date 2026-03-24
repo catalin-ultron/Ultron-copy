@@ -23,6 +23,7 @@ export interface SwotGridProps {
   opportunities: SwotItem[];
   threats: SwotItem[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -186,6 +187,7 @@ export default function SwotGrid({
   opportunities = [],
   threats = [],
   insights,
+  recommendations,
 }: SwotGridProps) {
   const data: Record<string, SwotItem[]> = {
     strengths,
@@ -294,7 +296,7 @@ export default function SwotGrid({
         })}
       </motion.div>
 
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

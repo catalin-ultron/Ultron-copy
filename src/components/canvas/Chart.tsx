@@ -30,6 +30,7 @@ interface ChartProps {
   yKey?: string;
   colors?: string[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -216,6 +217,7 @@ export default function Chart({
   yKey = "value",
   colors = COLORS,
   insights,
+  recommendations,
 }: ChartProps) {
   return (
     <div className="w-full space-y-4">
@@ -252,7 +254,7 @@ export default function Chart({
       </motion.div>
 
       {/* Insights */}
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

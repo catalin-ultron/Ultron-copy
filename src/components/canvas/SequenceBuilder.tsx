@@ -30,6 +30,7 @@ interface SequenceBuilderProps {
   sequence_name: string;
   steps: SequenceStep[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -68,6 +69,7 @@ export default function SequenceBuilder({
   sequence_name,
   steps = [],
   insights,
+  recommendations,
 }: SequenceBuilderProps) {
   const totalDays = steps.length > 0 ? steps[steps.length - 1].send_day : 0;
   const sentCount = steps.filter((s) => s.status === "sent").length;
@@ -217,7 +219,7 @@ export default function SequenceBuilder({
         })}
       </div>
 
-      <InsightsSection insights={insights || []} delay={0.4} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} delay={0.4} />
     </div>
   );
 }

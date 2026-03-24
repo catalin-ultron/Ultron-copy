@@ -31,6 +31,7 @@ export interface InfographicProps {
   sections: InfographicSection[];
   source?: string;
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -258,6 +259,7 @@ export default function Infographic({
   sections = [],
   source,
   insights,
+  recommendations,
 }: InfographicProps) {
   return (
     <div className="w-full">
@@ -341,7 +343,7 @@ export default function Infographic({
       )}
 
       {/* ---- Insights ---- */}
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }

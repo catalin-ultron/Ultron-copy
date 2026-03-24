@@ -43,6 +43,7 @@ interface ContentCalendarProps {
   week_start: string;
   days: CalendarDay[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -254,6 +255,7 @@ export default function ContentCalendar({
   week_start,
   days,
   insights,
+  recommendations,
 }: ContentCalendarProps) {
   const safeDays = days ?? [];
   const totalPosts = safeDays.reduce((sum, d) => sum + (d.posts?.length ?? 0), 0);
@@ -428,7 +430,7 @@ export default function ContentCalendar({
         )}
       </div>
 
-      <InsightsSection insights={insights || []} delay={0.3} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} delay={0.3} />
     </div>
   );
 }

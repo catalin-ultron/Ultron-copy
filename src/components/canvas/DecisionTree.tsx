@@ -28,6 +28,7 @@ export interface DecisionTreeProps {
   tree?: TreeNode;
   nodes?: TreeNode[];
   insights?: string[];
+  recommendations?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -220,6 +221,7 @@ export default function DecisionTree({
   tree,
   nodes,
   insights,
+  recommendations,
 }: DecisionTreeProps) {
   // Accept root, tree, or first element of nodes array
   const resolvedRoot = root || tree || (nodes && nodes.length > 0 ? nodes[0] : null);
@@ -275,7 +277,7 @@ export default function DecisionTree({
       </div>
 
       <NodeCard node={resolvedRoot} depth={0} index={0} />
-      <InsightsSection insights={insights || []} />
+      <InsightsSection insights={insights || []} recommendations={recommendations} />
     </div>
   );
 }
