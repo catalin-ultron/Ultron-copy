@@ -4,7 +4,8 @@ import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 import { refreshGoogleToken } from "@/lib/google";
 import { canExecuteAgentWork } from "@/lib/plan-guard";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
-import { CHAT_TOOLS, TOOL_STATUS_LABELS, executeTool } from "@/lib/chat-tools";
+import { CHAT_TOOLS, getToolStatusLabel, executeTool } from "@/lib/chat-tools";
+import type { ToolContext } from "@/lib/chat-tools";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -1286,7 +1287,16 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
 
           // Add tool-use instructions to system prompt for regular chat
           if (useTools) {
-            systemPrompt += `\n\nTOOL USE: You have access to web_search and web_search_multiple tools. Use them whenever you need specific, current data — pricing, company info, statistics, market data, recent news, etc. ALWAYS search before citing specific numbers or facts. Do NOT guess or use outdated information when you can search. When comparing products, search for EACH product.`;
+            systemPrompt += `\n\nTOOL USE: You have access to these tools — use them proactively:
+- web_search / web_search_multiple: Search the web for current data (pricing, company info, stats, news). ALWAYS search before citing specific numbers.
+- lookup_leads: Query the user's CRM leads by status, company, industry, or score. Use when discussing pipeline, leads, or outreach.
+- get_tasks: Check Mission Control tasks and agent assignments. Use when discussing workload, task status, or what agents are doing.
+- get_company_profile: Load the user's business profile, ICP, competitors, etc. Use when you need their business context.
+- search_memories: Search past agent insights and research by topic. Use to find what agents have already learned.
+- get_pipeline_stats: Get aggregated pipeline statistics (lead counts, avg scores, trends). Use for dashboard-level overviews.
+- calculate: Evaluate math expressions. Use for burn rate, projections, ROI calculations, etc.
+
+IMPORTANT: Call tools BEFORE responding with data. Do NOT guess when you can look it up. Multiple tools can be called in the same round.`;
           }
 
           const fullMessages: Array<{ role: string; content: string | null; tool_calls?: unknown[]; tool_call_id?: string }> = [
@@ -1437,11 +1447,14 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
                 tool_calls: toolCallsForMessage,
               });
 
+              // Build tool context for data tools (leads, tasks, profile, etc.)
+              const toolCtx: ToolContext = {
+                supabase: createClient(supabaseUrl, supabaseServiceKey),
+                userId: userId!,
+              };
+
               // Execute each tool and add results
               for (const tc of toolCallsForMessage) {
-                const statusLabel = TOOL_STATUS_LABELS[tc.function.name] || tc.function.name;
-                controller.enqueue(statusEvent(`${statusLabel}...`));
-
                 let args: Record<string, unknown> = {};
                 try {
                   args = JSON.parse(tc.function.arguments);
@@ -1449,8 +1462,12 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
                   args = {};
                 }
 
+                // Granular status: shows the actual query/filters being used
+                const statusLabel = getToolStatusLabel(tc.function.name, args);
+                controller.enqueue(statusEvent(`${statusLabel}...`));
+
                 console.log(`[Chat] executing tool: ${tc.function.name}(${tc.function.arguments.slice(0, 200)})`);
-                const result = await executeTool(tc.function.name, args);
+                const result = await executeTool(tc.function.name, args, toolCtx);
                 console.log(`[Chat] tool result: ${result.slice(0, 300)}`);
 
                 fullMessages.push({

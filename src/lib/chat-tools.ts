@@ -6,9 +6,20 @@
  * route.ts handles execution and feeds results back to the model.
  */
 
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { searchMemories } from "@/lib/agentMemory";
+
+// ─── Context passed to tool executors ────────────────────────────────────────
+
+export interface ToolContext {
+  supabase: SupabaseClient;   // service-role client for DB access
+  userId: string;
+}
+
 // ─── Tool Schemas (OpenAI function-calling format) ───────────────────────────
 
 export const CHAT_TOOLS = [
+  // ── Web Search ──
   {
     type: "function" as const,
     function: {
@@ -48,13 +59,188 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Internal Data ──
+  {
+    type: "function" as const,
+    function: {
+      name: "lookup_leads",
+      description:
+        "Query the user's CRM leads. Use this to find leads by status, company, industry, score, or to get an overview of the pipeline. Returns lead details including name, company, title, score, status, research summary, and outreach history.",
+      parameters: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["new", "contacted", "qualified", "proposal", "won", "lost", "nurture"],
+            description: "Filter by lead status. Omit to get all statuses.",
+          },
+          company: {
+            type: "string",
+            description: "Filter by company name (partial match, case-insensitive).",
+          },
+          industry: {
+            type: "string",
+            description: "Filter by industry (partial match, case-insensitive).",
+          },
+          min_score: {
+            type: "number",
+            description: "Minimum lead score (0-100). Use to find high-quality leads.",
+          },
+          limit: {
+            type: "number",
+            description: "Max leads to return (default 20, max 50).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_tasks",
+      description:
+        "Get the user's tasks from Mission Control. Use this to check what agents are working on, find task statuses, or review the backlog.",
+      parameters: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["inbox", "in_progress", "review", "done", "blocked"],
+            description: "Filter by task status.",
+          },
+          assignee: {
+            type: "string",
+            description: "Filter by assigned agent (e.g. 'cortex', 'specter', 'striker').",
+          },
+          priority: {
+            type: "string",
+            enum: ["P0", "P1", "P2"],
+            description: "Filter by priority level.",
+          },
+          limit: {
+            type: "number",
+            description: "Max tasks to return (default 20, max 50).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_company_profile",
+      description:
+        "Get the user's company profile data — business name, description, ICP, industry, company size, stage, competitors, voice/tone, and platforms. Use this when you need to reference the user's own business details.",
+      parameters: {
+        type: "object",
+        properties: {},
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "search_memories",
+      description:
+        "Search the agent memory system for past insights, research, decisions, or context. Uses semantic (meaning-based) search. Good for finding what agents have learned previously about a topic.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: {
+            type: "string",
+            description: "What to search for — describe the topic, insight, or context you're looking for.",
+          },
+          agent: {
+            type: "string",
+            description: "Filter by agent name (e.g. 'cortex', 'specter'). Omit to search all.",
+          },
+          limit: {
+            type: "number",
+            description: "Max memories to return (default 5, max 15).",
+          },
+        },
+        required: ["query"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_pipeline_stats",
+      description:
+        "Get aggregated pipeline statistics — lead counts by status, average scores, top industries, recent activity. Use this for dashboard-level overviews rather than individual lead details.",
+      parameters: {
+        type: "object",
+        properties: {},
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "calculate",
+      description:
+        "Evaluate a mathematical expression. Use this for burn rate calculations, revenue projections, metric computations, etc. Supports basic arithmetic (+, -, *, /), percentages, and common functions.",
+      parameters: {
+        type: "object",
+        properties: {
+          expression: {
+            type: "string",
+            description: "The math expression to evaluate (e.g. '50000 * 12', '(revenue - costs) / months').",
+          },
+          variables: {
+            type: "object",
+            description: "Named variables to use in the expression (e.g. { revenue: 150000, costs: 80000, months: 6 }).",
+          },
+        },
+        required: ["expression"],
+      },
+    },
+  },
 ];
 
-// Friendly labels shown to the user while tools execute
-export const TOOL_STATUS_LABELS: Record<string, string> = {
-  web_search: "Searching the web",
-  web_search_multiple: "Running multiple searches",
-};
+// Friendly labels shown to the user while tools execute — includes dynamic variants
+export function getToolStatusLabel(name: string, args: Record<string, unknown>): string {
+  switch (name) {
+    case "web_search":
+      return `Searching: "${(args.query as string || "").slice(0, 60)}"`;
+    case "web_search_multiple": {
+      const queries = (args.queries as string[]) || [];
+      return `Searching ${queries.length} queries...`;
+    }
+    case "lookup_leads": {
+      const parts: string[] = [];
+      if (args.status) parts.push(`status=${args.status}`);
+      if (args.company) parts.push(`company="${args.company}"`);
+      if (args.min_score) parts.push(`score>=${args.min_score}`);
+      return parts.length > 0
+        ? `Looking up leads (${parts.join(", ")})`
+        : "Fetching leads from CRM";
+    }
+    case "get_tasks": {
+      const parts: string[] = [];
+      if (args.assignee) parts.push(args.assignee as string);
+      if (args.status) parts.push(args.status as string);
+      return parts.length > 0
+        ? `Checking tasks (${parts.join(", ")})`
+        : "Checking Mission Control tasks";
+    }
+    case "get_company_profile":
+      return "Loading your company profile";
+    case "search_memories":
+      return `Searching memories: "${(args.query as string || "").slice(0, 50)}"`;
+    case "get_pipeline_stats":
+      return "Calculating pipeline statistics";
+    case "calculate":
+      return `Calculating: ${(args.expression as string || "").slice(0, 50)}`;
+    default:
+      return name;
+  }
+}
 
 // ─── Tool Executors ──────────────────────────────────────────────────────────
 
@@ -113,7 +299,7 @@ async function braveSearchTool(
   }
 }
 
-function formatResults(results: SearchResult[]): string {
+function formatSearchResults(results: SearchResult[]): string {
   if (results.length === 0)
     return "No results found. Use your general knowledge but clearly note which claims should be verified.";
   return results
@@ -127,28 +313,299 @@ function formatResults(results: SearchResult[]): string {
     .join("\n");
 }
 
+// ── Lead lookup ──
+
+async function lookupLeads(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const limit = Math.min((args.limit as number) || 20, 50);
+
+  let query = ctx.supabase
+    .from("leads")
+    .select("name, email, title, company, company_domain, industry, company_size, location, score, status, research_summary, notes, source, created_at, updated_at")
+    .eq("user_id", ctx.userId)
+    .order("score", { ascending: false })
+    .limit(limit);
+
+  if (args.status) query = query.eq("status", args.status as string);
+  if (args.company) query = query.ilike("company", `%${args.company}%`);
+  if (args.industry) query = query.ilike("industry", `%${args.industry}%`);
+  if (args.min_score) query = query.gte("score", args.min_score as number);
+
+  const { data, error } = await query;
+  if (error) {
+    console.error("[lookupLeads]", error.message);
+    return `Error querying leads: ${error.message}`;
+  }
+  if (!data || data.length === 0) {
+    return "No leads found matching the criteria.";
+  }
+
+  return `Found ${data.length} leads:\n` + data.map((l, i) => {
+    const parts = [
+      `${i + 1}. **${l.name || "Unknown"}**`,
+      l.title ? `Title: ${l.title}` : null,
+      l.company ? `Company: ${l.company}` : null,
+      l.industry ? `Industry: ${l.industry}` : null,
+      `Score: ${l.score}/100 | Status: ${l.status}`,
+      l.email ? `Email: ${l.email}` : null,
+      l.research_summary ? `Research: ${l.research_summary.slice(0, 200)}` : null,
+    ].filter(Boolean);
+    return parts.join("\n   ");
+  }).join("\n\n");
+}
+
+// ── Task lookup ──
+
+async function getTasks(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const limit = Math.min((args.limit as number) || 20, 50);
+
+  let query = ctx.supabase
+    .from("mc_tasks")
+    .select("id, title, description, status, assignee, priority, created_at, updated_at")
+    .eq("user_id", ctx.userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (args.status) query = query.eq("status", args.status as string);
+  if (args.assignee) query = query.ilike("assignee", `%${args.assignee}%`);
+  if (args.priority) query = query.eq("priority", args.priority as string);
+
+  const { data, error } = await query;
+  if (error) {
+    console.error("[getTasks]", error.message);
+    return `Error querying tasks: ${error.message}`;
+  }
+  if (!data || data.length === 0) {
+    return "No tasks found matching the criteria.";
+  }
+
+  return `Found ${data.length} tasks:\n` + data.map((t, i) => {
+    const parts = [
+      `${i + 1}. [${t.priority || "P2"}] **${t.title}** (${t.status})`,
+      t.assignee ? `Assigned to: ${t.assignee}` : "Unassigned",
+      t.description ? `Description: ${t.description.slice(0, 150)}` : null,
+      `Updated: ${t.updated_at?.slice(0, 10) || t.created_at?.slice(0, 10)}`,
+    ].filter(Boolean);
+    return parts.join("\n   ");
+  }).join("\n\n");
+}
+
+// ── Company profile ──
+
+async function getCompanyProfile(ctx: ToolContext): Promise<string> {
+  const { data, error } = await ctx.supabase
+    .from("profiles")
+    .select("full_name, business_name, business_description, website_url, icp_description, icp_template, platforms, voice_tone, voice_samples, company_size, company_stage, industry, strategy, competitors, business_profile")
+    .eq("id", ctx.userId)
+    .single();
+
+  if (error || !data) {
+    return "Could not load company profile.";
+  }
+
+  const sections = [
+    data.business_name ? `Business: ${data.business_name}` : null,
+    data.full_name ? `Founder/Owner: ${data.full_name}` : null,
+    data.business_description ? `Description: ${data.business_description}` : null,
+    data.website_url ? `Website: ${data.website_url}` : null,
+    data.industry ? `Industry: ${data.industry}` : null,
+    data.company_size ? `Company Size: ${data.company_size}` : null,
+    data.company_stage ? `Stage: ${data.company_stage}` : null,
+    data.icp_description ? `ICP: ${data.icp_description}` : null,
+    data.competitors?.length ? `Competitors: ${data.competitors.join(", ")}` : null,
+    data.platforms?.length ? `Platforms: ${data.platforms.join(", ")}` : null,
+    data.voice_tone ? `Voice/Tone: ${data.voice_tone}` : null,
+    data.strategy ? `Strategy: ${data.strategy}` : null,
+    data.business_profile ? `Profile Data: ${JSON.stringify(data.business_profile)}` : null,
+  ].filter(Boolean);
+
+  return sections.join("\n");
+}
+
+// ── Memory search ──
+
+async function searchMemoriesTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const query = (args.query as string) || "";
+  const limit = Math.min((args.limit as number) || 5, 15);
+  const agent = (args.agent as string) || undefined;
+
+  try {
+    const memories = await searchMemories(query, {
+      limit,
+      agent,
+      userId: ctx.userId,
+      threshold: 0.4,
+    });
+
+    if (memories.length === 0) {
+      return "No relevant memories found.";
+    }
+
+    return `Found ${memories.length} relevant memories:\n` + memories.map((m, i) => {
+      const sim = m.similarity ? ` (relevance: ${(m.similarity * 100).toFixed(0)}%)` : "";
+      return `${i + 1}. [${m.agent}]${sim} ${m.text.slice(0, 300)}${m.tags?.length ? `\n   Tags: ${m.tags.join(", ")}` : ""}`;
+    }).join("\n\n");
+  } catch (err) {
+    console.error("[searchMemoriesTool]", err);
+    return "Memory search unavailable.";
+  }
+}
+
+// ── Pipeline stats ──
+
+async function getPipelineStats(ctx: ToolContext): Promise<string> {
+  const { data: leads, error } = await ctx.supabase
+    .from("leads")
+    .select("status, score, industry, company, created_at")
+    .eq("user_id", ctx.userId);
+
+  if (error || !leads) {
+    return "Could not load pipeline stats.";
+  }
+
+  if (leads.length === 0) {
+    return "No leads in the pipeline yet.";
+  }
+
+  // Count by status
+  const byStatus: Record<string, number> = {};
+  let totalScore = 0;
+  const industries: Record<string, number> = {};
+  const recentCount = { week: 0, month: 0 };
+  const now = Date.now();
+
+  for (const l of leads) {
+    byStatus[l.status] = (byStatus[l.status] || 0) + 1;
+    totalScore += l.score || 0;
+    if (l.industry) industries[l.industry] = (industries[l.industry] || 0) + 1;
+    const age = now - new Date(l.created_at).getTime();
+    if (age < 7 * 86400000) recentCount.week++;
+    if (age < 30 * 86400000) recentCount.month++;
+  }
+
+  const avgScore = (totalScore / leads.length).toFixed(1);
+  const topIndustries = Object.entries(industries)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([ind, count]) => `${ind}: ${count}`)
+    .join(", ");
+
+  const statusLines = Object.entries(byStatus)
+    .map(([s, c]) => `  ${s}: ${c}`)
+    .join("\n");
+
+  return [
+    `Pipeline: ${leads.length} total leads`,
+    `Average Score: ${avgScore}/100`,
+    `By Status:\n${statusLines}`,
+    topIndustries ? `Top Industries: ${topIndustries}` : null,
+    `New This Week: ${recentCount.week} | This Month: ${recentCount.month}`,
+  ].filter(Boolean).join("\n");
+}
+
+// ── Calculator ──
+
+function calculateExpression(
+  expression: string,
+  variables?: Record<string, unknown>
+): string {
+  try {
+    // Replace variable names with values
+    let expr = expression;
+    if (variables) {
+      for (const [key, val] of Object.entries(variables)) {
+        if (typeof val === "number") {
+          expr = expr.replace(new RegExp(`\\b${key}\\b`, "g"), String(val));
+        }
+      }
+    }
+
+    // Sanitize: only allow numbers, operators, parentheses, spaces, decimal points
+    const sanitized = expr.replace(/[^0-9+\-*/().%\s]/g, "");
+    if (sanitized !== expr.replace(/\s+/g, " ").trim().replace(/[^0-9+\-*/().%\s]/g, "")) {
+      return `Invalid expression. Only numbers and basic operators (+, -, *, /, %, parentheses) are allowed.`;
+    }
+
+    // Handle percentage: convert "X%" to "(X/100)"
+    const withPercent = sanitized.replace(/(\d+(?:\.\d+)?)%/g, "($1/100)");
+
+    // Evaluate using Function constructor (safe since we sanitized)
+    const result = new Function(`return (${withPercent})`)();
+    if (typeof result !== "number" || !isFinite(result)) {
+      return `Expression evaluated to invalid result: ${result}`;
+    }
+
+    // Format nicely
+    const formatted = Number.isInteger(result)
+      ? result.toLocaleString()
+      : result.toLocaleString(undefined, { maximumFractionDigits: 4 });
+
+    return `${expression} = ${formatted}`;
+  } catch (err) {
+    return `Calculation error: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
+// ─── Main executor ───────────────────────────────────────────────────────────
+
 /**
  * Execute a tool call and return the result string.
+ * Tools that need DB access use the ToolContext.
  */
 export async function executeTool(
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  ctx?: ToolContext
 ): Promise<string> {
   switch (name) {
     case "web_search": {
       const query = (args.query as string) || "";
       const results = await braveSearchTool(query);
-      return formatResults(results);
+      return formatSearchResults(results);
     }
     case "web_search_multiple": {
       const queries = ((args.queries as string[]) || []).slice(0, 5);
       const allResults = await Promise.all(
         queries.map(async (q) => {
           const results = await braveSearchTool(q);
-          return `### ${q}\n${formatResults(results)}`;
+          return `### ${q}\n${formatSearchResults(results)}`;
         })
       );
       return allResults.join("\n\n");
+    }
+    case "lookup_leads": {
+      if (!ctx) return "Internal error: no database context for lead lookup.";
+      return lookupLeads(ctx, args);
+    }
+    case "get_tasks": {
+      if (!ctx) return "Internal error: no database context for task lookup.";
+      return getTasks(ctx, args);
+    }
+    case "get_company_profile": {
+      if (!ctx) return "Internal error: no database context for profile lookup.";
+      return getCompanyProfile(ctx);
+    }
+    case "search_memories": {
+      if (!ctx) return "Internal error: no database context for memory search.";
+      return searchMemoriesTool(ctx, args);
+    }
+    case "get_pipeline_stats": {
+      if (!ctx) return "Internal error: no database context for pipeline stats.";
+      return getPipelineStats(ctx);
+    }
+    case "calculate": {
+      return calculateExpression(
+        (args.expression as string) || "",
+        args.variables as Record<string, unknown> | undefined
+      );
     }
     default:
       return `Unknown tool: ${name}`;
