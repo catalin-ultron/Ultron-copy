@@ -1306,6 +1306,10 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
               const searchCtx = formatSearchResults("Web search", results);
               systemPrompt += `\n\nWEB SEARCH RESULTS (use these for accurate, current information):\n${searchCtx}\n\nUse these results to ground your response in real data. Do not fabricate information that contradicts these results.`;
               console.log(`[Chat] regular search injected (${searchCtx.length} chars)`);
+            } else {
+              // Search returned nothing or BRAVE_API_KEY not set — prevent hallucination
+              systemPrompt += `\n\nNO SEARCH DATA AVAILABLE: Web search returned no results for this query. Do NOT fabricate specific pricing, statistics, revenue numbers, or market data. If the user is asking about specific companies or products, dispatch Cortex to research it or use qualitative descriptions. Say "I'll have Cortex pull the latest data on that" rather than inventing numbers.`;
+              console.log(`[Chat] no search results — anti-fabrication fallback injected`);
             }
           }
 
@@ -1329,7 +1333,7 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
               messages: fullMessages,
               stream: true,
               max_tokens: isFreeUser ? 800 : (canvasType ? 4096 : 2048),
-              ...(canvasType ? { temperature: 0 } : {}),
+              temperature: canvasType ? 0 : 0.3,
             }),
           });
 
