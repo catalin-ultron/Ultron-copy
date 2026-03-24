@@ -12,9 +12,36 @@ import { hoverCard, surface, brand } from "./shared/tokens";
 // ---------------------------------------------------------------------------
 
 interface MatrixItem {
-  name: string;
+  name?: string;
+  label?: string;
   description?: string;
   icon?: string;
+  // AI may send arbitrary shapes — we normalise in the component
+  [key: string]: unknown;
+}
+
+/** Normalise whatever the AI sends into {name, description} */
+function normalizeItem(raw: unknown): { name: string; description?: string } {
+  if (typeof raw === "string") return { name: raw };
+  if (raw && typeof raw === "object") {
+    const obj = raw as Record<string, unknown>;
+    const name =
+      typeof obj.name === "string"
+        ? obj.name
+        : typeof obj.label === "string"
+          ? obj.label
+          : typeof obj.title === "string"
+            ? (obj.title as string)
+            : JSON.stringify(raw);
+    const description =
+      typeof obj.description === "string"
+        ? obj.description
+        : typeof obj.detail === "string"
+          ? (obj.detail as string)
+          : undefined;
+    return { name, description };
+  }
+  return { name: String(raw) };
 }
 
 export interface MatrixProps {
@@ -23,10 +50,10 @@ export interface MatrixProps {
   /** Axis labels: [left, right] for X, [bottom, top] for Y */
   x_axis: [string, string];
   y_axis: [string, string];
-  /** Quadrant labels – order: top-left, top-right, bottom-left, bottom-right */
-  quadrants: [string, string, string, string];
+  /** Quadrant labels – order: top-left, top-right, bottom-left, bottom-right. May be strings or objects. */
+  quadrants: unknown[];
   /** Items placed into quadrants – keys: "tl" | "tr" | "bl" | "br" */
-  items: Record<"tl" | "tr" | "bl" | "br", MatrixItem[]>;
+  items: Record<"tl" | "tr" | "bl" | "br", unknown[]>;
   insights?: string[];
   recommendations?: string[];
 }
@@ -81,10 +108,11 @@ function QuadrantCell({
 }: {
   qKey: "tl" | "tr" | "bl" | "br";
   label: string;
-  items: MatrixItem[];
+  items: unknown[];
   delay: number;
 }) {
   const style = QUADRANT_STYLES[qKey];
+  const normalized = items.map(normalizeItem);
 
   return (
     <motion.div
@@ -108,13 +136,13 @@ function QuadrantCell({
           {label}
         </span>
         <span className="text-[10px] font-bold tabular-nums text-white/20">
-          {items.length}
+          {normalized.length}
         </span>
       </div>
 
       {/* Items */}
       <div className="flex flex-col gap-2">
-        {items.map((item, i) => (
+        {normalized.map((item, i) => (
           <div
             key={i}
             className={cn(
@@ -136,7 +164,7 @@ function QuadrantCell({
             </div>
           </div>
         ))}
-        {items.length === 0 && (
+        {normalized.length === 0 && (
           <span className="text-[10px] text-white/15 italic">Empty</span>
         )}
       </div>
@@ -148,6 +176,41 @@ function QuadrantCell({
 // Main component
 // ---------------------------------------------------------------------------
 
+/** Safely extract a display string from a quadrant entry that may be a string or object */
+function quadrantLabel(q: unknown): string {
+  if (typeof q === "string") return q;
+  if (q && typeof q === "object") {
+    const obj = q as Record<string, unknown>;
+    if (typeof obj.label === "string") return obj.label;
+    if (typeof obj.name === "string") return obj.name;
+    if (typeof obj.title === "string") return obj.title as string;
+  }
+  return String(q ?? "");
+}
+
+/** If the AI sends quadrant objects with embedded items, pull them out */
+function extractItemsFromQuadrants(
+  quadrants: unknown[],
+  existingItems: Record<string, unknown[]>,
+): Record<"tl" | "tr" | "bl" | "br", unknown[]> {
+  const result: Record<string, unknown[]> = {
+    tl: existingItems.tl || [],
+    tr: existingItems.tr || [],
+    bl: existingItems.bl || [],
+    br: existingItems.br || [],
+  };
+  // If quadrants contain {items: [...]} and the main items are empty, use them
+  const totalExisting = QUADRANT_KEYS.reduce((s, k) => s + (result[k]?.length || 0), 0);
+  if (totalExisting === 0) {
+    quadrants.forEach((q, i) => {
+      if (q && typeof q === "object" && Array.isArray((q as Record<string, unknown>).items)) {
+        result[QUADRANT_KEYS[i]] = (q as Record<string, unknown>).items as unknown[];
+      }
+    });
+  }
+  return result as Record<"tl" | "tr" | "bl" | "br", unknown[]>;
+}
+
 export default function Matrix({
   title,
   x_axis,
@@ -157,8 +220,11 @@ export default function Matrix({
   insights,
   recommendations,
 }: MatrixProps) {
+  // Normalise: quadrants may be strings or objects with {position, label, items}
+  const quadrantLabels = (quadrants || []).map(quadrantLabel);
+  const resolvedItems = extractItemsFromQuadrants(quadrants || [], items);
   const totalItems = QUADRANT_KEYS.reduce(
-    (sum, k) => sum + (items[k]?.length || 0),
+    (sum, k) => sum + (resolvedItems[k]?.length || 0),
     0,
   );
 
@@ -199,8 +265,8 @@ export default function Matrix({
             <QuadrantCell
               key={qKey}
               qKey={qKey}
-              label={quadrants[i]}
-              items={items[qKey] || []}
+              label={quadrantLabels[i] || `Q${i + 1}`}
+              items={resolvedItems[qKey] || []}
               delay={i * 0.08}
             />
           ))}
