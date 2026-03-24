@@ -1965,7 +1965,7 @@ export default function ChatInterface({
 
 
       {/* Input bar */}
-      <div className="px-6 pb-3 pt-2 overflow-y-auto max-h-[60vh] flex-shrink-0">
+      <div className="px-6 pb-3 pt-2 flex-shrink-0">
         <div className="max-w-3xl mx-auto">
           {/* Low balance warning banner */}
           {lowBalance && !dailyLimitReached && (
