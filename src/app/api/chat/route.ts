@@ -1288,6 +1288,8 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
           // Add tool-use instructions to system prompt for regular chat
           if (useTools) {
             systemPrompt += `\n\nTOOL USE: You have access to these tools — use them proactively:
+
+INTERNAL DATA:
 - web_search / web_search_multiple: Search the web for current data (pricing, company info, stats, news). ALWAYS search before citing specific numbers.
 - lookup_leads: Query the user's CRM leads by status, company, industry, or score. Use when discussing pipeline, leads, or outreach.
 - get_tasks: Check Mission Control tasks and agent assignments. Use when discussing workload, task status, or what agents are doing.
@@ -1296,7 +1298,19 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
 - get_pipeline_stats: Get aggregated pipeline statistics (lead counts, avg scores, trends). Use for dashboard-level overviews.
 - calculate: Evaluate math expressions. Use for burn rate, projections, ROI calculations, etc.
 
-IMPORTANT: Call tools BEFORE responding with data. Do NOT guess when you can look it up. Multiple tools can be called in the same round.`;
+EXTERNAL INTEGRATIONS (may require user to connect in Settings):
+- enrich_lead: Enrich a contact with verified data from Apollo.io (email, title, company details, social profiles).
+- search_people: Find decision-makers matching criteria (domains, titles, locations) via Apollo.io.
+- search_companies: Find companies by industry keywords, location, or size via Apollo.io.
+- verify_email: Check if an email is valid/deliverable via ZeroBounce.
+- scrape_website: Extract content from any URL (company websites, pricing pages, job boards, etc.).
+
+RULES:
+1. Call tools BEFORE responding with data. Do NOT guess when you can look it up.
+2. Multiple tools can be called in the same round — use this to parallelize.
+3. If an integration is not connected, tell the user and suggest an alternative (e.g. web_search).
+4. For lead research: combine enrich_lead + web_search + scrape_website for comprehensive profiles.
+5. For pipeline questions: call get_pipeline_stats first, then lookup_leads for details.`;
           }
 
           const fullMessages: Array<{ role: string; content: string | null; tool_calls?: unknown[]; tool_call_id?: string }> = [

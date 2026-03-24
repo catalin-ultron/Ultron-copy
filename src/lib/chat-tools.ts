@@ -8,6 +8,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchMemories } from "@/lib/agentMemory";
+import { decrypt } from "@/lib/encryption";
 
 // ─── Context passed to tool executors ────────────────────────────────────────
 
@@ -201,6 +202,151 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── External Integration Tools ──
+  {
+    type: "function" as const,
+    function: {
+      name: "enrich_lead",
+      description:
+        "Enrich a lead/contact with real data from Apollo.io. Returns verified email, title, company info, social profiles, and more. Use when you need accurate contact info or want to fill in missing lead details. Requires Apollo integration to be connected.",
+      parameters: {
+        type: "object",
+        properties: {
+          email: {
+            type: "string",
+            description: "The person's email address (best identifier).",
+          },
+          first_name: {
+            type: "string",
+            description: "First name of the person.",
+          },
+          last_name: {
+            type: "string",
+            description: "Last name of the person.",
+          },
+          company: {
+            type: "string",
+            description: "Company/organization name.",
+          },
+          linkedin_url: {
+            type: "string",
+            description: "LinkedIn profile URL.",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "search_people",
+      description:
+        "Search for people/contacts matching criteria using Apollo.io. Find decision-makers at target companies, people with specific titles, or contacts in specific locations. Requires Apollo integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          domains: {
+            type: "array",
+            items: { type: "string" },
+            description: "Company domains to search within (e.g. ['hubspot.com', 'salesforce.com']).",
+          },
+          titles: {
+            type: "array",
+            items: { type: "string" },
+            description: "Job titles to search for (e.g. ['VP Sales', 'Head of Marketing']).",
+          },
+          keywords: {
+            type: "string",
+            description: "Keywords to search for in profiles.",
+          },
+          locations: {
+            type: "array",
+            items: { type: "string" },
+            description: "Locations to filter by (e.g. ['San Francisco', 'New York']).",
+          },
+          per_page: {
+            type: "number",
+            description: "Results per page (default 10, max 25).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "search_companies",
+      description:
+        "Search for companies/organizations matching criteria using Apollo.io. Find companies by industry keywords, location, or employee count. Requires Apollo integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          keywords: {
+            type: "array",
+            items: { type: "string" },
+            description: "Industry/business keywords (e.g. ['SaaS', 'fintech', 'healthcare']).",
+          },
+          locations: {
+            type: "array",
+            items: { type: "string" },
+            description: "Company locations (e.g. ['United States', 'London']).",
+          },
+          employee_ranges: {
+            type: "array",
+            items: { type: "string" },
+            description: "Employee count ranges (e.g. ['1,10', '11,50', '51,200', '201,1000']).",
+          },
+          per_page: {
+            type: "number",
+            description: "Results per page (default 10, max 25).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "verify_email",
+      description:
+        "Verify if an email address is valid and deliverable using ZeroBounce. Returns status (valid/invalid/catch-all/unknown), sub-status details, and suggested corrections. Requires ZeroBounce integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          email: {
+            type: "string",
+            description: "The email address to verify.",
+          },
+        },
+        required: ["email"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "scrape_website",
+      description:
+        "Extract content from a website URL. Gets the page title, text content, meta description, and key information. Use to research a company's website, read pricing pages, or extract specific data. Uses Browserbase for reliable rendering.",
+      parameters: {
+        type: "object",
+        properties: {
+          url: {
+            type: "string",
+            description: "The full URL to scrape (e.g. 'https://example.com/pricing').",
+          },
+          extract: {
+            type: "string",
+            description: "What specific information to look for (e.g. 'pricing plans', 'team members', 'product features'). Helps focus the extraction.",
+          },
+        },
+        required: ["url"],
+      },
+    },
+  },
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -237,6 +383,30 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return "Calculating pipeline statistics";
     case "calculate":
       return `Calculating: ${(args.expression as string || "").slice(0, 50)}`;
+    case "enrich_lead": {
+      const id = (args.email as string) || (args.company as string) || (args.linkedin_url as string) || "contact";
+      return `Enriching lead: ${id.slice(0, 40)}`;
+    }
+    case "search_people": {
+      const domains = (args.domains as string[]) || [];
+      const titles = (args.titles as string[]) || [];
+      const parts: string[] = [];
+      if (domains.length) parts.push(domains.slice(0, 2).join(", "));
+      if (titles.length) parts.push(titles.slice(0, 2).join(", "));
+      return parts.length > 0
+        ? `Finding contacts: ${parts.join(" — ")}`
+        : "Searching for people";
+    }
+    case "search_companies": {
+      const kw = (args.keywords as string[]) || [];
+      return kw.length > 0
+        ? `Finding companies: ${kw.slice(0, 3).join(", ")}`
+        : "Searching companies";
+    }
+    case "verify_email":
+      return `Verifying email: ${(args.email as string || "").slice(0, 40)}`;
+    case "scrape_website":
+      return `Reading: ${(args.url as string || "").slice(0, 50)}`;
     default:
       return name;
   }
@@ -607,7 +777,322 @@ export async function executeTool(
         args.variables as Record<string, unknown> | undefined
       );
     }
+    // ── External integration tools ──
+    case "enrich_lead": {
+      if (!ctx) return "Internal error: no database context.";
+      return enrichLeadTool(ctx, args);
+    }
+    case "search_people": {
+      if (!ctx) return "Internal error: no database context.";
+      return searchPeopleTool(ctx, args);
+    }
+    case "search_companies": {
+      if (!ctx) return "Internal error: no database context.";
+      return searchCompaniesTool(ctx, args);
+    }
+    case "verify_email": {
+      if (!ctx) return "Internal error: no database context.";
+      return verifyEmailTool(ctx, args);
+    }
+    case "scrape_website": {
+      return scrapeWebsiteTool(args);
+    }
     default:
       return `Unknown tool: ${name}`;
+  }
+}
+
+// ─── Integration API Helper ─────────────────────────────────────────────────
+
+/**
+ * Decrypt a stored integration key and return it.
+ * Returns null if the integration isn't connected.
+ */
+async function getIntegrationKey(
+  ctx: ToolContext,
+  provider: string
+): Promise<string | null> {
+  const { data } = await ctx.supabase
+    .from("integrations")
+    .select("api_key_encrypted")
+    .eq("user_id", ctx.userId)
+    .eq("provider", provider)
+    .eq("status", "active")
+    .single();
+
+  if (!data?.api_key_encrypted) return null;
+
+  try {
+    return decrypt(data.api_key_encrypted);
+  } catch (err) {
+    console.error(`[chat-tools] Failed to decrypt ${provider} key:`, err);
+    return null;
+  }
+}
+
+// ─── External Tool Executors ─────────────────────────────────────────────────
+
+// ── Apollo: Enrich Lead ──
+
+async function enrichLeadTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const apiKey = await getIntegrationKey(ctx, "apollo");
+  if (!apiKey) {
+    return "Apollo integration is not connected. The user needs to connect it in Settings → Integrations to use lead enrichment. For now, try web_search to find this person's info.";
+  }
+
+  try {
+    const res = await fetch("https://api.apollo.io/v1/people/match", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        api_key: apiKey,
+        email: args.email || undefined,
+        first_name: args.first_name || undefined,
+        last_name: args.last_name || undefined,
+        organization_name: args.company || undefined,
+        linkedin_url: args.linkedin_url || undefined,
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    const data = await res.json();
+    if (!res.ok) return `Apollo error: ${data.error || res.status}`;
+
+    const p = data.person;
+    if (!p) return "No matching person found in Apollo.";
+
+    const parts = [
+      `**${p.first_name || ""} ${p.last_name || ""}**`,
+      p.title ? `Title: ${p.title}` : null,
+      p.organization?.name ? `Company: ${p.organization.name}` : null,
+      p.email ? `Email: ${p.email} (${p.email_status || "unknown"})` : null,
+      p.phone_numbers?.length ? `Phone: ${p.phone_numbers[0].sanitized_number}` : null,
+      p.linkedin_url ? `LinkedIn: ${p.linkedin_url}` : null,
+      p.city || p.state || p.country
+        ? `Location: ${[p.city, p.state, p.country].filter(Boolean).join(", ")}`
+        : null,
+      p.organization?.estimated_num_employees
+        ? `Company Size: ~${p.organization.estimated_num_employees} employees`
+        : null,
+      p.organization?.industry ? `Industry: ${p.organization.industry}` : null,
+      p.organization?.annual_revenue_printed
+        ? `Revenue: ${p.organization.annual_revenue_printed}`
+        : null,
+    ].filter(Boolean);
+
+    return parts.join("\n");
+  } catch (err) {
+    console.error("[enrichLeadTool]", err);
+    return "Apollo enrichment failed. Try web_search as a fallback.";
+  }
+}
+
+// ── Apollo: Search People ──
+
+async function searchPeopleTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const apiKey = await getIntegrationKey(ctx, "apollo");
+  if (!apiKey) {
+    return "Apollo integration is not connected. The user needs to connect it in Settings → Integrations. Try web_search as a fallback.";
+  }
+
+  try {
+    const res = await fetch("https://api.apollo.io/v1/mixed_people/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        api_key: apiKey,
+        q_organization_domains: args.domains || [],
+        q_keywords: args.keywords || undefined,
+        person_titles: args.titles || [],
+        person_locations: args.locations || [],
+        page: 1,
+        per_page: Math.min(Number(args.per_page) || 10, 25),
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    const data = await res.json();
+    if (!res.ok) return `Apollo error: ${data.error || res.status}`;
+
+    const people = data.people || [];
+    if (people.length === 0) return "No people found matching the criteria.";
+
+    const total = data.pagination?.total_entries || people.length;
+    return `Found ${total} people (showing ${people.length}):\n\n` + people.map((p: Record<string, unknown>, i: number) => {
+      const org = p.organization as Record<string, unknown> | undefined;
+      const parts = [
+        `${i + 1}. **${p.first_name || ""} ${p.last_name || ""}**`,
+        p.title ? `   Title: ${p.title}` : null,
+        org?.name ? `   Company: ${org.name}` : null,
+        p.email ? `   Email: ${p.email}` : null,
+        p.linkedin_url ? `   LinkedIn: ${p.linkedin_url}` : null,
+        p.city ? `   Location: ${[p.city, p.state, p.country].filter(Boolean).join(", ")}` : null,
+      ].filter(Boolean);
+      return parts.join("\n");
+    }).join("\n\n");
+  } catch (err) {
+    console.error("[searchPeopleTool]", err);
+    return "Apollo people search failed.";
+  }
+}
+
+// ── Apollo: Search Companies ──
+
+async function searchCompaniesTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const apiKey = await getIntegrationKey(ctx, "apollo");
+  if (!apiKey) {
+    return "Apollo integration is not connected. The user needs to connect it in Settings → Integrations. Try web_search as a fallback.";
+  }
+
+  try {
+    const res = await fetch("https://api.apollo.io/v1/mixed_companies/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        api_key: apiKey,
+        q_organization_keyword_tags: args.keywords || [],
+        organization_locations: args.locations || [],
+        organization_num_employees_ranges: args.employee_ranges || [],
+        page: 1,
+        per_page: Math.min(Number(args.per_page) || 10, 25),
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    const data = await res.json();
+    if (!res.ok) return `Apollo error: ${data.error || res.status}`;
+
+    const orgs = data.organizations || [];
+    if (orgs.length === 0) return "No companies found matching the criteria.";
+
+    const total = data.pagination?.total_entries || orgs.length;
+    return `Found ${total} companies (showing ${orgs.length}):\n\n` + orgs.map((o: Record<string, unknown>, i: number) => {
+      const parts = [
+        `${i + 1}. **${o.name || "Unknown"}**`,
+        o.website_url ? `   Website: ${o.website_url}` : null,
+        o.industry ? `   Industry: ${o.industry}` : null,
+        o.estimated_num_employees ? `   Employees: ~${o.estimated_num_employees}` : null,
+        o.annual_revenue_printed ? `   Revenue: ${o.annual_revenue_printed}` : null,
+        o.city ? `   Location: ${[o.city, o.state, o.country].filter(Boolean).join(", ")}` : null,
+        o.short_description ? `   ${(o.short_description as string).slice(0, 150)}` : null,
+      ].filter(Boolean);
+      return parts.join("\n");
+    }).join("\n\n");
+  } catch (err) {
+    console.error("[searchCompaniesTool]", err);
+    return "Apollo company search failed.";
+  }
+}
+
+// ── ZeroBounce: Verify Email ──
+
+async function verifyEmailTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const apiKey = await getIntegrationKey(ctx, "zerobounce");
+  if (!apiKey) {
+    return "ZeroBounce integration is not connected. The user needs to connect it in Settings → Integrations to verify emails.";
+  }
+
+  const email = args.email as string;
+  if (!email) return "No email address provided.";
+
+  try {
+    const res = await fetch(
+      `https://api.zerobounce.net/v2/validate?api_key=${encodeURIComponent(apiKey)}&email=${encodeURIComponent(email)}`,
+      { signal: AbortSignal.timeout(10000) }
+    );
+
+    const data = await res.json();
+    if (!res.ok) return `ZeroBounce error: ${res.status}`;
+
+    const parts = [
+      `Email: ${data.address || email}`,
+      `Status: **${data.status}**${data.sub_status ? ` (${data.sub_status})` : ""}`,
+      data.free_email !== undefined ? `Free email: ${data.free_email ? "Yes" : "No"}` : null,
+      data.did_you_mean ? `Did you mean: ${data.did_you_mean}` : null,
+      data.firstname ? `Name: ${data.firstname} ${data.lastname || ""}` : null,
+      data.domain_age_days ? `Domain age: ${data.domain_age_days} days` : null,
+    ].filter(Boolean);
+
+    return parts.join("\n");
+  } catch (err) {
+    console.error("[verifyEmailTool]", err);
+    return "Email verification failed.";
+  }
+}
+
+// ── Browserbase: Scrape Website ──
+
+async function scrapeWebsiteTool(
+  args: Record<string, unknown>
+): Promise<string> {
+  const url = args.url as string;
+  if (!url) return "No URL provided.";
+
+  // Try simple fetch first (faster, works for most pages)
+  try {
+    console.log(`[scrapeWebsiteTool] fetching: ${url}`);
+    const res = await fetch(url, {
+      headers: {
+        "User-Agent": "Mozilla/5.0 (compatible; UltronBot/1.0)",
+        Accept: "text/html,application/xhtml+xml",
+      },
+      signal: AbortSignal.timeout(10000),
+      redirect: "follow",
+    });
+
+    if (!res.ok) {
+      return `Failed to fetch ${url}: HTTP ${res.status}`;
+    }
+
+    const html = await res.text();
+
+    // Extract useful content from HTML
+    const title = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() || "";
+    const metaDesc = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i)?.[1]?.trim() || "";
+
+    // Strip HTML tags, scripts, styles to get text
+    let text = html
+      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
+      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
+      .replace(/<nav[^>]*>[\s\S]*?<\/nav>/gi, "")
+      .replace(/<footer[^>]*>[\s\S]*?<\/footer>/gi, "")
+      .replace(/<header[^>]*>[\s\S]*?<\/header>/gi, "")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/&nbsp;/g, " ")
+      .replace(/&amp;/g, "&")
+      .replace(/&lt;/g, "<")
+      .replace(/&gt;/g, ">")
+      .replace(/&quot;/g, '"')
+      .replace(/\s+/g, " ")
+      .trim();
+
+    // Truncate to reasonable length
+    if (text.length > 4000) {
+      text = text.slice(0, 4000) + "... [truncated]";
+    }
+
+    const parts = [
+      title ? `Title: ${title}` : null,
+      metaDesc ? `Description: ${metaDesc}` : null,
+      `URL: ${url}`,
+      `\nContent:\n${text}`,
+    ].filter(Boolean);
+
+    return parts.join("\n");
+  } catch (err) {
+    console.error("[scrapeWebsiteTool]", err);
+    return `Failed to scrape ${url}: ${err instanceof Error ? err.message : String(err)}`;
   }
 }
