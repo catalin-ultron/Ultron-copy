@@ -4,7 +4,7 @@ export const tractionDashboard: Template = {
   id: 'fundraising-traction-dashboard',
   name: 'Traction Dashboard — 3 Stages to €1M ARR',
   description:
-    'Track your startup\'s journey to €1M ARR across three stages: Hustle Mode, Focus Mode, and Expansion Mode. Based on Alex Estner\'s "3 stages till €1M ARR" cheatsheet.',
+    'Track your startup\'s journey to €1M ARR across three stages: Hustle Mode, Focus Mode, and Expansion Mode. Built on a proven three-stage framework for early-stage SaaS growth.',
   category: 'fundraising',
   icon: 'rocket',
   canvasType: 'metrics_dashboard',

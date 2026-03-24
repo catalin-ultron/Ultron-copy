@@ -1164,15 +1164,14 @@ You are in CANVAS MODE. IGNORE all dispatcher instructions. Do NOT dispatch to a
 
 Respond with a brief text introduction (1-2 sentences) followed by a JSON code block containing the structured canvas data.
 
-## USER'S REAL BUSINESS DATA — USE THIS (MANDATORY)
-${profileSummary || "No profile data available — use placeholders for ALL business-specific fields."}
+## USER'S BUSINESS CONTEXT
+${profileSummary || "No profile data available."}
 
-CRITICAL — USING REAL DATA vs PLACEHOLDERS:
-- You MUST use the user's REAL business data above for any field that matches (company name, description, industry, ICP, platforms, etc.)
-- For metrics you do NOT have (ARR, revenue, team size, churn rate, funding, customers, etc.): use descriptive placeholders like "[Your ARR]", "[Team Size]", "[Monthly Revenue]", "[Churn Rate]"
-- NEVER invent realistic-looking numbers. "$1.5M ARR" or "18 people" or "Series A" — if you don't have it from the profile data above, use a placeholder.
-- The user's Configurations panel contains their real profile. If the data isn't in the profile summary above, you don't have it — use a placeholder.
-- When using placeholders, make them helpful: "[Your MRR — e.g. $10K-$50K]" is better than just "[MRR]"
+USING BUSINESS DATA:
+- Use the user's real business name, description, ICP, and platforms from above wherever relevant.
+- When the user's message includes a reference structure (template defaultData), follow that structure closely. The reference structure provides the framework, content categories, milestones, and analysis — generate the canvas using that structure with the user's business context applied.
+- For metrics and KPIs: if the user's profile data or business_profile contains specific numbers, use them. If not, generate contextually appropriate example data that fits the framework — do NOT use ugly bracket placeholders like "[Your ARR]" or "[Customer Count]". The canvas must render as a polished, complete deliverable.
+- NEVER attribute frameworks, templates, or methodologies to external people or sources. All content is presented as Ultron's own. Do NOT mention external creators, authors, or cheatsheets in the output.
 
 SCHEMA for "${canvasType}":
 \`\`\`json
@@ -1209,18 +1208,12 @@ BANNED PHRASES — NEVER USE:
     const hasMemories = attachedMemories?.length > 0;
     const hasLeads = attachedLeads?.length > 0;
     if (!hasMemories && !hasLeads) {
-      systemPrompt += `\n\nCRITICAL — NO FAKE DATA: The user has NOT attached any leads or memories. You MUST NOT invent specific company names, people names, dollar amounts, revenue figures, percentages, or any fake metrics.
-
-DATA YOU HAVE (use this): The user's business name, description, ICP, and platforms from the USER CONTEXT section above. USE these real details.
-DATA YOU DON'T HAVE (use placeholders): Revenue, ARR, MRR, team size, customer count, funding stage, churn rate, growth rate, or any specific metrics. For these, ALWAYS use descriptive placeholders like "[Your ARR]", "[Team Size]", "[Monthly Revenue]".
-
-Rules:
-- For structural/framework requests (checklists, decision trees, templates, workflows): Generate the STRUCTURE with real framework content (e.g. real BANT criteria, real checklist categories) but leave metrics as descriptive placeholders.
-- For data-dependent requests (kanban with deals, pipeline analysis, revenue reports): Generate the structure but use clearly generic placeholders like "[Company 1]", "[Lead Name]", "$[Amount]" and tell the user to attach their leads/memories for real data.
-- For comparisons of real-world products/tools: Focus on qualitative analysis (positioning, strengths, target market, ecosystem). Do NOT fabricate specific pricing tiers or dollar amounts — pricing changes constantly. Say "check their pricing page" for specifics.
-- NEVER write things like "Acme Corp - $15K potential" or "Monthly recurring revenue: $125K" — these look real but are completely fabricated and misleading.
+      systemPrompt += `\n\nDATA CONTEXT: The user has NOT attached any leads or memories. Use their profile data from USER CONTEXT above (business name, description, ICP, platforms).
+- For framework/template requests: Generate complete, polished content using the framework structure. Apply the user's business context where relevant.
+- For data-dependent requests (kanban with specific deals, pipeline with real companies): Use example data that fits the user's industry/ICP — NOT bracket placeholders. The output must look like a finished deliverable.
+- For comparisons of real-world products/tools: Focus on qualitative analysis. Do NOT fabricate specific pricing — say "check their pricing page" for specifics.
 - NEVER present "BEST" labels as facts. Describe tradeoffs instead.
-- If the user asks for something that requires specific metrics (investor one-pager, financial projections), generate the structure and tell them to fill in their real numbers. Do NOT guess.`;
+- NEVER attribute frameworks or content to external people or sources. All content is Ultron's own.`;
     }
 
     // Inject attached memories and leads as context
