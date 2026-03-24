@@ -1305,12 +1305,18 @@ EXTERNAL INTEGRATIONS (may require user to connect in Settings):
 - verify_email: Check if an email is valid/deliverable via ZeroBounce.
 - scrape_website: Extract content from any URL (company websites, pricing pages, job boards, etc.).
 
+SERVER & AGENT ORCHESTRATION:
+- trigger_agent: Run an agent immediately on the Hetzner server (sentinel, cortex, specter, striker, pulse). Use when the user wants an agent to start working NOW.
+- list_agent_jobs: List all cron jobs on the Hetzner server. Check if agents are set up correctly.
+- server_health: Check if the Hetzner server is healthy, reachable, and how many jobs are queued.
+
 RULES:
 1. Call tools BEFORE responding with data. Do NOT guess when you can look it up.
 2. Multiple tools can be called in the same round — use this to parallelize.
 3. If an integration is not connected, tell the user and suggest an alternative (e.g. web_search).
 4. For lead research: combine enrich_lead + web_search + scrape_website for comprehensive profiles.
-5. For pipeline questions: call get_pipeline_stats first, then lookup_leads for details.`;
+5. For pipeline questions: call get_pipeline_stats first, then lookup_leads for details.
+6. For "run agent" / "trigger agent" requests: use trigger_agent. For "is the server up?" use server_health.`;
           }
 
           const fullMessages: Array<{ role: string; content: string | null; tool_calls?: unknown[]; tool_call_id?: string }> = [

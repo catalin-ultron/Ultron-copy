@@ -9,6 +9,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchMemories } from "@/lib/agentMemory";
 import { decrypt } from "@/lib/encryption";
+import { listCronJobs, runCronJobs } from "@/lib/openclaw";
 
 // ─── Context passed to tool executors ────────────────────────────────────────
 
@@ -347,6 +348,52 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Hetzner Server / Agent Orchestration Tools ──
+  {
+    type: "function" as const,
+    function: {
+      name: "trigger_agent",
+      description:
+        "Trigger an agent to run immediately on the Hetzner server. The agent will execute its full work loop — check tasks, perform actions, post activity. Use when the user wants an agent to start working right now instead of waiting for its scheduled run.",
+      parameters: {
+        type: "object",
+        properties: {
+          agent: {
+            type: "string",
+            enum: ["sentinel", "cortex", "specter", "striker", "pulse"],
+            description: "Which agent to trigger: sentinel (infrastructure), cortex (research), specter (lead gen), striker (sales), pulse (content).",
+          },
+        },
+        required: ["agent"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "list_agent_jobs",
+      description:
+        "List all cron jobs running on the Hetzner server. Shows which agents are scheduled, their job IDs, and names. Use to check if agents are properly configured.",
+      parameters: {
+        type: "object",
+        properties: {},
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "server_health",
+      description:
+        "Check if the Hetzner agent server is healthy and reachable. Returns server status, uptime, and queue depth (how many agent jobs are waiting to run).",
+      parameters: {
+        type: "object",
+        properties: {},
+        required: [],
+      },
+    },
+  },
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -407,6 +454,14 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Verifying email: ${(args.email as string || "").slice(0, 40)}`;
     case "scrape_website":
       return `Reading: ${(args.url as string || "").slice(0, 50)}`;
+    case "trigger_agent": {
+      const agentNames: Record<string, string> = { sentinel: "Sentinel", cortex: "Cortex", specter: "Specter", striker: "Striker", pulse: "Pulse" };
+      return `Triggering ${agentNames[(args.agent as string)] || args.agent} on Hetzner`;
+    }
+    case "list_agent_jobs":
+      return "Checking agent cron jobs on Hetzner";
+    case "server_health":
+      return "Checking Hetzner server health";
     default:
       return name;
   }
@@ -797,6 +852,16 @@ export async function executeTool(
     case "scrape_website": {
       return scrapeWebsiteTool(args);
     }
+    // ── Hetzner server tools ──
+    case "trigger_agent": {
+      return triggerAgentTool(args);
+    }
+    case "list_agent_jobs": {
+      return listAgentJobsTool();
+    }
+    case "server_health": {
+      return serverHealthTool();
+    }
     default:
       return `Unknown tool: ${name}`;
   }
@@ -1094,5 +1159,114 @@ async function scrapeWebsiteTool(
   } catch (err) {
     console.error("[scrapeWebsiteTool]", err);
     return `Failed to scrape ${url}: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
+// ─── Hetzner Server Tool Executors ───────────────────────────────────────────
+
+const AGENT_JOB_NAMES: Record<string, string> = {
+  sentinel: "Ultron Cron — sentinel",
+  cortex: "Ultron Cron — cortex",
+  specter: "Ultron Cron — specter",
+  striker: "Ultron Cron — striker",
+  pulse: "Ultron Cron — pulse",
+};
+
+async function triggerAgentTool(args: Record<string, unknown>): Promise<string> {
+  const agent = (args.agent as string) || "";
+  const jobName = AGENT_JOB_NAMES[agent];
+  if (!jobName) {
+    return `Unknown agent: ${agent}. Valid agents: ${Object.keys(AGENT_JOB_NAMES).join(", ")}`;
+  }
+
+  if (!process.env.CRON_BRIDGE_URL) {
+    return "Hetzner cron bridge is not configured (CRON_BRIDGE_URL not set).";
+  }
+
+  try {
+    console.log(`[triggerAgentTool] triggering ${agent} (${jobName})`);
+    const result = await runCronJobs([jobName]);
+
+    if (result.ok) {
+      const queued = result.queued || 1;
+      return `Agent "${agent}" triggered successfully. ${queued} job(s) queued on Hetzner. The agent will check for tasks and begin working.${result.batchId ? ` Batch ID: ${result.batchId}` : ""}`;
+    } else {
+      return `Failed to trigger ${agent}: ${JSON.stringify(result)}`;
+    }
+  } catch (err) {
+    console.error("[triggerAgentTool]", err);
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("CRON_BRIDGE_URL") || msg.includes("fetch failed") || msg.includes("ECONNREFUSED")) {
+      return "Cannot reach the Hetzner server. It may be down or the tunnel is disconnected.";
+    }
+    return `Failed to trigger ${agent}: ${msg}`;
+  }
+}
+
+async function listAgentJobsTool(): Promise<string> {
+  if (!process.env.CRON_BRIDGE_URL) {
+    return "Hetzner cron bridge is not configured (CRON_BRIDGE_URL not set).";
+  }
+
+  try {
+    const result = await listCronJobs();
+    const jobs = result.jobs || [];
+
+    if (jobs.length === 0) {
+      return "No cron jobs found on the Hetzner server. The agents may need to be set up via /api/ops/cron-sync.";
+    }
+
+    return `${jobs.length} cron jobs on Hetzner:\n\n` + jobs.map((j, i) => {
+      return `${i + 1}. **${j.name || "Unnamed"}**${j.id ? ` (ID: ${j.id})` : ""}`;
+    }).join("\n");
+  } catch (err) {
+    console.error("[listAgentJobsTool]", err);
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("fetch failed") || msg.includes("ECONNREFUSED")) {
+      return "Cannot reach the Hetzner server. It may be down or the tunnel is disconnected.";
+    }
+    return `Failed to list jobs: ${msg}`;
+  }
+}
+
+async function serverHealthTool(): Promise<string> {
+  const bridgeUrl = process.env.CRON_BRIDGE_URL;
+  if (!bridgeUrl) {
+    return "Hetzner cron bridge is not configured (CRON_BRIDGE_URL not set).";
+  }
+
+  const baseUrl = bridgeUrl.replace(/\/+$/, "");
+  const headers: Record<string, string> = {
+    "x-webhook-secret": process.env.WEBHOOK_SECRET || "",
+  };
+
+  try {
+    // Fetch health and queue status in parallel
+    const [healthRes, queueRes] = await Promise.all([
+      fetch(`${baseUrl}/health`, { headers, signal: AbortSignal.timeout(5000) }),
+      fetch(`${baseUrl}/queue/status`, { headers, signal: AbortSignal.timeout(5000) }).catch(() => null),
+    ]);
+
+    const healthData = await healthRes.json().catch(() => ({}));
+    const queueData = queueRes ? await queueRes.json().catch(() => ({})) : {};
+
+    const parts = [
+      `Server: **${healthRes.ok ? "Healthy" : "Unhealthy"}** (HTTP ${healthRes.status})`,
+      (healthData as Record<string, unknown>).uptime ? `Uptime: ${(healthData as Record<string, unknown>).uptime}` : null,
+      `Queue: ${(queueData as Record<string, unknown>).pending || 0} pending, ${(queueData as Record<string, unknown>).running || 0} running`,
+      `URL: ${baseUrl}`,
+    ].filter(Boolean);
+
+    return parts.join("\n");
+  } catch (err) {
+    console.error("[serverHealthTool]", err);
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("timeout") || msg.includes("AbortError")) {
+      return `Hetzner server at ${baseUrl} is **not responding** (timeout after 5s). The server may be down or the Cloudflare tunnel is disconnected.`;
+    }
+    if (msg.includes("fetch failed") || msg.includes("ECONNREFUSED")) {
+      return `Cannot connect to Hetzner server at ${baseUrl}. The server appears to be **offline**.`;
+    }
+    return `Health check failed: ${msg}`;
   }
 }
