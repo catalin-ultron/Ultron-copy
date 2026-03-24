@@ -67,17 +67,27 @@ export default function InsightsSection({
             <Zap className={`h-3.5 w-3.5 ${brand.text}`} />
             Recommended Actions
           </div>
-          <ul className="space-y-2.5">
+          <ul className="space-y-2">
             {recommendations.map((rec, i) => (
               <motion.li
                 key={i}
                 initial={{ opacity: 0, x: -6 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: recDelay + 0.08 + i * 0.05, duration: 0.3 }}
-                className="flex items-start gap-2.5"
               >
-                <Zap className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${brand.text} opacity-50`} />
-                <span className={text.body}>{rec}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    window.dispatchEvent(
+                      new CustomEvent("ultron:recommendation-click", { detail: rec })
+                    );
+                  }}
+                  className="group flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white/[0.04]"
+                >
+                  <Zap className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${brand.text} opacity-50 transition-opacity group-hover:opacity-100`} />
+                  <span className={`${text.body} transition-colors group-hover:text-white/90`}>{rec}</span>
+                  <span className="ml-auto mt-0.5 shrink-0 text-[10px] text-white/0 transition-colors group-hover:text-white/30">Ask&nbsp;Ultron&nbsp;→</span>
+                </button>
               </motion.li>
             ))}
           </ul>

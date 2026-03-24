@@ -144,12 +144,18 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
     };
   }, []);
 
-  // Auto-switch to deliverables tab when first deliverable arrives
+  // Auto-switch to deliverables tab when first deliverable arrives (once only)
+  const hasAutoSwitchedRef = useRef(false);
   useEffect(() => {
-    if (deliverables.length === 1 && panelTab === "activity") {
+    if (deliverables.length === 1 && !hasAutoSwitchedRef.current) {
+      hasAutoSwitchedRef.current = true;
       setPanelTab("deliverables");
     }
-  }, [deliverables.length, panelTab]);
+    // Reset when deliverables are cleared
+    if (deliverables.length === 0) {
+      hasAutoSwitchedRef.current = false;
+    }
+  }, [deliverables.length]);
 
   // Auto-switch tab when an agent is dispatched (timestamp ensures re-fires)
   useEffect(() => {

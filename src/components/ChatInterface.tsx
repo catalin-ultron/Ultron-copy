@@ -19,6 +19,8 @@ type ChatMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  /** Clean display text for user messages (hides template data) */
+  displayContent?: string;
   status?: string;
   created_at: string;
 };
@@ -1445,6 +1447,18 @@ export default function ChatInterface({
     loadMessages();
   }, [conversationId]);
 
+  // Listen for recommended-action clicks from canvas InsightsSection
+  useEffect(() => {
+    function onRecommendationClick(e: Event) {
+      const rec = (e as CustomEvent).detail as string;
+      if (rec && !streaming) {
+        sendMessage(`Help me with this: ${rec}`);
+      }
+    }
+    window.addEventListener("ultron:recommendation-click", onRecommendationClick);
+    return () => window.removeEventListener("ultron:recommendation-click", onRecommendationClick);
+  }, [streaming]);
+
   // Check credit balance on mount
   useEffect(() => {
     async function checkBalance() {
@@ -1613,10 +1627,17 @@ export default function ChatInterface({
     setSlashFilter("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
+    // If the message contains template data (JSON reference structure), show a clean version
+    const templateDataPattern = /\n\nUse this as a reference structure:\n\{[\s\S]*\}$/;
+    const cleanDisplay = templateDataPattern.test(userMessage)
+      ? userMessage.replace(templateDataPattern, "").trim()
+      : undefined;
+
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
       role: "user",
       content: userMessage,
+      displayContent: cleanDisplay,
       created_at: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, userMsg]);
@@ -2056,7 +2077,7 @@ export default function ChatInterface({
                       )
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
-                        {msg.content}
+                        {msg.displayContent || msg.content}
                       </div>
                     )
                   ) : (
