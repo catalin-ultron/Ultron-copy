@@ -4,6 +4,21 @@ import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
 import { ChevronRight, ChevronDown, Check, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
+import { cn } from "@/lib/utils";
+
+const STREAMING_MESSAGES = [
+  "Ultron is thinking...",
+  "Processing your request...",
+  "Analyzing context...",
+  "Identifying the right agents...",
+  "Dispatching team...",
+  "Agents are on it...",
+  "Pulling some strings...",
+  "Connecting the dots...",
+  "Running parallel execution...",
+  "Assembling your answer...",
+  "Almost ready...",
+];
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -208,13 +223,13 @@ const ToolLine = memo(function ToolLine({
         <span className="text-white/35 text-[13px] leading-[22px] select-none">
           └
         </span>
-        <span className="font-mono text-[12px] leading-[22px] text-white/70">
+        <span className="font-mono text-[12px] leading-[22px] text-white/80 bg-white/[0.06] rounded px-1.5 py-0.5">
           {event.name}
         </span>
         {event.input && (
           <>
             <span className="text-white/25 text-[12px]">·</span>
-            <span className="text-white/50 text-[12px] leading-[22px] truncate max-w-[300px]">
+            <span className="text-white/65 text-[12px] leading-[22px] truncate max-w-[300px]">
               &quot;{event.input}&quot;
             </span>
           </>
@@ -303,13 +318,13 @@ const ToolActivitySection = memo(function ToolActivitySection({
               <span className="text-white/35 text-[13px] leading-[22px] select-none">
                 └
               </span>
-              <span className="font-mono text-[12px] leading-[22px] text-white/50">
+              <span className="font-mono text-[12px] leading-[22px] text-white/70 bg-white/[0.06] rounded px-1.5 py-0.5">
                 {event.name}
               </span>
               {event.input && (
                 <>
                   <span className="text-white/20 text-[12px]">·</span>
-                  <span className="text-white/35 text-[12px] leading-[22px] truncate max-w-[240px]">
+                  <span className="text-white/55 text-[12px] leading-[22px] truncate max-w-[240px]">
                     {event.input}
                   </span>
                 </>
@@ -317,12 +332,12 @@ const ToolActivitySection = memo(function ToolActivitySection({
             </div>
           ))}
           {toolCount > 3 && (
-            <p className="text-[11px] text-white/30 pl-[30px] mt-0.5">
+            <p className="text-[11px] text-white/50 pl-[30px] mt-0.5">
               +{toolCount - 3} more
             </p>
           )}
-          <p className="text-[11px] text-white/40 mt-1 pl-[30px]">
-            {toolCount} tool call{toolCount !== 1 ? "s" : ""}
+          <p className="text-[11px] text-white/55 mt-1 pl-[30px]">
+            <span className="bg-white/[0.06] rounded px-1.5 py-0.5">{toolCount} tool call{toolCount !== 1 ? "s" : ""}</span>
           </p>
         </div>
       )}
@@ -346,16 +361,16 @@ const ToolActivitySection = memo(function ToolActivitySection({
                 />
               ))}
               <div className="h-1.5" />
-              <p className="text-[11px] text-white/40 pl-[30px]">
-                {toolCount} tool call{toolCount !== 1 ? "s" : ""}
+              <p className="text-[11px] text-white/55 pl-[30px] flex items-center gap-1.5">
+                <span className="bg-white/[0.06] rounded px-1.5 py-0.5">{toolCount} tool call{toolCount !== 1 ? "s" : ""}</span>
                 {!isRunning && (
-                  <span className="text-emerald-500/50 ml-1.5">
-                    · complete
+                  <span className="text-emerald-500/60 bg-emerald-500/[0.08] rounded px-1.5 py-0.5">
+                    complete
                   </span>
                 )}
                 {isRunning && (
-                  <span className="text-amber-400/50 ml-1.5">
-                    · running
+                  <span className="text-amber-400/60 bg-amber-400/[0.08] rounded px-1.5 py-0.5">
+                    running
                   </span>
                 )}
               </p>
@@ -375,6 +390,38 @@ function CanvasStreamingIndicator({ rawJson }: { rawJson: string }) {
     <div className="flex items-center gap-2 text-white/40 text-[11px] my-2">
       <Loader2 className="w-3 h-3 animate-spin" />
       <span>Building canvas ({lines} lines)...</span>
+    </div>
+  );
+}
+
+// ── Streaming status component ────────────────────────────────────────────────
+
+function StreamingStatus() {
+  const [index, setIndex] = useState(0);
+  const [visible, setVisible] = useState(true);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setVisible(false);
+      setTimeout(() => {
+        setIndex((prev) => (prev + 1) % STREAMING_MESSAGES.length);
+        setVisible(true);
+      }, 300);
+    }, 3500);
+    return () => clearInterval(interval);
+  }, []);
+
+  return (
+    <div className="flex items-center gap-2 mt-3 mb-1">
+      <span className="text-[#DA4E24] text-sm font-medium select-none">✦</span>
+      <span
+        className={cn(
+          "text-sm font-medium text-[#DA4E24] transition-opacity duration-300",
+          visible ? "opacity-100" : "opacity-0"
+        )}
+      >
+        {STREAMING_MESSAGES[index]}
+      </span>
     </div>
   );
 }
@@ -473,19 +520,7 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
 
       {/* Streaming indicator at the end */}
       {isStreaming && (
-        <div className="flex items-center gap-1.5 mt-2">
-          <div className="flex gap-0.5">
-            <span className="w-1 h-1 rounded-full bg-white/30 animate-pulse" />
-            <span
-              className="w-1 h-1 rounded-full bg-white/30 animate-pulse"
-              style={{ animationDelay: "150ms" }}
-            />
-            <span
-              className="w-1 h-1 rounded-full bg-white/30 animate-pulse"
-              style={{ animationDelay: "300ms" }}
-            />
-          </div>
-        </div>
+        <StreamingStatus />
       )}
     </div>
   );

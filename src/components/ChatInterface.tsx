@@ -1865,7 +1865,6 @@ export default function ChatInterface({
             }
 
             const isMsgStreaming = msg.id === streamingMsgId;
-            const hasCanvas = msg.role === "assistant" && msg.content && parseCanvasFromContent(msg.content).blocks.length > 0;
 
             return (
               <div
@@ -1877,7 +1876,7 @@ export default function ChatInterface({
                 <div className={cn(
                   msg.role === "user"
                     ? "message-bubble max-w-[85%]"
-                    : hasCanvas ? "w-full" : "max-w-[85%]"
+                    : "w-full"
                 )}>
                   {msg.content ? (
                     msg.role === "assistant" ? (
@@ -2695,11 +2694,11 @@ export default function ChatInterface({
                   <div className="relative">
                     <button
                       type="button"
-                      onClick={() => { setSessionsModalOpen(true); setCanvasOpen(false); setPlusMenuOpen(false); }}
+                      onClick={() => { setSessionsModalOpen(!sessionsModalOpen); setCanvasOpen(false); setPlusMenuOpen(false); }}
                       className="flex items-center gap-1 px-1.5 py-0.5 rounded-md hover:bg-[rgba(255,255,255,0.04)] transition-colors"
                     >
                       <span className="text-xs text-[rgba(255,255,255,0.7)]">All Projects</span>
-                      <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
+                      <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.5)] transition-transform", sessionsModalOpen && "rotate-180")} />
                     </button>
                   </div>
 
