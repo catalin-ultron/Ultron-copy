@@ -630,8 +630,9 @@ RULES:
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
 
-          // ── Credit deduction (fire-and-forget) ────────────────────────
+          // ── Credit deduction (atomic, fire-and-forget) ─────────────
           if (fullResponse && !isFreeUser && creditBalance > 0) {
+            const creditAdmin = createClient(supabaseUrl, supabaseServiceKey);
             (async () => {
               try {
                 const inputChars = messages.reduce((sum, m) => sum + (typeof m.content === "string" ? m.content.length : 0), 0);
@@ -642,9 +643,12 @@ RULES:
                 const outputCost = outputTokens * 0.000015;
                 const totalCost = Math.max(inputCost + outputCost, 0.001);
 
-                const newBalance = Math.max(creditBalance - totalCost, 0);
-                await supabase.from("profiles").update({ credit_balance: newBalance }).eq("id", userId);
-                await supabase.from("credit_transactions").insert({
+                // Atomic decrement — safe under concurrent requests
+                await creditAdmin.rpc("decrement_credits", {
+                  p_user_id: userId,
+                  p_amount: totalCost,
+                });
+                await creditAdmin.from("credit_transactions").insert({
                   user_id: userId,
                   amount: -totalCost,
                   type: "usage",

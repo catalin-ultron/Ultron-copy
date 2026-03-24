@@ -29,6 +29,38 @@ async function logBillingEvent(
   });
 }
 
+// ─── Idempotency: check if we already processed this Stripe event ──────────
+
+async function isEventAlreadyProcessed(
+  admin: SupabaseClient,
+  eventId: string
+): Promise<boolean> {
+  const { count } = await admin
+    .from("billing_events")
+    .select("id", { count: "exact", head: true })
+    .eq("stripe_event_id", eventId);
+  return (count ?? 0) > 0;
+}
+
+// ─── Helper to update OpenRouter key limit after balance changes ───────────
+
+async function updateOpenRouterKeyLimit(openrouterKeyId: string, newBalance: number) {
+  const provisioningKey = process.env.OPENROUTER_PROVISIONING_KEY;
+  if (!provisioningKey) return;
+  try {
+    await fetch(`https://openrouter.ai/api/v1/keys/${openrouterKeyId}`, {
+      method: "PUT",
+      headers: {
+        "Authorization": `Bearer ${provisioningKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ limit: newBalance }),
+    });
+  } catch (orErr) {
+    console.error("[Stripe Webhook] OpenRouter key update error:", orErr);
+  }
+}
+
 export async function POST(req: Request) {
   try {
     const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || "", {
@@ -59,6 +91,12 @@ export async function POST(req: Request) {
 
     const admin = getSupabaseClient();
 
+    // ── Idempotency guard — skip if Stripe retried and we already handled it ──
+    if (await isEventAlreadyProcessed(admin, event.id)) {
+      console.log("[Stripe Webhook] Duplicate event skipped:", event.id);
+      return Response.json({ received: true, duplicate: true });
+    }
+
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
@@ -68,32 +106,14 @@ export async function POST(req: Request) {
           : null;
 
         if (userId && creditAmount) {
-          // --- Credit purchase ---
-          // Get current balance
-          const { data: creditProfile } = await admin
-            .from("profiles")
-            .select("credit_balance, openrouter_key_id")
-            .eq("id", userId)
-            .single();
+          // --- Credit purchase (atomic increment) ---
+          const { data: newBalData } = await admin.rpc("increment_credits", {
+            p_user_id: userId,
+            p_amount: creditAmount,
+          });
+          const newBalance = typeof newBalData === "number" ? newBalData : creditAmount;
 
-          const currentBalance = creditProfile?.credit_balance ?? 0;
-          const newBalance = currentBalance + creditAmount;
-
-          // Add credits to balance
-          console.error("[CREDITS] before update, user:", userId, "current:", currentBalance, "adding:", creditAmount, "target:", newBalance);
-          const { data: creditUpdateData, error: creditError } = await admin
-            .from("profiles")
-            .update({ credit_balance: newBalance })
-            .eq("id", userId)
-            .select();
-          console.error("[CREDITS] update result:", JSON.stringify(creditUpdateData));
-          console.error("[CREDITS] update error:", JSON.stringify(creditError));
-
-          if (creditError) {
-            console.error("[Stripe Webhook] credit balance update error:", creditError.message);
-          } else {
-            console.log("[Stripe Webhook] Credits added:", creditAmount, "for user:", userId, "new balance:", newBalance);
-          }
+          console.log("[Stripe Webhook] Credits added:", creditAmount, "for user:", userId, "new balance:", newBalance);
 
           // Log credit transaction
           await admin.from("credit_transactions").insert({
@@ -105,31 +125,23 @@ export async function POST(req: Request) {
           });
 
           // Update OpenRouter key limit if provisioned
+          const { data: creditProfile } = await admin
+            .from("profiles")
+            .select("openrouter_key_id")
+            .eq("id", userId)
+            .single();
+
           if (creditProfile?.openrouter_key_id) {
-            const provisioningKey = process.env.OPENROUTER_PROVISIONING_KEY;
-            if (provisioningKey) {
-              try {
-                await fetch(`https://openrouter.ai/api/v1/keys/${creditProfile.openrouter_key_id}`, {
-                  method: "PUT",
-                  headers: {
-                    "Authorization": `Bearer ${provisioningKey}`,
-                    "Content-Type": "application/json",
-                  },
-                  body: JSON.stringify({ limit: newBalance }),
-                });
-              } catch (orErr) {
-                console.error("[Stripe Webhook] OpenRouter key update error:", orErr);
-              }
-            }
+            await updateOpenRouterKeyLimit(creditProfile.openrouter_key_id, newBalance);
           }
         } else {
-          // --- Subscription purchase (existing logic) ---
+          // --- Subscription purchase ---
           const subscriptionId = typeof session.subscription === "string"
             ? session.subscription
             : session.subscription?.id;
 
           if (userId && subscriptionId) {
-            // Step A: Update plan + subscription (this must succeed)
+            // Step A: Update plan + subscription
             const { error: planError } = await admin
               .from("profiles")
               .update({
@@ -144,48 +156,16 @@ export async function POST(req: Request) {
               console.log("[Stripe Webhook] User upgraded to max:", userId);
             }
 
-            // Step B: Grant $5 welcome credits (separate update to avoid race conditions)
+            // Step B: Grant $5 welcome credits (atomic increment — no read-then-write race)
             const welcomeCredits = 5.0;
+            const { data: newBalData } = await admin.rpc("increment_credits", {
+              p_user_id: userId,
+              p_amount: welcomeCredits,
+            });
+            const newBal = typeof newBalData === "number" ? newBalData : welcomeCredits;
+            console.log("[Stripe Webhook] Welcome credits granted, new balance:", newBal);
 
-            const { data: beforeProfile } = await admin
-              .from("profiles")
-              .select("credit_balance, openrouter_key_id")
-              .eq("id", userId)
-              .single();
-
-            const currentBal = parseFloat(String(beforeProfile?.credit_balance ?? 0));
-            const newBal = currentBal + welcomeCredits;
-
-            const { error: creditError } = await admin
-              .from("profiles")
-              .update({ credit_balance: newBal })
-              .eq("id", userId);
-
-            if (creditError) {
-              console.error("[Stripe Webhook] credit_balance update FAILED:", creditError.message);
-            } else {
-              console.log("[Stripe Webhook] credit_balance updated:", currentBal, "→", newBal);
-            }
-
-            // Step C: Verify the credit_balance actually stuck
-            const { data: afterProfile } = await admin
-              .from("profiles")
-              .select("credit_balance")
-              .eq("id", userId)
-              .single();
-            const verifiedBal = parseFloat(String(afterProfile?.credit_balance ?? 0));
-            console.log("[Stripe Webhook] credit_balance VERIFIED:", verifiedBal);
-
-            if (verifiedBal < welcomeCredits && !creditError) {
-              // Something overwrote it — force it again
-              console.warn("[Stripe Webhook] credit_balance was overwritten! Forcing to", newBal);
-              await admin
-                .from("profiles")
-                .update({ credit_balance: newBal })
-                .eq("id", userId);
-            }
-
-            // Step D: Log the welcome credit transaction
+            // Step C: Log the welcome credit transaction
             await admin.from("credit_transactions").insert({
               user_id: userId,
               amount: welcomeCredits,
@@ -194,23 +174,15 @@ export async function POST(req: Request) {
               stripe_payment_id: session.id,
             });
 
-            // Step E: Update OpenRouter key limit if provisioned
-            if (beforeProfile?.openrouter_key_id) {
-              const provisioningKey = process.env.OPENROUTER_PROVISIONING_KEY;
-              if (provisioningKey) {
-                try {
-                  await fetch(`https://openrouter.ai/api/v1/keys/${beforeProfile.openrouter_key_id}`, {
-                    method: "PUT",
-                    headers: {
-                      "Authorization": `Bearer ${provisioningKey}`,
-                      "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({ limit: newBal }),
-                  });
-                } catch (orErr) {
-                  console.error("[Stripe Webhook] OpenRouter key update error:", orErr);
-                }
-              }
+            // Step D: Update OpenRouter key limit if provisioned
+            const { data: orProfile } = await admin
+              .from("profiles")
+              .select("openrouter_key_id")
+              .eq("id", userId)
+              .single();
+
+            if (orProfile?.openrouter_key_id) {
+              await updateOpenRouterKeyLimit(orProfile.openrouter_key_id, newBal);
             }
           }
         }
@@ -250,11 +222,13 @@ export async function POST(req: Request) {
                 .eq("description", "Welcome credits — plan upgrade");
 
               if ((count || 0) === 0) {
-                console.log("[Stripe Webhook] subscription.updated fallback: granting $5 welcome credits to", subUpdProfile.id);
-                await admin
-                  .from("profiles")
-                  .update({ credit_balance: 5.0 })
-                  .eq("id", subUpdProfile.id);
+                console.log("[Stripe Webhook] subscription.updated fallback: granting $5 welcome credits");
+
+                // Atomic increment for fallback too
+                await admin.rpc("increment_credits", {
+                  p_user_id: subUpdProfile.id,
+                  p_amount: 5.0,
+                });
 
                 await admin.from("credit_transactions").insert({
                   user_id: subUpdProfile.id,

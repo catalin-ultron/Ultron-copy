@@ -761,10 +761,14 @@ async function handleEmailDirect(
     responseText = "Something went wrong accessing your email. Please try again.";
   }
 
-  // ── Free plan guard — block agent dispatch on email read ─────────────
+  // ── Plan / credit guard — block agent dispatch on email read ─────────
   const agentGuard = await canExecuteAgentWork(userId, supabase);
   if (!agentGuard.allowed && action === "read") {
-    responseText += "\n\n*I can access email on the Max plan. Upgrade to unlock.*";
+    if (agentGuard.reason === "no_credits") {
+      responseText += "\n\n*You've run out of AI credits. Top up in Settings to continue.*";
+    } else {
+      responseText += "\n\n*I can access email on the Max plan. Upgrade to unlock.*";
+    }
   }
 
   // Save assistant response
@@ -1660,8 +1664,9 @@ RULES:
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();
 
-          // ── Fire-and-forget: credit deduction only ──
+          // ── Fire-and-forget: atomic credit deduction ──
           if (fullResponse && !isFreeTrial && creditBalance > 0) {
+            const creditAdmin = createClient(supabaseUrl, supabaseServiceKey);
             (async () => {
               try {
                 const inputChars = messages.reduce((sum, m) => sum + (m.content?.length || 0), 0);
@@ -1672,14 +1677,13 @@ RULES:
                 const outputCost = outputTokens * 0.000015;
                 const totalCost = Math.max(inputCost + outputCost, 0.001); // min $0.001
 
-                const newBalance = Math.max(creditBalance - totalCost, 0);
+                // Atomic decrement — safe under concurrent requests
+                await creditAdmin.rpc("decrement_credits", {
+                  p_user_id: userId,
+                  p_amount: totalCost,
+                });
 
-                await supabase
-                  .from("profiles")
-                  .update({ credit_balance: newBalance })
-                  .eq("id", userId);
-
-                await supabase.from("credit_transactions").insert({
+                await creditAdmin.from("credit_transactions").insert({
                   user_id: userId,
                   amount: -totalCost,
                   type: "usage",

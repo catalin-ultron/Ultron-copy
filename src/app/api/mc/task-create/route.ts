@@ -16,28 +16,18 @@ export async function POST(req: Request) {
     }
     const { userId, supabase, body } = auth;
 
-    // ── Plan / credit gate ────────────────────────────────────────────
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("plan, credit_balance")
-      .eq("id", userId)
-      .single();
-
-    const creditBalance = profile?.credit_balance ?? 0;
-
-    // FREE PLAN GUARD — check plan before calling fireAgentByName (task creation)
+    // ── Plan + credit guard (checks both plan and balance) ──────────
     const agentGuard = await canExecuteAgentWork(userId, supabase);
     if (!agentGuard.allowed) {
+      if (agentGuard.reason === "no_credits") {
+        return Response.json(
+          { error: "AI credits exhausted. Top up in Settings to continue.", code: "NO_CREDITS" },
+          { status: 402, headers: corsHeaders }
+        );
+      }
       return Response.json(
         { error: "Task creation requires a Max plan.", code: "FREE_PLAN" },
         { status: 403, headers: corsHeaders }
-      );
-    }
-
-    if (creditBalance <= 0) {
-      return Response.json(
-        { error: "AI credits exhausted. Top up in Settings to continue.", code: "NO_CREDITS" },
-        { status: 402, headers: corsHeaders }
       );
     }
 
