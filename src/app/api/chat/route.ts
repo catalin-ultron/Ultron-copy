@@ -1305,6 +1305,20 @@ EXTERNAL INTEGRATIONS (may require user to connect in Settings):
 - verify_email: Check if an email is valid/deliverable via ZeroBounce.
 - scrape_website: Extract content from any URL (company websites, pricing pages, job boards, etc.).
 
+DEEP RESEARCH MISSIONS:
+- run_mission: Launch a full multi-agent research mission on the Hetzner server. The mission orchestrator breaks your objective into sub-tasks, assigns specialized skill agents (competitive analysis, pricing research, market sizing, company deep dive, lead scoring, content drafting, etc.), runs them IN PARALLEL with web search + scraping tools, then synthesizes everything into a comprehensive report. Results post back to this conversation in 1-2 minutes.
+
+USE run_mission WHEN the user asks for:
+  - Competitive analysis across multiple companies
+  - Deep company research / due diligence
+  - Market sizing or market research
+  - Multi-company pricing comparisons
+  - Lead qualification and scoring batches
+  - Content strategy with research backing
+  - Any request that needs 3+ web searches across different topics
+
+DO NOT use run_mission for quick questions — use web_search/scrape_website instead.
+
 SERVER & AGENT ORCHESTRATION:
 - trigger_agent: Run an agent immediately on the Hetzner server (sentinel, cortex, specter, striker, pulse). Use when the user wants an agent to start working NOW.
 - list_agent_jobs: List all cron jobs on the Hetzner server. Check if agents are set up correctly.
@@ -1316,7 +1330,8 @@ RULES:
 3. If an integration is not connected, tell the user and suggest an alternative (e.g. web_search).
 4. For lead research: combine enrich_lead + web_search + scrape_website for comprehensive profiles.
 5. For pipeline questions: call get_pipeline_stats first, then lookup_leads for details.
-6. For "run agent" / "trigger agent" requests: use trigger_agent. For "is the server up?" use server_health.`;
+6. For "run agent" / "trigger agent" requests: use trigger_agent. For "is the server up?" use server_health.
+7. For deep research: call get_company_profile FIRST to get user context, then dispatch run_mission with that context.`;
           }
 
           const fullMessages: Array<{ role: string; content: string | null; tool_calls?: unknown[]; tool_call_id?: string }> = [
@@ -1480,6 +1495,12 @@ RULES:
                   args = JSON.parse(tc.function.arguments);
                 } catch {
                   args = {};
+                }
+
+                // Inject hidden context for mission tool
+                if (tc.function.name === "run_mission") {
+                  args._conversation_id = convId || "";
+                  args._workspace_code = profile?.workspace_code || "";
                 }
 
                 // Granular status: shows the actual query/filters being used

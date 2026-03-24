@@ -348,6 +348,29 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Mission Orchestration ──
+  {
+    type: "function" as const,
+    function: {
+      name: "run_mission",
+      description:
+        "Launch a deep-research mission on the Hetzner server. Missions use multiple AI agents in parallel — an orchestrator breaks the objective into sub-tasks, specialized skill agents execute each one with web search and analysis tools, then a synthesizer compiles everything into an actionable report. Use this for complex requests that need thorough research: competitive analysis, market sizing, company deep dives, multi-company comparisons, lead qualification batches, content strategy, etc. The mission runs in the background (1-2 minutes) and posts results back to the conversation when done.",
+      parameters: {
+        type: "object",
+        properties: {
+          objective: {
+            type: "string",
+            description: "Clear description of what to research or accomplish. Be specific — include company names, criteria, and desired output format.",
+          },
+          user_context: {
+            type: "string",
+            description: "Additional context about the user's business, ICP, or situation to help agents tailor their research. Pull this from get_company_profile if available.",
+          },
+        },
+        required: ["objective"],
+      },
+    },
+  },
   // ── Hetzner Server / Agent Orchestration Tools ──
   {
     type: "function" as const,
@@ -454,6 +477,8 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Verifying email: ${(args.email as string || "").slice(0, 40)}`;
     case "scrape_website":
       return `Reading: ${(args.url as string || "").slice(0, 50)}`;
+    case "run_mission":
+      return `Launching mission: "${(args.objective as string || "").slice(0, 50)}"`;
     case "trigger_agent": {
       const agentNames: Record<string, string> = { sentinel: "Sentinel", cortex: "Cortex", specter: "Specter", striker: "Striker", pulse: "Pulse" };
       return `Triggering ${agentNames[(args.agent as string)] || args.agent} on Hetzner`;
@@ -852,6 +877,10 @@ export async function executeTool(
     case "scrape_website": {
       return scrapeWebsiteTool(args);
     }
+    // ── Mission orchestration ──
+    case "run_mission": {
+      return runMissionTool(args);
+    }
     // ── Hetzner server tools ──
     case "trigger_agent": {
       return triggerAgentTool(args);
@@ -1159,6 +1188,64 @@ async function scrapeWebsiteTool(
   } catch (err) {
     console.error("[scrapeWebsiteTool]", err);
     return `Failed to scrape ${url}: ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
+// ─── Mission Tool Executor ────────────────────────────────────────────────────
+
+async function runMissionTool(
+  args: Record<string, unknown>
+): Promise<string> {
+  const bridgeUrl = process.env.CRON_BRIDGE_URL;
+  if (!bridgeUrl) {
+    return "Mission system unavailable (CRON_BRIDGE_URL not set). Try using web_search for quick research instead.";
+  }
+
+  const objective = (args.objective as string) || "";
+  if (!objective) return "No objective provided for the mission.";
+
+  // Get conversation_id and workspace_code from context if available
+  // These are injected by the route handler via the tool context
+  const conversationId = (args._conversation_id as string) || "";
+  const workspaceCode = (args._workspace_code as string) || "";
+
+  const missionId = `mission-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+
+  try {
+    const baseUrl = bridgeUrl.replace(/\/+$/, "");
+    const res = await fetch(`${baseUrl}/mission/run`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-webhook-secret": process.env.WEBHOOK_SECRET || "",
+      },
+      body: JSON.stringify({
+        mission_id: missionId,
+        conversation_id: conversationId,
+        workspace_code: workspaceCode,
+        objective,
+        user_context: (args.user_context as string) || "",
+      }),
+      signal: AbortSignal.timeout(10000),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      return `Mission dispatch failed (HTTP ${res.status}): ${errText.slice(0, 200)}`;
+    }
+
+    const data = await res.json();
+    return `Mission dispatched successfully!\n\n**Mission ID:** ${data.mission_id || missionId}\n**Objective:** ${objective}\n\nThe mission is running in the background with multiple AI agents working in parallel. Results will be posted to this conversation in 1-2 minutes. You can continue chatting while it runs.`;
+  } catch (err) {
+    console.error("[runMissionTool]", err);
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("timeout") || msg.includes("AbortError")) {
+      return "Cannot reach the Hetzner mission server (timeout). The server may be down.";
+    }
+    if (msg.includes("fetch failed") || msg.includes("ECONNREFUSED")) {
+      return "Cannot connect to the Hetzner mission server. It appears to be offline.";
+    }
+    return `Mission dispatch failed: ${msg}`;
   }
 }
 
