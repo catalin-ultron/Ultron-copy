@@ -64,12 +64,15 @@ function internalHeaders(workspaceCode: string): Record<string, string> {
  */
 export async function buildSessionContext(
   userId: string,
-  workspaceCode: string
+  workspaceCode: string,
+  objective?: string
 ): Promise<SessionContext> {
   const appUrl = getAppUrl();
   const headers = internalHeaders(workspaceCode);
 
-  // Fetch profile, recent memories, and key memories in parallel
+  // Fetch profile, recent memories, and relevant memories in parallel
+  // Layer 1: Profile (persistent, small) — loaded every time
+  // Layer 3: Recent memories (last 10) + objective-relevant memories (semantic search)
   const [profileRes, recentRes, keyRes] = await Promise.all([
     fetch(`${appUrl}/api/profile`, {
       method: "GET",
@@ -88,12 +91,14 @@ export async function buildSessionContext(
       signal: AbortSignal.timeout(10000),
     }).catch(() => null),
 
+    // Semantic search: if we have an objective, search for relevant memories
+    // Otherwise fall back to "key facts" generic search
     fetch(`${appUrl}/api/mc/memory`, {
       method: "POST",
       headers,
       body: JSON.stringify({
         action: "search",
-        query: "key facts",
+        query: objective || "key facts and important decisions",
         userId,
       }),
       signal: AbortSignal.timeout(10000),
@@ -163,8 +168,8 @@ export async function runSkillMission(params: {
   // 1. Load skill
   const skill = loadSkill(skillId);
 
-  // 2. Build session context
-  const sessionContext = await buildSessionContext(userId, workspaceCode);
+  // 2. Build session context (passes objective for relevant memory retrieval)
+  const sessionContext = await buildSessionContext(userId, workspaceCode, objective);
 
   // 3. Build system prompt: skill content + user context
   const systemPrompt = [
