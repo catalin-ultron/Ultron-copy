@@ -12,6 +12,8 @@ import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent from "@/components/MarkdownContent";
 import CanvasBlock from "@/components/canvas/CanvasBlock";
+import ClaudeCodeMessage from "@/components/ClaudeCodeMessage";
+import type { ToolEvent } from "@/components/ClaudeCodeMessage";
 import TemplatePicker, { substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
 import { initializeTemplateRegistry, getTemplatesByCategory, type Template } from "@/lib/templates";
 
@@ -21,6 +23,7 @@ type ChatMessage = {
   content: string;
   status?: string;
   created_at: string;
+  toolActivity?: ToolEvent[];
 };
 
 type ChatInterfaceProps = {
@@ -1384,6 +1387,8 @@ export default function ChatInterface({
   const [profileData, setProfileData] = useState<Profile | null>(null);
   // Onboarding wizard state
   const [onboardingWizardOpen, setOnboardingWizardOpen] = useState(false);
+  // Chat tool events (for sidebar activity panel)
+  const [chatToolEvents, setChatToolEvents] = useState<ToolEvent[]>([]);
   // Slash command state
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashFilter, setSlashFilter] = useState("");
@@ -1421,8 +1426,9 @@ export default function ChatInterface({
   }, []);
 
   useEffect(() => {
-    // Clear deliverables when conversation changes
+    // Clear deliverables and tool events when conversation changes
     window.dispatchEvent(new CustomEvent("ultron:clear-deliverables"));
+    setChatToolEvents([]);
 
     if (!conversationId) {
       setMessages([]);
@@ -1654,7 +1660,8 @@ export default function ChatInterface({
         headers["Authorization"] = `Bearer ${session.access_token}`;
       }
 
-      const response = await fetch("/api/chat", {
+      // Use v2 API route (direct Anthropic, no dispatcher)
+      const response = await fetch("/api/chat/v2", {
         method: "POST",
         headers,
         body: JSON.stringify({
@@ -1721,7 +1728,9 @@ export default function ChatInterface({
       const decoder = new TextDecoder();
       let fullContent = "";
 
-      // Stream progressively for all users (no buffering)
+      // Stream progressively — parse text, status, and tool events
+      const pendingToolEvents: ToolEvent[] = [];
+
       if (reader) {
         while (true) {
           const { done, value } = await reader.read();
@@ -1734,31 +1743,45 @@ export default function ChatInterface({
               if (data === "[DONE]") continue;
               try {
                 const parsed = JSON.parse(data);
+
+                // Status updates
                 if (parsed.status) {
                   setStreamStatus(parsed.status);
                   setMessages((prev) =>
                     prev.map((m) => m.id === assistantMsg.id ? { ...m, status: parsed.status } : m)
                   );
                 }
+
+                // Text content
                 if (parsed.text) {
                   fullContent += parsed.text;
                   setStreamStatus(null);
                   setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, toolActivity: [...pendingToolEvents], status: undefined } : m)
                   );
-                  // Detect agent dispatch mid-stream and notify sidebar immediately
-                  if (onAgentDispatched) {
-                    const KNOWN_AGENTS = ["SENTINEL", "CORTEX", "SPECTER", "STRIKER", "PULSE"];
-                    const dispatchMatch = fullContent.match(
-                      /(?:briefed|briefing|dispatching|i[''\u2019]ll\s+(?:brief|get)|assigning\s+this\s+to|passing\s+this\s+to|Task(?:s)?\s+created\s+for)\s+\**([A-Za-z]+)\**/i
-                    );
-                    if (dispatchMatch) {
-                      const raw = dispatchMatch[1].toUpperCase();
-                      const matched = KNOWN_AGENTS.find((a) => a === raw || a.startsWith(raw));
-                      if (matched) onAgentDispatched(matched);
-                    }
-                  }
                 }
+
+                // Tool events (from v2 API)
+                if (parsed.tool) {
+                  const toolEvent: ToolEvent = {
+                    id: parsed.id || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    name: parsed.tool,
+                    input: parsed.input,
+                    phase: parsed.phase || "start",
+                    result: parsed.result,
+                    timestamp: Date.now(),
+                  };
+                  pendingToolEvents.push(toolEvent);
+                  // Update message with tool activity
+                  setMessages((prev) =>
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
+                  );
+                  // Also push to sidebar via custom event
+                  setChatToolEvents(prev => [...prev, toolEvent]);
+                  window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: toolEvent }));
+                }
+
+                // Errors
                 if (parsed.error) {
                   setMessages((prev) =>
                     prev.map((m) => m.id === assistantMsg.id ? { ...m, content: "Error: " + parsed.error, status: undefined } : m)
@@ -2071,7 +2094,13 @@ export default function ChatInterface({
                           onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
                         />
                       ) : (
-                        <AssistantMessage content={msg.content} messageId={msg.id} createdAt={msg.created_at} />
+                        <ClaudeCodeMessage
+                          content={msg.content}
+                          toolActivity={msg.toolActivity || []}
+                          isStreaming={isMsgStreaming}
+                          messageId={msg.id}
+                          createdAt={msg.created_at}
+                        />
                       )
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">

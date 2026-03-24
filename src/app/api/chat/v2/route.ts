@@ -1,0 +1,682 @@
+/**
+ * Chat API v2 — Direct Anthropic API, no dispatcher.
+ *
+ * Key differences from v1:
+ * - Calls Anthropic API directly (not OpenClaw proxy)
+ * - Claude Code-style system prompt (executes work directly)
+ * - Structured SSE events for tool activity tracking
+ * - No extractWorkItems / fireAgentCronJobs / dispatcher mode
+ * - Same auth, conversation, and credit logic
+ */
+
+import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { CHAT_TOOLS, executeTool, getToolStatusLabel } from "@/lib/chat-tools";
+import type { ToolContext } from "@/lib/chat-tools";
+import { getCanvasSchema } from "@/lib/canvas-schemas";
+
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
+// ─── Constants ──────────────────────────────────────────────────────────────
+
+const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
+const DEFAULT_MODEL = "claude-sonnet-4-6";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+
+// ─── Convert OpenAI tool format → Anthropic tool format ─────────────────────
+
+interface AnthropicTool {
+  name: string;
+  description: string;
+  input_schema: Record<string, unknown>;
+}
+
+function toAnthropicTools(): AnthropicTool[] {
+  return CHAT_TOOLS.map((t) => ({
+    name: t.function.name,
+    description: t.function.description,
+    input_schema: t.function.parameters as Record<string, unknown>,
+  }));
+}
+
+// ─── Brave Search helper for canvas pre-research ────────────────────────────
+
+async function braveSearch(query: string, count = 8) {
+  const key = process.env.BRAVE_API_KEY;
+  if (!key) return [];
+  try {
+    const res = await fetch(
+      `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${count}&extra_snippets=true`,
+      {
+        headers: {
+          Accept: "application/json",
+          "Accept-Encoding": "gzip",
+          "X-Subscription-Token": key,
+        },
+        signal: AbortSignal.timeout(8000),
+      }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    return (data.web?.results || []).map((r: { title?: string; url?: string; description?: string; extra_snippets?: string[] }) => ({
+      title: r.title || "",
+      url: r.url || "",
+      description: r.description || "",
+      extra_snippets: r.extra_snippets || [],
+    }));
+  } catch {
+    return [];
+  }
+}
+
+// ─── Profile helper ─────────────────────────────────────────────────────────
+
+function generateWorkspaceCode(): string {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "UTR-";
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+async function ensureProfile(supabase: SupabaseClient, userId: string, metadata?: { full_name?: string | null }) {
+  const { data: existing } = await supabase.from("profiles").select("*").eq("id", userId).single();
+  if (existing) {
+    if (!existing.workspace_code) {
+      const code = generateWorkspaceCode();
+      const adminDb = createClient(supabaseUrl, supabaseServiceKey);
+      await adminDb.from("profiles").update({ workspace_code: code }).eq("id", userId);
+      existing.workspace_code = code;
+    }
+    return existing;
+  }
+  const { data: newProfile } = await supabase
+    .from("profiles")
+    .insert({ id: userId, full_name: metadata?.full_name || null, plan: "free", workspace_code: generateWorkspaceCode() })
+    .select("*")
+    .single();
+  return newProfile;
+}
+
+// ─── System prompt builder ──────────────────────────────────────────────────
+
+function buildSystemPrompt(profile: Record<string, unknown> | null, integrations: string, isFreeUser: boolean): string {
+  const profileContext = profile ? `
+## USER CONTEXT
+- Name: ${profile.full_name || "Unknown"}
+- Business: ${profile.business_name || "Not specified"}
+- Description: ${profile.business_description || "Not specified"}
+- Ideal Customer Profile: ${profile.icp_description || "Not specified"}
+- Active Platforms: ${(profile.platforms as string[])?.join(", ") || "None specified"}
+- Voice/Tone: ${profile.voice_tone || "Professional and clear"}
+${(profile.voice_samples as string[])?.length ? `- Voice Samples:\n${(profile.voice_samples as string[]).map(s => `  "${s}"`).join("\n")}` : ""}
+${profile.business_profile ? `- Business Profile: ${JSON.stringify(profile.business_profile)}` : ""}
+` : "";
+
+  let prompt = `You are Ultron, a business intelligence and operations AI. You execute work directly — you research, analyze, create, and deliver results yourself.
+
+## HOW YOU WORK
+When the user asks for something:
+1. Use your tools proactively to gather real data before responding
+2. For complex tasks, run multiple tool calls (searches, lookups) to be thorough
+3. Present results in a clean, structured format
+4. Be direct and action-oriented — do the work, don't just describe what you would do
+
+## RESPONSE STYLE
+- Lead with action, not explanation
+- For multi-step tasks, briefly describe what you're doing: "Searching for competitor pricing..."
+- Use structured output:
+  • Bullet points for main findings
+  └ Sub-items for supporting details
+- Keep responses focused and scannable
+- Use **bold** for emphasis, tables for comparisons
+- Never say "I've briefed an agent" or "Results will appear in your dashboard" — you deliver results directly
+- For greetings and simple questions, respond conversationally in 1-2 sentences
+
+## ANTI-FABRICATION RULES
+- NEVER invent specific dollar amounts, pricing, percentages, revenue numbers, or statistics
+- NEVER present fabricated data as researched or factual
+- For data you don't have: use qualitative language ("Strong", "Market-leading", "Growing") or say you'd need to research it
+- ALWAYS search the web before citing specific numbers or facts about companies/products
+
+${profileContext}
+${integrations}`;
+
+  if (isFreeUser) {
+    prompt += `\n\nIMPORTANT: This user is on the free plan. You can still use tools and provide helpful responses. For complex research tasks, provide what you can and suggest upgrading to Max for deeper agent-powered research.`;
+  }
+
+  prompt += `\n\nTOOL USE INSTRUCTIONS:
+- Call tools BEFORE responding with data. Don't guess when you can look it up.
+- Use web_search for any factual claims about companies, pricing, statistics
+- Use web_search_multiple when comparing multiple entities
+- Use lookup_leads to check the user's CRM before discussing their pipeline
+- Use get_company_profile to personalize responses with their business context
+- Use search_memories to find what you've already researched
+- Use get_pipeline_stats for dashboard-level pipeline overviews
+- Multiple tools can be called simultaneously — use this to parallelize research`;
+
+  return prompt;
+}
+
+// ─── Anthropic streaming types ──────────────────────────────────────────────
+
+interface ContentBlock {
+  type: string;
+  text?: string;
+  id?: string;
+  name?: string;
+  input?: Record<string, unknown>;
+}
+
+// ─── Main handler ───────────────────────────────────────────────────────────
+
+export async function POST(req: Request) {
+  try {
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads } = await req.json();
+
+    if (!message || !department) {
+      return Response.json({ error: "Message and department are required" }, { status: 400 });
+    }
+
+    const anthropicKey = process.env.ANTHROPIC_API_KEY;
+    if (!anthropicKey) {
+      return Response.json({ error: "AI service not configured. Set ANTHROPIC_API_KEY." }, { status: 503 });
+    }
+
+    // ── Auth ────────────────────────────────────────────────────────────
+    const authHeader = req.headers.get("authorization");
+    const accessToken = authHeader?.replace("Bearer ", "");
+
+    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: authHeader ? { Authorization: authHeader } : {} },
+    });
+
+    let userId: string | null = null;
+    let userMetadata: { full_name?: string | null } = {};
+
+    if (accessToken) {
+      const { data: { user }, error } = await supabase.auth.getUser(accessToken);
+      if (user && !error) {
+        userId = user.id;
+        userMetadata = { full_name: user.user_metadata?.full_name };
+      }
+    }
+
+    if (!userId) {
+      const cookieHeader = req.headers.get("cookie");
+      if (cookieHeader) {
+        const cookieClient = createClient(supabaseUrl, supabaseAnonKey, {
+          global: { headers: { Cookie: cookieHeader } },
+        });
+        const { data: { user }, error } = await cookieClient.auth.getUser();
+        if (user && !error) {
+          userId = user.id;
+          userMetadata = { full_name: user.user_metadata?.full_name };
+        }
+      }
+    }
+
+    if (!userId) {
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    // ── Profile & Plan ──────────────────────────────────────────────────
+    const profile = await ensureProfile(supabase, userId, userMetadata);
+    const userPlan = profile?.plan || "free";
+    const creditBalance = profile?.credit_balance ?? 0;
+    const isFreeUser = userPlan === "free";
+
+    const adminDb = createClient(supabaseUrl, supabaseServiceKey);
+
+    if (isFreeUser) {
+      const startOfDay = new Date();
+      startOfDay.setHours(0, 0, 0, 0);
+      const { data: userConversations } = await adminDb.from("conversations").select("id").eq("user_id", userId);
+      if (userConversations && userConversations.length > 0) {
+        const convIds = userConversations.map((c: { id: string }) => c.id);
+        const { count: dailyMsgCount } = await adminDb
+          .from("messages")
+          .select("id", { count: "exact", head: true })
+          .in("conversation_id", convIds)
+          .eq("role", "user")
+          .gte("created_at", startOfDay.toISOString());
+        if ((dailyMsgCount || 0) >= 10) {
+          return Response.json({ error: "You've reached your daily limit. Upgrade to Max for unlimited." }, { status: 429 });
+        }
+      }
+    } else {
+      if (creditBalance <= 0) {
+        return Response.json({ error: "You've used all your AI credits. Top up in Settings to keep chatting." }, { status: 402 });
+      }
+    }
+
+    // ── Conversation management ─────────────────────────────────────────
+    let convId = conversationId;
+    if (!convId) {
+      const { data: newConv } = await supabase
+        .from("conversations")
+        .insert({ user_id: userId, title: message.slice(0, 100), department, skill_type: department })
+        .select("id")
+        .single();
+      convId = newConv?.id;
+    }
+
+    await supabase.from("messages").insert({
+      conversation_id: convId,
+      role: "user",
+      content: message,
+      channel: "web",
+    });
+
+    // ── Load history & integrations in parallel ─────────────────────────
+    const [historyResult, integrationsResult, googleTokenResult] = await Promise.all([
+      supabase.from("messages").select("role, content").eq("conversation_id", convId).order("created_at", { ascending: true }),
+      adminDb.from("integrations").select("provider, status, metadata").eq("user_id", userId),
+      adminDb.from("google_tokens").select("google_email").eq("user_id", userId).order("updated_at", { ascending: false }).limit(1),
+    ]);
+
+    // ── Build integrations context ──────────────────────────────────────
+    const connectedIntegrations = (integrationsResult.data || []).filter((i) => i.status === "active" || i.status === "connected");
+    const googleEmail = googleTokenResult.data?.[0]?.google_email || null;
+    const googleConnected = !!googleEmail || connectedIntegrations.some((i) => i.provider === "gmail" || i.provider === "google_calendar");
+
+    let integrationContext = "";
+    if (connectedIntegrations.length > 0 || googleConnected) {
+      integrationContext = "\n\n## CONNECTED INTEGRATIONS\n";
+      if (googleConnected) {
+        integrationContext += `- **Gmail** — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
+        integrationContext += `- **Google Calendar** — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
+      }
+      for (const integ of connectedIntegrations) {
+        if (integ.provider === "gmail" || integ.provider === "google_calendar") continue;
+        integrationContext += `- **${integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1)}** — connected\n`;
+      }
+    }
+
+    // ── Build message history (Anthropic format) ────────────────────────
+    const messages: Array<{ role: "user" | "assistant"; content: string }> = [];
+    for (const m of historyResult.data || []) {
+      if (m.role !== "user" && m.role !== "assistant") continue;
+      if (!m.content || m.content.trim() === "") continue;
+      if (m.content.startsWith("Error:")) continue;
+      const prev = messages[messages.length - 1];
+      if (prev && prev.role === m.role) {
+        prev.content += "\n" + m.content;
+      } else {
+        messages.push({ role: m.role as "user" | "assistant", content: m.content });
+      }
+    }
+
+    // Ensure current message is the final user turn
+    const last = messages[messages.length - 1];
+    if (!last || last.role !== "user") {
+      messages.push({ role: "user", content: message });
+    } else if (!last.content.includes(message)) {
+      last.content = message;
+    }
+
+    // Ensure messages start with user (Anthropic requirement)
+    if (messages.length > 0 && messages[0].role !== "user") {
+      messages.shift();
+    }
+
+    // ── Build system prompt ─────────────────────────────────────────────
+    let systemPrompt = buildSystemPrompt(profile, integrationContext, isFreeUser);
+
+    // Canvas mode
+    if (canvasType) {
+      const schema = getCanvasSchema(canvasType);
+      systemPrompt += `\n\n## CANVAS MODE
+Generate a structured canvas of type "${canvasType}". Respond with a brief introduction (1-2 sentences) then a JSON code block with the canvas data.
+
+SCHEMA:
+\`\`\`json
+${schema}
+\`\`\`
+
+RULES:
+- JSON MUST be inside a \`\`\`json code fence
+- Include 2-3 meaningful insights and 2-3 actionable recommendations
+- NEVER fabricate specific pricing, dollar amounts, revenue figures, or statistics
+- Scores: genuine qualitative assessment (0-100)`;
+    }
+
+    // Inject attached context
+    if (attachedMemories?.length > 0) {
+      const memCtx = attachedMemories.map((m: { text: string; agent: string; tags: string[] }) =>
+        `- [${m.agent}] ${m.text}${m.tags?.length ? ` (tags: ${m.tags.join(", ")})` : ""}`
+      ).join("\n");
+      systemPrompt += `\n\nATTACHED MEMORIES:\n${memCtx}`;
+    }
+
+    if (attachedLeads?.length > 0) {
+      const leadCtx = attachedLeads.map((l: { name: string; company: string; title: string; email: string; score: number; status: string }) =>
+        `- ${l.name || "Unknown"} | ${l.title || ""} at ${l.company || ""} | ${l.email || ""} | Score: ${l.score} | Status: ${l.status}`
+      ).join("\n");
+      systemPrompt += `\n\nATTACHED LEADS:\n${leadCtx}`;
+    }
+
+    // ── SSE helpers ─────────────────────────────────────────────────────
+    const encoder = new TextEncoder();
+    const sse = (data: Record<string, unknown>) => encoder.encode(`data: ${JSON.stringify(data)}\n\n`);
+
+    // ── Prepare tools (Anthropic format) ────────────────────────────────
+    const useTools = !canvasType && !isFreeUser;
+    const anthropicTools = useTools ? toAnthropicTools() : [];
+    const maxTokens = canvasType ? 8192 : 4096;
+
+    // ── Build the response stream ───────────────────────────────────────
+    const stream = new ReadableStream({
+      async start(controller) {
+        let fullResponse = "";
+
+        try {
+          // Canvas pre-research
+          if (canvasType && process.env.BRAVE_API_KEY) {
+            controller.enqueue(sse({ status: "Researching your request..." }));
+            const results = await braveSearch(`${message} ${canvasType}`, 8);
+            if (results.length > 0) {
+              const researchCtx = results.map((r: { title: string; description: string; url: string }) =>
+                `- ${r.title}: ${r.description} [${r.url}]`
+              ).join("\n");
+              systemPrompt += `\n\nWEB RESEARCH RESULTS:\n${researchCtx}\n\nUse this data as your primary source. Extract specific numbers and facts from these results.`;
+              controller.enqueue(sse({ status: "Research complete — building canvas..." }));
+            }
+          }
+
+          // ── Anthropic tool-use loop ───────────────────────────────────
+          const MAX_TOOL_ROUNDS = 5;
+          let toolRound = 0;
+
+          // Anthropic conversation: system is separate, messages alternate user/assistant
+          const anthropicMessages: Array<{
+            role: "user" | "assistant";
+            content: string | Array<{ type: string; [key: string]: unknown }>;
+          }> = messages.map(m => ({ role: m.role, content: m.content }));
+
+          while (toolRound <= MAX_TOOL_ROUNDS) {
+            const isLastRound = toolRound === MAX_TOOL_ROUNDS;
+
+            const body: Record<string, unknown> = {
+              model: DEFAULT_MODEL,
+              max_tokens: maxTokens,
+              system: systemPrompt,
+              messages: anthropicMessages,
+              stream: true,
+            };
+
+            if (useTools && !isLastRound && anthropicTools.length > 0) {
+              body.tools = anthropicTools;
+            }
+
+            const response = await fetch(ANTHROPIC_API_URL, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-api-key": anthropicKey,
+                "anthropic-version": "2023-06-01",
+              },
+              body: JSON.stringify(body),
+            });
+
+            if (!response.ok) {
+              const errText = await response.text();
+              console.error(`[Chat v2] Anthropic error ${response.status}:`, errText.slice(0, 500));
+              controller.enqueue(sse({ text: "Sorry, I encountered an error. Please try again." }));
+              controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              controller.close();
+              return;
+            }
+
+            if (!response.body) {
+              controller.enqueue(sse({ text: "No response received." }));
+              controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              controller.close();
+              return;
+            }
+
+            // ── Parse Anthropic SSE stream ────────────────────────────
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            let assistantText = "";
+            const toolUseBlocks: ContentBlock[] = [];
+            let currentToolInput = "";
+            let currentToolId = "";
+            let currentToolName = "";
+            let stopReason = "";
+
+            while (true) {
+              const { done, value } = await reader.read();
+              if (done) break;
+
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split("\n");
+              buffer = lines.pop() || "";
+
+              for (const line of lines) {
+                if (!line.startsWith("data: ")) continue;
+                const data = line.slice(6).trim();
+                if (!data || data === "[DONE]") continue;
+
+                try {
+                  const parsed = JSON.parse(data);
+
+                  switch (parsed.type) {
+                    case "content_block_start": {
+                      const block = parsed.content_block;
+                      if (block?.type === "tool_use") {
+                        currentToolId = block.id || "";
+                        currentToolName = block.name || "";
+                        currentToolInput = "";
+                        // Emit tool start event to frontend
+                        const inputPreview = getToolStatusLabel(currentToolName, {});
+                        controller.enqueue(sse({
+                          tool: currentToolName,
+                          id: currentToolId,
+                          phase: "start",
+                          input: inputPreview,
+                        }));
+                      }
+                      break;
+                    }
+
+                    case "content_block_delta": {
+                      const delta = parsed.delta;
+                      if (delta?.type === "text_delta" && delta.text) {
+                        assistantText += delta.text;
+                        fullResponse += delta.text;
+                        controller.enqueue(sse({ text: delta.text }));
+                      } else if (delta?.type === "input_json_delta" && delta.partial_json) {
+                        currentToolInput += delta.partial_json;
+                      }
+                      break;
+                    }
+
+                    case "content_block_stop": {
+                      if (currentToolId) {
+                        // Parse completed tool input
+                        let toolInput: Record<string, unknown> = {};
+                        try {
+                          toolInput = JSON.parse(currentToolInput);
+                        } catch { /* empty */ }
+
+                        toolUseBlocks.push({
+                          type: "tool_use",
+                          id: currentToolId,
+                          name: currentToolName,
+                          input: toolInput,
+                        });
+
+                        // Update tool start event with actual input
+                        const statusLabel = getToolStatusLabel(currentToolName, toolInput);
+                        controller.enqueue(sse({
+                          tool: currentToolName,
+                          id: currentToolId,
+                          phase: "start",
+                          input: statusLabel,
+                        }));
+
+                        currentToolId = "";
+                        currentToolName = "";
+                        currentToolInput = "";
+                      }
+                      break;
+                    }
+
+                    case "message_delta": {
+                      if (parsed.delta?.stop_reason) {
+                        stopReason = parsed.delta.stop_reason;
+                      }
+                      break;
+                    }
+                  }
+                } catch { /* skip unparseable */ }
+              }
+            }
+
+            // ── Check if model wants to call tools ──────────────────────
+            if (stopReason === "tool_use" && toolUseBlocks.length > 0 && !isLastRound) {
+              console.log(`[Chat v2] Tool round ${toolRound + 1}: ${toolUseBlocks.length} tool(s)`);
+
+              // Build assistant content blocks for conversation
+              const assistantContentBlocks: Array<{ type: string; [key: string]: unknown }> = [];
+              if (assistantText) {
+                assistantContentBlocks.push({ type: "text", text: assistantText });
+              }
+              for (const tb of toolUseBlocks) {
+                assistantContentBlocks.push({
+                  type: "tool_use",
+                  id: tb.id,
+                  name: tb.name,
+                  input: tb.input || {},
+                });
+              }
+
+              anthropicMessages.push({
+                role: "assistant",
+                content: assistantContentBlocks,
+              });
+
+              // Execute tools and build tool_result blocks
+              const toolResults: Array<{ type: string; tool_use_id: string; content: string }> = [];
+              const toolCtx: ToolContext = {
+                supabase: createClient(supabaseUrl, supabaseServiceKey),
+                userId: userId!,
+              };
+
+              for (const tb of toolUseBlocks) {
+                const args = (tb.input || {}) as Record<string, unknown>;
+
+                // Inject hidden context for mission tool
+                if (tb.name === "run_mission") {
+                  args._conversation_id = convId || "";
+                  args._workspace_code = profile?.workspace_code || "";
+                }
+
+                controller.enqueue(sse({ status: `${getToolStatusLabel(tb.name!, args)}...` }));
+
+                console.log(`[Chat v2] Executing: ${tb.name}(${JSON.stringify(args).slice(0, 200)})`);
+                const result = await executeTool(tb.name!, args, toolCtx);
+                console.log(`[Chat v2] Result: ${result.slice(0, 300)}`);
+
+                toolResults.push({
+                  type: "tool_result",
+                  tool_use_id: tb.id!,
+                  content: result,
+                });
+
+                // Emit tool end event
+                controller.enqueue(sse({
+                  tool: tb.name,
+                  id: tb.id,
+                  phase: "end",
+                  result: result.slice(0, 150),
+                }));
+              }
+
+              anthropicMessages.push({
+                role: "user",
+                content: toolResults,
+              });
+
+              controller.enqueue(sse({ status: "Analyzing results..." }));
+
+              // Reset for next round
+              assistantText = "";
+              toolUseBlocks.length = 0;
+              toolRound++;
+              continue;
+            }
+
+            // No tool calls — we're done
+            break;
+          }
+
+          // ── Save response to Supabase ─────────────────────────────────
+          if (fullResponse) {
+            await supabase.from("messages").insert({
+              conversation_id: convId,
+              role: "assistant",
+              content: fullResponse,
+              channel: "web",
+            });
+            await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+          }
+
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+
+          // ── Credit deduction (fire-and-forget) ────────────────────────
+          if (fullResponse && !isFreeUser && creditBalance > 0) {
+            (async () => {
+              try {
+                const inputChars = messages.reduce((sum, m) => sum + (typeof m.content === "string" ? m.content.length : 0), 0);
+                const outputChars = fullResponse.length;
+                const inputTokens = inputChars / 4;
+                const outputTokens = outputChars / 4;
+                const inputCost = inputTokens * 0.000003;
+                const outputCost = outputTokens * 0.000015;
+                const totalCost = Math.max(inputCost + outputCost, 0.001);
+
+                const newBalance = Math.max(creditBalance - totalCost, 0);
+                await supabase.from("profiles").update({ credit_balance: newBalance }).eq("id", userId);
+                await supabase.from("credit_transactions").insert({
+                  user_id: userId,
+                  amount: -totalCost,
+                  type: "usage",
+                  description: "Chat message (v2)",
+                });
+              } catch (creditErr) {
+                console.error("[Chat v2] Credit deduction error:", creditErr);
+              }
+            })();
+          }
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Stream error";
+          console.error("[Chat v2] Stream error:", msg);
+          controller.enqueue(sse({ error: msg }));
+          controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+        "X-Conversation-Id": convId || "",
+        "X-Plan": userPlan,
+      },
+    });
+  } catch (error) {
+    const errorDetail = error instanceof Error ? error.message : String(error);
+    console.error("[Chat v2] API error:", errorDetail);
+    return Response.json({ error: "Server error: " + errorDetail }, { status: 500 });
+  }
+}

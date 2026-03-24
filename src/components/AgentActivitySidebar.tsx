@@ -10,7 +10,7 @@ import {
   Monitor, BookOpen, ListChecks, CheckCircle2, AlertTriangle,
   Table2, Columns3, Gauge, CalendarDays, CreditCard, Clock,
   Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar,
-  FileText, Download,
+  FileText, Download, ChevronRight, ChevronDown, Terminal,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -82,13 +82,24 @@ function parseDescription(desc: string): string {
 export interface Deliverable {
   id: string;
   messageId: string;
-  type: string;         // canvas type e.g. "comparison_table"
+  type: string;
   title: string;
-  subtitle?: string;    // data-driven description
+  subtitle?: string;
   timestamp: string;
   source: "canvas" | "agent";
   agentName?: string;
-  data?: Record<string, unknown>;  // raw canvas data for export
+  data?: Record<string, unknown>;
+}
+
+// ── Chat tool activity (from v2 API) ────────────────────────────────────
+
+export interface ChatToolEvent {
+  id: string;
+  name: string;
+  input?: string;
+  phase: "start" | "end";
+  result?: string;
+  timestamp: number;
 }
 
 interface ActivityEntry {
@@ -96,6 +107,231 @@ interface ActivityEntry {
   description: string;
   created_at: string;
   agent_name?: string;
+}
+
+// ── Session grouping ─────────────────────────────────────────────────────
+
+interface ActivitySession {
+  id: string;
+  summary: string;
+  agent_name: string;
+  entries: ActivityEntry[];
+  started_at: string;
+  ended_at: string;
+  isComplete: boolean;
+}
+
+/** Group activities into sessions — entries within 5 min of each other */
+function groupIntoSessions(entries: ActivityEntry[]): ActivitySession[] {
+  if (entries.length === 0) return [];
+
+  const SESSION_GAP_MS = 5 * 60 * 1000; // 5 minutes
+  const sessions: ActivitySession[] = [];
+  let current: ActivityEntry[] = [entries[0]];
+
+  for (let i = 1; i < entries.length; i++) {
+    const prevTime = new Date(entries[i - 1].created_at).getTime();
+    const currTime = new Date(entries[i].created_at).getTime();
+
+    if (Math.abs(prevTime - currTime) > SESSION_GAP_MS) {
+      sessions.push(buildSession(current));
+      current = [entries[i]];
+    } else {
+      current.push(entries[i]);
+    }
+  }
+  if (current.length > 0) sessions.push(buildSession(current));
+  return sessions;
+}
+
+function buildSession(entries: ActivityEntry[]): ActivitySession {
+  // Find the "completed" or most meaningful entry for summary
+  const completed = entries.find(e =>
+    e.description.toLowerCase().includes("completed") ||
+    e.description.toLowerCase().includes("complete")
+  );
+  const taskCheck = entries.find(e => e.description.toLowerCase().includes("task"));
+
+  let summary: string;
+  if (completed) {
+    summary = completed.description;
+  } else if (entries.length === 1) {
+    summary = entries[0].description;
+  } else if (taskCheck) {
+    summary = `${entries.length} actions · ${taskCheck.description}`;
+  } else {
+    summary = `${entries.length} actions · ${entries[0].description}`;
+  }
+
+  const isComplete = entries.some(e =>
+    e.description.toLowerCase().includes("completed") ||
+    e.description.toLowerCase().includes("sleeping")
+  );
+
+  return {
+    id: entries[0].id,
+    summary,
+    agent_name: entries[0].agent_name || "Agent",
+    entries,
+    started_at: entries[entries.length - 1].created_at, // oldest first
+    ended_at: entries[0].created_at, // newest
+    isComplete,
+  };
+}
+
+// ── Session card component ──────────────────────────────────────────────
+
+function SessionCard({ session }: { session: ActivitySession }) {
+  const [expanded, setExpanded] = useState(false);
+  const SummaryIcon = getStepIcon(session.summary);
+
+  return (
+    <div className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] overflow-hidden">
+      {/* Collapsible header */}
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-start gap-2.5 px-3 py-2.5 hover:bg-[rgba(255,255,255,0.03)] transition-colors text-left"
+      >
+        {expanded ? (
+          <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.4)] mt-0.5 shrink-0" />
+        ) : (
+          <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.4)] mt-0.5 shrink-0" />
+        )}
+        <SummaryIcon className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)] mt-0.5 shrink-0" />
+        <div className="flex-1 min-w-0">
+          <p className="text-[12px] text-[rgba(255,255,255,0.8)] leading-relaxed line-clamp-2">
+            {session.summary}
+          </p>
+          <div className="flex items-center gap-2 mt-0.5">
+            <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">
+              {formatRelativeTime(session.ended_at)}
+            </span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.25)]">·</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
+              {session.entries.length} {session.entries.length === 1 ? "step" : "steps"}
+            </span>
+            {session.isComplete && (
+              <>
+                <span className="text-[10px] text-[rgba(255,255,255,0.25)]">·</span>
+                <span className="text-[10px] text-green-400/70">complete</span>
+              </>
+            )}
+          </div>
+        </div>
+      </button>
+
+      {/* Expanded: L-shaped tree of individual steps */}
+      {expanded && (
+        <div className="px-3 pb-3 pt-0">
+          <div className="ml-[22px] space-y-[2px]">
+            {session.entries.map((entry, i) => {
+              const StepIcon = getStepIcon(entry.description);
+              const isLast = i === session.entries.length - 1;
+              return (
+                <div key={entry.id} className="flex items-center gap-1.5 pl-3">
+                  <span className="text-[rgba(255,255,255,0.2)] text-[13px] leading-[22px] select-none shrink-0">
+                    {isLast ? "└" : "├"}
+                  </span>
+                  <StepIcon className="w-3 h-3 text-[rgba(255,255,255,0.25)] shrink-0" />
+                  <span className="text-[12px] leading-[20px] text-[rgba(255,255,255,0.55)] truncate">
+                    {entry.description}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Chat Tool Activity Section ──────────────────────────────────────────
+
+function ChatToolActivity({ events }: { events: ChatToolEvent[] }) {
+  const [expanded, setExpanded] = useState(true);
+
+  if (events.length === 0) return null;
+
+  // Group by tool name
+  const toolCounts = new Map<string, number>();
+  for (const e of events) {
+    if (e.phase === "start") {
+      toolCounts.set(e.name, (toolCounts.get(e.name) || 0) + 1);
+    }
+  }
+
+  const activeTools = events.filter(e => e.phase === "start" && !events.some(
+    end => end.phase === "end" && end.id === e.id
+  ));
+
+  const isRunning = activeTools.length > 0;
+
+  return (
+    <div className="mx-3 mb-3 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] overflow-hidden">
+      <button
+        onClick={() => setExpanded(!expanded)}
+        className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-[rgba(255,255,255,0.03)] transition-colors text-left"
+      >
+        {expanded ? (
+          <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.4)] shrink-0" />
+        ) : (
+          <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.4)] shrink-0" />
+        )}
+        <Terminal className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] shrink-0" />
+        <span className="text-[12px] font-medium text-[rgba(255,255,255,0.8)]">
+          Chat Activity
+        </span>
+        <div className="flex-1" />
+        {isRunning && (
+          <div className="w-3 h-3 rounded-full border-2 border-[rgba(255,255,255,0.15)] border-t-white animate-spin shrink-0" />
+        )}
+        <span className="text-[10px] text-[rgba(255,255,255,0.4)] tabular-nums">
+          {toolCounts.size} {toolCounts.size === 1 ? "tool" : "tools"} · {events.filter(e => e.phase === "start").length} calls
+        </span>
+      </button>
+
+      {expanded && (
+        <div className="px-3 pb-3 pt-0">
+          <div className="ml-[22px] space-y-[2px]">
+            {events.filter(e => e.phase === "start").map((event, i, arr) => {
+              const endEvent = events.find(e => e.phase === "end" && e.id === event.id);
+              const isLast = i === arr.length - 1;
+              const isActive = !endEvent;
+
+              return (
+                <div key={event.id} className="flex items-start gap-1.5 pl-3">
+                  <span className="text-[rgba(255,255,255,0.2)] text-[13px] leading-[20px] select-none shrink-0">
+                    {isLast ? "└" : "├"}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span className={`font-mono text-[11px] ${isActive ? "text-[rgba(255,255,255,0.7)]" : "text-[rgba(255,255,255,0.45)]"}`}>
+                        {event.name}
+                      </span>
+                      {event.input && (
+                        <span className="text-[10px] text-[rgba(255,255,255,0.3)] truncate max-w-[150px]">
+                          · {event.input}
+                        </span>
+                      )}
+                      {isActive && (
+                        <div className="w-2 h-2 rounded-full border border-[rgba(255,255,255,0.2)] border-t-white/60 animate-spin shrink-0 ml-1" />
+                      )}
+                    </div>
+                    {endEvent?.result && (
+                      <p className="text-[10px] text-[rgba(255,255,255,0.3)] mt-0.5 truncate">
+                        {endEvent.result}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 interface DispatchEvent {
@@ -120,6 +356,26 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
   const dispatchTimeRef = useRef<number>(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
+  // Chat tool events (received via custom events from ChatInterface)
+  const [chatToolEvents, setChatToolEvents] = useState<ChatToolEvent[]>([]);
+
+  // Listen for chat tool events
+  useEffect(() => {
+    function onToolEvent(e: Event) {
+      const event = (e as CustomEvent).detail as ChatToolEvent;
+      setChatToolEvents(prev => [...prev, event]);
+    }
+    function onClearTools() {
+      setChatToolEvents([]);
+    }
+    window.addEventListener("ultron:chat-tool-event", onToolEvent);
+    window.addEventListener("ultron:clear-deliverables", onClearTools); // piggyback on existing clear
+    return () => {
+      window.removeEventListener("ultron:chat-tool-event", onToolEvent);
+      window.removeEventListener("ultron:clear-deliverables", onClearTools);
+    };
+  }, []);
+
   // Deliverables state
   const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
 
@@ -128,7 +384,6 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
     function onDeliverable(e: Event) {
       const d = (e as CustomEvent).detail as Deliverable;
       setDeliverables(prev => {
-        // Deduplicate by id
         if (prev.some(p => p.id === d.id)) return prev;
         return [d, ...prev];
       });
@@ -151,13 +406,12 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
       hasAutoSwitchedRef.current = true;
       setPanelTab("deliverables");
     }
-    // Reset when deliverables are cleared
     if (deliverables.length === 0) {
       hasAutoSwitchedRef.current = false;
     }
   }, [deliverables.length]);
 
-  // Auto-switch tab when an agent is dispatched (timestamp ensures re-fires)
+  // Auto-switch tab when an agent is dispatched
   useEffect(() => {
     if (!dispatchedAgent) return;
     setPanelTab("activity");
@@ -261,6 +515,9 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
   const meta = AGENT_META[activeTab];
   const AgentIcon = meta.icon;
 
+  // Group activities into sessions
+  const sessions = groupIntoSessions(activities);
+
   // Scroll-to-message handler
   const scrollToMessage = useCallback((messageId: string) => {
     const el = document.querySelector(`[data-message-id="${messageId}"]`);
@@ -337,6 +594,11 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
       {/* ─── ACTIVITY VIEW ─── */}
       {panelTab === "activity" && (
         <>
+          {/* Chat tool activity section (from v2 API) */}
+          {chatToolEvents.length > 0 && (
+            <ChatToolActivity events={chatToolEvents} />
+          )}
+
           {/* Agent Tabs */}
           <div className="flex border-b border-[rgba(255,255,255,0.06)] overflow-x-auto">
             {AGENT_TABS.map((tab) => {
@@ -373,13 +635,13 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
               {activeTab.charAt(0) + activeTab.slice(1).toLowerCase()}
             </span>
             <span className="text-[10px] text-[rgba(255,255,255,0.5)] ml-auto">
-              {activities.length} events
+              {sessions.length} {sessions.length === 1 ? "session" : "sessions"} · {activities.length} events
             </span>
           </div>
 
-          {/* Activity feed */}
+          {/* Activity feed — grouped into sessions */}
           <div ref={scrollRef} className="flex-1 overflow-y-auto">
-            <div className="p-3 space-y-0.5">
+            <div className="p-3 space-y-2">
               {justDispatched && (
                 <div className="flex items-center gap-3 py-2 px-2 rounded-lg">
                   <div className="w-4 h-4 rounded-full border-2 border-[rgba(255,255,255,0.15)] border-t-white animate-spin shrink-0" />
@@ -389,27 +651,11 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
                 </div>
               )}
 
-              {activities.map((entry) => {
-                const StepIcon = getStepIcon(entry.description);
-                return (
-                  <div
-                    key={entry.id}
-                    className="flex items-start gap-2.5 py-2 px-2 rounded-lg hover:bg-[rgba(255,255,255,0.02)] transition-colors"
-                  >
-                    <StepIcon className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] shrink-0 mt-0.5" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs text-[rgba(255,255,255,0.65)] leading-relaxed">
-                        {entry.description}
-                      </p>
-                      <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">
-                        {formatRelativeTime(entry.created_at)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })}
+              {sessions.map((session) => (
+                <SessionCard key={session.id} session={session} />
+              ))}
 
-              {!justDispatched && activities.length === 0 && (
+              {!justDispatched && sessions.length === 0 && (
                 <div className="text-center py-12">
                   <AgentIcon className="w-8 h-8 mx-auto mb-3" style={{ color: `${meta.color}30` }} />
                   <p className="text-[11px] text-[rgba(255,255,255,0.45)] font-heading">
@@ -464,12 +710,9 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
                     onClick={() => scrollToMessage(d.messageId)}
                     className="w-full flex items-center gap-3 px-3 py-3 rounded-xl border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.05)] hover:border-[rgba(255,255,255,0.1)] transition-all text-left group"
                   >
-                    {/* Icon thumbnail */}
                     <div className="w-10 h-10 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] flex items-center justify-center flex-shrink-0 group-hover:border-[rgba(255,255,255,0.12)] transition-colors">
                       <Icon className="w-4 h-4 text-[rgba(255,255,255,0.4)] group-hover:text-[rgba(255,255,255,0.7)] transition-colors" />
                     </div>
-
-                    {/* Content */}
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-medium text-white truncate">
                         {d.title}
@@ -481,8 +724,6 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
                         {formatRelativeTime(d.timestamp)}
                       </span>
                     </div>
-
-                    {/* Source badge */}
                     {d.source === "agent" && d.agentName && (
                       <span className="text-[9px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.35)] flex-shrink-0">
                         {d.agentName}

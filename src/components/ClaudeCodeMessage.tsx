@@ -1,0 +1,494 @@
+"use client";
+
+import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
+import { ChevronRight, ChevronDown, Check, Loader2 } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import MarkdownContent from "@/components/MarkdownContent";
+
+// ── Types ────────────────────────────────────────────────────────────────────
+
+export interface ToolEvent {
+  id: string;
+  name: string;
+  input?: string;
+  phase: "start" | "end";
+  result?: string;
+  timestamp: number;
+}
+
+export interface ToolActivityGroup {
+  id: string;
+  description: string;
+  tools: ToolEvent[];
+  collapsed: boolean;
+  status: "running" | "complete";
+}
+
+export interface ClaudeCodeMessageProps {
+  content: string;
+  toolActivity: ToolEvent[];
+  isStreaming?: boolean;
+  messageId?: string;
+  createdAt?: string;
+}
+
+// ── Canvas backward-compat (inline parse) ────────────────────────────────────
+
+interface CanvasBlockData {
+  type: string;
+  title?: string;
+  data: Record<string, unknown>;
+}
+
+interface ParseResult {
+  text: string;
+  blocks: CanvasBlockData[];
+  streamingRawJson: string | null;
+}
+
+function parseCanvasFromContent(content: string): ParseResult {
+  const blocks: CanvasBlockData[] = [];
+  let textContent = content;
+  let streamingRawJson: string | null = null;
+
+  const fenceRegex = /```json\s*\n?([\s\S]*?)```/g;
+  let match;
+  while ((match = fenceRegex.exec(content)) !== null) {
+    try {
+      const parsed = JSON.parse(match[1].trim());
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (item.type && item.data) blocks.push(item);
+        }
+      } else if (parsed.type && parsed.data) {
+        blocks.push(parsed);
+      }
+    } catch {
+      /* not valid JSON, skip */
+    }
+  }
+
+  if (blocks.length > 0) {
+    textContent = content.replace(/```json\s*\n?[\s\S]*?```/g, "").trim();
+  }
+
+  if (blocks.length === 0) {
+    const incompleteMatch = content.match(/```json\s*\n?([\s\S]*)$/);
+    if (incompleteMatch) {
+      const partial = incompleteMatch[1];
+      if (partial.trim().length > 2) {
+        streamingRawJson = partial;
+        textContent = content.slice(0, incompleteMatch.index).trim();
+      }
+    }
+  }
+
+  return { text: textContent, blocks, streamingRawJson };
+}
+
+// ── Segment model: interleave text + tool groups ─────────────────────────────
+
+type Segment =
+  | { kind: "text"; content: string }
+  | { kind: "tools"; group: ToolActivityGroup };
+
+/**
+ * Friendly label for a tool name: strip underscores, title-case.
+ */
+function formatToolName(name: string): string {
+  return name
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * Generate a description for a tool group by looking at the first tool's name.
+ */
+function describeGroup(tools: ToolEvent[]): string {
+  if (tools.length === 0) return "Processing";
+  const firstTool = tools[0];
+  const name = formatToolName(firstTool.name);
+  if (tools.length === 1) return name;
+  // Check if all tools share the same name
+  const allSame = tools.every((t) => t.name === firstTool.name);
+  if (allSame) return `${name} (${tools.length}x)`;
+  return `${name} + ${tools.length - 1} more`;
+}
+
+/**
+ * Build interleaved segments from markdown content and raw tool events.
+ *
+ * Heuristic: tool events that occur between text chunks are grouped together.
+ * Since we receive a flat list of events alongside the full text content, we
+ * treat all tool events as a single trailing group (or multiple groups split
+ * by gaps > 5 s in timestamps).
+ */
+function buildSegments(
+  content: string,
+  toolActivity: ToolEvent[],
+  isStreaming: boolean
+): Segment[] {
+  const segments: Segment[] = [];
+
+  // Parse canvas from content for backward compat
+  const { text } = parseCanvasFromContent(content);
+
+  // If there are no tool events, just return the text
+  if (toolActivity.length === 0) {
+    if (text.trim()) {
+      segments.push({ kind: "text", content: text });
+    }
+    return segments;
+  }
+
+  // Split tool events into groups by time gaps (> 5s gap = new group)
+  const groups: ToolEvent[][] = [];
+  let currentGroup: ToolEvent[] = [];
+
+  const sorted = [...toolActivity].sort((a, b) => a.timestamp - b.timestamp);
+  for (const event of sorted) {
+    if (
+      currentGroup.length > 0 &&
+      event.timestamp - currentGroup[currentGroup.length - 1].timestamp > 5000
+    ) {
+      groups.push(currentGroup);
+      currentGroup = [];
+    }
+    currentGroup.push(event);
+  }
+  if (currentGroup.length > 0) groups.push(currentGroup);
+
+  // Determine which groups are complete (have matching end events for all starts)
+  const activityGroups: ToolActivityGroup[] = groups.map((tools, i) => {
+    const startIds = new Set(
+      tools.filter((t) => t.phase === "start").map((t) => t.id)
+    );
+    const endIds = new Set(
+      tools.filter((t) => t.phase === "end").map((t) => t.id)
+    );
+    const allEnded = Array.from(startIds).every((id) => endIds.has(id));
+    const status: "running" | "complete" =
+      allEnded && !isStreaming ? "complete" : startIds.size > endIds.size ? "running" : "complete";
+
+    return {
+      id: `group-${i}`,
+      description: describeGroup(tools.filter((t) => t.phase === "start")),
+      tools,
+      collapsed: true,
+      status,
+    };
+  });
+
+  // Simple interleave: text first, then all tool groups
+  if (text.trim()) {
+    segments.push({ kind: "text", content: text });
+  }
+
+  for (const group of activityGroups) {
+    segments.push({ kind: "tools", group });
+  }
+
+  return segments;
+}
+
+// ── Individual tool line ─────────────────────────────────────────────────────
+
+const ToolLine = memo(function ToolLine({
+  event,
+  showResult,
+}: {
+  event: ToolEvent;
+  showResult: boolean;
+}) {
+  const isRunning = event.phase === "start";
+
+  return (
+    <div className="flex flex-col gap-0.5">
+      <div className="flex items-center gap-1.5 pl-5">
+        <span className="text-white/35 text-[13px] leading-[22px] select-none">
+          └
+        </span>
+        <span className="font-mono text-[12px] leading-[22px] text-white/70">
+          {event.name}
+        </span>
+        {event.input && (
+          <>
+            <span className="text-white/25 text-[12px]">·</span>
+            <span className="text-white/50 text-[12px] leading-[22px] truncate max-w-[300px]">
+              &quot;{event.input}&quot;
+            </span>
+          </>
+        )}
+        {isRunning && (
+          <Loader2 className="w-3 h-3 text-white/30 animate-spin ml-1 shrink-0" />
+        )}
+      </div>
+      {showResult && event.result && (
+        <div className="pl-[38px]">
+          <p className="text-[11px] leading-[18px] text-white/40 line-clamp-2">
+            {event.result}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+});
+
+// ── Collapsible tool activity group ──────────────────────────────────────────
+
+const ToolActivitySection = memo(function ToolActivitySection({
+  group,
+}: {
+  group: ToolActivityGroup;
+}) {
+  const [collapsed, setCollapsed] = useState(true);
+  const toggle = useCallback(() => setCollapsed((c) => !c), []);
+
+  // Only show "start" events as primary lines (end events provide results)
+  const startEvents = useMemo(
+    () => group.tools.filter((t) => t.phase === "start"),
+    [group.tools]
+  );
+
+  // Build a map of end events keyed by id for result lookup
+  const endMap = useMemo(() => {
+    const map = new Map<string, ToolEvent>();
+    for (const t of group.tools) {
+      if (t.phase === "end") map.set(t.id, t);
+    }
+    return map;
+  }, [group.tools]);
+
+  // Merge results from end events into start events for display
+  const displayEvents = useMemo(
+    () =>
+      startEvents.map((se) => {
+        const endEvent = endMap.get(se.id);
+        return endEvent ? { ...se, result: endEvent.result ?? se.result } : se;
+      }),
+    [startEvents, endMap]
+  );
+
+  const toolCount = startEvents.length;
+  const isRunning = group.status === "running";
+
+  return (
+    <div className="my-2">
+      {/* Collapsible header */}
+      <button
+        onClick={toggle}
+        className="flex items-center gap-2 w-full text-left group hover:bg-white/[0.02] rounded-md px-1.5 py-1 -mx-1.5 transition-colors"
+      >
+        {collapsed ? (
+          <ChevronRight className="w-3.5 h-3.5 text-white/40 shrink-0" />
+        ) : (
+          <ChevronDown className="w-3.5 h-3.5 text-white/40 shrink-0" />
+        )}
+        <span className="text-[13px] leading-[22px] text-white/80 font-medium truncate">
+          {group.description}
+        </span>
+        {isRunning ? (
+          <Loader2 className="w-3 h-3 text-white/30 animate-spin shrink-0 ml-auto" />
+        ) : (
+          <Check className="w-3 h-3 text-emerald-500/60 shrink-0 ml-auto" />
+        )}
+      </button>
+
+      {/* Collapsed summary */}
+      {collapsed && (
+        <div className="pl-[22px] mt-0.5">
+          {/* Show first 3 tool names as preview */}
+          {displayEvents.slice(0, 3).map((event) => (
+            <div key={event.id} className="flex items-center gap-1.5 pl-5">
+              <span className="text-white/35 text-[13px] leading-[22px] select-none">
+                └
+              </span>
+              <span className="font-mono text-[12px] leading-[22px] text-white/50">
+                {event.name}
+              </span>
+              {event.input && (
+                <>
+                  <span className="text-white/20 text-[12px]">·</span>
+                  <span className="text-white/35 text-[12px] leading-[22px] truncate max-w-[240px]">
+                    {event.input}
+                  </span>
+                </>
+              )}
+            </div>
+          ))}
+          {toolCount > 3 && (
+            <p className="text-[11px] text-white/30 pl-[30px] mt-0.5">
+              +{toolCount - 3} more
+            </p>
+          )}
+          <p className="text-[11px] text-white/40 mt-1 pl-[30px]">
+            {toolCount} tool call{toolCount !== 1 ? "s" : ""}
+          </p>
+        </div>
+      )}
+
+      {/* Expanded details */}
+      <AnimatePresence initial={false}>
+        {!collapsed && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeInOut" }}
+            className="overflow-hidden"
+          >
+            <div className="pl-[22px] mt-1 border-l border-white/[0.06] ml-[7px]">
+              {displayEvents.map((event) => (
+                <ToolLine
+                  key={event.id}
+                  event={event}
+                  showResult={!collapsed}
+                />
+              ))}
+              <div className="h-1.5" />
+              <p className="text-[11px] text-white/40 pl-[30px]">
+                {toolCount} tool call{toolCount !== 1 ? "s" : ""}
+                {!isRunning && (
+                  <span className="text-emerald-500/50 ml-1.5">
+                    · complete
+                  </span>
+                )}
+                {isRunning && (
+                  <span className="text-amber-400/50 ml-1.5">
+                    · running
+                  </span>
+                )}
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+});
+
+// ── Canvas streaming preview (minimal) ───────────────────────────────────────
+
+function CanvasStreamingIndicator({ rawJson }: { rawJson: string }) {
+  const lines = rawJson.trim().split("\n").length;
+  return (
+    <div className="flex items-center gap-2 text-white/40 text-[11px] my-2">
+      <Loader2 className="w-3 h-3 animate-spin" />
+      <span>Building canvas ({lines} lines)...</span>
+    </div>
+  );
+}
+
+// ── Main component ───────────────────────────────────────────────────────────
+
+const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
+  content,
+  toolActivity,
+  isStreaming = false,
+  messageId,
+  createdAt,
+}: ClaudeCodeMessageProps) {
+  const emittedRef = useRef<Set<string>>(new Set());
+
+  // Parse canvas blocks for backward compatibility
+  const { text, blocks, streamingRawJson } = useMemo(
+    () => parseCanvasFromContent(content),
+    [content]
+  );
+
+  // Build interleaved segments
+  const segments = useMemo(
+    () => buildSegments(content, toolActivity, isStreaming),
+    [content, toolActivity, isStreaming]
+  );
+
+  // Emit deliverable events for completed canvas blocks
+  useEffect(() => {
+    if (!messageId || blocks.length === 0) return;
+    for (const block of blocks) {
+      const key = `${messageId}-${block.type}-${block.title || ""}`;
+      if (emittedRef.current.has(key)) continue;
+      emittedRef.current.add(key);
+      window.dispatchEvent(
+        new CustomEvent("ultron:deliverable", {
+          detail: {
+            id: key,
+            messageId,
+            type: block.type,
+            title:
+              block.title ||
+              block.type
+                .replace(/_/g, " ")
+                .replace(/\b\w/g, (c: string) => c.toUpperCase()),
+            subtitle: "",
+            timestamp: createdAt || new Date().toISOString(),
+            source: "canvas",
+            data: block.data,
+          },
+        })
+      );
+    }
+  }, [blocks, messageId, createdAt]);
+
+  // If there are no tool events, render the simple version (like existing AssistantMessage)
+  if (toolActivity.length === 0) {
+    return (
+      <div className="space-y-4">
+        {text && (
+          <div className="text-sm leading-relaxed text-[rgba(255,255,255,0.9)]">
+            <MarkdownContent content={text} />
+          </div>
+        )}
+        {streamingRawJson && (
+          <CanvasStreamingIndicator rawJson={streamingRawJson} />
+        )}
+      </div>
+    );
+  }
+
+  // Render interleaved segments
+  return (
+    <div className="space-y-1">
+      {segments.map((segment, i) => {
+        if (segment.kind === "text") {
+          return (
+            <div
+              key={`text-${i}`}
+              className="text-sm leading-relaxed text-[rgba(255,255,255,0.9)]"
+            >
+              <MarkdownContent content={segment.content} />
+            </div>
+          );
+        }
+
+        return (
+          <ToolActivitySection key={segment.group.id} group={segment.group} />
+        );
+      })}
+
+      {/* Canvas streaming preview */}
+      {streamingRawJson && (
+        <CanvasStreamingIndicator rawJson={streamingRawJson} />
+      )}
+
+      {/* Streaming indicator at the end */}
+      {isStreaming && (
+        <div className="flex items-center gap-1.5 mt-2">
+          <div className="flex gap-0.5">
+            <span className="w-1 h-1 rounded-full bg-white/30 animate-pulse" />
+            <span
+              className="w-1 h-1 rounded-full bg-white/30 animate-pulse"
+              style={{ animationDelay: "150ms" }}
+            />
+            <span
+              className="w-1 h-1 rounded-full bg-white/30 animate-pulse"
+              style={{ animationDelay: "300ms" }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
+
+export default ClaudeCodeMessage;
