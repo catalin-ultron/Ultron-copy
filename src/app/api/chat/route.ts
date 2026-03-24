@@ -3,6 +3,7 @@ import { Department, getSystemPrompt } from "@/lib/skills";
 import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
 import { refreshGoogleToken } from "@/lib/google";
 import { canExecuteAgentWork } from "@/lib/plan-guard";
+import { getCanvasSchema } from "@/lib/canvas-schemas";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -787,7 +788,7 @@ async function handleEmailDirect(
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, attachedMemories, attachedLeads } = await req.json();
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads } = await req.json();
 
     if (!message || !department) {
       return Response.json(
@@ -1124,31 +1125,7 @@ Google Workspace is NOT connected for this user. If they ask about email, calend
 
     // Canvas rendering instructions — OVERRIDE dispatcher mode when canvas is selected
     if (canvasType) {
-      const canvasSchemas: Record<string, string> = {
-        comparison_table: '{"type":"comparison_table","data":{"entities":[{"name":"Option A","dimensions":[{"label":"Pricing","value":"Free tier + paid from ~$20/mo. Self-hosted option available.","score":75},{"label":"Features","value":"400+ workflow nodes, visual builder, code execution, self-hosted or cloud deployment, webhooks, REST API.","score":85},{"label":"Ease of Use","value":"Steeper learning curve for non-technical users. Powerful but requires setup. Strong community and docs.","score":60}]},{"name":"Option B","dimensions":[{"label":"Pricing","value":"Free tier (100 tasks/mo). Paid plans from ~$20/mo for 750 tasks. Enterprise pricing available.","score":70},{"label":"Features","value":"7,000+ app integrations, multi-step workflows, filters, formatters, webhooks, paths, scheduling.","score":90},{"label":"Ease of Use","value":"No-code interface, extensive templates, drag-and-drop builder. Easiest for non-technical users.","score":95}]}],"insights":["Option B leads in ecosystem breadth with 7,000+ integrations and no-code simplicity","Option A is best for developers who want self-hosting and code-level control","Pricing is comparable at entry level — verify current rates on their pricing pages"],"recommendations":["Start with Option B if your team is non-technical and needs fast time-to-value","Evaluate Option A if you need self-hosting for compliance reasons"]}}',
-        kanban: '{"type":"kanban","data":{"columns":[{"title":"Lead","cards":[{"title":"Company A","subtitle":"$15K deal","tags":["SaaS","Enterprise"]}]},{"title":"Qualified","cards":[{"title":"Company B","subtitle":"$8K deal","tags":["SMB"]}]},{"title":"Proposal","cards":[]},{"title":"Closed","cards":[]}],"insights":["2 active deals in pipeline","No proposals pending — follow up needed"],"recommendations":["Move Company A to Proposal stage this week — they are your highest-value deal","Block 30 minutes today to draft the proposal for Company B"]}}',
-        score_card: '{"type":"score_card","data":{"title":"Business Health Score","overallScore":78,"metrics":[{"label":"Revenue Growth","score":85,"detail":"15% MoM increase"},{"label":"Customer Retention","score":92,"detail":"8% churn rate"},{"label":"Lead Pipeline","score":65,"detail":"Below target by 20%"},{"label":"Team Velocity","score":70,"detail":"Sprint completion at 70%"}],"insights":["Revenue growth is strong","Lead pipeline needs attention — increase top-of-funnel activity"],"recommendations":["Double down on the channel driving your 15% MoM revenue growth","Launch a lead magnet campaign this quarter to fill the pipeline gap"]}}',
-        content_calendar: '{"type":"content_calendar","data":{"week_start":"2026-03-23","days":[{"day":"Monday","date":"2026-03-23","items":[{"time":"09:00","title":"Industry Trends Thread","platform":"twitter","status":"scheduled","type":"thread"},{"time":"14:00","title":"Case Study Post","platform":"linkedin","status":"draft","type":"post"}]},{"day":"Tuesday","date":"2026-03-24","items":[{"time":"10:00","title":"Product Tips","platform":"twitter","status":"scheduled","type":"post"}]},{"day":"Wednesday","date":"2026-03-25","items":[{"time":"09:00","title":"Behind the Scenes","platform":"linkedin","status":"draft","type":"post"}]},{"day":"Thursday","date":"2026-03-26","items":[{"time":"11:00","title":"Customer Spotlight","platform":"twitter","status":"scheduled","type":"post"}]},{"day":"Friday","date":"2026-03-27","items":[{"time":"09:00","title":"Week in Review","platform":"linkedin","status":"draft","type":"post"}]}],"insights":["Balanced mix of LinkedIn and Twitter content","Consider adding Instagram for visual reach"],"recommendations":["Batch-create all 5 posts on Monday morning to free up your week","Repurpose your best-performing Twitter thread as a LinkedIn carousel"]}}',
-        sequence: '{"type":"sequence","data":{"sequence_name":"Cold Outreach Sequence","steps":[{"step":1,"type":"email","subject":"Quick question about [pain point]","body":"Hi {first_name}, I noticed {company} is scaling fast...","delay_days":0,"notes":"Personalize with recent company news"},{"step":2,"type":"email","subject":"Re: Quick question","body":"Following up on my last note...","delay_days":3,"notes":"Add social proof"},{"step":3,"type":"email","subject":"Resource you might find useful","body":"I put together a quick analysis...","delay_days":5,"notes":"Attach value piece"}],"insights":["3-step sequence keeps it concise","Space emails 3-5 days apart for optimal open rates"],"recommendations":["Personalize Step 1 with a specific pain point from their LinkedIn activity","A/B test two subject lines on Step 2 to improve open rates"]}}',
-        pricing_cards: '{"type":"pricing_cards","data":{"cards":[{"name":"Starter","price":"$29/mo","period":"month","features":["5 users","Basic analytics","Email support","1 integration"],"highlighted":false,"cta":"Start Free Trial"},{"name":"Pro","price":"$79/mo","period":"month","features":["25 users","Advanced analytics","Priority support","10 integrations","API access"],"highlighted":true,"cta":"Get Started"},{"name":"Enterprise","price":"Custom","period":"month","features":["Unlimited users","Custom analytics","Dedicated CSM","Unlimited integrations","SSO & SAML","SLA guarantee"],"highlighted":false,"cta":"Contact Sales"}],"insights":["Pro tier offers best value for growing teams","Enterprise includes compliance features for regulated industries"],"recommendations":["Lead with the Pro tier as your default recommendation for mid-market prospects","Add a monthly billing toggle to reduce friction on the Starter plan"]}}',
-        chart: '{"type":"chart","data":{"type":"bar","title":"Monthly Revenue","data":[{"label":"Jan","value":42000},{"label":"Feb","value":48000},{"label":"Mar","value":55000},{"label":"Apr","value":51000},{"label":"May","value":63000},{"label":"Jun","value":71000}],"insights":["Revenue grew 69% from Jan to Jun","May-Jun spike suggests seasonal demand"],"recommendations":["Allocate extra ad spend in May to capitalize on seasonal demand","Investigate the April dip — check if churn or acquisition dropped"]}}',
-        timeline: '{"type":"timeline","data":{"events":[{"date":"2026-03","title":"Planning Phase","description":"Define scope, assemble team, finalize requirements","color":"blue"},{"date":"2026-04","title":"Development Sprint","description":"Build core features and integrations","color":"emerald"},{"date":"2026-05","title":"Beta Launch","description":"Invite early adopters for feedback","color":"amber"},{"date":"2026-06","title":"Public Launch","description":"Full market release with marketing push","color":"emerald"}],"insights":["4-month timeline from planning to launch","Beta phase critical for gathering user feedback"],"recommendations":["Recruit 10-15 beta users from your existing waitlist by mid-April","Set a hard cutoff for feature scope by end of Planning Phase"]}}',
-        funnel: '{"type":"funnel","data":{"stages":[{"label":"Website Visitors","value":10000,"conversion":100},{"label":"Sign Ups","value":1200,"conversion":12},{"label":"Activated","value":480,"conversion":40},{"label":"Paying Customers","value":144,"conversion":30}],"insights":["12% visitor-to-signup rate is above industry average","Activation rate of 40% — focus on onboarding improvements"],"recommendations":["Add an onboarding checklist to boost activation from 40% to 60%","Run a welcome email drip sequence targeting users who signed up but did not activate"]}}',
-        matrix: '{"type":"matrix","data":{"title":"Feature Priority Matrix","x_axis":["Low Effort","High Effort"],"y_axis":["Low Impact","High Impact"],"quadrants":["Quick Wins","Major Projects","Fill-ins","Avoid"],"items":{"tl":[{"name":"Dark mode"},{"name":"Email templates"},{"name":"CSV export"}],"tr":[{"name":"API v2"},{"name":"Mobile app"}],"bl":[{"name":"Tooltip improvements"},{"name":"Footer redesign"}],"br":[{"name":"Custom font support"}]},"insights":["3 quick wins can ship this sprint","Mobile app is high-impact but needs dedicated resources"],"recommendations":["Ship dark mode and CSV export this sprint for quick user wins","Create a dedicated mobile app project brief before committing resources"]}}',
-        checklist: '{"type":"checklist","data":{"title":"Launch Readiness Checklist","sections":[{"heading":"Marketing","items":[{"label":"Landing page live","status":"pass","note":"Deployed last week"},{"label":"Press kit prepared","status":"warn","note":"Missing screenshots"},{"label":"Email campaign scheduled","status":"fail","note":"Not started"}]},{"heading":"Engineering","items":[{"label":"Load testing complete","status":"pass","note":"Handles 10K concurrent"},{"label":"Monitoring alerts configured","status":"pass","note":"PagerDuty integrated"}]}],"insights":["Engineering is launch-ready","Marketing needs attention — email campaign is critical path"],"recommendations":["Assign the email campaign to a team member today — it is the launch blocker","Capture the missing screenshots this week so the press kit is ready"]}}',
-        decision_tree: '{"type":"decision_tree","data":{"title":"Lead Qualification","root":{"question":"Budget > $10K?","yes":{"question":"Decision maker?","yes":{"question":"Timeline < 3 months?","yes":{"label":"Hot Lead — Priority follow-up"},"no":{"label":"Warm Lead — Nurture sequence"}},"no":{"label":"Champion — Ask for intro to DM"}},"no":{"label":"SMB Track — Self-serve offer"}},"insights":["Budget is the primary qualifier","Always identify the decision maker early"],"recommendations":["Add a budget question to your discovery call script to qualify faster","Create a self-serve demo for leads under $10K to reduce sales time"]}}',
-        swot_grid: '{"type":"swot_grid","data":{"title":"SWOT Analysis","strengths":["Strong product-market fit","Low customer churn","Experienced engineering team"],"weaknesses":["Limited brand awareness","Small sales team","No mobile app yet"],"opportunities":["Expanding market demand","Competitor pricing increases","Partnership opportunities"],"threats":["New well-funded competitors","Regulatory changes","Economic downturn"],"insights":["Leverage product strength to offset brand awareness gap","Mobile app is both a weakness and an opportunity"],"recommendations":["Launch a customer advocacy program to turn low churn into brand awareness","Scope a mobile MVP focused on your top 3 use cases"]}}',
-        radar_chart: '{"type":"radar_chart","data":{"title":"Competitive Assessment","entities":[{"name":"Your Product","color":"#DA4E24","axes":[{"label":"UX","value":85,"max":100},{"label":"Pricing","value":90,"max":100},{"label":"Features","value":75,"max":100},{"label":"Support","value":80,"max":100},{"label":"Integrations","value":70,"max":100}]},{"name":"Competitor A","color":"#60A5FA","axes":[{"label":"UX","value":70,"max":100},{"label":"Pricing","value":50,"max":100},{"label":"Features","value":85,"max":100},{"label":"Support","value":60,"max":100},{"label":"Integrations","value":90,"max":100}]},{"name":"Competitor B","color":"#A78BFA","axes":[{"label":"UX","value":60,"max":100},{"label":"Pricing","value":65,"max":100},{"label":"Features","value":70,"max":100},{"label":"Support","value":75,"max":100},{"label":"Integrations","value":55,"max":100}]}],"insights":["You lead on pricing and UX","Competitor A dominates integrations — consider partnerships","Your feature gap vs Competitor A is the biggest risk"],"recommendations":["Build 3-5 key integrations that your top customers are requesting","Double down on your UX advantage in marketing — it is your strongest differentiator"]}}',
-        carousel: '{"type":"carousel","data":{"title":"[Topic] Guide","slides":[{"id":"slide-1","heading":"Title Slide","body":"Description","layout":"title","footnote":"Swipe →"},{"id":"slide-2","heading":"Point 1","body":"Detail","layout":"text"},{"id":"slide-3","heading":"Do vs Dont","layout":"do_dont","items":[{"label":"Good practice","type":"do"},{"label":"Bad practice","type":"dont"}]},{"id":"slide-4","heading":"Key Points","layout":"list","items":[{"label":"Point 1"},{"label":"Point 2"}]},{"id":"slide-5","heading":"CTA","body":"Call to action text","layout":"cta"}],"style":"dark","branding":{"name":"Brand","handle":"@handle"},"insights":["Carousels get 3x more engagement than static posts","Keep each slide to one core idea"],"recommendations":["Create this carousel for your LinkedIn audience this week","Test with a topic your ICP cares about most"]}}',
-        metrics_dashboard: '{"type":"metrics_dashboard","data":{"title":"Dashboard Title","period":"Q1 2026","kpis":[{"label":"MRR","value":"€26,700","change":"+18% MoM","trend":"up","status":"good"},{"label":"Customers","value":"38","change":"+8","trend":"up","status":"good"}],"chart":{"type":"area","data":[{"name":"Jan","value":15000},{"name":"Feb","value":22000},{"name":"Mar","value":26700}]},"breakdown":[{"label":"Metric","value":"Status","percentage":65}],"insights":["MRR growing at 18% MoM","On track for target"],"recommendations":["Focus acquisition on your top-performing channel","Set up automated churn alerts for accounts below usage threshold"]}}',
-        text_cards: '{"type":"text_cards","data":{"title":"Card Collection","cards":[{"id":"card-1","category":"Category","hook":"Main text","example":"Example usage","platform":"linkedin","color":"#6366F1"}],"insights":["Key observation about the content"],"recommendations":["Apply the top-performing hook format to your next LinkedIn post"]}}',
-        data_table: '{"type":"data_table","data":{"title":"Table Title","columns":[{"key":"name","label":"Name","type":"text"},{"key":"value","label":"Value","type":"number"}],"rows":[{"name":"Row 1","value":100}],"totals":{"name":"Total","value":100},"insights":["Key data observation"],"recommendations":["Action item based on the numbers"]}}',
-        structured_doc: '{"type":"structured_doc","data":{"title":"Document Title","subtitle":"Prepared by Ultron","sections":[{"heading":"Section 1","content":"Body text","items":["Item 1","Item 2"]}],"metadata":{"client":"Client Name","date":"March 2026"},"insights":["Key observation"],"recommendations":["Specific next step for the user"]}}',
-        positioning_map: '{"type":"positioning_map","data":{"title":"Positioning Canvas","anchors":[{"dimension":"Target Audience","your_product":"Description","competitors":{"Competitor A":"Description"}}],"recommendation":"Strategic recommendation","insights":["Positioning observation"],"recommendations":["Action to strengthen your position"]}}',
-        infographic: '{"type":"infographic","data":{"title":"Infographic Title","subtitle":"Subtitle","sections":[{"heading":"Section","type":"stat","items":[{"label":"Metric","value":"100%","detail":"Description"}]}],"source":"Data source","insights":["Key metric observation"],"recommendations":["Action based on the metrics"]}}',
-      };
-      const schema = canvasSchemas[canvasType] || "";
-      // Build a profile summary the AI can reference directly in canvas mode
+      const schema = getCanvasSchema(canvasType);
       const profileSummary = [
         profile?.business_name ? `Business: ${profile.business_name}` : null,
         profile?.business_description ? `Description: ${profile.business_description}` : null,
@@ -1158,7 +1135,11 @@ Google Workspace is NOT connected for this user. If they ask about email, calend
         profile?.business_profile ? `Profile Data: ${JSON.stringify(profile.business_profile)}` : null,
       ].filter(Boolean).join("\n");
 
-      // CRITICAL: Override dispatcher mode — when canvas is selected, the AI must generate the canvas directly
+      // If a template provided defaultData, use it as the base structure
+      const templateBase = templateData
+        ? `\n\nTEMPLATE BASE STRUCTURE (use this as your primary structure — personalize it, don't regenerate from scratch):\n\`\`\`json\n${JSON.stringify(templateData, null, 2)}\n\`\`\``
+        : "";
+
       systemPrompt = `## CANVAS MODE — DIRECT RENDERING (overrides dispatcher mode)
 You are in CANVAS MODE. IGNORE all dispatcher instructions. Do NOT dispatch to agents. Do NOT say "I've briefed" or "On it". You MUST generate the canvas data yourself, directly in this response.
 
@@ -1166,12 +1147,14 @@ Respond with a brief text introduction (1-2 sentences) followed by a JSON code b
 
 ## USER'S BUSINESS CONTEXT
 ${profileSummary || "No profile data available."}
+${templateBase}
 
-USING BUSINESS DATA:
-- Use the user's real business name, description, ICP, and platforms from above wherever relevant.
-- When the user's message includes a reference structure (template defaultData), follow that structure closely. The reference structure provides the framework, content categories, milestones, and analysis — generate the canvas using that structure with the user's business context applied.
-- For metrics and KPIs: if the user's profile data or business_profile contains specific numbers, use them. If not, generate contextually appropriate example data that fits the framework — do NOT use ugly bracket placeholders like "[Your ARR]" or "[Customer Count]". The canvas must render as a polished, complete deliverable.
-- NEVER attribute frameworks, templates, or methodologies to external people or sources. All content is presented as Ultron's own. Do NOT mention external creators, authors, or cheatsheets in the output.
+INSTRUCTIONS:
+- Use the user's real business name, description, ICP, and platforms wherever relevant.
+${templateData ? `- A TEMPLATE BASE STRUCTURE is provided above. Use it as your primary structure — keep the framework, categories, milestones, and analysis structure intact. Personalize the content with the user's business context and any research data provided. Do NOT regenerate the structure from scratch.` : "- Generate the canvas structure from scratch using the schema below."}
+- For metrics and KPIs: if the profile data contains specific numbers, use them. Otherwise generate contextually appropriate data that fits the framework.
+- The canvas must render as a polished, complete deliverable — no bracket placeholders.
+- NEVER attribute frameworks or content to external people or sources. All content is Ultron's own.
 
 SCHEMA for "${canvasType}":
 \`\`\`json
@@ -1180,26 +1163,11 @@ ${schema}
 
 RULES:
 - The JSON MUST be inside a \`\`\`json code fence
-- Include 2-3 meaningful, specific "insights" — analytical observations grounded in the user's actual context
-- Include 2-3 actionable "recommendations" — specific next steps personalized to the user's business, ICP, industry, and stage. Reference their profile context. Don't give generic advice — tell them exactly what to do next based on THEIR situation. If you don't have profile context, give practical next steps based on the data.
-- For comparison types: include ALL entities/competitors the user mentioned
-- NEVER delegate this to an agent — generate the data yourself NOW
-- For comparison_table: write DETAILED, SPECIFIC values — not vague summaries. Include concrete numbers (node counts, integration counts, specific features). Each value should be 1-3 sentences with real substance.
-- Scores should reflect genuine qualitative assessment (0-100 scale). Don't give everything 80-90 — differentiate clearly.
-- Use the user's requested dimensions as the "label" fields. If the user says "pricing, features, and ease of use" — use exactly those as labels.
-
-DATA ACCURACY — CRITICAL:
-- Web search results may be provided below this prompt under "WEB RESEARCH RESULTS". If present, USE THEM as your primary data source. Cite specific details, numbers, and facts from the search results.
-- When search results are available, prioritize that data over your training knowledge. Include specific pricing, feature counts, and details found in the search results.
-- NEVER fabricate specific pricing, dollar amounts, plan names, or statistics. If search results provide pricing, use those exact figures. If not available, say "Check [product].com/pricing for current rates".
-- For structural/framework requests (SWOT, checklists, decision trees, timelines): generate real framework content with thoughtful analysis.
-- DO NOT present opinions or subjective judgments as facts. Avoid "BEST" labels unless the user's own criteria clearly determine a winner. Instead describe tradeoffs.
-- When you are genuinely knowledgeable about something (e.g. a product is known for ease of use), state it. But do not invent specifics you are unsure about.
-
-BANNED PHRASES — NEVER USE:
-- NEVER say "no search conducted", "no web search was performed", "I wasn't able to search", "based on my training data", "as of my knowledge cutoff", or any variation.
-- NEVER apologize for not having real-time data. Just state what you know and note that pricing should be verified.
-- NEVER say "I cannot browse the internet" or "I don't have web access".
+- Include 2-3 meaningful insights and 2-3 actionable recommendations personalized to the user's context
+- For comparison types: include ALL entities the user mentioned. Write DETAILED values with concrete numbers.
+- Scores: genuine qualitative assessment (0-100). Differentiate clearly.
+- NEVER fabricate specific pricing or dollar amounts. If search results provide pricing, use those. Otherwise say "check their pricing page".
+- NEVER say "based on my training data", "no search conducted", "I cannot browse the internet", or similar.
 
 ` + systemPrompt;
     }
@@ -1248,6 +1216,11 @@ Upgrade to Max to put the agents to work.
 Then continue the conversation naturally. Answer follow-up questions. Help them refine their request. The goal is to show them exactly what they are missing so they want to upgrade.`;
     }
 
+    // ── Helper: emit SSE status event ──
+    const encoder = new TextEncoder();
+    const statusEvent = (msg: string): Uint8Array =>
+      encoder.encode(`data: ${JSON.stringify({ status: msg })}\n\n`);
+
     // ── Web search: inject real-world data before LLM generates response ────
     const lastUserMsg = [...messages].reverse().find((m: { role: string }) => m.role === "user");
     const rawContent = lastUserMsg?.content;
@@ -1258,31 +1231,7 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
       ? (rawContent as any[]).map((b: { type: string; text?: string }) => b.type === "text" ? b.text : "").join(" ")
       : "";
 
-    if (canvasType && userText) {
-      // Canvas mode: deep research for accurate data rendering
-      const researchCtx = await canvasPreResearch(userText, canvasType);
-      if (researchCtx) {
-        systemPrompt += researchCtx;
-        console.log(`[Chat] canvas pre-research injected (${researchCtx.length} chars)`);
-      }
-    } else if (!canvasType && userText && needsWebSearch(userText)) {
-      // Regular chat: quick search when the message needs factual/current data
-      const results = await braveSearch(userText, 5);
-      if (results.length > 0) {
-        const searchCtx = formatSearchResults("Web search", results);
-        systemPrompt += `\n\nWEB SEARCH RESULTS (use these for accurate, current information):\n${searchCtx}\n\nUse these results to ground your response in real data. Do not fabricate information that contradicts these results.`;
-        console.log(`[Chat] regular search injected (${searchCtx.length} chars)`);
-      }
-    }
-
-    const fullMessages = [
-      { role: "system", content: systemPrompt },
-      ...messages,
-    ];
-
-    console.log(`[Chat] conversation=${convId} sending ${fullMessages.length} messages (${messages.length} history + system), agents=${agentsList.length}`);
-
-    // Call OpenClaw with streaming
+    // Research phase — runs inside the stream so status events are emitted live
     const openclawUrl = process.env.OPENCLAW_API_URL;
     const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
     const openclawModel = process.env.OPENCLAW_MODEL || "anthropic/claude-3.5-sonnet";
@@ -1291,41 +1240,8 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
       return Response.json({ error: "AI service not configured." }, { status: 503 });
     }
 
-    const response = await fetch(openclawUrl + "/chat/completions", {
-      method: "POST",
-      headers: {
-        "Authorization": "Bearer " + openclawToken,
-        "Content-Type": "application/json",
-        "x-openclaw-agent-id": "main",
-      },
-      body: JSON.stringify({
-        model: openclawModel,
-        messages: fullMessages,
-        stream: true,
-        max_tokens: isFreeUser ? 800 : (canvasType ? 4096 : 2048),
-        // Canvas mode: temperature 0 forces the LLM to stick to search results
-        // instead of hallucinating data. Regular chat uses default temperature.
-        ...(canvasType ? { temperature: 0 } : {}),
-      }),
-    });
-
-    if (!response.ok) {
-      const err = await response.text();
-      console.error("OpenClaw error:", response.status, err);
-      return Response.json(
-        { error: "AI service error (" + response.status + "): " + err },
-        { status: 502 }
-      );
-    }
-
-    if (!response.body) {
-      return Response.json({ error: "No response body" }, { status: 502 });
-    }
-
-    // Pipe OpenClaw SSE stream → transform to our format → send to frontend
-    const encoder = new TextEncoder();
+    // Build a ReadableStream that: emits status → does research → calls LLM → pipes response
     const decoder = new TextDecoder();
-    const reader = response.body.getReader();
 
     const stream = new ReadableStream({
       async start(controller) {
@@ -1334,6 +1250,76 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
         let currentEventType = "";
 
         try {
+          // ── Phase 1: Research ──
+          if (canvasType && userText) {
+            controller.enqueue(statusEvent("Gathering profile data..."));
+            controller.enqueue(statusEvent("Researching your request..."));
+
+            const researchCtx = await canvasPreResearch(userText, canvasType);
+            if (researchCtx) {
+              systemPrompt += researchCtx;
+              console.log(`[Chat] canvas pre-research injected (${researchCtx.length} chars)`);
+              controller.enqueue(statusEvent("Research complete — analyzing data..."));
+            }
+
+            controller.enqueue(statusEvent("Building canvas..."));
+          } else if (!canvasType && userText && needsWebSearch(userText)) {
+            controller.enqueue(statusEvent("Searching for latest data..."));
+            const results = await braveSearch(userText, 5);
+            if (results.length > 0) {
+              const searchCtx = formatSearchResults("Web search", results);
+              systemPrompt += `\n\nWEB SEARCH RESULTS (use these for accurate, current information):\n${searchCtx}\n\nUse these results to ground your response in real data. Do not fabricate information that contradicts these results.`;
+              console.log(`[Chat] regular search injected (${searchCtx.length} chars)`);
+            }
+          }
+
+          // ── Phase 2: LLM call ──
+          const fullMessages = [
+            { role: "system", content: systemPrompt },
+            ...messages,
+          ];
+
+          console.log(`[Chat] conversation=${convId} sending ${fullMessages.length} messages (${messages.length} history + system), agents=${agentsList.length}`);
+
+          const response = await fetch(openclawUrl + "/chat/completions", {
+            method: "POST",
+            headers: {
+              "Authorization": "Bearer " + openclawToken,
+              "Content-Type": "application/json",
+              "x-openclaw-agent-id": "main",
+            },
+            body: JSON.stringify({
+              model: openclawModel,
+              messages: fullMessages,
+              stream: true,
+              max_tokens: isFreeUser ? 800 : (canvasType ? 4096 : 2048),
+              ...(canvasType ? { temperature: 0 } : {}),
+            }),
+          });
+
+          if (!response.ok) {
+            const err = await response.text();
+            console.error("OpenClaw error:", response.status, err);
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: "Sorry, I encountered an error. Please try again." })}\n\n`));
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+            return;
+          }
+
+          if (!response.body) {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ text: "No response received." })}\n\n`));
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+            controller.close();
+            return;
+          }
+
+          if (canvasType) {
+            controller.enqueue(statusEvent("Generating your deliverable..."));
+          }
+
+          // ── Phase 3: Stream LLM response ──
+          const reader = response.body.getReader();
+
           while (true) {
             const { done, value } = await reader.read();
             if (done) break;

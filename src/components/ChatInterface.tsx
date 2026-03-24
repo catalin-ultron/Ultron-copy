@@ -19,8 +19,6 @@ type ChatMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
-  /** Clean display text for user messages (hides template data) */
-  displayContent?: string;
   status?: string;
   created_at: string;
 };
@@ -663,12 +661,7 @@ const AGENTS = [
   { id: "sentinel", label: "Sentinel", description: "Infrastructure & monitoring", icon: Shield, color: "#F87171", examples: ["Audit my website", "Check SSL certificates", "Monitor uptime"] },
 ];
 
-const THINKING_MESSAGES = [
-  "Ultron is thinking...",
-  "Activating neural pathways...",
-  "Processing at lightspeed...",
-  "Assembling your answer...",
-];
+const DEFAULT_STATUS = "Thinking...";
 
 // ── Category pills for empty state (Claude-style) ────────────────────────────
 const CATEGORY_PILLS: { icon: React.ComponentType<{ className?: string }>; label: string; prompt: string; suggestions: { label: string; prompt: string }[] }[] = [
@@ -1361,6 +1354,8 @@ export default function ChatInterface({
   const [moreSubOpen, setMoreSubOpen] = useState(false);
   const [selectedCanvas, setSelectedCanvas] = useState<string | null>(null);
   const [selectedTemplateName, setSelectedTemplateName] = useState<string | null>(null);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const [selectedTemplateData, setSelectedTemplateData] = useState<Record<string, any> | null>(null);
   const [selectedCategoryId, setSelectedCategoryId] = useState<Template["category"]>("sales");
   const [selectedStyle, setSelectedStyle] = useState("custom");
   // Template variable picker state
@@ -1379,7 +1374,9 @@ export default function ChatInterface({
   const [leadsSearch, setLeadsSearch] = useState("");
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [leadsLoading, setLeadsLoading] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [thinkingIndex, setThinkingIndex] = useState(0);
+  const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [chatCollapsed, setChatCollapsed] = useState(false);
   // Profile modal & context bar
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -1496,7 +1493,7 @@ export default function ChatInterface({
   useEffect(() => {
     if (!streaming) { setThinkingIndex(0); return; }
     const interval = setInterval(() => {
-      setThinkingIndex((prev) => (prev + 1) % THINKING_MESSAGES.length);
+      setThinkingIndex((prev) => prev + 1);
     }, 3000);
     return () => clearInterval(interval);
   }, [streaming]);
@@ -1615,8 +1612,10 @@ export default function ChatInterface({
     if (!input.trim() || streaming || dailyLimitReached) return;
 
     const userMessage = input.trim();
+    const currentTemplateData = selectedTemplateData;
     setInput("");
     setSelectedCanvas(null);
+    setSelectedTemplateData(null);
     setPickerVars([]);
     setPickerTemplate(null);
     setSelectedMemories([]);
@@ -1627,17 +1626,10 @@ export default function ChatInterface({
     setSlashFilter("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
 
-    // If the message contains template data (JSON reference structure), show a clean version
-    const templateDataPattern = /\n\nUse this as a reference structure:\n\{[\s\S]*\}$/;
-    const cleanDisplay = templateDataPattern.test(userMessage)
-      ? userMessage.replace(templateDataPattern, "").trim()
-      : undefined;
-
     const userMsg: ChatMessage = {
       id: crypto.randomUUID(),
       role: "user",
       content: userMessage,
-      displayContent: cleanDisplay,
       created_at: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, userMsg]);
@@ -1670,6 +1662,7 @@ export default function ChatInterface({
           department,
           conversationId,
           canvasType: selectedCanvas,
+          templateData: currentTemplateData || undefined,
           attachedMemories: selectedMemories.length > 0 ? selectedMemories.map(m => ({ id: m.id, text: m.text, agent: m.agent, tags: m.tags })) : undefined,
           attachedLeads: selectedLeads.length > 0 ? selectedLeads.map(l => ({ id: l.id, name: l.name, company: l.company, title: l.title, email: l.email, score: l.score, status: l.status })) : undefined,
         }),
@@ -1702,6 +1695,7 @@ export default function ChatInterface({
           };
           setMessages((prev) => [...prev, creditMsg]);
           setStreaming(false);
+      setStreamStatus(null);
           setStreamingMsgId(null);
           return;
         }
@@ -1712,6 +1706,7 @@ export default function ChatInterface({
           setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
           setDailyLimitReached(true);
           setStreaming(false);
+      setStreamStatus(null);
           setStreamingMsgId(null);
           return;
         }
@@ -1740,12 +1735,14 @@ export default function ChatInterface({
               try {
                 const parsed = JSON.parse(data);
                 if (parsed.status) {
+                  setStreamStatus(parsed.status);
                   setMessages((prev) =>
                     prev.map((m) => m.id === assistantMsg.id ? { ...m, status: parsed.status } : m)
                   );
                 }
                 if (parsed.text) {
                   fullContent += parsed.text;
+                  setStreamStatus(null);
                   setMessages((prev) =>
                     prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
                   );
@@ -1782,6 +1779,7 @@ export default function ChatInterface({
       }
     } finally {
       setStreaming(false);
+      setStreamStatus(null);
       setStreamingMsgId(null);
       abortControllerRef.current = null;
       // Notify parent AFTER stream is done so useEffect doesn't wipe messages mid-stream
@@ -2077,12 +2075,12 @@ export default function ChatInterface({
                       )
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
-                        {msg.displayContent || msg.content}
+                        {msg.content}
                       </div>
                     )
                   ) : (
                     <span className="inline-flex items-center gap-2">
-                      <span className="text-xs animate-pulse text-[#DA4E24]">{THINKING_MESSAGES[thinkingIndex]}</span>
+                      <span className="text-xs animate-pulse text-white/40">{streamStatus || DEFAULT_STATUS}</span>
                     </span>
                   )}
                 </div>
@@ -2386,12 +2384,11 @@ export default function ChatInterface({
                               setSelectedTemplateName(tmpl.name);
                               setCanvasOpen(false);
                               // Build a rich prompt with defaultData context
-                              const dataHint = tmpl.defaultData ? `\n\nUse this as a reference structure:\n${JSON.stringify(tmpl.defaultData, null, 2)}` : "";
+                              // Store template defaultData separately — sent to API, not embedded in message
+                              setSelectedTemplateData(tmpl.defaultData || null);
                               if (tmpl.variables && tmpl.variables.length > 0) {
-                                // Build prompt with [key] placeholders matching template variable keys
                                 const varPlaceholders = tmpl.variables.map(v => `[${v.key}]`).join(", ");
-                                const fullPrompt = `Create a ${tmpl.name} for ${varPlaceholders}. ${tmpl.description}${dataHint}`;
-                                // Pass the template's own variable definitions directly to TemplatePicker
+                                const fullPrompt = `Create a ${tmpl.name} for ${varPlaceholders}. ${tmpl.description}`;
                                 const pickerVariables: TemplateVariable[] = tmpl.variables.map(v => ({
                                   key: v.key,
                                   label: v.label,
@@ -2403,8 +2400,7 @@ export default function ChatInterface({
                                 setPickerVars(pickerVariables);
                                 setInput("");
                               } else {
-                                // No variables — set prompt directly
-                                const prompt = `Create a ${tmpl.name}. ${tmpl.description}${dataHint}`;
+                                const prompt = `Create a ${tmpl.name}. ${tmpl.description}`;
                                 if (!input.trim()) {
                                   setInput(prompt);
                                   setTimeout(() => textareaRef.current?.focus(), 0);
