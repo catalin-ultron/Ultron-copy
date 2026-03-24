@@ -260,12 +260,6 @@ function ProfileSettingsModal({ open, onClose, profile, onSaved }: {
             <p className="text-sm text-[rgba(255,255,255,0.45)] mt-1">Configure how Ultron understands your business</p>
           </div>
           <div className="flex items-center gap-2">
-            <Link href="/dashboard/settings" className="text-[rgba(255,255,255,0.4)] hover:text-white transition-colors p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)]" title="Account Settings">
-              <Settings className="w-4 h-4" />
-            </Link>
-            <button onClick={onClose} className="text-[rgba(255,255,255,0.4)] hover:text-white transition-colors p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)]">
-              <X className="w-4 h-4" />
-            </button>
           </div>
         </div>
 
@@ -440,12 +434,10 @@ function ProfileSettingsModal({ open, onClose, profile, onSaved }: {
         {/* Footer */}
         <div className="border-t border-[rgba(255,255,255,0.08)]" />
         <div className="flex items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-1.5 rounded-full bg-[rgba(255,255,255,0.08)] overflow-hidden">
-              <div className="h-full rounded-full bg-white transition-all duration-300" style={{ width: `${completeness}%` }} />
-            </div>
-            <span className="text-xs text-[rgba(255,255,255,0.45)]">{completeness}%</span>
-          </div>
+          <Link href="/dashboard/settings" className="flex items-center gap-1.5 text-[rgba(255,255,255,0.4)] hover:text-white transition-colors px-2 py-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)]" title="Account Settings">
+            <Settings className="w-4 h-4" />
+            <span className="text-xs">Settings</span>
+          </Link>
           <div className="flex items-center gap-3">
             <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] transition-colors">Cancel</button>
             <button onClick={handleSave} disabled={saving} className="px-5 py-2 rounded-lg text-sm bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)] transition-colors font-medium disabled:opacity-50">
@@ -1681,7 +1673,7 @@ export default function ChatInterface({
   return (
     <div className="flex flex-col h-full bg-[#1a1a1a]">
       {/* Top session header bar */}
-      <div className="flex items-center gap-3 px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] bg-[#0A0A0A] flex-shrink-0">
+      <div className="flex items-center gap-3 px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex-shrink-0">
         <div className="flex items-center gap-2.5">
           <Image src="/logo.png" alt="Ultron" width={20} height={20} className="flex-shrink-0" />
         </div>
