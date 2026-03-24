@@ -56,6 +56,13 @@ const registry: Record<string, React.ComponentType<any>> = {
   decision_tree: dynamic(() => import("./DecisionTree"), { ssr: false }),
   swot_grid: dynamic(() => import("./SwotGrid"), { ssr: false }),
   radar_chart: dynamic(() => import("./RadarChart"), { ssr: false }),
+  carousel: dynamic(() => import("./Carousel"), { ssr: false }),
+  metrics_dashboard: dynamic(() => import("./MetricsDashboard"), { ssr: false }),
+  text_cards: dynamic(() => import("./TextCards"), { ssr: false }),
+  data_table: dynamic(() => import("./DataTable"), { ssr: false }),
+  structured_doc: dynamic(() => import("./StructuredDoc"), { ssr: false }),
+  positioning_map: dynamic(() => import("./PositioningMap"), { ssr: false }),
+  infographic: dynamic(() => import("./Infographic"), { ssr: false }),
 };
 
 // ---------------------------------------------------------------------------

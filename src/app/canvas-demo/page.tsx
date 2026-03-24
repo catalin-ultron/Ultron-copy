@@ -601,9 +601,150 @@ const radarChartData = {
 };
 
 
+// ─── NEW COMPONENT DATA ─────────────────────────────────────
+
+const carouselData = {
+  title: "5 Rules of Clean Design",
+  slides: [
+    { id: "s1", heading: "5 Rules of Clean Design", body: "A visual guide to creating designs that breathe, communicate, and convert.", layout: "title" as const, footnote: "Swipe to learn →" },
+    { id: "s2", heading: "1. Whitespace Is Not Wasted Space", layout: "do_dont" as const, items: [{ label: "Use at least 40px padding between sections", type: "do" as const }, { label: "Cram every pixel with content", type: "dont" as const }] },
+    { id: "s3", heading: "2. Limit Your Typefaces", body: "Stick to 2 fonts maximum — one for headings, one for body.", layout: "do_dont" as const, items: [{ label: "Pair a bold sans-serif heading with a clean body font", type: "do" as const }, { label: 'Use 5 different fonts to "add variety"', type: "dont" as const }] },
+    { id: "s4", heading: "3. Use Color with Purpose", layout: "list" as const, items: [{ label: "1 primary color for CTAs and key actions" }, { label: "1-2 secondary colors for accents" }, { label: "Neutral palette for text and backgrounds" }, { label: "Semantic colors for feedback (success, error, warning)" }] },
+    { id: "s5", heading: '"Good design is as little design as possible."', body: "— Dieter Rams", layout: "quote" as const },
+    { id: "s6", heading: "Start Applying These Rules Today", body: "Pick one rule, apply it to your next project, and see the difference.\n\nFollow for more design tips.", layout: "cta" as const },
+  ],
+  style: "light" as const,
+  branding: { name: "Ultron Design", handle: "@ultronhq" },
+  insights: ["Carousels get 3x more engagement than static posts on LinkedIn", "Keep each slide to one core idea for maximum retention"],
+};
+
+const tractionData = {
+  title: "3 Stages to €1M ARR — Traction Dashboard",
+  period: "Q1 2026",
+  kpis: [
+    { label: "ARR", value: "€320,000", change: "+42% QoQ", trend: "up" as const, status: "good" as const },
+    { label: "MRR", value: "€26,700", change: "+18% MoM", trend: "up" as const, status: "good" as const },
+    { label: "Paying Customers", value: "38", change: "+8 this quarter", trend: "up" as const, status: "good" as const },
+    { label: "MoM Growth Rate", value: "18%", change: "+3pp", trend: "up" as const, status: "good" as const },
+    { label: "Current Stage", value: "Stage 2: Focus Mode", change: "Entered at €100K ARR", trend: "up" as const, status: "good" as const },
+  ],
+  stages: [
+    { name: "Stage 1: Hustle Mode", range: "€0 – €100K ARR", status: "completed" as const, description: "Run tests, validate hypotheses, and experiment with GTM.", milestones: ["Problem-Solution Fit validated", "First 10 paying customers", "Identified 2-3 channels"] },
+    { name: "Stage 2: Focus Mode", range: "€100K – €1M ARR", status: "active" as const, description: "1 ICP, 1 use case, 1-2 channels. Build GTM Playbook V1.", milestones: ["Narrowed to 1 ICP", "Standardized sales process", "Primary channel producing pipeline"] },
+    { name: "Stage 3: Expansion Mode", range: "€1M+ ARR", status: "upcoming" as const, description: "New ICPs, new use cases, new channels. Scale the GTM machine.", milestones: ["Expand to 2-3 ICPs", "Launch 2+ new channels", "Build SDR/BDR team"] },
+  ],
+  chart: {
+    type: "area" as const,
+    data: [
+      { name: "Jan '25", value: 15000 }, { name: "Mar '25", value: 28000 }, { name: "May '25", value: 48000 },
+      { name: "Jul '25", value: 72000 }, { name: "Sep '25", value: 100000 }, { name: "Nov '25", value: 145000 },
+      { name: "Jan '26", value: 210000 }, { name: "Mar '26", value: 320000 },
+    ],
+  },
+  breakdown: [
+    { label: "Problem-Solution Fit", value: "Achieved", percentage: 100 },
+    { label: "Product-Market Fit", value: "In Progress", percentage: 65 },
+    { label: "GTM Fit", value: "Upcoming", percentage: 15 },
+  ],
+  insights: [
+    "Currently in Stage 2 (Focus Mode) at €320K ARR — on track to reach €1M ARR by Q4 2026",
+    "At 18% MoM growth, the math works: €320K → €1M ARR in ~7 months",
+    "Key risk: premature expansion into new ICPs before the core playbook is proven",
+  ],
+};
+
+const hookCardsData = {
+  title: "Hook Formulas for Sales Content",
+  cards: [
+    { id: "h1", category: "Curiosity Gap", hook: "I discovered something about [topic] that nobody talks about.", example: 'I discovered something about hiring that nobody talks about. The best candidates never apply.', platform: "linkedin", color: "#6366F1" },
+    { id: "h2", category: "Contrarian Take", hook: "Unpopular opinion: Everything you know about [topic] is wrong.", example: "Unpopular opinion: Multitasking isn't killing your productivity — context-switching without systems is.", platform: "twitter", color: "#EC4899" },
+    { id: "h3", category: "Stat Opener", hook: "[Number]% of [group] fail at [topic]. Here's what the other [remaining]% do differently.", example: "92% of New Year's resolutions fail by February. Here's what the 8% do differently.", platform: "linkedin", color: "#14B8A6" },
+    { id: "h4", category: "Story Hook", hook: "[Time] ago, I [starting point]. Today, I [result]. Here's the full story:", example: "18 months ago, I was burning out at 80-hour weeks. Today, I work 35 hours and earn 3x more.", platform: "linkedin", color: "#F59E0B" },
+    { id: "h5", category: "Bold Claim", hook: "[Topic] is a solved problem. Most people just overcomplicate it.", example: "Content creation is a solved problem. Here's the 30-minute system I use for a week of content.", platform: "twitter", color: "#EF4444" },
+    { id: "h6", category: "How-To", hook: "How to [achieve outcome] (even if [common objection]):", example: "How to build a personal brand on LinkedIn (even if you have zero followers).", platform: "linkedin", color: "#22C55E" },
+  ],
+  insights: ["The first line determines 80% of engagement", "Curiosity Gap and Story Hooks perform best on LinkedIn"],
+};
+
+const capTableData = {
+  title: "Capitalization Table — Post Series A",
+  columns: [
+    { key: "shareholder", label: "Shareholder", type: "text" as const },
+    { key: "shareClass", label: "Share Class", type: "text" as const },
+    { key: "shares", label: "Shares", type: "number" as const },
+    { key: "ownership", label: "Ownership %", type: "percentage" as const },
+    { key: "invested", label: "Invested", type: "currency" as const },
+    { key: "valuation", label: "Value at $25M", type: "currency" as const },
+  ],
+  rows: [
+    { shareholder: "Sarah Chen (CEO)", shareClass: "Common", shares: 3000000, ownership: 30.0, invested: "$25,000", valuation: "$7,500,000" },
+    { shareholder: "Marcus Rodriguez (CTO)", shareClass: "Common", shares: 2500000, ownership: 25.0, invested: "$25,000", valuation: "$6,250,000" },
+    { shareholder: "Sequoia Capital", shareClass: "Series A Preferred", shares: 2000000, ownership: 20.0, invested: "$5,000,000", valuation: "$5,000,000" },
+    { shareholder: "First Round Capital", shareClass: "Seed Preferred", shares: 1000000, ownership: 10.0, invested: "$1,500,000", valuation: "$2,500,000" },
+    { shareholder: "Angel Investors (3)", shareClass: "Seed Preferred", shares: 500000, ownership: 5.0, invested: "$500,000", valuation: "$1,250,000" },
+    { shareholder: "ESOP", shareClass: "Options (Common)", shares: 1000000, ownership: 10.0, invested: "—", valuation: "$2,500,000" },
+  ],
+  totals: { shareholder: "Total", shareClass: "—", shares: 10000000, ownership: 100.0, invested: "$7,050,000", valuation: "$25,000,000" },
+  insights: ["Founders retain 55% combined post-Series A", "ESOP at 10% — plan to expand to 15% before Series B"],
+};
+
+const proposalData = {
+  title: "Proposal: Platform Implementation for Acme Corp",
+  subtitle: "Prepared by Ultron",
+  sections: [
+    { heading: "Executive Summary", content: "This proposal outlines our recommended approach to Platform Implementation for Acme Corp. Based on our discovery conversations, we understand that Acme Corp is looking to streamline operations and drive measurable revenue growth." },
+    { heading: "Problem Statement", content: "Acme Corp currently faces several challenges limiting growth:", items: ["Manual processes consuming 15+ hours per week", "Lack of pipeline visibility and forecasting accuracy", "Fragmented tool stack creating data silos", "Inability to scale without proportional headcount"] },
+    { heading: "Proposed Solution", content: "We recommend a phased implementation:", items: ["Phase 1 (Weeks 1-2): Core setup, data migration, CRM integration", "Phase 2 (Weeks 3-4): Workflow automation and team onboarding", "Phase 3 (Weeks 5-6): Advanced analytics and custom reporting", "Phase 4 (Ongoing): Optimization and quarterly business reviews"] },
+    { heading: "Pricing", content: "Pricing aligned with Acme Corp's growth:", items: ["Platform License: $4,000/month (annual)", "Implementation: $8,000 one-time", "Dedicated CSM: Included", "Annual total: $56,000 (15% savings vs. monthly)"], type: "highlight" as const },
+    { heading: "Next Steps", content: "To move forward:", items: ["Schedule 30-min alignment call with stakeholders", "Complete technical requirements questionnaire", "Review and sign the MSA", "Set target go-live date"], type: "callout" as const },
+  ],
+  metadata: { client: "Acme Corp", date: "March 2026", version: "1.0" },
+};
+
+const positioningData = {
+  title: "Positioning Canvas — Ultron",
+  anchors: [
+    { dimension: "Target Audience", your_product: "Mid-market B2B SaaS (50-500 employees)", competitors: { "Zapier": "SMB and prosumers (1-50 employees)", "Relevance AI": "Enterprise (1000+ employees)" } },
+    { dimension: "Key Differentiator", your_product: "AI-powered automation with human-in-the-loop control", competitors: { "Zapier": "Breadth of integrations (7000+ apps)", "Relevance AI": "Enterprise-grade multi-step chains" } },
+    { dimension: "Buying Process", your_product: "2-4 week evaluation, champion + VP approval", competitors: { "Zapier": "Same-day sign-up, credit card", "Relevance AI": "3-6 month procurement with legal" } },
+    { dimension: "Channel Alignment", your_product: "Product-led growth + outbound sales hybrid", competitors: { "Zapier": "Pure PLG, self-serve only", "Relevance AI": "Enterprise field sales" } },
+    { dimension: "Budget Sensitivity", your_product: "Value-oriented — transparent pricing, quick ROI", competitors: { "Zapier": "Freemium-led, low willingness to pay", "Relevance AI": "Premium pricing, long procurement" } },
+  ],
+  recommendation: "The mid-market gap between Zapier (too simple) and Relevance AI (too complex) is our sweet spot. Double down on the 'AI + human control' narrative.",
+  insights: ["Ultron occupies a distinct mid-market position", "The hybrid PLG + sales motion is a competitive moat", "Biggest risk: being perceived as too complex for SMB, too small for enterprise"],
+};
+
+const infographicData = {
+  title: "SaaS Growth Metrics That Matter",
+  subtitle: "The key numbers every SaaS founder should track for sustainable growth.",
+  sections: [
+    { heading: "Revenue Health", type: "stat" as const, items: [
+      { label: "Net Revenue Retention", value: "120%+", detail: "Best-in-class SaaS companies retain and expand existing revenue", icon: "trending-up" },
+      { label: "Gross Margin", value: "70-80%", detail: "Target range for healthy SaaS unit economics", icon: "percent" },
+      { label: "ARR Growth", value: "3x 3x 2x 2x 2x", detail: "T2D3 growth trajectory from $2M to $100M+ ARR", icon: "zap" },
+    ]},
+    { heading: "Customer Acquisition", type: "comparison" as const, items: [
+      { label: "CAC Payback Period", value: "< 18 months", detail: "Time to recover full customer acquisition cost" },
+      { label: "LTV:CAC Ratio", value: "3:1 or higher", detail: "Below 3:1 signals overspending" },
+      { label: "Magic Number", value: "> 0.75", detail: "Net new ARR / S&M spend. Above 1.0 = highly efficient" },
+    ]},
+    { heading: "Efficiency", type: "flow" as const, items: [
+      { label: "Rule of 40", value: "Growth % + Profit % ≥ 40", detail: "Top quartile exceeds 60" },
+      { label: "Burn Multiple", value: "< 1.5x", detail: "Net burn / net new ARR. Below 1x is exceptional" },
+      { label: "ARR per Employee", value: "$150K-$300K", detail: "Best-in-class exceeds $300K" },
+    ]},
+    { heading: "What Top Operators Say", type: "quote" as const, items: [
+      { label: "Jason Lemkin", value: '"If NRR is above 120%, almost everything else fixes itself."', detail: "Founder, SaaStr" },
+    ]},
+  ],
+  source: "Compiled from OpenView, Bessemer, SaaStr benchmarks (2025)",
+  insights: ["Focus on NRR above all else — it compounds", "Track leading indicators (activation, engagement) not just lagging ones"],
+};
+
 // ─── SECTIONS ───────────────────────────────────────────────
 
 const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknown> }> = [
+  // ── Original 16 components ──
   { title: "Competitor Battle Map", type: "comparison_table", data: comparisonData },
   { title: "Sales Pipeline", type: "kanban", data: kanbanData },
   { title: "SEO Health Check", type: "score_card", data: scoreCardData },
@@ -620,6 +761,14 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Lead Qualification Flow", type: "decision_tree", data: decisionTreeData },
   { title: "GTM SWOT Analysis", type: "swot_grid", data: swotGridData },
   { title: "GTM Readiness Radar", type: "radar_chart", data: radarChartData },
+  // ── NEW: 7 new canvas types ──
+  { title: "Carousel — Clean Design Tips", type: "carousel", data: carouselData },
+  { title: "Traction Dashboard — 3 Stages to €1M ARR", type: "metrics_dashboard", data: tractionData },
+  { title: "Hook Generator", type: "text_cards", data: hookCardsData },
+  { title: "Cap Table — Post Series A", type: "data_table", data: capTableData },
+  { title: "Sales Proposal", type: "structured_doc", data: proposalData },
+  { title: "Positioning Canvas", type: "positioning_map", data: positioningData },
+  { title: "SaaS Growth Metrics Infographic", type: "infographic", data: infographicData },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────
@@ -636,7 +785,7 @@ export default function CanvasDemoPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">Ultron Canvas</h1>
-              <p className="text-xs text-white/30 mt-0.5">Visual component library &middot; Internal review</p>
+              <p className="text-xs text-white/30 mt-0.5">23 visual components &middot; 32 templates &middot; 5 categories</p>
             </div>
           </div>
           <p className="text-sm text-white/40 max-w-xl leading-relaxed">
