@@ -41,7 +41,7 @@ export interface RenderOptions {
  * The prompt describes what the slide should contain; we convert it into
  * a well-structured HTML layout with CSS styling.
  */
-function buildSlideHtml(
+export function buildSlideHtml(
   prompt: string,
   style: string,
   slideIndex: number,
