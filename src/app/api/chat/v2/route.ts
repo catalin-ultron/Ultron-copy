@@ -24,11 +24,36 @@ export const maxDuration = 120;
 // ─── Constants ──────────────────────────────────────────────────────────────
 
 const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
-const DEFAULT_MODEL = "claude-sonnet-4-6";
+const MODEL_SONNET = "claude-sonnet-4-6";
+const MODEL_HAIKU = "claude-haiku-4-5-20251001";
+
+// Pricing per token (USD)
+const PRICING: Record<string, { input: number; output: number; cacheRead: number; cacheWrite: number }> = {
+  [MODEL_SONNET]: { input: 3 / 1_000_000, output: 15 / 1_000_000, cacheRead: 0.3 / 1_000_000, cacheWrite: 3.75 / 1_000_000 },
+  [MODEL_HAIKU]:  { input: 0.8 / 1_000_000, output: 4 / 1_000_000, cacheRead: 0.08 / 1_000_000, cacheWrite: 1 / 1_000_000 },
+};
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+
+// ─── Model routing — cheap model for simple messages ────────────────────────
+
+function pickModel(message: string, isFreeUser: boolean, canvasType?: string): string {
+  // Canvas generation always needs Sonnet (structured JSON output)
+  if (canvasType) return MODEL_SONNET;
+
+  // Paid users always get Sonnet
+  if (!isFreeUser) return MODEL_SONNET;
+
+  // Free users: route simple messages to Haiku
+  const wordCount = message.trim().split(/\s+/).length;
+  const isSimple =
+    wordCount < 40 &&
+    !/\b(compare|analysis|analyze|research|strategy|plan|audit|review|breakdown|detailed|comprehensive|in[- ]depth)\b/i.test(message);
+
+  return isSimple ? MODEL_HAIKU : MODEL_SONNET;
+}
 
 // ─── Convert OpenAI tool format → Anthropic tool format ─────────────────────
 
@@ -163,8 +188,8 @@ ${integrations}`;
 - Use get_pipeline_stats for dashboard-level pipeline overviews
 - Multiple tools can be called simultaneously — use this to parallelize research`;
 
-  // Always inject canvas capability (even in non-template mode)
-  if (!canvasType) {
+  // Canvas capabilities — only for paid users (saves ~1500 input tokens for free tier)
+  if (!canvasType && !isFreeUser) {
     prompt += `\n\n## VISUAL CANVAS BLOCKS
 You have access to rich visual components you can use ANY TIME a response would benefit from structured visualization. To use one, include a JSON code fence in your response:
 
@@ -197,8 +222,6 @@ You can mix normal text before/after the JSON block. Use these **proactively** w
 - \`positioning_map\` — competitive positioning across dimensions. Schema: anchors with your_product vs competitors
 - \`infographic\` — stat-heavy overviews with mixed section types. Schema: sections with type (stat/list/comparison/flow)
 - \`roi_calculator\` — ROI analysis with cost breakdowns. Schema: inputs, calculations, breakdown
-- \`mermaid\` — flowcharts, sequence diagrams, Gantt charts, entity-relationship diagrams, state diagrams, pie charts, user journeys. Schema: code (Mermaid syntax string). Use standard Mermaid syntax (graph TD, sequenceDiagram, gantt, erDiagram, stateDiagram-v2, pie, journey). Great for process flows, architecture, workflows, org structures.
-
 **RULES for canvas blocks:**
 - Always include \`"insights"\` (2-3 items) and \`"recommendations"\` (2-3 items) in the data
 - NEVER fabricate specific dollar amounts, percentages, or statistics — use qualitative assessments
@@ -445,7 +468,9 @@ RULES:
     // ── Prepare tools (Anthropic format) ────────────────────────────────
     const useTools = !canvasType && !isFreeUser;
     const anthropicTools = useTools ? toAnthropicTools() : [];
-    const maxTokens = canvasType ? 8192 : 4096;
+    const selectedModel = pickModel(message, isFreeUser, canvasType);
+    // Free users: 2048 tokens. Paid: 4096 normal, 8192 canvas.
+    const maxTokens = isFreeUser ? 2048 : canvasType ? 8192 : 4096;
 
     // ── Build the response stream ───────────────────────────────────────
     const stream = new ReadableStream({
@@ -469,6 +494,11 @@ RULES:
           // ── Anthropic tool-use loop ───────────────────────────────────
           const MAX_TOOL_ROUNDS = 5;
           let toolRound = 0;
+          // Accumulate actual token usage across all rounds for billing
+          let totalInputTokens = 0;
+          let totalOutputTokens = 0;
+          let totalCacheReadTokens = 0;
+          let totalCacheCreationTokens = 0;
 
           // Anthropic conversation: system is separate, messages alternate user/assistant
           const anthropicMessages: Array<{
@@ -479,10 +509,15 @@ RULES:
           while (toolRound <= MAX_TOOL_ROUNDS) {
             const isLastRound = toolRound === MAX_TOOL_ROUNDS;
 
+            // System prompt as cacheable content blocks
+            const systemBlocks: Array<{ type: "text"; text: string; cache_control?: { type: "ephemeral" } }> = [
+              { type: "text", text: systemPrompt, cache_control: { type: "ephemeral" } },
+            ];
+
             const body: Record<string, unknown> = {
-              model: DEFAULT_MODEL,
+              model: selectedModel,
               max_tokens: maxTokens,
-              system: systemPrompt,
+              system: systemBlocks,
               messages: anthropicMessages,
               stream: true,
             };
@@ -497,6 +532,7 @@ RULES:
                 "Content-Type": "application/json",
                 "x-api-key": anthropicKey,
                 "anthropic-version": "2023-06-01",
+                "anthropic-beta": "prompt-caching-2024-07-31",
               },
               body: JSON.stringify(body),
             });
@@ -543,6 +579,11 @@ RULES:
             let currentToolId = "";
             let currentToolName = "";
             let stopReason = "";
+            // Track actual API usage for accurate billing
+            let roundInputTokens = 0;
+            let roundOutputTokens = 0;
+            let roundCacheReadTokens = 0;
+            let roundCacheCreationTokens = 0;
 
             while (true) {
               const { done, value } = await reader.read();
@@ -561,6 +602,16 @@ RULES:
                   const parsed = JSON.parse(data);
 
                   switch (parsed.type) {
+                    case "message_start": {
+                      const usage = parsed.message?.usage;
+                      if (usage) {
+                        roundInputTokens += usage.input_tokens || 0;
+                        roundCacheReadTokens += usage.cache_read_input_tokens || 0;
+                        roundCacheCreationTokens += usage.cache_creation_input_tokens || 0;
+                      }
+                      break;
+                    }
+
                     case "content_block_start": {
                       const block = parsed.content_block;
                       if (block?.type === "tool_use") {
@@ -626,12 +677,21 @@ RULES:
                       if (parsed.delta?.stop_reason) {
                         stopReason = parsed.delta.stop_reason;
                       }
+                      if (parsed.usage?.output_tokens) {
+                        roundOutputTokens += parsed.usage.output_tokens;
+                      }
                       break;
                     }
                   }
                 } catch { /* skip unparseable */ }
               }
             }
+
+            // Accumulate this round's token usage
+            totalInputTokens += roundInputTokens;
+            totalOutputTokens += roundOutputTokens;
+            totalCacheReadTokens += roundCacheReadTokens;
+            totalCacheCreationTokens += roundCacheCreationTokens;
 
             // ── Check if model wants to call tools ──────────────────────
             if (stopReason === "tool_use" && toolUseBlocks.length > 0 && !isLastRound) {
@@ -730,13 +790,16 @@ RULES:
             const creditAdmin = createClient(supabaseUrl, supabaseServiceKey);
             (async () => {
               try {
-                const inputChars = messages.reduce((sum, m) => sum + (typeof m.content === "string" ? m.content.length : 0), 0);
-                const outputChars = fullResponse.length;
-                const inputTokens = inputChars / 4;
-                const outputTokens = outputChars / 4;
-                const inputCost = inputTokens * 0.000003;
-                const outputCost = outputTokens * 0.000015;
-                const totalCost = Math.max(inputCost + outputCost, 0.001);
+                // Use actual API token usage for accurate billing
+                const rates = PRICING[selectedModel] || PRICING[MODEL_SONNET];
+                const uncachedInput = Math.max(0, totalInputTokens - totalCacheReadTokens - totalCacheCreationTokens);
+                const inputCost = uncachedInput * rates.input;
+                const cacheReadCost = totalCacheReadTokens * rates.cacheRead;
+                const cacheWriteCost = totalCacheCreationTokens * rates.cacheWrite;
+                const outputCost = totalOutputTokens * rates.output;
+                const totalCost = Math.max(inputCost + cacheReadCost + cacheWriteCost + outputCost, 0.001);
+
+                console.log(`[Chat v2] Cost: $${totalCost.toFixed(4)} (model=${selectedModel} in=${totalInputTokens} out=${totalOutputTokens} cacheRead=${totalCacheReadTokens} cacheWrite=${totalCacheCreationTokens})`);
 
                 // Atomic decrement — safe under concurrent requests
                 await creditAdmin.rpc("decrement_credits", {
@@ -747,7 +810,7 @@ RULES:
                   user_id: userId,
                   amount: -totalCost,
                   type: "usage",
-                  description: "Chat message (v2)",
+                  description: `Chat message (v2) — ${selectedModel.includes("haiku") ? "Haiku" : "Sonnet"}`,
                 });
               } catch (creditErr) {
                 console.error("[Chat v2] Credit deduction error:", creditErr);
@@ -782,6 +845,7 @@ RULES:
         Connection: "keep-alive",
         "X-Conversation-Id": convId || "",
         "X-Plan": userPlan,
+        "X-Model": selectedModel,
       },
     });
   } catch (error) {
