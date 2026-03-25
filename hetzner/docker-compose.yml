@@ -1,0 +1,157 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Ultron MCP Servers — Docker Compose for Hetzner CPX32
+#
+# Each MCP server runs as a container using Supergateway to wrap stdio-based
+# MCP servers into HTTP endpoints that Ultron (Vercel) can call.
+#
+# Usage:
+#   1. Copy .env.mcp.example → .env.mcp and fill in your API tokens
+#   2. docker compose up -d
+#   3. Set the *_MCP_URL env vars on Vercel pointing to your Hetzner IP
+#
+# Memory budget: ~1.5GB total (fits easily on CPX32 with 8GB RAM)
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+
+  # ── Puppeteer MCP — Browser automation (no auth needed) ──────────────────
+  puppeteer:
+    image: node:20-slim
+    container_name: mcp-puppeteer
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - SUPERGATEWAY_PORT=3001
+    command: >
+      sh -c "
+        apt-get update && apt-get install -y chromium --no-install-recommends &&
+        npm install -g @anthropic-ai/supergateway @modelcontextprotocol/server-puppeteer &&
+        PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+        npx @anthropic-ai/supergateway --stdio 'npx @modelcontextprotocol/server-puppeteer' --port 3001 --host 0.0.0.0
+      "
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:3001/health", "||", "exit", "1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  # ── Slack MCP — Workspace messaging ──────────────────────────────────────
+  slack:
+    image: node:20-slim
+    container_name: mcp-slack
+    restart: unless-stopped
+    ports:
+      - "3003:3003"
+    env_file: .env.mcp
+    command: >
+      sh -c "
+        npm install -g @anthropic-ai/supergateway @modelcontextprotocol/server-slack &&
+        npx @anthropic-ai/supergateway --stdio 'npx @modelcontextprotocol/server-slack' --port 3003 --host 0.0.0.0
+      "
+    mem_limit: 128m
+
+  # ── ClickUp MCP — Project management ────────────────────────────────────
+  clickup:
+    image: node:20-slim
+    container_name: mcp-clickup
+    restart: unless-stopped
+    ports:
+      - "3004:3004"
+    env_file: .env.mcp
+    command: >
+      sh -c "
+        npm install -g @anthropic-ai/supergateway &&
+        npm install -g @anthropic-ai/mcp-clickup 2>/dev/null ||
+        npm install -g @nicholasoxford/clickup-mcp-server 2>/dev/null ||
+        echo 'ClickUp MCP not yet available as npm package — install manually' &&
+        npx @anthropic-ai/supergateway --stdio 'npx @nicholasoxford/clickup-mcp-server' --port 3004 --host 0.0.0.0
+      "
+    mem_limit: 128m
+
+  # ── Airtable MCP — Database/spreadsheet ─────────────────────────────────
+  airtable:
+    image: node:20-slim
+    container_name: mcp-airtable
+    restart: unless-stopped
+    ports:
+      - "3005:3005"
+    env_file: .env.mcp
+    command: >
+      sh -c "
+        npm install -g @anthropic-ai/supergateway domdomegg/airtable-mcp-server &&
+        npx @anthropic-ai/supergateway --stdio 'npx airtable-mcp-server' --port 3005 --host 0.0.0.0
+      "
+    mem_limit: 128m
+
+  # ── Notion MCP — Notes, databases, pages ────────────────────────────────
+  notion:
+    image: node:20-slim
+    container_name: mcp-notion
+    restart: unless-stopped
+    ports:
+      - "3006:3006"
+    env_file: .env.mcp
+    command: >
+      sh -c "
+        npm install -g @anthropic-ai/supergateway @notionhq/notion-mcp-server &&
+        npx @anthropic-ai/supergateway --stdio 'npx @notionhq/notion-mcp-server' --port 3006 --host 0.0.0.0
+      "
+    mem_limit: 128m
+
+  # ── Stripe MCP — Payments, subscriptions ────────────────────────────────
+  stripe:
+    image: node:20-slim
+    container_name: mcp-stripe
+    restart: unless-stopped
+    ports:
+      - "3007:3007"
+    env_file: .env.mcp
+    command: >
+      sh -c "
+        npm install -g @anthropic-ai/supergateway @stripe/mcp &&
+        npx @anthropic-ai/supergateway --stdio 'npx @stripe/mcp --tools=all' --port 3007 --host 0.0.0.0
+      "
+    mem_limit: 128m
+
+  # ── HubSpot MCP — CRM, contacts, deals ─────────────────────────────────
+  hubspot:
+    image: node:20-slim
+    container_name: mcp-hubspot
+    restart: unless-stopped
+    ports:
+      - "3008:3008"
+    env_file: .env.mcp
+    command: >
+      sh -c "
+        npm install -g @anthropic-ai/supergateway @hubspot/mcp-server &&
+        npx @anthropic-ai/supergateway --stdio 'npx @hubspot/mcp-server' --port 3008 --host 0.0.0.0
+      "
+    mem_limit: 128m
+
+  # ── Customer.io MCP — Email marketing automation ────────────────────────
+  customerio:
+    image: node:20-slim
+    container_name: mcp-customerio
+    restart: unless-stopped
+    ports:
+      - "3010:3010"
+    env_file: .env.mcp
+    command: >
+      sh -c "
+        npm install -g @anthropic-ai/supergateway customerio-mcp-server &&
+        npx @anthropic-ai/supergateway --stdio 'npx customerio-mcp-server' --port 3010 --host 0.0.0.0
+      "
+    mem_limit: 128m
+
+  # ── Existing: Cron Bridge (already running on Hetzner) ──────────────────
+  # Uncomment if you want to containerize the cron bridge too.
+  # cron-bridge:
+  #   build: ../cron-bridge
+  #   container_name: ultron-cron-bridge
+  #   restart: unless-stopped
+  #   ports:
+  #     - "3100:3100"
+  #   env_file: .env.mcp
+  #   mem_limit: 128m
