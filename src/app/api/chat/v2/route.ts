@@ -466,7 +466,17 @@ RULES:
               } else if (response.status === 529) {
                 userMsg = "The AI service is temporarily overloaded. Please try again in a moment.";
               }
+              fullResponse += userMsg;
               controller.enqueue(sse({ text: userMsg }));
+              // Save whatever response was accumulated before the error
+              if (fullResponse && convId) {
+                await supabase.from("messages").insert({
+                  conversation_id: convId,
+                  role: "assistant",
+                  content: fullResponse,
+                  channel: "web",
+                });
+              }
               controller.enqueue(encoder.encode("data: [DONE]\n\n"));
               controller.close();
               return;
@@ -703,6 +713,17 @@ RULES:
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Stream error";
           console.error("[Chat v2] Stream error:", msg);
+          // Save whatever was accumulated before the error
+          if (fullResponse && convId) {
+            try {
+              await supabase.from("messages").insert({
+                conversation_id: convId,
+                role: "assistant",
+                content: fullResponse,
+                channel: "web",
+              });
+            } catch { /* ignore save failure */ }
+          }
           controller.enqueue(sse({ error: msg }));
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
           controller.close();

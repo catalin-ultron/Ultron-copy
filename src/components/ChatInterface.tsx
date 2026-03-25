@@ -198,6 +198,7 @@ function ProfileSettingsModal({ open, onClose, profile, onSaved }: {
     industry: selectedIndustry,
     strategy: selectedStrategy,
   };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const completeness = calcCompleteness(currentProfile);
 
   const handleSave = async () => {
@@ -1490,74 +1491,79 @@ export default function ChatInterface({
       pendingToolEventsRef.current = pendingToolEvents;
 
       if (reader) {
+        let sseBuffer = ""; // Buffer incomplete lines across chunks
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split("\n");
+          sseBuffer += decoder.decode(value, { stream: true });
+          const lines = sseBuffer.split("\n");
+          sseBuffer = lines.pop() || ""; // Keep the last (potentially incomplete) line in buffer
           for (const line of lines) {
-            if (line.startsWith("data: ")) {
-              const data = line.slice(6);
-              if (data === "[DONE]") continue;
-              try {
-                const parsed = JSON.parse(data);
+            if (!line.startsWith("data: ")) continue;
+            const data = line.slice(6);
+            if (data === "[DONE]") continue;
+            try {
+              const parsed = JSON.parse(data);
 
-                // Status updates
-                if (parsed.status) {
-                  setStreamStatus(parsed.status);
-                  setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, status: parsed.status } : m)
-                  );
-                }
+              // Status updates
+              if (parsed.status) {
+                setStreamStatus(parsed.status);
+                setMessages((prev) =>
+                  prev.map((m) => m.id === assistantMsg.id ? { ...m, status: parsed.status } : m)
+                );
+              }
 
-                // Text content
-                if (parsed.text) {
-                  fullContent += parsed.text;
-                  setStreamStatus(null);
-                  setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, toolActivity: [...pendingToolEvents], status: undefined } : m)
-                  );
-                }
+              // Text content
+              if (parsed.text) {
+                fullContent += parsed.text;
+                setStreamStatus(null);
+                setMessages((prev) =>
+                  prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, toolActivity: [...pendingToolEvents], status: undefined } : m)
+                );
+              }
 
-                // Tool events (from v2 API)
-                if (parsed.tool) {
-                  // "update" phase merges into existing start event instead of adding a duplicate
-                  if (parsed.phase === "update") {
-                    const existing = pendingToolEvents.find(e => e.id === parsed.id && e.phase === "start");
-                    if (existing) {
-                      existing.input = parsed.input || existing.input;
-                    }
-                    setMessages((prev) =>
-                      prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
-                    );
-                  } else {
-                    const toolEvent: ToolEvent = {
-                      id: parsed.id || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                      name: parsed.tool,
-                      input: parsed.input,
-                      phase: parsed.phase || "start",
-                      result: parsed.result,
-                      timestamp: Date.now(),
-                    };
-                    pendingToolEvents.push(toolEvent);
-                    // Update message with tool activity
-                    setMessages((prev) =>
-                      prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
-                    );
-                    // Also push to sidebar via custom event
-                    setChatToolEvents(prev => [...prev, toolEvent]);
-                    window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: toolEvent }));
+              // Tool events (from v2 API)
+              if (parsed.tool) {
+                // "update" phase merges into existing start event instead of adding a duplicate
+                if (parsed.phase === "update") {
+                  const existing = pendingToolEvents.find(e => e.id === parsed.id && e.phase === "start");
+                  if (existing) {
+                    existing.input = parsed.input || existing.input;
                   }
-                }
-
-                // Errors
-                if (parsed.error) {
                   setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, content: "Error: " + parsed.error, status: undefined } : m)
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
                   );
+                } else {
+                  const toolEvent: ToolEvent = {
+                    id: parsed.id || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                    name: parsed.tool,
+                    input: parsed.input,
+                    phase: parsed.phase || "start",
+                    result: parsed.result,
+                    timestamp: Date.now(),
+                  };
+                  pendingToolEvents.push(toolEvent);
+                  // Update message with tool activity
+                  setMessages((prev) =>
+                    prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
+                  );
+                  // Also push to sidebar via custom event
+                  setChatToolEvents(prev => [...prev, toolEvent]);
+                  window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: toolEvent }));
                 }
-              } catch { /* skip */ }
-            }
+              }
+
+              // Errors
+              if (parsed.error) {
+                // Append error to existing content instead of replacing
+                const errorSuffix = "\n\nError: " + parsed.error;
+                fullContent += errorSuffix;
+                setStreamStatus(null);
+                setMessages((prev) =>
+                  prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
+                );
+              }
+            } catch { /* skip unparseable line */ }
           }
         }
 
