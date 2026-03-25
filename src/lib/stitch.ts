@@ -138,10 +138,10 @@ export async function generateScreen(
   projectId?: string
 ): Promise<{ screenId: string; rawResponse: string }> {
   const args: Record<string, unknown> = { prompt };
-  if (projectId) args.project_id = projectId;
+  if (projectId) args.projectId = projectId;
 
   const res = await callStitchMcp(config, "tools/call", {
-    name: "generate_screen",
+    name: "generate_screen_from_text",
     arguments: args,
   });
 
@@ -167,60 +167,117 @@ export async function generateScreen(
 }
 
 /**
- * Get a screen's screenshot as base64 PNG
+ * Get a screen's screenshot as base64 PNG.
+ *
+ * The native Stitch MCP exposes `get_screen` which returns metadata including
+ * `screenshot.downloadUrl` — a signed GCS URL. We fetch that URL and convert
+ * the image to base64.
  */
 export async function getScreenImage(
   config: StitchConfig,
-  screenId: string
+  screenId: string,
+  projectId?: string
 ): Promise<string> {
+  const args: Record<string, unknown> = { screenId };
+  if (projectId) args.projectId = projectId;
+
   const res = await callStitchMcp(config, "tools/call", {
-    name: "get_screen_image",
-    arguments: { screen_id: screenId },
+    name: "get_screen",
+    arguments: args,
   });
 
   if (res.error) throw new Error(res.error.message);
 
-  // Look for base64 image in response
+  // Look for base64 image directly in response (some versions return it inline)
   const imageContent = res.result?.content?.find(c => c.type === "image");
   if (imageContent?.data) return imageContent.data;
 
-  // Some responses may have base64 in text
+  // Extract screenshot download URL from the text response
   const textContent = res.result?.content?.find(c => c.type === "text");
   if (textContent?.text) {
-    // Check if it's a base64 string
+    let downloadUrl = "";
+    try {
+      const parsed = JSON.parse(textContent.text);
+      // Navigate nested response: screenshot.downloadUrl or screenshotUrl
+      downloadUrl =
+        parsed.screenshot?.downloadUrl ||
+        parsed.screenshotUrl ||
+        parsed.screenshot_url ||
+        parsed.imageUrl ||
+        parsed.image_url ||
+        "";
+    } catch {
+      // Try regex extraction for URL
+      const urlMatch = textContent.text.match(/https:\/\/[^\s"']+(?:screenshot|image)[^\s"']*/i);
+      if (urlMatch) downloadUrl = urlMatch[0];
+    }
+
+    if (downloadUrl) {
+      // Fetch the signed URL and convert to base64
+      const imgRes = await fetch(downloadUrl, { redirect: "follow" });
+      if (!imgRes.ok) {
+        throw new Error(`Failed to download screenshot: ${imgRes.status}`);
+      }
+      const arrayBuf = await imgRes.arrayBuffer();
+      const base64 = Buffer.from(arrayBuf).toString("base64");
+      return base64;
+    }
+
+    // Fallback: check if the text itself is base64
     if (textContent.text.match(/^[A-Za-z0-9+/=]{100,}$/)) {
       return textContent.text;
     }
-    try {
-      const parsed = JSON.parse(textContent.text);
-      return parsed.image || parsed.data || parsed.screenshot || "";
-    } catch { /* not JSON */ }
   }
 
   throw new Error("Could not extract image from Stitch response");
 }
 
 /**
- * Get a screen's HTML code
+ * Get a screen's HTML code.
+ *
+ * Uses `get_screen` to retrieve metadata, then fetches the HTML from
+ * `htmlCode.downloadUrl`.
  */
 export async function getScreenCode(
   config: StitchConfig,
-  screenId: string
+  screenId: string,
+  projectId?: string
 ): Promise<string> {
+  const args: Record<string, unknown> = { screenId };
+  if (projectId) args.projectId = projectId;
+
   const res = await callStitchMcp(config, "tools/call", {
-    name: "get_screen_code",
-    arguments: { screen_id: screenId },
+    name: "get_screen",
+    arguments: args,
   });
 
   if (res.error) throw new Error(res.error.message);
 
   const textContent = res.result?.content?.find(c => c.type === "text");
   if (textContent?.text) {
+    let downloadUrl = "";
     try {
       const parsed = JSON.parse(textContent.text);
-      return parsed.html || parsed.code || textContent.text;
+      downloadUrl =
+        parsed.htmlCode?.downloadUrl ||
+        parsed.htmlUrl ||
+        parsed.html_url ||
+        parsed.codeUrl ||
+        "";
+      // If the response contains inline HTML, return it directly
+      if (!downloadUrl && (parsed.html || parsed.code)) {
+        return parsed.html || parsed.code;
+      }
     } catch {
       return textContent.text;
+    }
+
+    if (downloadUrl) {
+      const codeRes = await fetch(downloadUrl, { redirect: "follow" });
+      if (!codeRes.ok) {
+        throw new Error(`Failed to download HTML code: ${codeRes.status}`);
+      }
+      return await codeRes.text();
     }
   }
 
@@ -253,7 +310,7 @@ export async function generateDeck(
       const { screenId } = await generateScreen(config, slide.slidePrompt, projectId);
 
       if (screenId) {
-        const image = await getScreenImage(config, screenId);
+        const image = await getScreenImage(config, screenId, projectId);
         results.push({ index: i, image, screenId });
       }
     } catch (err) {
