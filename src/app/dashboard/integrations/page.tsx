@@ -15,7 +15,6 @@ import {
   AlertCircle,
   Mail,
   Workflow,
-  Palette,
 } from "lucide-react";
 
 type IntegrationDef = {
@@ -73,14 +72,6 @@ const apiKeyIntegrations: IntegrationDef[] = [
     icon: <Workflow className="w-5 h-5 text-white" />,
     category: "Automation",
     inputPlaceholder: "Enter webhook URL",
-  },
-  {
-    provider: "google_stitch",
-    name: "Google Stitch",
-    description: "Generate visual decks, carousels, and presentations with AI",
-    icon: <Palette className="w-5 h-5 text-white" />,
-    category: "AI Tools",
-    inputPlaceholder: "Enter Stitch API key",
   },
 ];
 

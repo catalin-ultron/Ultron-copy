@@ -221,47 +221,6 @@ async function validateN8n(webhookUrl: string): Promise<ValidationResult> {
   }
 }
 
-async function validateGoogleStitch(apiKey: string): Promise<ValidationResult> {
-  try {
-    // Validate by calling the Stitch MCP server with a list tools request
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-      "Accept": "application/json, text/event-stream",
-    };
-
-    // Support both API key and OAuth token
-    if (apiKey.startsWith("ya29.") || apiKey.length > 100) {
-      headers["Authorization"] = `Bearer ${apiKey}`;
-    } else {
-      headers["X-Goog-Api-Key"] = apiKey;
-    }
-
-    const res = await fetch("https://stitch.googleapis.com/mcp", {
-      method: "POST",
-      headers,
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 1,
-        method: "tools/list",
-        params: {},
-      }),
-    });
-
-    if (res.ok) {
-      return { valid: true, details: { provider: "google_stitch" } };
-    }
-    if (res.status === 401 || res.status === 403) {
-      return { valid: false, error: "Invalid API key or insufficient permissions" };
-    }
-    return { valid: false, error: `Stitch returned ${res.status}` };
-  } catch (err) {
-    return {
-      valid: false,
-      error: err instanceof Error ? err.message : "Connection failed",
-    };
-  }
-}
-
 const validators: Record<
   string,
   (key: string) => Promise<ValidationResult>
@@ -272,7 +231,6 @@ const validators: Record<
   hubspot: validateHubspot,
   mailchimp: validateMailchimp,
   n8n: validateN8n,
-  google_stitch: validateGoogleStitch,
 };
 
 export async function POST(req: Request) {

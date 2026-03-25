@@ -406,7 +406,7 @@ export const CHAT_TOOLS = [
     function: {
       name: "generate_deck",
       description:
-        "Generate a visual presentation deck or carousel using Google Stitch. Creates high-fidelity designed slides from text prompts — much better than basic image generation. Use this when the user asks for: presentation decks, pitch decks, carousels, slide decks, visual summaries, social media carousels, or any multi-slide visual content. Each slide is designed as a polished UI layout with professional typography and visuals. Requires the Google Stitch integration to be connected. IMPORTANT: Each slide prompt should be a detailed, self-contained visual design brief describing the exact layout, content, colors, and style for that slide.",
+        "Generate a visual presentation deck or carousel. Creates high-fidelity designed slides from text prompts — much better than basic image generation. Use this when the user asks for: presentation decks, pitch decks, carousels, slide decks, visual summaries, social media carousels, or any multi-slide visual content. Each slide is designed as a polished layout with professional typography and visuals. IMPORTANT: Each slide prompt should be a detailed, self-contained visual design brief describing the exact layout, content, colors, and style for that slide.",
       parameters: {
         type: "object",
         properties: {
@@ -1290,9 +1290,10 @@ async function generateDeckTool(
   ctx: ToolContext,
   args: Record<string, unknown>
 ): Promise<string> {
-  const apiKey = await getIntegrationKey(ctx, "google_stitch");
+  // Ultron's own Stitch key — built-in capability, no user setup needed
+  const apiKey = process.env.GOOGLE_STITCH_API_KEY;
   if (!apiKey) {
-    return "Google Stitch is not connected. Ask the user to connect it in Settings → Integrations.";
+    return "Google Stitch is not configured. Contact support.";
   }
 
   const title = args.title as string;
