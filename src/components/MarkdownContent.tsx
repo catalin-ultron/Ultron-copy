@@ -2,6 +2,7 @@
 
 import { memo, ReactNode } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
+import remarkGfm from "remark-gfm";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cn } from "@/lib/utils";
 import { BRAND_REGEX, getBrandLogo } from "@/lib/brand-logos";
@@ -486,7 +487,7 @@ function preprocessTaskLists(md: string): string {
 
 const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
   return (
-    <ReactMarkdown components={mdComponents}>
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
       {preprocessTaskLists(content)}
     </ReactMarkdown>
   );

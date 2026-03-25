@@ -371,52 +371,8 @@ export const CHAT_TOOLS = [
       },
     },
   },
-  // ── Hetzner Server / Agent Orchestration Tools ──
-  {
-    type: "function" as const,
-    function: {
-      name: "trigger_agent",
-      description:
-        "Trigger an agent to run immediately on the Hetzner server. The agent will execute its full work loop — check tasks, perform actions, post activity. Use when the user wants an agent to start working right now instead of waiting for its scheduled run.",
-      parameters: {
-        type: "object",
-        properties: {
-          agent: {
-            type: "string",
-            enum: ["sentinel", "cortex", "specter", "striker", "pulse"],
-            description: "Which agent to trigger: sentinel (infrastructure), cortex (research), specter (lead gen), striker (sales), pulse (content).",
-          },
-        },
-        required: ["agent"],
-      },
-    },
-  },
-  {
-    type: "function" as const,
-    function: {
-      name: "list_agent_jobs",
-      description:
-        "List all cron jobs running on the Hetzner server. Shows which agents are scheduled, their job IDs, and names. Use to check if agents are properly configured.",
-      parameters: {
-        type: "object",
-        properties: {},
-        required: [],
-      },
-    },
-  },
-  {
-    type: "function" as const,
-    function: {
-      name: "server_health",
-      description:
-        "Check if the Hetzner agent server is healthy and reachable. Returns server status, uptime, and queue depth (how many agent jobs are waiting to run).",
-      parameters: {
-        type: "object",
-        properties: {},
-        required: [],
-      },
-    },
-  },
+  // ── Hetzner Server / Agent Orchestration Tools (disabled — agents not in use) ──
+  // trigger_agent, list_agent_jobs, server_health removed
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -479,14 +435,6 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Reading: ${(args.url as string || "").slice(0, 50)}`;
     case "run_mission":
       return `Launching mission: "${(args.objective as string || "").slice(0, 50)}"`;
-    case "trigger_agent": {
-      const agentNames: Record<string, string> = { sentinel: "Sentinel", cortex: "Cortex", specter: "Specter", striker: "Striker", pulse: "Pulse" };
-      return `Triggering ${agentNames[(args.agent as string)] || args.agent} on Hetzner`;
-    }
-    case "list_agent_jobs":
-      return "Checking agent cron jobs on Hetzner";
-    case "server_health":
-      return "Checking Hetzner server health";
     default:
       return name;
   }
@@ -881,16 +829,6 @@ export async function executeTool(
     case "run_mission": {
       return runMissionTool(args);
     }
-    // ── Hetzner server tools ──
-    case "trigger_agent": {
-      return triggerAgentTool(args);
-    }
-    case "list_agent_jobs": {
-      return listAgentJobsTool();
-    }
-    case "server_health": {
-      return serverHealthTool();
-    }
     default:
       return `Unknown tool: ${name}`;
   }
@@ -1259,6 +1197,7 @@ const AGENT_JOB_NAMES: Record<string, string> = {
   pulse: "Ultron Cron — pulse",
 };
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function triggerAgentTool(args: Record<string, unknown>): Promise<string> {
   const agent = (args.agent as string) || "";
   const jobName = AGENT_JOB_NAMES[agent];
@@ -1290,6 +1229,7 @@ async function triggerAgentTool(args: Record<string, unknown>): Promise<string> 
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function listAgentJobsTool(): Promise<string> {
   if (!process.env.CRON_BRIDGE_URL) {
     return "Hetzner cron bridge is not configured (CRON_BRIDGE_URL not set).";
@@ -1316,6 +1256,7 @@ async function listAgentJobsTool(): Promise<string> {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function serverHealthTool(): Promise<string> {
   const bridgeUrl = process.env.CRON_BRIDGE_URL;
   if (!bridgeUrl) {
