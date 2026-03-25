@@ -547,6 +547,62 @@ const TOOL_DEFINITIONS: Record<ToolName, ToolDefinition> = {
       required: ["title", "start", "end"],
     },
   },
+  search_reddit: {
+    name: "search_reddit",
+    description:
+      "Search Reddit for posts matching a query. Great for market research, competitor mentions, community sentiment, and trend analysis. No API key required.",
+    input_schema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "Search query (e.g. 'best CRM for startups')" },
+        subreddit: { type: "string", description: "Limit to a specific subreddit (e.g. 'SaaS', 'startups'). Omit to search all of Reddit." },
+        sort: { type: "string", description: "Sort order: 'relevance', 'hot', 'top', 'new', 'comments' (default 'relevance')" },
+        time: { type: "string", description: "Time filter: 'hour', 'day', 'week', 'month', 'year', 'all' (default 'month')" },
+        limit: { type: "number", description: "Number of results (default 10, max 25)" },
+      },
+      required: ["query"],
+    },
+  },
+  get_subreddit_posts: {
+    name: "get_subreddit_posts",
+    description:
+      "Get hot/top/new posts from a specific subreddit. Use for monitoring communities relevant to the user's business.",
+    input_schema: {
+      type: "object",
+      properties: {
+        subreddit: { type: "string", description: "Subreddit name without 'r/' prefix (e.g. 'SaaS', 'entrepreneur')" },
+        sort: { type: "string", description: "Sort: 'hot', 'top', 'new', 'rising' (default 'hot')" },
+        time: { type: "string", description: "Time filter for 'top' sort: 'hour', 'day', 'week', 'month', 'year', 'all' (default 'week')" },
+        limit: { type: "number", description: "Number of posts (default 10, max 25)" },
+      },
+      required: ["subreddit"],
+    },
+  },
+  render_slides: {
+    name: "render_slides",
+    description:
+      "Render visual slides (deck, carousel, infographic) from text prompts. Generates professional HTML layouts and captures them as high-quality PNG images using a headless browser. Returns base64-encoded images.",
+    input_schema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Deck/carousel title" },
+        style: { type: "string", description: "Visual style (e.g. 'dark theme, modern, orange accent #DA4E24')" },
+        format: { type: "string", description: "'deck' (1920x1080), 'carousel' (1080x1080), or 'infographic' (1080x1920)" },
+        slides: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              slidePrompt: { type: "string", description: "Visual design prompt describing the slide content and layout" },
+            },
+            required: ["slidePrompt"],
+          },
+          description: "Array of slide design prompts",
+        },
+      },
+      required: ["title", "slides"],
+    },
+  },
 };
 
 // ─── Tool Executors ──────────────────────────────────────────────────────────
@@ -781,6 +837,43 @@ const TOOL_EXECUTORS: Record<
       location: input.location,
       userId: ctx.userId,
     }, ctx.workspaceCode);
+  },
+
+  search_reddit: async (input) => {
+    const { searchReddit } = await import("@/lib/reddit");
+    return searchReddit((input.query as string) || "", {
+      subreddit: input.subreddit as string | undefined,
+      sort: input.sort as "relevance" | "hot" | "top" | "new" | "comments" | undefined,
+      time: input.time as "hour" | "day" | "week" | "month" | "year" | "all" | undefined,
+      limit: (input.limit as number) || 10,
+    });
+  },
+
+  get_subreddit_posts: async (input) => {
+    const { getSubredditPosts } = await import("@/lib/reddit");
+    return getSubredditPosts((input.subreddit as string) || "", {
+      sort: input.sort as "hot" | "top" | "new" | "rising" | undefined,
+      time: input.time as "hour" | "day" | "week" | "month" | "year" | "all" | undefined,
+      limit: (input.limit as number) || 10,
+    });
+  },
+
+  render_slides: async (input) => {
+    const { renderSlides } = await import("@/lib/content-renderer");
+    const slides = (input.slides as Array<{ slidePrompt: string }>) || [];
+    if (!slides.length) return "No slides provided.";
+    const results = await renderSlides({
+      title: (input.title as string) || "Untitled",
+      style: (input.style as string) || undefined,
+      format: (input.format as "deck" | "carousel" | "infographic") || "deck",
+      slides,
+    });
+    return JSON.stringify({
+      title: input.title,
+      slideCount: results.length,
+      slides: results.map(r => ({ index: r.index, label: r.label, hasImage: !!r.image })),
+      message: `Rendered ${results.length} slides successfully.`,
+    });
   },
 };
 

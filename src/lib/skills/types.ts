@@ -82,6 +82,11 @@ export type ToolName =
   // Communication tools (external APIs)
   | "send_email"
   | "create_event"
+  // Social / community tools
+  | "search_reddit"
+  | "get_subreddit_posts"
+  // Content generation tools
+  | "render_slides"
   // System tools (auto-injected for every skill)
   | "log_activity"
   | "save_memory";

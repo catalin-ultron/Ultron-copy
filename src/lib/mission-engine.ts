@@ -108,7 +108,7 @@ async function execScrapeUrl(url: string): Promise<string> {
   }
 }
 
-function execCalculate(expression: string): string {
+async function execCalculate(expression: string): Promise<string> {
   try {
     const { safeCalculate } = await import("@/lib/security");
     return safeCalculate(expression);

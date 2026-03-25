@@ -10,7 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchMemories } from "@/lib/agentMemory";
 import { decrypt } from "@/lib/encryption";
 import { listCronJobs, runCronJobs } from "@/lib/openclaw";
-import { generateDeck } from "@/lib/stitch";
+// Content rendering uses dynamic import: @/lib/content-renderer
 
 // ─── Context passed to tool executors ────────────────────────────────────────
 
@@ -400,13 +400,13 @@ export const CHAT_TOOLS = [
       },
     },
   },
-  // ── Visual Deck / Carousel Generation (Google Stitch) ──
+  // ── Visual Deck / Carousel / Infographic Generation ──
   {
     type: "function" as const,
     function: {
       name: "generate_deck",
       description:
-        "Generate a visual presentation deck or carousel. Creates high-fidelity designed slides from text prompts — much better than basic image generation. Use this when the user asks for: presentation decks, pitch decks, carousels, slide decks, visual summaries, social media carousels, or any multi-slide visual content. Each slide is designed as a polished layout with professional typography and visuals. IMPORTANT: Each slide prompt should be a detailed, self-contained visual design brief describing the exact layout, content, colors, and style for that slide.",
+        "Generate a visual presentation deck, carousel, or infographic. Creates high-fidelity designed slides from text prompts using HTML rendering + browser screenshots. Use this when the user asks for: presentation decks, pitch decks, carousels, slide decks, visual summaries, social media carousels, infographics, or any multi-slide visual content. Each slide is rendered as a polished layout with professional typography. IMPORTANT: Each slide prompt should be a detailed, self-contained visual design brief describing the exact layout, content, colors, and style for that slide.",
       parameters: {
         type: "object",
         properties: {
@@ -426,11 +426,16 @@ export const CHAT_TOOLS = [
               properties: {
                 slidePrompt: {
                   type: "string",
-                  description: "Detailed visual design prompt for this slide. Be specific about layout, content, typography, colors, and imagery. Think of it as describing a UI screen. Example: 'Title slide with large bold heading \"Q4 Revenue Report\" centered, subtitle \"NXT Enterprises\" below, dark navy background #0a0a1a, accent line in orange #DA4E24, company logo placeholder top-left, minimal elegant design'",
+                  description: "Detailed visual design prompt for this slide. Be specific about layout, content, typography, colors, and imagery. Example: 'Title slide with large bold heading \"Q4 Revenue Report\" centered, subtitle \"NXT Enterprises\" below, dark navy background #0a0a1a, accent line in orange #DA4E24'",
                 },
               },
               required: ["slidePrompt"],
             },
+          },
+          format: {
+            type: "string",
+            enum: ["deck", "carousel", "infographic"],
+            description: "Content format: 'deck' (1920x1080 slides), 'carousel' (1080x1080 social media), 'infographic' (1080x1920 tall). Default: deck.",
           },
           output: {
             type: "string",
@@ -439,6 +444,97 @@ export const CHAT_TOOLS = [
           },
         },
         required: ["title", "slides"],
+      },
+    },
+  },
+  // ── Reddit Research ──
+  {
+    type: "function" as const,
+    function: {
+      name: "search_reddit",
+      description:
+        "Search Reddit for posts, discussions, and community insights. Use for market research, competitor analysis, product sentiment, industry trends, and finding what real users say about topics. No API key needed.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: {
+            type: "string",
+            description: "Search query (e.g. 'best CRM for startups', 'HubSpot vs Salesforce').",
+          },
+          subreddit: {
+            type: "string",
+            description: "Limit to a specific subreddit (e.g. 'SaaS', 'startups', 'smallbusiness'). Omit to search all of Reddit.",
+          },
+          sort: {
+            type: "string",
+            enum: ["relevance", "hot", "top", "new", "comments"],
+            description: "Sort order (default 'relevance').",
+          },
+          time: {
+            type: "string",
+            enum: ["hour", "day", "week", "month", "year", "all"],
+            description: "Time filter (default 'month').",
+          },
+          limit: {
+            type: "number",
+            description: "Number of results (default 10, max 25).",
+          },
+        },
+        required: ["query"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_subreddit_posts",
+      description:
+        "Get hot/top/new posts from a specific subreddit. Use for monitoring communities, finding trending discussions, or researching niche topics.",
+      parameters: {
+        type: "object",
+        properties: {
+          subreddit: {
+            type: "string",
+            description: "Subreddit name without 'r/' prefix (e.g. 'SaaS', 'entrepreneur', 'webdev').",
+          },
+          sort: {
+            type: "string",
+            enum: ["hot", "top", "new", "rising"],
+            description: "Sort order (default 'hot').",
+          },
+          time: {
+            type: "string",
+            enum: ["hour", "day", "week", "month", "year", "all"],
+            description: "Time filter for 'top' sort (default 'week').",
+          },
+          limit: {
+            type: "number",
+            description: "Number of posts (default 10, max 25).",
+          },
+        },
+        required: ["subreddit"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "get_reddit_comments",
+      description:
+        "Get top comments from a specific Reddit post. Use to dive deeper into discussions and understand community opinions.",
+      parameters: {
+        type: "object",
+        properties: {
+          permalink: {
+            type: "string",
+            description: "Reddit post permalink (e.g. '/r/SaaS/comments/abc123/title/' or full URL).",
+          },
+          limit: {
+            type: "number",
+            description: "Number of top comments (default 15, max 25).",
+          },
+        },
+        required: ["permalink"],
       },
     },
   },
@@ -510,8 +606,15 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
     }
     case "generate_deck": {
       const slideCount = (args.slides as unknown[])?.length || 0;
-      return `Designing ${slideCount} slides: "${(args.title as string || "").slice(0, 35)}"`;
+      const fmt = (args.format as string) || "deck";
+      return `Rendering ${slideCount} ${fmt} slides: "${(args.title as string || "").slice(0, 35)}"`;
     }
+    case "search_reddit":
+      return `Searching Reddit: "${(args.query as string || "").slice(0, 50)}"`;
+    case "get_subreddit_posts":
+      return `Browsing r/${(args.subreddit as string || "").slice(0, 30)}`;
+    case "get_reddit_comments":
+      return "Reading Reddit comments";
     default:
       return name;
   }
@@ -788,10 +891,10 @@ async function getPipelineStats(ctx: ToolContext): Promise<string> {
 
 // ── Calculator ──
 
-function calculateExpression(
+async function calculateExpression(
   expression: string,
   variables?: Record<string, unknown>
-): string {
+): Promise<string> {
   try {
     // Replace variable names with values
     let expr = expression;
@@ -897,10 +1000,34 @@ export async function executeTool(
     case "run_mission": {
       return runMissionTool(args);
     }
-    // ── Visual deck generation (Google Stitch) ──
+    // ── Visual deck/carousel/infographic generation ──
     case "generate_deck": {
-      if (!ctx) return "Internal error: no database context.";
-      return generateDeckTool(ctx, args);
+      return generateDeckTool(args);
+    }
+    // ── Reddit research ──
+    case "search_reddit": {
+      const { searchReddit } = await import("@/lib/reddit");
+      return searchReddit((args.query as string) || "", {
+        subreddit: args.subreddit as string | undefined,
+        sort: args.sort as "relevance" | "hot" | "top" | "new" | "comments" | undefined,
+        time: args.time as "hour" | "day" | "week" | "month" | "year" | "all" | undefined,
+        limit: (args.limit as number) || 10,
+      });
+    }
+    case "get_subreddit_posts": {
+      const { getSubredditPosts } = await import("@/lib/reddit");
+      return getSubredditPosts((args.subreddit as string) || "", {
+        sort: args.sort as "hot" | "top" | "new" | "rising" | undefined,
+        time: args.time as "hour" | "day" | "week" | "month" | "year" | "all" | undefined,
+        limit: (args.limit as number) || 10,
+      });
+    }
+    case "get_reddit_comments": {
+      const { getPostComments } = await import("@/lib/reddit");
+      return getPostComments(
+        (args.permalink as string) || "",
+        (args.limit as number) || 15
+      );
     }
     // ── Document generation ──
     case "generate_document": {
@@ -1275,57 +1402,54 @@ async function runMissionTool(
   }
 }
 
-// ─── Google Stitch Deck Generation ──────────────────────────────────────────
+// ─── Visual Content Generation (HTML → Playwright Screenshots) ──────────────
 
 async function generateDeckTool(
-  ctx: ToolContext,
   args: Record<string, unknown>
 ): Promise<string> {
-  // Ultron's own Stitch key — built-in capability, no user setup needed
-  const apiKey = process.env.GOOGLE_STITCH_API_KEY || process.env.STITCH_API_KEY;
-  if (!apiKey) {
-    return "Google Stitch is not configured. Contact support.";
-  }
-
   const title = args.title as string;
-  const style = (args.style as string) || "modern, clean, professional";
+  const style = (args.style as string) || "dark theme, modern, clean, professional";
   const slides = args.slides as Array<{ slidePrompt: string }>;
+  const format = (args.format as "deck" | "carousel" | "infographic") || "deck";
   const output = (args.output as string) || "both";
 
   if (!title || !slides?.length) {
     return "Error: generate_deck requires title and at least one slide.";
   }
 
-  // Prefix each slide prompt with the style guide
-  const styledSlides = slides.map((s, i) => ({
-    slidePrompt: `Design a presentation slide (${i + 1} of ${slides.length}). Style: ${style}. ${s.slidePrompt}`,
-  }));
-
   try {
-    const deckResults = await generateDeck({ apiKey }, title, styledSlides);
+    const { renderSlides } = await import("@/lib/content-renderer");
+    const rendered = await renderSlides({
+      title,
+      style,
+      format,
+      slides,
+    });
 
-    if (deckResults.length === 0) {
-      return "Failed to generate any slides. The Stitch API may be unavailable or rate limited.";
+    if (rendered.length === 0) {
+      return "Failed to generate any slides.";
     }
 
     // Build carousel data for the frontend
-    const carouselSlides = deckResults.map((r, i) => ({
+    const carouselSlides = rendered.map((r) => ({
       index: r.index,
       image: r.image,
-      label: `Slide ${i + 1}`,
+      label: r.label,
     }));
 
     const carouselPayload = JSON.stringify({
       title,
       slides: carouselSlides,
       output,
+      format,
     });
     const encoded = Buffer.from(carouselPayload).toString("base64");
 
-    return `Deck "${title}" generated successfully with ${deckResults.length} slides. The user can see the slides in the chat and download them. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}`;
+    return `Deck "${title}" generated successfully with ${rendered.length} ${format} slides. The user can see the slides in the chat and download them. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}`;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    return `Stitch API error: ${msg}`;
+    console.error("[generateDeckTool]", err);
+    return `Content generation error: ${msg}`;
   }
 }
 
