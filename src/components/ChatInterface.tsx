@@ -1092,6 +1092,8 @@ export default function ChatInterface({
   const [openTabs, setOpenTabs] = useState<{id: string; title: string | null}[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const userScrolledUpRef = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modelRef = useRef<HTMLDivElement>(null);
@@ -1118,13 +1120,27 @@ export default function ChatInterface({
     return () => window.removeEventListener("ultron:chat-sessions", onChatSessions);
   }, []);
 
-  const scrollToBottom = useCallback(() => {
+  const scrollToBottom = useCallback((force?: boolean) => {
+    if (!force && userScrolledUpRef.current) return;
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, []);
 
+  // Auto-scroll only if user hasn't scrolled up
   useEffect(() => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
+
+  // Detect user scrolling up — pause auto-scroll; resume when near bottom
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+      userScrolledUpRef.current = distFromBottom > 80;
+    };
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
+  }, []);
 
   // Load profile on mount
   useEffect(() => {
@@ -1400,6 +1416,9 @@ export default function ChatInterface({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!input.trim() || streaming || dailyLimitReached || creditsExhausted) return;
+
+    // Reset scroll lock so user sees the new response
+    userScrolledUpRef.current = false;
 
     const userMessage = input.trim();
     const currentTemplateData = selectedTemplateData;
@@ -1947,7 +1966,7 @@ export default function ChatInterface({
       </div>
 
       {/* Messages or Empty State */}
-      <div className={cn("flex-1 min-h-0 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
+      <div ref={scrollContainerRef} className={cn("flex-1 min-h-0 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
         {isEmpty ? (
           <div className="max-w-3xl mx-auto w-full pb-4">
             {/* Spinning Ultron logo */}

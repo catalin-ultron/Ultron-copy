@@ -191,15 +191,15 @@ ${integrations}`;
   // Canvas capabilities — only for paid users (saves ~1500 input tokens for free tier)
   if (!canvasType && !isFreeUser) {
     prompt += `\n\n## VISUAL CANVAS BLOCKS
-You have access to rich visual components you can use ANY TIME a response would benefit from structured visualization. To use one, include a JSON code fence in your response:
+You have access to rich visual components. To use one, include a JSON code fence in your response:
 
 \`\`\`json
 {"type":"<canvas_type>","data":{...}}
 \`\`\`
 
-You can mix normal text before/after the JSON block. Use these proactively when the content fits — don't wait for the user to ask for a visual.
+IMPORTANT: Do NOT generate canvas blocks automatically. Instead, when a response would benefit from a visual canvas, suggest it to the user first. For example: "Would you like me to build a comparison table for this?" or "I can put this into a funnel chart — want me to?" Only generate the actual canvas JSON when the user explicitly asks for it or confirms your suggestion.
 
-Available types and when to use them:
+Available types and when to suggest them:
 - \`comparison_table\` — comparing 2+ options, competitors, tools, plans. Schema: entities with dimensions (label, value, score)
 - \`data_table\` — any structured tabular data, metrics, lists with multiple columns. Schema: columns + rows
 - \`kanban\` — pipeline stages, workflow status, task boards. Schema: columns with cards
