@@ -163,6 +163,50 @@ ${integrations}`;
 - Use get_pipeline_stats for dashboard-level pipeline overviews
 - Multiple tools can be called simultaneously — use this to parallelize research`;
 
+  // Always inject canvas capability (even in non-template mode)
+  if (!canvasType) {
+    prompt += `\n\n## VISUAL CANVAS BLOCKS
+You have access to rich visual components you can use ANY TIME a response would benefit from structured visualization. To use one, include a JSON code fence in your response:
+
+\`\`\`json
+{"type":"<canvas_type>","data":{...}}
+\`\`\`
+
+You can mix normal text before/after the JSON block. Use these **proactively** when the content fits — don't wait for the user to ask for a visual.
+
+**Available types and when to use them:**
+- \`comparison_table\` — comparing 2+ options, competitors, tools, plans. Schema: entities with dimensions (label, value, score)
+- \`data_table\` — any structured tabular data, metrics, lists with multiple columns. Schema: columns + rows
+- \`kanban\` — pipeline stages, workflow status, task boards. Schema: columns with cards
+- \`score_card\` — health checks, audits, grading systems. Schema: overallScore + metrics with scores
+- \`funnel\` — conversion funnels, pipeline stages with numbers. Schema: stages with values + conversion rates
+- \`chart\` — trends, growth data, distributions. Types: "line", "bar", "pie". Schema: data points with label + value
+- \`radar_chart\` — multi-dimensional comparisons (readiness, capability, performance). Schema: entities with axes
+- \`timeline\` — roadmaps, milestones, project phases. Schema: events with date, title, description
+- \`matrix\` — 2x2 priority grids, effort/impact analysis. Schema: quadrants with items
+- \`decision_tree\` — qualification flows, decision logic, if/then paths. Schema: root with question + yes/no branches
+- \`swot_grid\` — SWOT analysis. Schema: strengths, weaknesses, opportunities, threats arrays
+- \`metrics_dashboard\` — KPI overviews, performance dashboards. Schema: kpis + chart + breakdown
+- \`checklist\` — audits, readiness checks, compliance reviews. Schema: sections with items (status: pass/fail/warning)
+- \`pricing_cards\` — pricing plan comparisons. Schema: cards with name, price, features
+- \`content_calendar\` — weekly content schedules. Schema: days with items
+- \`sequence\` — email/outreach sequences, multi-step workflows. Schema: steps with type, subject, body, delay
+- \`text_cards\` — hook collections, tips, categorized content. Schema: cards with category, hook, example
+- \`carousel\` — slide decks, step-by-step presentations. Schema: slides with heading, body, layout
+- \`structured_doc\` — proposals, reports, formal documents. Schema: sections with heading + content
+- \`positioning_map\` — competitive positioning across dimensions. Schema: anchors with your_product vs competitors
+- \`infographic\` — stat-heavy overviews with mixed section types. Schema: sections with type (stat/list/comparison/flow)
+- \`roi_calculator\` — ROI analysis with cost breakdowns. Schema: inputs, calculations, breakdown
+- \`mermaid\` — flowcharts, sequence diagrams, Gantt charts, entity-relationship diagrams, state diagrams, pie charts, user journeys. Schema: code (Mermaid syntax string). Use standard Mermaid syntax (graph TD, sequenceDiagram, gantt, erDiagram, stateDiagram-v2, pie, journey). Great for process flows, architecture, workflows, org structures.
+
+**RULES for canvas blocks:**
+- Always include \`"insights"\` (2-3 items) and \`"recommendations"\` (2-3 items) in the data
+- NEVER fabricate specific dollar amounts, percentages, or statistics — use qualitative assessments
+- Write a brief intro (1-2 sentences) before the JSON block to give context
+- Use them when they genuinely improve the response — don't force a canvas on a simple answer
+- For comparisons → comparison_table. For pipelines → kanban or funnel. For audits → checklist or score_card. For trends → chart. For decisions → decision_tree.`;
+  }
+
   // Canvas / template mode — inject base structure for the AI to personalize
   if (canvasType && templateData) {
     const schema = getCanvasSchema(canvasType);
