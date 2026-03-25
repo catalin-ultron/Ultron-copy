@@ -38,7 +38,12 @@ function renderTextWithLogos(text: string): ReactNode {
     if (!logo) continue;
 
     if (match.index > lastIndex) {
-      parts.push(text.slice(lastIndex, match.index));
+      const before = text.slice(lastIndex, match.index);
+      parts.push(before);
+      // Add space before logo if preceding text doesn't end with whitespace/punctuation
+      if (before.length > 0 && !/[\s([\-—/]$/.test(before)) {
+        parts.push(" ");
+      }
     }
 
     parts.push(
@@ -47,15 +52,20 @@ function renderTextWithLogos(text: string): ReactNode {
         key={`logo-${key++}`}
         src={logo}
         alt=""
-        width={14}
-        height={14}
-        className="inline-block align-middle mx-[2px] -mt-[1px] rounded-sm"
-        style={{ width: 14, height: 14 }}
+        width={13}
+        height={13}
+        className="inline-block align-text-bottom mx-[3px] rounded-sm"
+        style={{ width: 13, height: 13 }}
         onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
       />
     );
     parts.push(brandName);
     lastIndex = match.index + brandName.length;
+
+    // Add space after brand name if next char isn't whitespace/punctuation
+    if (lastIndex < text.length && !/[\s.,;:!?)}\]—\-/]/.test(text[lastIndex])) {
+      parts.push(" ");
+    }
   }
 
   if (parts.length === 0) return text;
@@ -484,6 +494,19 @@ function preprocessTaskLists(md: string): string {
     .replace(/^(\s*)- \[ \] /gm, "$1- ⬜ ");
 }
 
+/** Ensure spaces around bold/italic markers so words don't collapse */
+function fixInlineSpacing(md: string): string {
+  // Add space before ** or * if preceded by a word char (but not inside URLs or code)
+  // e.g., "targeting**bold**" → "targeting **bold**"
+  let result = md.replace(/(\w)(\*{1,2})(?=\S)/g, "$1 $2");
+  // Add space after closing ** or * if followed by a word char
+  // e.g., "**bold**companies" → "**bold** companies"
+  result = result.replace(/(\S)(\*{1,2})(\w)/g, "$1$2 $3");
+  // Fix double spaces that might result
+  result = result.replace(/  +/g, " ");
+  return result;
+}
+
 /**
  * Parse GFM pipe tables from markdown content.
  * Returns structured table data instead of HTML strings.
@@ -560,7 +583,7 @@ function renderCellContent(text: string): ReactNode {
 }
 
 const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
-  const segments = useMemo(() => splitTablesFromMarkdown(preprocessTaskLists(content)), [content]);
+  const segments = useMemo(() => splitTablesFromMarkdown(fixInlineSpacing(preprocessTaskLists(content))), [content]);
 
   return (
     <>

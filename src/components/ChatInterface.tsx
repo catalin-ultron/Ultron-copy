@@ -1664,6 +1664,34 @@ export default function ChatInterface({
       // Notify parent AFTER stream is done so useEffect doesn't wipe messages mid-stream
       if (newConversationId && !conversationId && onConversationCreated) {
         onConversationCreated(newConversationId);
+        // Auto-generate a smart tab title in the background
+        (async () => {
+          try {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session) return;
+            const res = await fetch("/api/chat/title", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${session.access_token}`,
+              },
+              body: JSON.stringify({
+                conversationId: newConversationId,
+                userMessage: userMsg.content,
+                assistantMessage: (messages.find(m => m.id === assistantMsg.id)?.content || "").slice(0, 300),
+              }),
+            });
+            if (res.ok) {
+              const { title } = await res.json();
+              if (title) {
+                setSessionTitle(title);
+                setOpenTabs(prev => prev.map(t => t.id === newConversationId ? { ...t, title } : t));
+                // Notify sidebar to refresh
+                window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "rename", id: newConversationId, title } }));
+              }
+            }
+          } catch { /* ignore title generation failure */ }
+        })();
       }
     }
   }

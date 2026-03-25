@@ -10,10 +10,10 @@ function BrandLogo({ src, alt }: { src: string; alt: string }) {
     <img
       src={src}
       alt={alt}
-      width={14}
-      height={14}
-      className="inline-block align-middle mx-[2px] -mt-[1px] rounded-sm flex-shrink-0"
-      style={{ width: 14, height: 14 }}
+      width={13}
+      height={13}
+      className="inline-block align-text-bottom mx-[3px] rounded-sm flex-shrink-0"
+      style={{ width: 13, height: 13 }}
       onError={() => setFailed(true)}
     />
   );
