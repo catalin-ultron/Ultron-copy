@@ -91,38 +91,15 @@ export default function BuilderCanvas({
     }
   }, [title]);
 
-  // The wrapper code that includes common dependencies inline
+  // Only override App.js — let the react template handle index.js, index.html, etc.
+  // Using React.createElement (no JSX) so Sandpack doesn't need a JSX transform.
+  const appCode = `import React from "react";\n${code}`;
   const sandpackFiles = {
-    "/App.js": {
-      code: `import React from "react";
-${code}`,
-      active: true,
-    },
-    "/index.js": {
-      code: `import React from "react";
-import ReactDOM from "react-dom/client";
-import App from "./App";
-
-const root = ReactDOM.createRoot(document.getElementById("root"));
-root.render(<App />);`,
-    },
-    "/public/index.html": {
-      code: `<!DOCTYPE html>
-<html>
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet" />
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Inter', -apple-system, sans-serif; background: #0a0a0a; color: #fff; min-height: 100vh; }
-    #root { min-height: 100vh; }
-  </style>
-</head>
-<body><div id="root"></div></body>
-</html>`,
-    },
+    "/App.js": appCode,
   };
+
+  // Key forces Sandpack to fully re-initialize when code changes
+  const sandpackKey = code.slice(0, 100);
 
   return (
     <div className="flex flex-col h-full bg-[#111]">
@@ -160,19 +137,10 @@ root.render(<App />);`,
       {/* ─── Sandpack preview (no code editor) ─── */}
       <div ref={previewRef} className="flex-1 overflow-hidden">
         <SandpackProvider
+          key={sandpackKey}
           template="react"
           files={sandpackFiles}
           theme="dark"
-          options={{
-            externalResources: [
-              "https://cdn.tailwindcss.com",
-            ],
-          }}
-          customSetup={{
-            dependencies: {
-              recharts: "2.12.7",
-            },
-          }}
         >
           <SandpackPreview
             showNavigator={false}

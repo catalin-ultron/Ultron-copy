@@ -1731,87 +1731,83 @@ function generateBuilderReactCode(
   format: "deck" | "carousel" | "infographic"
 ): string {
   const isLight = style.includes("light");
+  const bg = isLight ? "#ffffff" : "#0a0a0a";
+  const cardBg = isLight ? "#f5f5f5" : "#151515";
+  const text = isLight ? "#1a1a1a" : "#ffffff";
+  const muted = isLight ? "rgba(0,0,0,0.4)" : "rgba(255,255,255,0.4)";
+  const border = isLight ? "rgba(0,0,0,0.1)" : "rgba(255,255,255,0.08)";
   const accentMatch = style.match(/#[0-9a-fA-F]{6}/);
   const accent = accentMatch ? accentMatch[0] : "#DA4E24";
+  const maxW = format === "carousel" ? 540 : format === "infographic" ? 480 : 960;
+  const ar = format === "carousel" ? "1 / 1" : format === "infographic" ? "9 / 16" : "16 / 9";
 
-  // Parse each slide prompt into structured content (heading + bullet points)
+  // Parse slide prompts into structured content — no manual escaping, JSON.stringify handles it
   const slideData = slides.map((s, i) => {
     const lines = s.slidePrompt.split(/[.\n]+/).map(l => l.trim()).filter(Boolean);
-    const heading = lines[0] || `Slide ${i + 1}`;
+    const heading = lines[0] || ("Slide " + (i + 1));
     const bullets = lines.slice(1).filter(l => l.length > 5);
-    return { heading: heading.replace(/'/g, "\\'"), bullets: bullets.map(b => b.replace(/'/g, "\\'")) };
+    return { id: i, heading, bullets };
   });
 
-  const slideDataJson = JSON.stringify(slideData.map((s, i) => ({
-    id: i,
-    heading: s.heading,
-    bullets: s.bullets,
-  })));
+  // Embed as JSON — valid JS literal since JSON is a subset of JS
+  const dataLiteral = JSON.stringify(slideData);
+  const safeTitle = JSON.stringify(title); // produces "quoted string"
 
-  const safeTitle = title.replace(/'/g, "\\'");
-  const maxW = format === "carousel" ? "540px" : format === "infographic" ? "480px" : "100%";
-  const ar = format === "carousel" ? "1/1" : format === "infographic" ? "9/16" : "16/9";
+  return `function App() {
+  var _s = React.useState(0), idx = _s[0], setIdx = _s[1];
+  var slides = ${dataLiteral};
+  var s = slides[idx] || slides[0];
+  var total = slides.length;
 
-  return `
-function App() {
-  const [idx, setIdx] = React.useState(0);
-  const slides = ${slideDataJson};
-  const s = slides[idx] || slides[0];
-  const total = slides.length;
-
-  return (
-    <div className="${isLight ? "bg-white text-gray-900" : "bg-[#0a0a0a] text-white"} min-h-screen flex flex-col items-center justify-center p-6 font-sans">
-      {/* Slide */}
-      <div className="w-full relative rounded-2xl overflow-hidden ${isLight ? "bg-gray-50 border border-gray-200" : "bg-[#111] border border-white/[0.06]"}" style={{ maxWidth: '${maxW}', aspectRatio: '${ar}' }}>
-        {/* Accent bar */}
-        <div className="absolute top-0 left-0 right-0 h-1" style={{ background: '${accent}' }} />
-        <div className="absolute inset-0 flex flex-col justify-between p-8 md:p-12">
-          {/* Header */}
-          <div>
-            <div className="text-xs font-semibold tracking-widest uppercase mb-1 opacity-50">
-              ${safeTitle}
-            </div>
-            <div className="text-[10px] opacity-30 mb-6">{idx + 1} / {total}</div>
-            <h2 className="text-2xl md:text-3xl font-bold leading-tight mb-6" style={{ color: idx === 0 ? '${accent}' : undefined }}>
-              {s.heading}
-            </h2>
-          </div>
-          {/* Bullets */}
-          <div className="flex-1 flex flex-col justify-center">
-            {s.bullets.length > 0 ? (
-              <ul className="space-y-3">
-                {s.bullets.map((b, i) => (
-                  <li key={i} className="flex items-start gap-3 text-sm md:text-base leading-relaxed opacity-80">
-                    <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: '${accent}' }} />
-                    <span>{b}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-sm md:text-base leading-relaxed opacity-60">{s.heading}</p>
-            )}
-          </div>
-          {/* Footer */}
-          <div className="flex items-center justify-between pt-4 border-t ${isLight ? "border-gray-200" : "border-white/[0.06]"}">
-            <span className="text-[10px] opacity-30 uppercase tracking-wider">Built with Ultron</span>
-            <div className="flex items-center gap-2">
-              {slides.map((_, i) => (
-                <button key={i} onClick={() => setIdx(i)} className={"rounded-full transition-all " + (i === idx ? "w-6 h-2" : "w-2 h-2")} style={{ background: i === idx ? '${accent}' : '${isLight ? "#ccc" : "rgba(255,255,255,0.2)"}' }} />
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-      {/* Nav buttons */}
-      <div className="flex gap-3 mt-5">
-        <button onClick={() => setIdx(Math.max(0, idx - 1))} disabled={idx === 0} className="px-4 py-2 text-sm font-medium rounded-lg transition-all disabled:opacity-20" style={{ background: '${accent}20', color: '${accent}' }}>
-          Prev
-        </button>
-        <button onClick={() => setIdx(Math.min(total - 1, idx + 1))} disabled={idx === total - 1} className="px-4 py-2 text-sm font-medium rounded-lg transition-all disabled:opacity-20" style={{ background: '${accent}20', color: '${accent}' }}>
-          Next
-        </button>
-      </div>
-    </div>
+  return React.createElement("div", {
+    style: { background: "${bg}", color: "${text}", fontFamily: "'Inter', sans-serif", minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "24px" }
+  },
+    React.createElement("div", {
+      style: { width: "100%", maxWidth: ${maxW}, aspectRatio: "${ar}", background: "${cardBg}", borderRadius: 16, border: "1px solid ${border}", position: "relative", overflow: "hidden" }
+    },
+      React.createElement("div", { style: { position: "absolute", top: 0, left: 0, right: 0, height: 4, background: "${accent}" } }),
+      React.createElement("div", { style: { position: "absolute", inset: 0, padding: "40px 48px", display: "flex", flexDirection: "column", justifyContent: "space-between" } },
+        React.createElement("div", null,
+          React.createElement("div", { style: { fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "${muted}", marginBottom: 4 } }, ${safeTitle}),
+          React.createElement("div", { style: { fontSize: 10, color: "${muted}", marginBottom: 24 } }, (idx + 1) + " / " + total),
+          React.createElement("h2", { style: { fontSize: 28, fontWeight: 700, lineHeight: 1.25, color: idx === 0 ? "${accent}" : "${text}", marginBottom: 16 } }, s.heading)
+        ),
+        React.createElement("div", { style: { flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" } },
+          s.bullets.length > 0
+            ? s.bullets.map(function(b, i) {
+                return React.createElement("div", { key: i, style: { display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 12 } },
+                  React.createElement("div", { style: { width: 8, height: 8, borderRadius: "50%", background: "${accent}", marginTop: 6, flexShrink: 0 } }),
+                  React.createElement("span", { style: { fontSize: 15, lineHeight: 1.6, opacity: 0.8 } }, b)
+                );
+              })
+            : React.createElement("p", { style: { fontSize: 15, lineHeight: 1.6, opacity: 0.6 } }, s.heading)
+        ),
+        React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 16, borderTop: "1px solid ${border}" } },
+          React.createElement("span", { style: { fontSize: 10, color: "${muted}", textTransform: "uppercase", letterSpacing: "0.05em" } }, "Built with Ultron"),
+          React.createElement("div", { style: { display: "flex", gap: 6 } },
+            slides.map(function(_, i) {
+              return React.createElement("button", {
+                key: i,
+                onClick: function() { setIdx(i); },
+                style: { width: i === idx ? 24 : 8, height: 8, borderRadius: 4, background: i === idx ? "${accent}" : "${border}", border: "none", cursor: "pointer", transition: "all 0.2s" }
+              });
+            })
+          )
+        )
+      )
+    ),
+    React.createElement("div", { style: { display: "flex", gap: 12, marginTop: 20 } },
+      React.createElement("button", {
+        onClick: function() { setIdx(Math.max(0, idx - 1)); },
+        disabled: idx === 0,
+        style: { padding: "8px 16px", background: "${accent}22", color: "${accent}", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: 500, opacity: idx === 0 ? 0.3 : 1 }
+      }, "← Prev"),
+      React.createElement("button", {
+        onClick: function() { setIdx(Math.min(total - 1, idx + 1)); },
+        disabled: idx === total - 1,
+        style: { padding: "8px 16px", background: "${accent}22", color: "${accent}", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: 500, opacity: idx === total - 1 ? 0.3 : 1 }
+      }, "Next →")
+    )
   );
 }
 
