@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { safeCompare } from "@/lib/security";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -8,7 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret",
 };
@@ -21,8 +22,8 @@ export async function POST(req: Request) {
   try {
     // ── Auth ──
     const secret = req.headers.get("x-webhook-secret");
-    if (secret !== webhookSecret) {
-      console.log(`[dispatch] AUTH FAILED — got secret "${(secret || "").substring(0, 8)}..." expected "${webhookSecret.substring(0, 8)}..."`);
+    if (!safeCompare(secret, webhookSecret)) {
+      console.log("[dispatch] AUTH FAILED — invalid webhook secret");
       return Response.json(
         { error: "Unauthorized" },
         { status: 401, headers: corsHeaders }
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
 
     // ── Service role client (bypasses RLS) ──
     console.log(`[dispatch] supabaseUrl: ${supabaseUrl}`);
-    console.log(`[dispatch] serviceRoleKey: ${serviceRoleKey ? `set (${serviceRoleKey.substring(0, 20)}...)` : "MISSING"}`);
+    console.log(`[dispatch] serviceRoleKey: ${serviceRoleKey ? "SET" : "MISSING"}`);
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const supabase = createClient<any>(supabaseUrl, serviceRoleKey);

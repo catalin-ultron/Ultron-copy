@@ -2,6 +2,7 @@ export const dynamic = "force-dynamic";
 
 import { createClient } from "@supabase/supabase-js";
 import type { BlueprintClientVariable } from "@/lib/supabase";
+import { safeCompare } from "@/lib/security";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -15,7 +16,7 @@ export async function GET(req: Request, context: RouteContext) {
   try {
     // Webhook auth only
     const secret = req.headers.get("x-webhook-secret");
-    if (secret !== webhookSecret) {
+    if (!safeCompare(secret, webhookSecret)) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 

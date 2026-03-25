@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createSession, closeSession } from "@/lib/browserbase";
 import { corsHeaders } from "@/lib/mc-auth";
+import { safeCompare } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
 
   try {
     // ── Auth ────────────────────────────────────────────────────────────
-    if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+    if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
       return Response.json(
         { error: "Unauthorized" },
         { status: 401, headers: corsHeaders }

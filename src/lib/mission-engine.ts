@@ -110,13 +110,8 @@ async function execScrapeUrl(url: string): Promise<string> {
 
 function execCalculate(expression: string): string {
   try {
-    const sanitized = expression.replace(/[^0-9+\-*/().%\s]/g, "");
-    const withPercent = sanitized.replace(/(\d+(?:\.\d+)?)%/g, "($1/100)");
-    const result = new Function(`return (${withPercent})`)();
-    if (typeof result !== "number" || !isFinite(result)) {
-      return `Invalid result: ${result}`;
-    }
-    return `${expression} = ${Number.isInteger(result) ? result.toLocaleString() : result.toLocaleString(undefined, { maximumFractionDigits: 4 })}`;
+    const { safeCalculate } = await import("@/lib/security");
+    return safeCalculate(expression);
   } catch (err) {
     return `Calculation error: ${err instanceof Error ? err.message : String(err)}`;
   }

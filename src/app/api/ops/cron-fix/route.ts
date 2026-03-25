@@ -6,6 +6,7 @@ import {
   globalJobName,
   buildGlobalCronMessage,
 } from "@/lib/cron-config";
+import { safeCompare } from "@/lib/security";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -283,7 +284,7 @@ export async function GET(req: Request) {
     const url = new URL(req.url);
     const secret = url.searchParams.get("secret");
 
-    if (secret !== webhookSecret) {
+    if (!safeCompare(secret, webhookSecret)) {
       return Response.json({ error: "unauthorized" }, { status: 401 });
     }
 
@@ -308,7 +309,7 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    if (body.webhook_secret !== webhookSecret) {
+    if (!safeCompare(body.webhook_secret as string, webhookSecret)) {
       return Response.json({ error: "unauthorized" }, { status: 401 });
     }
 

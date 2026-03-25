@@ -18,6 +18,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { refreshGoogleToken } from "@/lib/google";
+import { safeCompare } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -30,7 +31,7 @@ const webhookSecret = process.env.WEBHOOK_SECRET!;
 const CALENDAR_BASE = "https://www.googleapis.com/calendar/v3/calendars/primary";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret",
 };
@@ -195,7 +196,7 @@ async function calendarList(
 export async function POST(req: Request) {
   try {
     // ── Auth ──
-    if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+    if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
       return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
     }
 

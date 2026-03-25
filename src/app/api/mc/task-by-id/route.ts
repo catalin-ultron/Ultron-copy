@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { safeCompare } from "@/lib/security";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -7,7 +8,7 @@ const webhookSecret = process.env.WEBHOOK_SECRET!;
 export const runtime = "edge";
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret",
 };
@@ -18,7 +19,7 @@ export async function OPTIONS() {
 
 export async function POST(req: Request) {
   try {
-    if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+    if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
       return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
     }
 

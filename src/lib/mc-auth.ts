@@ -1,13 +1,17 @@
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { safeCompare } from "@/lib/security";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 const webhookSecret = process.env.WEBHOOK_SECRET!;
 
-export const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret",
+// CORS: allow the configured app URL (works for both localhost dev and production)
+const allowedOrigin = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
+
+export const corsHeaders: Record<string, string> = {
+  "Access-Control-Allow-Origin": allowedOrigin,
+  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret, x-workspace-code, Authorization",
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -18,7 +22,7 @@ export type McAuthResult =
   | { error: string; status: number };
 
 export async function authenticateMcRequest(req: Request): Promise<McAuthResult> {
-  if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+  if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
     return { error: "Unauthorized", status: 401 };
   }
 

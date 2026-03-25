@@ -94,7 +94,11 @@ export default function MermaidDiagram({ title, code, insights, recommendations 
         const { svg } = await mermaid.render(id, cleanCode);
 
         if (!cancelled && containerRef.current) {
-          containerRef.current.innerHTML = svg;
+          // Mermaid.render() produces trusted SVG — use a parser to avoid raw innerHTML
+          const parser = new DOMParser();
+          const doc = parser.parseFromString(svg, "image/svg+xml");
+          const svgNode = doc.documentElement;
+          containerRef.current.replaceChildren(svgNode);
           // Style the SVG to be responsive
           const svgEl = containerRef.current.querySelector("svg");
           if (svgEl) {

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { safeCompare } from "@/lib/security";
 
 export const runtime = "edge";
 
@@ -9,7 +10,7 @@ const webhookSecret = process.env.WEBHOOK_SECRET!;
 export async function POST(req: Request) {
   try {
     // Auth: verify webhook secret
-    if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+    if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 

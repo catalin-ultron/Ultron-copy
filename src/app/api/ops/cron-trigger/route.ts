@@ -1,5 +1,6 @@
 import { listCronJobs, runCronJobs } from "@/lib/openclaw";
 import { GLOBAL_JOB_PREFIX } from "@/lib/cron-config";
+import { safeCompare } from "@/lib/security";
 
 const webhookSecret = process.env.WEBHOOK_SECRET!;
 
@@ -22,7 +23,7 @@ export async function POST(req: Request) {
     const secret =
       (body as Record<string, unknown>).webhook_secret ||
       req.headers.get("x-webhook-secret");
-    if (secret && secret !== webhookSecret) {
+    if (secret && !safeCompare(secret, webhookSecret)) {
       return Response.json({ error: "unauthorized" }, { status: 401 });
     }
 

@@ -385,7 +385,7 @@ const executors: Record<
 // ─── Route handler ──────────────────────────────────────────────────────────
 
 const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Origin": process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret, Authorization",
 };

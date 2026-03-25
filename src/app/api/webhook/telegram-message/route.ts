@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { ARCHETYPES, fireAgentCronJobs } from "@/lib/cron-config";
+import { safeCompare } from "@/lib/security";
 
 export const runtime = "edge";
 
@@ -278,7 +279,7 @@ function fallbackClassify(
 export async function POST(req: Request) {
   try {
     // 1. Auth
-    if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+    if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
       return Response.json({ error: "Unauthorized" }, { status: 401 });
     }
 

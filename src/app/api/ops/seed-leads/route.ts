@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { safeCompare } from "@/lib/security";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
@@ -14,7 +15,7 @@ export const dynamic = "force-dynamic";
  * Auth: x-webhook-secret header.
  */
 export async function POST(req: Request) {
-  if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+  if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -135,7 +136,7 @@ export async function POST(req: Request) {
  * Auth: x-webhook-secret header.
  */
 export async function DELETE(req: Request) {
-  if (req.headers.get("x-webhook-secret") !== webhookSecret) {
+  if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 

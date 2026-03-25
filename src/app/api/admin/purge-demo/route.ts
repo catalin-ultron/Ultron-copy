@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import { createClient } from "@supabase/supabase-js";
+import { safeCompare } from "@/lib/security";
 
 const DEMO_TASK_TITLES = [
   "Build landing page v2",
@@ -50,7 +51,7 @@ export async function POST(req: Request) {
   // Auth gate — require webhook secret
   const webhookSecret = process.env.WEBHOOK_SECRET;
   const reqSecret = req.headers.get("x-webhook-secret");
-  if (!webhookSecret || reqSecret !== webhookSecret) {
+  if (!webhookSecret || !safeCompare(reqSecret, webhookSecret)) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
