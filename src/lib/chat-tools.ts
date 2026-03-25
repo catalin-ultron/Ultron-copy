@@ -406,7 +406,7 @@ export const CHAT_TOOLS = [
     function: {
       name: "generate_deck",
       description:
-        "Generate a visual presentation deck, carousel, or infographic. Creates high-fidelity designed slides from text prompts using HTML rendering + browser screenshots. Use this when the user asks for: presentation decks, pitch decks, carousels, slide decks, visual summaries, social media carousels, infographics, or any multi-slide visual content. Each slide is rendered as a polished layout with professional typography. IMPORTANT: Each slide prompt should be a detailed, self-contained visual design brief describing the exact layout, content, colors, and style for that slide.",
+        "Generate a visual presentation deck, LinkedIn carousel, or infographic. Use this when the user asks for: presentation decks, pitch decks, carousels, slide decks, visual summaries, social media carousels, infographics, or any multi-slide visual content.",
       parameters: {
         type: "object",
         properties: {
@@ -416,17 +416,35 @@ export const CHAT_TOOLS = [
           },
           style: {
             type: "string",
-            description: "Visual style guide applied to all slides. E.g. 'dark theme, modern SaaS, orange accent (#DA4E24), clean typography, minimal' or 'light corporate, blue tones, professional, data-driven'.",
+            description: "Visual style. E.g. 'dark theme, modern SaaS, accent #DA4E24' or 'light, corporate, accent #3B82F6'.",
           },
           slides: {
             type: "array",
-            description: "Array of slide definitions. Each slide has a detailed design prompt.",
+            description: "Array of slide definitions. IMPORTANT: Each slidePrompt must contain ACTUAL CONTENT (real headings, real text, real numbers) — NOT design instructions. The renderer handles layout automatically.",
             items: {
               type: "object",
               properties: {
                 slidePrompt: {
                   type: "string",
-                  description: "Detailed visual design prompt for this slide. Be specific about layout, content, typography, colors, and imagery. Example: 'Title slide with large bold heading \"Q4 Revenue Report\" centered, subtitle \"NXT Enterprises\" below, dark navy background #0a0a1a, accent line in orange #DA4E24'",
+                  description: `The CONTENT for this slide. Write the actual text that appears on the slide. The system auto-detects layout from content structure.
+
+SLIDE TYPES (detected automatically):
+1. TITLE SLIDE — First slide or contains "title slide". Write: heading + subtitle.
+   Example: 'title slide. heading: "5 AI Automations That Replace Your Marketing Team". subtitle: "A founder-led growth playbook by NXT Enterprises"'
+
+2. STAT SLIDE — Contains numbers with %, k, M, B. Write: heading + stats.
+   Example: 'Key Growth Metrics. - 300% pipeline increase in 90 days. - 47% reduction in CAC. - 5x faster lead qualification. - $2.1M influenced pipeline'
+
+3. CONTENT SLIDE — Everything else. Write: heading + bullet points.
+   Example: 'Automation 1: Content Repurposing Engine. - One founder post becomes 12 platform-native pieces. - AI matches your voice from 3 writing samples. - Handles LinkedIn, Twitter/X, Instagram, newsletter. - Saves 15+ hours per week on content creation'
+
+RULES:
+- Write REAL content, not descriptions of content
+- Include specific numbers, names, and details
+- Use bullet points with "-" prefix for lists
+- Keep headings short and punchy (max 8 words)
+- For carousels: write scroll-stopping hooks, one key idea per slide
+- For decks: structure as narrative arc (hook → problem → solution → proof → CTA)`,
                 },
               },
               required: ["slidePrompt"],
@@ -440,7 +458,7 @@ export const CHAT_TOOLS = [
           output: {
             type: "string",
             enum: ["carousel", "pdf", "both"],
-            description: "Output format: 'carousel' shows slides inline in chat, 'pdf' generates a downloadable PDF deck, 'both' does both. Default: both.",
+            description: "Output format: 'carousel' shows slides inline, 'pdf' generates downloadable PDF, 'both'. Default: both.",
           },
         },
         required: ["title", "slides"],

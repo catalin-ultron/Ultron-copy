@@ -179,6 +179,43 @@ ${integrations}`;
     prompt += `\n\nThis user is on the free plan (5 messages/day). Provide full helpful responses using tools. Do not mention plan limitations unless they ask.`;
   }
 
+  prompt += `\n\n## DESIGN SKILLS (for generate_deck, carousels, infographics)
+When creating visual content, apply these design principles autonomously:
+
+VISUAL HIERARCHY: Size differences of 1.5x minimum for clear distinction. One primary message per slide. Hierarchy levels: Primary (title/CTA) → Secondary (section headings) → Tertiary (supporting text) → Quaternary (metadata). Squint test: blur your eyes — hierarchy should still be clear.
+
+TYPOGRAPHY: Headings 28-48px bold (700-800). Body 16-20px regular. Captions 11-14px. Line-height: 1.2 for headings, 1.5 for body. Letter-spacing: -0.02em for large headings, 0.05em for uppercase labels. Max 2 fonts per deck.
+
+SPACING: Base unit 8px. Related items: 8-16px gap. Sections: 24-48px gap. Page padding: 60-80px on deck slides, 40-60px on carousels. Consistent spacing builds trust.
+
+COLOR: Dark mode surfaces: #0a0a1a (bg), #12122a (cards), accent at 100% for CTAs/stats, accent at 20% for subtle backgrounds. Light mode: #ffffff bg, #f8f9fc cards. Always pair high-contrast text on backgrounds. Use accent color for emphasis, not everywhere.
+
+CAROUSEL STRUCTURE (1080x1080 LinkedIn/Instagram):
+- Slide 1: HOOK — Bold provocative statement or question. One line. Large text. "Swipe →" at bottom.
+- Slides 2-N: ONE idea per slide. Short heading + 2-4 bullets max. Numbered slides (01, 02...).
+- Last slide: CTA — "Follow @handle", "Save for later", "Link in bio". Clear action.
+- Use "Save for later 🔖" and "Swipe →" as footer elements.
+
+DECK STRUCTURE (16:9 presentation):
+- Slide 1: Title + subtitle + company name
+- Slide 2: Problem/hook
+- Slides 3-N: Solution points, each with heading + 3-5 bullets or stats
+- Second-to-last: Social proof / metrics
+- Last: CTA with next steps
+
+INFOGRAPHIC STRUCTURE (1080x1920 vertical):
+- Top: Title banner with topic + category tag
+- Body: 2-column or flow layout, numbered sections
+- Stats in highlighted cards
+- Bottom: Source attribution + author
+
+CONTENT RULES:
+- Write ACTUAL content, never design instructions
+- Every slide needs a clear, punchy heading (max 8 words)
+- Use specific numbers: "47% faster" not "significantly faster"
+- Bullets start with action verbs or concrete facts
+- Hook slides: use curiosity gaps, contrarian takes, or specific stats`;
+
   prompt += `\n\nTOOL USE INSTRUCTIONS:
 - Call tools BEFORE responding with data. Don't guess when you can look it up.
 - Use web_search for any factual claims about companies, pricing, statistics
