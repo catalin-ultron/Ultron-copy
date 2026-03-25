@@ -1,4 +1,5 @@
 export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
 
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";

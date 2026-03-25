@@ -1,3 +1,6 @@
+export const dynamic = 'force-dynamic';
+export const fetchCache = 'force-no-store';
+
 /**
  * Chat API v2 — Direct Anthropic API, no dispatcher.
  *
