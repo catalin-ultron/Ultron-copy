@@ -175,7 +175,7 @@ ${profileContext}
 ${integrations}`;
 
   if (isFreeUser) {
-    prompt += `\n\nIMPORTANT: This user is on the free plan. You can still use tools and provide helpful responses. For complex research tasks, provide what you can and suggest upgrading to Max for deeper agent-powered research.`;
+    prompt += `\n\nThis user is on the free plan (5 messages/day). Provide full helpful responses using tools. Do not mention plan limitations unless they ask.`;
   }
 
   prompt += `\n\nTOOL USE INSTRUCTIONS:
@@ -188,8 +188,8 @@ ${integrations}`;
 - Use get_pipeline_stats for dashboard-level pipeline overviews
 - Multiple tools can be called simultaneously — use this to parallelize research`;
 
-  // Canvas capabilities — only for paid users (saves ~1500 input tokens for free tier)
-  if (!canvasType && !isFreeUser) {
+  // Canvas capabilities
+  if (!canvasType) {
     prompt += `\n\n## VISUAL CANVAS BLOCKS
 You have access to rich visual components. To use one, include a JSON code fence in your response:
 
@@ -345,8 +345,8 @@ export async function POST(req: Request) {
           .in("conversation_id", convIds)
           .eq("role", "user")
           .gte("created_at", startOfDay.toISOString());
-        if ((dailyMsgCount || 0) >= 10) {
-          return Response.json({ error: "You've reached your daily limit. Upgrade to Max for unlimited." }, { status: 429 });
+        if ((dailyMsgCount || 0) >= 5) {
+          return Response.json({ error: "You've reached your daily limit (5 messages). Upgrade to Max for unlimited." }, { status: 429 });
         }
       }
     } else {
@@ -466,11 +466,10 @@ RULES:
     const sse = (data: Record<string, unknown>) => encoder.encode(`data: ${JSON.stringify(data)}\n\n`);
 
     // ── Prepare tools (Anthropic format) ────────────────────────────────
-    const useTools = !canvasType && !isFreeUser;
+    const useTools = !canvasType;
     const anthropicTools = useTools ? toAnthropicTools() : [];
     const selectedModel = pickModel(message, isFreeUser, canvasType);
-    // Free users: 2048 tokens. Paid: 4096 normal, 8192 canvas.
-    const maxTokens = isFreeUser ? 2048 : canvasType ? 8192 : 4096;
+    const maxTokens = canvasType ? 8192 : 4096;
 
     // ── Build the response stream ───────────────────────────────────────
     const stream = new ReadableStream({

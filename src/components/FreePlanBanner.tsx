@@ -40,15 +40,7 @@ export default function FreePlanBanner() {
       } catch { /* ignore */ }
 
       if (plan === "free") {
-        // Free plan: check if 5 tasks have been used
-        const { count } = await supabase
-          .from("mc_tasks")
-          .select("id", { count: "exact", head: true })
-          .eq("user_id", session.user.id);
-
-        if ((count || 0) >= 5) {
-          setMode("free_tasks_exhausted");
-        }
+        // Free plan: no task-based blocking anymore
       } else {
         // Paid plan: check if credits have run out
         if (balance <= 0) {

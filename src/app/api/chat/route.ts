@@ -881,26 +881,14 @@ export async function POST(req: Request) {
           .eq("role", "user")
           .gte("created_at", startOfDay.toISOString());
 
-        if ((dailyMsgCount || 0) >= 10) {
+        if ((dailyMsgCount || 0) >= 5) {
           return Response.json(
-            { error: "You've reached your daily limit. Upgrade to Max for unlimited." },
+            { error: "You've reached your daily limit (5 messages). Upgrade to Max for unlimited." },
             { status: 429 }
           );
         }
       }
 
-      // Free plan: 5 total tasks allowed
-      const { count: taskCount } = await adminCount
-        .from("mc_tasks")
-        .select("id", { count: "exact", head: true })
-        .eq("user_id", userId);
-
-      if ((taskCount || 0) >= 5) {
-        return Response.json(
-          { error: "You've used your 5 free tasks. Upgrade to Pro to keep your agents running." },
-          { status: 402 }
-        );
-      }
     } else {
       // Paid plan: credits must be > 0
       if (creditBalance <= 0) {
@@ -1219,20 +1207,7 @@ RULES:
     }
 
     if (isFreeUser) {
-      systemPrompt += `\n\nIMPORTANT: This user is on the free plan. You CANNOT dispatch agents. Never say On it, I have briefed, task created, assigned to, or any dispatch language.
-When the user asks for work that needs agents (leads, research, content, outreach, monitoring), respond with a detailed execution plan:
-- Which agents would handle it (by name)
-- What each agent would specifically do step by step
-- What data sources they would use
-- Expected output (how many leads, what format, timeline)
-- End with: Upgrade to Max to put the agents to work.
-Example response for 'find me 10 SaaS companies in Austin that raised funding':
-Here is what my squad would execute for you:
-Cortex would scan Crunchbase, PitchBook, and TechCrunch for Austin-based SaaS companies with funding rounds in the last 6 months. He would pull company name, funding amount, round type, investors, employee count, and tech stack.
-Specter would then score each company against your ICP (B2B SaaS, $500K-$5M ARR) and rank them by fit.
-Expected output: 10 qualified leads with funding data, contact info, and ICP match score delivered to your dashboard in under 3 minutes.
-Upgrade to Max to put the agents to work.
-Then continue the conversation naturally. Answer follow-up questions. Help them refine their request. The goal is to show them exactly what they are missing so they want to upgrade.`;
+      systemPrompt += `\n\nThis user is on the free plan (5 messages/day). Provide full helpful responses using tools. Do not mention plan limitations unless they ask.`;
     }
 
     // ── Helper: emit SSE status event ──
@@ -1289,8 +1264,8 @@ Then continue the conversation naturally. Answer follow-up questions. Help them 
           // ── Phase 2: LLM call with tool-use loop ──
           // For regular chat: the AI gets tools and can call web_search mid-response.
           // For canvas: no tools (structured JSON output), pre-research handles it.
-          const useTools = !canvasType && !isFreeUser && !!process.env.BRAVE_API_KEY;
-          const maxTokens = isFreeUser ? 800 : (canvasType ? 4096 : 2048);
+          const useTools = !canvasType && !!process.env.BRAVE_API_KEY;
+          const maxTokens = canvasType ? 4096 : 2048;
 
           // Add tool-use instructions to system prompt for regular chat
           if (useTools) {
