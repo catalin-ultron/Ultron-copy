@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
 import { ChevronRight, ChevronDown, Check, Loader2 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
+import CanvasBlock from "@/components/canvas/CanvasBlock";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -442,6 +443,9 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
         {streamingRawJson && (
           <CanvasStreamingIndicator rawJson={streamingRawJson} />
         )}
+        {blocks.map((block, i) => (
+          <CanvasBlock key={`${block.type}-${i}`} type={block.type} data={block.data} />
+        ))}
       </div>
     );
   }
@@ -470,6 +474,9 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
       {streamingRawJson && (
         <CanvasStreamingIndicator rawJson={streamingRawJson} />
       )}
+      {blocks.map((block, i) => (
+        <CanvasBlock key={`${block.type}-${i}`} type={block.type} data={block.data} />
+      ))}
 
     </div>
   );

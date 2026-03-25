@@ -460,7 +460,13 @@ RULES:
             if (!response.ok) {
               const errText = await response.text();
               console.error(`[Chat v2] Anthropic error ${response.status}:`, errText.slice(0, 500));
-              controller.enqueue(sse({ text: "Sorry, I encountered an error. Please try again." }));
+              let userMsg = "Sorry, I encountered an error. Please try again.";
+              if (response.status === 429) {
+                userMsg = "I'm being rate-limited right now. Please wait a moment and try again.";
+              } else if (response.status === 529) {
+                userMsg = "The AI service is temporarily overloaded. Please try again in a moment.";
+              }
+              controller.enqueue(sse({ text: userMsg }));
               controller.enqueue(encoder.encode("data: [DONE]\n\n"));
               controller.close();
               return;
@@ -551,7 +557,7 @@ RULES:
                         controller.enqueue(sse({
                           tool: currentToolName,
                           id: currentToolId,
-                          phase: "start",
+                          phase: "update",
                           input: statusLabel,
                         }));
 

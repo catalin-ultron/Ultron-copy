@@ -1521,22 +1521,33 @@ export default function ChatInterface({
 
                 // Tool events (from v2 API)
                 if (parsed.tool) {
-                  const toolEvent: ToolEvent = {
-                    id: parsed.id || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                    name: parsed.tool,
-                    input: parsed.input,
-                    phase: parsed.phase || "start",
-                    result: parsed.result,
-                    timestamp: Date.now(),
-                  };
-                  pendingToolEvents.push(toolEvent);
-                  // Update message with tool activity
-                  setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
-                  );
-                  // Also push to sidebar via custom event
-                  setChatToolEvents(prev => [...prev, toolEvent]);
-                  window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: toolEvent }));
+                  // "update" phase merges into existing start event instead of adding a duplicate
+                  if (parsed.phase === "update") {
+                    const existing = pendingToolEvents.find(e => e.id === parsed.id && e.phase === "start");
+                    if (existing) {
+                      existing.input = parsed.input || existing.input;
+                    }
+                    setMessages((prev) =>
+                      prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
+                    );
+                  } else {
+                    const toolEvent: ToolEvent = {
+                      id: parsed.id || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                      name: parsed.tool,
+                      input: parsed.input,
+                      phase: parsed.phase || "start",
+                      result: parsed.result,
+                      timestamp: Date.now(),
+                    };
+                    pendingToolEvents.push(toolEvent);
+                    // Update message with tool activity
+                    setMessages((prev) =>
+                      prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
+                    );
+                    // Also push to sidebar via custom event
+                    setChatToolEvents(prev => [...prev, toolEvent]);
+                    window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: toolEvent }));
+                  }
                 }
 
                 // Errors
