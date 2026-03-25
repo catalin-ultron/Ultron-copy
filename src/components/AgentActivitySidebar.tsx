@@ -1,8 +1,10 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+
+const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
 import { formatRelativeTime } from "@/lib/utils";
 import {
   Shield, Brain, Eye, Zap, Activity,
@@ -374,10 +376,17 @@ interface AgentActivitySidebarProps {
 
 // ── Top-level panel tabs ──────────────────────────────────────────────────
 
-type PanelTab = "activity" | "deliverables";
+type PanelTab = "activity" | "deliverables" | "builder";
 
-export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivitySidebarProps) {
+interface BuilderContent {
+  code: string;
+  title: string;
+}
+
+export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveChange }: AgentActivitySidebarProps & { onBuilderActiveChange?: (active: boolean) => void }) {
   const [panelTab, setPanelTab] = useState<PanelTab>("activity");
+  const [builderContent, setBuilderContent] = useState<BuilderContent | null>(null);
+  const [builderEditLoading, setBuilderEditLoading] = useState(false);
   const [activities, setActivities] = useState<ActivityEntry[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [justDispatched, setJustDispatched] = useState(false);
@@ -427,6 +436,31 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
       window.removeEventListener("ultron:clear-deliverables", onClearDeliverables);
     };
   }, []);
+
+  // Listen for builder content events from ChatInterface
+  useEffect(() => {
+    function onBuilderContent(e: Event) {
+      const detail = (e as CustomEvent).detail as BuilderContent;
+      setBuilderContent(detail);
+      setPanelTab("builder");
+    }
+    function onBuilderEditDone(e: Event) {
+      const detail = (e as CustomEvent).detail as { code: string };
+      setBuilderContent(prev => prev ? { ...prev, code: detail.code } : null);
+      setBuilderEditLoading(false);
+    }
+    window.addEventListener("ultron:builder-content", onBuilderContent);
+    window.addEventListener("ultron:builder-edit-done", onBuilderEditDone);
+    return () => {
+      window.removeEventListener("ultron:builder-content", onBuilderContent);
+      window.removeEventListener("ultron:builder-edit-done", onBuilderEditDone);
+    };
+  }, []);
+
+  // Notify parent when builder tab is active/inactive (for layout expansion)
+  useEffect(() => {
+    onBuilderActiveChange?.(panelTab === "builder");
+  }, [panelTab, onBuilderActiveChange]);
 
   // Auto-switch to deliverables tab when first deliverable arrives (once only)
   const hasAutoSwitchedRef = useRef(false);
@@ -593,6 +627,21 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
             </span>
           )}
         </button>
+        {builderContent && (
+          <button
+            onClick={() => setPanelTab("builder")}
+            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-heading uppercase tracking-wider rounded-lg transition-all ${
+              panelTab === "builder"
+                ? "text-white bg-[rgba(255,255,255,0.08)]"
+                : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
+            }`}
+          >
+            {panelTab === "builder" && (
+              <span className="w-1.5 h-1.5 rounded-full bg-[#DA4E24] animate-pulse" />
+            )}
+            Builder
+          </button>
+        )}
         <div className="flex-1" />
         <Link
           href="/dashboard/mission-control/content"
@@ -636,6 +685,24 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
             </div>
           </div>
         </>
+      )}
+
+      {/* ─── BUILDER VIEW ─── */}
+      {panelTab === "builder" && builderContent && (
+        <Suspense fallback={<div className="flex-1 flex items-center justify-center"><div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" /></div>}>
+          <BuilderCanvas
+            code={builderContent.code}
+            title={builderContent.title}
+            editLoading={builderEditLoading}
+            onEdit={(prompt) => {
+              setBuilderEditLoading(true);
+              window.dispatchEvent(new CustomEvent("ultron:builder-edit-request", { detail: { prompt, currentCode: builderContent.code } }));
+            }}
+            onClose={() => {
+              setPanelTab("activity");
+            }}
+          />
+        </Suspense>
       )}
 
       {/* ─── DELIVERABLES VIEW ─── */}

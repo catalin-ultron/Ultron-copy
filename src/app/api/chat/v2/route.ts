@@ -835,6 +835,11 @@ RULES:
                   controller.enqueue(sse({ text: `\n__DECK_CAROUSEL__${deckCarouselMatch[1]}\n` }));
                   toolResultForModel = toolResultForModel.replace(/__DECK_CAROUSEL__[A-Za-z0-9+/=]+/, "").trim();
                 }
+                const builderMatch = result.match(/__BUILDER__([A-Za-z0-9+/=]+)/);
+                if (builderMatch) {
+                  controller.enqueue(sse({ builder: builderMatch[1] }));
+                  toolResultForModel = toolResultForModel.replace(/__BUILDER__[A-Za-z0-9+/=]+/, "").trim();
+                }
 
                 toolResults.push({
                   type: "tool_result",

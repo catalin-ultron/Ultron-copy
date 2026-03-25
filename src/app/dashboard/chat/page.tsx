@@ -18,6 +18,7 @@ function ChatPageInner() {
   const [userId, setUserId] = useState<string | null>(null);
   const [dispatchedAgent, setDispatchedAgent] = useState<{ agent: string; time: number } | null>(null);
   const [chatIsEmpty, setChatIsEmpty] = useState(true);
+  const [builderActive, setBuilderActive] = useState(false);
 
   const loadConversations = useCallback(async (uid: string, autoSelect?: boolean) => {
     const { data } = await supabase
@@ -96,12 +97,18 @@ function ChatPageInner() {
         />
       </div>
 
-      {/* Right sidebar — live agent activity, hidden on empty state with slide animation */}
+      {/* Right sidebar — live agent activity, expands for builder */}
       <div
         className="shrink-0 overflow-hidden transition-all duration-500 ease-in-out"
-        style={{ width: chatIsEmpty ? 0 : 350, opacity: chatIsEmpty ? 0 : 1 }}
+        style={{
+          width: chatIsEmpty ? 0 : builderActive ? "60%" : 350,
+          opacity: chatIsEmpty ? 0 : 1,
+        }}
       >
-        <AgentActivitySidebar dispatchedAgent={dispatchedAgent as { agent: "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE"; time: number } | null} />
+        <AgentActivitySidebar
+          dispatchedAgent={dispatchedAgent as { agent: "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE"; time: number } | null}
+          onBuilderActiveChange={setBuilderActive}
+        />
       </div>
     </div>
   );

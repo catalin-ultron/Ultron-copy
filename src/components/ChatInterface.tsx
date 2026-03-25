@@ -1820,6 +1820,14 @@ export default function ChatInterface({
                 needsUpdate = true;
               }
 
+              // Builder canvas content
+              if (parsed.builder) {
+                try {
+                  const builderData = JSON.parse(atob(parsed.builder));
+                  window.dispatchEvent(new CustomEvent("ultron:builder-content", { detail: builderData }));
+                } catch { /* skip */ }
+              }
+
               // Errors
               if (parsed.error) {
                 fullContent += "\n\nError: " + parsed.error;

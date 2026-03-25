@@ -1694,12 +1694,127 @@ async function generateDeckTool(
     });
     const encoded = Buffer.from(carouselPayload).toString("base64");
 
-    return `Deck "${title}" generated successfully with ${rendered.length} ${format} slides. The user can see the slides in the chat and download them. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}`;
+    // Also generate React component code for the Builder canvas
+    const builderCode = generateBuilderReactCode(title, style, slides, format);
+    const builderPayload = JSON.stringify({ title, code: builderCode });
+    const builderEncoded = Buffer.from(builderPayload).toString("base64");
+
+    return `Deck "${title}" generated successfully with ${rendered.length} ${format} slides. The user can see the slides in the chat and edit them in the Builder panel. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}\n__BUILDER__${builderEncoded}`;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[generateDeckTool]", err);
     return `Content generation error: ${msg}`;
   }
+}
+
+// ─── Builder React Code Generator ────────────────────────────────────────────
+
+function generateBuilderReactCode(
+  title: string,
+  style: string,
+  slides: Array<{ slidePrompt: string }>,
+  format: "deck" | "carousel" | "infographic"
+): string {
+  const bgColor = style.includes("light") ? "#ffffff" : "#0a0a0a";
+  const textColor = style.includes("light") ? "#1a1a1a" : "#ffffff";
+  const accentMatch = style.match(/#[0-9a-fA-F]{6}/);
+  const accent = accentMatch ? accentMatch[0] : "#DA4E24";
+  const aspectRatio = format === "carousel" ? "1 / 1" : format === "infographic" ? "9 / 16" : "16 / 9";
+
+  const slideComponents = slides.map((s, i) => {
+    const prompt = s.slidePrompt.replace(/'/g, "\\'").replace(/\n/g, "\\n");
+    return `    { id: ${i}, prompt: '${prompt}' }`;
+  }).join(",\n");
+
+  return `
+function App() {
+  const [currentSlide, setCurrentSlide] = React.useState(0);
+  const slides = [
+${slideComponents}
+  ];
+
+  const containerStyle = {
+    background: '${bgColor}',
+    color: '${textColor}',
+    fontFamily: "'Inter', sans-serif",
+    minHeight: '100vh',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '2rem',
+  };
+
+  const slideStyle = {
+    width: '100%',
+    maxWidth: '${format === "carousel" ? "540px" : format === "infographic" ? "540px" : "960px"}',
+    aspectRatio: '${aspectRatio}',
+    background: '${bgColor === "#0a0a0a" ? "#111" : "#f5f5f5"}',
+    borderRadius: '16px',
+    padding: '3rem',
+    display: 'flex',
+    flexDirection: 'column',
+    justifyContent: 'center',
+    position: 'relative',
+    overflow: 'hidden',
+  };
+
+  const accentBar = {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '4px',
+    background: '${accent}',
+  };
+
+  return (
+    <div style={containerStyle}>
+      <div style={slideStyle}>
+        <div style={accentBar} />
+        <div style={{ fontSize: '0.75rem', color: '${accent}', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
+          ${title.replace(/'/g, "\\'")} — Slide {currentSlide + 1}/{slides.length}
+        </div>
+        <div style={{ fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.3, marginBottom: '1.5rem' }}>
+          {slides[currentSlide]?.prompt?.split('.')[0] || 'Slide'}
+        </div>
+        <div style={{ fontSize: '0.875rem', lineHeight: 1.7, opacity: 0.7, whiteSpace: 'pre-wrap' }}>
+          {slides[currentSlide]?.prompt || ''}
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem', alignItems: 'center' }}>
+        <button
+          onClick={() => setCurrentSlide(Math.max(0, currentSlide - 1))}
+          disabled={currentSlide === 0}
+          style={{ padding: '0.5rem 1rem', background: '${accent}22', color: '${accent}', border: 'none', borderRadius: '8px', cursor: 'pointer', opacity: currentSlide === 0 ? 0.3 : 1, fontSize: '0.875rem', fontWeight: 500 }}
+        >
+          ← Prev
+        </button>
+        <div style={{ display: 'flex', gap: '6px' }}>
+          {slides.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => setCurrentSlide(i)}
+              style={{ width: i === currentSlide ? '24px' : '8px', height: '8px', borderRadius: '4px', background: i === currentSlide ? '${accent}' : '${textColor}33', border: 'none', cursor: 'pointer', transition: 'all 0.2s' }}
+            />
+          ))}
+        </div>
+        <button
+          onClick={() => setCurrentSlide(Math.min(slides.length - 1, currentSlide + 1))}
+          disabled={currentSlide === slides.length - 1}
+          style={{ padding: '0.5rem 1rem', background: '${accent}22', color: '${accent}', border: 'none', borderRadius: '8px', cursor: 'pointer', opacity: currentSlide === slides.length - 1 ? 0.3 : 1, fontSize: '0.875rem', fontWeight: 500 }}
+        >
+          Next →
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export default App;
+`;
 }
 
 // ─── Hetzner Server Tool Executors ───────────────────────────────────────────
