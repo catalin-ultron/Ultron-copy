@@ -2,7 +2,6 @@
 
 import { memo, ReactNode } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
-import remarkGfm from "remark-gfm";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cn } from "@/lib/utils";
 import { BRAND_REGEX, getBrandLogo } from "@/lib/brand-logos";
@@ -478,17 +477,66 @@ export const mdComponents: Components = {
   td: withLogos(({ children }) => <td className="py-1.5 pr-4 text-[rgba(255,255,255,0.9)] border-b border-[rgba(255,255,255,0.04)]">{children}</td>),
 };
 
-/** Pre-process task list syntax into visual checkboxes (no remark-gfm needed) */
+/** Pre-process task list syntax into visual checkboxes */
 function preprocessTaskLists(md: string): string {
   return md
     .replace(/^(\s*)- \[x\] /gm, "$1- ✅ ")
     .replace(/^(\s*)- \[ \] /gm, "$1- ⬜ ");
 }
 
+/**
+ * Convert GFM pipe tables to HTML since we can't use remark-gfm (ESM-only).
+ * Matches lines like: | A | B | C |
+ * With separator: | --- | --- | --- |
+ */
+function preprocessTables(md: string): string {
+  const lines = md.split("\n");
+  const result: string[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    // Detect table: current line has pipes AND next line is a separator row
+    if (
+      i + 1 < lines.length &&
+      lines[i].trim().startsWith("|") &&
+      lines[i].trim().endsWith("|") &&
+      /^\|[\s:]*-{2,}[\s:]*(\|[\s:]*-{2,}[\s:]*)*\|$/.test(lines[i + 1].trim())
+    ) {
+      // Parse header
+      const headerCells = lines[i].split("|").slice(1, -1).map(c => c.trim());
+      i += 2; // skip header + separator
+
+      // Parse body rows
+      const bodyRows: string[][] = [];
+      while (i < lines.length && lines[i].trim().startsWith("|") && lines[i].trim().endsWith("|")) {
+        bodyRows.push(lines[i].split("|").slice(1, -1).map(c => c.trim()));
+        i++;
+      }
+
+      // Build HTML table
+      let html = '<table>\n<thead><tr>';
+      for (const h of headerCells) html += `<th>${h}</th>`;
+      html += '</tr></thead>\n<tbody>';
+      for (const row of bodyRows) {
+        html += '<tr>';
+        for (const cell of row) html += `<td>${cell}</td>`;
+        html += '</tr>';
+      }
+      html += '</tbody></table>\n';
+      result.push(html);
+    } else {
+      result.push(lines[i]);
+      i++;
+    }
+  }
+
+  return result.join("\n");
+}
+
 const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
   return (
-    <ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
-      {preprocessTaskLists(content)}
+    <ReactMarkdown components={mdComponents}>
+      {preprocessTables(preprocessTaskLists(content))}
     </ReactMarkdown>
   );
 });
