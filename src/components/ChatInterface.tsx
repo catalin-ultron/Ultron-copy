@@ -67,7 +67,38 @@ const INTEGRATIONS = [
   { id: "telegram", label: "Telegram", logo: "/telegram.png" },
   { id: "maps", label: "Maps", logo: "/maps.png" },
   { id: "meet", label: "Meet", logo: "/meet.png" },
+  { id: "reddit", label: "Reddit", logo: "/reddit.png" },
+  { id: "whatsapp", label: "WhatsApp", logo: "/whatsapp.png" },
+  { id: "stripe", label: "Stripe", logo: "/stripe.png" },
+  { id: "slack", label: "Slack", logo: "/slack.png" },
 ];
+
+/**
+ * Maps integration IDs → tool names they control.
+ * Tools not listed here are "core" and always available.
+ */
+const INTEGRATION_TOOL_MAP: Record<string, string[]> = {
+  apollo: ["enrich_lead", "search_people", "search_companies"],
+  brave: ["web_search", "web_search_multiple"],
+  reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments"],
+  // MCP-based integrations — tool names use server prefix (e.g. "whatsapp_send_message")
+  // These are matched by prefix in the backend
+  hubspot: [],
+  gmail: [],
+  notion: [],
+  airtable: [],
+  clickup: [],
+  slack: [],
+  whatsapp: [],
+  stripe: [],
+  calendly: [],
+  instagram: [],
+  telegram: [],
+  maps: [],
+  meet: [],
+  n8n: [],
+  apify: [],
+};
 
 const CANVAS_TYPES: { id: string; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "comparison_table", label: "Comparison Table", description: "Compare options side by side", icon: Table2 },
@@ -1552,6 +1583,7 @@ export default function ChatInterface({
           attachedMemories: selectedMemories.length > 0 ? selectedMemories.map(m => ({ id: m.id, text: m.text, agent: m.agent, tags: m.tags })) : undefined,
           attachedLeads: selectedLeads.length > 0 ? selectedLeads.map(l => ({ id: l.id, name: l.name, company: l.company, title: l.title, email: l.email, score: l.score, status: l.status })) : undefined,
           attachedFiles: currentFiles.length > 0 ? currentFiles : undefined,
+          enabledIntegrations: selectedIntegrations.size > 0 ? Array.from(selectedIntegrations) : undefined,
         }),
         signal: abortControllerRef.current.signal,
       });

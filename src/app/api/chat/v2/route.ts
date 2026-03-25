@@ -278,7 +278,7 @@ interface ContentBlock {
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedFiles } = await req.json();
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedFiles, enabledIntegrations } = await req.json();
 
     if (!message || !department) {
       return Response.json({ error: "Message and department are required" }, { status: 400 });
@@ -469,7 +469,41 @@ RULES:
     // ── Prepare tools (Anthropic format + MCP dynamic tools) ───────────
     const useTools = !canvasType;
     const mcpTools = useTools ? await getMcpTools() : [];
-    const anthropicTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
+    const allTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
+
+    // Filter tools based on user's enabled integrations (if specified)
+    // Tools not mapped to any integration are "core" and always included.
+    const integrationToolNames = new Set<string>();
+    const INTEGRATION_TOOL_MAP: Record<string, string[]> = {
+      apollo: ["enrich_lead", "search_people", "search_companies"],
+      brave: ["web_search", "web_search_multiple"],
+      reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments"],
+    };
+    // Build set of all tool names that belong to any integration
+    for (const tools of Object.values(INTEGRATION_TOOL_MAP)) {
+      for (const t of tools) integrationToolNames.add(t);
+    }
+    // MCP tools are integration tools by definition (prefixed with server name)
+    for (const t of mcpTools) integrationToolNames.add(t.name);
+
+    const enabledSet = enabledIntegrations ? new Set(enabledIntegrations as string[]) : null;
+
+    const anthropicTools = allTools.filter(tool => {
+      // Core tools (not mapped to any integration) — always available
+      if (!integrationToolNames.has(tool.name)) return true;
+      // No integrations selected — include all tools (backwards compatible)
+      if (!enabledSet) return true;
+      // Check if this tool's integration is enabled
+      for (const [integId, toolNames] of Object.entries(INTEGRATION_TOOL_MAP)) {
+        if (toolNames.includes(tool.name)) return enabledSet.has(integId);
+      }
+      // MCP tools — check if the prefix matches an enabled integration
+      const enabledArr = Array.from(enabledSet);
+      for (let i = 0; i < enabledArr.length; i++) {
+        if (tool.name.startsWith(`${enabledArr[i]}_`)) return true;
+      }
+      return false;
+    });
     const selectedModel = pickModel(message, isFreeUser, canvasType);
     const maxTokens = canvasType ? 8192 : 4096;
 
