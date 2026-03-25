@@ -53,6 +53,8 @@ export async function GET(req: Request) {
     return Response.json({
       balance: parseFloat(String(profile?.credit_balance ?? 0)),
       currency: "USD",
+    }, {
+      headers: { "Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache" },
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

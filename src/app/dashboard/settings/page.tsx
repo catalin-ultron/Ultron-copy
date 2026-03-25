@@ -66,6 +66,7 @@ export default function SettingsPage() {
             }),
             fetch("/api/credits/balance", {
               headers: { Authorization: `Bearer ${session.access_token}` },
+              cache: "no-store",
             }),
           ]);
           if (profileRes.ok) {
@@ -89,6 +90,7 @@ export default function SettingsPage() {
         if (session) {
           const res = await fetch("/api/credits/balance", {
             headers: { Authorization: `Bearer ${session.access_token}` },
+            cache: "no-store",
           });
           if (res.ok) {
             const data = await res.json();

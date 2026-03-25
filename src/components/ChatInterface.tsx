@@ -1207,6 +1207,7 @@ export default function ChatInterface({
     try {
       const res = await fetch("/api/credits/balance", {
         headers: { Authorization: `Bearer ${session.access_token}` },
+        cache: "no-store",
       });
       if (res.ok) {
         const data = await res.json();
@@ -1218,6 +1219,10 @@ export default function ChatInterface({
 
   useEffect(() => {
     refreshCreditBalance();
+    // Also refresh when tab regains focus (e.g. after adding credits in Supabase/Settings)
+    const onFocus = () => refreshCreditBalance();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
   }, [refreshCreditBalance]);
 
   // Set creditsExhausted when Max user has 0 balance
