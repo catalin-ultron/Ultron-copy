@@ -114,14 +114,18 @@ export default function SettingsPage() {
           headers: { Authorization: `Bearer ${session.access_token}` },
         }).then(r => r.ok ? r.json() : { profile: null }),
         supabase.from("channel_connections").select("*").eq("user_id", session.user.id),
-        fetch("/api/credits/balance", {
+        fetch(`/api/credits/balance?t=${Date.now()}`, {
           headers: { Authorization: `Bearer ${session.access_token}` },
           cache: "no-store",
-        }).then(r => r.ok ? r.json() : { balance: 0 }),
+        }).then(async r => {
+          const text = await r.text();
+          console.log("[Settings] raw balance response:", r.status, text);
+          try { return JSON.parse(text); } catch { return { balance: 0 }; }
+        }),
         supabase.from("credit_transactions").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20),
       ]);
 
-      console.log("[Settings] creditsRes:", creditsRes);
+      console.log("[Settings] creditsRes full:", JSON.stringify(creditsRes), "balance value:", creditsRes.balance, "type:", typeof creditsRes.balance);
       if (profileRes.profile) setProfile(profileRes.profile);
       if (channelsRes.data) setChannels(channelsRes.data);
       setCreditBalance(creditsRes.balance ?? 0);
