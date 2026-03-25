@@ -12,8 +12,8 @@ function BrandLogo({ src, alt }: { src: string; alt: string }) {
       alt={alt}
       width={13}
       height={13}
-      className="inline-block align-text-bottom mx-[3px] rounded-sm flex-shrink-0"
-      style={{ width: 13, height: 13 }}
+      className="inline-block mx-[3px] rounded-sm flex-shrink-0"
+      style={{ width: 13, height: 13, verticalAlign: "-1px" }}
       onError={() => setFailed(true)}
     />
   );

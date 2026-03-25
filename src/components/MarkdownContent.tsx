@@ -54,8 +54,8 @@ function renderTextWithLogos(text: string): ReactNode {
         alt=""
         width={13}
         height={13}
-        className="inline-block align-text-bottom mx-[3px] rounded-sm"
-        style={{ width: 13, height: 13 }}
+        className="inline-block mx-[3px] rounded-sm"
+        style={{ width: 13, height: 13, verticalAlign: "-1px" }}
         onError={(e) => { (e.target as HTMLImageElement).style.display = "none"; }}
       />
     );
@@ -494,16 +494,18 @@ function preprocessTaskLists(md: string): string {
     .replace(/^(\s*)- \[ \] /gm, "$1- ⬜ ");
 }
 
-/** Ensure spaces around bold/italic markers so words don't collapse */
+/** Ensure spaces around complete bold/italic groups so words don't collapse.
+ *  e.g. "targeting**Founder-Led**companies" → "targeting **Founder-Led** companies"
+ *  Does NOT break valid markdown like "**Strengths:**" or "**bold**".
+ */
 function fixInlineSpacing(md: string): string {
-  // Add space before ** or * if preceded by a word char (but not inside URLs or code)
-  // e.g., "targeting**bold**" → "targeting **bold**"
-  let result = md.replace(/(\w)(\*{1,2})(?=\S)/g, "$1 $2");
-  // Add space after closing ** or * if followed by a word char
-  // e.g., "**bold**companies" → "**bold** companies"
-  result = result.replace(/(\S)(\*{1,2})(\w)/g, "$1$2 $3");
-  // Fix double spaces that might result
-  result = result.replace(/  +/g, " ");
+  // Match complete bold groups: **content** — add space before if preceded by a word char
+  let result = md.replace(/(\w)(\*\*[^*]+?\*\*)/g, "$1 $2");
+  // Add space after bold group if followed by a word char
+  result = result.replace(/(\*\*[^*]+?\*\*)(\w)/g, "$1 $2");
+  // Same for single italic: *content*
+  result = result.replace(/(\w)(\*[^*]+?\*)(\s|[.,;:!?)]|$)/g, "$1 $2$3");
+  result = result.replace(/(^|\s|\()(\*[^*]+?\*)(\w)/gm, "$1$2 $3");
   return result;
 }
 
