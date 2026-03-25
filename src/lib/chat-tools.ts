@@ -867,10 +867,12 @@ export async function executeTool(
       if (!docType || !title || !content) {
         return "Error: generate_document requires type, title, and content.";
       }
-      // Return a structured response that the frontend can parse as a download link
+      // Encode payload for the frontend download button
       const payload = JSON.stringify({ type: docType, title, content });
       const encodedPayload = Buffer.from(payload).toString("base64");
-      return `__DOC_DOWNLOAD__${encodedPayload}`;
+      // Tool result tells the model the document was generated successfully.
+      // The __DOC_DOWNLOAD__ marker is parsed by the frontend to render a download button.
+      return `Document generated successfully. The user can see a download button for "${title}" (${docType.toUpperCase()}) in the chat. Do NOT provide a link or say you cannot generate files — the download button is already visible to the user.\n__DOC_DOWNLOAD__${encodedPayload}`;
     }
     default:
       return `Unknown tool: ${name}`;

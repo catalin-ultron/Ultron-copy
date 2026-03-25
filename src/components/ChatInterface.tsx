@@ -1096,7 +1096,7 @@ export default function ChatInterface({
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const userScrolledUpRef = useRef(false);
+  // Legacy ref — kept for handleSubmit reset; now aliased to scrollLockedRef below
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const modelRef = useRef<HTMLDivElement>(null);
@@ -1123,32 +1123,59 @@ export default function ChatInterface({
     return () => window.removeEventListener("ultron:chat-sessions", onChatSessions);
   }, []);
 
-  const programmaticScrollRef = useRef(false);
+  // scrollLockedRef = true means "user has scrolled up, do NOT auto-scroll"
+  // It gets set when the user scrolls up during streaming, and only clears when:
+  //  - streaming ends, OR
+  //  - user manually scrolls back near the bottom
+  const scrollLockedRef = useRef(false);
+  const isAutoScrollingRef = useRef(false);
 
   const scrollToBottom = useCallback((force?: boolean) => {
-    if (!force && userScrolledUpRef.current) return;
+    if (!force && scrollLockedRef.current) return;
     const el = scrollContainerRef.current;
     if (!el) return;
-    programmaticScrollRef.current = true;
+    isAutoScrollingRef.current = true;
     el.scrollTop = el.scrollHeight;
-    // Reset flag after the scroll event fires
-    requestAnimationFrame(() => { programmaticScrollRef.current = false; });
+    // Use two rAFs to ensure the scroll event has fully processed
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => { isAutoScrollingRef.current = false; });
+    });
   }, []);
 
-  // Auto-scroll only if user hasn't scrolled up
+  // Auto-scroll when messages change (only if not locked)
   useEffect(() => {
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // Detect user scrolling up — pause auto-scroll; resume when near bottom
-  // Ignore scroll events triggered by programmatic scrollToBottom
+  // When streaming ends, unlock scroll so next message auto-scrolls
+  useEffect(() => {
+    if (!streaming) {
+      scrollLockedRef.current = false;
+    }
+  }, [streaming]);
+
+  // Detect user scrolling up — lock auto-scroll; unlock when near bottom
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
+    let lastScrollTop = el.scrollTop;
     const onScroll = () => {
-      if (programmaticScrollRef.current) return;
+      // Ignore scroll events caused by our programmatic scrollToBottom
+      if (isAutoScrollingRef.current) {
+        lastScrollTop = el.scrollTop;
+        return;
+      }
+      const scrollingUp = el.scrollTop < lastScrollTop;
+      lastScrollTop = el.scrollTop;
       const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-      userScrolledUpRef.current = distFromBottom > 150;
+
+      if (scrollingUp && distFromBottom > 100) {
+        // User is scrolling up — lock
+        scrollLockedRef.current = true;
+      } else if (distFromBottom < 30) {
+        // User scrolled back to bottom — unlock
+        scrollLockedRef.current = false;
+      }
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
@@ -1456,10 +1483,15 @@ export default function ChatInterface({
     e.preventDefault();
     if (!input.trim() && attachedFiles.length === 0) return;
     if (chatDisabled) return;
-    if (streaming) return; // Can't send while streaming — user can still type
+    // If streaming, abort current stream and send the new message
+    if (streaming) {
+      abortControllerRef.current?.abort();
+      // Wait a tick for the abort to settle before sending
+      await new Promise(r => setTimeout(r, 50));
+    }
 
     // Reset scroll lock so user sees the new response
-    userScrolledUpRef.current = false;
+    scrollLockedRef.current = false;
 
     const userMessage = input.trim() || (attachedFiles.length > 0 ? `[Attached ${attachedFiles.length} file(s)]` : "");
     const currentTemplateData = selectedTemplateData;

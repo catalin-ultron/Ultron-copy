@@ -458,11 +458,12 @@ export const mdComponents: Components = {
   p: withLogos(({ children }) => <p className="mb-3 last:mb-0">{children}</p>),
   strong: withLogos(({ children }) => <strong className="font-semibold text-white">{children}</strong>),
   em: withLogos(({ children }) => <em className="text-[rgba(255,255,255,0.8)] italic">{children}</em>),
-  ul: ({ children }) => <ul className="mb-3 last:mb-0 space-y-1 pl-4">{children}</ul>,
-  ol: ({ children }) => <ol className="mb-3 last:mb-0 space-y-1 pl-4 list-decimal">{children}</ol>,
+  ul: ({ children }) => <ul className="mb-3 last:mb-0 space-y-1.5 pl-1">{children}</ul>,
+  ol: ({ children }) => <ol className="mb-3 last:mb-0 space-y-1.5 pl-1 list-none counter-reset-[li]">{children}</ol>,
   li: withLogos(({ children }) => (
-    <li className="text-sm leading-relaxed text-[rgba(255,255,255,0.92)] list-none before:content-['•'] before:text-[rgba(255,255,255,0.4)] before:mr-2">
-      {children}
+    <li className="flex gap-2 text-sm leading-relaxed text-[rgba(255,255,255,0.92)]">
+      <span className="text-[rgba(255,255,255,0.25)] select-none shrink-0 mt-[2px] text-[8px]">●</span>
+      <span className="flex-1 min-w-0">{children}</span>
     </li>
   )),
   h1: withLogos(({ children }) => <p className="font-semibold text-white mb-2">{children}</p>),
