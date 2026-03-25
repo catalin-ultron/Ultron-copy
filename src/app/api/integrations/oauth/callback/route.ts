@@ -27,6 +27,7 @@ function getClientSecret(provider: string): string | null {
     case "notion": return process.env.NOTION_CLIENT_SECRET || null;
     case "airtable": return process.env.AIRTABLE_CLIENT_SECRET || null;
     case "clickup": return process.env.CLICKUP_CLIENT_SECRET || null;
+    case "calendly": return process.env.CALENDLY_CLIENT_SECRET || null;
     default: return null;
   }
 }
@@ -38,6 +39,7 @@ function getClientId(provider: string): string | null {
     case "notion": return process.env.NOTION_CLIENT_ID || null;
     case "airtable": return process.env.AIRTABLE_CLIENT_ID || null;
     case "clickup": return process.env.CLICKUP_CLIENT_ID || null;
+    case "calendly": return process.env.CALENDLY_CLIENT_ID || null;
     default: return null;
   }
 }
@@ -156,6 +158,29 @@ async function exchangeToken(
       if (!data.access_token) throw new Error(data.err || "ClickUp OAuth failed");
       return {
         accessToken: data.access_token,
+      };
+    }
+
+    case "calendly": {
+      const basicAuth = Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+      const res = await fetch("https://auth.calendly.com/oauth/token", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded",
+          Authorization: `Basic ${basicAuth}`,
+        },
+        body: new URLSearchParams({
+          grant_type: "authorization_code",
+          code,
+          redirect_uri: redirectUri,
+        }),
+      });
+      const data = await res.json();
+      if (data.error) throw new Error(data.error_description || "Calendly OAuth failed");
+      return {
+        accessToken: data.access_token,
+        refreshToken: data.refresh_token,
+        metadata: { expires_in: data.expires_in, owner: data.owner, organization: data.organization },
       };
     }
 

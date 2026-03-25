@@ -56,26 +56,26 @@ const INTEGRATIONS: {
   id: string;
   label: string;
   logo: string;
-  /** "none" = always available, "api_key" = paste key, "oauth" = redirect flow, "mcp" = MCP server (future) */
-  authType: "none" | "api_key" | "oauth" | "mcp";
+  /** "none" = always available, "api_key" = paste key, "oauth" = redirect flow, "link" = external redirect */
+  authType: "none" | "api_key" | "oauth" | "link";
+  /** For "link" authType — external URL to redirect to */
+  linkUrl?: string;
 }[] = [
   { id: "brave", label: "Brave", logo: "/brave.png", authType: "none" },
   { id: "reddit", label: "Reddit", logo: "/reddit.png", authType: "none" },
+  { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
   { id: "apollo", label: "Apollo", logo: "/apollo.png", authType: "api_key" },
   { id: "apify", label: "Apify", logo: "/apify.png", authType: "api_key" },
   { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key" },
   { id: "stripe", label: "Stripe", logo: "/stripe.png", authType: "api_key" },
   { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
   { id: "slack", label: "Slack", logo: "/slack.png", authType: "oauth" },
-  { id: "notion", label: "Notion", logo: "/notion.png", authType: "oauth" },
-  { id: "airtable", label: "Airtable", logo: "/airtable.png", authType: "oauth" },
-  { id: "clickup", label: "ClickUp", logo: "/clickup.png", authType: "oauth" },
-  { id: "whatsapp", label: "WhatsApp", logo: "/whatsapp.png", authType: "api_key" },
   { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
+  { id: "notion", label: "Notion", logo: "/notion.png", authType: "api_key" },
+  { id: "airtable", label: "Airtable", logo: "/airtable.png", authType: "api_key" },
+  { id: "clickup", label: "ClickUp", logo: "/clickup.png", authType: "api_key" },
   { id: "instagram", label: "Instagram", logo: "/instagram.png", authType: "api_key" },
-  { id: "telegram", label: "Telegram", logo: "/telegram.png", authType: "api_key" },
-  { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
-  { id: "meet", label: "Meet", logo: "/meet.png", authType: "oauth" },
+  { id: "telegram", label: "Telegram", logo: "/telegram.png", authType: "link", linkUrl: "https://t.me/ultron_biz_bot" },
 ];
 
 /**
@@ -89,21 +89,15 @@ const INTEGRATION_TOOL_MAP: Record<string, string[]> = {
   slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
   stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions"],
   hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
-  // Future OAuth integrations — tools will be added when built
+  maps: [],
   notion: [],
   airtable: [],
   clickup: [],
-  // API key integrations
+  calendly: [],
   n8n: [],
   apify: [],
-  // No tools yet
-  gmail: [],
-  whatsapp: [],
-  calendly: [],
   instagram: [],
   telegram: [],
-  maps: [],
-  meet: [],
 };
 
 const CANVAS_TYPES: { id: string; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -1480,6 +1474,8 @@ export default function ChatInterface({
           // Clean up listener after 5 minutes
           setTimeout(() => window.removeEventListener("message", handler), 300000);
         })();
+      } else if (integ.authType === "link" && integ.linkUrl) {
+        window.open(integ.linkUrl, "_blank");
       }
       return;
     }

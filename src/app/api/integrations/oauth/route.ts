@@ -56,6 +56,12 @@ function getProviderConfig(provider: string): OAuthConfig | null {
         authorizeUrl: "https://app.clickup.com/api",
         scopes: [],
       };
+    case "calendly":
+      return {
+        authorizeUrl: "https://auth.calendly.com/oauth/authorize",
+        scopes: [],
+        extraParams: { response_type: "code" },
+      };
     default:
       return null;
   }
@@ -68,6 +74,7 @@ function getClientId(provider: string): string | null {
     case "notion": return process.env.NOTION_CLIENT_ID || null;
     case "airtable": return process.env.AIRTABLE_CLIENT_ID || null;
     case "clickup": return process.env.CLICKUP_CLIENT_ID || null;
+    case "calendly": return process.env.CALENDLY_CLIENT_ID || null;
     default: return null;
   }
 }
