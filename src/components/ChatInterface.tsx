@@ -1023,6 +1023,7 @@ export default function ChatInterface({
   const [creditBalance, setCreditBalance] = useState<number | null>(null);
   const [userPlan, setUserPlan] = useState<"free" | "max">("free");
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
+  const [creditsExhausted, setCreditsExhausted] = useState(false);
   // Track the ID of the currently-streaming assistant message
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   // UI-only selectors (not wired to backend)
@@ -1219,6 +1220,15 @@ export default function ChatInterface({
     refreshCreditBalance();
   }, [refreshCreditBalance]);
 
+  // Set creditsExhausted when Max user has 0 balance
+  useEffect(() => {
+    if (userPlan !== "free" && creditBalance !== null && creditBalance <= 0) {
+      setCreditsExhausted(true);
+    } else {
+      setCreditsExhausted(false);
+    }
+  }, [userPlan, creditBalance]);
+
   // Fetch user plan on mount to drive plan-conditional UI
   useEffect(() => {
     async function fetchProfile() {
@@ -1357,9 +1367,7 @@ export default function ChatInterface({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!input.trim() || streaming || dailyLimitReached) return;
-    // Block paid users with zero credits
-    if (userPlan !== "free" && creditBalance !== null && creditBalance <= 0) return;
+    if (!input.trim() || streaming || dailyLimitReached || creditsExhausted) return;
 
     const userMessage = input.trim();
     const currentTemplateData = selectedTemplateData;
@@ -1659,7 +1667,7 @@ export default function ChatInterface({
   }
 
   const isEmpty = messages.length === 0 && !loading;
-  const chatDisabled = streaming || dailyLimitReached;
+  const chatDisabled = streaming || dailyLimitReached || creditsExhausted;
 
   // Notify parent about empty state changes (for sidebar visibility)
   useEffect(() => {
@@ -1997,10 +2005,28 @@ export default function ChatInterface({
             </div>
           )}
 
+          {/* Credits exhausted — clean single-line banner for Max users */}
+          {creditsExhausted && !dailyLimitReached && (
+            <div className="mb-2 flex items-center justify-between px-4 py-2 rounded-xl bg-[rgba(255,255,255,0.04)]">
+              <span className="text-xs text-[rgba(255,255,255,0.5)]">
+                Out of credits{" · "}
+                <Link href="/dashboard/settings" className="text-[rgba(255,255,255,0.7)] hover:text-white underline transition-colors">
+                  Buy more in Settings
+                </Link>
+              </span>
+              <button
+                onClick={() => setCreditsExhausted(false)}
+                className="text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.5)] transition-colors ml-3"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+
           {/* Unified chatbox — single rounded box */}
           <div className={cn(
             "border rounded-2xl transition-colors relative",
-            dailyLimitReached
+            (dailyLimitReached || creditsExhausted)
               ? "border-[rgba(255,255,255,0.04)] opacity-50"
               : "border-[rgba(255,255,255,0.08)]"
           )}>
@@ -2125,7 +2151,7 @@ export default function ChatInterface({
                     }
                   }}
                   onKeyDown={handleKeyDown}
-                  placeholder={dailyLimitReached ? "Daily limit reached — upgrade to continue" : "Message Ultron or type / to assign agents"}
+                  placeholder={dailyLimitReached ? "Daily limit reached — upgrade to continue" : creditsExhausted ? "Out of credits — buy more in Settings" : "Message Ultron or type / to assign agents"}
                   rows={1}
                   className="w-full bg-transparent text-white placeholder-[rgba(255,255,255,0.45)] resize-none text-sm outline-none min-h-[32px] max-h-[160px] leading-relaxed"
                   disabled={chatDisabled}
@@ -2490,7 +2516,7 @@ export default function ChatInterface({
                       className={cn(
                         "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
                         plusMenuOpen
-                          ? "bg-[#DA4E24] text-white"
+                          ? "bg-[rgba(255,255,255,0.15)] text-white border border-[rgba(255,255,255,0.3)]"
                           : "bg-transparent text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.2)] hover:border-[rgba(255,255,255,0.4)] hover:text-white"
                       )}
                     >
@@ -2521,7 +2547,7 @@ export default function ChatInterface({
                           <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                           Memory
                           {selectedMemories.length > 0 && (
-                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedMemories.length}</span>
+                            <span className="ml-auto text-[10px] text-white font-medium">{selectedMemories.length}</span>
                           )}
                         </button>
 
@@ -2530,7 +2556,7 @@ export default function ChatInterface({
                           <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                           Leads
                           {selectedLeads.length > 0 && (
-                            <span className="ml-auto text-[10px] text-[#DA4E24] font-medium">{selectedLeads.length}</span>
+                            <span className="ml-auto text-[10px] text-white font-medium">{selectedLeads.length}</span>
                           )}
                         </button>
 
@@ -2659,20 +2685,20 @@ export default function ChatInterface({
                       className={cn(
                         "flex items-center gap-1.5 rounded-full px-2.5 py-1 transition-colors",
                         selectedCanvas
-                          ? "border border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.08)]"
+                          ? "border border-[rgba(255,255,255,0.2)] bg-[rgba(255,255,255,0.06)]"
                           : "text-[rgba(255,255,255,0.55)] hover:text-[rgba(255,255,255,0.75)]"
                       )}
                     >
-                      <FolderOpen className={cn("w-3.5 h-3.5", selectedCanvas ? "text-[#DA4E24]" : "text-current")} />
+                      <FolderOpen className={cn("w-3.5 h-3.5", selectedCanvas ? "text-white" : "text-current")} />
                       {selectedCanvas ? (
                         <>
-                          <span className="text-xs font-medium text-[#DA4E24]">
+                          <span className="text-xs font-medium text-white">
                             {selectedTemplateName || CANVAS_TYPES.find(c => c.id === selectedCanvas)?.label}
                           </span>
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); setSelectedCanvas(null); setSelectedTemplateName(null); }}
-                            className="ml-0.5 text-[#DA4E24] hover:text-white transition-colors"
+                            className="ml-0.5 text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
                           >
                             <X className="w-2.5 h-2.5" />
                           </button>
