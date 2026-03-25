@@ -1120,9 +1120,16 @@ export default function ChatInterface({
     return () => window.removeEventListener("ultron:chat-sessions", onChatSessions);
   }, []);
 
+  const programmaticScrollRef = useRef(false);
+
   const scrollToBottom = useCallback((force?: boolean) => {
     if (!force && userScrolledUpRef.current) return;
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    programmaticScrollRef.current = true;
+    el.scrollTop = el.scrollHeight;
+    // Reset flag after the scroll event fires
+    requestAnimationFrame(() => { programmaticScrollRef.current = false; });
   }, []);
 
   // Auto-scroll only if user hasn't scrolled up
@@ -1131,12 +1138,14 @@ export default function ChatInterface({
   }, [messages, scrollToBottom]);
 
   // Detect user scrolling up — pause auto-scroll; resume when near bottom
+  // Ignore scroll events triggered by programmatic scrollToBottom
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (!el) return;
     const onScroll = () => {
+      if (programmaticScrollRef.current) return;
       const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-      userScrolledUpRef.current = distFromBottom > 80;
+      userScrolledUpRef.current = distFromBottom > 150;
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
@@ -1415,7 +1424,8 @@ export default function ChatInterface({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!input.trim() || streaming || dailyLimitReached || creditsExhausted) return;
+    if (!input.trim() || chatDisabled) return;
+    if (streaming) return; // Can't send while streaming — user can still type
 
     // Reset scroll lock so user sees the new response
     userScrolledUpRef.current = false;
@@ -1784,7 +1794,7 @@ export default function ChatInterface({
   }
 
   const isEmpty = messages.length === 0 && !loading;
-  const chatDisabled = streaming || dailyLimitReached || creditsExhausted;
+  const chatDisabled = dailyLimitReached || creditsExhausted;
 
   // Notify parent about empty state changes (for sidebar visibility)
   useEffect(() => {
