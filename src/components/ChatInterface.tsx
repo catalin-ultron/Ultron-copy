@@ -1582,10 +1582,12 @@ export default function ChatInterface({
               })
             );
 
-            // Push new tool events to sidebar (outside setMessages to avoid extra renders)
-            for (const te of newToolEventsForSidebar) {
-              setChatToolEvents(prev => [...prev, te]);
-              window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: te }));
+            // Push new tool events to sidebar (batched)
+            if (newToolEventsForSidebar.length > 0) {
+              setChatToolEvents(prev => [...prev, ...newToolEventsForSidebar]);
+              for (const te of newToolEventsForSidebar) {
+                window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: te }));
+              }
             }
           }
         }

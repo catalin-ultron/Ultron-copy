@@ -485,60 +485,98 @@ function preprocessTaskLists(md: string): string {
 }
 
 /**
- * Convert GFM pipe tables to HTML since we can't use remark-gfm (ESM-only).
- * Matches lines like: | A | B | C |
- * With separator: | --- | --- | --- |
+ * Parse GFM pipe tables from markdown content.
+ * Returns structured table data instead of HTML strings.
  */
-function preprocessTables(md: string): string {
+type ParsedTable = { headers: string[]; rows: string[][] };
+type ContentSegment = { type: "markdown"; text: string } | { type: "table"; table: ParsedTable };
+
+function splitTablesFromMarkdown(md: string): ContentSegment[] {
   const lines = md.split("\n");
-  const result: string[] = [];
+  const segments: ContentSegment[] = [];
+  let markdownBuf: string[] = [];
   let i = 0;
 
+  function flushMarkdown() {
+    if (markdownBuf.length > 0) {
+      segments.push({ type: "markdown", text: markdownBuf.join("\n") });
+      markdownBuf = [];
+    }
+  }
+
   while (i < lines.length) {
-    // Detect table: current line has pipes AND next line is a separator row
     if (
       i + 1 < lines.length &&
       lines[i].trim().startsWith("|") &&
       lines[i].trim().endsWith("|") &&
       /^\|[\s:]*-{2,}[\s:]*(\|[\s:]*-{2,}[\s:]*)*\|$/.test(lines[i + 1].trim())
     ) {
-      // Parse header
-      const headerCells = lines[i].split("|").slice(1, -1).map(c => c.trim());
-      i += 2; // skip header + separator
-
-      // Parse body rows
-      const bodyRows: string[][] = [];
+      flushMarkdown();
+      const headers = lines[i].split("|").slice(1, -1).map(c => c.trim());
+      i += 2;
+      const rows: string[][] = [];
       while (i < lines.length && lines[i].trim().startsWith("|") && lines[i].trim().endsWith("|")) {
-        bodyRows.push(lines[i].split("|").slice(1, -1).map(c => c.trim()));
+        rows.push(lines[i].split("|").slice(1, -1).map(c => c.trim()));
         i++;
       }
-
-      // Build HTML table
-      let html = '<table>\n<thead><tr>';
-      for (const h of headerCells) html += `<th>${h}</th>`;
-      html += '</tr></thead>\n<tbody>';
-      for (const row of bodyRows) {
-        html += '<tr>';
-        for (const cell of row) html += `<td>${cell}</td>`;
-        html += '</tr>';
-      }
-      html += '</tbody></table>\n';
-      result.push(html);
+      segments.push({ type: "table", table: { headers, rows } });
     } else {
-      result.push(lines[i]);
+      markdownBuf.push(lines[i]);
       i++;
     }
   }
+  flushMarkdown();
+  return segments;
+}
 
-  return result.join("\n");
+/** Render a cell's text content with emoji→icon and brand logo replacements */
+function renderCellContent(text: string): ReactNode {
+  return processChildren(text);
 }
 
 const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
-  const processed = useMemo(() => preprocessTables(preprocessTaskLists(content)), [content]);
+  const segments = useMemo(() => splitTablesFromMarkdown(preprocessTaskLists(content)), [content]);
+
   return (
-    <ReactMarkdown components={mdComponents}>
-      {processed}
-    </ReactMarkdown>
+    <>
+      {segments.map((seg, idx) => {
+        if (seg.type === "markdown") {
+          return (
+            <ReactMarkdown key={idx} components={mdComponents}>
+              {seg.text}
+            </ReactMarkdown>
+          );
+        }
+        // Render table as React components directly — no HTML string parsing needed
+        const { headers, rows } = seg.table;
+        return (
+          <div key={idx} className="overflow-x-auto mb-3 last:mb-0">
+            <table className="text-xs w-full">
+              <thead>
+                <tr>
+                  {headers.map((h, hi) => (
+                    <th key={hi} className="text-left font-medium text-[rgba(255,255,255,0.65)] pb-1.5 pr-4 border-b border-[rgba(255,255,255,0.06)]">
+                      {renderCellContent(h)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, ri) => (
+                  <tr key={ri}>
+                    {row.map((cell, ci) => (
+                      <td key={ci} className="py-1.5 pr-4 text-[rgba(255,255,255,0.9)] border-b border-[rgba(255,255,255,0.04)]">
+                        {renderCellContent(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </>
   );
 });
 
