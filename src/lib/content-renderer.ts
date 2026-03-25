@@ -363,7 +363,7 @@ async function renderWithBrowser(
   height: number
 ): Promise<RenderedSlide[]> {
   const { createSession, closeSession } = await import("@/lib/browserbase");
-  const { chromium } = await import("playwright-core");
+  const { chromium } = await import(/* webpackIgnore: true */ "playwright-core");
 
   const session = await createSession("content-renderer");
   const connectUrl = (session as unknown as { connectUrl: string }).connectUrl;
