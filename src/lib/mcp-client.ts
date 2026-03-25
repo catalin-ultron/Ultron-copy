@@ -106,6 +106,123 @@ function getServerRegistry(): McpServerConfig[] {
     });
   }
 
+  // ── Slack MCP — workspace messaging, channels, search ──
+  if (process.env.SLACK_MCP_URL) {
+    servers.push({
+      name: "slack",
+      url: process.env.SLACK_MCP_URL,
+      auth: { type: "bearer", envVar: "SLACK_BOT_TOKEN" },
+      enabled: true,
+      description: "Slack — send messages, search channels, manage workspace",
+      toolPrefix: "slack_",
+      timeout: 30000,
+    });
+  }
+
+  // ── ClickUp MCP — project management ──
+  if (process.env.CLICKUP_MCP_URL) {
+    servers.push({
+      name: "clickup",
+      url: process.env.CLICKUP_MCP_URL,
+      auth: { type: "bearer", envVar: "CLICKUP_API_TOKEN" },
+      enabled: true,
+      description: "ClickUp — tasks, lists, spaces, project management",
+      toolPrefix: "clickup_",
+      timeout: 30000,
+    });
+  }
+
+  // ── Airtable MCP — database/spreadsheet ──
+  if (process.env.AIRTABLE_MCP_URL) {
+    servers.push({
+      name: "airtable",
+      url: process.env.AIRTABLE_MCP_URL,
+      auth: { type: "bearer", envVar: "AIRTABLE_API_TOKEN" },
+      enabled: true,
+      description: "Airtable — bases, tables, records, views",
+      toolPrefix: "airtable_",
+      timeout: 30000,
+    });
+  }
+
+  // ── Notion MCP — notes, databases, pages ──
+  if (process.env.NOTION_MCP_URL) {
+    servers.push({
+      name: "notion",
+      url: process.env.NOTION_MCP_URL,
+      auth: { type: "bearer", envVar: "NOTION_API_TOKEN" },
+      enabled: true,
+      description: "Notion — pages, databases, blocks, search",
+      toolPrefix: "notion_",
+      timeout: 30000,
+    });
+  }
+
+  // ── Stripe MCP — payments, subscriptions, customers ──
+  if (process.env.STRIPE_MCP_URL) {
+    servers.push({
+      name: "stripe",
+      url: process.env.STRIPE_MCP_URL,
+      auth: { type: "bearer", envVar: "STRIPE_SECRET_KEY" },
+      enabled: true,
+      description: "Stripe — customers, payments, subscriptions, invoices",
+      toolPrefix: "stripe_",
+      timeout: 30000,
+    });
+  }
+
+  // ── HubSpot MCP — CRM, contacts, deals ──
+  if (process.env.HUBSPOT_MCP_URL) {
+    servers.push({
+      name: "hubspot",
+      url: process.env.HUBSPOT_MCP_URL,
+      auth: { type: "bearer", envVar: "HUBSPOT_ACCESS_TOKEN" },
+      enabled: true,
+      description: "HubSpot — contacts, deals, companies, CRM",
+      toolPrefix: "hubspot_",
+      timeout: 30000,
+    });
+  }
+
+  // ── Twitter/X MCP — social media ──
+  if (process.env.TWITTER_MCP_URL) {
+    servers.push({
+      name: "twitter",
+      url: process.env.TWITTER_MCP_URL,
+      auth: { type: "bearer", envVar: "TWITTER_BEARER_TOKEN" },
+      enabled: true,
+      description: "Twitter/X — tweets, search, user profiles",
+      toolPrefix: "twitter_",
+      timeout: 30000,
+    });
+  }
+
+  // ── Customer.io MCP — email marketing automation ──
+  if (process.env.CUSTOMERIO_MCP_URL) {
+    servers.push({
+      name: "customerio",
+      url: process.env.CUSTOMERIO_MCP_URL,
+      auth: { type: "bearer", envVar: "CUSTOMERIO_API_KEY" },
+      enabled: true,
+      description: "Customer.io — campaigns, segments, customers, messaging",
+      toolPrefix: "customerio_",
+      timeout: 30000,
+    });
+  }
+
+  // ── Salesforce MCP — enterprise CRM ──
+  if (process.env.SALESFORCE_MCP_URL) {
+    servers.push({
+      name: "salesforce",
+      url: process.env.SALESFORCE_MCP_URL,
+      auth: { type: "bearer", envVar: "SALESFORCE_ACCESS_TOKEN" },
+      enabled: true,
+      description: "Salesforce — leads, opportunities, accounts, CRM",
+      toolPrefix: "salesforce_",
+      timeout: 45000,
+    });
+  }
+
   // ── Generic: any MCP server via MCP_SERVERS env var ──
   // Format: name|url|envVar,name2|url2|envVar2
   const genericServers = process.env.MCP_SERVERS;
