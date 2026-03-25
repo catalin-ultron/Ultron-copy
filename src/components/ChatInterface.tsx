@@ -52,25 +52,31 @@ const MODELS = [
   { id: "openclaw", label: "OpenClaw", logo: "/logo-openclaw.png" },
 ];
 
-const INTEGRATIONS = [
-  { id: "hubspot", label: "HubSpot", logo: "/hubspot.png" },
-  { id: "gmail", label: "Gmail", logo: "/gmail.png" },
-  { id: "apollo", label: "Apollo", logo: "/apollo.png" },
-  { id: "notion", label: "Notion", logo: "/notion.png" },
-  { id: "airtable", label: "Airtable", logo: "/airtable.png" },
-  { id: "clickup", label: "ClickUp", logo: "/clickup.png" },
-  { id: "calendly", label: "Calendly", logo: "/calendly.png" },
-  { id: "n8n", label: "n8n", logo: "/n8n.png" },
-  { id: "apify", label: "Apify", logo: "/apify.png" },
-  { id: "brave", label: "Brave", logo: "/brave.png" },
-  { id: "instagram", label: "Instagram", logo: "/instagram.png" },
-  { id: "telegram", label: "Telegram", logo: "/telegram.png" },
-  { id: "maps", label: "Maps", logo: "/maps.png" },
-  { id: "meet", label: "Meet", logo: "/meet.png" },
-  { id: "reddit", label: "Reddit", logo: "/reddit.png" },
-  { id: "whatsapp", label: "WhatsApp", logo: "/whatsapp.png" },
-  { id: "stripe", label: "Stripe", logo: "/stripe.png" },
-  { id: "slack", label: "Slack", logo: "/slack.png" },
+const INTEGRATIONS: {
+  id: string;
+  label: string;
+  logo: string;
+  /** "none" = always available, "api_key" = paste key, "oauth" = redirect flow, "mcp" = MCP server (future) */
+  authType: "none" | "api_key" | "oauth" | "mcp";
+}[] = [
+  { id: "brave", label: "Brave", logo: "/brave.png", authType: "none" },
+  { id: "reddit", label: "Reddit", logo: "/reddit.png", authType: "none" },
+  { id: "apollo", label: "Apollo", logo: "/apollo.png", authType: "api_key" },
+  { id: "apify", label: "Apify", logo: "/apify.png", authType: "api_key" },
+  { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key" },
+  { id: "stripe", label: "Stripe", logo: "/stripe.png", authType: "api_key" },
+  { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "api_key" },
+  { id: "gmail", label: "Gmail", logo: "/gmail.png", authType: "oauth" },
+  { id: "slack", label: "Slack", logo: "/slack.png", authType: "mcp" },
+  { id: "notion", label: "Notion", logo: "/notion.png", authType: "mcp" },
+  { id: "airtable", label: "Airtable", logo: "/airtable.png", authType: "mcp" },
+  { id: "clickup", label: "ClickUp", logo: "/clickup.png", authType: "mcp" },
+  { id: "whatsapp", label: "WhatsApp", logo: "/whatsapp.png", authType: "mcp" },
+  { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "mcp" },
+  { id: "instagram", label: "Instagram", logo: "/instagram.png", authType: "mcp" },
+  { id: "telegram", label: "Telegram", logo: "/telegram.png", authType: "mcp" },
+  { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
+  { id: "meet", label: "Meet", logo: "/meet.png", authType: "oauth" },
 ];
 
 /**
@@ -1065,6 +1071,13 @@ export default function ChatInterface({
   const [modelOpen, setModelOpen] = useState(false);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
+  /** Set of provider IDs that the user has connected (from integrations table) */
+  const [connectedIntegrations, setConnectedIntegrations] = useState<Set<string>>(new Set());
+  /** API key connect modal */
+  const [connectModal, setConnectModal] = useState<{ provider: string; label: string } | null>(null);
+  const [connectApiKey, setConnectApiKey] = useState("");
+  const [connectLoading, setConnectLoading] = useState(false);
+  const [connectError, setConnectError] = useState("");
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [activePill, setActivePill] = useState<string | null>(null);
   const [canvasOpen, setCanvasOpen] = useState(false);
@@ -1143,6 +1156,39 @@ export default function ChatInterface({
 
   // Initialize template registry once on mount
   useEffect(() => { initializeTemplateRegistry(); }, []);
+
+  // Fetch connected integrations on mount
+  useEffect(() => {
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) return;
+        const res = await fetch("/api/integrations/list", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const connected = new Set<string>();
+        // Always-available integrations (no auth needed)
+        for (const integ of INTEGRATIONS) {
+          if (integ.authType === "none") connected.add(integ.id);
+        }
+        // User-connected integrations from DB
+        for (const integ of json.integrations || []) {
+          if (integ.status === "active") connected.add(integ.provider);
+        }
+        setConnectedIntegrations(connected);
+        // Auto-select no-auth integrations
+        setSelectedIntegrations(prev => {
+          const next = new Set(prev);
+          for (const integ of INTEGRATIONS) {
+            if (integ.authType === "none") next.add(integ.id);
+          }
+          return next;
+        });
+      } catch { /* silent */ }
+    })();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Listen for sessions data
   useEffect(() => {
@@ -1403,13 +1449,70 @@ export default function ChatInterface({
   }, []);
 
   const toggleIntegration = useCallback((id: string) => {
+    const integ = INTEGRATIONS.find(i => i.id === id);
+    if (!integ) return;
+
+    // If not connected and requires auth, open connect modal
+    if (!connectedIntegrations.has(id) && integ.authType !== "none") {
+      if (integ.authType === "api_key") {
+        setConnectModal({ provider: id, label: integ.label });
+        setConnectApiKey("");
+        setConnectError("");
+      }
+      // OAuth and MCP integrations — future: redirect to OAuth flow / show setup instructions
+      return;
+    }
+
     setSelectedIntegrations((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
-  }, []);
+  }, [connectedIntegrations]);
+
+  // Handle API key connect submission
+  const handleConnectIntegration = useCallback(async () => {
+    if (!connectModal || !connectApiKey.trim()) return;
+    setConnectLoading(true);
+    setConnectError("");
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) { setConnectError("Not authenticated"); return; }
+      const headers = { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` };
+
+      // Validate key first
+      const valRes = await fetch("/api/integrations/validate", {
+        method: "POST", headers,
+        body: JSON.stringify({ provider: connectModal.provider, api_key: connectApiKey.trim() }),
+      });
+      if (!valRes.ok) {
+        const err = await valRes.json().catch(() => ({ error: "Validation failed" }));
+        setConnectError(err.error || "Invalid API key");
+        return;
+      }
+
+      // Save key
+      const saveRes = await fetch("/api/integrations/save", {
+        method: "POST", headers,
+        body: JSON.stringify({ provider: connectModal.provider, api_key: connectApiKey.trim() }),
+      });
+      if (!saveRes.ok) {
+        const err = await saveRes.json().catch(() => ({ error: "Failed to save" }));
+        setConnectError(err.error || "Failed to save integration");
+        return;
+      }
+
+      // Mark as connected and auto-select
+      setConnectedIntegrations(prev => { const n = new Set(prev); n.add(connectModal.provider); return n; });
+      setSelectedIntegrations(prev => { const n = new Set(prev); n.add(connectModal.provider); return n; });
+      setConnectModal(null);
+    } catch (err) {
+      setConnectError(err instanceof Error ? err.message : "Connection failed");
+    } finally {
+      setConnectLoading(false);
+    }
+  }, [connectModal, connectApiKey, supabase]);
 
   // Fetch recent memories when panel opens
   const fetchMemories = useCallback(async () => {
@@ -2974,33 +3077,43 @@ export default function ChatInterface({
                               onMouseLeave={() => setIntegrationsOpen(false)}
                             >
                               <div className="w-48 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] max-h-[320px] overflow-y-auto">
-                              {INTEGRATIONS.map((item, i) => (
+                              {INTEGRATIONS.map((item, i) => {
+                                const isConnected = connectedIntegrations.has(item.id);
+                                const isSelected = selectedIntegrations.has(item.id);
+                                const needsAuth = item.authType !== "none" && !isConnected;
+
+                                return (
                                 <button
                                   key={item.id}
                                   type="button"
                                   onClick={(e) => { e.stopPropagation(); toggleIntegration(item.id); }}
                                   className={cn(
                                     "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors hover:bg-[rgba(255,255,255,0.04)]",
-                                    selectedIntegrations.has(item.id) ? "text-white" : "text-[rgba(255,255,255,0.5)]",
+                                    isSelected ? "text-white" : needsAuth ? "text-[rgba(255,255,255,0.35)]" : "text-[rgba(255,255,255,0.5)]",
                                     i === 0 && "rounded-t-xl",
                                     i === INTEGRATIONS.length - 1 && "rounded-b-xl",
                                     i < INTEGRATIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
                                   )}
                                 >
-                                  <Image src={item.logo} alt="" width={32} height={32} unoptimized className="rounded-sm flex-shrink-0 w-5 h-5" />
+                                  <Image src={item.logo} alt="" width={32} height={32} unoptimized className={cn("rounded-sm flex-shrink-0 w-5 h-5", needsAuth && "opacity-50")} />
                                   <span className="flex-1 text-left">{item.label}</span>
-                                  <span className={cn(
-                                    "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
-                                    selectedIntegrations.has(item.id) ? "bg-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.4)]" : "border-[rgba(255,255,255,0.15)] bg-transparent"
-                                  )}>
-                                    {selectedIntegrations.has(item.id) && (
-                                      <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                                        <polyline points="20 6 9 17 4 12" />
-                                      </svg>
-                                    )}
-                                  </span>
+                                  {needsAuth ? (
+                                    <span className="w-3.5 h-3.5 rounded flex-shrink-0 flex items-center justify-center text-[rgba(255,255,255,0.3)] text-[10px] font-bold">+</span>
+                                  ) : (
+                                    <span className={cn(
+                                      "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
+                                      isSelected ? "bg-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.4)]" : "border-[rgba(255,255,255,0.15)] bg-transparent"
+                                    )}>
+                                      {isSelected && (
+                                        <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                          <polyline points="20 6 9 17 4 12" />
+                                        </svg>
+                                      )}
+                                    </span>
+                                  )}
                                 </button>
-                              ))}
+                                );
+                              })}
                               </div>
                             </div>
                           )}
@@ -3189,6 +3302,37 @@ export default function ChatInterface({
           setTimeout(() => textareaRef.current?.focus(), 0);
         }}
       />
+
+      {/* API Key Connect Modal */}
+      {connectModal && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setConnectModal(null)}>
+          <div className="w-[400px] bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <h3 className="text-white text-sm font-semibold mb-1">Connect {connectModal.label}</h3>
+            <p className="text-[rgba(255,255,255,0.4)] text-xs mb-4">Paste your API key to enable {connectModal.label} tools.</p>
+            <input
+              type="password"
+              placeholder="Enter API key..."
+              value={connectApiKey}
+              onChange={e => setConnectApiKey(e.target.value)}
+              onKeyDown={e => e.key === "Enter" && handleConnectIntegration()}
+              autoFocus
+              className="w-full bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] rounded-lg px-3 py-2.5 text-white text-sm placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.3)] mb-3"
+            />
+            {connectError && <p className="text-red-400 text-xs mb-3">{connectError}</p>}
+            <div className="flex gap-2 justify-end">
+              <button type="button" onClick={() => setConnectModal(null)} className="px-3 py-1.5 text-xs text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">Cancel</button>
+              <button
+                type="button"
+                onClick={handleConnectIntegration}
+                disabled={connectLoading || !connectApiKey.trim()}
+                className="px-4 py-1.5 text-xs bg-white text-black rounded-lg font-medium hover:bg-[rgba(255,255,255,0.9)] disabled:opacity-40 transition-colors"
+              >
+                {connectLoading ? "Connecting..." : "Connect"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
