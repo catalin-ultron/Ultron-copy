@@ -478,6 +478,9 @@ RULES:
       apollo: ["enrich_lead", "search_people", "search_companies"],
       brave: ["web_search", "web_search_multiple"],
       reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments"],
+      slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
+      stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions"],
+      hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
     };
     // Build set of all tool names that belong to any integration
     for (const tools of Object.values(INTEGRATION_TOOL_MAP)) {

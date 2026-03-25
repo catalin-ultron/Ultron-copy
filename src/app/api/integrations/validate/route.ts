@@ -221,6 +221,36 @@ async function validateN8n(webhookUrl: string): Promise<ValidationResult> {
   }
 }
 
+async function validateStripe(key: string): Promise<ValidationResult> {
+  try {
+    const res = await fetch("https://api.stripe.com/v1/balance", {
+      headers: { Authorization: `Bearer ${key}` },
+    });
+    if (res.ok) {
+      return { valid: true, details: { provider: "stripe" } };
+    }
+    const data = await res.json().catch(() => ({}));
+    return { valid: false, error: (data as { error?: { message?: string } }).error?.message || `HTTP ${res.status}` };
+  } catch (err) {
+    return { valid: false, error: err instanceof Error ? err.message : "Cannot reach Stripe" };
+  }
+}
+
+async function validateSlack(token: string): Promise<ValidationResult> {
+  try {
+    const res = await fetch("https://slack.com/api/auth.test", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (data.ok) {
+      return { valid: true, details: { team: data.team, user: data.user } };
+    }
+    return { valid: false, error: data.error || "Invalid token" };
+  } catch (err) {
+    return { valid: false, error: err instanceof Error ? err.message : "Cannot reach Slack" };
+  }
+}
+
 const validators: Record<
   string,
   (key: string) => Promise<ValidationResult>
@@ -231,6 +261,8 @@ const validators: Record<
   hubspot: validateHubspot,
   mailchimp: validateMailchimp,
   n8n: validateN8n,
+  stripe: validateStripe,
+  slack: validateSlack,
 };
 
 export async function POST(req: Request) {

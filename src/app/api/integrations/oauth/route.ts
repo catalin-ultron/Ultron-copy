@@ -1,0 +1,153 @@
+/**
+ * GET /api/integrations/oauth?provider=slack
+ *
+ * Initiates the OAuth flow for a given provider.
+ * Redirects the user to the provider's consent screen.
+ * After consent, the provider redirects to /api/integrations/oauth/callback.
+ */
+
+import { createClient } from "@supabase/supabase-js";
+
+export const dynamic = "force-dynamic";
+
+// ── Provider OAuth configs ──────────────────────────────────────────────────
+
+interface OAuthConfig {
+  authorizeUrl: string;
+  scopes: string[];
+  extraParams?: Record<string, string>;
+}
+
+function getProviderConfig(provider: string): OAuthConfig | null {
+  switch (provider) {
+    case "slack":
+      return {
+        authorizeUrl: "https://slack.com/oauth/v2/authorize",
+        scopes: [
+          "channels:read", "channels:history", "chat:write",
+          "users:read", "search:read", "groups:read", "im:read",
+        ],
+      };
+    case "hubspot":
+      return {
+        authorizeUrl: "https://app.hubspot.com/oauth/authorize",
+        scopes: [
+          "crm.objects.contacts.read", "crm.objects.contacts.write",
+          "crm.objects.deals.read", "crm.objects.companies.read",
+        ],
+      };
+    case "notion":
+      return {
+        authorizeUrl: "https://api.notion.com/v1/oauth/authorize",
+        scopes: [],
+        extraParams: { owner: "user" },
+      };
+    case "airtable":
+      return {
+        authorizeUrl: "https://airtable.com/oauth2/v1/authorize",
+        scopes: [
+          "data.records:read", "data.records:write",
+          "schema.bases:read", "schema.bases:write",
+        ],
+        extraParams: { response_type: "code" },
+      };
+    case "clickup":
+      return {
+        authorizeUrl: "https://app.clickup.com/api",
+        scopes: [],
+      };
+    default:
+      return null;
+  }
+}
+
+function getClientId(provider: string): string | null {
+  switch (provider) {
+    case "slack": return process.env.SLACK_CLIENT_ID || null;
+    case "hubspot": return process.env.HUBSPOT_CLIENT_ID || null;
+    case "notion": return process.env.NOTION_CLIENT_ID || null;
+    case "airtable": return process.env.AIRTABLE_CLIENT_ID || null;
+    case "clickup": return process.env.CLICKUP_CLIENT_ID || null;
+    default: return null;
+  }
+}
+
+// ── Auth helper ──────────────────────────────────────────────────────────────
+
+async function getUser(req: Request): Promise<string | null> {
+  // Token can come from header or query param (popup redirect can't set headers)
+  const url = new URL(req.url);
+  const authHeader = req.headers.get("authorization");
+  const token = authHeader?.replace("Bearer ", "") || url.searchParams.get("token");
+  if (!token) return null;
+
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+  const { data } = await supabase.auth.getUser(token);
+  return data.user?.id || null;
+}
+
+// ── GET handler ──────────────────────────────────────────────────────────────
+
+export async function GET(req: Request) {
+  const url = new URL(req.url);
+  const provider = url.searchParams.get("provider");
+
+  if (!provider) {
+    return Response.json({ error: "provider is required" }, { status: 400 });
+  }
+
+  const config = getProviderConfig(provider);
+  if (!config) {
+    return Response.json({ error: `Unsupported OAuth provider: ${provider}` }, { status: 400 });
+  }
+
+  const clientId = getClientId(provider);
+  if (!clientId) {
+    return Response.json({ error: `${provider} OAuth not configured. Set ${provider.toUpperCase()}_CLIENT_ID env var.` }, { status: 503 });
+  }
+
+  // Get user ID to encode in state
+  const userId = await getUser(req);
+  if (!userId) {
+    return Response.json({ error: "Not authenticated" }, { status: 401 });
+  }
+
+  // Build callback URL
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${url.protocol}//${url.host}`;
+  const redirectUri = `${baseUrl}/api/integrations/oauth/callback`;
+
+  // Encode state with provider + user ID (will validate on callback)
+  const state = Buffer.from(JSON.stringify({ provider, userId })).toString("base64url");
+
+  // Build authorize URL
+  const params = new URLSearchParams({
+    client_id: clientId,
+    redirect_uri: redirectUri,
+    state,
+    ...(config.scopes.length > 0 ? { scope: config.scopes.join(",") } : {}),
+    ...(config.extraParams || {}),
+  });
+
+  // Provider-specific adjustments
+  if (provider === "slack") {
+    // Slack uses "user_scope" for user tokens, "scope" for bot tokens
+    params.delete("scope");
+    params.set("scope", config.scopes.join(","));
+  }
+
+  if (provider === "hubspot" || provider === "airtable") {
+    params.set("response_type", "code");
+  }
+
+  if (provider === "clickup") {
+    // ClickUp uses a different OAuth URL pattern
+    const clickupUrl = `https://app.clickup.com/api?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`;
+    return Response.redirect(clickupUrl);
+  }
+
+  const authorizeUrl = `${config.authorizeUrl}?${params.toString()}`;
+  return Response.redirect(authorizeUrl);
+}

@@ -801,6 +801,24 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       const fmt = (args.format as string) || "deck";
       return `Rendering ${slideCount} ${fmt} slides: "${(args.title as string || "").slice(0, 35)}"`;
     }
+    case "slack_send_message":
+      return `Sending Slack message to ${(args.channel as string || "channel").slice(0, 30)}`;
+    case "slack_list_channels":
+      return "Listing Slack channels";
+    case "slack_search_messages":
+      return `Searching Slack: "${(args.query as string || "").slice(0, 40)}"`;
+    case "stripe_list_customers":
+      return args.email ? `Finding Stripe customer: ${args.email}` : "Listing Stripe customers";
+    case "stripe_list_payments":
+      return "Fetching Stripe payments";
+    case "stripe_list_subscriptions":
+      return "Fetching Stripe subscriptions";
+    case "hubspot_search_contacts":
+      return `Searching HubSpot: "${(args.query as string || "").slice(0, 40)}"`;
+    case "hubspot_list_deals":
+      return "Fetching HubSpot deals";
+    case "hubspot_create_contact":
+      return `Creating HubSpot contact: ${(args.email as string || "").slice(0, 40)}`;
     case "search_reddit":
       return `Searching Reddit: "${(args.query as string || "").slice(0, 50)}"`;
     case "get_subreddit_posts":
@@ -1235,6 +1253,45 @@ export async function executeTool(
       // Tool result tells the model the document was generated successfully.
       // The __DOC_DOWNLOAD__ marker is parsed by the frontend to render a download button.
       return `Document generated successfully. The user can see a download button for "${title}" (${docType.toUpperCase()}) in the chat. Do NOT provide a link or say you cannot generate files — the download button is already visible to the user.\n__DOC_DOWNLOAD__${encodedPayload}`;
+    }
+    // ── Slack ──
+    case "slack_send_message": {
+      if (!ctx) return "Internal error: no database context.";
+      return slackSendMessage(ctx, args);
+    }
+    case "slack_list_channels": {
+      if (!ctx) return "Internal error: no database context.";
+      return slackListChannels(ctx, args);
+    }
+    case "slack_search_messages": {
+      if (!ctx) return "Internal error: no database context.";
+      return slackSearchMessages(ctx, args);
+    }
+    // ── Stripe ──
+    case "stripe_list_customers": {
+      if (!ctx) return "Internal error: no database context.";
+      return stripeListCustomers(ctx, args);
+    }
+    case "stripe_list_payments": {
+      if (!ctx) return "Internal error: no database context.";
+      return stripeListPayments(ctx, args);
+    }
+    case "stripe_list_subscriptions": {
+      if (!ctx) return "Internal error: no database context.";
+      return stripeListSubscriptions(ctx, args);
+    }
+    // ── HubSpot ──
+    case "hubspot_search_contacts": {
+      if (!ctx) return "Internal error: no database context.";
+      return hubspotSearchContacts(ctx, args);
+    }
+    case "hubspot_list_deals": {
+      if (!ctx) return "Internal error: no database context.";
+      return hubspotListDeals(ctx, args);
+    }
+    case "hubspot_create_contact": {
+      if (!ctx) return "Internal error: no database context.";
+      return hubspotCreateContact(ctx, args);
     }
     default:
       return `Unknown tool: ${name}`;
@@ -1755,4 +1812,222 @@ async function serverHealthTool(): Promise<string> {
     }
     return `Health check failed: ${msg}`;
   }
+}
+
+// ─── Slack Integration Executors ─────────────────────────────────────────────
+
+async function slackSendMessage(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = await getIntegrationKey(ctx, "slack");
+  if (!token) return "Slack integration is not connected. Ask the user to connect Slack via the Tools panel (+).";
+
+  const channel = (args.channel as string) || "";
+  const text = (args.text as string) || "";
+
+  // If channel starts with #, look up channel ID first
+  let channelId = channel;
+  if (channel.startsWith("#")) {
+    const listRes = await fetch("https://slack.com/api/conversations.list", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const listData = await listRes.json();
+    if (listData.ok) {
+      const found = listData.channels?.find((c: { name: string }) => c.name === channel.slice(1));
+      if (found) channelId = found.id;
+      else return `Channel ${channel} not found. Use slack_list_channels to see available channels.`;
+    }
+  }
+
+  const res = await fetch("https://slack.com/api/chat.postMessage", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ channel: channelId, text }),
+  });
+  const data = await res.json();
+  if (!data.ok) return `Slack error: ${data.error}`;
+  return `Message sent to ${channel} successfully.`;
+}
+
+async function slackListChannels(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = await getIntegrationKey(ctx, "slack");
+  if (!token) return "Slack integration is not connected. Ask the user to connect Slack via the Tools panel (+).";
+
+  const limit = Math.min((args.limit as number) || 20, 100);
+  const res = await fetch(`https://slack.com/api/conversations.list?limit=${limit}&types=public_channel,private_channel`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (!data.ok) return `Slack error: ${data.error}`;
+
+  const channels = data.channels || [];
+  if (channels.length === 0) return "No channels found.";
+
+  return `Found ${channels.length} channels:\n` + channels.map((c: { name: string; purpose?: { value?: string }; num_members?: number }) =>
+    `• #${c.name} (${c.num_members || 0} members)${c.purpose?.value ? ` — ${c.purpose.value.slice(0, 80)}` : ""}`
+  ).join("\n");
+}
+
+async function slackSearchMessages(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = await getIntegrationKey(ctx, "slack");
+  if (!token) return "Slack integration is not connected. Ask the user to connect Slack via the Tools panel (+).";
+
+  const query = (args.query as string) || "";
+  const count = Math.min((args.count as number) || 10, 20);
+
+  const res = await fetch(`https://slack.com/api/search.messages?query=${encodeURIComponent(query)}&count=${count}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (!data.ok) return `Slack error: ${data.error}`;
+
+  const matches = data.messages?.matches || [];
+  if (matches.length === 0) return `No Slack messages found for "${query}".`;
+
+  return `Found ${data.messages.total} results (showing ${matches.length}):\n` + matches.map((m: { text: string; username: string; channel: { name: string }; ts: string }) =>
+    `• [#${m.channel?.name}] @${m.username}: ${(m.text || "").slice(0, 200)}`
+  ).join("\n\n");
+}
+
+// ─── Stripe Integration Executors ────────────────────────────────────────────
+
+async function stripeListCustomers(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = await getIntegrationKey(ctx, "stripe");
+  if (!token) return "Stripe integration is not connected. Ask the user to connect Stripe via the Tools panel (+).";
+
+  const limit = Math.min((args.limit as number) || 10, 100);
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (args.email) params.set("email", args.email as string);
+
+  const res = await fetch(`https://api.stripe.com/v1/customers?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (data.error) return `Stripe error: ${data.error.message}`;
+
+  const customers = data.data || [];
+  if (customers.length === 0) return args.email ? `No Stripe customer found with email: ${args.email}` : "No customers found.";
+
+  return `Found ${customers.length} customers:\n` + customers.map((c: { id: string; email: string; name: string; created: number; metadata?: Record<string, string> }, i: number) =>
+    `${i + 1}. ${c.name || "No name"} (${c.email || "no email"})\n   ID: ${c.id} | Created: ${new Date(c.created * 1000).toISOString().slice(0, 10)}`
+  ).join("\n");
+}
+
+async function stripeListPayments(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = await getIntegrationKey(ctx, "stripe");
+  if (!token) return "Stripe integration is not connected. Ask the user to connect Stripe via the Tools panel (+).";
+
+  const limit = Math.min((args.limit as number) || 10, 100);
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (args.customer) params.set("customer", args.customer as string);
+
+  const res = await fetch(`https://api.stripe.com/v1/payment_intents?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (data.error) return `Stripe error: ${data.error.message}`;
+
+  const payments = data.data || [];
+  if (payments.length === 0) return "No payments found.";
+
+  return `Found ${payments.length} payments:\n` + payments.map((p: { id: string; amount: number; currency: string; status: string; created: number; description?: string }, i: number) =>
+    `${i + 1}. ${(p.amount / 100).toFixed(2)} ${p.currency.toUpperCase()} — ${p.status}\n   ID: ${p.id} | ${new Date(p.created * 1000).toISOString().slice(0, 10)}${p.description ? ` | ${p.description}` : ""}`
+  ).join("\n");
+}
+
+async function stripeListSubscriptions(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = await getIntegrationKey(ctx, "stripe");
+  if (!token) return "Stripe integration is not connected. Ask the user to connect Stripe via the Tools panel (+).";
+
+  const limit = Math.min((args.limit as number) || 10, 100);
+  const status = (args.status as string) || "active";
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (status !== "all") params.set("status", status);
+
+  const res = await fetch(`https://api.stripe.com/v1/subscriptions?${params}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (data.error) return `Stripe error: ${data.error.message}`;
+
+  const subs = data.data || [];
+  if (subs.length === 0) return `No ${status} subscriptions found.`;
+
+  return `Found ${subs.length} subscriptions:\n` + subs.map((s: { id: string; status: string; current_period_end: number; items: { data: { price: { unit_amount: number; currency: string; recurring?: { interval: string } } }[] } }, i: number) => {
+    const item = s.items?.data?.[0];
+    const price = item ? `${((item.price?.unit_amount || 0) / 100).toFixed(2)} ${(item.price?.currency || "usd").toUpperCase()}/${item.price?.recurring?.interval || "month"}` : "unknown price";
+    return `${i + 1}. ${s.id} — ${s.status} — ${price}\n   Renews: ${new Date(s.current_period_end * 1000).toISOString().slice(0, 10)}`;
+  }).join("\n");
+}
+
+// ─── HubSpot Integration Executors ───────────────────────────────────────────
+
+async function hubspotSearchContacts(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = await getIntegrationKey(ctx, "hubspot");
+  if (!token) return "HubSpot integration is not connected. Ask the user to connect HubSpot via the Tools panel (+).";
+
+  const query = (args.query as string) || "";
+  const limit = Math.min((args.limit as number) || 10, 50);
+
+  const res = await fetch("https://api.hubapi.com/crm/v3/objects/contacts/search", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      query,
+      limit,
+      properties: ["email", "firstname", "lastname", "company", "jobtitle", "phone", "lifecyclestage"],
+    }),
+  });
+  const data = await res.json();
+  if (data.status === "error") return `HubSpot error: ${data.message}`;
+
+  const contacts = data.results || [];
+  if (contacts.length === 0) return `No HubSpot contacts found for "${query}".`;
+
+  return `Found ${data.total || contacts.length} contacts:\n` + contacts.map((c: { id: string; properties: Record<string, string> }, i: number) => {
+    const p = c.properties;
+    return `${i + 1}. ${p.firstname || ""} ${p.lastname || ""} (${p.email || "no email"})\n   Company: ${p.company || "—"} | Title: ${p.jobtitle || "—"} | Stage: ${p.lifecyclestage || "—"}`;
+  }).join("\n");
+}
+
+async function hubspotListDeals(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = await getIntegrationKey(ctx, "hubspot");
+  if (!token) return "HubSpot integration is not connected. Ask the user to connect HubSpot via the Tools panel (+).";
+
+  const limit = Math.min((args.limit as number) || 10, 50);
+
+  const res = await fetch(`https://api.hubapi.com/crm/v3/objects/deals?limit=${limit}&properties=dealname,amount,dealstage,closedate,pipeline`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (data.status === "error") return `HubSpot error: ${data.message}`;
+
+  const deals = data.results || [];
+  if (deals.length === 0) return "No deals found in HubSpot.";
+
+  return `Found ${data.total || deals.length} deals:\n` + deals.map((d: { id: string; properties: Record<string, string> }, i: number) => {
+    const p = d.properties;
+    return `${i + 1}. ${p.dealname || "Untitled"}\n   Amount: ${p.amount ? `$${Number(p.amount).toLocaleString()}` : "—"} | Stage: ${p.dealstage || "—"} | Close: ${p.closedate?.slice(0, 10) || "—"}`;
+  }).join("\n");
+}
+
+async function hubspotCreateContact(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = await getIntegrationKey(ctx, "hubspot");
+  if (!token) return "HubSpot integration is not connected. Ask the user to connect HubSpot via the Tools panel (+).";
+
+  const properties: Record<string, string> = {};
+  if (args.email) properties.email = args.email as string;
+  if (args.firstname) properties.firstname = args.firstname as string;
+  if (args.lastname) properties.lastname = args.lastname as string;
+  if (args.company) properties.company = args.company as string;
+  if (args.phone) properties.phone = args.phone as string;
+  if (args.jobtitle) properties.jobtitle = args.jobtitle as string;
+
+  const res = await fetch("https://api.hubapi.com/crm/v3/objects/contacts", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ properties }),
+  });
+  const data = await res.json();
+  if (data.status === "error") return `HubSpot error: ${data.message}`;
+
+  return `Contact created in HubSpot: ${args.firstname || ""} ${args.lastname || ""} (${args.email})\nHubSpot ID: ${data.id}`;
 }

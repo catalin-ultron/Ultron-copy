@@ -65,16 +65,15 @@ const INTEGRATIONS: {
   { id: "apify", label: "Apify", logo: "/apify.png", authType: "api_key" },
   { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key" },
   { id: "stripe", label: "Stripe", logo: "/stripe.png", authType: "api_key" },
-  { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "api_key" },
-  { id: "gmail", label: "Gmail", logo: "/gmail.png", authType: "oauth" },
-  { id: "slack", label: "Slack", logo: "/slack.png", authType: "mcp" },
-  { id: "notion", label: "Notion", logo: "/notion.png", authType: "mcp" },
-  { id: "airtable", label: "Airtable", logo: "/airtable.png", authType: "mcp" },
-  { id: "clickup", label: "ClickUp", logo: "/clickup.png", authType: "mcp" },
-  { id: "whatsapp", label: "WhatsApp", logo: "/whatsapp.png", authType: "mcp" },
-  { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "mcp" },
-  { id: "instagram", label: "Instagram", logo: "/instagram.png", authType: "mcp" },
-  { id: "telegram", label: "Telegram", logo: "/telegram.png", authType: "mcp" },
+  { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
+  { id: "slack", label: "Slack", logo: "/slack.png", authType: "oauth" },
+  { id: "notion", label: "Notion", logo: "/notion.png", authType: "oauth" },
+  { id: "airtable", label: "Airtable", logo: "/airtable.png", authType: "oauth" },
+  { id: "clickup", label: "ClickUp", logo: "/clickup.png", authType: "oauth" },
+  { id: "whatsapp", label: "WhatsApp", logo: "/whatsapp.png", authType: "api_key" },
+  { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
+  { id: "instagram", label: "Instagram", logo: "/instagram.png", authType: "api_key" },
+  { id: "telegram", label: "Telegram", logo: "/telegram.png", authType: "api_key" },
   { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
   { id: "meet", label: "Meet", logo: "/meet.png", authType: "oauth" },
 ];
@@ -87,23 +86,24 @@ const INTEGRATION_TOOL_MAP: Record<string, string[]> = {
   apollo: ["enrich_lead", "search_people", "search_companies"],
   brave: ["web_search", "web_search_multiple"],
   reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments"],
-  // MCP-based integrations — tool names use server prefix (e.g. "whatsapp_send_message")
-  // These are matched by prefix in the backend
-  hubspot: [],
-  gmail: [],
+  slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
+  stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions"],
+  hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
+  // Future OAuth integrations — tools will be added when built
   notion: [],
   airtable: [],
   clickup: [],
-  slack: [],
+  // API key integrations
+  n8n: [],
+  apify: [],
+  // No tools yet
+  gmail: [],
   whatsapp: [],
-  stripe: [],
   calendly: [],
   instagram: [],
   telegram: [],
   maps: [],
   meet: [],
-  n8n: [],
-  apify: [],
 };
 
 const CANVAS_TYPES: { id: string; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -1452,14 +1452,35 @@ export default function ChatInterface({
     const integ = INTEGRATIONS.find(i => i.id === id);
     if (!integ) return;
 
-    // If not connected and requires auth, open connect modal
+    // If not connected and requires auth, open connect flow
     if (!connectedIntegrations.has(id) && integ.authType !== "none") {
       if (integ.authType === "api_key") {
         setConnectModal({ provider: id, label: integ.label });
         setConnectApiKey("");
         setConnectError("");
+      } else if (integ.authType === "oauth") {
+        // Open OAuth popup
+        (async () => {
+          const { data: { session } } = await supabase.auth.getSession();
+          if (!session?.access_token) return;
+          const oauthUrl = `/api/integrations/oauth?provider=${id}&token=${session.access_token}`;
+          const popup = window.open(oauthUrl, `ultron-oauth-${id}`, "width=600,height=700,popup=yes");
+          // Listen for success message from popup
+          const handler = (e: MessageEvent) => {
+            try {
+              const msg = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+              if (msg.type === "ultron:oauth-success" && msg.provider === id) {
+                setConnectedIntegrations(prev => { const n = new Set(prev); n.add(id); return n; });
+                setSelectedIntegrations(prev => { const n = new Set(prev); n.add(id); return n; });
+                popup?.close();
+              }
+            } catch { /* ignore */ }
+          };
+          window.addEventListener("message", handler);
+          // Clean up listener after 5 minutes
+          setTimeout(() => window.removeEventListener("message", handler), 300000);
+        })();
       }
-      // OAuth and MCP integrations — future: redirect to OAuth flow / show setup instructions
       return;
     }
 
