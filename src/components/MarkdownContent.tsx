@@ -529,9 +529,34 @@ function splitTablesFromMarkdown(md: string): ContentSegment[] {
   return segments;
 }
 
-/** Render a cell's text content with emoji→icon and brand logo replacements */
+/** Render a cell's text content with inline markdown (bold/italic), emoji→icon, and brand logos */
 function renderCellContent(text: string): ReactNode {
-  return processChildren(text);
+  // Parse inline markdown: **bold** and *italic*
+  const parts: ReactNode[] = [];
+  const inlineRegex = /\*\*(.+?)\*\*|\*(.+?)\*/g;
+  let lastIdx = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = inlineRegex.exec(text)) !== null) {
+    if (match.index > lastIdx) {
+      parts.push(<span key={`t-${key++}`}>{processChildren(text.slice(lastIdx, match.index))}</span>);
+    }
+    if (match[1]) {
+      // **bold**
+      parts.push(<strong key={`b-${key++}`} className="font-semibold text-white">{processChildren(match[1])}</strong>);
+    } else if (match[2]) {
+      // *italic*
+      parts.push(<em key={`i-${key++}`} className="text-[rgba(255,255,255,0.8)] italic">{processChildren(match[2])}</em>);
+    }
+    lastIdx = match.index + match[0].length;
+  }
+
+  if (parts.length === 0) return processChildren(text);
+  if (lastIdx < text.length) {
+    parts.push(<span key={`t-${key++}`}>{processChildren(text.slice(lastIdx))}</span>);
+  }
+  return <>{parts}</>;
 }
 
 const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {

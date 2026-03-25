@@ -604,11 +604,6 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
       {/* ─── ACTIVITY VIEW ─── */}
       {panelTab === "activity" && (
         <>
-          {/* Chat tool activity section (from v2 API) */}
-          {chatToolEvents.length > 0 && (
-            <ChatToolActivity events={chatToolEvents} />
-          )}
-
           {/* Activity feed — unified, grouped into sessions */}
           <div ref={scrollRef} className="flex-1 overflow-y-auto">
             <div className="p-3 space-y-2">
@@ -625,7 +620,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
                 <SessionCard key={session.id} session={session} />
               ))}
 
-              {!justDispatched && sessions.length === 0 && chatToolEvents.length === 0 && (
+              {!justDispatched && sessions.length === 0 && (
                 <div className="text-center py-12">
                   <Activity className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.15)]" />
                   <p className="text-[11px] text-[rgba(255,255,255,0.45)] font-heading">
