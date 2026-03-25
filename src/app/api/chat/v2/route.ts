@@ -13,6 +13,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { CHAT_TOOLS, executeTool, getToolStatusLabel } from "@/lib/chat-tools";
 import type { ToolContext } from "@/lib/chat-tools";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
+import { profileToPromptContext } from "@/lib/profile-presets";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -102,18 +103,19 @@ async function ensureProfile(supabase: SupabaseClient, userId: string, metadata?
 
 // ─── System prompt builder ──────────────────────────────────────────────────
 
-function buildSystemPrompt(profile: Record<string, unknown> | null, integrations: string, isFreeUser: boolean): string {
-  const profileContext = profile ? `
+function buildSystemPrompt(profile: Record<string, unknown> | null, integrations: string, isFreeUser: boolean, templateData?: Record<string, unknown>, canvasType?: string): string {
+  let profileContext = "";
+  if (profile) {
+    const enriched = profileToPromptContext(profile);
+    const name = profile.full_name || "Unknown";
+    profileContext = `
 ## USER CONTEXT
-- Name: ${profile.full_name || "Unknown"}
-- Business: ${profile.business_name || "Not specified"}
-- Description: ${profile.business_description || "Not specified"}
-- Ideal Customer Profile: ${profile.icp_description || "Not specified"}
-- Active Platforms: ${(profile.platforms as string[])?.join(", ") || "None specified"}
-- Voice/Tone: ${profile.voice_tone || "Professional and clear"}
+- Name: ${name}
+${enriched}
 ${(profile.voice_samples as string[])?.length ? `- Voice Samples:\n${(profile.voice_samples as string[]).map(s => `  "${s}"`).join("\n")}` : ""}
 ${profile.business_profile ? `- Business Profile: ${JSON.stringify(profile.business_profile)}` : ""}
-` : "";
+`;
+  }
 
   let prompt = `You are Ultron, a business intelligence and operations AI. You execute work directly — you research, analyze, create, and deliver results yourself.
 
@@ -158,6 +160,36 @@ ${integrations}`;
 - Use get_pipeline_stats for dashboard-level pipeline overviews
 - Multiple tools can be called simultaneously — use this to parallelize research`;
 
+  // Canvas / template mode — inject base structure for the AI to personalize
+  if (canvasType && templateData) {
+    const schema = getCanvasSchema(canvasType);
+    prompt += `\n\n## CANVAS MODE
+You are generating structured content for a "${canvasType}" canvas.
+Use the TEMPLATE BASE STRUCTURE below as your primary structure — personalize it with the user's business context and any research data, but keep the framework intact. Do NOT regenerate the structure from scratch.
+
+TEMPLATE BASE STRUCTURE:
+\`\`\`json
+${JSON.stringify(templateData, null, 2)}
+\`\`\`
+${schema ? `\nCANVAS SCHEMA:\n\`\`\`json\n${JSON.stringify(schema, null, 2)}\n\`\`\`` : ""}
+
+RULES:
+- Respond ONLY with valid JSON matching the canvas schema
+- Personalize content using the user's business context (name, ICP, industry, tone)
+- Include 2-3 meaningful insights and actionable recommendations
+- Keep the template structure categories, milestones, and sections intact`;
+  } else if (canvasType) {
+    const schema = getCanvasSchema(canvasType);
+    if (schema) {
+      prompt += `\n\n## CANVAS MODE
+You are generating structured content for a "${canvasType}" canvas.
+Respond ONLY with valid JSON matching this schema:
+\`\`\`json
+${JSON.stringify(schema, null, 2)}
+\`\`\``;
+    }
+  }
+
   return prompt;
 }
 
@@ -175,7 +207,7 @@ interface ContentBlock {
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, attachedMemories, attachedLeads } = await req.json();
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads } = await req.json();
 
     if (!message || !department) {
       return Response.json({ error: "Message and department are required" }, { status: 400 });
@@ -324,7 +356,7 @@ export async function POST(req: Request) {
     }
 
     // ── Build system prompt ─────────────────────────────────────────────
-    let systemPrompt = buildSystemPrompt(profile, integrationContext, isFreeUser);
+    let systemPrompt = buildSystemPrompt(profile, integrationContext, isFreeUser, templateData, canvasType);
 
     // Canvas mode
     if (canvasType) {

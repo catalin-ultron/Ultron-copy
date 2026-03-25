@@ -2027,7 +2027,7 @@ export default function ChatInterface({
           <div className={cn(
             "border rounded-2xl transition-colors relative",
             (dailyLimitReached || creditsExhausted)
-              ? "border-[rgba(255,255,255,0.04)] opacity-50"
+              ? "border-[rgba(255,255,255,0.04)]"
               : "border-[rgba(255,255,255,0.08)]"
           )}>
             {/* Collapsible Configurations */}
@@ -2126,7 +2126,7 @@ export default function ChatInterface({
               )}
 
               {/* Textarea */}
-              <div className="px-4 pt-2 pb-2">
+              <div className={cn("px-4 pt-2 pb-2", (dailyLimitReached || creditsExhausted) && "opacity-50")}>
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -2732,17 +2732,17 @@ export default function ChatInterface({
                   ) : (
                     <button
                       type="submit"
-                      disabled={!input.trim() || dailyLimitReached}
+                      disabled={!input.trim() || chatDisabled}
                       className={cn(
                         "w-7 h-7 rounded-full flex items-center justify-center transition-all duration-200",
-                        input.trim() && !dailyLimitReached
+                        input.trim() && !chatDisabled
                           ? "bg-[#DA4E24] hover:bg-[#E8622C]"
                           : "bg-[rgba(255,255,255,0.06)]"
                       )}
                     >
                       <ArrowUp className={cn(
                         "w-3.5 h-3.5 transition-colors",
-                        input.trim() && !dailyLimitReached ? "text-white" : "text-[rgba(255,255,255,0.2)]"
+                        input.trim() && !chatDisabled ? "text-white" : "text-[rgba(255,255,255,0.2)]"
                       )} />
                     </button>
                   )}
