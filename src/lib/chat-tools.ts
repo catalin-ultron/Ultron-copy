@@ -1710,9 +1710,9 @@ async function generateDeckTool(
     });
     const encoded = Buffer.from(carouselPayload).toString("base64");
 
-    // Generate React component code for the Builder canvas (via side-channel)
-    const builderCode = generateBuilderReactCode(title, style, slides, format);
-    _lastSideChannel = { builderContent: { title, code: builderCode } };
+    // Generate self-contained HTML for the Builder canvas (via side-channel)
+    const builderHtml = generateBuilderHTML(title, style, slides, format);
+    _lastSideChannel = { builderContent: { title, code: builderHtml } };
 
     return `Deck "${title}" generated successfully with ${rendered.length} ${format} slides. The user can see the slides in the chat and edit them in the Builder panel. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}`;
   } catch (err) {
@@ -1724,7 +1724,7 @@ async function generateDeckTool(
 
 // ─── Builder React Code Generator ────────────────────────────────────────────
 
-function generateBuilderReactCode(
+function generateBuilderHTML(
   title: string,
   style: string,
   slides: Array<{ slidePrompt: string }>,
@@ -1741,7 +1741,7 @@ function generateBuilderReactCode(
   const maxW = format === "carousel" ? 540 : format === "infographic" ? 480 : 960;
   const ar = format === "carousel" ? "1 / 1" : format === "infographic" ? "9 / 16" : "16 / 9";
 
-  // Parse slide prompts into structured content — no manual escaping, JSON.stringify handles it
+  // Parse slide prompts into structured content
   const slideData = slides.map((s, i) => {
     const lines = s.slidePrompt.split(/[.\n]+/).map(l => l.trim()).filter(Boolean);
     const heading = lines[0] || ("Slide " + (i + 1));
@@ -1749,70 +1749,95 @@ function generateBuilderReactCode(
     return { id: i, heading, bullets };
   });
 
-  // Embed as JSON — valid JS literal since JSON is a subset of JS
-  const dataLiteral = JSON.stringify(slideData);
-  const safeTitle = JSON.stringify(title); // produces "quoted string"
+  const dataJson = JSON.stringify(slideData);
+  const safeTitle = title.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
 
-  return `function App() {
-  var _s = React.useState(0), idx = _s[0], setIdx = _s[1];
-  var slides = ${dataLiteral};
-  var s = slides[idx] || slides[0];
-  var total = slides.length;
-
-  return React.createElement("div", {
-    style: { background: "${bg}", color: "${text}", fontFamily: "'Inter', sans-serif", minHeight: "100vh", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "24px" }
-  },
-    React.createElement("div", {
-      style: { width: "100%", maxWidth: ${maxW}, aspectRatio: "${ar}", background: "${cardBg}", borderRadius: 16, border: "1px solid ${border}", position: "relative", overflow: "hidden" }
-    },
-      React.createElement("div", { style: { position: "absolute", top: 0, left: 0, right: 0, height: 4, background: "${accent}" } }),
-      React.createElement("div", { style: { position: "absolute", inset: 0, padding: "40px 48px", display: "flex", flexDirection: "column", justifyContent: "space-between" } },
-        React.createElement("div", null,
-          React.createElement("div", { style: { fontSize: 11, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase", color: "${muted}", marginBottom: 4 } }, ${safeTitle}),
-          React.createElement("div", { style: { fontSize: 10, color: "${muted}", marginBottom: 24 } }, (idx + 1) + " / " + total),
-          React.createElement("h2", { style: { fontSize: 28, fontWeight: 700, lineHeight: 1.25, color: idx === 0 ? "${accent}" : "${text}", marginBottom: 16 } }, s.heading)
-        ),
-        React.createElement("div", { style: { flex: 1, display: "flex", flexDirection: "column", justifyContent: "center" } },
-          s.bullets.length > 0
-            ? s.bullets.map(function(b, i) {
-                return React.createElement("div", { key: i, style: { display: "flex", alignItems: "flex-start", gap: 12, marginBottom: 12 } },
-                  React.createElement("div", { style: { width: 8, height: 8, borderRadius: "50%", background: "${accent}", marginTop: 6, flexShrink: 0 } }),
-                  React.createElement("span", { style: { fontSize: 15, lineHeight: 1.6, opacity: 0.8 } }, b)
-                );
-              })
-            : React.createElement("p", { style: { fontSize: 15, lineHeight: 1.6, opacity: 0.6 } }, s.heading)
-        ),
-        React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", paddingTop: 16, borderTop: "1px solid ${border}" } },
-          React.createElement("span", { style: { fontSize: 10, color: "${muted}", textTransform: "uppercase", letterSpacing: "0.05em" } }, "Built with Ultron"),
-          React.createElement("div", { style: { display: "flex", gap: 6 } },
-            slides.map(function(_, i) {
-              return React.createElement("button", {
-                key: i,
-                onClick: function() { setIdx(i); },
-                style: { width: i === idx ? 24 : 8, height: 8, borderRadius: 4, background: i === idx ? "${accent}" : "${border}", border: "none", cursor: "pointer", transition: "all 0.2s" }
-              });
-            })
-          )
-        )
-      )
-    ),
-    React.createElement("div", { style: { display: "flex", gap: 12, marginTop: 20 } },
-      React.createElement("button", {
-        onClick: function() { setIdx(Math.max(0, idx - 1)); },
-        disabled: idx === 0,
-        style: { padding: "8px 16px", background: "${accent}22", color: "${accent}", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: 500, opacity: idx === 0 ? 0.3 : 1 }
-      }, "← Prev"),
-      React.createElement("button", {
-        onClick: function() { setIdx(Math.min(total - 1, idx + 1)); },
-        disabled: idx === total - 1,
-        style: { padding: "8px 16px", background: "${accent}22", color: "${accent}", border: "none", borderRadius: 8, cursor: "pointer", fontSize: 14, fontWeight: 500, opacity: idx === total - 1 ? 0.3 : 1 }
-      }, "Next →")
-    )
-  );
+  return `<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Inter',sans-serif;background:${bg};color:${text};min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+  .card{width:100%;max-width:${maxW}px;aspect-ratio:${ar};background:${cardBg};border-radius:16px;border:1px solid ${border};position:relative;overflow:hidden}
+  .accent-bar{position:absolute;top:0;left:0;right:0;height:4px;background:${accent}}
+  .content{position:absolute;inset:0;padding:40px 48px;display:flex;flex-direction:column;justify-content:space-between}
+  .meta{font-size:11px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;color:${muted};margin-bottom:4px}
+  .counter{font-size:10px;color:${muted};margin-bottom:24px}
+  .heading{font-size:28px;font-weight:700;line-height:1.25;margin-bottom:16px}
+  .bullets{flex:1;display:flex;flex-direction:column;justify-content:center}
+  .bullet{display:flex;align-items:flex-start;gap:12px;margin-bottom:14px}
+  .dot{width:8px;height:8px;border-radius:50%;background:${accent};margin-top:7px;flex-shrink:0}
+  .bullet-text{font-size:15px;line-height:1.65;opacity:0.8}
+  .footer{display:flex;align-items:center;justify-content:space-between;padding-top:16px;border-top:1px solid ${border}}
+  .footer-label{font-size:10px;color:${muted};text-transform:uppercase;letter-spacing:0.05em}
+  .dots{display:flex;gap:6px}
+  .dots button{height:8px;border-radius:4px;border:none;cursor:pointer;transition:all 0.2s}
+  .nav{display:flex;gap:12px;margin-top:20px}
+  .nav button{padding:8px 16px;background:${accent}22;color:${accent};border:none;border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;font-family:inherit}
+  .nav button:disabled{opacity:0.3;cursor:default}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="accent-bar"></div>
+  <div class="content">
+    <div>
+      <div class="meta">${safeTitle}</div>
+      <div class="counter" id="counter"></div>
+      <div class="heading" id="heading"></div>
+    </div>
+    <div class="bullets" id="bullets"></div>
+    <div class="footer">
+      <span class="footer-label">Built with Ultron</span>
+      <div class="dots" id="dots"></div>
+    </div>
+  </div>
+</div>
+<div class="nav">
+  <button id="prev" onclick="go(-1)">&#8592; Prev</button>
+  <button id="next" onclick="go(1)">Next &#8594;</button>
+</div>
+<script>
+var slides=${dataJson};
+var idx=0;
+function render(){
+  var s=slides[idx];
+  document.getElementById("counter").textContent=(idx+1)+" / "+slides.length;
+  document.getElementById("heading").textContent=s.heading;
+  document.getElementById("heading").style.color=idx===0?"${accent}":"${text}";
+  var bEl=document.getElementById("bullets");
+  bEl.innerHTML="";
+  if(s.bullets.length>0){
+    s.bullets.forEach(function(b){
+      var row=document.createElement("div");row.className="bullet";
+      var dot=document.createElement("div");dot.className="dot";
+      var txt=document.createElement("span");txt.className="bullet-text";txt.textContent=b;
+      row.appendChild(dot);row.appendChild(txt);bEl.appendChild(row);
+    });
+  } else {
+    var p=document.createElement("p");p.style.fontSize="15px";p.style.opacity="0.6";p.textContent=s.heading;
+    bEl.appendChild(p);
+  }
+  var dotsEl=document.getElementById("dots");
+  dotsEl.innerHTML="";
+  slides.forEach(function(_,i){
+    var btn=document.createElement("button");
+    btn.style.width=(i===idx?"24px":"8px");
+    btn.style.background=(i===idx?"${accent}":"${border}");
+    btn.onclick=function(){idx=i;render();};
+    dotsEl.appendChild(btn);
+  });
+  document.getElementById("prev").disabled=idx===0;
+  document.getElementById("next").disabled=idx===slides.length-1;
 }
-
-export default App;
-`;
+function go(d){idx=Math.max(0,Math.min(slides.length-1,idx+d));render();}
+render();
+</script>
+</body>
+</html>`;
 }
 
 // ─── Hetzner Server Tool Executors ───────────────────────────────────────────
