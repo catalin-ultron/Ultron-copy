@@ -1080,6 +1080,7 @@ export default function ChatInterface({
   const [slashFilter, setSlashFilter] = useState("");
   const [slashSelectedIdx, setSlashSelectedIdx] = useState(0);
   // Session header state
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [sessionTitle, setSessionTitle] = useState<string | null>(null);
   const [sessionMenuOpen, setSessionMenuOpen] = useState(false);
   const [editingSessionTitle, setEditingSessionTitle] = useState(false);
@@ -1087,6 +1088,10 @@ export default function ChatInterface({
   // Sessions modal state
   const [sessionsModalOpen, setSessionsModalOpen] = useState(false);
   const [sessionsList, setSessionsList] = useState<{id: string; title: string | null; updated_at: string}[]>([]);
+  // Session tabs state — max 4 open tabs
+  const [openTabs, setOpenTabs] = useState<{id: string; title: string | null}[]>([]);
+  const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  const [tabTransition, setTabTransition] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1150,6 +1155,17 @@ export default function ChatInterface({
     // Fetch conversation title
     supabase.from("conversations").select("title").eq("id", conversationId).single().then(({ data }) => {
       if (data) setSessionTitle(data.title);
+      // Sync tab: add to open tabs if not already there (max 4)
+      setOpenTabs(prev => {
+        const title = data?.title || null;
+        if (prev.find(t => t.id === conversationId)) {
+          return prev.map(t => t.id === conversationId ? { ...t, title } : t);
+        }
+        const next = [...prev, { id: conversationId!, title }];
+        // Keep only last 4
+        return next.slice(-4);
+      });
+      setActiveTabId(conversationId);
     });
 
     async function loadMessages() {
@@ -1734,71 +1750,171 @@ export default function ChatInterface({
 
   return (
     <div className="flex flex-col h-full bg-[#1a1a1a]">
-      {/* Top session header bar */}
-      <div className="flex items-center gap-3 px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex-shrink-0">
-        <div className="flex items-center gap-2.5">
-          <Image src="/logo.png" alt="Ultron" width={20} height={20} className="flex-shrink-0" />
+      {/* Top bar with session tabs */}
+      <div className="flex items-center gap-1 px-3 py-1.5 border-b border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex-shrink-0">
+        <div className="flex items-center gap-2 mr-1">
+          <Image src="/logo.png" alt="Ultron" width={18} height={18} className="flex-shrink-0" />
         </div>
-        <div className="w-px h-4 bg-[rgba(255,255,255,0.1)]" />
-        <div className="relative" ref={sessionMenuRef}>
-          <button
-            type="button"
-            onClick={() => setSessionMenuOpen(!sessionMenuOpen)}
-            className="flex items-center gap-1.5 px-2 py-1 rounded-md hover:bg-[rgba(255,255,255,0.04)] transition-colors"
-          >
-            <span className="text-sm text-[rgba(255,255,255,0.7)] max-w-[200px] truncate">
-              {sessionTitle || "New session"}
-            </span>
-            <ChevronDown className={cn("w-3 h-3 text-[rgba(255,255,255,0.3)] transition-transform", sessionMenuOpen && "rotate-180")} />
-          </button>
-          {sessionMenuOpen && (
-            <div className="absolute top-full left-0 mt-1 w-40 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
-              <button
-                type="button"
-                onClick={() => { setSessionMenuOpen(false); setEditingSessionTitle(true); setEditSessionValue(sessionTitle || "New session"); }}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]"
-              >
-                <Pencil className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                Rename
-              </button>
-              <button
-                type="button"
-                onClick={() => { setSessionMenuOpen(false); if (conversationId) window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "delete", id: conversationId } })); }}
-                className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl"
-              >
-                <Trash2 className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                Delete
-              </button>
-            </div>
+        <div className="w-px h-4 bg-[rgba(255,255,255,0.08)] mr-1" />
+
+        {/* Session tabs */}
+        <div className="flex items-center gap-0.5 flex-1 min-w-0">
+          {openTabs.map((tab) => {
+            const isActive = tab.id === activeTabId;
+            const isWorking = streaming && tab.id === conversationId;
+            return (
+              <div key={tab.id} className="relative" ref={isActive ? sessionMenuRef : undefined}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!isActive) {
+                      setTabTransition(true);
+                      setTimeout(() => {
+                        setActiveTabId(tab.id);
+                        window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "select", id: tab.id } }));
+                        setTimeout(() => setTabTransition(false), 200);
+                      }, 150);
+                    }
+                  }}
+                  className={cn(
+                    "group flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs transition-all duration-200 max-w-[180px] relative",
+                    isActive
+                      ? "bg-[rgba(255,255,255,0.08)] text-white"
+                      : "text-[rgba(255,255,255,0.45)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.03)]"
+                  )}
+                >
+                  {/* Spinning indicator when Ultron is working */}
+                  {isWorking && (
+                    <span className="w-3 h-3 flex-shrink-0">
+                      <span className="block w-3 h-3 border-[1.5px] border-[#DA4E24] border-t-transparent rounded-full animate-spin" />
+                    </span>
+                  )}
+                  {editingSessionTitle && isActive ? (
+                    <input
+                      autoFocus
+                      value={editSessionValue}
+                      onChange={(e) => setEditSessionValue(e.target.value)}
+                      onClick={(e) => e.stopPropagation()}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && editSessionValue.trim() && conversationId) {
+                          window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "rename", id: conversationId, title: editSessionValue.trim() } }));
+                          setSessionTitle(editSessionValue.trim());
+                          setOpenTabs(prev => prev.map(t => t.id === conversationId ? { ...t, title: editSessionValue.trim() } : t));
+                          setEditingSessionTitle(false);
+                        }
+                        if (e.key === "Escape") setEditingSessionTitle(false);
+                      }}
+                      onBlur={() => {
+                        if (editSessionValue.trim() && conversationId) {
+                          window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "rename", id: conversationId, title: editSessionValue.trim() } }));
+                          setSessionTitle(editSessionValue.trim());
+                          setOpenTabs(prev => prev.map(t => t.id === conversationId ? { ...t, title: editSessionValue.trim() } : t));
+                        }
+                        setEditingSessionTitle(false);
+                      }}
+                      className="bg-transparent border-none outline-none text-xs text-white w-full max-w-[120px]"
+                    />
+                  ) : (
+                    <span className="truncate">{tab.title || "New session"}</span>
+                  )}
+                  {/* Down arrow on active tab */}
+                  {isActive && !editingSessionTitle && (
+                    <ChevronDown
+                      onClick={(e) => { e.stopPropagation(); setSessionMenuOpen(!sessionMenuOpen); }}
+                      className={cn(
+                        "w-3 h-3 flex-shrink-0 text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-all duration-200 cursor-pointer",
+                        sessionMenuOpen && "rotate-180"
+                      )}
+                    />
+                  )}
+                  {/* Active tab bottom indicator */}
+                  {isActive && (
+                    <span className="absolute bottom-0 left-2 right-2 h-[1.5px] bg-[#DA4E24] rounded-full" />
+                  )}
+                </button>
+
+                {/* Tab context menu — dropdown for active tab */}
+                {isActive && sessionMenuOpen && (
+                  <div className="absolute top-full left-0 mt-1.5 w-44 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden animate-tab-menu-in">
+                    <button
+                      type="button"
+                      onClick={() => { setSessionMenuOpen(false); setEditingSessionTitle(true); setEditSessionValue(tab.title || "New session"); }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.06)] hover:text-white transition-colors text-left"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                      Rename
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSessionMenuOpen(false);
+                        // Remove from tabs, switch to adjacent tab
+                        setOpenTabs(prev => {
+                          const idx = prev.findIndex(t => t.id === tab.id);
+                          const next = prev.filter(t => t.id !== tab.id);
+                          if (next.length > 0) {
+                            const switchTo = next[Math.min(idx, next.length - 1)];
+                            setActiveTabId(switchTo.id);
+                            window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "select", id: switchTo.id } }));
+                          }
+                          return next;
+                        });
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.06)] hover:text-white transition-colors text-left border-t border-[rgba(255,255,255,0.04)]"
+                    >
+                      <X className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
+                      Remove from tab
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSessionMenuOpen(false);
+                        // Remove from tabs then delete
+                        setOpenTabs(prev => {
+                          const idx = prev.findIndex(t => t.id === tab.id);
+                          const next = prev.filter(t => t.id !== tab.id);
+                          if (next.length > 0) {
+                            const switchTo = next[Math.min(idx, next.length - 1)];
+                            setActiveTabId(switchTo.id);
+                            window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "select", id: switchTo.id } }));
+                          }
+                          return next;
+                        });
+                        if (tab.id) window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "delete", id: tab.id } }));
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-red-400 hover:bg-[rgba(255,59,48,0.08)] hover:text-red-300 transition-colors text-left border-t border-[rgba(255,255,255,0.04)]"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 flex-shrink-0" />
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+
+          {/* + button to add new tab */}
+          {openTabs.length < 4 && (
+            <button
+              type="button"
+              onClick={() => {
+                window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "new" } }));
+              }}
+              className="flex items-center justify-center w-7 h-7 rounded-lg text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.04)] transition-all duration-200"
+              title="New session"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
           )}
         </div>
-        {editingSessionTitle && (
-          <input
-            autoFocus
-            value={editSessionValue}
-            onChange={(e) => setEditSessionValue(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && editSessionValue.trim() && conversationId) {
-                window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "rename", id: conversationId, title: editSessionValue.trim() } }));
-                setSessionTitle(editSessionValue.trim());
-                setEditingSessionTitle(false);
-              }
-              if (e.key === "Escape") setEditingSessionTitle(false);
-            }}
-            onBlur={() => {
-              if (editSessionValue.trim() && conversationId) {
-                window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "rename", id: conversationId, title: editSessionValue.trim() } }));
-                setSessionTitle(editSessionValue.trim());
-              }
-              setEditingSessionTitle(false);
-            }}
-            className="bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.15)] rounded-md px-2 py-1 text-sm text-white outline-none focus:border-[rgba(255,255,255,0.3)] max-w-[200px]"
-          />
-        )}
       </div>
 
       {/* Messages or Empty State */}
-      <div className={cn("flex-1 min-h-0 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
+      <div className={cn(
+        "flex-1 min-h-0 overflow-y-auto px-6 transition-opacity duration-200 ease-in-out",
+        tabTransition ? "opacity-0" : "opacity-100",
+        isEmpty ? "flex flex-col justify-end" : "py-8"
+      )}>
         {isEmpty ? (
           <div className="max-w-3xl mx-auto w-full pb-4">
             {/* Spinning Ultron logo */}
@@ -2577,7 +2693,7 @@ export default function ChatInterface({
                       <LayoutGrid className={cn("w-3.5 h-3.5 transition-transform duration-200", plusMenuOpen && "rotate-45")} />
                     </button>
                     {plusMenuOpen && (
-                      <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50">
+                      <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50">
                         {/* Command Center */}
                         <Link href="/dashboard" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]">
                           <Crosshair className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
@@ -2641,7 +2757,7 @@ export default function ChatInterface({
                               onMouseEnter={() => setIntegrationsOpen(true)}
                               onMouseLeave={() => setIntegrationsOpen(false)}
                             >
-                              <div className="w-48 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] max-h-[320px] overflow-y-auto">
+                              <div className="w-48 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] max-h-[320px] overflow-y-auto">
                               {INTEGRATIONS.map((item, i) => (
                                 <button
                                   key={item.id}
@@ -2699,7 +2815,7 @@ export default function ChatInterface({
                               onMouseEnter={() => setMoreSubOpen(true)}
                               onMouseLeave={() => setMoreSubOpen(false)}
                             >
-                              <div className="w-48 bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
+                              <div className="w-48 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
                                 {[
                                   { label: "Client Kit", href: "https://www.51ultron.com/client-kit/" },
                                   { label: "RFP Builder", href: "https://www.51ultron.com/rfp/" },
