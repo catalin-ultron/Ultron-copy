@@ -211,6 +211,10 @@ export default function Matrix({
   insights,
   recommendations,
 }: MatrixProps) {
+  // Defensive: ensure axes are arrays with 2 elements (AI may omit them)
+  const safeX: [string, string] = Array.isArray(x_axis) && x_axis.length >= 2 ? [x_axis[0], x_axis[1]] : ["", ""];
+  const safeY: [string, string] = Array.isArray(y_axis) && y_axis.length >= 2 ? [y_axis[0], y_axis[1]] : ["", ""];
+
   // Normalise: quadrants may be strings or objects with {position, label, items}
   const quadrantLabels = (quadrants || []).map(quadrantLabel);
   const resolvedItems = extractItemsFromQuadrants(quadrants || [], items);
@@ -243,10 +247,10 @@ export default function Matrix({
         {/* Y-axis labels */}
         <div className="absolute -left-1 top-0 bottom-0 flex flex-col justify-between py-4 pointer-events-none">
           <span className="text-[9px] font-bold uppercase tracking-wider text-white/25 -rotate-90 origin-left translate-x-2">
-            {y_axis[1]}
+            {safeY[1]}
           </span>
           <span className="text-[9px] font-bold uppercase tracking-wider text-white/25 -rotate-90 origin-left translate-x-2">
-            {y_axis[0]}
+            {safeY[0]}
           </span>
         </div>
 
@@ -266,10 +270,10 @@ export default function Matrix({
         {/* X-axis labels */}
         <div className="ml-6 mt-2 flex justify-between px-4">
           <span className="text-[9px] font-bold uppercase tracking-wider text-white/25">
-            {x_axis[0]}
+            {safeX[0]}
           </span>
           <span className="text-[9px] font-bold uppercase tracking-wider text-white/25">
-            {x_axis[1]}
+            {safeX[1]}
           </span>
         </div>
       </div>

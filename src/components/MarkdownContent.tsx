@@ -499,8 +499,10 @@ function preprocessTaskLists(md: string): string {
  *  Does NOT break valid markdown like "**Strengths:**" or "**bold**".
  */
 function fixInlineSpacing(md: string): string {
+  // Fix spaced bold markers the AI sometimes generates: ** text ** → **text**
+  let result = md.replace(/\*\*\s+(.+?)\s+\*\*/g, "**$1**");
   // Match complete bold groups: **content** — add space before if preceded by a word char
-  let result = md.replace(/(\w)(\*\*[^*]+?\*\*)/g, "$1 $2");
+  result = result.replace(/(\w)(\*\*[^*]+?\*\*)/g, "$1 $2");
   // Add space after bold group if followed by a word char
   result = result.replace(/(\*\*[^*]+?\*\*)(\w)/g, "$1 $2");
   // Same for single italic: *content*
