@@ -18,14 +18,26 @@ export default function FreePlanBanner() {
 
       const { data: profile } = await supabase
         .from("profiles")
-        .select("plan, credit_balance")
+        .select("plan")
         .eq("id", session.user.id)
         .single();
 
       if (!profile) return;
 
-      const balance = profile.credit_balance ?? 0;
       const plan = profile.plan || "free";
+
+      // Read credit_balance via service-role API to avoid RLS issues
+      let balance = 0;
+      try {
+        const res = await fetch("/api/credits/balance", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: "no-store",
+        });
+        if (res.ok) {
+          const data = await res.json();
+          balance = data.balance ?? 0;
+        }
+      } catch { /* ignore */ }
 
       if (plan === "free") {
         // Free plan: check if 5 tasks have been used

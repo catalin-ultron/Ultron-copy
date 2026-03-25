@@ -116,10 +116,12 @@ export default function SettingsPage() {
         supabase.from("channel_connections").select("*").eq("user_id", session.user.id),
         fetch("/api/credits/balance", {
           headers: { Authorization: `Bearer ${session.access_token}` },
+          cache: "no-store",
         }).then(r => r.ok ? r.json() : { balance: 0 }),
         supabase.from("credit_transactions").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20),
       ]);
 
+      console.log("[Settings] creditsRes:", creditsRes);
       if (profileRes.profile) setProfile(profileRes.profile);
       if (channelsRes.data) setChannels(channelsRes.data);
       setCreditBalance(creditsRes.balance ?? 0);

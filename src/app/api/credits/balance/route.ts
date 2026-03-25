@@ -46,13 +46,18 @@ export async function GET(req: Request) {
       .eq("id", user.id)
       .single();
 
+    console.log("[Credits Balance] user:", user.id, "profile:", JSON.stringify(profile), "error:", JSON.stringify(error), "serviceKey:", supabaseServiceKey ? "SET" : "MISSING");
+
     if (error) {
-      return Response.json({ error: error.message }, { status: 500 });
+      return Response.json({ error: error.message, _debug: { userId: user.id, dbError: error.code } }, { status: 500 });
     }
 
+    const balance = parseFloat(String(profile?.credit_balance ?? 0));
+
     return Response.json({
-      balance: parseFloat(String(profile?.credit_balance ?? 0)),
+      balance,
       currency: "USD",
+      _debug: { userId: user.id, rawBalance: profile?.credit_balance, hasServiceKey: !!supabaseServiceKey },
     }, {
       headers: { "Cache-Control": "no-store, no-cache, must-revalidate", "Pragma": "no-cache" },
     });
