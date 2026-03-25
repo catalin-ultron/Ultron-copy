@@ -12,7 +12,7 @@ import {
   MessageCircle, Mail, Phone, Globe, Lock, Unlock, Key, Search, Settings,
   Home, Bookmark, Tag, Hash, MapPin, Calendar, Gift, Award, Trophy,
   Flag, Bell, Volume2, Music, Camera, Image, Film, Monitor, Smartphone,
-  Wifi, Cloud, Database, Server, Code, Terminal, Package, Wrench, Hammer,
+  Wifi, Cloud, Database, Code, Terminal, Package, Wrench, Hammer,
   Briefcase, DollarSign, CreditCard, ShoppingCart, Truck, Building2,
   Plane, Car, Bike, Anchor, Compass, Mountain, TreePine, Flower2, Sun,
   Moon, CloudRain, Snowflake, Wind, Droplets, Sparkles, Gem, Crown,

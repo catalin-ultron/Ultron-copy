@@ -273,6 +273,7 @@ function SessionCard({ session }: { session: ActivitySession }) {
 
 // ── Chat Tool Activity Section ──────────────────────────────────────────
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function ChatToolActivity({ events }: { events: ChatToolEvent[] }) {
   const [expanded, setExpanded] = useState(true);
 
@@ -384,6 +385,7 @@ export default function AgentActivitySidebar({ dispatchedAgent }: AgentActivityS
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Chat tool events (received via custom events from ChatInterface)
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [chatToolEvents, setChatToolEvents] = useState<ChatToolEvent[]>([]);
 
   // Listen for chat tool events
