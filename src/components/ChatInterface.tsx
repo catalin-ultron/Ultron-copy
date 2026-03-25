@@ -1134,6 +1134,9 @@ export default function ChatInterface({
   }, []);
 
   useEffect(() => {
+    // Abort any in-progress stream before switching conversations
+    abortControllerRef.current?.abort();
+
     // Clear deliverables and tool events when conversation changes
     window.dispatchEvent(new CustomEvent("ultron:clear-deliverables"));
     setChatToolEvents([]);
@@ -1498,6 +1501,12 @@ export default function ChatInterface({
           sseBuffer += decoder.decode(value, { stream: true });
           const lines = sseBuffer.split("\n");
           sseBuffer = lines.pop() || ""; // Keep the last (potentially incomplete) line in buffer
+          // Process all lines from this chunk, then batch into ONE setMessages call
+          let needsUpdate = false;
+          let latestStatus: string | undefined;
+          let statusCleared = false;
+          const newToolEventsForSidebar: ToolEvent[] = [];
+
           for (const line of lines) {
             if (!line.startsWith("data: ")) continue;
             const data = line.slice(6);
@@ -1507,32 +1516,24 @@ export default function ChatInterface({
 
               // Status updates
               if (parsed.status) {
-                setStreamStatus(parsed.status);
-                setMessages((prev) =>
-                  prev.map((m) => m.id === assistantMsg.id ? { ...m, status: parsed.status } : m)
-                );
+                latestStatus = parsed.status;
+                needsUpdate = true;
               }
 
               // Text content
               if (parsed.text) {
                 fullContent += parsed.text;
-                setStreamStatus(null);
-                setMessages((prev) =>
-                  prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, toolActivity: [...pendingToolEvents], status: undefined } : m)
-                );
+                statusCleared = true;
+                needsUpdate = true;
               }
 
               // Tool events (from v2 API)
               if (parsed.tool) {
-                // "update" phase merges into existing start event instead of adding a duplicate
                 if (parsed.phase === "update") {
                   const existing = pendingToolEvents.find(e => e.id === parsed.id && e.phase === "start");
                   if (existing) {
                     existing.input = parsed.input || existing.input;
                   }
-                  setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
-                  );
                 } else {
                   const toolEvent: ToolEvent = {
                     id: parsed.id || `tool-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -1543,27 +1544,49 @@ export default function ChatInterface({
                     timestamp: Date.now(),
                   };
                   pendingToolEvents.push(toolEvent);
-                  // Update message with tool activity
-                  setMessages((prev) =>
-                    prev.map((m) => m.id === assistantMsg.id ? { ...m, toolActivity: [...pendingToolEvents] } : m)
-                  );
-                  // Also push to sidebar via custom event
-                  setChatToolEvents(prev => [...prev, toolEvent]);
-                  window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: toolEvent }));
+                  newToolEventsForSidebar.push(toolEvent);
                 }
+                needsUpdate = true;
               }
 
               // Errors
               if (parsed.error) {
-                // Append error to existing content instead of replacing
-                const errorSuffix = "\n\nError: " + parsed.error;
-                fullContent += errorSuffix;
-                setStreamStatus(null);
-                setMessages((prev) =>
-                  prev.map((m) => m.id === assistantMsg.id ? { ...m, content: fullContent, status: undefined } : m)
-                );
+                fullContent += "\n\nError: " + parsed.error;
+                statusCleared = true;
+                needsUpdate = true;
               }
             } catch { /* skip unparseable line */ }
+          }
+
+          // Single batched state update for all events in this chunk
+          if (needsUpdate) {
+            if (statusCleared) setStreamStatus(null);
+            else if (latestStatus) setStreamStatus(latestStatus);
+
+            // Only create a new tool snapshot when tools actually changed
+            const toolsChanged = newToolEventsForSidebar.length > 0 ||
+              lines.some(l => l.startsWith("data: ") && l.includes('"tool"') && l.includes('"update"'));
+            const toolSnapshot = toolsChanged ? [...pendingToolEvents] : null;
+
+            setMessages((prev) =>
+              prev.map((m) => {
+                if (m.id !== assistantMsg.id) return m;
+                const updates: Partial<ChatMessage> = {};
+                if (toolSnapshot) updates.toolActivity = toolSnapshot;
+                if (fullContent !== m.content) updates.content = fullContent;
+                if (statusCleared) { updates.status = undefined; }
+                else if (latestStatus) { updates.status = latestStatus; }
+                // Only create new object if something actually changed
+                if (Object.keys(updates).length === 0) return m;
+                return { ...m, ...updates };
+              })
+            );
+
+            // Push new tool events to sidebar (outside setMessages to avoid extra renders)
+            for (const te of newToolEventsForSidebar) {
+              setChatToolEvents(prev => [...prev, te]);
+              window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: te }));
+            }
           }
         }
 

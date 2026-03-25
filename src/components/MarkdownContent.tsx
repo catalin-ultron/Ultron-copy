@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, ReactNode } from "react";
+import { memo, useMemo, ReactNode } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cn } from "@/lib/utils";
@@ -534,9 +534,10 @@ function preprocessTables(md: string): string {
 }
 
 const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
+  const processed = useMemo(() => preprocessTables(preprocessTaskLists(content)), [content]);
   return (
     <ReactMarkdown components={mdComponents}>
-      {preprocessTables(preprocessTaskLists(content))}
+      {processed}
     </ReactMarkdown>
   );
 });
