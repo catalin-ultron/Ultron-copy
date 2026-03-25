@@ -211,6 +211,50 @@ async function generatePdf(title: string, sections: PdfSection[]): Promise<Buffe
   });
 }
 
+// ── Slide deck PDF (images as full-page slides) ────────────────────────────
+
+async function generateSlidePdf(title: string, slideImages: string[]): Promise<Buffer> {
+  const PDFDocument = (await import("pdfkit")).default;
+
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    // Landscape A4 for presentation slides
+    const doc = new PDFDocument({
+      size: [842, 595], // A4 landscape in points
+      margins: { top: 0, bottom: 0, left: 0, right: 0 },
+      info: { Title: title, Author: "Ultron" },
+      autoFirstPage: false,
+    });
+
+    doc.on("data", (chunk: Buffer) => chunks.push(chunk));
+    doc.on("end", () => resolve(Buffer.concat(chunks)));
+    doc.on("error", reject);
+
+    for (let i = 0; i < slideImages.length; i++) {
+      doc.addPage();
+      try {
+        const imgBuffer = Buffer.from(slideImages[i], "base64");
+        doc.image(imgBuffer, 0, 0, {
+          width: 842,
+          height: 595,
+          fit: [842, 595],
+          align: "center",
+          valign: "center",
+        });
+      } catch {
+        // If image fails, add a placeholder
+        doc.fontSize(24).font("Helvetica").fillColor("#999").text(
+          `Slide ${i + 1}`,
+          0, 280,
+          { align: "center", width: 842 }
+        );
+      }
+    }
+
+    doc.end();
+  });
+}
+
 // ── Handler ────────────────────────────────────────────────────────────────
 
 export async function POST(req: Request) {
@@ -244,7 +288,12 @@ export async function POST(req: Request) {
         break;
       }
       case "pdf": {
-        buffer = await generatePdf(title, content.sections || []);
+        // If slideImages are provided, generate a slide deck PDF
+        if (content.slideImages?.length > 0) {
+          buffer = await generateSlidePdf(title, content.slideImages);
+        } else {
+          buffer = await generatePdf(title, content.sections || []);
+        }
         contentType = "application/pdf";
         extension = "pdf";
         break;

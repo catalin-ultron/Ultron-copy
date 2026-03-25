@@ -10,6 +10,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { searchMemories } from "@/lib/agentMemory";
 import { decrypt } from "@/lib/encryption";
 import { listCronJobs, runCronJobs } from "@/lib/openclaw";
+import { generateDeck } from "@/lib/stitch";
 
 // ─── Context passed to tool executors ────────────────────────────────────────
 
@@ -399,6 +400,48 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Visual Deck / Carousel Generation (Google Stitch) ──
+  {
+    type: "function" as const,
+    function: {
+      name: "generate_deck",
+      description:
+        "Generate a visual presentation deck or carousel using Google Stitch. Creates high-fidelity designed slides from text prompts — much better than basic image generation. Use this when the user asks for: presentation decks, pitch decks, carousels, slide decks, visual summaries, social media carousels, or any multi-slide visual content. Each slide is designed as a polished UI layout with professional typography and visuals. Requires the Google Stitch integration to be connected. IMPORTANT: Each slide prompt should be a detailed, self-contained visual design brief describing the exact layout, content, colors, and style for that slide.",
+      parameters: {
+        type: "object",
+        properties: {
+          title: {
+            type: "string",
+            description: "Deck title (used as filename and project name).",
+          },
+          style: {
+            type: "string",
+            description: "Visual style guide applied to all slides. E.g. 'dark theme, modern SaaS, orange accent (#DA4E24), clean typography, minimal' or 'light corporate, blue tones, professional, data-driven'.",
+          },
+          slides: {
+            type: "array",
+            description: "Array of slide definitions. Each slide has a detailed design prompt.",
+            items: {
+              type: "object",
+              properties: {
+                slidePrompt: {
+                  type: "string",
+                  description: "Detailed visual design prompt for this slide. Be specific about layout, content, typography, colors, and imagery. Think of it as describing a UI screen. Example: 'Title slide with large bold heading \"Q4 Revenue Report\" centered, subtitle \"NXT Enterprises\" below, dark navy background #0a0a1a, accent line in orange #DA4E24, company logo placeholder top-left, minimal elegant design'",
+                },
+              },
+              required: ["slidePrompt"],
+            },
+          },
+          output: {
+            type: "string",
+            enum: ["carousel", "pdf", "both"],
+            description: "Output format: 'carousel' shows slides inline in chat, 'pdf' generates a downloadable PDF deck, 'both' does both. Default: both.",
+          },
+        },
+        required: ["title", "slides"],
+      },
+    },
+  },
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -464,6 +507,10 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
     case "generate_document": {
       const docType = (args.type as string || "document").toUpperCase();
       return `Generating ${docType}: "${(args.title as string || "").slice(0, 40)}"`;
+    }
+    case "generate_deck": {
+      const slideCount = (args.slides as unknown[])?.length || 0;
+      return `Designing ${slideCount} slides: "${(args.title as string || "").slice(0, 35)}"`;
     }
     default:
       return name;
@@ -859,6 +906,11 @@ export async function executeTool(
     case "run_mission": {
       return runMissionTool(args);
     }
+    // ── Visual deck generation (Google Stitch) ──
+    case "generate_deck": {
+      if (!ctx) return "Internal error: no database context.";
+      return generateDeckTool(ctx, args);
+    }
     // ── Document generation ──
     case "generate_document": {
       const docType = args.type as string;
@@ -1229,6 +1281,59 @@ async function runMissionTool(
       return "Cannot connect to the Hetzner mission server. It appears to be offline.";
     }
     return `Mission dispatch failed: ${msg}`;
+  }
+}
+
+// ─── Google Stitch Deck Generation ──────────────────────────────────────────
+
+async function generateDeckTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const apiKey = await getIntegrationKey(ctx, "google_stitch");
+  if (!apiKey) {
+    return "Google Stitch is not connected. Ask the user to connect it in Settings → Integrations.";
+  }
+
+  const title = args.title as string;
+  const style = (args.style as string) || "modern, clean, professional";
+  const slides = args.slides as Array<{ slidePrompt: string }>;
+  const output = (args.output as string) || "both";
+
+  if (!title || !slides?.length) {
+    return "Error: generate_deck requires title and at least one slide.";
+  }
+
+  // Prefix each slide prompt with the style guide
+  const styledSlides = slides.map((s, i) => ({
+    slidePrompt: `Design a presentation slide (${i + 1} of ${slides.length}). Style: ${style}. ${s.slidePrompt}`,
+  }));
+
+  try {
+    const deckResults = await generateDeck({ apiKey }, title, styledSlides);
+
+    if (deckResults.length === 0) {
+      return "Failed to generate any slides. The Stitch API may be unavailable or rate limited.";
+    }
+
+    // Build carousel data for the frontend
+    const carouselSlides = deckResults.map((r, i) => ({
+      index: r.index,
+      image: r.image,
+      label: `Slide ${i + 1}`,
+    }));
+
+    const carouselPayload = JSON.stringify({
+      title,
+      slides: carouselSlides,
+      output,
+    });
+    const encoded = Buffer.from(carouselPayload).toString("base64");
+
+    return `Deck "${title}" generated successfully with ${deckResults.length} slides. The user can see the slides in the chat and download them. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}`;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return `Stitch API error: ${msg}`;
   }
 }
 

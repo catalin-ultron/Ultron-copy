@@ -778,14 +778,18 @@ RULES:
                 const result = await executeTool(tb.name!, args, toolCtx);
                 console.log(`[Chat v2] Result: ${result.slice(0, 300)}`);
 
-                // Extract __DOC_DOWNLOAD__ markers and stream them as text to frontend
+                // Extract frontend markers (__DOC_DOWNLOAD__, __DECK_CAROUSEL__)
+                // and stream them as text to the frontend while stripping from model context
                 let toolResultForModel = result;
                 const docDownloadMatch = result.match(/__DOC_DOWNLOAD__([A-Za-z0-9+/=]+)/);
                 if (docDownloadMatch) {
-                  // Stream the download marker to the frontend as inline text
                   controller.enqueue(sse({ text: `\n__DOC_DOWNLOAD__${docDownloadMatch[1]}\n` }));
-                  // Strip the marker from the tool result sent to the model
-                  toolResultForModel = result.replace(/__DOC_DOWNLOAD__[A-Za-z0-9+/=]+/, "").trim();
+                  toolResultForModel = toolResultForModel.replace(/__DOC_DOWNLOAD__[A-Za-z0-9+/=]+/, "").trim();
+                }
+                const deckCarouselMatch = result.match(/__DECK_CAROUSEL__([A-Za-z0-9+/=]+)/);
+                if (deckCarouselMatch) {
+                  controller.enqueue(sse({ text: `\n__DECK_CAROUSEL__${deckCarouselMatch[1]}\n` }));
+                  toolResultForModel = toolResultForModel.replace(/__DECK_CAROUSEL__[A-Za-z0-9+/=]+/, "").trim();
                 }
 
                 toolResults.push({

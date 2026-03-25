@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
-import { ChevronRight, ChevronDown, Check, Loader2, Download, FileSpreadsheet, FileText, File } from "lucide-react";
+import { ChevronRight, ChevronDown, ChevronLeft, Check, Loader2, Download, FileSpreadsheet, FileText, File } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
 import CanvasBlock from "@/components/canvas/CanvasBlock";
@@ -438,14 +438,156 @@ function DocDownloadButton({ payload }: { payload: string }) {
   );
 }
 
-// Parse __DOC_DOWNLOAD__ markers from content
-function extractDocDownloads(content: string): { cleanContent: string; downloads: string[] } {
+// ── Deck Carousel component ─────────────────────────────────────────────────
+
+interface DeckSlide {
+  index: number;
+  image: string; // base64 PNG
+  label: string;
+}
+
+function DeckCarousel({ payload }: { payload: string }) {
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [downloading, setDownloading] = useState(false);
+
+  let parsed: { title: string; slides: DeckSlide[]; output?: string };
+  try {
+    parsed = JSON.parse(atob(payload));
+  } catch {
+    return null;
+  }
+
+  if (!parsed.slides?.length) return null;
+
+  const slides = parsed.slides;
+  const canPrev = currentSlide > 0;
+  const canNext = currentSlide < slides.length - 1;
+
+  async function handleDownloadPdf() {
+    setDownloading(true);
+    try {
+      // Build a PDF from the slide images via the generate-doc endpoint
+      // We'll create a custom request with base64 images
+      const sections = slides.map((s, i) => ({
+        heading: s.label || `Slide ${i + 1}`,
+        body: `[Slide image ${i + 1}]`,
+      }));
+
+      const res = await fetch("/api/generate-doc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          type: "pdf",
+          title: parsed.title,
+          content: { sections, slideImages: slides.map(s => s.image) },
+        }),
+      });
+      if (!res.ok) throw new Error("PDF generation failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${parsed.title.replace(/[^a-zA-Z0-9\s-]/g, "").replace(/\s+/g, "-").toLowerCase()}-deck.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("[DeckPDF]", err);
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+        <span className="text-xs font-medium text-[rgba(255,255,255,0.7)]">{parsed.title}</span>
+        <div className="flex items-center gap-2">
+          <span className="text-[10px] text-[rgba(255,255,255,0.4)]">
+            {currentSlide + 1} / {slides.length}
+          </span>
+          {(parsed.output === "pdf" || parsed.output === "both") && (
+            <button
+              onClick={handleDownloadPdf}
+              disabled={downloading}
+              className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] hover:bg-[rgba(218,78,36,0.15)] transition-colors text-[10px] text-[#DA4E24]"
+            >
+              {downloading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
+              PDF
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Slide image */}
+      <div className="relative aspect-[16/9] bg-black">
+        <img
+          src={`data:image/png;base64,${slides[currentSlide].image}`}
+          alt={slides[currentSlide].label}
+          className="w-full h-full object-contain"
+        />
+
+        {/* Navigation arrows */}
+        {canPrev && (
+          <button
+            onClick={() => setCurrentSlide(c => c - 1)}
+            className="absolute left-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center hover:bg-black/80 transition-colors"
+          >
+            <ChevronLeft className="w-4 h-4 text-white" />
+          </button>
+        )}
+        {canNext && (
+          <button
+            onClick={() => setCurrentSlide(c => c + 1)}
+            className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center hover:bg-black/80 transition-colors"
+          >
+            <ChevronRight className="w-4 h-4 text-white" />
+          </button>
+        )}
+      </div>
+
+      {/* Dot indicators */}
+      {slides.length > 1 && (
+        <div className="flex items-center justify-center gap-1.5 py-2.5">
+          {slides.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => setCurrentSlide(i)}
+              className={`w-1.5 h-1.5 rounded-full transition-all ${
+                i === currentSlide
+                  ? "bg-[#DA4E24] w-3"
+                  : "bg-[rgba(255,255,255,0.2)] hover:bg-[rgba(255,255,255,0.4)]"
+              }`}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Parse __DOC_DOWNLOAD__ and __DECK_CAROUSEL__ markers from content
+function extractInlineMarkers(content: string): {
+  cleanContent: string;
+  downloads: string[];
+  carousels: string[];
+} {
   const downloads: string[] = [];
-  const cleanContent = content.replace(/__DOC_DOWNLOAD__([A-Za-z0-9+/=]+)/g, (_, payload) => {
+  const carousels: string[] = [];
+  let cleanContent = content;
+
+  cleanContent = cleanContent.replace(/__DOC_DOWNLOAD__([A-Za-z0-9+/=]+)/g, (_, payload) => {
     downloads.push(payload);
     return "";
   });
-  return { cleanContent: cleanContent.trim(), downloads };
+  cleanContent = cleanContent.replace(/__DECK_CAROUSEL__([A-Za-z0-9+/=]+)/g, (_, payload) => {
+    carousels.push(payload);
+    return "";
+  });
+
+  return { cleanContent: cleanContent.trim(), downloads, carousels };
 }
 
 // ── Main component ───────────────────────────────────────────────────────────
@@ -459,9 +601,9 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
 }: ClaudeCodeMessageProps) {
   const emittedRef = useRef<Set<string>>(new Set());
 
-  // Extract document download markers
-  const { cleanContent, downloads } = useMemo(
-    () => extractDocDownloads(content),
+  // Extract document download and carousel markers
+  const { cleanContent, downloads, carousels } = useMemo(
+    () => extractInlineMarkers(content),
     [content]
   );
 
@@ -517,6 +659,11 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
         {downloads.length > 0 && (
           <div className="flex flex-wrap gap-2">
             {downloads.map((dl, i) => <DocDownloadButton key={i} payload={dl} />)}
+          </div>
+        )}
+        {carousels.length > 0 && (
+          <div className="space-y-3">
+            {carousels.map((c, i) => <DeckCarousel key={i} payload={c} />)}
           </div>
         )}
         {streamingRawJson && (
