@@ -539,8 +539,9 @@ RULES:
                       const delta = parsed.delta;
                       if (delta?.type === "text_delta" && delta.text) {
                         assistantText += delta.text;
-                        fullResponse += delta.text;
-                        controller.enqueue(sse({ text: delta.text }));
+                        // Buffer text — we'll decide whether to stream it after we
+                        // know the stop_reason. If model calls tools, this text is
+                        // "thinking" (not for the user). If model stops, it's final.
                       } else if (delta?.type === "input_json_delta" && delta.partial_json) {
                         currentToolInput += delta.partial_json;
                       }
@@ -586,6 +587,25 @@ RULES:
                     }
                   }
                 } catch { /* skip unparseable */ }
+              }
+            }
+
+            // ── Flush buffered text ──────────────────────────────────────
+            // If the model is NOT calling tools, stream all buffered text now.
+            // If it IS calling tools, the text is intermediate "thinking" — show
+            // it as a brief status instead of permanent chat content.
+            if (stopReason === "tool_use" && toolUseBlocks.length > 0) {
+              // Intermediate thinking — show as transient status, don't add to fullResponse
+              if (assistantText.trim()) {
+                // Show a short summary as status (e.g. "Researching competitors...")
+                const shortStatus = assistantText.trim().split(/[.!?\n]/)[0].slice(0, 80);
+                controller.enqueue(sse({ status: shortStatus + "..." }));
+              }
+            } else {
+              // Final answer — stream all buffered text to the user
+              if (assistantText) {
+                fullResponse += assistantText;
+                controller.enqueue(sse({ text: assistantText }));
               }
             }
 
