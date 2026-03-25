@@ -1976,11 +1976,7 @@ export default function ChatInterface({
                         {msg.content}
                       </div>
                     )
-                  ) : (
-                    <span className="text-sm font-medium text-[#DA4E24] animate-pulse">
-                      {streamStatus || STREAMING_MESSAGES[thinkingIndex % STREAMING_MESSAGES.length]}
-                    </span>
-                  )}
+                  ) : null}
                 </div>
               </div>
             );
@@ -1992,6 +1988,17 @@ export default function ChatInterface({
         )}
       </div>
 
+
+      {/* Sticky streaming status — above input bar */}
+      {streaming && (
+        <div className="px-6">
+          <div className="max-w-3xl mx-auto pl-1">
+            <span className="text-sm font-medium text-[#DA4E24] animate-pulse">
+              {streamStatus || STREAMING_MESSAGES[thinkingIndex % STREAMING_MESSAGES.length]}
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* Input bar */}
       <div className="px-6 pb-3 pt-2 flex-shrink-0">
