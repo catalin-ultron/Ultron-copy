@@ -12,6 +12,24 @@ interface MermaidDiagramProps {
   recommendations?: string[];
 }
 
+/** Strip style directives, classDefs, and emojis from mermaid code so diagrams render clean */
+function cleanMermaidCode(raw: string): string {
+  return raw
+    // Remove style lines:  style NodeName fill:#xxx,stroke:#xxx,...
+    .replace(/^\s*style\s+\S+\s+.*$/gm, "")
+    // Remove classDef lines
+    .replace(/^\s*classDef\s+.*$/gm, "")
+    // Remove class assignment lines: class NodeName className
+    .replace(/^\s*class\s+\S+\s+\S+\s*$/gm, "")
+    // Remove :::className from node definitions
+    .replace(/:::\w+/g, "")
+    // Strip emojis from node labels (inside brackets, parens, etc.)
+    // eslint-disable-next-line no-misleading-character-class
+    .replace(/(?:[\u2600-\u27BF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|\uD83E[\uDD00-\uDDFF\uDE00-\uDEFF]|[\uFE00-\uFE0F]|\u200D|\u20E3)+/g, "")
+    // Clean up double spaces left by emoji removal
+    .replace(/  +/g, " ");
+}
+
 export default function MermaidDiagram({ title, code, insights, recommendations }: MermaidDiagramProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -30,39 +48,39 @@ export default function MermaidDiagram({ title, code, insights, recommendations 
           theme: "dark",
           darkMode: true,
           themeVariables: {
-            primaryColor: "#DA4E24",
-            primaryTextColor: "rgba(255,255,255,0.9)",
-            primaryBorderColor: "rgba(255,255,255,0.12)",
-            lineColor: "rgba(255,255,255,0.25)",
+            primaryColor: "rgba(255,255,255,0.06)",
+            primaryTextColor: "rgba(255,255,255,0.85)",
+            primaryBorderColor: "rgba(255,255,255,0.10)",
+            lineColor: "rgba(255,255,255,0.20)",
             secondaryColor: "rgba(255,255,255,0.04)",
             tertiaryColor: "rgba(255,255,255,0.02)",
             background: "transparent",
-            mainBkg: "rgba(255,255,255,0.04)",
-            nodeBorder: "rgba(255,255,255,0.12)",
+            mainBkg: "rgba(255,255,255,0.05)",
+            nodeBorder: "rgba(255,255,255,0.10)",
             clusterBkg: "rgba(255,255,255,0.02)",
             clusterBorder: "rgba(255,255,255,0.08)",
-            titleColor: "rgba(255,255,255,0.9)",
+            titleColor: "rgba(255,255,255,0.85)",
             edgeLabelBackground: "rgba(0,0,0,0.6)",
             nodeTextColor: "rgba(255,255,255,0.85)",
             actorTextColor: "rgba(255,255,255,0.85)",
-            actorBorder: "rgba(255,255,255,0.12)",
-            actorBkg: "rgba(255,255,255,0.04)",
-            signalColor: "rgba(255,255,255,0.7)",
+            actorBorder: "rgba(255,255,255,0.10)",
+            actorBkg: "rgba(255,255,255,0.05)",
+            signalColor: "rgba(255,255,255,0.6)",
             labelBoxBkgColor: "rgba(255,255,255,0.04)",
             labelBoxBorderColor: "rgba(255,255,255,0.08)",
-            labelTextColor: "rgba(255,255,255,0.7)",
-            loopTextColor: "rgba(255,255,255,0.6)",
-            noteBkgColor: "rgba(218,78,36,0.08)",
-            noteBorderColor: "rgba(218,78,36,0.2)",
-            noteTextColor: "rgba(255,255,255,0.8)",
+            labelTextColor: "rgba(255,255,255,0.6)",
+            loopTextColor: "rgba(255,255,255,0.5)",
+            noteBkgColor: "rgba(255,255,255,0.04)",
+            noteBorderColor: "rgba(255,255,255,0.10)",
+            noteTextColor: "rgba(255,255,255,0.7)",
             sectionBkgColor: "rgba(255,255,255,0.03)",
             altSectionBkgColor: "rgba(255,255,255,0.01)",
-            taskBkgColor: "#DA4E24",
-            taskTextColor: "rgba(255,255,255,0.95)",
-            activeTaskBkgColor: "#DA4E24",
-            doneTaskBkgColor: "rgba(52,211,153,0.3)",
-            critBkgColor: "rgba(248,113,113,0.3)",
-            todayLineColor: "#DA4E24",
+            taskBkgColor: "rgba(255,255,255,0.08)",
+            taskTextColor: "rgba(255,255,255,0.85)",
+            activeTaskBkgColor: "rgba(255,255,255,0.10)",
+            doneTaskBkgColor: "rgba(255,255,255,0.06)",
+            critBkgColor: "rgba(255,255,255,0.06)",
+            todayLineColor: "rgba(255,255,255,0.20)",
             fontFamily: "IBM Plex Sans, sans-serif",
             fontSize: "12px",
           },
@@ -72,7 +90,8 @@ export default function MermaidDiagram({ title, code, insights, recommendations 
         });
 
         const id = `mermaid-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const { svg } = await mermaid.render(id, code.trim());
+        const cleanCode = cleanMermaidCode(code.trim());
+        const { svg } = await mermaid.render(id, cleanCode);
 
         if (!cancelled && containerRef.current) {
           containerRef.current.innerHTML = svg;
