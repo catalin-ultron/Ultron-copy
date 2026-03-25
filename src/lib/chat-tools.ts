@@ -1715,98 +1715,85 @@ function generateBuilderReactCode(
   slides: Array<{ slidePrompt: string }>,
   format: "deck" | "carousel" | "infographic"
 ): string {
-  const bgColor = style.includes("light") ? "#ffffff" : "#0a0a0a";
-  const textColor = style.includes("light") ? "#1a1a1a" : "#ffffff";
+  const isLight = style.includes("light");
   const accentMatch = style.match(/#[0-9a-fA-F]{6}/);
   const accent = accentMatch ? accentMatch[0] : "#DA4E24";
-  const aspectRatio = format === "carousel" ? "1 / 1" : format === "infographic" ? "9 / 16" : "16 / 9";
 
-  const slideComponents = slides.map((s, i) => {
-    const prompt = s.slidePrompt.replace(/'/g, "\\'").replace(/\n/g, "\\n");
-    return `    { id: ${i}, prompt: '${prompt}' }`;
-  }).join(",\n");
+  // Parse each slide prompt into structured content (heading + bullet points)
+  const slideData = slides.map((s, i) => {
+    const lines = s.slidePrompt.split(/[.\n]+/).map(l => l.trim()).filter(Boolean);
+    const heading = lines[0] || `Slide ${i + 1}`;
+    const bullets = lines.slice(1).filter(l => l.length > 5);
+    return { heading: heading.replace(/'/g, "\\'"), bullets: bullets.map(b => b.replace(/'/g, "\\'")) };
+  });
+
+  const slideDataJson = JSON.stringify(slideData.map((s, i) => ({
+    id: i,
+    heading: s.heading,
+    bullets: s.bullets,
+  })));
+
+  const safeTitle = title.replace(/'/g, "\\'");
+  const maxW = format === "carousel" ? "540px" : format === "infographic" ? "480px" : "100%";
+  const ar = format === "carousel" ? "1/1" : format === "infographic" ? "9/16" : "16/9";
 
   return `
 function App() {
-  const [currentSlide, setCurrentSlide] = React.useState(0);
-  const slides = [
-${slideComponents}
-  ];
-
-  const containerStyle = {
-    background: '${bgColor}',
-    color: '${textColor}',
-    fontFamily: "'Inter', sans-serif",
-    minHeight: '100vh',
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: '2rem',
-  };
-
-  const slideStyle = {
-    width: '100%',
-    maxWidth: '${format === "carousel" ? "540px" : format === "infographic" ? "540px" : "960px"}',
-    aspectRatio: '${aspectRatio}',
-    background: '${bgColor === "#0a0a0a" ? "#111" : "#f5f5f5"}',
-    borderRadius: '16px',
-    padding: '3rem',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
-    position: 'relative',
-    overflow: 'hidden',
-  };
-
-  const accentBar = {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '4px',
-    background: '${accent}',
-  };
+  const [idx, setIdx] = React.useState(0);
+  const slides = ${slideDataJson};
+  const s = slides[idx] || slides[0];
+  const total = slides.length;
 
   return (
-    <div style={containerStyle}>
-      <div style={slideStyle}>
-        <div style={accentBar} />
-        <div style={{ fontSize: '0.75rem', color: '${accent}', fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', marginBottom: '0.5rem' }}>
-          ${title.replace(/'/g, "\\'")} — Slide {currentSlide + 1}/{slides.length}
-        </div>
-        <div style={{ fontSize: '1.5rem', fontWeight: 700, lineHeight: 1.3, marginBottom: '1.5rem' }}>
-          {slides[currentSlide]?.prompt?.split('.')[0] || 'Slide'}
-        </div>
-        <div style={{ fontSize: '0.875rem', lineHeight: 1.7, opacity: 0.7, whiteSpace: 'pre-wrap' }}>
-          {slides[currentSlide]?.prompt || ''}
+    <div className="${isLight ? "bg-white text-gray-900" : "bg-[#0a0a0a] text-white"} min-h-screen flex flex-col items-center justify-center p-6 font-sans">
+      {/* Slide */}
+      <div className="w-full relative rounded-2xl overflow-hidden ${isLight ? "bg-gray-50 border border-gray-200" : "bg-[#111] border border-white/[0.06]"}" style={{ maxWidth: '${maxW}', aspectRatio: '${ar}' }}>
+        {/* Accent bar */}
+        <div className="absolute top-0 left-0 right-0 h-1" style={{ background: '${accent}' }} />
+        <div className="absolute inset-0 flex flex-col justify-between p-8 md:p-12">
+          {/* Header */}
+          <div>
+            <div className="text-xs font-semibold tracking-widest uppercase mb-1 opacity-50">
+              ${safeTitle}
+            </div>
+            <div className="text-[10px] opacity-30 mb-6">{idx + 1} / {total}</div>
+            <h2 className="text-2xl md:text-3xl font-bold leading-tight mb-6" style={{ color: idx === 0 ? '${accent}' : undefined }}>
+              {s.heading}
+            </h2>
+          </div>
+          {/* Bullets */}
+          <div className="flex-1 flex flex-col justify-center">
+            {s.bullets.length > 0 ? (
+              <ul className="space-y-3">
+                {s.bullets.map((b, i) => (
+                  <li key={i} className="flex items-start gap-3 text-sm md:text-base leading-relaxed opacity-80">
+                    <span className="mt-1.5 w-2 h-2 rounded-full shrink-0" style={{ background: '${accent}' }} />
+                    <span>{b}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm md:text-base leading-relaxed opacity-60">{s.heading}</p>
+            )}
+          </div>
+          {/* Footer */}
+          <div className="flex items-center justify-between pt-4 border-t ${isLight ? "border-gray-200" : "border-white/[0.06]"}">
+            <span className="text-[10px] opacity-30 uppercase tracking-wider">Built with Ultron</span>
+            <div className="flex items-center gap-2">
+              {slides.map((_, i) => (
+                <button key={i} onClick={() => setIdx(i)} className={"rounded-full transition-all " + (i === idx ? "w-6 h-2" : "w-2 h-2")} style={{ background: i === idx ? '${accent}' : '${isLight ? "#ccc" : "rgba(255,255,255,0.2)"}' }} />
+              ))}
+            </div>
+          </div>
         </div>
       </div>
-
-      {/* Navigation */}
-      <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1.5rem', alignItems: 'center' }}>
-        <button
-          onClick={() => setCurrentSlide(Math.max(0, currentSlide - 1))}
-          disabled={currentSlide === 0}
-          style={{ padding: '0.5rem 1rem', background: '${accent}22', color: '${accent}', border: 'none', borderRadius: '8px', cursor: 'pointer', opacity: currentSlide === 0 ? 0.3 : 1, fontSize: '0.875rem', fontWeight: 500 }}
-        >
-          ← Prev
+      {/* Nav buttons */}
+      <div className="flex gap-3 mt-5">
+        <button onClick={() => setIdx(Math.max(0, idx - 1))} disabled={idx === 0} className="px-4 py-2 text-sm font-medium rounded-lg transition-all disabled:opacity-20" style={{ background: '${accent}20', color: '${accent}' }}>
+          Prev
         </button>
-        <div style={{ display: 'flex', gap: '6px' }}>
-          {slides.map((_, i) => (
-            <button
-              key={i}
-              onClick={() => setCurrentSlide(i)}
-              style={{ width: i === currentSlide ? '24px' : '8px', height: '8px', borderRadius: '4px', background: i === currentSlide ? '${accent}' : '${textColor}33', border: 'none', cursor: 'pointer', transition: 'all 0.2s' }}
-            />
-          ))}
-        </div>
-        <button
-          onClick={() => setCurrentSlide(Math.min(slides.length - 1, currentSlide + 1))}
-          disabled={currentSlide === slides.length - 1}
-          style={{ padding: '0.5rem 1rem', background: '${accent}22', color: '${accent}', border: 'none', borderRadius: '8px', cursor: 'pointer', opacity: currentSlide === slides.length - 1 ? 0.3 : 1, fontSize: '0.875rem', fontWeight: 500 }}
-        >
-          Next →
+        <button onClick={() => setIdx(Math.min(total - 1, idx + 1))} disabled={idx === total - 1} className="px-4 py-2 text-sm font-medium rounded-lg transition-all disabled:opacity-20" style={{ background: '${accent}20', color: '${accent}' }}>
+          Next
         </button>
       </div>
     </div>

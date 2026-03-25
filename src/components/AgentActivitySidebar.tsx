@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
-import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
@@ -275,7 +274,6 @@ function SessionCard({ session }: { session: ActivitySession }) {
 
 // ── Chat Tool Activity Section ──────────────────────────────────────────
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function ChatToolActivity({ events }: { events: ChatToolEvent[] }) {
   const [expanded, setExpanded] = useState(true);
 
@@ -386,7 +384,6 @@ interface BuilderContent {
 export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveChange }: AgentActivitySidebarProps & { onBuilderActiveChange?: (active: boolean) => void }) {
   const [panelTab, setPanelTab] = useState<PanelTab>("activity");
   const [builderContent, setBuilderContent] = useState<BuilderContent | null>(null);
-  const [builderEditLoading, setBuilderEditLoading] = useState(false);
   const [activities, setActivities] = useState<ActivityEntry[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [justDispatched, setJustDispatched] = useState(false);
@@ -394,7 +391,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // Chat tool events (received via custom events from ChatInterface)
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [chatToolEvents, setChatToolEvents] = useState<ChatToolEvent[]>([]);
 
   // Listen for chat tool events
@@ -444,16 +440,20 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
       setBuilderContent(detail);
       setPanelTab("builder");
     }
-    function onBuilderEditDone(e: Event) {
-      const detail = (e as CustomEvent).detail as { code: string };
-      setBuilderContent(prev => prev ? { ...prev, code: detail.code } : null);
-      setBuilderEditLoading(false);
+    // Auto-switch to builder tab when generate_deck tool starts
+    function onToolEvent(e: Event) {
+      const event = (e as CustomEvent).detail as ChatToolEvent;
+      if (event.phase === "start" && event.name === "generate_deck") {
+        // Pre-show a loading state in builder tab
+        setBuilderContent(prev => prev || { code: "", title: "Generating..." });
+        setPanelTab("builder");
+      }
     }
     window.addEventListener("ultron:builder-content", onBuilderContent);
-    window.addEventListener("ultron:builder-edit-done", onBuilderEditDone);
+    window.addEventListener("ultron:chat-tool-event", onToolEvent);
     return () => {
       window.removeEventListener("ultron:builder-content", onBuilderContent);
-      window.removeEventListener("ultron:builder-edit-done", onBuilderEditDone);
+      window.removeEventListener("ultron:chat-tool-event", onToolEvent);
     };
   }, []);
 
@@ -643,18 +643,16 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           </button>
         )}
         <div className="flex-1" />
-        <Link
-          href="/dashboard/mission-control/content"
-          className="text-[10px] font-medium text-[rgba(255,255,255,0.4)] hover:text-white px-2 py-1 rounded-md hover:bg-[rgba(255,255,255,0.06)] transition-colors"
-          title="View all outputs"
-        >
-          View all
-        </Link>
       </div>
 
       {/* ─── ACTIVITY VIEW ─── */}
       {panelTab === "activity" && (
         <>
+          {/* Live chat tool activity */}
+          {chatToolEvents.length > 0 && (
+            <ChatToolActivity events={chatToolEvents} />
+          )}
+
           {/* Activity feed — unified, grouped into sessions */}
           <div ref={scrollRef} className="flex-1 overflow-y-auto">
             <div className="p-3 space-y-2">
@@ -689,20 +687,22 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
       {/* ─── BUILDER VIEW ─── */}
       {panelTab === "builder" && builderContent && (
-        <Suspense fallback={<div className="flex-1 flex items-center justify-center"><div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" /></div>}>
-          <BuilderCanvas
-            code={builderContent.code}
-            title={builderContent.title}
-            editLoading={builderEditLoading}
-            onEdit={(prompt) => {
-              setBuilderEditLoading(true);
-              window.dispatchEvent(new CustomEvent("ultron:builder-edit-request", { detail: { prompt, currentCode: builderContent.code } }));
-            }}
-            onClose={() => {
-              setPanelTab("activity");
-            }}
-          />
-        </Suspense>
+        builderContent.code ? (
+          <Suspense fallback={<div className="flex-1 flex items-center justify-center"><div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" /></div>}>
+            <BuilderCanvas
+              code={builderContent.code}
+              title={builderContent.title}
+              onClose={() => {
+                setPanelTab("activity");
+              }}
+            />
+          </Suspense>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center gap-3">
+            <div className="w-6 h-6 border-2 border-[rgba(255,255,255,0.15)] border-t-[#DA4E24] rounded-full animate-spin" />
+            <p className="text-xs text-[rgba(255,255,255,0.5)]">Building {builderContent.title}...</p>
+          </div>
+        )
       )}
 
       {/* ─── DELIVERABLES VIEW ─── */}
