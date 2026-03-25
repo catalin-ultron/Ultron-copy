@@ -1091,7 +1091,6 @@ export default function ChatInterface({
   // Session tabs state — max 4 open tabs
   const [openTabs, setOpenTabs] = useState<{id: string; title: string | null}[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
-  const [tabTransition, setTabTransition] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -1155,14 +1154,22 @@ export default function ChatInterface({
     // Fetch conversation title
     supabase.from("conversations").select("title").eq("id", conversationId).single().then(({ data }) => {
       if (data) setSessionTitle(data.title);
-      // Sync tab: add to open tabs if not already there (max 4)
+      // Sync tab: replace temp placeholder or add new tab (max 4)
       setOpenTabs(prev => {
         const title = data?.title || null;
+        // If this conversation is already in tabs, just update title
         if (prev.find(t => t.id === conversationId)) {
           return prev.map(t => t.id === conversationId ? { ...t, title } : t);
         }
+        // Replace a temp "new-*" tab if one exists (from + button)
+        const tempIdx = prev.findIndex(t => t.id.startsWith("new-"));
+        if (tempIdx >= 0) {
+          const updated = [...prev];
+          updated[tempIdx] = { id: conversationId!, title };
+          return updated;
+        }
+        // Otherwise append (max 4)
         const next = [...prev, { id: conversationId!, title }];
-        // Keep only last 4
         return next.slice(-4);
       });
       setActiveTabId(conversationId);
@@ -1751,7 +1758,7 @@ export default function ChatInterface({
   return (
     <div className="flex flex-col h-full bg-[#1a1a1a]">
       {/* Top bar with session tabs */}
-      <div className="flex items-center gap-1 px-3 py-1.5 border-b border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex-shrink-0">
+      <div className="flex items-center gap-1 px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex-shrink-0">
         <div className="flex items-center gap-2 mr-1">
           <Image src="/logo.png" alt="Ultron" width={18} height={18} className="flex-shrink-0" />
         </div>
@@ -1768,12 +1775,8 @@ export default function ChatInterface({
                   type="button"
                   onClick={() => {
                     if (!isActive) {
-                      setTabTransition(true);
-                      setTimeout(() => {
-                        setActiveTabId(tab.id);
-                        window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "select", id: tab.id } }));
-                        setTimeout(() => setTabTransition(false), 200);
-                      }, 150);
+                      setActiveTabId(tab.id);
+                      window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "select", id: tab.id } }));
                     }
                   }}
                   className={cn(
@@ -1898,6 +1901,12 @@ export default function ChatInterface({
             <button
               type="button"
               onClick={() => {
+                // Immediately add a placeholder "New session" tab and switch to it
+                const tempId = `new-${Date.now()}`;
+                setOpenTabs(prev => [...prev, { id: tempId, title: null }]);
+                setActiveTabId(tempId);
+                // Fire sidebar action — when the real conversation ID comes back,
+                // the useEffect will replace the temp tab
                 window.dispatchEvent(new CustomEvent("ultron:sidebar-action", { detail: { action: "new" } }));
               }}
               className="flex items-center justify-center w-7 h-7 rounded-lg text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.04)] transition-all duration-200"
@@ -1910,11 +1919,7 @@ export default function ChatInterface({
       </div>
 
       {/* Messages or Empty State */}
-      <div className={cn(
-        "flex-1 min-h-0 overflow-y-auto px-6 transition-opacity duration-200 ease-in-out",
-        tabTransition ? "opacity-0" : "opacity-100",
-        isEmpty ? "flex flex-col justify-end" : "py-8"
-      )}>
+      <div className={cn("flex-1 min-h-0 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
         {isEmpty ? (
           <div className="max-w-3xl mx-auto w-full pb-4">
             {/* Spinning Ultron logo */}
