@@ -23,6 +23,7 @@ type ChatMessage = {
   status?: string;
   created_at: string;
   toolActivity?: ToolEvent[];
+  attachedFiles?: Array<{ name: string; type: string; preview?: string }>;
 };
 
 type ChatInterfaceProps = {
@@ -1056,6 +1057,8 @@ export default function ChatInterface({
   const [leadsPanelOpen, setLeadsPanelOpen] = useState(false);
   const [selectedMemories, setSelectedMemories] = useState<MemoryItem[]>([]);
   const [selectedLeads, setSelectedLeads] = useState<Lead[]>([]);
+  const [attachedFiles, setAttachedFiles] = useState<Array<{ id: string; name: string; type: string; mediaType: string; data?: string; textContent?: string; size: number; preview?: string }>>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [memoryItems, setMemoryItems] = useState<MemoryItem[]>([]);
   const [leadsItems, setLeadsItems] = useState<Lead[]>([]);
   const [memorySearch, setMemorySearch] = useState("");
@@ -1422,16 +1425,45 @@ export default function ChatInterface({
     }
   }
 
+  async function handleFileUpload(files: FileList | null) {
+    if (!files || files.length === 0) return;
+    for (const file of Array.from(files)) {
+      const formData = new FormData();
+      formData.append("file", file);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        const headers: Record<string, string> = {};
+        if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+
+        const res = await fetch("/api/upload", { method: "POST", headers, body: formData });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: "Upload failed" }));
+          console.error("[FileUpload]", err.error);
+          continue;
+        }
+        const uploaded = await res.json();
+        if (uploaded.type === "image" && uploaded.data) {
+          uploaded.preview = `data:${uploaded.mediaType};base64,${uploaded.data}`;
+        }
+        setAttachedFiles(prev => [...prev, uploaded]);
+      } catch (err) {
+        console.error("[FileUpload] Error:", err);
+      }
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!input.trim() || chatDisabled) return;
+    if (!input.trim() && attachedFiles.length === 0) return;
+    if (chatDisabled) return;
     if (streaming) return; // Can't send while streaming — user can still type
 
     // Reset scroll lock so user sees the new response
     userScrolledUpRef.current = false;
 
-    const userMessage = input.trim();
+    const userMessage = input.trim() || (attachedFiles.length > 0 ? `[Attached ${attachedFiles.length} file(s)]` : "");
     const currentTemplateData = selectedTemplateData;
+    const currentFiles = [...attachedFiles];
     setInput("");
     setSelectedCanvas(null);
     setSelectedTemplateData(null);
@@ -1439,6 +1471,7 @@ export default function ChatInterface({
     setPickerTemplate(null);
     setSelectedMemories([]);
     setSelectedLeads([]);
+    setAttachedFiles([]);
     setMemoryPanelOpen(false);
     setLeadsPanelOpen(false);
     setSlashOpen(false);
@@ -1450,6 +1483,7 @@ export default function ChatInterface({
       role: "user",
       content: userMessage,
       created_at: new Date().toISOString(),
+      attachedFiles: currentFiles.length > 0 ? currentFiles.map(f => ({ name: f.name, type: f.type, preview: f.preview })) : undefined,
     };
     setMessages((prev) => [...prev, userMsg]);
 
@@ -1485,6 +1519,7 @@ export default function ChatInterface({
           templateData: currentTemplateData || undefined,
           attachedMemories: selectedMemories.length > 0 ? selectedMemories.map(m => ({ id: m.id, text: m.text, agent: m.agent, tags: m.tags })) : undefined,
           attachedLeads: selectedLeads.length > 0 ? selectedLeads.map(l => ({ id: l.id, name: l.name, company: l.company, title: l.title, email: l.email, score: l.score, status: l.status })) : undefined,
+          attachedFiles: currentFiles.length > 0 ? currentFiles : undefined,
         }),
         signal: abortControllerRef.current.signal,
       });
@@ -2176,6 +2211,19 @@ export default function ChatInterface({
                       )
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
+                        {msg.attachedFiles && msg.attachedFiles.length > 0 && (
+                          <div className="flex flex-wrap gap-2 mb-2">
+                            {msg.attachedFiles.map((f, i) => (
+                              f.preview ? (
+                                <img key={i} src={f.preview} alt={f.name} className="w-16 h-16 rounded-lg object-cover border border-[rgba(255,255,255,0.1)]" />
+                              ) : (
+                                <span key={i} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] text-[10px] text-[rgba(255,255,255,0.6)]">
+                                  <FileText className="w-3 h-3" />{f.name}
+                                </span>
+                              )
+                            ))}
+                          </div>
+                        )}
                         {msg.content}
                       </div>
                     )
@@ -2358,7 +2406,11 @@ export default function ChatInterface({
               )}
 
               {/* Textarea */}
-              <div className={cn("px-4 pt-2 pb-2", (dailyLimitReached || creditsExhausted) && "opacity-50")}>
+              <div
+                className={cn("px-4 pt-2 pb-2", (dailyLimitReached || creditsExhausted) && "opacity-50")}
+                onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); }}
+                onDrop={(e) => { e.preventDefault(); e.stopPropagation(); handleFileUpload(e.dataTransfer.files); }}
+              >
                 <textarea
                   ref={textareaRef}
                   value={input}
@@ -2383,6 +2435,23 @@ export default function ChatInterface({
                     }
                   }}
                   onKeyDown={handleKeyDown}
+                  onPaste={(e) => {
+                    const items = e.clipboardData?.items;
+                    if (!items) return;
+                    const files: File[] = [];
+                    for (const item of Array.from(items)) {
+                      if (item.kind === "file") {
+                        const file = item.getAsFile();
+                        if (file) files.push(file);
+                      }
+                    }
+                    if (files.length > 0) {
+                      e.preventDefault();
+                      const dt = new DataTransfer();
+                      files.forEach(f => dt.items.add(f));
+                      handleFileUpload(dt.files);
+                    }
+                  }}
                   placeholder={dailyLimitReached ? "Daily limit reached — upgrade to continue" : creditsExhausted ? "Out of credits — buy more in Settings" : "Message Ultron or type / to assign agents"}
                   rows={1}
                   className="w-full bg-transparent text-white placeholder-[rgba(255,255,255,0.45)] resize-none text-sm outline-none min-h-[32px] max-h-[160px] leading-relaxed"
@@ -2390,9 +2459,22 @@ export default function ChatInterface({
                 />
               </div>
 
-              {/* Attachment chips (Memory + Leads) */}
-              {(selectedMemories.length > 0 || selectedLeads.length > 0) && (
+              {/* Attachment chips (Files + Memory + Leads) */}
+              {(attachedFiles.length > 0 || selectedMemories.length > 0 || selectedLeads.length > 0) && (
                 <div className="flex flex-wrap gap-1.5 px-4 pb-2">
+                  {attachedFiles.map(file => (
+                    <span key={file.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] text-[10px] text-[#DA4E24] font-medium">
+                      {file.preview ? (
+                        <img src={file.preview} alt="" className="w-4 h-4 rounded object-cover" />
+                      ) : (
+                        <FileText className="w-2.5 h-2.5" />
+                      )}
+                      <span className="max-w-[120px] truncate">{file.name}</span>
+                      <button type="button" onClick={() => setAttachedFiles(prev => prev.filter(f => f.id !== file.id))} className="ml-0.5 hover:text-white transition-colors">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  ))}
                   {selectedMemories.map(mem => (
                     <span key={mem.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(139,92,246,0.1)] border border-[rgba(139,92,246,0.2)] text-[10px] text-[#A78BFA] font-medium">
                       <Brain className="w-2.5 h-2.5" />
@@ -2763,10 +2845,18 @@ export default function ChatInterface({
                         </Link>
 
                         {/* Add files or photos */}
-                        <button type="button" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                        <button type="button" onClick={() => { setPlusMenuOpen(false); fileInputRef.current?.click(); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
                           Add files or photos
                         </button>
+                        <input
+                          ref={fileInputRef}
+                          type="file"
+                          multiple
+                          accept="image/png,image/jpeg,image/gif,image/webp,application/pdf,text/plain,text/csv,text/markdown,application/json"
+                          className="hidden"
+                          onChange={(e) => handleFileUpload(e.target.files)}
+                        />
 
                         {/* Agents */}
                         <Link href="/dashboard/agents" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">

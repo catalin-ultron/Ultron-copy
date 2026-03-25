@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
-import { ChevronRight, ChevronDown, Check, Loader2 } from "lucide-react";
+import { ChevronRight, ChevronDown, Check, Loader2, Download, FileSpreadsheet, FileText, File } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
 import CanvasBlock from "@/components/canvas/CanvasBlock";
@@ -380,6 +380,74 @@ function CanvasStreamingIndicator({ rawJson }: { rawJson: string }) {
   );
 }
 
+// ── Document download button ────────────────────────────────────────────────
+
+function DocDownloadButton({ payload }: { payload: string }) {
+  const [downloading, setDownloading] = useState(false);
+
+  let parsed: { type: string; title: string; content: Record<string, unknown> };
+  try {
+    parsed = JSON.parse(atob(payload));
+  } catch {
+    return null;
+  }
+
+  const icon = parsed.type === "xlsx" ? <FileSpreadsheet className="w-4 h-4" /> :
+               parsed.type === "pdf" ? <File className="w-4 h-4" /> :
+               <FileText className="w-4 h-4" />;
+
+  const label = parsed.type.toUpperCase();
+
+  async function handleDownload() {
+    setDownloading(true);
+    try {
+      const res = await fetch("/api/generate-doc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(parsed),
+      });
+      if (!res.ok) throw new Error("Generation failed");
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = res.headers.get("Content-Disposition")?.match(/filename="(.+)"/)?.[1] ||
+        `${parsed.title}.${parsed.type}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      console.error("[DocDownload]", err);
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  return (
+    <button
+      onClick={handleDownload}
+      disabled={downloading}
+      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] hover:bg-[rgba(218,78,36,0.15)] transition-colors text-sm text-white group"
+    >
+      {downloading ? <Loader2 className="w-4 h-4 animate-spin text-[#DA4E24]" /> : icon}
+      <span className="font-medium">{parsed.title}</span>
+      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.5)]">{label}</span>
+      <Download className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-[#DA4E24] transition-colors" />
+    </button>
+  );
+}
+
+// Parse __DOC_DOWNLOAD__ markers from content
+function extractDocDownloads(content: string): { cleanContent: string; downloads: string[] } {
+  const downloads: string[] = [];
+  const cleanContent = content.replace(/__DOC_DOWNLOAD__([A-Za-z0-9+/=]+)/g, (_, payload) => {
+    downloads.push(payload);
+    return "";
+  });
+  return { cleanContent: cleanContent.trim(), downloads };
+}
+
 // ── Main component ───────────────────────────────────────────────────────────
 
 const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
@@ -391,16 +459,22 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
 }: ClaudeCodeMessageProps) {
   const emittedRef = useRef<Set<string>>(new Set());
 
+  // Extract document download markers
+  const { cleanContent, downloads } = useMemo(
+    () => extractDocDownloads(content),
+    [content]
+  );
+
   // Parse canvas blocks for backward compatibility
   const { text, blocks, streamingRawJson } = useMemo(
-    () => parseCanvasFromContent(content),
-    [content]
+    () => parseCanvasFromContent(cleanContent),
+    [cleanContent]
   );
 
   // Build interleaved segments
   const segments = useMemo(
-    () => buildSegments(content, toolActivity, isStreaming),
-    [content, toolActivity, isStreaming]
+    () => buildSegments(cleanContent, toolActivity, isStreaming),
+    [cleanContent, toolActivity, isStreaming]
   );
 
   // Emit deliverable events for completed canvas blocks
@@ -440,6 +514,11 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
             <MarkdownContent content={text} />
           </div>
         )}
+        {downloads.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {downloads.map((dl, i) => <DocDownloadButton key={i} payload={dl} />)}
+          </div>
+        )}
         {streamingRawJson && (
           <CanvasStreamingIndicator rawJson={streamingRawJson} />
         )}
@@ -469,6 +548,12 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
           <ToolActivitySection key={segment.group.id} group={segment.group} />
         );
       })}
+
+      {downloads.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {downloads.map((dl, i) => <DocDownloadButton key={i} payload={dl} />)}
+        </div>
+      )}
 
       {/* Canvas streaming preview */}
       {streamingRawJson && (

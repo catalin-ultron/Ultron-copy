@@ -277,7 +277,7 @@ interface ContentBlock {
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads } = await req.json();
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedFiles } = await req.json();
 
     if (!message || !department) {
       return Response.json({ error: "Message and department are required" }, { status: 400 });
@@ -503,7 +503,48 @@ RULES:
           const anthropicMessages: Array<{
             role: "user" | "assistant";
             content: string | Array<{ type: string; [key: string]: unknown }>;
-          }> = messages.map(m => ({ role: m.role, content: m.content }));
+          }> = messages.map((m, i) => {
+            // For the last user message, attach any uploaded files as content blocks
+            const isLastUserMsg = m.role === "user" && i === messages.length - 1;
+            if (isLastUserMsg && attachedFiles?.length > 0) {
+              const contentBlocks: Array<{ type: string; [key: string]: unknown }> = [];
+
+              // Add file content blocks first
+              for (const file of attachedFiles) {
+                if (file.type === "image") {
+                  contentBlocks.push({
+                    type: "image",
+                    source: {
+                      type: "base64",
+                      media_type: file.mediaType,
+                      data: file.data,
+                    },
+                  });
+                } else if (file.type === "document" && file.mediaType === "application/pdf") {
+                  contentBlocks.push({
+                    type: "document",
+                    source: {
+                      type: "base64",
+                      media_type: "application/pdf",
+                      data: file.data,
+                    },
+                  });
+                } else if (file.textContent) {
+                  // Text-based files: inject as context text
+                  contentBlocks.push({
+                    type: "text",
+                    text: `[Attached file: ${file.name}]\n${file.textContent}`,
+                  });
+                }
+              }
+
+              // Add the user's text message
+              contentBlocks.push({ type: "text", text: m.content });
+
+              return { role: m.role, content: contentBlocks };
+            }
+            return { role: m.role, content: m.content };
+          });
 
           while (toolRound <= MAX_TOOL_ROUNDS) {
             const isLastRound = toolRound === MAX_TOOL_ROUNDS;

@@ -371,8 +371,34 @@ export const CHAT_TOOLS = [
       },
     },
   },
-  // ── Hetzner Server / Agent Orchestration Tools (disabled — agents not in use) ──
-  // trigger_agent, list_agent_jobs, server_health removed
+  // ── Document Generation ──
+  {
+    type: "function" as const,
+    function: {
+      name: "generate_document",
+      description:
+        "Generate a downloadable document (DOCX, XLSX, or PDF). Use this when the user asks you to create a report, spreadsheet, document, or export data. Returns a download link the user can click.",
+      parameters: {
+        type: "object",
+        properties: {
+          type: {
+            type: "string",
+            enum: ["docx", "xlsx", "pdf"],
+            description: "Document format: docx for Word documents/reports, xlsx for spreadsheets/data tables, pdf for formal documents.",
+          },
+          title: {
+            type: "string",
+            description: "Document title (used as filename and header).",
+          },
+          content: {
+            type: "object",
+            description: "Document content. For docx/pdf: { sections: [{ heading?: string, body: string }] }. For xlsx: { sheets: [{ name?: string, columns: string[], rows: (string|number|null)[][] }] }.",
+          },
+        },
+        required: ["type", "title", "content"],
+      },
+    },
+  },
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -435,6 +461,10 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Reading: ${(args.url as string || "").slice(0, 50)}`;
     case "run_mission":
       return `Launching mission: "${(args.objective as string || "").slice(0, 50)}"`;
+    case "generate_document": {
+      const docType = (args.type as string || "document").toUpperCase();
+      return `Generating ${docType}: "${(args.title as string || "").slice(0, 40)}"`;
+    }
     default:
       return name;
   }
@@ -828,6 +858,19 @@ export async function executeTool(
     // ── Mission orchestration ──
     case "run_mission": {
       return runMissionTool(args);
+    }
+    // ── Document generation ──
+    case "generate_document": {
+      const docType = args.type as string;
+      const title = args.title as string;
+      const content = args.content as Record<string, unknown>;
+      if (!docType || !title || !content) {
+        return "Error: generate_document requires type, title, and content.";
+      }
+      // Return a structured response that the frontend can parse as a download link
+      const payload = JSON.stringify({ type: docType, title, content });
+      const encodedPayload = Buffer.from(payload).toString("base64");
+      return `__DOC_DOWNLOAD__${encodedPayload}`;
     }
     default:
       return `Unknown tool: ${name}`;
