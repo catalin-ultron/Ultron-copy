@@ -1291,7 +1291,7 @@ async function generateDeckTool(
   args: Record<string, unknown>
 ): Promise<string> {
   // Ultron's own Stitch key — built-in capability, no user setup needed
-  const apiKey = process.env.GOOGLE_STITCH_API_KEY;
+  const apiKey = process.env.GOOGLE_STITCH_API_KEY || process.env.STITCH_API_KEY;
   if (!apiKey) {
     return "Google Stitch is not configured. Contact support.";
   }
