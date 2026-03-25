@@ -161,7 +161,7 @@ When the user asks for something:
   • Bullet points for main findings
   └ Sub-items for supporting details
 - Keep responses focused and scannable
-- Use **bold** for emphasis, tables for comparisons
+- NEVER use asterisks (*) or double asterisks (**) for emphasis or bold. Use plain text, dashes, or CAPS for emphasis instead.
 - Never say "I've briefed an agent" or "Results will appear in your dashboard" — you deliver results directly
 - For greetings and simple questions, respond conversationally in 1-2 sentences
 
@@ -197,9 +197,9 @@ You have access to rich visual components you can use ANY TIME a response would 
 {"type":"<canvas_type>","data":{...}}
 \`\`\`
 
-You can mix normal text before/after the JSON block. Use these **proactively** when the content fits — don't wait for the user to ask for a visual.
+You can mix normal text before/after the JSON block. Use these proactively when the content fits — don't wait for the user to ask for a visual.
 
-**Available types and when to use them:**
+Available types and when to use them:
 - \`comparison_table\` — comparing 2+ options, competitors, tools, plans. Schema: entities with dimensions (label, value, score)
 - \`data_table\` — any structured tabular data, metrics, lists with multiple columns. Schema: columns + rows
 - \`kanban\` — pipeline stages, workflow status, task boards. Schema: columns with cards
@@ -222,7 +222,7 @@ You can mix normal text before/after the JSON block. Use these **proactively** w
 - \`positioning_map\` — competitive positioning across dimensions. Schema: anchors with your_product vs competitors
 - \`infographic\` — stat-heavy overviews with mixed section types. Schema: sections with type (stat/list/comparison/flow)
 - \`roi_calculator\` — ROI analysis with cost breakdowns. Schema: inputs, calculations, breakdown
-**RULES for canvas blocks:**
+RULES for canvas blocks:
 - Always include \`"insights"\` (2-3 items) and \`"recommendations"\` (2-3 items) in the data
 - NEVER fabricate specific dollar amounts, percentages, or statistics — use qualitative assessments
 - Write a brief intro (1-2 sentences) before the JSON block to give context
@@ -389,12 +389,12 @@ export async function POST(req: Request) {
     if (connectedIntegrations.length > 0 || googleConnected) {
       integrationContext = "\n\n## CONNECTED INTEGRATIONS\n";
       if (googleConnected) {
-        integrationContext += `- **Gmail** — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
-        integrationContext += `- **Google Calendar** — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
+        integrationContext += `- Gmail — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
+        integrationContext += `- Google Calendar — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
       }
       for (const integ of connectedIntegrations) {
         if (integ.provider === "gmail" || integ.provider === "google_calendar") continue;
-        integrationContext += `- **${integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1)}** — connected\n`;
+        integrationContext += `- ${integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1)} — connected\n`;
       }
     }
 

@@ -542,7 +542,7 @@ async function lookupLeads(
 
   return `Found ${data.length} leads:\n` + data.map((l, i) => {
     const parts = [
-      `${i + 1}. **${l.name || "Unknown"}**`,
+      `${i + 1}. ${l.name || "Unknown"}`,
       l.title ? `Title: ${l.title}` : null,
       l.company ? `Company: ${l.company}` : null,
       l.industry ? `Industry: ${l.industry}` : null,
@@ -584,7 +584,7 @@ async function getTasks(
 
   return `Found ${data.length} tasks:\n` + data.map((t, i) => {
     const parts = [
-      `${i + 1}. [${t.priority || "P2"}] **${t.title}** (${t.status})`,
+      `${i + 1}. [${t.priority || "P2"}] ${t.title} (${t.status})`,
       t.assignee ? `Assigned to: ${t.assignee}` : "Unassigned",
       t.description ? `Description: ${t.description.slice(0, 150)}` : null,
       `Updated: ${t.updated_at?.slice(0, 10) || t.created_at?.slice(0, 10)}`,
@@ -897,7 +897,7 @@ async function enrichLeadTool(
     if (!p) return "No matching person found in Apollo.";
 
     const parts = [
-      `**${p.first_name || ""} ${p.last_name || ""}**`,
+      `${p.first_name || ""} ${p.last_name || ""}`,
       p.title ? `Title: ${p.title}` : null,
       p.organization?.name ? `Company: ${p.organization.name}` : null,
       p.email ? `Email: ${p.email} (${p.email_status || "unknown"})` : null,
@@ -959,7 +959,7 @@ async function searchPeopleTool(
     return `Found ${total} people (showing ${people.length}):\n\n` + people.map((p: Record<string, unknown>, i: number) => {
       const org = p.organization as Record<string, unknown> | undefined;
       const parts = [
-        `${i + 1}. **${p.first_name || ""} ${p.last_name || ""}**`,
+        `${i + 1}. ${p.first_name || ""} ${p.last_name || ""}`,
         p.title ? `   Title: ${p.title}` : null,
         org?.name ? `   Company: ${org.name}` : null,
         p.email ? `   Email: ${p.email}` : null,
@@ -1009,7 +1009,7 @@ async function searchCompaniesTool(
     const total = data.pagination?.total_entries || orgs.length;
     return `Found ${total} companies (showing ${orgs.length}):\n\n` + orgs.map((o: Record<string, unknown>, i: number) => {
       const parts = [
-        `${i + 1}. **${o.name || "Unknown"}**`,
+        `${i + 1}. ${o.name || "Unknown"}`,
         o.website_url ? `   Website: ${o.website_url}` : null,
         o.industry ? `   Industry: ${o.industry}` : null,
         o.estimated_num_employees ? `   Employees: ~${o.estimated_num_employees}` : null,
@@ -1050,7 +1050,7 @@ async function verifyEmailTool(
 
     const parts = [
       `Email: ${data.address || email}`,
-      `Status: **${data.status}**${data.sub_status ? ` (${data.sub_status})` : ""}`,
+      `Status: ${data.status}${data.sub_status ? ` (${data.sub_status})` : ""}`,
       data.free_email !== undefined ? `Free email: ${data.free_email ? "Yes" : "No"}` : null,
       data.did_you_mean ? `Did you mean: ${data.did_you_mean}` : null,
       data.firstname ? `Name: ${data.firstname} ${data.lastname || ""}` : null,
@@ -1173,7 +1173,7 @@ async function runMissionTool(
     }
 
     const data = await res.json();
-    return `Mission dispatched successfully!\n\n**Mission ID:** ${data.mission_id || missionId}\n**Objective:** ${objective}\n\nThe mission is running in the background with multiple AI agents working in parallel. Results will be posted to this conversation in 1-2 minutes. You can continue chatting while it runs.`;
+    return `Mission dispatched successfully!\n\nMission ID: ${data.mission_id || missionId}\nObjective: ${objective}\n\nThe mission is running in the background with multiple AI agents working in parallel. Results will be posted to this conversation in 1-2 minutes. You can continue chatting while it runs.`;
   } catch (err) {
     console.error("[runMissionTool]", err);
     const msg = err instanceof Error ? err.message : String(err);
@@ -1244,7 +1244,7 @@ async function listAgentJobsTool(): Promise<string> {
     }
 
     return `${jobs.length} cron jobs on Hetzner:\n\n` + jobs.map((j, i) => {
-      return `${i + 1}. **${j.name || "Unnamed"}**${j.id ? ` (ID: ${j.id})` : ""}`;
+      return `${i + 1}. ${j.name || "Unnamed"}${j.id ? ` (ID: ${j.id})` : ""}`;
     }).join("\n");
   } catch (err) {
     console.error("[listAgentJobsTool]", err);
@@ -1279,7 +1279,7 @@ async function serverHealthTool(): Promise<string> {
     const queueData = queueRes ? await queueRes.json().catch(() => ({})) : {};
 
     const parts = [
-      `Server: **${healthRes.ok ? "Healthy" : "Unhealthy"}** (HTTP ${healthRes.status})`,
+      `Server: ${healthRes.ok ? "Healthy" : "Unhealthy"} (HTTP ${healthRes.status})`,
       (healthData as Record<string, unknown>).uptime ? `Uptime: ${(healthData as Record<string, unknown>).uptime}` : null,
       `Queue: ${(queueData as Record<string, unknown>).pending || 0} pending, ${(queueData as Record<string, unknown>).running || 0} running`,
       `URL: ${baseUrl}`,
@@ -1290,10 +1290,10 @@ async function serverHealthTool(): Promise<string> {
     console.error("[serverHealthTool]", err);
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes("timeout") || msg.includes("AbortError")) {
-      return `Hetzner server at ${baseUrl} is **not responding** (timeout after 5s). The server may be down or the Cloudflare tunnel is disconnected.`;
+      return `Hetzner server at ${baseUrl} is not responding (timeout after 5s). The server may be down or the Cloudflare tunnel is disconnected.`;
     }
     if (msg.includes("fetch failed") || msg.includes("ECONNREFUSED")) {
-      return `Cannot connect to Hetzner server at ${baseUrl}. The server appears to be **offline**.`;
+      return `Cannot connect to Hetzner server at ${baseUrl}. The server appears to be offline.`;
     }
     return `Health check failed: ${msg}`;
   }

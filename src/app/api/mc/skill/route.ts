@@ -423,15 +423,15 @@ Common actors:
 ## Tool Priority & Fallback Rules
 
 When performing research or web tasks, follow this priority order:
-1. **Brave Search** — fastest, use first for web queries
-2. **Apify web-scraper** — use when sites block direct fetch
-3. **Direct fetch** — last resort for simple pages
+1. Brave Search — fastest, use first for web queries
+2. Apify web-scraper — use when sites block direct fetch
+3. Direct fetch — last resort for simple pages
 
 For email tasks:
-1. **POST /api/mc/gmail** — the only way to send, read, draft, or search email. Always use this endpoint.
+1. POST /api/mc/gmail — the only way to send, read, draft, or search email. Always use this endpoint.
 
 For calendar tasks:
-1. **POST /api/mc/calendar** — always use for creating events or listing schedule
+1. POST /api/mc/calendar — always use for creating events or listing schedule
 
 If a tool fails, move to the next one in the chain. Do NOT retry the same tool more than twice. Log the failure via /api/mc/activity and switch tools.
 

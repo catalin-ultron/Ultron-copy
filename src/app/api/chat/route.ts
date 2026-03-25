@@ -482,7 +482,7 @@ function buildSquadContext(
     const statsLine = agent.tasks_completed > 0
       ? ` | Tasks done: ${agent.tasks_completed} | Assigned: ${agent.tasks_assigned}`
       : "";
-    context += `**${agent.name}** (${agent.agent_type}) — ${displayStatus}${statsLine}${lastActive ? ` | ${lastActive}` : ""}\n`;
+    context += `${agent.name} (${agent.agent_type}) — ${displayStatus}${statsLine}${lastActive ? ` | ${lastActive}` : ""}\n`;
 
     // Show last 2 actions for this agent
     const agentActions = recentActions
@@ -646,7 +646,7 @@ function formatEmailList(emails: Array<{ from: string; subject: string; date: st
   if (emails.length === 0) return "No emails found.";
   let text = `${header}\n\n`;
   for (const e of emails) {
-    text += `- **${e.subject || "(no subject)"}** — from ${e.from}\n  _${e.date}_ · ${e.snippet}\n\n`;
+    text += `- ${e.subject || "(no subject)"} — from ${e.from}\n  ${e.date} · ${e.snippet}\n\n`;
   }
   return text;
 }
@@ -707,7 +707,7 @@ async function handleEmailDirect(
           responseText = "Your inbox is empty — no new messages.";
         } else {
           const emails = await fetchEmailMetadata(accessToken, ids);
-          responseText = formatEmailList(emails, `**Your inbox** (${emails.length} recent messages):`);
+          responseText = formatEmailList(emails, `Your inbox (${emails.length} recent messages):`);
         }
       }
 
@@ -726,7 +726,7 @@ async function handleEmailDirect(
             body: JSON.stringify({ raw }),
           });
           responseText = res.ok
-            ? `Email sent to **${params.to}**.\n\n**Subject:** ${params.subject}`
+            ? `Email sent to ${params.to}.\n\nSubject: ${params.subject}`
             : "Failed to send the email. Please check the recipient address and try again.";
         } else {
           const res = await fetch(`${GMAIL_API}/drafts`, {
@@ -735,7 +735,7 @@ async function handleEmailDirect(
             body: JSON.stringify({ message: { raw } }),
           });
           responseText = res.ok
-            ? `Draft created for **${params.to}**.\n\n**Subject:** ${params.subject}\n\nYou can review and send it from Gmail.`
+            ? `Draft created for ${params.to}.\n\nSubject: ${params.subject}\n\nYou can review and send it from Gmail.`
             : "Failed to create the draft. Please try again.";
         }
       }
@@ -755,7 +755,7 @@ async function handleEmailDirect(
           responseText = `No emails found matching "${query}".`;
         } else {
           const emails = await fetchEmailMetadata(accessToken, ids);
-          responseText = formatEmailList(emails, `**Search results for "${query}"** (${emails.length} found):`);
+          responseText = formatEmailList(emails, `Search results for "${query}" (${emails.length} found):`);
         }
       }
     }
@@ -1070,13 +1070,13 @@ export async function POST(req: Request) {
     if (connectedIntegrations.length > 0 || googleConnected) {
       integrationContext = "\n\n## CONNECTED INTEGRATIONS\n";
       if (googleConnected) {
-        integrationContext += `- **Gmail** — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
-        integrationContext += `- **Google Calendar** — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
+        integrationContext += `- Gmail — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
+        integrationContext += `- Google Calendar — connected${googleEmail ? ` as ${googleEmail}` : ""}\n`;
       }
       for (const integ of connectedIntegrations) {
         if (integ.provider === "gmail" || integ.provider === "google_calendar") continue;
         const label = integ.provider.charAt(0).toUpperCase() + integ.provider.slice(1);
-        integrationContext += `- **${label}** — connected\n`;
+        integrationContext += `- ${label} — connected\n`;
       }
       // Tell the LLM it has Gmail/Calendar capability — STRONG instruction
       if (googleConnected) {
