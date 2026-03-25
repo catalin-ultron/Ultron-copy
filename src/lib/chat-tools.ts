@@ -447,6 +447,198 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Slack Integration ──
+  {
+    type: "function" as const,
+    function: {
+      name: "slack_send_message",
+      description:
+        "Send a message to a Slack channel or user. Requires the user's Slack integration to be connected.",
+      parameters: {
+        type: "object",
+        properties: {
+          channel: {
+            type: "string",
+            description: "Channel name (e.g. '#general', '#sales') or user ID for DM.",
+          },
+          text: {
+            type: "string",
+            description: "Message text. Supports Slack markdown formatting.",
+          },
+        },
+        required: ["channel", "text"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "slack_list_channels",
+      description:
+        "List Slack channels the bot has access to. Use to discover channels before sending messages. Requires Slack integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          limit: {
+            type: "number",
+            description: "Max channels to return (default 20, max 100).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "slack_search_messages",
+      description:
+        "Search Slack message history. Find past conversations, decisions, or mentions. Requires Slack integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: {
+            type: "string",
+            description: "Search query (e.g. 'project deadline', 'from:@john budget').",
+          },
+          count: {
+            type: "number",
+            description: "Number of results (default 10, max 20).",
+          },
+        },
+        required: ["query"],
+      },
+    },
+  },
+  // ── Stripe Integration ──
+  {
+    type: "function" as const,
+    function: {
+      name: "stripe_list_customers",
+      description:
+        "List recent customers from the user's Stripe account. Use to check customer data, recent signups, or find a specific customer. Requires Stripe integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          email: {
+            type: "string",
+            description: "Filter by customer email.",
+          },
+          limit: {
+            type: "number",
+            description: "Max results (default 10, max 100).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "stripe_list_payments",
+      description:
+        "List recent payments/charges from Stripe. Use for revenue checks, payment history, or finding specific transactions. Requires Stripe integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          customer: {
+            type: "string",
+            description: "Filter by Stripe customer ID (cus_xxx).",
+          },
+          limit: {
+            type: "number",
+            description: "Max results (default 10, max 100).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "stripe_list_subscriptions",
+      description:
+        "List active subscriptions from Stripe. Use to check MRR, subscription statuses, or churn data. Requires Stripe integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["active", "past_due", "canceled", "trialing", "all"],
+            description: "Filter by subscription status (default 'active').",
+          },
+          limit: {
+            type: "number",
+            description: "Max results (default 10, max 100).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  // ── HubSpot Integration ──
+  {
+    type: "function" as const,
+    function: {
+      name: "hubspot_search_contacts",
+      description:
+        "Search contacts in the user's HubSpot CRM. Find contacts by name, email, company. Requires HubSpot integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          query: {
+            type: "string",
+            description: "Search query — name, email, or company name.",
+          },
+          limit: {
+            type: "number",
+            description: "Max results (default 10, max 50).",
+          },
+        },
+        required: ["query"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "hubspot_list_deals",
+      description:
+        "List deals from HubSpot CRM pipeline. See deal stages, amounts, and close dates. Requires HubSpot integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          limit: {
+            type: "number",
+            description: "Max results (default 10, max 50).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "hubspot_create_contact",
+      description:
+        "Create a new contact in HubSpot CRM. Requires HubSpot integration.",
+      parameters: {
+        type: "object",
+        properties: {
+          email: { type: "string", description: "Contact email (required)." },
+          firstname: { type: "string", description: "First name." },
+          lastname: { type: "string", description: "Last name." },
+          company: { type: "string", description: "Company name." },
+          phone: { type: "string", description: "Phone number." },
+          jobtitle: { type: "string", description: "Job title." },
+        },
+        required: ["email"],
+      },
+    },
+  },
   // ── Reddit Research ──
   {
     type: "function" as const,
