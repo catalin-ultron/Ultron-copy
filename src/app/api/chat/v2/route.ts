@@ -14,6 +14,7 @@ export const fetchCache = 'force-no-store';
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { CHAT_TOOLS, executeTool, getToolStatusLabel } from "@/lib/chat-tools";
+import { getMcpTools, isMcpTool, executeMcpTool, getMcpToolStatusLabel } from "@/lib/mcp-client";
 import type { ToolContext } from "@/lib/chat-tools";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
 import { profileToPromptContext } from "@/lib/profile-presets";
@@ -465,9 +466,10 @@ RULES:
     const encoder = new TextEncoder();
     const sse = (data: Record<string, unknown>) => encoder.encode(`data: ${JSON.stringify(data)}\n\n`);
 
-    // ── Prepare tools (Anthropic format) ────────────────────────────────
+    // ── Prepare tools (Anthropic format + MCP dynamic tools) ───────────
     const useTools = !canvasType;
-    const anthropicTools = useTools ? toAnthropicTools() : [];
+    const mcpTools = useTools ? await getMcpTools() : [];
+    const anthropicTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
     const selectedModel = pickModel(message, isFreeUser, canvasType);
     const maxTokens = canvasType ? 8192 : 4096;
 
@@ -772,10 +774,15 @@ RULES:
                   args._workspace_code = profile?.workspace_code || "";
                 }
 
-                controller.enqueue(sse({ status: `${getToolStatusLabel(tb.name!, args)}...` }));
+                const statusLabel = isMcpTool(tb.name!)
+                  ? getMcpToolStatusLabel(tb.name!, args)
+                  : getToolStatusLabel(tb.name!, args);
+                controller.enqueue(sse({ status: `${statusLabel}...` }));
 
                 console.log(`[Chat v2] Executing: ${tb.name}(${JSON.stringify(args).slice(0, 200)})`);
-                const result = await executeTool(tb.name!, args, toolCtx);
+                const result = isMcpTool(tb.name!)
+                  ? await executeMcpTool(tb.name!, args)
+                  : await executeTool(tb.name!, args, toolCtx);
                 console.log(`[Chat v2] Result: ${result.slice(0, 300)}`);
 
                 // Extract frontend markers (__DOC_DOWNLOAD__, __DECK_CAROUSEL__)
