@@ -1139,11 +1139,27 @@ async function calculateExpression(
  * Execute a tool call and return the result string.
  * Tools that need DB access use the ToolContext.
  */
+/** Side-channel data returned alongside tool results */
+export interface ToolSideChannel {
+  builderContent?: { title: string; code: string };
+}
+
+/** Stores side-channel data from the most recent tool execution */
+let _lastSideChannel: ToolSideChannel = {};
+
+/** Get and clear the side-channel data from the last executeTool call */
+export function consumeToolSideChannel(): ToolSideChannel {
+  const data = _lastSideChannel;
+  _lastSideChannel = {};
+  return data;
+}
+
 export async function executeTool(
   name: string,
   args: Record<string, unknown>,
   ctx?: ToolContext
 ): Promise<string> {
+  _lastSideChannel = {};
   switch (name) {
     case "web_search": {
       const query = (args.query as string) || "";
@@ -1694,12 +1710,11 @@ async function generateDeckTool(
     });
     const encoded = Buffer.from(carouselPayload).toString("base64");
 
-    // Also generate React component code for the Builder canvas
+    // Generate React component code for the Builder canvas (via side-channel)
     const builderCode = generateBuilderReactCode(title, style, slides, format);
-    const builderPayload = JSON.stringify({ title, code: builderCode });
-    const builderEncoded = Buffer.from(builderPayload).toString("base64");
+    _lastSideChannel = { builderContent: { title, code: builderCode } };
 
-    return `Deck "${title}" generated successfully with ${rendered.length} ${format} slides. The user can see the slides in the chat and edit them in the Builder panel. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}\n__BUILDER__${builderEncoded}`;
+    return `Deck "${title}" generated successfully with ${rendered.length} ${format} slides. The user can see the slides in the chat and edit them in the Builder panel. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}`;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[generateDeckTool]", err);

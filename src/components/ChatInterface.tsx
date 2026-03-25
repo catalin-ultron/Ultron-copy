@@ -1820,12 +1820,11 @@ export default function ChatInterface({
                 needsUpdate = true;
               }
 
-              // Builder canvas content
-              if (parsed.builder) {
-                try {
-                  const builderData = JSON.parse(atob(parsed.builder));
-                  window.dispatchEvent(new CustomEvent("ultron:builder-content", { detail: builderData }));
-                } catch { /* skip */ }
+              // Builder canvas content (sent as direct JSON fields, no base64)
+              if (parsed.builder_code !== undefined) {
+                window.dispatchEvent(new CustomEvent("ultron:builder-content", {
+                  detail: { title: parsed.builder_title || "Builder", code: parsed.builder_code },
+                }));
               }
 
               // Errors

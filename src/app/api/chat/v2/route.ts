@@ -13,7 +13,7 @@ export const fetchCache = 'force-no-store';
  */
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { CHAT_TOOLS, executeTool, getToolStatusLabel } from "@/lib/chat-tools";
+import { CHAT_TOOLS, executeTool, getToolStatusLabel, consumeToolSideChannel } from "@/lib/chat-tools";
 import { getMcpTools, isMcpTool, executeMcpTool, getMcpToolStatusLabel } from "@/lib/mcp-client";
 import type { ToolContext } from "@/lib/chat-tools";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
@@ -835,10 +835,13 @@ RULES:
                   controller.enqueue(sse({ text: `\n__DECK_CAROUSEL__${deckCarouselMatch[1]}\n` }));
                   toolResultForModel = toolResultForModel.replace(/__DECK_CAROUSEL__[A-Za-z0-9+/=]+/, "").trim();
                 }
-                const builderMatch = result.match(/__BUILDER__([A-Za-z0-9+/=]+)/);
-                if (builderMatch) {
-                  controller.enqueue(sse({ builder: builderMatch[1] }));
-                  toolResultForModel = toolResultForModel.replace(/__BUILDER__[A-Za-z0-9+/=]+/, "").trim();
+                // Check for builder content via side-channel (avoids base64 encode/decode)
+                const sideChannel = consumeToolSideChannel();
+                if (sideChannel.builderContent) {
+                  controller.enqueue(sse({
+                    builder_title: sideChannel.builderContent.title,
+                    builder_code: sideChannel.builderContent.code,
+                  }));
                 }
 
                 toolResults.push({

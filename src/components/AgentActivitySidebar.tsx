@@ -596,7 +596,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   }, [deliverables]);
 
   return (
-    <div className="w-[350px] shrink-0 border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col h-full">
+    <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
       {/* ─── Top-level tab switcher: ACTIVITY | DELIVERABLES ─── */}
       <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-0">
         <button
