@@ -72,9 +72,9 @@ export default function QueueView({ posts, onViewPost }: Props) {
   if (grouped.length === 0 && drafts.length === 0) {
     return (
       <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
-        <Clock className="w-8 h-8 text-white/15 mx-auto mb-3" />
+        <Clock className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
         <h3 className="text-sm font-heading font-semibold text-white mb-1">Queue is empty</h3>
-        <p className="text-xs text-white/40">Schedule posts to see them in the queue</p>
+        <p className="text-[rgba(255,255,255,0.55)] text-xs">Schedule posts to see them in the queue</p>
       </div>
     );
   }
@@ -84,7 +84,7 @@ export default function QueueView({ posts, onViewPost }: Props) {
       {/* Timeline */}
       {grouped.map((group) => (
         <div key={group.date}>
-          <h3 className="text-xs text-white/40 uppercase tracking-wider font-heading font-semibold mb-3 flex items-center gap-2">
+          <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3 flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-blue-400" />
             {formatDayHeader(group.posts[0].scheduled_at || group.posts[0].created_at)}
           </h3>
@@ -135,7 +135,7 @@ export default function QueueView({ posts, onViewPost }: Props) {
       {/* Drafts section */}
       {drafts.length > 0 && (
         <div>
-          <h3 className="text-xs text-white/40 uppercase tracking-wider font-heading font-semibold mb-3 flex items-center gap-2">
+          <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3 flex items-center gap-2">
             <span className="w-1.5 h-1.5 rounded-full bg-white/20" />
             Drafts ({drafts.length})
           </h3>
@@ -158,7 +158,7 @@ export default function QueueView({ posts, onViewPost }: Props) {
                       <PlatformIcon key={p} provider={p} size="xs" />
                     ))}
                     {post.platforms.length === 0 && (
-                      <span className="text-[10px] text-white/15">No platform</span>
+                      <span className="text-[10px] text-[rgba(255,255,255,0.15)]">No platform</span>
                     )}
                   </div>
                 </div>

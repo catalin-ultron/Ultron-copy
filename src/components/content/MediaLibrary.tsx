@@ -120,7 +120,7 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
         <button
           onClick={() => fileInputRef.current?.click()}
           disabled={uploading}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-[#DA4E24] text-white text-xs font-medium hover:bg-[#DA4E24]/90 transition-colors disabled:opacity-50"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#DA4E24] text-white text-xs font-medium hover:bg-[#E8622C] transition-all disabled:opacity-50"
         >
           <Upload className="w-3.5 h-3.5" />
           {uploading ? "Uploading..." : "Upload"}
@@ -130,11 +130,11 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
       {/* Content */}
       {filtered.length === 0 ? (
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
-          <Image className="w-8 h-8 text-white/15 mx-auto mb-3" />
+          <Image className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
           <h3 className="text-sm font-heading font-semibold text-white mb-1">
             {search ? "No results" : "No media yet"}
           </h3>
-          <p className="text-xs text-white/40">
+          <p className="text-[rgba(255,255,255,0.55)] text-xs">
             {search ? "Try a different search term" : "Upload images and videos for your posts"}
           </p>
         </div>
@@ -162,7 +162,7 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <TypeIcon className="w-8 h-8 text-white/15" />
+                    <TypeIcon className="w-8 h-8 text-[rgba(255,255,255,0.15)]" />
                   )}
                 </div>
 
@@ -201,13 +201,13 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
           <table className="w-full">
             <thead>
               <tr className="border-b border-[rgba(255,255,255,0.06)]">
-                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-white/40">
+                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
                   File
                 </th>
-                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-white/40">
+                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
                   Type
                 </th>
-                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-white/40">
+                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
                   Size
                 </th>
                 <th className="w-20" />

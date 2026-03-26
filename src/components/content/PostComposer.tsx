@@ -116,7 +116,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
       {/* Platform selector */}
       <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.06)]">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[11px] text-white/40 uppercase tracking-wider font-heading font-semibold">Publish to:</span>
+          <span className="text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold">Publish to:</span>
           {connectedProviders.length === 0 ? (
             <span className="text-xs text-white/30">No accounts connected</span>
           ) : (
@@ -224,7 +224,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           <button
             onClick={() => handleSave("draft")}
             disabled={saving || !text.trim()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 text-white/60 hover:text-white hover:bg-white/10 text-xs font-medium transition-colors disabled:opacity-30"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-white/10 text-xs font-medium transition-colors disabled:opacity-30"
           >
             <Save className="w-3.5 h-3.5" />
             Save Draft
@@ -232,7 +232,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           <button
             onClick={() => handleSave("scheduled")}
             disabled={saving || !text.trim() || selectedPlatforms.length === 0 || !scheduledDate}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#DA4E24] text-white text-xs font-medium transition-colors hover:bg-[#DA4E24]/90 disabled:opacity-30"
+            className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#DA4E24] text-white text-xs font-medium transition-all hover:bg-[#E8622C] disabled:opacity-30"
           >
             <Send className="w-3.5 h-3.5" />
             Schedule

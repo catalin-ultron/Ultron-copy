@@ -39,14 +39,14 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
     <div className="space-y-6">
       {/* Connected accounts */}
       <div>
-        <h3 className="text-xs text-white/40 uppercase tracking-wider font-heading font-semibold mb-3">
+        <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3">
           Connected Accounts ({accounts.length})
         </h3>
         {accounts.length === 0 ? (
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-8 text-center">
-            <Shield className="w-8 h-8 text-white/15 mx-auto mb-3" />
+            <Shield className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
             <h3 className="text-sm font-heading font-semibold text-white mb-1">No accounts connected</h3>
-            <p className="text-xs text-white/40">Connect your social media accounts to start scheduling</p>
+            <p className="text-[rgba(255,255,255,0.55)] text-xs">Connect your social media accounts to start scheduling</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -126,7 +126,7 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
       {/* Add new accounts */}
       {availablePlatforms.length > 0 && (
         <div>
-          <h3 className="text-xs text-white/40 uppercase tracking-wider font-heading font-semibold mb-3">
+          <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3">
             Available Platforms
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
@@ -156,7 +156,7 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
       <div className="flex items-start gap-3 p-4 rounded-xl border border-[rgba(255,255,255,0.04)] bg-white/[0.01]">
         <Shield className="w-4 h-4 text-white/20 mt-0.5 shrink-0" />
         <div>
-          <p className="text-xs text-white/40">
+          <p className="text-xs text-[rgba(255,255,255,0.45)]">
             All connections use official OAuth flows. We never store your passwords.
             Tokens are encrypted at rest and can be revoked at any time.
           </p>

@@ -38,9 +38,9 @@ export default function PostListView({ posts, onViewPost, onDeletePost }: Props)
   if (posts.length === 0) {
     return (
       <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
-        <FileText className="w-8 h-8 text-white/15 mx-auto mb-3" />
+        <FileText className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
         <h3 className="text-sm font-heading font-semibold text-white mb-1">No posts yet</h3>
-        <p className="text-xs text-white/40">Create your first post to get started</p>
+        <p className="text-[rgba(255,255,255,0.55)] text-xs">Create your first post to get started</p>
       </div>
     );
   }
@@ -50,16 +50,16 @@ export default function PostListView({ posts, onViewPost, onDeletePost }: Props)
       <table className="w-full">
         <thead>
           <tr className="border-b border-[rgba(255,255,255,0.06)]">
-            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-white/40">
+            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
               Content
             </th>
-            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-white/40">
+            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
               Platforms
             </th>
-            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-white/40">
+            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
               Status
             </th>
-            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-white/40">
+            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
               Scheduled
             </th>
             <th className="w-10" />

@@ -98,7 +98,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
             </button>
           ))}
           {dayPosts.length > 3 && (
-            <span className="text-[10px] text-white/40 pl-1.5">+{dayPosts.length - 3} more</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.45)] pl-1.5">+{dayPosts.length - 3} more</span>
           )}
         </div>
       </div>,
@@ -127,7 +127,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
         </div>
         <button
           onClick={() => setCurrentDate(new Date())}
-          className="text-xs text-white/40 hover:text-white/70 transition-colors"
+          className="text-xs text-[rgba(255,255,255,0.45)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
         >
           Today
         </button>
@@ -136,7 +136,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
       {/* Day headers */}
       <div className="grid grid-cols-7 gap-1.5">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-          <div key={d} className="text-[10px] font-heading font-semibold uppercase tracking-wider text-white/40 text-center py-1">
+          <div key={d} className="text-[10px] font-heading font-semibold uppercase tracking-wider text-[rgba(255,255,255,0.45)] text-center py-1">
             {d}
           </div>
         ))}
@@ -153,7 +153,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
         ].map((s) => (
           <div key={s.label} className="flex items-center gap-1.5">
             <span className={cn("w-2 h-2 rounded-full", s.color)} />
-            <span className="text-[10px] text-white/40">{s.label}</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.45)]">{s.label}</span>
           </div>
         ))}
       </div>

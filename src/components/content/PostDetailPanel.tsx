@@ -128,7 +128,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {/* Platforms */}
           <div>
-            <label className="block text-[11px] text-white/40 uppercase tracking-wider font-heading font-semibold mb-2">
+            <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
               Platforms
             </label>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -142,7 +142,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
 
           {/* Text editor */}
           <div>
-            <label className="block text-[11px] text-white/40 uppercase tracking-wider font-heading font-semibold mb-2">
+            <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
               Content
             </label>
             <textarea
@@ -167,7 +167,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
 
           {/* Schedule */}
           <div>
-            <label className="block text-[11px] text-white/40 uppercase tracking-wider font-heading font-semibold mb-2">
+            <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
               Schedule
             </label>
             <div className="flex items-center gap-2">
@@ -187,7 +187,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
           {/* Tags */}
           {post.tags.length > 0 && (
             <div>
-              <label className="block text-[11px] text-white/40 uppercase tracking-wider font-heading font-semibold mb-2">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
                 Tags
               </label>
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -207,7 +207,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
           {/* Media */}
           {post.media_urls.length > 0 && (
             <div>
-              <label className="block text-[11px] text-white/40 uppercase tracking-wider font-heading font-semibold mb-2">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
                 Media
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -226,7 +226,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
           {/* Publish results */}
           {post.status === "published" && post.publish_results && Object.keys(post.publish_results).length > 0 && (
             <div>
-              <label className="block text-[11px] text-white/40 uppercase tracking-wider font-heading font-semibold mb-2">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
                 Published Links
               </label>
               <div className="space-y-2">
@@ -310,7 +310,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
             <button
               onClick={handleSave}
               disabled={saving}
-              className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#DA4E24] text-white text-xs font-medium hover:bg-[#DA4E24]/90 transition-colors disabled:opacity-30"
+              className="flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#DA4E24] text-white text-xs font-medium hover:bg-[#E8622C] transition-all disabled:opacity-30"
             >
               <Save className="w-3.5 h-3.5" />
               {saving ? "Saving..." : "Save"}

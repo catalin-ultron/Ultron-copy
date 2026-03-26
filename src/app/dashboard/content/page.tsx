@@ -270,7 +270,7 @@ export default function ContentPage() {
             setShowComposer(true);
             setComposerDate(null);
           }}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#DA4E24] text-white text-sm font-medium hover:bg-[#DA4E24]/90 transition-colors"
+          className="flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-white text-sm transition-all duration-200 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)]"
         >
           <Plus className="w-4 h-4" />
           New Post
@@ -282,43 +282,42 @@ export default function ContentPage() {
         {[
           { label: "Published", value: publishedCount, icon: CheckCircle2, color: "text-emerald-400" },
           { label: "Scheduled", value: scheduledCount, icon: Clock, color: "text-blue-400" },
-          { label: "Drafts", value: draftCount, icon: FileText, color: "text-white/50" },
+          { label: "Drafts", value: draftCount, icon: FileText, color: "text-[rgba(255,255,255,0.3)]" },
           { label: "Accounts", value: activeAccounts, icon: Users, color: "text-[#DA4E24]" },
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
             <div
               key={kpi.label}
-              className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4 flex items-center gap-3"
+              className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4"
             >
-              <div className={cn("p-2 rounded-lg bg-white/5", kpi.color)}>
-                <Icon className="w-4 h-4" />
+              <div className="flex items-center gap-2 mb-1">
+                <Icon className={cn("w-3.5 h-3.5", kpi.color)} />
+                <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">{kpi.label}</span>
               </div>
-              <div>
-                <p className="text-lg font-heading font-bold text-white tabular-nums">{kpi.value}</p>
-                <p className="text-[11px] text-white/40">{kpi.label}</p>
-              </div>
+              <div className="text-xl font-heading font-bold text-white tabular-nums">{kpi.value}</div>
             </div>
           );
         })}
       </div>
 
       {/* Tab navigation */}
-      <div className="flex items-center gap-1 p-1 bg-white/[0.03] rounded-lg border border-[rgba(255,255,255,0.06)] overflow-x-auto">
+      <div className="flex items-center gap-1 border-b border-[rgba(255,255,255,0.06)] overflow-x-auto">
         {TABS.map((t) => {
           const Icon = t.icon;
+          const active = tab === t.key;
           return (
             <button
               key={t.key}
               onClick={() => setTab(t.key)}
               className={cn(
-                "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap",
-                tab === t.key
-                  ? "bg-white/10 text-white"
-                  : "text-white/40 hover:text-white/60",
+                "flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 border-b-2 -mb-px whitespace-nowrap",
+                active
+                  ? "text-white border-[#DA4E24]"
+                  : "text-[rgba(255,255,255,0.45)] border-transparent hover:text-[rgba(255,255,255,0.65)]",
               )}
             >
-              <Icon className="w-3.5 h-3.5" />
+              <Icon className="w-4 h-4" />
               {t.label}
             </button>
           );
@@ -355,9 +354,9 @@ export default function ContentPage() {
               </div>
               <div className="text-left">
                 <h3 className="text-sm font-medium text-white">Compose Post</h3>
-                <p className="text-[11px] text-white/40">Write and schedule content</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.45)]">Write and schedule content</p>
               </div>
-              <ArrowRight className="w-4 h-4 text-white/20 ml-auto group-hover:text-white/40 transition-colors" />
+              <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
             </button>
             <button
               onClick={() => setTab("analytics")}
@@ -368,9 +367,9 @@ export default function ContentPage() {
               </div>
               <div className="text-left">
                 <h3 className="text-sm font-medium text-white">View Analytics</h3>
-                <p className="text-[11px] text-white/40">Track performance metrics</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.45)]">Track performance metrics</p>
               </div>
-              <ArrowRight className="w-4 h-4 text-white/20 ml-auto group-hover:text-white/40 transition-colors" />
+              <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
             </button>
             <button
               onClick={() => setTab("accounts")}
@@ -381,36 +380,36 @@ export default function ContentPage() {
               </div>
               <div className="text-left">
                 <h3 className="text-sm font-medium text-white">Connect Accounts</h3>
-                <p className="text-[11px] text-white/40">Link social platforms</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.45)]">Link social platforms</p>
               </div>
-              <ArrowRight className="w-4 h-4 text-white/20 ml-auto group-hover:text-white/40 transition-colors" />
+              <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
             </button>
           </div>
 
           {/* Recent posts */}
           <div>
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs text-white/40 uppercase tracking-wider font-heading font-semibold">
+              <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold">
                 Recent Posts
               </h3>
               <button
                 onClick={() => setTab("list")}
-                className="text-xs text-white/30 hover:text-white/60 transition-colors"
+                className="text-xs text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)] transition-colors"
               >
                 View all
               </button>
             </div>
             {posts.length === 0 ? (
               <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
-                <Send className="w-8 h-8 text-white/15 mx-auto mb-3" />
+                <Send className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
                 <h3 className="text-sm font-heading font-semibold text-white mb-1">No posts yet</h3>
-                <p className="text-xs text-white/40 mb-4">
+                <p className="text-[rgba(255,255,255,0.55)] text-xs mb-4">
                   Create your first post or ask Ultron to generate content for you
                 </p>
                 <div className="flex items-center justify-center gap-3">
                   <button
                     onClick={() => setShowComposer(true)}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white text-xs font-medium hover:bg-[#DA4E24]/90 transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#DA4E24] text-white text-xs font-medium hover:bg-[#E8622C] transition-all"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     New Post
@@ -436,7 +435,7 @@ export default function ContentPage() {
           {/* Upcoming scheduled */}
           {scheduledCount > 0 && (
             <div>
-              <h3 className="text-xs text-white/40 uppercase tracking-wider font-heading font-semibold mb-3">
+              <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3">
                 Upcoming Schedule
               </h3>
               <div className="space-y-2">
@@ -447,7 +446,7 @@ export default function ContentPage() {
                   .map((post) => (
                     <div
                       key={post.id}
-                      className="flex items-center gap-3 p-3 rounded-lg border border-[rgba(255,255,255,0.06)] bg-white/[0.01]"
+                      className="flex items-center gap-3 p-3 rounded-xl border border-[rgba(255,255,255,0.06)] bg-white/[0.01]"
                     >
                       <Clock className="w-4 h-4 text-blue-400 shrink-0" />
                       <div className="flex-1 min-w-0">
@@ -465,7 +464,7 @@ export default function ContentPage() {
                           </span>
                         ))}
                       </div>
-                      <span className="text-[11px] text-white/40 shrink-0">
+                      <span className="text-[11px] text-[rgba(255,255,255,0.45)] shrink-0">
                         {post.scheduled_at ? new Date(post.scheduled_at).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
                       </span>
                     </div>

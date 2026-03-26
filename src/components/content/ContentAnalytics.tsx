@@ -120,15 +120,15 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
               key={kpi.label}
               className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4"
             >
-              <div className="flex items-center gap-2 mb-2">
-                <Icon className={cn("w-4 h-4", kpi.color)} />
-                <span className="text-[11px] text-white/40 uppercase tracking-wider font-heading font-semibold">
+              <div className="flex items-center gap-2 mb-1">
+                <Icon className={cn("w-3.5 h-3.5", kpi.color)} />
+                <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">
                   {kpi.label}
                 </span>
               </div>
-              <p className="text-2xl font-heading font-bold text-white tabular-nums">
+              <div className="text-xl font-heading font-bold text-white tabular-nums">
                 {typeof kpi.value === "number" ? formatNumber(kpi.value) : kpi.value}
-              </p>
+              </div>
             </div>
           );
         })}
