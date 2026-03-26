@@ -1229,9 +1229,6 @@ async function calculateExpression(
       return `Invalid expression. Only numbers and basic operators (+, -, *, /, %, parentheses) are allowed.`;
     }
 
-    // Handle percentage: convert "X%" to "(X/100)"
-    const withPercent = sanitized.replace(/(\d+(?:\.\d+)?)%/g, "($1/100)");
-
     // Safe recursive descent parser (no eval/Function)
     const { safeCalculate } = await import("@/lib/security");
     return safeCalculate(expression);
