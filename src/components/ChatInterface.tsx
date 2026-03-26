@@ -1176,7 +1176,7 @@ export default function ChatInterface({
   const [userPlan, setUserPlan] = useState<"free" | "max">("free");
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
   const [creditsExhausted, setCreditsExhausted] = useState(false);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(true); // TODO: revert to false after testing
   // Track the ID of the currently-streaming assistant message
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   // UI-only selectors (not wired to backend)
