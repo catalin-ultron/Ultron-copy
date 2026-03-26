@@ -1,9 +1,7 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
   X,
   Target,
   TrendingUp,
@@ -525,62 +523,37 @@ export interface AssessmentResults {
 }
 
 interface GrowthAssessmentProps {
-  open: boolean;
   onClose: () => void;
   onComplete?: (results: AssessmentResults) => void;
 }
 
 // ---------------------------------------------------------------------------
-// Component
+// Component — inline panel (same position as templates popup)
 // ---------------------------------------------------------------------------
 
 export default function GrowthAssessment({
-  open,
   onClose,
   onComplete,
 }: GrowthAssessmentProps) {
-  // Current position in the assessment
   const [dimIndex, setDimIndex] = useState(0);
   const [qIndex, setQIndex] = useState(0);
-
-  // Answers: dimIndex → qIndex → selected option index
   const [answers, setAnswers] = useState<Record<number, Record<number, number>>>({});
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const dimension = DIMENSIONS[dimIndex];
   const question = dimension?.questions[qIndex];
-  const selectedOption = answers[dimIndex]?.[qIndex] ?? -1;
 
-  // Total questions for progress
   const totalQuestions = DIMENSIONS.reduce((sum, d) => sum + d.questions.length, 0);
-  const answeredCount = Object.values(answers).reduce(
-    (sum, dimAnswers) => sum + Object.keys(dimAnswers).length,
-    0,
-  );
 
-  // Current flat question number
   let currentFlat = 0;
   for (let d = 0; d < dimIndex; d++) {
     currentFlat += DIMENSIONS[d].questions.length;
   }
   currentFlat += qIndex + 1;
 
-  const isFirst = dimIndex === 0 && qIndex === 0;
   const isLast =
     dimIndex === DIMENSIONS.length - 1 &&
     qIndex === dimension.questions.length - 1;
-
-  const selectOption = useCallback(
-    (optionIdx: number) => {
-      setAnswers((prev) => ({
-        ...prev,
-        [dimIndex]: {
-          ...prev[dimIndex],
-          [qIndex]: optionIdx,
-        },
-      }));
-    },
-    [dimIndex, qIndex],
-  );
 
   const goNext = useCallback(() => {
     if (qIndex < dimension.questions.length - 1) {
@@ -590,15 +563,6 @@ export default function GrowthAssessment({
       setQIndex(0);
     }
   }, [qIndex, dimIndex, dimension]);
-
-  const goPrev = useCallback(() => {
-    if (qIndex > 0) {
-      setQIndex((q) => q - 1);
-    } else if (dimIndex > 0) {
-      setDimIndex((d) => d - 1);
-      setQIndex(DIMENSIONS[dimIndex - 1].questions.length - 1);
-    }
-  }, [qIndex, dimIndex]);
 
   const handleComplete = useCallback(() => {
     const dimensionScores: Record<string, number> = {};
@@ -626,176 +590,159 @@ export default function GrowthAssessment({
     onComplete?.(results);
   }, [answers, onComplete]);
 
-  if (!open) return null;
+  // Auto-advance: select option → save → move forward after brief delay
+  const selectAndAdvance = useCallback(
+    (optionIdx: number) => {
+      setAnswers((prev) => ({
+        ...prev,
+        [dimIndex]: {
+          ...prev[dimIndex],
+          [qIndex]: optionIdx,
+        },
+      }));
+
+      // Small delay so user sees their selection highlighted
+      setTimeout(() => {
+        if (isLast) {
+          // Build results inline since state won't be updated yet
+          const updatedAnswers = {
+            ...answers,
+            [dimIndex]: {
+              ...answers[dimIndex],
+              [qIndex]: optionIdx,
+            },
+          };
+          const dimensionScores: Record<string, number> = {};
+          let totalScore = 0;
+          DIMENSIONS.forEach((dim, dIdx) => {
+            const dimAnswers = updatedAnswers[dIdx] || {};
+            const questionScores = dim.questions.map((q, qi) => {
+              const si = dimAnswers[qi];
+              if (si === undefined || si < 0) return 0;
+              return q.options[si]?.score ?? 0;
+            });
+            const avg = questionScores.reduce((a, b) => a + b, 0) / dim.questions.length;
+            dimensionScores[dim.id] = Math.round(avg);
+            totalScore += avg;
+          });
+          onComplete?.({
+            dimensions: dimensionScores,
+            overallScore: Math.round(totalScore / DIMENSIONS.length),
+            completedAt: new Date().toISOString(),
+          });
+        } else {
+          goNext();
+        }
+      }, 250);
+    },
+    [dimIndex, qIndex, isLast, answers, goNext, onComplete],
+  );
 
   const DimIcon = dimension.icon;
   const progressPercent = Math.round((currentFlat / totalQuestions) * 100);
+  const selectedOption = answers[dimIndex]?.[qIndex] ?? -1;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div className="relative w-full max-w-2xl mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.8)] max-h-[85vh] flex flex-col">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 pt-6 pb-4">
-          <div>
-            <h2 className="text-xl font-semibold text-white">
-              Growth Assessment
-            </h2>
-            <p className="text-sm text-[rgba(255,255,255,0.45)] mt-1">
-              Find out exactly where you stand across 8 growth dimensions
-            </p>
+    <div
+      ref={containerRef}
+      className="bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] overflow-hidden"
+    >
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
+        <div className="flex items-center gap-2.5">
+          <div className="w-7 h-7 rounded-lg bg-[rgba(255,255,255,0.06)] flex items-center justify-center">
+            <DimIcon className="w-3.5 h-3.5 text-[rgba(255,255,255,0.7)]" />
           </div>
-          <button
-            onClick={onClose}
-            className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)]"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Progress bar */}
-        <div className="px-6 pb-4">
-          <div className="flex items-center justify-between mb-2">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-lg bg-[rgba(255,255,255,0.06)] flex items-center justify-center">
-                <DimIcon className="w-4 h-4 text-white" />
-              </div>
-              <div>
-                <span className="text-sm font-medium text-white block">
-                  {dimension.title}
-                </span>
-                <span className="text-xs text-[rgba(255,255,255,0.4)] block">
-                  {dimension.subtitle}
-                </span>
-              </div>
-            </div>
-            <span className="text-xs text-[rgba(255,255,255,0.35)]">
+          <div>
+            <span className="text-sm font-semibold text-white">{dimension.title}</span>
+            <span className="text-xs text-[rgba(255,255,255,0.35)] ml-2">
               {currentFlat} of {totalQuestions}
             </span>
           </div>
-          <div className="w-full h-1 rounded-full bg-[rgba(255,255,255,0.06)]">
-            <div
-              className="h-1 rounded-full bg-white transition-all duration-300"
-              style={{ width: `${progressPercent}%` }}
-            />
-          </div>
         </div>
+        <button
+          onClick={onClose}
+          className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)]"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
 
-        {/* Divider */}
-        <div className="border-t border-[rgba(255,255,255,0.08)]" />
+      {/* Progress bar */}
+      <div className="w-full h-0.5 bg-[rgba(255,255,255,0.06)]">
+        <div
+          className="h-0.5 bg-white transition-all duration-300"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto px-6 py-6">
-          <p className="text-sm font-medium text-[rgba(255,255,255,0.7)] mb-4">
-            {question.question}
-          </p>
+      {/* Question + Options */}
+      <div className="px-4 pt-4 pb-3">
+        <p className="text-sm text-[rgba(255,255,255,0.6)] mb-3">
+          {question.question}
+        </p>
 
-          <div className="space-y-1.5">
-            {question.options.map((option, idx) => {
-              const isSelected = selectedOption === idx;
-              return (
-                <button
-                  key={idx}
-                  onClick={() => selectOption(idx)}
-                  className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border text-left transition-all ${
-                    isSelected
-                      ? "border-[rgba(255,255,255,0.25)] bg-[rgba(255,255,255,0.06)]"
-                      : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)]"
+        <div className="space-y-1.5 max-h-[320px] overflow-y-auto">
+          {question.options.map((option, idx) => {
+            const isSelected = selectedOption === idx;
+            return (
+              <button
+                key={idx}
+                onClick={() => selectAndAdvance(idx)}
+                className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border text-left transition-all ${
+                  isSelected
+                    ? "border-[rgba(255,255,255,0.25)] bg-[rgba(255,255,255,0.06)]"
+                    : "border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)]"
+                }`}
+              >
+                <div
+                  className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                    isSelected ? "border-white" : "border-[rgba(255,255,255,0.2)]"
                   }`}
                 >
-                  {/* Radio indicator */}
-                  <div
-                    className={`w-4 h-4 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                      isSelected
-                        ? "border-white"
-                        : "border-[rgba(255,255,255,0.2)]"
-                    }`}
-                  >
-                    {isSelected && (
-                      <div className="w-2 h-2 rounded-full bg-white" />
-                    )}
-                  </div>
-
-                  {/* Label */}
-                  <span
-                    className={`text-sm font-medium block ${
-                      isSelected
-                        ? "text-white"
-                        : "text-[rgba(255,255,255,0.7)]"
-                    }`}
-                  >
-                    {option.label}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+                  {isSelected && <div className="w-2 h-2 rounded-full bg-white" />}
+                </div>
+                <span
+                  className={`text-sm font-medium ${
+                    isSelected ? "text-white" : "text-[rgba(255,255,255,0.7)]"
+                  }`}
+                >
+                  {option.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
+      </div>
 
-        {/* Footer */}
-        <div className="border-t border-[rgba(255,255,255,0.08)]" />
-        <div className="flex items-center justify-between px-6 py-4">
-          {/* Left: dimension dots */}
-          <div className="flex items-center gap-1.5">
-            {DIMENSIONS.map((_, i) => (
-              <div
-                key={i}
-                className={`w-1.5 h-1.5 rounded-full transition-colors ${
-                  i === dimIndex
-                    ? "bg-white"
-                    : i < dimIndex
-                      ? "bg-[rgba(255,255,255,0.35)]"
-                      : "bg-[rgba(255,255,255,0.1)]"
-                }`}
-              />
-            ))}
-          </div>
-
-          {/* Right: navigation */}
-          <div className="flex items-center gap-2">
-            {!isFirst && (
-              <button
-                onClick={goPrev}
-                className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] transition-colors"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                Back
-              </button>
-            )}
-            {isLast ? (
-              <button
-                onClick={handleComplete}
-                disabled={answeredCount < totalQuestions}
-                className={`px-5 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  answeredCount >= totalQuestions
-                    ? "bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)]"
-                    : "bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.25)] cursor-not-allowed border border-[rgba(255,255,255,0.06)]"
-                }`}
-              >
-                See Results
-              </button>
-            ) : (
-              <button
-                onClick={goNext}
-                disabled={selectedOption < 0}
-                className={`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                  selectedOption >= 0
-                    ? "bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)]"
-                    : "bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.25)] cursor-not-allowed border border-[rgba(255,255,255,0.06)]"
-                }`}
-              >
-                Next
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
+      {/* Footer — dimension dots + skip */}
+      <div className="flex items-center justify-between px-4 py-3 border-t border-[rgba(255,255,255,0.08)]">
+        <div className="flex items-center gap-1.5">
+          {DIMENSIONS.map((_, i) => (
+            <div
+              key={i}
+              className={`w-1.5 h-1.5 rounded-full transition-colors ${
+                i === dimIndex
+                  ? "bg-white"
+                  : i < dimIndex
+                    ? "bg-[rgba(255,255,255,0.35)]"
+                    : "bg-[rgba(255,255,255,0.1)]"
+              }`}
+            />
+          ))}
         </div>
+        <button
+          onClick={() => {
+            if (isLast) {
+              handleComplete();
+            } else {
+              goNext();
+            }
+          }}
+          className="text-xs text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.6)] transition-colors"
+        >
+          Skip
+        </button>
       </div>
     </div>
   );

@@ -1245,6 +1245,7 @@ export default function ChatInterface({
   const plusMenuRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const canvasBtnRef = useRef<HTMLDivElement>(null);
+  const assessmentRef = useRef<HTMLDivElement>(null);
   const memoryPanelRef = useRef<HTMLDivElement>(null);
   const leadsPanelRef = useRef<HTMLDivElement>(null);
   const sessionMenuRef = useRef<HTMLDivElement>(null);
@@ -1545,7 +1546,7 @@ export default function ChatInterface({
 
   // Close dropdowns on outside click
   useEffect(() => {
-    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen && !sessionMenuOpen && !sessionsModalOpen) return;
+    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen && !sessionMenuOpen && !sessionsModalOpen && !showAssessment) return;
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !plusMenuRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
@@ -1555,10 +1556,11 @@ export default function ChatInterface({
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
       if (sessionMenuOpen && !sessionMenuRef.current?.contains(e.target as Node)) setSessionMenuOpen(false);
       if (sessionsModalOpen && !sessionsModalRef.current?.contains(e.target as Node) && !sessionsButtonRef.current?.contains(e.target as Node)) setSessionsModalOpen(false);
+      if (showAssessment && !assessmentRef.current?.contains(e.target as Node)) setShowAssessment(false);
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, sessionMenuOpen, sessionsModalOpen]);
+  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, sessionMenuOpen, sessionsModalOpen, showAssessment]);
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const toggleModel = useCallback((id: string) => {
@@ -3047,6 +3049,19 @@ export default function ChatInterface({
                 );
               })()}
 
+              {/* Growth Assessment — inline panel above chat input */}
+              {showAssessment && (
+                <div ref={assessmentRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 z-50">
+                  <GrowthAssessment
+                    onClose={() => setShowAssessment(false)}
+                    onComplete={(results) => {
+                      console.log("[GrowthAssessment] Results:", results);
+                      setShowAssessment(false);
+                    }}
+                  />
+                </div>
+              )}
+
               {/* Sessions modal */}
               {sessionsModalOpen && (
                 <div ref={sessionsModalRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
@@ -3539,15 +3554,6 @@ export default function ChatInterface({
         onClose={() => setShowUpgradeModal(false)}
       />
 
-      {/* Growth Assessment */}
-      <GrowthAssessment
-        open={showAssessment}
-        onClose={() => setShowAssessment(false)}
-        onComplete={(results) => {
-          console.log("[GrowthAssessment] Results:", results);
-          setShowAssessment(false);
-        }}
-      />
 
       {/* API Key Connect Modal */}
       {connectModal && (
