@@ -7,6 +7,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { BrowserAction } from "@/lib/browserbase";
 import { searchMemories } from "@/lib/agentMemory";
 import { decrypt } from "@/lib/encryption";
 import { listCronJobs, runCronJobs } from "@/lib/openclaw";
@@ -332,20 +333,66 @@ export const CHAT_TOOLS = [
     function: {
       name: "scrape_website",
       description:
-        "Extract content from a website URL. Gets the page title, text content, meta description, and key information. Use to research a company's website, read pricing pages, or extract specific data. Uses Browserbase for reliable rendering.",
+        "Browse a URL with a real Chromium browser (Browserbase). Renders JavaScript, handles SPAs, dynamic content. Extracts page content, can take screenshots. Use for: researching company websites, reading pricing pages, extracting data from any URL.",
       parameters: {
         type: "object",
         properties: {
           url: {
             type: "string",
-            description: "The full URL to scrape (e.g. 'https://example.com/pricing').",
+            description: "The full URL to visit (e.g. 'https://example.com/pricing').",
           },
           extract: {
             type: "string",
-            description: "What specific information to look for (e.g. 'pricing plans', 'team members', 'product features'). Helps focus the extraction.",
+            description: "What specific information to look for. Helps focus the extraction.",
+          },
+          screenshot: {
+            type: "boolean",
+            description: "Take a screenshot of the rendered page. Default: false.",
+          },
+          wait_for: {
+            type: "string",
+            description: "CSS selector to wait for before extracting content (e.g. '.pricing-table', '#results'). Useful for pages that load content dynamically.",
           },
         },
         required: ["url"],
+      },
+    },
+  },
+  // ── Browser Action (full Playwright automation via Browserbase) ──
+  {
+    type: "function" as const,
+    function: {
+      name: "browser_action",
+      description:
+        "Execute multi-step browser automation with full Playwright control via Browserbase. Can click, type, navigate, fill forms, take screenshots, extract data, and scroll. Use for: multi-page research, form submission, login flows, interactive sites, anything requiring more than reading a single page.",
+      parameters: {
+        type: "object",
+        properties: {
+          start_url: {
+            type: "string",
+            description: "Initial URL to open before running actions.",
+          },
+          actions: {
+            type: "array",
+            description: "Sequence of browser actions to execute in order.",
+            items: {
+              type: "object",
+              properties: {
+                action: {
+                  type: "string",
+                  enum: ["navigate", "click", "type", "screenshot", "extract", "wait", "scroll", "select"],
+                  description: "Action type. navigate: go to URL. click: click element (CSS selector or visible text). type: fill an input field. screenshot: capture current page. extract: get text from element. wait: wait for element or time. scroll: scroll down. select: choose dropdown option.",
+                },
+                url: { type: "string", description: "URL for navigate action." },
+                selector: { type: "string", description: "CSS selector, placeholder text, or visible text to target." },
+                text: { type: "string", description: "Text to type (for type action)." },
+                value: { type: "string", description: "Value to select (for select action)." },
+              },
+              required: ["action"],
+            },
+          },
+        },
+        required: ["actions"],
       },
     },
   },
@@ -807,7 +854,12 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
     case "verify_email":
       return `Verifying email: ${(args.email as string || "").slice(0, 40)}`;
     case "scrape_website":
-      return `Reading: ${(args.url as string || "").slice(0, 50)}`;
+      return `Browsing: ${(args.url as string || "").slice(0, 50)}${args.screenshot ? " (with screenshot)" : ""}`;
+    case "browser_action": {
+      const acts = (args.actions as Array<{ action: string }>) || [];
+      const summary = acts.slice(0, 3).map(a => a.action).join(" → ");
+      return `Browser: ${summary}${acts.length > 3 ? ` (+${acts.length - 3} more)` : ""} ${args.start_url ? `on ${(args.start_url as string).slice(0, 40)}` : ""}`;
+    }
     case "run_mission":
       return `Launching mission: "${(args.objective as string || "").slice(0, 50)}"`;
     case "generate_document": {
@@ -1240,6 +1292,9 @@ export async function executeTool(
     case "scrape_website": {
       return scrapeWebsiteTool(args);
     }
+    case "browser_action": {
+      return browserActionTool(args);
+    }
     // ── Mission orchestration ──
     case "run_mission": {
       return runMissionTool(args);
@@ -1562,7 +1617,7 @@ async function verifyEmailTool(
   }
 }
 
-// ── Browserbase: Scrape Website ──
+// ── Browserbase: Scrape Website (full browser rendering) ──
 
 async function scrapeWebsiteTool(
   args: Record<string, unknown>
@@ -1570,60 +1625,98 @@ async function scrapeWebsiteTool(
   const url = args.url as string;
   if (!url) return "No URL provided.";
 
-  // Try simple fetch first (faster, works for most pages)
+  const screenshot = args.screenshot as boolean | undefined;
+  const waitFor = args.wait_for as string | undefined;
+
   try {
-    console.log(`[scrapeWebsiteTool] fetching: ${url}`);
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent": "Mozilla/5.0 (compatible; UltronBot/1.0)",
-        Accept: "text/html,application/xhtml+xml",
-      },
-      signal: AbortSignal.timeout(10000),
-      redirect: "follow",
-    });
-
-    if (!res.ok) {
-      return `Failed to fetch ${url}: HTTP ${res.status}`;
-    }
-
-    const html = await res.text();
-
-    // Extract useful content from HTML
-    const title = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() || "";
-    const metaDesc = html.match(/<meta[^>]*name="description"[^>]*content="([^"]+)"/i)?.[1]?.trim() || "";
-
-    // Strip HTML tags, scripts, styles to get text
-    let text = html
-      .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
-      .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
-      .replace(/<nav[^>]*>[\s\S]*?<\/nav>/gi, "")
-      .replace(/<footer[^>]*>[\s\S]*?<\/footer>/gi, "")
-      .replace(/<header[^>]*>[\s\S]*?<\/header>/gi, "")
-      .replace(/<[^>]+>/g, " ")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/\s+/g, " ")
-      .trim();
-
-    // Truncate to reasonable length
-    if (text.length > 4000) {
-      text = text.slice(0, 4000) + "... [truncated]";
-    }
+    console.log(`[scrapeWebsiteTool] browsing: ${url}`);
+    const { browseUrl } = await import("@/lib/browserbase");
+    const result = await browseUrl(url, { screenshot: !!screenshot, waitFor });
 
     const parts = [
-      title ? `Title: ${title}` : null,
-      metaDesc ? `Description: ${metaDesc}` : null,
-      `URL: ${url}`,
-      `\nContent:\n${text}`,
-    ].filter(Boolean);
+      `Title: ${result.title}`,
+      `URL: ${result.url}`,
+      `Session: ${result.debugUrl}`,
+      `\nContent:\n${result.content}`,
+    ];
+
+    if (result.screenshot) {
+      parts.push(`\nScreenshot captured (base64 image available).`);
+    }
 
     return parts.join("\n");
   } catch (err) {
-    console.error("[scrapeWebsiteTool]", err);
-    return `Failed to scrape ${url}: ${err instanceof Error ? err.message : String(err)}`;
+    // Fallback to simple fetch if Browserbase is unavailable
+    console.warn(`[scrapeWebsiteTool] Browserbase failed, falling back to fetch: ${err instanceof Error ? err.message : err}`);
+    try {
+      const res = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0 (compatible; UltronBot/1.0)", Accept: "text/html,application/xhtml+xml" },
+        signal: AbortSignal.timeout(10000),
+        redirect: "follow",
+      });
+      if (!res.ok) return `Failed to fetch ${url}: HTTP ${res.status}`;
+      const html = await res.text();
+      const title = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]?.trim() || "";
+      let text = html
+        .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, "")
+        .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
+        .replace(/<[^>]+>/g, " ")
+        .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      if (text.length > 4000) text = text.slice(0, 4000) + "... [truncated]";
+      return [title ? `Title: ${title}` : null, `URL: ${url}`, `(Rendered with simple fetch — no JS execution)`, `\nContent:\n${text}`].filter(Boolean).join("\n");
+    } catch (fallbackErr) {
+      return `Failed to scrape ${url}: ${fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr)}`;
+    }
+  }
+}
+
+// ── Browserbase: Browser Action (multi-step Playwright automation) ──
+
+async function browserActionTool(
+  args: Record<string, unknown>
+): Promise<string> {
+  const startUrl = args.start_url as string | undefined;
+  const rawActions = args.actions as Array<Record<string, unknown>>;
+
+  if (!rawActions?.length) return "No actions provided.";
+
+  try {
+    const bb = await import("@/lib/browserbase");
+
+    const actions: BrowserAction[] = rawActions.map(a => ({
+      action: a.action as BrowserAction["action"],
+      url: a.url as string | undefined,
+      selector: a.selector as string | undefined,
+      text: a.text as string | undefined,
+      value: a.value as string | undefined,
+      timeout: a.timeout as number | undefined,
+    }));
+
+    console.log(`[browserActionTool] executing ${actions.length} actions${startUrl ? ` starting at ${startUrl}` : ""}`);
+    const result = await bb.executeBrowserActions(actions, { startUrl });
+
+    const lines = [
+      `Browser session: ${result.debugUrl}`,
+      `Executed ${result.results.length} action(s):\n`,
+    ];
+
+    for (const r of result.results) {
+      const icon = r.success ? "OK" : "FAIL";
+      lines.push(`  [${icon}] ${r.action}: ${r.detail}`);
+      if (r.content) {
+        lines.push(`  Content (${r.content.length} chars):\n${r.content.slice(0, 3000)}`);
+      }
+    }
+
+    const failures = result.results.filter(r => !r.success);
+    if (failures.length > 0) {
+      lines.push(`\n${failures.length} action(s) failed.`);
+    }
+
+    return lines.join("\n");
+  } catch (err) {
+    console.error("[browserActionTool]", err);
+    return `Browser action failed: ${err instanceof Error ? err.message : String(err)}`;
   }
 }
 

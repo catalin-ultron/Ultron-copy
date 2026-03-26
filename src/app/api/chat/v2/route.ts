@@ -222,11 +222,14 @@ CONTENT RULES:
 - Call tools BEFORE responding with data. Don't guess when you can look it up.
 - Use web_search for any factual claims about companies, pricing, statistics
 - Use web_search_multiple when comparing multiple entities
+- Use scrape_website to read full pages with a real browser (renders JavaScript, handles SPAs). Use screenshot=true to capture visual state.
+- Use browser_action for multi-step browser automation: clicking through pages, filling forms, navigating multi-page flows, extracting data from interactive sites
 - Use lookup_leads to check the user's CRM before discussing their pipeline
 - Use get_company_profile to personalize responses with their business context
 - Use search_memories to find what you've already researched
 - Use get_pipeline_stats for dashboard-level pipeline overviews
-- Multiple tools can be called simultaneously — use this to parallelize research`;
+- Multiple tools can be called simultaneously — use this to parallelize research
+- ALWAYS report what you are doing step by step. When executing tools, briefly state what you're about to do: "Browsing their pricing page...", "Clicking through to the features section...", etc.`;
 
   // Canvas capabilities
   if (!canvasType) {
