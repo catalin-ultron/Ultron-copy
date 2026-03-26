@@ -1082,42 +1082,43 @@ interface ParseResult {
 // Ultron can include quick replies in messages using:
 //   <!--quick-replies:["Option A","Option B","Option C"]-->
 //   <!--multi-select:["Option A","Option B","Option C"]-->
+// Multiple chip sets can appear in one message (for batched questions).
 
 interface QuickReplyData {
   options: string[];
   multi: boolean;
 }
 
-function parseQuickReplies(content: string): { text: string; quickReplies: QuickReplyData | null } {
-  // Match single-select quick replies
-  const singleMatch = content.match(/<!--quick-replies:([\s\S]*?)-->/);
-  if (singleMatch) {
+function parseQuickReplies(content: string): { text: string; quickReplies: QuickReplyData[] } {
+  const replies: QuickReplyData[] = [];
+  let text = content;
+
+  // Match all single-select quick replies
+  const singleRegex = /<!--quick-replies:([\s\S]*?)-->/g;
+  let match;
+  while ((match = singleRegex.exec(content)) !== null) {
     try {
-      const options = JSON.parse(singleMatch[1]);
+      const options = JSON.parse(match[1]);
       if (Array.isArray(options) && options.length > 0) {
-        return {
-          text: content.replace(singleMatch[0], "").trim(),
-          quickReplies: { options, multi: false },
-        };
+        replies.push({ options, multi: false });
       }
     } catch { /* invalid JSON */ }
+    text = text.replace(match[0], "");
   }
 
-  // Match multi-select quick replies
-  const multiMatch = content.match(/<!--multi-select:([\s\S]*?)-->/);
-  if (multiMatch) {
+  // Match all multi-select quick replies
+  const multiRegex = /<!--multi-select:([\s\S]*?)-->/g;
+  while ((match = multiRegex.exec(content)) !== null) {
     try {
-      const options = JSON.parse(multiMatch[1]);
+      const options = JSON.parse(match[1]);
       if (Array.isArray(options) && options.length > 0) {
-        return {
-          text: content.replace(multiMatch[0], "").trim(),
-          quickReplies: { options, multi: true },
-        };
+        replies.push({ options, multi: true });
       }
     } catch { /* invalid JSON */ }
+    text = text.replace(match[0], "");
   }
 
-  return { text: content, quickReplies: null };
+  return { text: text.trim(), quickReplies: replies };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -2612,7 +2613,7 @@ export default function ChatInterface({
                           />
                         ) : (
                           <ClaudeCodeMessage
-                            content={msg.content}
+                            content={msg.content.replace(/<!--(?:quick-replies|multi-select):[\s\S]*?-->/g, "").trim()}
                             toolActivity={msg.toolActivity || []}
                             isStreaming={isMsgStreaming}
                             messageId={msg.id}
@@ -2624,64 +2625,70 @@ export default function ChatInterface({
                           const isLastAssistant = msg.id === [...messages].reverse().find(m => m.role === "assistant")?.id;
                           if (!isLastAssistant || isMsgStreaming || usedChipMsgIds.has(msg.id)) return null;
                           const { quickReplies } = parseQuickReplies(msg.content);
-                          if (!quickReplies) return null;
-
-                          if (quickReplies.multi) {
-                            return (
-                              <div className="flex flex-wrap gap-2 mt-3">
-                                {quickReplies.options.map((opt) => {
-                                  const isSelected = multiSelections.has(opt);
-                                  return (
-                                    <button
-                                      key={opt}
-                                      onClick={() => setMultiSelections(prev => {
-                                        const next = new Set(prev);
-                                        if (next.has(opt)) next.delete(opt); else next.add(opt);
-                                        return next;
-                                      })}
-                                      className={cn(
-                                        "px-3 py-2 rounded-xl text-sm font-medium transition-all border",
-                                        isSelected
-                                          ? "bg-white text-[#0A0A0A] border-white"
-                                          : "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:bg-[rgba(255,255,255,0.1)]"
-                                      )}
-                                    >
-                                      {isSelected && <Check className="w-3 h-3 inline mr-1.5 -mt-0.5" />}
-                                      {opt}
-                                    </button>
-                                  );
-                                })}
-                                {multiSelections.size > 0 && (
-                                  <button
-                                    onClick={() => {
-                                      const selected = Array.from(multiSelections).join(", ");
-                                      setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
-                                      setMultiSelections(new Set());
-                                      sendMessage(selected);
-                                    }}
-                                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors"
-                                  >
-                                    Continue
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          }
+                          if (quickReplies.length === 0) return null;
 
                           return (
-                            <div className="flex flex-wrap gap-2 mt-3">
-                              {quickReplies.options.map((opt) => (
-                                <button
-                                  key={opt}
-                                  onClick={() => {
-                                    setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
-                                    sendMessage(opt);
-                                  }}
-                                  className="px-3 py-2 rounded-xl text-sm font-medium bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:bg-[rgba(255,255,255,0.1)] hover:text-white transition-all"
-                                >
-                                  {opt}
-                                </button>
-                              ))}
+                            <div className="space-y-3 mt-3">
+                              {quickReplies.map((qr, qrIdx) => {
+                                if (qr.multi) {
+                                  return (
+                                    <div key={qrIdx} className="flex flex-wrap gap-2">
+                                      {qr.options.map((opt) => {
+                                        const isSelected = multiSelections.has(opt);
+                                        return (
+                                          <button
+                                            key={opt}
+                                            onClick={() => setMultiSelections(prev => {
+                                              const next = new Set(prev);
+                                              if (next.has(opt)) next.delete(opt); else next.add(opt);
+                                              return next;
+                                            })}
+                                            className={cn(
+                                              "px-3 py-2 rounded-xl text-sm font-medium transition-all border",
+                                              isSelected
+                                                ? "bg-white text-[#0A0A0A] border-white"
+                                                : "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:bg-[rgba(255,255,255,0.1)]"
+                                            )}
+                                          >
+                                            {isSelected && <Check className="w-3 h-3 inline mr-1.5 -mt-0.5" />}
+                                            {opt}
+                                          </button>
+                                        );
+                                      })}
+                                      {multiSelections.size > 0 && (
+                                        <button
+                                          onClick={() => {
+                                            const selected = Array.from(multiSelections).join(", ");
+                                            setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
+                                            setMultiSelections(new Set());
+                                            sendMessage(selected);
+                                          }}
+                                          className="px-3 py-2 rounded-xl text-sm font-medium border border-[rgba(255,255,255,0.2)] text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.1)] hover:text-white transition-all"
+                                        >
+                                          Confirm
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                }
+
+                                return (
+                                  <div key={qrIdx} className="flex flex-wrap gap-2">
+                                    {qr.options.map((opt) => (
+                                      <button
+                                        key={opt}
+                                        onClick={() => {
+                                          setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
+                                          sendMessage(opt);
+                                        }}
+                                        className="px-3 py-2 rounded-xl text-sm font-medium bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:bg-[rgba(255,255,255,0.1)] hover:text-white transition-all"
+                                      >
+                                        {opt}
+                                      </button>
+                                    ))}
+                                  </div>
+                                );
+                              })}
                             </div>
                           );
                         })()}

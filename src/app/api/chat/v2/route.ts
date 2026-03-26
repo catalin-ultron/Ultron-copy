@@ -297,13 +297,20 @@ When asking the user a question with clear selectable options, include quick rep
 
 RULES:
 - Place the tag at the END of your message, after all text content
-- Keep options short (2-5 words each). Max 8 options.
+- Keep option labels SHORT and CLEAN: 2-5 words max. No letter prefixes (A, B, C), no em-dashes, no numbering, no explanations inside the label.
+  BAD: "A — B2B SaaS", "1. Enterprise (1000+)"
+  GOOD: "B2B SaaS", "Enterprise"
+- Max 8 options per chip set.
 - Use single-select for mutually exclusive choices (company stage, industry, positioning anchor)
 - Use multi-select for "select all that apply" (pain points, tools they use, channels)
 - Always include an "Other" option when the list might not cover everything
 - Do NOT use quick replies for open-ended questions that need free-text answers
 - Use quick replies during guided workflows (ICP builder, messaging framework, positioning) and when asking clarifying questions
-- The user can always type a custom answer instead of clicking a chip`;
+- The user can always type a custom answer instead of clicking a chip
+- When running guided workflows (ICP builder, messaging, positioning), ask 2-3 questions per message, not one at a time. Batch related questions together. Each question gets its own quick-reply tag. Example:
+  "What's your company stage? <!--quick-replies:["Pre-revenue","Seed","Series A","Series B+","Bootstrapped"]-->
+  And what industry? <!--quick-replies:["SaaS","E-commerce","Fintech","Healthcare","Agency","Other"]-->"
+  This keeps the conversation flowing faster instead of ping-ponging one question at a time.`;
 
   // Canvas / template mode — inject base structure for the AI to personalize
   if (canvasType && templateData) {
