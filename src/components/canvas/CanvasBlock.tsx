@@ -4,7 +4,7 @@ import React, { Suspense, useCallback, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { Download, Image as ImageIcon, FileText, Check } from "lucide-react";
+import { Image as ImageIcon, FileText, Check } from "lucide-react";
 
 // ---------------------------------------------------------------------------
 // Error boundary – catches render crashes in canvas components
