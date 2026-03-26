@@ -1706,19 +1706,20 @@ async function generateDeckTool(
     return "Error: generate_deck requires title and at least one slide.";
   }
 
-  // Convert structured slide fields to slidePrompt for the renderer
+  // Pass structured slide data directly to the renderer — no lossy string conversion
   const slides = rawSlides.map((s) => {
-    if (s.slidePrompt) return { slidePrompt: s.slidePrompt };
-    const parts: string[] = [];
-    if (s.type === "title") parts.push("title slide.");
-    if (s.heading) parts.push(`heading: "${s.heading}".`);
-    if (s.subtitle) parts.push(`subtitle: "${s.subtitle}".`);
-    if (s.bullets?.length) {
-      for (const b of s.bullets) {
-        parts.push(`- ${b}`);
-      }
+    if (s.heading) {
+      // Structured path: pass heading/bullets/subtitle/type directly
+      return {
+        slidePrompt: s.heading, // fallback label
+        heading: s.heading,
+        subtitle: s.subtitle || "",
+        bullets: s.bullets || [],
+        type: s.type || "content",
+      };
     }
-    return { slidePrompt: parts.join("\n") };
+    // Legacy path: freeform slidePrompt string
+    return { slidePrompt: s.slidePrompt || "" };
   });
 
   try {
@@ -1752,7 +1753,7 @@ async function generateDeckTool(
     // Generate Builder HTML using the same slide templates as the renderer
     const { buildSlideHtml } = await import("@/lib/content-renderer");
     const slideHtmls = slides.map((s, i) =>
-      buildSlideHtml(s.slidePrompt, style, i, slides.length, format)
+      buildSlideHtml(s.heading ? s : s.slidePrompt, style, i, slides.length, format)
     );
     const builderHtml = buildSlideViewer(title, slideHtmls);
     _lastSideChannel = { builderContent: { title, code: builderHtml } };

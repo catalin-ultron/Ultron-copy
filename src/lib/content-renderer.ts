@@ -14,6 +14,11 @@ export interface SlideInput {
   slidePrompt: string;
   /** Optional pre-built HTML (if caller provides custom markup) */
   html?: string;
+  /** Structured slide data — when present, bypasses slidePrompt parsing entirely */
+  heading?: string;
+  subtitle?: string;
+  bullets?: string[];
+  type?: "title" | "content" | "stats";
 }
 
 export interface RenderedSlide {
@@ -42,7 +47,7 @@ export interface RenderOptions {
  * a well-structured HTML layout with CSS styling.
  */
 export function buildSlideHtml(
-  prompt: string,
+  promptOrSlide: string | SlideInput,
   style: string,
   slideIndex: number,
   totalSlides: number,
@@ -60,13 +65,31 @@ export function buildSlideHtml(
   const width = format === "carousel" ? 1080 : format === "infographic" ? 1080 : 1920;
   const height = format === "carousel" ? 1080 : format === "infographic" ? 1920 : 1080;
 
-  // Extract content hints from prompt
-  const lines = prompt.split(/[.\n]/).map(l => l.trim()).filter(Boolean);
-  const heading = extractHeading(prompt) || `Slide ${slideIndex + 1}`;
-  const bullets = extractBullets(prompt);
-  const subtitle = extractSubtitle(prompt);
-  const isTitle = slideIndex === 0 || /title\s*slide/i.test(prompt);
-  const hasStats = /\d+[%+kKmMbB]|\bstat/i.test(prompt);
+  // If structured data is passed directly, skip parsing entirely
+  const slide = typeof promptOrSlide === "string" ? null : promptOrSlide;
+  const prompt = typeof promptOrSlide === "string" ? promptOrSlide : (promptOrSlide.slidePrompt || "");
+
+  let heading: string;
+  let bullets: string[];
+  let subtitle: string;
+  let isTitle: boolean;
+  let hasStats: boolean;
+
+  if (slide?.heading) {
+    // Structured path — no parsing needed
+    heading = slide.heading;
+    bullets = slide.bullets || [];
+    subtitle = slide.subtitle || "";
+    isTitle = slide.type === "title" || slideIndex === 0;
+    hasStats = slide.type === "stats" || bullets.some(b => /\d+[%+kKmMbB]/.test(b));
+  } else {
+    // Legacy freeform path — parse from prompt string
+    heading = extractHeading(prompt) || `Slide ${slideIndex + 1}`;
+    bullets = extractBullets(prompt);
+    subtitle = extractSubtitle(prompt);
+    isTitle = slideIndex === 0 || /title\s*slide/i.test(prompt);
+    hasStats = /\d+[%+kKmMbB]|\bstat/i.test(prompt);
+  }
 
   // Choose layout based on content analysis
   if (isTitle) {
@@ -360,10 +383,13 @@ export async function renderSlides(options: RenderOptions): Promise<RenderedSlid
   const width = options.width || (format === "carousel" ? 1080 : format === "infographic" ? 1080 : 1920);
   const height = options.height || (format === "carousel" ? 1080 : format === "infographic" ? 1920 : 1080);
 
-  // Build HTML for each slide
+  // Build HTML for each slide — pass full slide object for structured data path
   const htmlSlides = options.slides.map((slide, i) => {
     if (slide.html) return slide.html;
-    return buildSlideHtml(slide.slidePrompt, style, i, options.slides.length, format);
+    return buildSlideHtml(
+      slide.heading ? slide : slide.slidePrompt,
+      style, i, options.slides.length, format
+    );
   });
 
   // Try rendering with Browserbase + Playwright
