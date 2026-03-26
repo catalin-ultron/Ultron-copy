@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import { SocialPost, SocialAccount, PostAnalytics, AccountAnalytics, AutomationRule } from "@/lib/supabase";
+import { SocialPost, SocialAccount, PostAnalytics, AccountAnalytics, AutomationRule, MediaItem } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import {
   Calendar,
@@ -19,6 +19,7 @@ import {
   Clock,
   CheckCircle2,
   TrendingUp,
+  Image as ImageIcon,
 } from "lucide-react";
 import ContentCalendarView from "@/components/content/ContentCalendarView";
 import PostComposer from "@/components/content/PostComposer";
@@ -26,9 +27,12 @@ import PostListView from "@/components/content/PostListView";
 import ContentAnalytics from "@/components/content/ContentAnalytics";
 import AutomationRules from "@/components/content/AutomationRules";
 import SocialAccounts from "@/components/content/SocialAccounts";
+import PostDetailPanel from "@/components/content/PostDetailPanel";
+import QueueView from "@/components/content/QueueView";
+import MediaLibrary from "@/components/content/MediaLibrary";
 import { formatNumber } from "@/lib/utils";
 
-type Tab = "overview" | "calendar" | "list" | "analytics" | "automations" | "accounts";
+type Tab = "overview" | "calendar" | "list" | "queue" | "analytics" | "automations" | "accounts" | "media";
 
 export default function ContentPage() {
   const [tab, setTab] = useState<Tab>("overview");
@@ -37,9 +41,11 @@ export default function ContentPage() {
   const [postAnalytics, setPostAnalytics] = useState<PostAnalytics[]>([]);
   const [accountAnalytics, setAccountAnalytics] = useState<AccountAnalytics[]>([]);
   const [automationRules, setAutomationRules] = useState<AutomationRule[]>([]);
+  const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [showComposer, setShowComposer] = useState(false);
   const [composerDate, setComposerDate] = useState<Date | null>(null);
+  const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [userId, setUserId] = useState<string | null>(null);
 
   // Load all data
@@ -69,6 +75,34 @@ export default function ContentPage() {
     }
     load();
   }, []);
+
+  // Real-time subscriptions
+  useEffect(() => {
+    if (!userId) return;
+
+    const channel = supabase
+      .channel("social_posts_changes")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "social_posts", filter: `user_id=eq.${userId}` },
+        (payload) => {
+          if (payload.eventType === "INSERT") {
+            setPosts((prev: SocialPost[]) => [payload.new as SocialPost, ...prev]);
+          } else if (payload.eventType === "UPDATE") {
+            const updated = payload.new as SocialPost;
+            setPosts((prev: SocialPost[]) => prev.map((p: SocialPost) => (p.id === updated.id ? updated : p)));
+            if (selectedPost?.id === updated.id) setSelectedPost(updated);
+          } else if (payload.eventType === "DELETE") {
+            const deleted = payload.old as { id: string };
+            setPosts((prev: SocialPost[]) => prev.filter((p: SocialPost) => p.id !== deleted.id));
+            if (selectedPost?.id === deleted.id) setSelectedPost(null);
+          }
+        },
+      )
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [userId, selectedPost?.id]);
 
   const getAuthHeaders = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();
@@ -157,6 +191,37 @@ export default function ContentPage() {
     // TODO: re-sync account data via OAuth refresh
   }, []);
 
+  // Post update
+  const handleUpdatePost = useCallback(async (id: string, updates: Partial<SocialPost>) => {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`/api/content/posts/${id}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify(updates),
+    });
+    const { post: updated } = await res.json();
+    if (updated) {
+      setPosts((prev: SocialPost[]) => prev.map((p: SocialPost) => (p.id === id ? updated : p)));
+      setSelectedPost(updated);
+    }
+  }, [getAuthHeaders]);
+
+  // Media handlers
+  const handleUploadMedia = useCallback(async (file: File) => {
+    // TODO: Upload to Supabase Storage, then insert into media_library
+  }, []);
+
+  const handleDeleteMedia = useCallback(async (id: string) => {
+    const headers = await getAuthHeaders();
+    // TODO: Delete from Supabase Storage + media_library table
+    setMediaItems((prev: MediaItem[]) => prev.filter((m: MediaItem) => m.id !== id));
+  }, [getAuthHeaders]);
+
+  // View post handler
+  const handleViewPost = useCallback((post: SocialPost) => {
+    setSelectedPost(post);
+  }, []);
+
   // Stats
   const publishedCount = posts.filter((p: SocialPost) => p.status === "published").length;
   const scheduledCount = posts.filter((p: SocialPost) => p.status === "scheduled").length;
@@ -183,6 +248,8 @@ export default function ContentPage() {
     { key: "overview", label: "Overview", icon: TrendingUp },
     { key: "calendar", label: "Calendar", icon: Calendar },
     { key: "list", label: "Posts", icon: List },
+    { key: "queue", label: "Queue", icon: Clock },
+    { key: "media", label: "Media", icon: ImageIcon },
     { key: "analytics", label: "Analytics", icon: BarChart3 },
     { key: "automations", label: "Automations", icon: Zap },
     { key: "accounts", label: "Accounts", icon: Users },
@@ -360,9 +427,7 @@ export default function ContentPage() {
             ) : (
               <PostListView
                 posts={posts.slice(0, 10)}
-                onViewPost={(post) => {
-                  // TODO: open post detail/editor
-                }}
+                onViewPost={handleViewPost}
                 onDeletePost={handleDeletePost}
               />
             )}
@@ -418,18 +483,14 @@ export default function ContentPage() {
             setComposerDate(date || null);
             setShowComposer(true);
           }}
-          onViewPost={(post) => {
-            // TODO: open post detail
-          }}
+          onViewPost={handleViewPost}
         />
       )}
 
       {tab === "list" && (
         <PostListView
           posts={posts}
-          onViewPost={(post) => {
-            // TODO: open post detail
-          }}
+          onViewPost={handleViewPost}
           onDeletePost={handleDeletePost}
         />
       )}
@@ -458,6 +519,31 @@ export default function ContentPage() {
           onConnect={handleConnectAccount}
           onDisconnect={handleDisconnectAccount}
           onRefresh={handleRefreshAccount}
+        />
+      )}
+
+      {tab === "queue" && (
+        <QueueView posts={posts} onViewPost={handleViewPost} />
+      )}
+
+      {tab === "media" && (
+        <MediaLibrary
+          items={mediaItems}
+          onUpload={handleUploadMedia}
+          onDelete={handleDeleteMedia}
+        />
+      )}
+
+      {/* Post detail slide-over */}
+      {selectedPost && (
+        <PostDetailPanel
+          post={selectedPost}
+          onClose={() => setSelectedPost(null)}
+          onUpdate={handleUpdatePost}
+          onDelete={async (id) => {
+            await handleDeletePost(id);
+            setSelectedPost(null);
+          }}
         />
       )}
     </div>
