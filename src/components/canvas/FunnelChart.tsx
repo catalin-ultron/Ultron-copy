@@ -75,10 +75,10 @@ export default function FunnelChart({ stages = [], insights, recommendations }: 
           >
             <Filter className="w-4 h-4 text-[#DA4E24]" />
           </div>
-          <h2 className="text-sm font-semibold text-white/90">Funnel</h2>
+          <h2 className="text-sm font-semibold text-white">Funnel</h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className="text-[10px] font-bold tabular-nums text-white/60">
             {stages.length} stages
           </span>
           <span
@@ -94,7 +94,7 @@ export default function FunnelChart({ stages = [], insights, recommendations }: 
             {overallConversion}% overall
           </span>
           {biggestDrop && (
-            <span className="text-[10px] text-white/25">
+            <span className="text-[10px] text-white/60">
               max drop: {biggestDrop.stage}
             </span>
           )}
@@ -146,7 +146,7 @@ export default function FunnelChart({ stages = [], insights, recommendations }: 
                   <span
                     className={cn(
                       "text-[9px] font-bold tabular-nums",
-                      isWorstDrop ? "text-red-400/60" : "text-white/20",
+                      isWorstDrop ? "text-red-400/60" : "text-white/50",
                     )}
                   >
                     -{dropOff}% drop
@@ -154,7 +154,7 @@ export default function FunnelChart({ stages = [], insights, recommendations }: 
                   {conv !== null && (
                     <>
                       <div className={cn("w-4 h-px", surface.subtle.border)} />
-                      <span className="text-[9px] font-bold tabular-nums text-white/15">
+                      <span className="text-[9px] font-bold tabular-nums text-white/50">
                         {conv}% converted
                       </span>
                     </>

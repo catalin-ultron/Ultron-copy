@@ -151,13 +151,13 @@ function NodeCard({
         </div>
 
         {/* Label */}
-        <p className="text-[13px] font-semibold text-white/90 leading-snug">
+        <p className="text-[13px] font-semibold text-white leading-snug">
           {node.label}
         </p>
 
         {/* Description */}
         {node.description && (
-          <p className="text-[11px] text-white/40 leading-relaxed mt-1.5">
+          <p className="text-[11px] text-white/70 leading-relaxed mt-1.5">
             {node.description}
           </p>
         )}
@@ -246,27 +246,27 @@ export default function DecisionTree({
             <GitBranch className="w-4 h-4 text-[#DA4E24]" />
           </div>
           {title ? (
-            <h2 className="text-sm font-semibold text-white/90">{title}</h2>
+            <h2 className="text-sm font-semibold text-white">{title}</h2>
           ) : (
-            <h2 className="text-sm font-semibold text-white/90">Decision Tree</h2>
+            <h2 className="text-sm font-semibold text-white">Decision Tree</h2>
           )}
         </div>
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-1.5">
             <CircleDot className="h-3 w-3 text-[#DA4E24]" />
-            <span className="text-[10px] font-bold tabular-nums text-white/40">
+            <span className="text-[10px] font-bold tabular-nums text-white/60">
               {counts.question}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
             <Play className="h-3 w-3 text-amber-400" />
-            <span className="text-[10px] font-bold tabular-nums text-white/40">
+            <span className="text-[10px] font-bold tabular-nums text-white/60">
               {counts.action}
             </span>
           </div>
           <div className="flex items-center gap-1.5">
             <Flag className="h-3 w-3 text-emerald-400" />
-            <span className="text-[10px] font-bold tabular-nums text-white/40">
+            <span className="text-[10px] font-bold tabular-nums text-white/60">
               {counts.outcome}
             </span>
           </div>

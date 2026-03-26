@@ -109,8 +109,8 @@ function StatCard({ label, value, sub, accent }: { label: string; value: string;
       )}
     >
       <span className="text-[10px] font-bold uppercase tracking-wider text-white/40">{label}</span>
-      <span className={cn("text-lg font-bold tabular-nums", accent ? "text-[#DA4E24]" : "text-white/90")}>{value}</span>
-      {sub && <span className="text-[10px] text-white/30">{sub}</span>}
+      <span className={cn("text-lg font-bold tabular-nums", accent ? "text-[#DA4E24]" : "text-white")}>{value}</span>
+      {sub && <span className="text-[10px] text-white/60">{sub}</span>}
     </motion.div>
   );
 }
@@ -138,7 +138,7 @@ function CostBreakdown({ title, items, color }: { title: string; items: CostCate
       {items.length > 0 && (
         <div className="mt-2 pt-2 border-t border-white/[0.06] flex items-center justify-between">
           <span className="text-[11px] font-medium text-white/50">Total</span>
-          <span className="text-[13px] font-bold text-white/90 tabular-nums">
+          <span className="text-[13px] font-bold text-white tabular-nums">
             {fmtMoney(items.reduce((sum, i) => sum + Number(i.value || 0), 0))}
           </span>
         </div>
@@ -170,7 +170,7 @@ export default function RoiCalculator({
           <Calculator className="w-4 h-4 text-[#DA4E24]" />
         </div>
         <div>
-          <h2 className="text-sm font-semibold text-white/90">{title || "ROI Calculator"}</h2>
+          <h2 className="text-sm font-semibold text-white">{title || "ROI Calculator"}</h2>
           {description && <p className="text-[11px] text-white/40 mt-0.5">{description}</p>}
         </div>
       </div>
@@ -213,7 +213,7 @@ export default function RoiCalculator({
               <span className="text-white/50 tabular-nums">{fmtMoney(calc.total_current_cost)}/mo</span>
               <ArrowRight className="w-3.5 h-3.5 text-[#DA4E24]" />
               <span className="text-[#DA4E24] font-medium tabular-nums">{fmtMoney(calc.total_automated_cost)}/mo</span>
-              <span className="text-white/30">|</span>
+              <span className="text-white/60">|</span>
               <span className="text-emerald-400 font-medium flex items-center gap-1">
                 <TrendingUp className="w-3 h-3" />
                 {fmtMoney(calc.monthly_savings)} saved

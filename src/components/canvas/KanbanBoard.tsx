@@ -134,20 +134,20 @@ export default function KanbanBoard({ columns = [], insights, recommendations }:
           >
             <Columns3 className="w-4 h-4 text-[#DA4E24]" />
           </div>
-          <h2 className="text-sm font-semibold text-white/90">Pipeline</h2>
+          <h2 className="text-sm font-semibold text-white">Pipeline</h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className="text-[10px] font-bold tabular-nums text-white/70">
             {totalCards} cards
           </span>
           <div className={cn("h-3 w-px", surface.subtle.border)} />
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className="text-[10px] font-bold tabular-nums text-white/70">
             {columns.length} stages
           </span>
           {conversionRate !== null && (
             <>
               <div className={cn("h-3 w-px", surface.subtle.border)} />
-              <span className="text-[10px] font-bold tabular-nums text-white/30">
+              <span className="text-[10px] font-bold tabular-nums text-white/60">
                 {conversionRate}% throughput
               </span>
             </>
@@ -185,7 +185,7 @@ export default function KanbanBoard({ columns = [], insights, recommendations }:
                     className="w-2.5 h-2.5 rounded-full"
                     style={{ background: `rgba(255,255,255,${opacity})` }}
                   />
-                  <span className="text-xs font-semibold text-white/80 flex-1 uppercase tracking-wide">
+                  <span className="text-xs font-semibold text-white flex-1 uppercase tracking-wide">
                     {col.name}
                   </span>
                   <span
@@ -202,7 +202,7 @@ export default function KanbanBoard({ columns = [], insights, recommendations }:
                 {/* Column stats */}
                 {avg !== null && (
                   <div className="flex items-center gap-2 px-1">
-                    <span className="text-[10px] text-white/25">Avg</span>
+                    <span className="text-[10px] text-white/60">Avg</span>
                     <span
                       className="text-[10px] font-bold tabular-nums"
                       style={{ color: scoreColor(avg) }}
@@ -242,7 +242,7 @@ export default function KanbanBoard({ columns = [], insights, recommendations }:
                               {card.title}
                             </p>
                             {card.subtitle && (
-                              <p className="text-[10px] text-white/35 mt-0.5 truncate">
+                              <p className="text-[10px] text-white/60 mt-0.5 truncate">
                                 {card.subtitle}
                               </p>
                             )}
@@ -258,7 +258,7 @@ export default function KanbanBoard({ columns = [], insights, recommendations }:
 
                       {/* Note */}
                       {card.note && (
-                        <p className="text-[10px] text-white/30 leading-relaxed line-clamp-2 pl-[22px]">
+                        <p className="text-[10px] text-white/70 leading-relaxed line-clamp-2 pl-[22px]">
                           {card.note}
                         </p>
                       )}
@@ -270,7 +270,7 @@ export default function KanbanBoard({ columns = [], insights, recommendations }:
                             <span
                               key={tag}
                               className={cn(
-                                "text-[9px] px-2 py-0.5 rounded-full text-white/35 border font-medium",
+                                "text-[9px] px-2 py-0.5 rounded-full text-white/60 border font-medium",
                                 surface.subtle.bg,
                                 surface.subtle.border,
                               )}

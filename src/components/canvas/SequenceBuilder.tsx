@@ -42,7 +42,7 @@ const STEP_STATUS: Record<
   { color: string; bg: string; Icon: typeof Send; label: string }
 > = {
   draft: {
-    color: "rgba(255,255,255,0.30)",
+    color: "rgba(255,255,255,0.60)",
     bg: "from-white/[0.02] to-transparent",
     Icon: FileEdit,
     label: "Draft",
@@ -89,10 +89,10 @@ export default function SequenceBuilder({
             <Mail className="w-4 h-4 text-[#DA4E24]" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-white/90">
+            <h2 className="text-sm font-semibold text-white">
               {sequence_name}
             </h2>
-            <p className="text-[10px] text-white/25 mt-0.5">
+            <p className="text-[10px] text-white/60 mt-0.5">
               {steps.length} step{steps.length !== 1 ? "s" : ""} over{" "}
               {totalDays} days
             </p>
@@ -100,16 +100,16 @@ export default function SequenceBuilder({
         </div>
         <div className="flex items-center gap-3">
           {sentCount > 0 && (
-            <span className="text-[10px] font-bold tabular-nums text-emerald-400/60">
+            <span className="text-[10px] font-bold tabular-nums text-emerald-400">
               {sentCount} sent
             </span>
           )}
           {activeCount > 0 && (
-            <span className="text-[10px] font-bold tabular-nums text-[#DA4E24]/70">
+            <span className="text-[10px] font-bold tabular-nums text-[#DA4E24]">
               {activeCount} active
             </span>
           )}
-          <span className="text-[10px] text-white/25">
+          <span className="text-[10px] text-white/60">
             {steps.length - sentCount - activeCount} draft
           </span>
         </div>
@@ -174,7 +174,7 @@ export default function SequenceBuilder({
                       "text-[10px] font-mono px-2.5 py-1 rounded-lg border flex items-center gap-1.5",
                       surface.subtle.bg,
                       surface.subtle.border,
-                      "text-white/25",
+                      "text-white/60",
                     )}
                   >
                     <Clock className="w-2.5 h-2.5" />
@@ -184,10 +184,10 @@ export default function SequenceBuilder({
 
                 {/* Step content */}
                 <div className="px-4 py-4 space-y-2">
-                  <p className="text-[12px] font-semibold text-white/80 leading-snug group-hover:text-white/90 transition-colors">
+                  <p className="text-[12px] font-semibold text-white leading-snug group-hover:text-white transition-colors">
                     {step.subject}
                   </p>
-                  <p className="text-[11px] text-white/30 leading-relaxed line-clamp-3 group-hover:text-white/40 transition-colors">
+                  <p className="text-[11px] text-white/70 leading-relaxed line-clamp-3 group-hover:text-white/80 transition-colors">
                     {step.preview}
                   </p>
                 </div>
@@ -204,14 +204,14 @@ export default function SequenceBuilder({
                   }}
                   className="flex items-center px-3 flex-shrink-0"
                 >
-                  <div className="w-6 h-px bg-gradient-to-r from-white/[0.08] to-white/[0.04]" />
+                  <div className="w-6 h-px bg-gradient-to-r from-white/[0.15] to-white/[0.08]" />
                   <div className="flex flex-col items-center mx-0.5">
-                    <ChevronRight className="w-3.5 h-3.5 text-white/15" />
-                    <span className="text-[8px] text-white/15 font-mono mt-0.5 whitespace-nowrap font-semibold">
+                    <ChevronRight className="w-3.5 h-3.5 text-white/40" />
+                    <span className="text-[8px] text-white/40 font-mono mt-0.5 whitespace-nowrap font-semibold">
                       +{dayGap}d
                     </span>
                   </div>
-                  <div className="w-6 h-px bg-gradient-to-r from-white/[0.04] to-white/[0.08]" />
+                  <div className="w-6 h-px bg-gradient-to-r from-white/[0.08] to-white/[0.15]" />
                 </motion.div>
               )}
             </div>

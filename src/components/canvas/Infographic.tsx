@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { BarChart3, ArrowDown, Quote } from "lucide-react";
+import { BarChart3, ArrowDown, Quote, TrendingUp, Percent, Zap, DollarSign, Activity, Target, Users, Heart, Compass, Star } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { cn } from "@/lib/utils";
 import { brand, text, tpl } from "./shared/tokens";
@@ -35,6 +35,30 @@ export interface InfographicProps {
 }
 
 // ---------------------------------------------------------------------------
+// Icon mapping - resolve string names to Lucide components
+// ---------------------------------------------------------------------------
+
+const ICON_MAP: Record<string, React.ElementType> = {
+  "trending-up": TrendingUp,
+  "trend-up": TrendingUp,
+  percent: Percent,
+  zap: Zap,
+  "dollar-sign": DollarSign,
+  activity: Activity,
+  target: Target,
+  users: Users,
+  heart: Heart,
+  compass: Compass,
+  star: Star,
+  quote: Quote,
+};
+
+function resolveIcon(name?: string): React.ElementType | null {
+  if (!name) return null;
+  return ICON_MAP[name.toLowerCase()] || null;
+}
+
+// ---------------------------------------------------------------------------
 // Section renderers
 // ---------------------------------------------------------------------------
 
@@ -54,7 +78,10 @@ function StatSection({ items, delay }: { items: InfographicItem[]; delay: number
               : tpl.card,
           )}
         >
-          {item.icon && <span className="mb-1 text-lg">{item.icon}</span>}
+          {(() => {
+            const IconComp = resolveIcon(item.icon);
+            return IconComp ? <IconComp className={cn("mb-2 h-5 w-5", item.highlight ? brand.text : "text-white/50")} /> : null;
+          })()}
           <span
             className={cn(
               text.valueLg,
@@ -64,10 +91,10 @@ function StatSection({ items, delay }: { items: InfographicItem[]; delay: number
             {item.value || item.label}
           </span>
           {item.value && (
-            <span className={cn("mt-1", text.faint)}>{item.label}</span>
+            <span className={cn("mt-1", text.detail)}>{item.label}</span>
           )}
           {item.detail && (
-            <span className={cn("mt-0.5", text.faint)}>{item.detail}</span>
+            <span className={cn("mt-1", text.detail)}>{item.detail}</span>
           )}
         </motion.div>
       ))}
@@ -91,17 +118,22 @@ function ListSection({ items, delay }: { items: InfographicItem[]; delay: number
               : tpl.cardSubtle,
           )}
         >
-          {/* Number badge */}
-          <span
-            className={cn(
-              "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[10px] font-bold",
-              item.highlight
-                ? cn(brand.bg, brand.text)
-                : "bg-white/[0.06] text-white/40",
-            )}
-          >
-            {item.icon || i + 1}
-          </span>
+          {/* Number badge or icon */}
+          {(() => {
+            const IconComp = resolveIcon(item.icon);
+            return (
+              <span
+                className={cn(
+                  "flex h-6 w-6 shrink-0 items-center justify-center rounded-md",
+                  item.highlight
+                    ? cn(brand.bg, brand.text)
+                    : "bg-white/[0.06] text-white/60",
+                )}
+              >
+                {IconComp ? <IconComp className="h-3.5 w-3.5" /> : <span className="text-[10px] font-bold">{i + 1}</span>}
+              </span>
+            );
+          })()}
           <div className="min-w-0 flex-1">
             <span className={cn(text.bodySecondary, "font-medium")}>{item.label}</span>
             {item.value && (
@@ -133,10 +165,13 @@ function ComparisonSection({ items, delay }: { items: InfographicItem[]; delay: 
               : tpl.card,
           )}
         >
-          {item.icon && <span className="mb-2 block text-base">{item.icon}</span>}
-          <div className="text-sm font-semibold font-heading text-white/80">{item.label}</div>
+          {(() => {
+            const IconComp = resolveIcon(item.icon);
+            return IconComp ? <IconComp className="mb-2 h-4 w-4 text-white/60" /> : null;
+          })()}
+          <div className="text-sm font-semibold font-heading text-white">{item.label}</div>
           {item.value && (
-            <div className={cn("mt-1", text.detail, "font-medium")}>{item.value}</div>
+            <div className={cn("mt-1", text.body, "font-medium")}>{item.value}</div>
           )}
           {item.detail && (
             <p className={cn("mt-1.5", text.detail, "leading-relaxed")}>{item.detail}</p>
@@ -163,10 +198,13 @@ function FlowSection({ items, delay }: { items: InfographicItem[]; delay: number
                 : tpl.card,
             )}
           >
-            {item.icon && <span className="mb-1 block text-base">{item.icon}</span>}
-            <div className="text-sm font-semibold font-heading text-white/80">{item.label}</div>
+            {(() => {
+              const IconComp = resolveIcon(item.icon);
+              return IconComp ? <IconComp className="mb-1 h-4 w-4 text-white/60 mx-auto" /> : null;
+            })()}
+            <div className="text-sm font-semibold font-heading text-white">{item.label}</div>
             {item.value && (
-              <div className={cn("mt-1", text.detail, "font-medium")}>{item.value}</div>
+              <div className={cn("mt-1", text.body, "font-medium")}>{item.value}</div>
             )}
             {item.detail && (
               <p className={cn("mt-1", text.detail, "leading-relaxed")}>{item.detail}</p>
@@ -203,7 +241,7 @@ function QuoteSection({ items, delay }: { items: InfographicItem[]; delay: numbe
           className={cn("relative p-5", tpl.cardEmphasis)}
         >
           <Quote className="mb-2 h-4 w-4 text-white/15" />
-          <p className="text-sm font-medium font-body italic leading-relaxed text-white/70">
+          <p className="text-sm font-medium font-body italic leading-relaxed text-white/90">
             {item.label}
           </p>
           {(item.value || item.detail) && (

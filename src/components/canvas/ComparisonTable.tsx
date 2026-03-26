@@ -51,7 +51,7 @@ function initialBg(name: string): string {
     "bg-white/[0.06] text-white/50",
     "bg-white/[0.08] text-white/60",
     "bg-[#DA4E24]/[0.10] text-[#DA4E24]/80",
-    "bg-white/[0.05] text-white/40",
+    "bg-white/[0.05] text-white/60",
   ];
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
@@ -93,7 +93,7 @@ function EntityHeader({ entity }: { entity: Entity }) {
           {initial(entity.name)}
         </div>
       )}
-      <span className="text-center text-sm font-semibold text-white/90">
+      <span className="text-center text-sm font-semibold text-white">
         {entity.name}
       </span>
     </div>
@@ -141,7 +141,7 @@ function CellValue({
 }) {
   if (!dimValue) {
     return (
-      <div className="p-5 text-sm text-white/20">&mdash;</div>
+      <div className="p-5 text-sm text-white/50">&mdash;</div>
     );
   }
 
@@ -158,7 +158,7 @@ function CellValue({
             rel="noopener noreferrer"
             className="mt-0.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100"
           >
-            <ExternalLink className="h-3 w-3 text-white/30 hover:text-white/60" />
+            <ExternalLink className="h-3 w-3 text-white/60 hover:text-white/60" />
           </a>
         )}
       </div>
@@ -248,14 +248,14 @@ export default function ComparisonTable({
           <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
             <Scale className="w-4 h-4 text-[#DA4E24]" />
           </div>
-          <h2 className="text-sm font-semibold text-white/90">Comparison</h2>
+          <h2 className="text-sm font-semibold text-white">Comparison</h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className="text-[10px] font-bold tabular-nums text-white/60">
             {entities.length} entities
           </span>
           <div className={cn("h-3 w-px", surface.subtle.border)} />
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className="text-[10px] font-bold tabular-nums text-white/60">
             {dimensionKeys.length} dimensions
           </span>
         </div>
@@ -298,7 +298,7 @@ export default function ComparisonTable({
                 className={cn("border-t", surface.subtle.border)}
               >
                 <td className="min-w-[180px] p-5 align-top">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-white/40">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-white/60">
                     {dim.replace(/_/g, " ")}
                   </span>
                 </td>

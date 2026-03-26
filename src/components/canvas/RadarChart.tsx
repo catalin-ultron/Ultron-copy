@@ -137,12 +137,12 @@ export default function RadarChart({
           >
             <Radar className={cn("w-4 h-4", status[avgStatus].text)} />
           </div>
-          <h2 className="text-sm font-semibold text-white/90">
+          <h2 className="text-sm font-semibold text-white">
             {title || "Radar Chart"}
           </h2>
         </div>
         {isMultiEntity && (
-          <span className="text-[10px] text-white/30 font-medium">
+          <span className="text-[10px] text-white/60 font-medium">
             {entities.length} entities &middot; {count} dimensions
           </span>
         )}
@@ -307,14 +307,14 @@ export default function RadarChart({
             return (
               <div key={idx} className="flex items-center gap-1.5">
                 <div className="w-3 h-1.5 rounded-full" style={{ backgroundColor: color }} />
-                <span className="text-[10px] text-white/40">{entity.name}</span>
+                <span className="text-[10px] text-white/60">{entity.name}</span>
               </div>
             );
           })}
           {comparison && !isMultiEntity && (
             <div className="flex items-center gap-1.5">
               <div className="w-3 h-1.5 rounded-full bg-amber-400" />
-              <span className="text-[10px] text-white/40">
+              <span className="text-[10px] text-white/60">
                 {comparison.label}
               </span>
             </div>
@@ -326,7 +326,7 @@ export default function RadarChart({
           <div className="w-full space-y-3 mt-2">
             {referenceAxes.map((axis, axisIdx) => (
               <div key={axisIdx}>
-                <span className="text-[10px] text-white/40 font-medium">{axis.label}</span>
+                <span className="text-[10px] text-white/60 font-medium">{axis.label}</span>
                 <div className="space-y-1 mt-1">
                   {entities.map((entity, eIdx) => {
                     const val = entity.axes[axisIdx]?.value || 0;
@@ -341,7 +341,7 @@ export default function RadarChart({
                         transition={{ delay: 0.4 + axisIdx * 0.04 + eIdx * 0.02 }}
                         className="flex items-center gap-2"
                       >
-                        <span className="text-[9px] text-white/30 w-20 truncate">{entity.name}</span>
+                        <span className="text-[9px] text-white/60 w-20 truncate">{entity.name}</span>
                         <div className="flex-1 h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
                           <motion.div
                             className="h-full rounded-full"
@@ -377,7 +377,7 @@ export default function RadarChart({
                   transition={{ delay: 0.4 + i * 0.04 }}
                   className="flex items-center gap-2"
                 >
-                  <span className="text-[10px] text-white/40 w-24 truncate">
+                  <span className="text-[10px] text-white/60 w-24 truncate">
                     {axis.label}
                   </span>
                   <div className="flex-1 h-1.5 rounded-full bg-white/[0.04] overflow-hidden">

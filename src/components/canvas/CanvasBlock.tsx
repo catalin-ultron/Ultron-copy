@@ -184,7 +184,7 @@ function ExportToolbar({
   return (
     <div
       data-export-toolbar="true"
-      className="absolute top-3 right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+      className="absolute -top-1 right-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
     >
       <button
         onClick={exportPng}
@@ -224,23 +224,27 @@ export default function CanvasBlock({ type, data, className }: CanvasBlockProps)
   const containerRef = useRef<HTMLDivElement>(null);
 
   return (
-    <div
-      ref={containerRef}
-      className={cn(
-        "group relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-white/[0.02] to-transparent p-6",
-        className,
-      )}
-    >
+    <div className="group relative">
+      {/* Export toolbar - outside the canvas, top-right */}
       {Component && <ExportToolbar containerRef={containerRef} type={type} />}
-      {Component ? (
-        <CanvasErrorBoundary type={type}>
-          <Suspense fallback={<LoadingDots />}>
-            <Component {...data} />
-          </Suspense>
-        </CanvasErrorBoundary>
-      ) : (
-        <UnknownBlock type={type} />
-      )}
+
+      <div
+        ref={containerRef}
+        className={cn(
+          "relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-white/[0.02] to-transparent p-6",
+          className,
+        )}
+      >
+        {Component ? (
+          <CanvasErrorBoundary type={type}>
+            <Suspense fallback={<LoadingDots />}>
+              <Component {...data} />
+            </Suspense>
+          </CanvasErrorBoundary>
+        ) : (
+          <UnknownBlock type={type} />
+        )}
+      </div>
     </div>
   );
 }

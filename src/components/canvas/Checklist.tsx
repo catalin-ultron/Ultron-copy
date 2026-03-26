@@ -71,7 +71,7 @@ function statusConfig(status: string) {
       // "pending", "na", or any unknown status
       return {
         Icon: Circle,
-        color: "text-white/20",
+        color: "text-white/50",
         bg: "bg-white/[0.02]",
         border: "border-white/[0.06]",
         label: status === "na" ? "N/A" : "Pending",
@@ -134,7 +134,7 @@ function SectionHeader({
             transition={{ duration: 0.6, ease: "easeOut", delay: 0.2 + index * 0.06 }}
           />
         </div>
-        <span className="text-[10px] font-bold tabular-nums text-white/40 w-8 text-right">
+        <span className="text-[10px] font-bold tabular-nums text-white/60 w-8 text-right">
           {score.pass}/{score.total}
         </span>
       </div>
@@ -169,7 +169,7 @@ function CheckRow({
           {item.label}
         </p>
         {item.detail && (
-          <p className="text-[11px] text-white/35 leading-relaxed mt-0.5">
+          <p className="text-[11px] text-white/70 leading-relaxed mt-0.5">
             {item.detail}
           </p>
         )}
@@ -215,7 +215,7 @@ export default function Checklist({
     <div className="w-full">
       {/* Header */}
       <div className="flex items-center justify-between mb-5">
-        <h2 className="text-sm font-semibold text-white/90">{title}</h2>
+        <h2 className="text-sm font-semibold text-white">{title}</h2>
         <div className="flex items-center gap-2">
           <span
             className={cn(
@@ -229,7 +229,7 @@ export default function Checklist({
           >
             {overall.pct}%
           </span>
-          <span className="text-[10px] text-white/30">
+          <span className="text-[10px] text-white/60">
             ({overall.pass}/{overall.total} passed)
           </span>
         </div>

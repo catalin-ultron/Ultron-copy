@@ -30,14 +30,14 @@ export default function Timeline({ events = [], insights, recommendations }: Tim
           <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
             <Clock className="w-4 h-4 text-[#DA4E24]" />
           </div>
-          <h2 className="text-sm font-semibold text-white/90">Timeline</h2>
+          <h2 className="text-sm font-semibold text-white">Timeline</h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className="text-[10px] font-bold tabular-nums text-white/60">
             {events.length} events
           </span>
           {events.length >= 2 && (
-            <span className="text-[10px] text-white/20">
+            <span className="text-[10px] text-white/50">
               {events[0].date} - {events[events.length - 1].date}
             </span>
           )}
@@ -105,7 +105,7 @@ export default function Timeline({ events = [], insights, recommendations }: Tim
                     </div>
                     <span
                       className={cn(
-                        "text-[10px] text-white/25 font-mono flex-shrink-0 px-2 py-0.5 rounded-md border",
+                        "text-[10px] text-white/60 font-mono flex-shrink-0 px-2 py-0.5 rounded-md border",
                         surface.subtle.bg,
                         surface.subtle.border,
                       )}
@@ -113,7 +113,7 @@ export default function Timeline({ events = [], insights, recommendations }: Tim
                       {event.date}
                     </span>
                   </div>
-                  <p className="text-[12px] text-white/40 leading-relaxed group-hover:text-white/55 transition-colors">
+                  <p className="text-[12px] text-white/80 leading-relaxed group-hover:text-white transition-colors">
                     {event.description}
                   </p>
                 </div>

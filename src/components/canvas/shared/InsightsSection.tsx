@@ -35,7 +35,7 @@ export default function InsightsSection({
           className={`${tpl.card} p-4`}
         >
           <div className={`mb-3 flex items-center gap-2 ${text.sectionLabel}`}>
-            <Lightbulb className="h-3.5 w-3.5 text-white/50" />
+            <Lightbulb className="h-3.5 w-3.5 text-white/70" />
             Key Insights
           </div>
           <ul className="space-y-2.5">
@@ -47,7 +47,7 @@ export default function InsightsSection({
                 transition={{ delay: delay + 0.08 + i * 0.05, duration: 0.3 }}
                 className="flex items-start gap-2.5"
               >
-                <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/30" />
+                <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/50" />
                 <span className={text.body}>{insight}</span>
               </motion.li>
             ))}
@@ -64,7 +64,7 @@ export default function InsightsSection({
           className={`${tpl.card} p-4`}
         >
           <div className={`mb-3 flex items-center gap-2 ${text.sectionLabel}`}>
-            <ArrowRight className="h-3.5 w-3.5 text-white/50" />
+            <ArrowRight className="h-3.5 w-3.5 text-white/70" />
             Recommended Actions
           </div>
           <ul className="space-y-1.5">
@@ -84,8 +84,8 @@ export default function InsightsSection({
                   }}
                   className={`group flex w-full items-center gap-3 rounded-lg border ${surface.subtle.border} ${surface.subtle.bg} px-3.5 py-3 text-left transition-all duration-200 hover:border-white/[0.12] hover:bg-white/[0.05]`}
                 >
-                  <span className="text-[12px] font-body leading-relaxed text-white/70 transition-colors group-hover:text-white/90">{rec}</span>
-                  <span className="ml-auto flex shrink-0 items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-white/30 transition-all group-hover:border-white/[0.15] group-hover:bg-white/[0.08] group-hover:text-white/60">
+                  <span className="text-[12px] font-body leading-relaxed text-white/90 transition-colors group-hover:text-white">{rec}</span>
+                  <span className="ml-auto flex shrink-0 items-center gap-1 rounded-md border border-white/[0.08] bg-white/[0.04] px-2 py-1 text-[10px] font-medium text-white/50 transition-all group-hover:border-white/[0.15] group-hover:bg-white/[0.08] group-hover:text-white/80">
                     Ask Ultron
                     <ArrowRight className="h-3 w-3" />
                   </span>

@@ -60,9 +60,9 @@ const themes = {
   },
   dark: {
     bg: "bg-[#0A0A0A]",
-    text: "text-white/90",
+    text: "text-white",
     textMuted: "text-white/60",
-    textFaint: "text-white/40",
+    textFaint: "text-white/60",
     border: "border-white/[0.08]",
     surface: "bg-white/[0.03]",
     accent: "text-[#DA4E24]",
@@ -328,9 +328,9 @@ export default function Carousel({
   if (safeSlides.length === 0) {
     return (
       <div className="w-full">
-        <h2 className="text-sm font-semibold text-white/90">{title}</h2>
+        <h2 className="text-sm font-semibold text-white">{title}</h2>
         <div className="mt-4 flex items-center justify-center py-10">
-          <span className="text-xs text-white/30">No slides</span>
+          <span className="text-xs text-white/60">No slides</span>
         </div>
       </div>
     );
@@ -342,7 +342,7 @@ export default function Carousel({
   return (
     <div className="w-full">
       {/* Header */}
-      <h2 className="mb-5 text-sm font-semibold text-white/90">{title}</h2>
+      <h2 className="mb-5 text-sm font-semibold text-white">{title}</h2>
 
       {/* Carousel card */}
       <div

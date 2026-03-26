@@ -405,7 +405,7 @@ export default function MetricsDashboard({
           <h2 className={text.title}>{title}</h2>
         </div>
         {period && (
-          <span className={cn(text.micro, "text-white/30")}>
+          <span className={cn(text.micro, "text-white/60")}>
             {period}
           </span>
         )}

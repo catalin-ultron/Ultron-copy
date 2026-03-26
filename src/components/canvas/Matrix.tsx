@@ -71,7 +71,7 @@ const QUADRANT_STYLES: Record<
   bl: {
     bg: "bg-white/[0.02]",
     border: surface.subtle.border,
-    accent: "text-white/40",
+    accent: "text-white/60",
   },
   br: {
     bg: "bg-white/[0.03]",
@@ -126,7 +126,7 @@ function QuadrantCell({
         >
           {label}
         </span>
-        <span className="text-[10px] font-bold tabular-nums text-white/20">
+        <span className="text-[10px] font-bold tabular-nums text-white/50">
           {normalized.length}
         </span>
       </div>
@@ -148,7 +148,7 @@ function QuadrantCell({
                 {item.name}
               </p>
               {item.description && (
-                <p className="text-[11px] text-white/35 leading-relaxed mt-0.5 line-clamp-2">
+                <p className="text-[11px] text-white/70 leading-relaxed mt-0.5 line-clamp-2">
                   {item.description}
                 </p>
               )}
@@ -156,7 +156,7 @@ function QuadrantCell({
           </div>
         ))}
         {normalized.length === 0 && (
-          <span className="text-[10px] text-white/15 italic">Empty</span>
+          <span className="text-[10px] text-white/50 italic">Empty</span>
         )}
       </div>
     </motion.div>
@@ -231,25 +231,25 @@ export default function Matrix({
           <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
             <Grid3X3 className="w-4 h-4 text-[#DA4E24]" />
           </div>
-          <h2 className="text-sm font-semibold text-white/90">
+          <h2 className="text-sm font-semibold text-white">
             {title || "Matrix"}
           </h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className="text-[10px] font-bold tabular-nums text-white/60">
             {totalItems} items
           </span>
-          <span className="text-[10px] text-white/20">4 quadrants</span>
+          <span className="text-[10px] text-white/50">4 quadrants</span>
         </div>
       </div>
 
       <div className="relative">
         {/* Y-axis labels */}
         <div className="absolute -left-1 top-0 bottom-0 flex flex-col justify-between py-4 pointer-events-none">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/25 -rotate-90 origin-left translate-x-2">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-white/60 -rotate-90 origin-left translate-x-2">
             {safeY[1]}
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/25 -rotate-90 origin-left translate-x-2">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-white/60 -rotate-90 origin-left translate-x-2">
             {safeY[0]}
           </span>
         </div>
@@ -269,10 +269,10 @@ export default function Matrix({
 
         {/* X-axis labels */}
         <div className="ml-6 mt-2 flex justify-between px-4">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/25">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-white/60">
             {safeX[0]}
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/25">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-white/60">
             {safeX[1]}
           </span>
         </div>

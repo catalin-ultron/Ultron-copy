@@ -53,17 +53,17 @@ const tooltipStyle = {
     border: "1px solid rgba(255,255,255,0.08)",
     borderRadius: "10px",
     fontSize: "11px",
-    color: "rgba(255,255,255,0.8)",
+    color: "rgba(255,255,255,0.95)",
     boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
     padding: "8px 12px",
   },
-  itemStyle: { color: "rgba(255,255,255,0.7)", padding: "2px 0" },
+  itemStyle: { color: "rgba(255,255,255,0.95)", padding: "2px 0" },
   cursor: { stroke: "rgba(255,255,255,0.06)" },
 };
 
 const axisProps = {
-  tick: { fontSize: 10, fill: "rgba(255,255,255,0.25)" },
-  axisLine: { stroke: "rgba(255,255,255,0.04)" },
+  tick: { fontSize: 10, fill: "rgba(255,255,255,0.7)" },
+  axisLine: { stroke: "rgba(255,255,255,0.08)" },
   tickLine: false as const,
 };
 
@@ -190,7 +190,7 @@ function PieChartView({
           formatter={(value) => (
             <span
               style={{
-                color: "rgba(255,255,255,0.5)",
+                color: "rgba(255,255,255,0.85)",
                 fontSize: "11px",
                 fontWeight: 500,
                 marginLeft: 4,

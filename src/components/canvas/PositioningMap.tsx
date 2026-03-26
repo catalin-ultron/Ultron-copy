@@ -78,7 +78,7 @@ export default function PositioningMap({
           <thead>
             <tr>
               <th className="min-w-[180px] p-4 text-left">
-                <span className={cn(text.columnHeader, "text-white/30")}>
+                <span className={cn(text.columnHeader, "text-white/60")}>
                   Dimension
                 </span>
               </th>

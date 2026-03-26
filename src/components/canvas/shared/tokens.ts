@@ -109,30 +109,30 @@ export const platform = {
 // font-heading = Outfit, font-body = IBM Plex Sans.
 
 export const text = {
-  /** Canvas block title — e.g. "Capitalization Table" */
-  title: "text-sm font-semibold font-heading text-white/90",
+  /** Canvas block title */
+  title: "text-sm font-semibold font-heading text-white",
   /** Larger title for docs / infographics */
-  titleLg: "text-lg font-semibold font-heading text-white/90",
-  /** Section label — e.g. "STAGES", "TREND", "BREAKDOWN" */
-  sectionLabel: "text-xs font-semibold font-heading uppercase tracking-wider text-white/50",
+  titleLg: "text-lg font-semibold font-heading text-white",
+  /** Section label */
+  sectionLabel: "text-xs font-semibold font-heading uppercase tracking-wider text-white/70",
   /** Column / table headers */
-  columnHeader: "text-[10px] font-bold font-heading uppercase tracking-wider text-white/50",
+  columnHeader: "text-[10px] font-bold font-heading uppercase tracking-wider text-white/60",
   /** Primary body text */
-  body: "text-[12px] font-body leading-relaxed text-white/70",
-  /** Secondary body — list items, cell values */
-  bodySecondary: "text-[12px] font-body text-white/70",
-  /** Detail / meta text — dates, attributions, footnotes */
-  detail: "text-[11px] font-body text-white/50",
-  /** Faint annotation — sources, footnotes */
-  faint: "text-[10px] font-body text-white/40",
-  /** Micro label — badge text, tiny uppercase labels */
+  body: "text-[12px] font-body leading-relaxed text-white/90",
+  /** Secondary body - list items, cell values */
+  bodySecondary: "text-[12px] font-body text-white/85",
+  /** Detail / meta text - dates, attributions, footnotes */
+  detail: "text-[11px] font-body text-white/70",
+  /** Faint annotation - sources, footnotes */
+  faint: "text-[10px] font-body text-white/60",
+  /** Micro label - badge text, tiny uppercase labels */
   micro: "text-[10px] font-bold font-heading uppercase tracking-wider",
-  /** Tabular number values — KPI values, table numbers */
-  value: "text-2xl font-bold font-heading tabular-nums text-white/90",
-  /** Smaller value — inline stats */
-  valueSm: "text-sm font-semibold font-heading tabular-nums text-white/90",
-  /** Large stat value — infographic hero numbers */
-  valueLg: "text-3xl font-bold font-heading tabular-nums text-white/90",
+  /** Tabular number values - KPI values, table numbers */
+  value: "text-2xl font-bold font-heading tabular-nums text-white",
+  /** Smaller value - inline stats */
+  valueSm: "text-sm font-semibold font-heading tabular-nums text-white",
+  /** Large stat value - infographic hero numbers */
+  valueLg: "text-3xl font-bold font-heading tabular-nums text-white",
 } as const;
 
 // ─── COMPONENT TEMPLATES ────────────────────────────────────
@@ -170,13 +170,13 @@ export const tpl = {
 // Shared styles for recharts components.
 
 export const chartTheme = {
-  grid: "rgba(255,255,255,0.04)",
-  tick: { fontSize: 10, fill: "rgba(255,255,255,0.4)" },
+  grid: "rgba(255,255,255,0.06)",
+  tick: { fontSize: 10, fill: "rgba(255,255,255,0.7)" },
   tooltip: {
-    background: "rgba(0,0,0,0.85)",
-    border: "1px solid rgba(255,255,255,0.08)",
+    background: "rgba(0,0,0,0.9)",
+    border: "1px solid rgba(255,255,255,0.12)",
     borderRadius: 8,
     fontSize: 11,
-    color: "rgba(255,255,255,0.7)",
+    color: "rgba(255,255,255,0.95)",
   },
 } as const;

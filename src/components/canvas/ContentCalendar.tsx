@@ -79,8 +79,8 @@ const STATUS_CONFIG: Record<
   draft: {
     Icon: Pencil,
     label: "Draft",
-    color: "rgba(255,255,255,0.30)",
-    dotClass: "bg-white/30",
+    color: "rgba(255,255,255,0.60)",
+    dotClass: "bg-white/60",
   },
 };
 
@@ -131,15 +131,15 @@ function PostRow({
 
         {/* Title + platform label */}
         <div className="flex-1 min-w-0">
-          <p className="text-[13px] font-medium text-white/80 leading-tight truncate group-hover:text-white/90 transition-colors">
+          <p className="text-[13px] font-medium text-white/80 leading-tight truncate group-hover:text-white transition-colors">
             {post.title}
           </p>
           <div className="flex items-center gap-2 mt-1">
-            <span className="text-[10px] text-white/25">{plat.label}</span>
+            <span className="text-[10px] text-white/60">{plat.label}</span>
             {post.time && (
               <>
                 <span className="text-[10px] text-white/10">at</span>
-                <span className="text-[10px] text-white/30 font-mono">
+                <span className="text-[10px] text-white/60 font-mono">
                   {post.time}
                 </span>
               </>
@@ -168,7 +168,7 @@ function PostRow({
             transition={{ duration: 0.15 }}
             className="flex-shrink-0"
           >
-            <ChevronDown className="w-4 h-4 text-white/15" />
+            <ChevronDown className="w-4 h-4 text-white/50" />
           </motion.div>
         )}
       </div>
@@ -192,7 +192,7 @@ function PostRow({
             >
               {post.preview && (
                 <div>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-white/20">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-white/50">
                     Preview
                   </span>
                   <p className="text-[12px] text-white/50 leading-relaxed mt-0.5">
@@ -202,7 +202,7 @@ function PostRow({
               )}
               {post.hook && (
                 <div>
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-white/20">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-white/50">
                     Hook
                   </span>
                   <p className="text-[12px] text-white/60 font-medium leading-snug mt-0.5 italic">
@@ -212,7 +212,7 @@ function PostRow({
               )}
               {post.cta && (
                 <div className="flex items-center gap-2">
-                  <span className="text-[9px] font-bold uppercase tracking-wider text-white/20">
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-white/50">
                     CTA
                   </span>
                   <span className="text-[11px] text-white/50">{post.cta}</span>
@@ -226,7 +226,7 @@ function PostRow({
                       className={cn(
                         "text-[10px] px-2 py-0.5 rounded border font-medium",
                         surface.subtle.border,
-                        "text-white/30",
+                        "text-white/60",
                       )}
                     >
                       #{tag}
@@ -235,7 +235,7 @@ function PostRow({
                 </div>
               )}
               {post.notes && (
-                <p className="text-[11px] text-white/25 leading-relaxed border-t border-white/[0.04] pt-2">
+                <p className="text-[11px] text-white/60 leading-relaxed border-t border-white/[0.04] pt-2">
                   {post.notes}
                 </p>
               )}
@@ -308,17 +308,17 @@ export default function ContentCalendar({
             <Calendar className="w-4 h-4 text-[#DA4E24]" />
           </div>
           <div>
-            <h2 className="text-sm font-semibold text-white/90">
+            <h2 className="text-sm font-semibold text-white">
               Content Calendar
             </h2>
-            <p className="text-[10px] text-white/25 mt-0.5">
+            <p className="text-[10px] text-white/60 mt-0.5">
               Week of {week_start}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-4">
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className="text-[10px] font-bold tabular-nums text-white/60">
             {totalPosts} posts
           </span>
 
@@ -333,7 +333,7 @@ export default function ContentCalendar({
                     className="w-3 h-3 opacity-50"
                     style={{ color: p.color }}
                   />
-                  <span className="text-[9px] font-bold tabular-nums text-white/25">
+                  <span className="text-[9px] font-bold tabular-nums text-white/60">
                     {count}
                   </span>
                 </div>
@@ -348,7 +348,7 @@ export default function ContentCalendar({
               return (
                 <div key={key} className="flex items-center gap-1">
                   <div className={cn("w-1.5 h-1.5 rounded-full", cfg.dotClass)} />
-                  <span className="text-[9px] text-white/20 font-medium">
+                  <span className="text-[9px] text-white/50 font-medium">
                     {statusCounts[key]}
                   </span>
                 </div>
@@ -380,14 +380,14 @@ export default function ContentCalendar({
                   {day.date}
                 </span>
                 <div className="flex-1 h-px bg-white/[0.04]" />
-                <span className="text-[10px] text-white/20 tabular-nums">
+                <span className="text-[10px] text-white/50 tabular-nums">
                   {day.posts?.length ?? 0} post{(day.posts?.length ?? 0) !== 1 ? "s" : ""}
                 </span>
                 <motion.div
                   animate={{ rotate: isCollapsed ? -90 : 0 }}
                   transition={{ duration: 0.15 }}
                 >
-                  <ChevronDown className="w-3.5 h-3.5 text-white/15" />
+                  <ChevronDown className="w-3.5 h-3.5 text-white/50" />
                 </motion.div>
               </button>
 
@@ -419,7 +419,7 @@ export default function ContentCalendar({
         {safeDays.filter((d) => (d.posts?.length ?? 0) === 0).length > 0 && (
           <div className="flex items-center gap-2 pt-2">
             <Circle className="w-3 h-3 text-white/10" />
-            <span className="text-[10px] text-white/15">
+            <span className="text-[10px] text-white/50">
               {safeDays.filter((d) => (d.posts?.length ?? 0) === 0).length} day
               {safeDays.filter((d) => (d.posts?.length ?? 0) === 0).length !== 1
                 ? "s"

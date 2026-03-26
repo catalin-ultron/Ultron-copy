@@ -128,7 +128,7 @@ function SwotQuadrant({
         >
           {config.label}
         </span>
-        <span className="ml-auto text-[10px] font-bold tabular-nums text-white/20">
+        <span className="ml-auto text-[10px] font-bold tabular-nums text-white/50">
           {items.length}
         </span>
       </div>
@@ -159,7 +159,7 @@ function SwotQuadrant({
                 {item.text}
               </p>
               {item.detail && (
-                <p className="text-[11px] text-white/35 leading-relaxed mt-0.5">
+                <p className="text-[11px] text-white/70 leading-relaxed mt-0.5">
                   {item.detail}
                 </p>
               )}
@@ -167,7 +167,7 @@ function SwotQuadrant({
           </motion.div>
         ))}
         {items.length === 0 && (
-          <span className="text-[10px] text-white/15 italic">
+          <span className="text-[10px] text-white/50 italic">
             No items identified
           </span>
         )}
@@ -211,19 +211,19 @@ export default function SwotGrid({
           <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center", brand.iconBox)}>
             <BarChart3 className="w-4 h-4 text-[#DA4E24]" />
           </div>
-          <h2 className="text-sm font-semibold text-white/90">
+          <h2 className="text-sm font-semibold text-white">
             {title || "SWOT Analysis"}
           </h2>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-[10px] font-bold tabular-nums text-white/40">
+          <span className="text-[10px] font-bold tabular-nums text-white/60">
             {totalItems} factors
           </span>
           <div className={cn("h-3 w-px", surface.subtle.border)} />
-          <span className="text-[10px] text-white/25">
+          <span className="text-[10px] text-white/60">
             {internalCount} internal
           </span>
-          <span className="text-[10px] text-white/25">
+          <span className="text-[10px] text-white/60">
             {externalCount} external
           </span>
         </div>
@@ -234,12 +234,12 @@ export default function SwotGrid({
         {/* Row labels */}
         <div className="absolute -left-1 top-0 bottom-0 flex flex-col pointer-events-none z-10">
           <div className="flex-1 flex items-center">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-white/15 -rotate-90 origin-center whitespace-nowrap">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-white/50 -rotate-90 origin-center whitespace-nowrap">
               Internal
             </span>
           </div>
           <div className="flex-1 flex items-center">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-white/15 -rotate-90 origin-center whitespace-nowrap">
+            <span className="text-[9px] font-bold uppercase tracking-wider text-white/50 -rotate-90 origin-center whitespace-nowrap">
               External
             </span>
           </div>
@@ -247,10 +247,10 @@ export default function SwotGrid({
 
         {/* Column labels */}
         <div className="ml-6 flex justify-around mb-2">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/15">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-white/50">
             Helpful
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/15">
+          <span className="text-[9px] font-bold uppercase tracking-wider text-white/50">
             Harmful
           </span>
         </div>
@@ -285,7 +285,7 @@ export default function SwotGrid({
           return (
             <div key={q.key} className="flex items-center gap-2 flex-1">
               <div className={cn("w-2 h-2 rounded-full", q.dot)} />
-              <span className="text-[10px] text-white/40">{q.label}</span>
+              <span className="text-[10px] text-white/60">{q.label}</span>
               <span
                 className={cn("text-[10px] font-bold tabular-nums ml-auto", q.color)}
               >

@@ -70,7 +70,7 @@ export default function DataTable({
 
       {safeCols.length === 0 || safeRows.length === 0 ? (
         <div className="flex items-center justify-center py-10">
-          <span className="text-xs text-white/30">No data</span>
+          <span className="text-xs text-white/60">No data</span>
         </div>
       ) : (
         <div className="overflow-x-auto">
@@ -178,7 +178,7 @@ export default function DataTable({
                         className={cn(
                           "px-3 py-3",
                           text.bodySecondary,
-                          "font-bold text-white/90",
+                          "font-bold text-white",
                           isNumericType(col.type)
                             ? "text-right tabular-nums"
                             : "text-left",

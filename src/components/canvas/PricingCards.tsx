@@ -42,13 +42,13 @@ function FeatureRow({ feature }: { feature: PricingFeature }) {
         </div>
       ) : (
         <div className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-white/[0.03]">
-          <X className="h-2.5 w-2.5 text-white/15" />
+          <X className="h-2.5 w-2.5 text-white/50" />
         </div>
       )}
       <span
         className={cn(
           "text-[11px] font-medium text-left",
-          feature.included ? "text-white/60" : "text-white/20 line-through",
+          feature.included ? "text-white/60" : "text-white/50 line-through",
         )}
       >
         {feature.name}
@@ -108,7 +108,7 @@ export default function PricingCards({ cards = [], insights, recommendations }: 
             )}
 
             {/* Company label */}
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-white/30">
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-white/60">
               {card.company}
             </p>
 
@@ -127,7 +127,7 @@ export default function PricingCards({ cards = [], insights, recommendations }: 
               >
                 {card.price}
               </span>
-              <span className="text-xs font-medium text-white/25">
+              <span className="text-xs font-medium text-white/60">
                 /{card.period}
               </span>
             </div>

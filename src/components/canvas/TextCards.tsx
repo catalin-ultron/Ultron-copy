@@ -70,7 +70,7 @@ function CardContent({ card }: { card: Card }) {
 
       {/* Hook / heading */}
       {(card.hook || card.heading) && (
-        <p className="text-[13px] font-semibold font-heading leading-tight text-white/90">
+        <p className="text-[13px] font-semibold font-heading leading-tight text-white">
           {card.hook || card.heading}
         </p>
       )}
@@ -211,7 +211,7 @@ export default function TextCards({
 
       {safeCards.length === 0 && (
         <div className="flex items-center justify-center py-10">
-          <span className="text-xs text-white/30">No cards</span>
+          <span className="text-xs text-white/60">No cards</span>
         </div>
       )}
 

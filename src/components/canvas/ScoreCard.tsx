@@ -162,7 +162,7 @@ function MetricCard({ metric, index }: { metric: Metric; index: number }) {
     >
       {/* Top row: name + small score circle */}
       <div className="flex items-start justify-between">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-white/50">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-white/80">
           {metric.name}
         </span>
         <ScoreCircle
@@ -181,7 +181,7 @@ function MetricCard({ metric, index }: { metric: Metric; index: number }) {
             {config.label}
           </span>
         </div>
-        <p className="line-clamp-2 text-[10px] leading-relaxed text-white/30">
+        <p className="line-clamp-2 text-[10px] leading-relaxed text-white/70">
           {metric.detail}
         </p>
       </div>
@@ -250,7 +250,7 @@ export default function ScoreCard({
         {/* Title + grade + summary */}
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-3">
-            <h2 className="text-lg font-semibold text-white/90">{title}</h2>
+            <h2 className="text-lg font-semibold text-white">{title}</h2>
             <span
               className={cn(
                 "rounded-md px-2 py-0.5 text-xs font-bold",
@@ -263,7 +263,7 @@ export default function ScoreCard({
           </div>
 
           {/* Summary counts */}
-          <div className="flex items-center gap-4 text-xs text-white/40">
+          <div className="flex items-center gap-4 text-xs text-white/60">
             <span className="flex items-center gap-1.5">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               {counts.good} passed
