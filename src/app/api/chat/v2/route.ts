@@ -21,7 +21,7 @@ import { getCanvasSchema } from "@/lib/canvas-schemas";
 import { profileToPromptContext } from "@/lib/profile-presets";
 
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 

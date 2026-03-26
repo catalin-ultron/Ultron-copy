@@ -11,7 +11,7 @@ import { CHAT_TOOLS, getToolStatusLabel, executeTool } from "@/lib/chat-tools";
 import type { ToolContext } from "@/lib/chat-tools";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 // ─── Brave Search helper for canvas pre-research ────────────────────────────
 

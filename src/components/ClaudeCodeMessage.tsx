@@ -368,14 +368,108 @@ const ToolActivitySection = memo(function ToolActivitySection({
   );
 });
 
-// ── Canvas streaming preview (minimal) ───────────────────────────────────────
+// ── Canvas streaming preview — granular L-tree ───────────────────────────────
+
+function parseStreamingProgress(rawJson: string): { type: string | null; steps: { label: string; done: boolean }[] } {
+  const steps: { label: string; done: boolean }[] = [];
+  let type: string | null = null;
+
+  // Try to extract canvas type
+  const typeMatch = rawJson.match(/"type"\s*:\s*"([^"]+)"/);
+  if (typeMatch) type = typeMatch[1];
+
+  // Extract title
+  const titleMatch = rawJson.match(/"title"\s*:\s*"([^"]+)"/);
+  if (titleMatch) steps.push({ label: `Title: ${titleMatch[1].slice(0, 50)}`, done: true });
+
+  // Detect major structural keys being built
+  const keyPatterns: [RegExp, string][] = [
+    [/"entities"\s*:\s*\[/, "Building entities"],
+    [/"columns"\s*:\s*\[/, "Structuring columns"],
+    [/"rows"\s*:\s*\[/, "Populating rows"],
+    [/"sections"\s*:\s*\[/, "Building sections"],
+    [/"cards"\s*:\s*\[/, "Creating cards"],
+    [/"stages"\s*:\s*\[/, "Mapping stages"],
+    [/"events"\s*:\s*\[/, "Adding events"],
+    [/"slides"\s*:\s*\[/, "Composing slides"],
+    [/"steps"\s*:\s*\[/, "Writing steps"],
+    [/"metrics"\s*:\s*\[/, "Calculating metrics"],
+    [/"kpis"\s*:\s*\[/, "Loading KPIs"],
+    [/"items"\s*:\s*\{/, "Populating items"],
+    [/"root"\s*:\s*\{/, "Building tree structure"],
+    [/"axes"\s*:\s*\[/, "Setting axes"],
+    [/"strengths"\s*:\s*\[/, "Mapping strengths"],
+    [/"weaknesses"\s*:\s*\[/, "Mapping weaknesses"],
+    [/"opportunities"\s*:\s*\[/, "Mapping opportunities"],
+    [/"threats"\s*:\s*\[/, "Mapping threats"],
+    [/"data"\s*:\s*\[/, "Loading data points"],
+    [/"chart"\s*:\s*\{/, "Rendering chart"],
+    [/"breakdown"\s*:\s*\[/, "Building breakdown"],
+    [/"inputs"\s*:\s*\{/, "Setting inputs"],
+    [/"calculations"\s*:\s*\{/, "Running calculations"],
+    [/"quadrants"\s*:\s*\[/, "Mapping quadrants"],
+    [/"anchors"\s*:\s*\[/, "Setting anchors"],
+    [/"days"\s*:\s*\[/, "Scheduling days"],
+  ];
+
+  for (const [regex, label] of keyPatterns) {
+    if (regex.test(rawJson)) {
+      steps.push({ label, done: true });
+    }
+  }
+
+  // Count items being generated (array entries)
+  const itemMatches = rawJson.match(/\{[^{}]*"(?:name|label|title|heading|question)"\s*:/g);
+  if (itemMatches && itemMatches.length > 1) {
+    steps.push({ label: `${itemMatches.length} items generated`, done: true });
+  }
+
+  // Check for insights
+  if (/"insights"\s*:\s*\[/.test(rawJson)) {
+    steps.push({ label: "Writing insights", done: true });
+  }
+
+  // Check for recommendations
+  if (/"recommendations"\s*:\s*\[/.test(rawJson)) {
+    steps.push({ label: "Adding recommendations", done: true });
+  }
+
+  // Always add a "still building..." step at the end
+  steps.push({ label: "Generating...", done: false });
+
+  return { type, steps };
+}
 
 function CanvasStreamingIndicator({ rawJson }: { rawJson: string }) {
-  const lines = rawJson.trim().split("\n").length;
+  const { type, steps } = useMemo(() => parseStreamingProgress(rawJson), [rawJson]);
+  const typeLabel = type ? (type.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase())) : "Canvas";
+
   return (
-    <div className="flex items-center gap-2 text-white/40 text-[11px] my-2">
-      <Loader2 className="w-3 h-3 animate-spin" />
-      <span>Building canvas ({lines} lines)...</span>
+    <div className="my-2 space-y-0.5">
+      <div className="flex items-center gap-1.5 text-[12px] text-white/50">
+        <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+        <span className="font-medium">Building {typeLabel}</span>
+      </div>
+      <div className="pl-[22px] ml-[7px] space-y-0">
+        {steps.map((step, i) => {
+          const isLast = i === steps.length - 1;
+          return (
+            <div key={`${step.label}-${i}`} className="flex items-center gap-1.5">
+              <span className="text-white/20 text-[13px] leading-[22px] select-none shrink-0">
+                {isLast ? "└" : "├"}
+              </span>
+              {step.done ? (
+                <Check className="w-3 h-3 text-emerald-500/50 shrink-0" />
+              ) : (
+                <Loader2 className="w-3 h-3 animate-spin text-white/30 shrink-0" />
+              )}
+              <span className={`text-[12px] leading-[20px] ${step.done ? "text-white/45" : "text-white/30"}`}>
+                {step.label}
+              </span>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
