@@ -37,19 +37,23 @@ export async function createSession(
 ): Promise<SessionCreateResponse> {
   const bb = getClient();
 
-  const session = await bb.sessions.create({
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const params: any = {
     projectId: getProjectId(),
     timeout: opts?.timeout || 120,
     browserSettings: {
       blockAds: true,
       solveCaptchas: true,
     },
-    ...(opts?.contextId ? { browserContext: { id: opts.contextId, persist: true } } : {}),
     userMetadata: {
       workspaceCode,
       source: "ultron-mc",
     },
-  } as Record<string, unknown>);
+  };
+  if (opts?.contextId) {
+    params.browserContext = { id: opts.contextId, persist: true };
+  }
+  const session = await bb.sessions.create(params);
 
   console.log(
     `[browserbase] Created session ${session.id} for workspace ${workspaceCode}${opts?.contextId ? ` (context: ${opts.contextId})` : ""}`

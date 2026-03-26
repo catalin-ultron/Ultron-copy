@@ -170,11 +170,10 @@ async function execScrapeUrl(url: string): Promise<string> {
   }
 }
 
-function execCalculate(expression: string): string {
+async function execCalculate(expression: string): Promise<string> {
   try {
     // Use safe recursive descent parser (no eval/Function constructor)
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { safeCalculate } = require("@/lib/security");
+    const { safeCalculate } = await import("@/lib/security");
     return safeCalculate(expression);
   } catch (err) {
     return `Calculation error: ${err instanceof Error ? err.message : String(err)}`;
@@ -721,8 +720,8 @@ const TOOL_EXECUTORS: Record<
     }, ctx.workspaceCode);
   },
 
-  calculate: (input) => {
-    return execCalculate((input.expression as string) || "");
+  calculate: async (input) => {
+    return await execCalculate((input.expression as string) || "");
   },
 
   create_task: async (input, ctx) => {
