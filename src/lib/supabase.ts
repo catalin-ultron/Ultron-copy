@@ -399,3 +399,124 @@ export type PortalData = {
   payment_link_label: string;
   depleted_at: string | null;
 };
+
+// Social Content Platform types
+
+export type SocialAccount = {
+  id: string;
+  user_id: string;
+  provider: string;
+  provider_account_id: string;
+  display_name: string | null;
+  username: string | null;
+  avatar_url: string | null;
+  access_token: string | null;
+  refresh_token: string | null;
+  token_expires_at: string | null;
+  scopes: string[];
+  metadata: Record<string, unknown>;
+  status: "active" | "expired" | "revoked" | "error";
+  last_synced_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SocialPost = {
+  id: string;
+  user_id: string;
+  title: string | null;
+  body: Record<string, unknown>;
+  plain_text: string | null;
+  media_urls: string[];
+  platforms: string[];
+  platform_variants: Record<string, unknown>;
+  status: "draft" | "scheduled" | "publishing" | "published" | "failed" | "cancelled";
+  scheduled_at: string | null;
+  published_at: string | null;
+  publish_results: Record<string, unknown>;
+  tags: string[];
+  set_id: string | null;
+  repeat_rule: Record<string, unknown> | null;
+  approval_status: "approved" | "pending" | "rejected";
+  metadata: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PostAnalytics = {
+  id: string;
+  user_id: string;
+  post_id: string;
+  platform: string;
+  platform_post_id: string | null;
+  impressions: number;
+  reach: number;
+  likes: number;
+  comments: number;
+  shares: number;
+  saves: number;
+  clicks: number;
+  engagement_rate: number;
+  followers_gained: number;
+  extra_metrics: Record<string, unknown>;
+  measured_at: string;
+  created_at: string;
+};
+
+export type AccountAnalytics = {
+  id: string;
+  user_id: string;
+  social_account_id: string;
+  date: string;
+  followers: number;
+  following: number;
+  posts_count: number;
+  impressions: number;
+  engagement: number;
+  profile_views: number;
+  extra_metrics: Record<string, unknown>;
+  created_at: string;
+};
+
+export type AutomationRule = {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string | null;
+  trigger_type: string;
+  trigger_config: Record<string, unknown>;
+  action_type: string;
+  action_config: Record<string, unknown>;
+  platforms: string[];
+  is_active: boolean;
+  last_triggered_at: string | null;
+  trigger_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ContentSet = {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string | null;
+  color: string;
+  post_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MediaItem = {
+  id: string;
+  user_id: string;
+  file_name: string;
+  file_url: string;
+  file_type: "image" | "video" | "gif" | "document";
+  mime_type: string | null;
+  file_size: number | null;
+  width: number | null;
+  height: number | null;
+  thumbnail_url: string | null;
+  tags: string[];
+  created_at: string;
+};
