@@ -933,30 +933,39 @@ RULES:
           // ── Auto-summary to memory (fire-and-forget) ───────────────
           // After 10+ messages, auto-extract key takeaways and save as memory
           const msgCount = (historyResult.data || []).length;
-          if (convId && msgCount >= 10 && msgCount % 5 === 0) {
+          if (convId && anthropicKey && msgCount >= 10 && msgCount % 5 === 0) {
             (async () => {
               try {
-                const { default: Anthropic } = await import("@anthropic-ai/sdk");
-                const summaryClient = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
                 const lastMessages = messages.slice(-10).map(m => `${m.role}: ${(m.content as string).slice(0, 500)}`).join("\n");
-                const summaryRes = await summaryClient.messages.create({
-                  model: "claude-haiku-4-5-20251001",
-                  max_tokens: 300,
-                  messages: [{
-                    role: "user",
-                    content: `Extract 3-5 key takeaways from this conversation. Each should be a concise, standalone fact or decision. Return ONLY bullet points, one per line, starting with "- ". No intro text.\n\n${lastMessages}`,
-                  }],
+                const summaryRes = await fetch(ANTHROPIC_API_URL, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "x-api-key": anthropicKey,
+                    "anthropic-version": "2023-06-01",
+                  },
+                  body: JSON.stringify({
+                    model: "claude-haiku-4-5-20251001",
+                    max_tokens: 300,
+                    messages: [{
+                      role: "user",
+                      content: `Extract 3-5 key takeaways from this conversation. Each should be a concise, standalone fact or decision. Return ONLY bullet points, one per line, starting with "- ". No intro text.\n\n${lastMessages}`,
+                    }],
+                  }),
                 });
-                const summaryText = (summaryRes.content[0] as { text: string }).text?.trim();
-                if (summaryText && summaryText.length > 20) {
-                  const { addMemory } = await import("@/lib/agentMemory");
-                  await addMemory(
-                    "ULTRON",
-                    summaryText,
-                    ["session-summary", "auto"],
-                    { conversationId: convId, messageCount: msgCount },
-                    userId
-                  );
+                if (summaryRes.ok) {
+                  const summaryData = await summaryRes.json();
+                  const summaryText = summaryData.content?.[0]?.text?.trim();
+                  if (summaryText && summaryText.length > 20) {
+                    const { addMemory } = await import("@/lib/agentMemory");
+                    await addMemory(
+                      "ULTRON",
+                      summaryText,
+                      ["session-summary", "auto"],
+                      { conversationId: convId, messageCount: msgCount },
+                      userId
+                    );
+                  }
                 }
               } catch (err) {
                 console.warn("[Chat v2] Auto-summary failed:", err);
