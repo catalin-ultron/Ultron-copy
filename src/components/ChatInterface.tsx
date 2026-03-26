@@ -2620,7 +2620,7 @@ export default function ChatInterface({
                             createdAt={msg.created_at}
                           />
                         )}
-                        {/* Quick Reply Chips — only on last assistant message, not yet used */}
+                        {/* Quick Reply Chips — L-tree style, compact */}
                         {(() => {
                           const isLastAssistant = msg.id === [...messages].reverse().find(m => m.role === "assistant")?.id;
                           if (!isLastAssistant || isMsgStreaming || usedChipMsgIds.has(msg.id)) return null;
@@ -2628,67 +2628,55 @@ export default function ChatInterface({
                           if (quickReplies.length === 0) return null;
 
                           return (
-                            <div className="space-y-3 mt-3">
-                              {quickReplies.map((qr, qrIdx) => {
-                                if (qr.multi) {
-                                  return (
-                                    <div key={qrIdx} className="flex flex-wrap gap-2">
-                                      {qr.options.map((opt) => {
-                                        const isSelected = multiSelections.has(opt);
-                                        return (
-                                          <button
-                                            key={opt}
-                                            onClick={() => setMultiSelections(prev => {
-                                              const next = new Set(prev);
-                                              if (next.has(opt)) next.delete(opt); else next.add(opt);
-                                              return next;
-                                            })}
-                                            className={cn(
-                                              "px-3 py-2 rounded-xl text-sm font-medium transition-all border",
-                                              isSelected
-                                                ? "bg-white text-[#0A0A0A] border-white"
-                                                : "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:bg-[rgba(255,255,255,0.1)]"
-                                            )}
-                                          >
-                                            {isSelected && <Check className="w-3 h-3 inline mr-1.5 -mt-0.5" />}
-                                            {opt}
-                                          </button>
-                                        );
-                                      })}
-                                      {multiSelections.size > 0 && (
-                                        <button
-                                          onClick={() => {
-                                            const selected = Array.from(multiSelections).join(", ");
-                                            setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
-                                            setMultiSelections(new Set());
-                                            sendMessage(selected);
-                                          }}
-                                          className="px-3 py-2 rounded-xl text-sm font-medium border border-[rgba(255,255,255,0.2)] text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.1)] hover:text-white transition-all"
-                                        >
-                                          Confirm
-                                        </button>
-                                      )}
-                                    </div>
-                                  );
-                                }
-
-                                return (
-                                  <div key={qrIdx} className="flex flex-wrap gap-2">
-                                    {qr.options.map((opt) => (
+                            <div className="mt-2 pl-[22px] border-l border-white/[0.06] ml-[7px] space-y-1.5">
+                              {quickReplies.map((qr, qrIdx) => (
+                                <div key={qrIdx} className="flex flex-wrap items-center gap-1.5">
+                                  {qr.options.map((opt, optIdx) => {
+                                    const isLast = optIdx === qr.options.length - 1;
+                                    const isSelected = qr.multi && multiSelections.has(opt);
+                                    return (
                                       <button
                                         key={opt}
                                         onClick={() => {
-                                          setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
-                                          sendMessage(opt);
+                                          if (qr.multi) {
+                                            setMultiSelections(prev => {
+                                              const next = new Set(prev);
+                                              if (next.has(opt)) next.delete(opt); else next.add(opt);
+                                              return next;
+                                            });
+                                          } else {
+                                            setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
+                                            sendMessage(opt);
+                                          }
                                         }}
-                                        className="px-3 py-2 rounded-xl text-sm font-medium bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:bg-[rgba(255,255,255,0.1)] hover:text-white transition-all"
+                                        className={cn(
+                                          "inline-flex items-center gap-1 text-[12px] leading-[22px] px-2 py-0.5 rounded transition-all",
+                                          isSelected
+                                            ? "bg-white text-[#0A0A0A]"
+                                            : "bg-white/[0.06] text-white/70 hover:bg-white/[0.12] hover:text-white"
+                                        )}
                                       >
+                                        {isSelected && <Check className="w-2.5 h-2.5" />}
                                         {opt}
                                       </button>
-                                    ))}
-                                  </div>
-                                );
-                              })}
+                                    );
+                                  })}
+                                  {qr.multi && multiSelections.size > 0 && (
+                                    <button
+                                      onClick={() => {
+                                        const selected = Array.from(multiSelections).join(", ");
+                                        setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
+                                        setMultiSelections(new Set());
+                                        sendMessage(selected);
+                                      }}
+                                      className="inline-flex items-center text-[12px] leading-[22px] px-2 py-0.5 rounded bg-white/[0.06] text-white/50 hover:bg-white/[0.12] hover:text-white transition-all"
+                                    >
+                                      <ArrowRight className="w-2.5 h-2.5 mr-1" />
+                                      Confirm
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
                             </div>
                           );
                         })()}
