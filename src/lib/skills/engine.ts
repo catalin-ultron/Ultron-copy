@@ -7,6 +7,8 @@
  * 3. Runs the Claude agent loop with skill-specific tools
  * 4. Auto-saves memory + activity after completion
  * 5. Parallel tool execution when Claude returns multiple tool_use blocks
+ * 6. Concurrency control — max 2 parallel Anthropic API calls to avoid TPM limits
+ * 7. Retry on 429 rate limits with exponential backoff
  */
 
 import { loadSkill } from "./registry";
@@ -17,11 +19,64 @@ import type { ToolName, SessionContext } from "./types";
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
+const MAX_CONCURRENT_SKILLS = 2;
+const ANTHROPIC_TIMEOUT_MS = 60000; // 60s — heavy research skills need room
 const MODEL_MAP: Record<string, string> = {
   haiku: "claude-haiku-4-5-20251001",
   sonnet: "claude-sonnet-4-6",
   opus: "claude-opus-4-6",
 };
+
+// ─── Concurrency Semaphore ───────────────────────────────────────────────────
+// Limits parallel Anthropic API calls across all skill executions to avoid
+// TPM rate limits. Skills queued beyond MAX_CONCURRENT_SKILLS wait.
+
+let _activeSkills = 0;
+const _waitQueue: Array<() => void> = [];
+
+async function acquireSlot(): Promise<void> {
+  if (_activeSkills < MAX_CONCURRENT_SKILLS) {
+    _activeSkills++;
+    return;
+  }
+  return new Promise<void>((resolve) => {
+    _waitQueue.push(() => {
+      _activeSkills++;
+      resolve();
+    });
+  });
+}
+
+function releaseSlot(): void {
+  _activeSkills--;
+  const next = _waitQueue.shift();
+  if (next) next();
+}
+
+/**
+ * Fetch with retry on 429 (rate limit).
+ * Respects retry-after header, falls back to exponential backoff.
+ */
+async function fetchWithRetry(
+  url: string,
+  init: RequestInit,
+  maxRetries = 2
+): Promise<Response> {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const res = await fetch(url, init);
+    if (res.status === 429 && attempt < maxRetries) {
+      const retryAfter = parseInt(res.headers.get("retry-after") || "", 10);
+      const delay = retryAfter > 0 ? retryAfter * 1000 : (attempt + 1) * 2000;
+      console.warn(
+        `[SkillEngine] Rate limited (429), retrying in ${delay}ms (attempt ${attempt + 1}/${maxRetries})`
+      );
+      await new Promise((r) => setTimeout(r, delay));
+      continue;
+    }
+    return res;
+  }
+  return fetch(url, init);
+}
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -71,8 +126,6 @@ export async function buildSessionContext(
   const headers = internalHeaders(workspaceCode);
 
   // Fetch profile, recent memories, and relevant memories in parallel
-  // Layer 1: Profile (persistent, small) — loaded every time
-  // Layer 3: Recent memories (last 10) + objective-relevant memories (semantic search)
   const [profileRes, recentRes, keyRes] = await Promise.all([
     fetch(`${appUrl}/api/profile`, {
       method: "GET",
@@ -91,8 +144,6 @@ export async function buildSessionContext(
       signal: AbortSignal.timeout(10000),
     }).catch(() => null),
 
-    // Semantic search: if we have an objective, search for relevant memories
-    // Otherwise fall back to "key facts" generic search
     fetch(`${appUrl}/api/mc/memory`, {
       method: "POST",
       headers,
@@ -105,7 +156,6 @@ export async function buildSessionContext(
     }).catch(() => null),
   ]);
 
-  // Parse responses with graceful fallbacks
   let profile = "No profile loaded.";
   let recentMemories = "No recent memories.";
   let keyMemories = "No key memories.";
@@ -149,12 +199,8 @@ export async function buildSessionContext(
 /**
  * Run a skill as a sub-agent.
  *
- * This is similar to runAgent in mission-engine.ts but:
- * - Uses the skill's SKILL.md content as the system prompt
- * - Injects session context (profile + memories)
- * - Uses the skills tool system (with userId/workspaceCode context)
- * - Executes multiple tool_use blocks in parallel via Promise.all
- * - Auto-saves memory and logs activity after completion
+ * Acquires a concurrency slot (max 2 parallel) before starting the Claude
+ * agent loop. Retries on 429 rate limits. Releases the slot when done.
  */
 export async function runSkillMission(params: {
   skillId: string;
@@ -168,10 +214,34 @@ export async function runSkillMission(params: {
   // 1. Load skill
   const skill = loadSkill(skillId);
 
-  // 2. Build session context (passes objective for relevant memory retrieval)
+  // 2. Acquire concurrency slot (blocks if 2+ skills already running)
+  console.log(
+    `[SkillEngine] Skill "${skillId}" waiting for slot (${_activeSkills}/${MAX_CONCURRENT_SKILLS} active)`
+  );
+  await acquireSlot();
+  console.log(`[SkillEngine] Skill "${skillId}" acquired slot, starting execution`);
+
+  try {
+    return await _executeSkill(skill, objective, userId, workspaceCode, conversationContext);
+  } finally {
+    releaseSlot();
+    console.log(
+      `[SkillEngine] Skill "${skillId}" released slot (${_activeSkills}/${MAX_CONCURRENT_SKILLS} active)`
+    );
+  }
+}
+
+async function _executeSkill(
+  skill: ReturnType<typeof loadSkill>,
+  objective: string,
+  userId: string,
+  workspaceCode: string,
+  conversationContext?: string
+): Promise<MissionResult> {
+  // 3. Build session context
   const sessionContext = await buildSessionContext(userId, workspaceCode, objective);
 
-  // 3. Build system prompt: skill content + user context
+  // 4. Build system prompt
   const systemPrompt = [
     skill.content,
     "\n\n## USER CONTEXT\n",
@@ -180,19 +250,19 @@ export async function runSkillMission(params: {
     `### Key Facts\n${sessionContext.keyMemories}`,
   ].join("");
 
-  // 4. Get tool definitions (skill tools + system tools)
+  // 5. Get tool definitions
   const allToolNames: ToolName[] = Array.from(
     new Set([...skill.tools, ...SYSTEM_TOOLS])
   );
   const tools = getToolDefinitions(allToolNames);
 
-  // 5. Build user message
+  // 6. Build user message
   let userMessage = `OBJECTIVE: ${objective}`;
   if (conversationContext) {
     userMessage += `\n\nCONVERSATION CONTEXT:\n${conversationContext}`;
   }
 
-  // 6. Resolve model name — supports shorthand ("haiku", "sonnet", "opus") or full model IDs
+  // 7. Resolve model
   const model = MODEL_MAP[skill.model] || skill.model || MODEL_MAP.sonnet;
   const maxTurns = skill.maxTurns;
 
@@ -201,13 +271,13 @@ export async function runSkillMission(params: {
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
 
-  // 7. Agent loop with parallel tool execution
+  // 8. Agent loop with parallel tool execution
   const toolContext = { userId, workspaceCode };
   const messages: Array<{ role: string; content: string | ContentBlock[] }> = [
     { role: "user", content: userMessage },
   ];
 
-  let finalResult = "(Skill agent returned empty response)";
+  let finalResult = "";
 
   for (let turn = 0; turn < maxTurns; turn++) {
     const body: Record<string, unknown> = {
@@ -217,12 +287,13 @@ export async function runSkillMission(params: {
       messages,
     };
 
-    // Include tools except on the last turn (force text response)
     if (tools.length > 0 && turn < maxTurns - 1) {
       body.tools = tools;
     }
 
-    const res = await fetch(ANTHROPIC_API_URL, {
+    console.log(`[SkillEngine] ${skill.id} turn ${turn + 1}/${maxTurns} (model: ${model})`);
+
+    const res = await fetchWithRetry(ANTHROPIC_API_URL, {
       method: "POST",
       headers: {
         "x-api-key": apiKey,
@@ -230,11 +301,16 @@ export async function runSkillMission(params: {
         "anthropic-version": "2023-06-01",
       },
       body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.timeout(ANTHROPIC_TIMEOUT_MS),
     });
 
     if (!res.ok) {
       const errText = await res.text().catch(() => "");
+      if (res.status === 429) {
+        throw new Error(
+          `Rate limited by Anthropic API after retries. The skill "${skill.id}" could not complete. Try again in a moment.`
+        );
+      }
       throw new Error(`Anthropic API error ${res.status}: ${errText.slice(0, 300)}`);
     }
 
@@ -251,16 +327,27 @@ export async function runSkillMission(params: {
       // Execute ALL tool_use blocks in parallel
       const toolResults = await Promise.all(
         toolUseBlocks.map(async (toolBlock) => {
-          const result = await executeTool(
-            toolBlock.name!,
-            toolBlock.input || {},
-            toolContext
-          );
-          return {
-            type: "tool_result" as const,
-            tool_use_id: toolBlock.id!,
-            content: result,
-          };
+          try {
+            const result = await executeTool(
+              toolBlock.name!,
+              toolBlock.input || {},
+              toolContext
+            );
+            return {
+              type: "tool_result" as const,
+              tool_use_id: toolBlock.id!,
+              content: result,
+            };
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error(`[SkillEngine] Tool "${toolBlock.name}" failed: ${msg}`);
+            return {
+              type: "tool_result" as const,
+              tool_use_id: toolBlock.id!,
+              content: `Tool error: ${msg}`,
+              is_error: true,
+            };
+          }
         })
       );
 
@@ -273,11 +360,14 @@ export async function runSkillMission(params: {
 
     // Done — extract final text
     finalResult = textBlocks.map((b) => b.text).join("\n\n");
-    if (!finalResult) finalResult = "(Skill agent returned empty response)";
     break;
   }
 
-  // 8. Auto-save memory summarizing what was done
+  if (!finalResult) {
+    finalResult = `(Skill "${skill.id}" completed but returned empty response after ${maxTurns} turns)`;
+  }
+
+  // 9. Auto-save memory
   let memorySaved = false;
   try {
     const memorySummary = finalResult.length > 500
@@ -298,7 +388,7 @@ export async function runSkillMission(params: {
     // Memory save is best-effort
   }
 
-  // 9. Auto-log activity
+  // 10. Auto-log activity
   let activitiesLogged = false;
   try {
     await executeTool(

@@ -1366,7 +1366,7 @@ async function _executeTool(
     }
     // ── Visual deck/carousel/infographic generation ──
     case "generate_deck": {
-      return generateDeckTool(args);
+      return generateDeckTool(args, _sideChannel);
     }
     // ── Reddit research ──
     case "search_reddit": {
@@ -1902,7 +1902,8 @@ async function runMissionTool(
 // ─── Visual Content Generation (HTML → Playwright Screenshots) ──────────────
 
 async function generateDeckTool(
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  _sideChannel: ToolSideChannel
 ): Promise<string> {
   const title = args.title as string;
   const style = (args.style as string) || "dark theme, modern, clean, professional";
