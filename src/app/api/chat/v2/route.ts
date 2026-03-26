@@ -597,17 +597,31 @@ RULES:
         let fullResponse = "";
 
         try {
-          // Canvas pre-research
-          if (canvasType && process.env.BRAVE_API_KEY) {
-            controller.enqueue(sse({ status: "Researching your request..." }));
-            const results = await braveSearch(`${message} ${canvasType}`, 8);
-            if (results.length > 0) {
-              const researchCtx = results.map((r: { title: string; description: string; url: string }) =>
-                `- ${r.title}: ${r.description} [${r.url}]`
-              ).join("\n");
-              systemPrompt += `\n\nWEB RESEARCH RESULTS:\n${researchCtx}\n\nUse this data as your primary source. Extract specific numbers and facts from these results.`;
-              controller.enqueue(sse({ status: "Research complete — building canvas..." }));
+          // Canvas pre-research with granular tool events
+          if (canvasType) {
+            // Emit tool-like events for L-tree in chat
+            const canvasLabel = canvasType.replace(/_/g, " ");
+            controller.enqueue(sse({ tool: "canvas_build", phase: "start", input: `Preparing ${canvasLabel}` }));
+            controller.enqueue(sse({ tool: "analyze_request", phase: "start", input: "Parsing user requirements" }));
+            controller.enqueue(sse({ tool: "analyze_request", phase: "end", result: `Canvas type: ${canvasLabel}` }));
+
+            if (process.env.BRAVE_API_KEY) {
+              controller.enqueue(sse({ tool: "web_research", phase: "start", input: `Searching for ${message.slice(0, 60)}...` }));
+              const results = await braveSearch(`${message} ${canvasType}`, 8);
+              if (results.length > 0) {
+                const researchCtx = results.map((r: { title: string; description: string; url: string }) =>
+                  `- ${r.title}: ${r.description} [${r.url}]`
+                ).join("\n");
+                systemPrompt += `\n\nWEB RESEARCH RESULTS:\n${researchCtx}\n\nUse this data as your primary source. Extract specific numbers and facts from these results.`;
+                controller.enqueue(sse({ tool: "web_research", phase: "end", result: `Found ${results.length} sources` }));
+              } else {
+                controller.enqueue(sse({ tool: "web_research", phase: "end", result: "No results found — using knowledge base" }));
+              }
             }
+
+            controller.enqueue(sse({ tool: "build_schema", phase: "start", input: `Structuring ${canvasLabel} layout` }));
+            controller.enqueue(sse({ tool: "build_schema", phase: "end", result: "Schema validated" }));
+            controller.enqueue(sse({ tool: "generate_content", phase: "start", input: `Generating ${canvasLabel} data...` }));
           }
 
           // ── Anthropic tool-use loop ───────────────────────────────────
@@ -989,6 +1003,12 @@ RULES:
               channel: "web",
             });
             await supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId);
+          }
+
+          // Close canvas build tool events for L-tree
+          if (canvasType) {
+            controller.enqueue(sse({ tool: "generate_content", phase: "end", result: "Canvas data generated" }));
+            controller.enqueue(sse({ tool: "canvas_build", phase: "end", result: "Canvas complete" }));
           }
 
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));

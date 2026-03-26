@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
 import { ChevronRight, ChevronDown, ChevronLeft, Check, Loader2, Download, FileSpreadsheet, FileText, File } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
-import CanvasBlock from "@/components/canvas/CanvasBlock";
+// Canvas blocks now render in sidebar — only ref cards shown in chat
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -380,6 +380,61 @@ function CanvasStreamingIndicator({ rawJson }: { rawJson: string }) {
   );
 }
 
+// ── Canvas reference card (compact in-chat card pointing to sidebar) ─────────
+
+const CANVAS_TYPE_LABELS: Record<string, string> = {
+  comparison_table: "Comparison Table",
+  kanban: "Kanban Board",
+  score_card: "Score Card",
+  content_calendar: "Content Calendar",
+  sequence: "Sequence Builder",
+  pricing_cards: "Pricing Cards",
+  chart: "Chart",
+  timeline: "Timeline",
+  funnel: "Funnel Chart",
+  matrix: "Priority Matrix",
+  checklist: "Checklist",
+  decision_tree: "Decision Tree",
+  swot_grid: "SWOT Grid",
+  radar_chart: "Radar Chart",
+  carousel: "Carousel",
+  metrics_dashboard: "Metrics Dashboard",
+  text_cards: "Text Cards",
+  data_table: "Data Table",
+  structured_doc: "Document",
+  positioning_map: "Positioning Map",
+  infographic: "Infographic",
+  roi_calculator: "ROI Calculator",
+  mermaid: "Diagram",
+};
+
+function CanvasRefCard({ block }: { block: CanvasBlockData }) {
+  const typeLabel = CANVAS_TYPE_LABELS[block.type] || block.type.replace(/_/g, " ");
+  const title = (block.data as Record<string, unknown>).title as string | undefined;
+
+  function openInSidebar() {
+    // Dispatch event to switch sidebar to canvas tab
+    window.dispatchEvent(new CustomEvent("ultron:show-canvas-tab"));
+  }
+
+  return (
+    <button
+      onClick={openInSidebar}
+      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.06] transition-colors text-left group"
+    >
+      <div className="w-8 h-8 rounded-lg bg-[#DA4E24]/10 flex items-center justify-center shrink-0">
+        <ChevronRight className="w-3.5 h-3.5 text-[#DA4E24]" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <p className="text-[12px] font-medium text-white/80 truncate">
+          {title || typeLabel}
+        </p>
+        <p className="text-[10px] text-white/35">{typeLabel} — view in Canvas panel →</p>
+      </div>
+    </button>
+  );
+}
+
 // ── Document download button ────────────────────────────────────────────────
 
 function DocDownloadButton({ payload }: { payload: string }) {
@@ -670,7 +725,7 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
           <CanvasStreamingIndicator rawJson={streamingRawJson} />
         )}
         {blocks.map((block, i) => (
-          <CanvasBlock key={`${block.type}-${i}`} type={block.type} data={block.data} />
+          <CanvasRefCard key={`${block.type}-${i}`} block={block} />
         ))}
       </div>
     );
@@ -707,7 +762,7 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
         <CanvasStreamingIndicator rawJson={streamingRawJson} />
       )}
       {blocks.map((block, i) => (
-        <CanvasBlock key={`${block.type}-${i}`} type={block.type} data={block.data} />
+        <CanvasRefCard key={`${block.type}-${i}`} block={block} />
       ))}
 
     </div>

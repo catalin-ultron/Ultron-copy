@@ -101,7 +101,7 @@ function ChatPageInner() {
       <div
         className="shrink-0 overflow-hidden transition-all duration-500 ease-in-out"
         style={{
-          width: chatIsEmpty ? 0 : builderActive ? "60%" : 350,
+          width: chatIsEmpty ? 0 : builderActive ? "50%" : 350,
           opacity: chatIsEmpty ? 0 : 1,
         }}
       >

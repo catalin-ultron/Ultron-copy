@@ -91,6 +91,14 @@ const CANVAS_TYPES: { id: string; label: string; description: string; icon: Reac
   { id: "decision_tree", label: "Decision Tree", description: "Qualification & logic flows", icon: GitBranch },
   { id: "swot_grid", label: "SWOT Grid", description: "Strategic analysis", icon: Target },
   { id: "radar_chart", label: "Radar Chart", description: "Multi-dimension scoring", icon: Radar },
+  { id: "carousel", label: "Carousel", description: "Slide decks & presentations", icon: Layers },
+  { id: "metrics_dashboard", label: "Metrics Dashboard", description: "KPI dashboards & trends", icon: Activity },
+  { id: "text_cards", label: "Text Cards", description: "Tips, hooks & card grids", icon: Layout },
+  { id: "data_table", label: "Data Table", description: "Structured data & matrices", icon: Table2 },
+  { id: "structured_doc", label: "Document", description: "Proposals & structured docs", icon: FileText },
+  { id: "positioning_map", label: "Positioning Map", description: "Competitive positioning", icon: Compass },
+  { id: "infographic", label: "Infographic", description: "Visual data stories", icon: PieChart },
+  { id: "roi_calculator", label: "ROI Calculator", description: "Cost/benefit analysis", icon: Calculator },
 ];
 
 // Pre-built canvas prompts — kept as fallback for legacy canvas types
@@ -121,7 +129,7 @@ const TEMPLATE_ICON_MAP: Record<string, LucideIcon> = {
   "message-square": MessageSquare, layout: Layout, "dollar-sign": DollarSign,
   calculator: Calculator, flame: Flame, tag: Tag, "pie-chart": PieChart,
   "trending-up": TrendingUp, presentation: Briefcase, "git-merge": GitMerge,
-  "check-square": CheckSquare,
+  "check-square": CheckSquare, grid: Grid3X3, clipboard: CheckSquare,
 };
 
 // Template categories with icons matching the agents modal design

@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react"
 import { supabase } from "@/lib/supabase";
 
 const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
+const CanvasBlock = lazy(() => import("@/components/canvas/CanvasBlock"));
 import MarkdownContent from "@/components/MarkdownContent";
 import { formatRelativeTime } from "@/lib/utils";
 import {
@@ -46,6 +47,14 @@ const CANVAS_META: Record<string, { icon: LucideIcon; label: string }> = {
   decision_tree: { icon: GitBranch, label: "Decision Tree" },
   swot_grid: { icon: Target, label: "SWOT Grid" },
   radar_chart: { icon: Radar, label: "Radar Chart" },
+  carousel: { icon: Monitor, label: "Carousel" },
+  metrics_dashboard: { icon: BarChart3, label: "Metrics Dashboard" },
+  text_cards: { icon: BookOpen, label: "Text Cards" },
+  data_table: { icon: Table2, label: "Data Table" },
+  structured_doc: { icon: FileText, label: "Document" },
+  positioning_map: { icon: Target, label: "Positioning Map" },
+  infographic: { icon: BarChart3, label: "Infographic" },
+  roi_calculator: { icon: ListChecks, label: "ROI Calculator" },
 };
 
 // ── Step icon mapping ──────────────────────────────────────────────────────
@@ -284,7 +293,7 @@ interface AgentActivitySidebarProps {
 
 // ── Top-level panel tabs ──────────────────────────────────────────────────
 
-type PanelTab = "activity" | "deliverables" | "builder";
+type PanelTab = "activity" | "canvas" | "builder";
 
 interface BuilderContent {
   code: string;
@@ -391,30 +400,35 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     function onToolEvent(e: Event) {
       const event = (e as CustomEvent).detail as ChatToolEvent;
       if (event.phase === "start" && event.name === "generate_deck") {
-        // Pre-show a loading state in builder tab
         setBuilderContent(prev => prev || { code: "", title: "Generating..." });
         setPanelTab("builder");
       }
     }
+    // Switch to canvas tab when user clicks ref card in chat
+    function onShowCanvas() {
+      setPanelTab("canvas");
+    }
     window.addEventListener("ultron:builder-content", onBuilderContent);
     window.addEventListener("ultron:chat-tool-event", onToolEvent);
+    window.addEventListener("ultron:show-canvas-tab", onShowCanvas);
     return () => {
       window.removeEventListener("ultron:builder-content", onBuilderContent);
       window.removeEventListener("ultron:chat-tool-event", onToolEvent);
+      window.removeEventListener("ultron:show-canvas-tab", onShowCanvas);
     };
   }, []);
 
-  // Notify parent when builder tab is active/inactive (for layout expansion)
+  // Notify parent when canvas or builder tab is active (for layout expansion)
   useEffect(() => {
-    onBuilderActiveChange?.(panelTab === "builder");
+    onBuilderActiveChange?.(panelTab === "canvas" || panelTab === "builder");
   }, [panelTab, onBuilderActiveChange]);
 
-  // Auto-switch to deliverables tab when first deliverable arrives (once only)
+  // Auto-switch to canvas tab when first deliverable arrives (once only)
   const hasAutoSwitchedRef = useRef(false);
   useEffect(() => {
     if (deliverables.length === 1 && !hasAutoSwitchedRef.current) {
       hasAutoSwitchedRef.current = true;
-      setPanelTab("deliverables");
+      setPanelTab("canvas");
     }
     if (deliverables.length === 0) {
       hasAutoSwitchedRef.current = false;
@@ -544,7 +558,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
   return (
     <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
-      {/* ─── Top-level tab switcher: ACTIVITY | DELIVERABLES ─── */}
+      {/* ─── Top-level tab switcher: ACTIVITY | CANVAS ─── */}
       <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-0">
         <button
           onClick={() => setPanelTab("activity")}
@@ -560,14 +574,17 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           Activity
         </button>
         <button
-          onClick={() => setPanelTab("deliverables")}
+          onClick={() => setPanelTab("canvas")}
           className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-heading uppercase tracking-wider rounded-lg transition-all ${
-            panelTab === "deliverables"
+            panelTab === "canvas"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
               : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
           }`}
         >
-          Deliverables
+          {panelTab === "canvas" && (
+            <span className="w-1.5 h-1.5 rounded-full bg-[#DA4E24] animate-pulse" />
+          )}
+          Canvas
           {deliverables.length > 0 && (
             <span className="text-[10px] font-medium text-[#DA4E24] tabular-nums">
               {deliverables.length}
@@ -583,9 +600,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
             }`}
           >
-            {panelTab === "builder" && (
-              <span className="w-1.5 h-1.5 rounded-full bg-[#DA4E24] animate-pulse" />
-            )}
             Builder
           </button>
         )}
@@ -737,24 +751,27 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         )
       )}
 
-      {/* ─── DELIVERABLES VIEW ─── */}
-      {panelTab === "deliverables" && (
+      {/* ─── CANVAS VIEW — rendered canvas blocks ─── */}
+      {panelTab === "canvas" && (
         <div className="flex-1 overflow-y-auto">
           {deliverables.length === 0 ? (
             <div className="text-center py-16 px-6">
               <FileText className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.15)]" />
               <p className="text-[11px] text-[rgba(255,255,255,0.45)] font-heading mb-1">
-                No deliverables yet
+                No canvases yet
               </p>
               <p className="text-[10px] text-[rgba(255,255,255,0.35)]">
-                Tables, charts, and canvases generated in your conversation will appear here.
+                Visual canvases generated by Ultron will render here.
               </p>
             </div>
           ) : (
-            <div className="p-3 space-y-1.5">
-              {/* Download all */}
+            <div className="p-4 space-y-6">
+              {/* Export all */}
               {deliverables.length > 1 && (
-                <div className="flex items-center justify-end px-1 pb-1">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
+                    {deliverables.length} canvas{deliverables.length !== 1 ? "es" : ""}
+                  </span>
                   <button
                     onClick={downloadAll}
                     className="flex items-center gap-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
@@ -767,35 +784,24 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
               {deliverables.map((d) => {
                 const canvasMeta = CANVAS_META[d.type];
-                const Icon = canvasMeta?.icon || FileText;
-                const typeLabel = canvasMeta?.label || d.type;
+                const typeLabel = canvasMeta?.label || d.type.replace(/_/g, " ");
 
                 return (
-                  <button
-                    key={d.id}
-                    onClick={() => scrollToMessage(d.messageId)}
-                    className="w-full flex items-center gap-3 px-3 py-3 rounded-xl border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.05)] hover:border-[rgba(255,255,255,0.1)] transition-all text-left group"
-                  >
-                    <div className="w-10 h-10 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] flex items-center justify-center flex-shrink-0 group-hover:border-[rgba(255,255,255,0.12)] transition-colors">
-                      <Icon className="w-4 h-4 text-[rgba(255,255,255,0.4)] group-hover:text-[rgba(255,255,255,0.7)] transition-colors" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-medium text-white truncate">
-                        {d.title}
-                      </p>
-                      <p className="text-[10px] text-[rgba(255,255,255,0.4)] truncate mt-0.5">
-                        {d.subtitle || typeLabel}
+                  <div key={d.id} className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-medium text-[rgba(255,255,255,0.6)] uppercase tracking-wider">
+                        {d.title || typeLabel}
                       </p>
                       <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
                         {formatRelativeTime(d.timestamp)}
                       </span>
                     </div>
-                    {d.source === "agent" && d.agentName && (
-                      <span className="text-[9px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.35)] flex-shrink-0">
-                        {d.agentName}
-                      </span>
+                    {d.data && (
+                      <Suspense fallback={<div className="h-24 rounded-xl bg-[rgba(255,255,255,0.02)] animate-pulse" />}>
+                        <CanvasBlock type={d.type} data={d.data} />
+                      </Suspense>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>
