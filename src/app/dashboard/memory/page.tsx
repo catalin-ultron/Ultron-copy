@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import type { Agent } from "@/lib/supabase";
 import { getAgentIcon } from "@/components/mission-control/AgentManager";
 import { formatRelativeTime } from "@/lib/utils";
+import MarkdownContent from "@/components/MarkdownContent";
 import {
   Search,
   Trash2,
@@ -308,21 +309,30 @@ export default function MemoryPage() {
               </div>
 
               {/* Content — truncated by default, expandable */}
-              <button
-                onClick={() => setExpandedId(isExpanded ? null : memory.id)}
-                className="w-full text-left px-4 pb-3"
-              >
-                <p className={`text-[12px] text-[rgba(255,255,255,0.6)] leading-relaxed whitespace-pre-wrap ${
-                  isExpanded ? "" : "line-clamp-3"
-                }`}>
-                  {memory.text}
-                </p>
-                {isLong && (
-                  <span className="inline-flex items-center gap-0.5 mt-1 text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.5)]">
-                    {isExpanded ? <><ChevronUp className="w-3 h-3" /> Show less</> : <><ChevronDown className="w-3 h-3" /> Show more</>}
-                  </span>
+              <div className="px-4 pb-3">
+                {isExpanded ? (
+                  <div className="text-[12px] text-[rgba(255,255,255,0.6)] leading-relaxed prose-sm">
+                    <MarkdownContent content={memory.text} />
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setExpandedId(memory.id)}
+                    className="w-full text-left"
+                  >
+                    <p className="text-[12px] text-[rgba(255,255,255,0.6)] leading-relaxed line-clamp-3">
+                      {memory.text.replace(/[#*_~`>|[\]-]/g, "").replace(/\n{2,}/g, " ").slice(0, 300)}
+                    </p>
+                  </button>
                 )}
-              </button>
+                {isLong && (
+                  <button
+                    onClick={() => setExpandedId(isExpanded ? null : memory.id)}
+                    className="inline-flex items-center gap-0.5 mt-1 text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.5)]"
+                  >
+                    {isExpanded ? <><ChevronUp className="w-3 h-3" /> Show less</> : <><ChevronDown className="w-3 h-3" /> Show more</>}
+                  </button>
+                )}
+              </div>
             </div>
           );
         })}

@@ -29,7 +29,6 @@ export const CURATED_TOOLS = [
   { id: "notion", label: "Notion", icon: StickyNote, description: "Docs and databases" },
   { id: "mailchimp", label: "Mailchimp", icon: Megaphone, description: "Email campaigns" },
   { id: "n8n", label: "n8n", icon: Workflow, description: "Workflow automation" },
-  { id: "slack", label: "Slack", icon: MessageCircle, description: "Team messaging" },
   { id: "telegram", label: "Telegram", icon: Send, description: "Telegram messaging" },
   { id: "spreadsheets", label: "Spreadsheets", icon: Sheet, description: "Google Sheets access" },
   { id: "custom_api", label: "Custom API", icon: Plug, description: "Custom HTTP endpoints" },

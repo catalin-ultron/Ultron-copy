@@ -62,14 +62,11 @@ const INTEGRATIONS: {
   linkUrl?: string;
 }[] = [
   { id: "brave", label: "Brave", logo: "/brave.png", authType: "none" },
-  { id: "reddit", label: "Reddit", logo: "/reddit.png", authType: "none" },
   { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
   { id: "apollo", label: "Apollo", logo: "/apollo.png", authType: "api_key" },
   { id: "apify", label: "Apify", logo: "/apify.png", authType: "api_key" },
   { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key" },
-  { id: "stripe", label: "Stripe", logo: "/stripe.png", authType: "api_key" },
   { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
-  { id: "slack", label: "Slack", logo: "/slack.png", authType: "oauth" },
   { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
   { id: "notion", label: "Notion", logo: "/notion.png", authType: "api_key" },
   { id: "airtable", label: "Airtable", logo: "/airtable.png", authType: "api_key" },
@@ -3121,12 +3118,6 @@ export default function ChatInterface({
                     </button>
                     {plusMenuOpen && (
                       <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50">
-                        {/* Command Center */}
-                        <Link href="/dashboard" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]">
-                          <Crosshair className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
-                          Command Center
-                        </Link>
-
                         {/* Add files or photos */}
                         <button type="button" onClick={() => { setPlusMenuOpen(false); fileInputRef.current?.click(); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.5)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] flex-shrink-0" />
