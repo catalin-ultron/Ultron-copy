@@ -126,7 +126,7 @@ async function execWebSearch(query: string, count = 6): Promise<string> {
 async function execScrapeUrl(url: string): Promise<string> {
   try {
     // SSRF protection: only allow http(s) and block private/localhost URLs
-    const { isUrlSafe } = require("@/lib/security");
+    const { isUrlSafe } = await import("@/lib/security");
     if (!isUrlSafe(url)) {
       return `Blocked: URL "${url}" is not allowed (must be public http/https).`;
     }
