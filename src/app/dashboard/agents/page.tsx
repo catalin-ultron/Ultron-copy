@@ -18,7 +18,7 @@ import ApprovalQueue from "@/components/ApprovalQueue";
 
 type Tab = "agents" | "blueprints" | "deployments" | "approvals";
 
-const DISABLED_TABS: Set<Tab> = new Set(["agents"]);
+const DISABLED_TABS: Set<Tab> = new Set<Tab>(["agents"]);
 
 export default function AgentsPage() {
   const [tab, setTab] = useState<Tab>("blueprints");
