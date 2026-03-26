@@ -17,7 +17,7 @@ export const swotAnalysis: Template = {
     },
   ],
   defaultData: {
-    title: 'SWOT Analysis — [company_name]',
+    title: 'SWOT Analysis -[company_name]',
     strengths: [
       {
         text: 'Strong product-market fit with high NPS (70+)',
@@ -93,8 +93,8 @@ export const swotAnalysis: Template = {
     insights: [
       'Leverage strengths (PMF + unit economics) to counteract threats (funding gap vs. competitor)',
       'Address the single-channel dependency before it becomes a critical vulnerability',
-      'Enterprise feature gaps are the #1 blocker for moving upmarket — prioritize SSO and audit logs',
-      'AI/ML opportunity aligns with founding team expertise — double down here as a differentiator',
+      'Enterprise feature gaps are the #1 blocker for moving upmarket -prioritize SSO and audit logs',
+      'AI/ML opportunity aligns with founding team expertise -double down here as a differentiator',
     ],
   },
 };

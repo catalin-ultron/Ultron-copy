@@ -17,14 +17,14 @@ export const positioningCanvas: Template = {
     },
   ],
   defaultData: {
-    title: 'Positioning Canvas — [product_name]',
+    title: 'Positioning Canvas -[product_name]',
     anchors: [
       {
         dimension: 'Market Maturity',
-        your_product: 'Growth stage — proven product-market fit, scaling GTM',
+        your_product: 'Growth stage -proven product-market fit, scaling GTM',
         competitors: {
-          'Incumbent A': 'Mature — large install base, slower innovation',
-          'Startup B': 'Early stage — still iterating on core product',
+          'Incumbent A': 'Mature -large install base, slower innovation',
+          'Startup B': 'Early stage -still iterating on core product',
         },
       },
       {
@@ -37,7 +37,7 @@ export const positioningCanvas: Template = {
       },
       {
         dimension: 'Budget Sensitivity',
-        your_product: 'Value-oriented — transparent pricing, quick ROI',
+        your_product: 'Value-oriented -transparent pricing, quick ROI',
         competitors: {
           'Incumbent A': 'Premium pricing, long procurement cycles',
           'Startup B': 'Freemium-led, low willingness to pay',
@@ -78,7 +78,7 @@ export const positioningCanvas: Template = {
     ],
     insights: [
       '[product_name] occupies a distinct mid-market position between enterprise and SMB',
-      'The hybrid PLG + sales motion is a competitive moat — neither competitor does both well',
+      'The hybrid PLG + sales motion is a competitive moat -neither competitor does both well',
       'Biggest positioning risk: being perceived as "too complex for SMB, too small for enterprise"',
       'Double down on the "AI + control" narrative to differentiate from both sides',
     ],

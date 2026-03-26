@@ -17,7 +17,7 @@ export const positioningDecisionTree: Template = {
     },
   ],
   defaultData: {
-    title: 'Choose Your Positioning Anchor — [product_name]',
+    title: 'Choose Your Positioning Anchor -[product_name]',
     root: {
       id: 'q0',
       label: 'Is there a dominant, well-known market leader?',
@@ -25,7 +25,7 @@ export const positioningDecisionTree: Template = {
       type: 'question',
       children: [
         {
-          edge_label: 'Yes — dominant leader exists + clear wedge',
+          edge_label: 'Yes -dominant leader exists + clear wedge',
           node: {
             id: 'o_competitive',
             label: 'Competitive Alternative Positioning',
@@ -34,7 +34,7 @@ export const positioningDecisionTree: Template = {
           },
         },
         {
-          edge_label: 'No — or no clear wedge',
+          edge_label: 'No -or no clear wedge',
           node: {
             id: 'q1',
             label: 'Do buyers Google a specific software category?',
@@ -42,7 +42,7 @@ export const positioningDecisionTree: Template = {
             type: 'question',
             children: [
               {
-                edge_label: 'Yes — buyers think in category terms',
+                edge_label: 'Yes -buyers think in category terms',
                 node: {
                   id: 'o_category',
                   label: 'Product Category Positioning',
@@ -51,7 +51,7 @@ export const positioningDecisionTree: Template = {
                 },
               },
               {
-                edge_label: 'No — buyers don\'t search by category',
+                edge_label: 'No -buyers don\'t search by category',
                 node: {
                   id: 'q2',
                   label: 'Can buyers clearly describe what they want to achieve?',
@@ -59,7 +59,7 @@ export const positioningDecisionTree: Template = {
                   type: 'question',
                   children: [
                     {
-                      edge_label: 'Yes — they articulate the job, not the category',
+                      edge_label: 'Yes -they articulate the job, not the category',
                       node: {
                         id: 'o_usecase',
                         label: 'Use Case Positioning',
@@ -68,7 +68,7 @@ export const positioningDecisionTree: Template = {
                       },
                     },
                     {
-                      edge_label: 'No — can\'t articulate the problem',
+                      edge_label: 'No -can\'t articulate the problem',
                       node: {
                         id: 'q3',
                         label: 'Is the dominant solution still manual?',
@@ -76,7 +76,7 @@ export const positioningDecisionTree: Template = {
                         type: 'question',
                         children: [
                           {
-                            edge_label: 'Yes — mostly manual workflows',
+                            edge_label: 'Yes -mostly manual workflows',
                             node: {
                               id: 'o_activity',
                               label: 'Activity Positioning',
@@ -105,9 +105,9 @@ export const positioningDecisionTree: Template = {
       ],
     },
     insights: [
-      'Answer top to bottom. No strategy debates — just yes or no.',
+      'Answer top to bottom. No strategy debates -just yes or no.',
       'Choose based on how buyers think today, not how you want them to think.',
-      'Your positioning can mature: Activity → Use Case → Category → Alternative.',
+      'Your positioning can mature: Activity > Use Case > Category > Alternative.',
     ],
   },
 };

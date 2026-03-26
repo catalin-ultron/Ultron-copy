@@ -209,7 +209,7 @@ function QuoteSection({ items, delay }: { items: InfographicItem[]; delay: numbe
           {(item.value || item.detail) && (
             <p className={cn("mt-2", text.detail)}>
               {item.value && <span className="font-medium">{item.value}</span>}
-              {item.value && item.detail && " — "}
+              {item.value && item.detail && " - "}
               {item.detail}
             </p>
           )}

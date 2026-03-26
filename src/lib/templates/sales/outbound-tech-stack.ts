@@ -31,7 +31,7 @@ export const outboundTechStack: Template = {
     },
   ],
   defaultData: {
-    title: 'Outbound Tech Stack — [product_name]',
+    title: 'Outbound Tech Stack -[product_name]',
     columns: [
       { key: 'category', label: 'Category', type: 'text' },
       { key: 'priority', label: 'Priority', type: 'text' },

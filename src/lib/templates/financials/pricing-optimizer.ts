@@ -85,7 +85,7 @@ export const pricingOptimizer: Template = {
       },
     ],
     insights: [
-      'The Growth tier should be the primary conversion target — highlight it visually and position it as best value',
+      'The Growth tier should be the primary conversion target -highlight it visually and position it as best value',
       'Annual billing discount of 20% encourages commitment and improves cash flow predictability',
       'Enterprise tier with "Contact Sales" creates anchoring and qualifies high-value leads',
       'Consider adding a usage-based component (API calls, seats) to drive natural expansion revenue',

@@ -29,7 +29,7 @@ export const coldOutreachSequence: Template = {
     },
   ],
   defaultData: {
-    sequence_name: 'Cold Outreach — [company]',
+    sequence_name: 'Cold Outreach -[company]',
     steps: [
       {
         step: 1,
@@ -43,7 +43,7 @@ export const coldOutreachSequence: Template = {
         step: 2,
         subject: 'Re: [company]\'s pipeline',
         preview:
-          'Hi [first_name], wanted to follow up on my last note. I put together a short case study showing how a company similar to [company] used [product] to cut their sales cycle by 3 weeks. Happy to share it — just reply "send it" and I\'ll drop it over.',
+          'Hi [first_name], wanted to follow up on my last note. I put together a short case study showing how a company similar to [company] used [product] to cut their sales cycle by 3 weeks. Happy to share it -just reply "send it" and I\'ll drop it over.',
         send_day: 3,
         status: 'active',
       },

@@ -248,7 +248,7 @@ function QuoteLayout({
         {slide.heading}
       </p>
       {slide.body && (
-        <p className={cn("mt-4 text-xs", theme.textFaint)}>— {slide.body}</p>
+        <p className={cn("mt-4 text-xs", theme.textFaint)}>- {slide.body}</p>
       )}
     </div>
   );
@@ -424,7 +424,7 @@ export default function Carousel({
           {/* Swipe hint on first slide */}
           {current === 0 ? (
             <span className={cn("text-[10px]", theme.textFaint)}>
-              Swipe →
+              Swipe
             </span>
           ) : (
             <span className="w-12" />

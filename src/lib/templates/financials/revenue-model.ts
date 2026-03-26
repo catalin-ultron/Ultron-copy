@@ -83,9 +83,9 @@ export const revenueModel: Template = {
       { label: 'Net New MRR', value: '$66,000', percentage: 52.8 },
     ],
     insights: [
-      'MRR growing at 12.5% MoM — on track to hit $2M ARR by Q3 if growth holds',
+      'MRR growing at 12.5% MoM -on track to hit $2M ARR by Q3 if growth holds',
       'LTV:CAC of 4.5:1 indicates healthy unit economics with room to increase acquisition spend',
-      'Gross churn trending down — product improvements are reducing involuntary churn',
+      'Gross churn trending down -product improvements are reducing involuntary churn',
       'Expansion revenue (25.8% of new MRR) should be a priority to push above 30%',
     ],
   },

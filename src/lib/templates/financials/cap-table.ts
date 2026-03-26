@@ -9,7 +9,7 @@ export const capTable: Template = {
   icon: 'pie-chart',
   canvasType: 'data_table',
   defaultData: {
-    title: 'Capitalization Table — Post Series A',
+    title: 'Capitalization Table -Post Series A',
     columns: [
       { key: 'shareholder', label: 'Shareholder', type: 'text' as const },
       { key: 'shareClass', label: 'Share Class', type: 'text' as const },
@@ -64,20 +64,20 @@ export const capTable: Template = {
         shareClass: 'Options (Common)',
         shares: 1000000,
         ownership: 10.0,
-        invested: '—',
+        invested: '-',
         valuation: '$2,500,000',
       },
     ],
     totals: {
       shareholder: 'Total',
-      shareClass: '—',
+      shareClass: '-',
       shares: 10000000,
       ownership: 100.0,
       invested: '$7,050,000',
       valuation: '$25,000,000',
     },
     insights: [
-      'Founders retain 55% combined ownership post-Series A — strong position for future rounds',
+      'Founders retain 55% combined ownership post-Series A -strong position for future rounds',
       'ESOP at 10% is standard; plan to expand to 15% before Series B to attract senior hires',
       'Series A at $25M post-money implies $20M pre-money valuation on ~$1.5M ARR (~13x multiple)',
       'Next round dilution estimate: Series B at $80-100M would dilute existing holders by ~20%',

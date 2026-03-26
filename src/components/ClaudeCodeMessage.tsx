@@ -523,7 +523,7 @@ function CanvasRefCard({ block }: { block: CanvasBlockData }) {
         <p className="text-[12px] font-medium text-white/80 truncate">
           {title || typeLabel}
         </p>
-        <p className="text-[10px] text-white/35">{typeLabel} — view in Canvas panel →</p>
+        <p className="text-[10px] text-white/35">{typeLabel} - view in Canvas panel</p>
       </div>
     </button>
   );

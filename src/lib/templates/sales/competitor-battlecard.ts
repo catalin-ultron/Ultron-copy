@@ -73,7 +73,7 @@ export const competitorBattlecard: Template = {
             score: 5,
           },
           support: {
-            value: 'Tiered support — enterprise only gets dedicated CSM. Long ticket resolution times.',
+            value: 'Tiered support -enterprise only gets dedicated CSM. Long ticket resolution times.',
             score: 5,
           },
           market_position: {
@@ -115,7 +115,7 @@ export const competitorBattlecard: Template = {
     insights: [
       'Lead with ease of use and time-to-value when competing against [competitor_a]',
       'Emphasize integrations depth and support quality against [competitor_b]',
-      'Our pricing transparency is a differentiator — push for early pricing discussions',
+      'Our pricing transparency is a differentiator -push for early pricing discussions',
       'Request a bake-off or pilot when prospect is evaluating all three',
     ],
   },

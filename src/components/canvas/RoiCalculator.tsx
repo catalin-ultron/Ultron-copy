@@ -69,7 +69,7 @@ export interface RoiCalculatorProps {
 // ---------------------------------------------------------------------------
 
 function fmtNum(v: unknown): string {
-  if (v === undefined || v === null) return "—";
+  if (v === undefined || v === null) return "-";
   const n = Number(v);
   if (isNaN(n)) return String(v);
   if (Math.abs(n) >= 1000) return `$${n.toLocaleString()}`;
@@ -78,14 +78,14 @@ function fmtNum(v: unknown): string {
 }
 
 function fmtMoney(v: unknown): string {
-  if (v === undefined || v === null) return "—";
+  if (v === undefined || v === null) return "-";
   const n = Number(v);
   if (isNaN(n)) return String(v);
   return `$${n.toLocaleString()}`;
 }
 
 function fmtPct(v: unknown): string {
-  if (v === undefined || v === null) return "—";
+  if (v === undefined || v === null) return "-";
   const n = Number(v);
   if (isNaN(n)) return String(v);
   return `${n.toLocaleString()}%`;

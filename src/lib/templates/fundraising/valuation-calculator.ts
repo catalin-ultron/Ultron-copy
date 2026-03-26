@@ -9,7 +9,7 @@ export const valuationCalculator: Template = {
   icon: 'calculator',
   canvasType: 'data_table',
   defaultData: {
-    title: 'Valuation Analysis — Multi-Method Comparison',
+    title: 'Valuation Analysis -Multi-Method Comparison',
     columns: [
       { key: 'method', label: 'Method', type: 'text' as const },
       { key: 'input', label: 'Input', type: 'text' as const },
@@ -56,15 +56,15 @@ export const valuationCalculator: Template = {
     ],
     totals: {
       method: 'Implied Range',
-      input: '—',
-      multiple: '—',
+      input: '-',
+      multiple: '-',
       valuation: '$28M – $36M',
     },
     insights: [
-      'ARR Multiple and Comparable Transactions converge around $32-36M — strongest signal for negotiation',
+      'ARR Multiple and Comparable Transactions converge around $32-36M -strongest signal for negotiation',
       'Revenue Multiple gives a floor of $22.5M; use this as your walk-away minimum',
-      'Forward Revenue Multiple of $38.4M is your stretch target — justify with growth trajectory and NRR',
-      'DCF is less relevant at this stage but validates the range — investors will discount heavily',
+      'Forward Revenue Multiple of $38.4M is your stretch target -justify with growth trajectory and NRR',
+      'DCF is less relevant at this stage but validates the range -investors will discount heavily',
       'Recommendation: Target $30-32M pre-money valuation with data to support up to $36M if competitive',
     ],
   },

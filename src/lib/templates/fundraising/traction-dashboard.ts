@@ -2,14 +2,14 @@ import { Template } from '../registry';
 
 export const tractionDashboard: Template = {
   id: 'fundraising-traction-dashboard',
-  name: 'Traction Dashboard — 3 Stages to €1M ARR',
+  name: 'Traction Dashboard -3 Stages to €1M ARR',
   description:
     'Track your startup\'s journey to €1M ARR across three stages: Hustle Mode, Focus Mode, and Expansion Mode. Built on a proven three-stage framework for early-stage SaaS growth.',
   category: 'fundraising',
   icon: 'rocket',
   canvasType: 'metrics_dashboard',
   defaultData: {
-    title: '3 Stages to €1M ARR — Traction Dashboard',
+    title: '3 Stages to €1M ARR -Traction Dashboard',
     period: 'Q1 2026',
     kpis: [
       {
@@ -129,10 +129,10 @@ export const tractionDashboard: Template = {
       },
     ],
     insights: [
-      'Currently in Stage 2 (Focus Mode) at €320K ARR — on track to reach €1M ARR by Q4 2026',
+      'Currently in Stage 2 (Focus Mode) at €320K ARR -on track to reach €1M ARR by Q4 2026',
       'Focus on 1 ICP and 1-2 channels until GTM Playbook V1 is repeatable and predictable',
       'Stage transition from Hustle  Focus happened at €100K ARR after validating founder-led sales',
-      'Key risk: premature expansion into new ICPs before the core playbook is proven — stay disciplined',
+      'Key risk: premature expansion into new ICPs before the core playbook is proven -stay disciplined',
       'At 18% MoM growth, the math works: €320K  €1M ARR in ~7 months if growth holds steady',
     ],
   },

@@ -17,7 +17,7 @@ export const icpScoringMatrix: Template = {
     },
   ],
   defaultData: {
-    title: 'ICP Scoring Matrix — [product_name]',
+    title: 'ICP Scoring Matrix -[product_name]',
     columns: [
       { key: 'segment', label: 'Segment', type: 'text' },
       { key: 'usage', label: 'Usage (1-5)', type: 'text' },

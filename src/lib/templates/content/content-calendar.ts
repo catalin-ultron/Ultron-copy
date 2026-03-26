@@ -17,7 +17,7 @@ export const contentCalendar: Template = {
     },
   ],
   defaultData: {
-    title: '[brand_name] — Weekly Content Calendar',
+    title: '[brand_name] -Weekly Content Calendar',
     week_start: 'Monday',
     entries: [
       {
@@ -144,7 +144,7 @@ export const contentCalendar: Template = {
     insights: [
       'Aim for 2-3 LinkedIn posts, 3-4 tweets, 2 Instagram posts, and 1 blog per week minimum',
       'Repurpose each long-form piece into 3-5 short-form posts across platforms',
-      'Batch content creation on Mondays — schedule the rest of the week in advance',
+      'Batch content creation on Mondays -schedule the rest of the week in advance',
       'Track engagement by day and time to optimize your posting schedule over time',
     ],
   },

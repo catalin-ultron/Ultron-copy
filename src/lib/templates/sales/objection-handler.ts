@@ -111,7 +111,7 @@ export const objectionHandler: Template = {
                   id: 'comp-direct',
                   label: 'Deploy the battlecard',
                   description:
-                    'Pull up the competitor battlecard. Lead with your unique differentiators. Never trash-talk — focus on what makes you different, not what makes them bad.',
+                    'Pull up the competitor battlecard. Lead with your unique differentiators. Never trash-talk -focus on what makes you different, not what makes them bad.',
                   type: 'action',
                 },
               },
@@ -185,8 +185,8 @@ export const objectionHandler: Template = {
       ],
     },
     insights: [
-      'The most common objection (price) is rarely about the actual number — dig deeper',
-      'Always validate the objection before responding: "I hear you — can you tell me more?"',
+      'The most common objection (price) is rarely about the actual number -dig deeper',
+      'Always validate the objection before responding: "I hear you -can you tell me more?"',
       'If you encounter 3+ objections in one call, revisit whether this is a qualified opportunity',
     ],
   },

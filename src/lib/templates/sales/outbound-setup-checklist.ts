@@ -17,7 +17,7 @@ export const outboundSetupChecklist: Template = {
     },
   ],
   defaultData: {
-    title: 'Outbound Setup Checklist — [product_name]',
+    title: 'Outbound Setup Checklist -[product_name]',
     sections: [
       {
         heading: 'Phase 1: Foundation',

@@ -118,8 +118,8 @@ export const gtmChecklist: Template = {
     ],
     insights: [
       '12 of 18 items complete (67%). Focus on the 4 failing items before launch.',
-      'Critical blocker: Demo environment is not ready — escalate with engineering.',
-      'Sales enablement items are mostly green — team is well-prepared.',
+      'Critical blocker: Demo environment is not ready -escalate with engineering.',
+      'Sales enablement items are mostly green -team is well-prepared.',
       'Consider delaying launch by 1 week to close remaining gaps.',
     ],
   },

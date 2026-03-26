@@ -16,7 +16,7 @@ export const fundraisingPipeline: Template = {
         cards: [
           {
             id: 'inv-001',
-            title: 'Accel — Series A',
+            title: 'Accel -Series A',
             subtitle: 'Partner: Sarah Kim',
             score: 72,
             note: 'Strong fit for B2B SaaS. Recent investments in our space. Request warm intro via portfolio company CEO.',
@@ -24,7 +24,7 @@ export const fundraisingPipeline: Template = {
           },
           {
             id: 'inv-002',
-            title: 'Index Ventures — Series A',
+            title: 'Index Ventures -Series A',
             subtitle: 'Partner: Martin Weber',
             score: 68,
             note: 'Active in European SaaS. Published thesis aligns with our GTM. Get intro from founder network.',
@@ -32,10 +32,10 @@ export const fundraisingPipeline: Template = {
           },
           {
             id: 'inv-003',
-            title: 'Point Nine Capital — Series A',
+            title: 'Point Nine Capital -Series A',
             subtitle: 'Partner: Ricardo Sequerra',
             score: 78,
-            note: 'B2B SaaS specialists. Published "SaaS Funding Napkin" — know our metrics well. Direct outreach via LinkedIn.',
+            note: 'B2B SaaS specialists. Published "SaaS Funding Napkin" -know our metrics well. Direct outreach via LinkedIn.',
             tags: ['tier-1', 'saas-specialist'],
           },
         ],
@@ -57,7 +57,7 @@ export const fundraisingPipeline: Template = {
             title: 'Creandum',
             subtitle: 'Partner: Johan Brenner',
             score: 60,
-            note: 'Connected at SaaStr Europa. Sent one-pager. They requested deck — sending tomorrow.',
+            note: 'Connected at SaaStr Europa. Sent one-pager. They requested deck -sending tomorrow.',
             tags: ['tier-2', 'nordics'],
           },
         ],
@@ -121,8 +121,8 @@ export const fundraisingPipeline: Template = {
     insights: [
       'Run a tight process: 2-3 weeks from first meeting to term sheet is ideal',
       'Aim for 2+ term sheets to create competitive tension and improve terms',
-      'Sequoia term sheet sets a strong benchmark — use it to accelerate other conversations',
-      'Prioritize Insight Partners DD — having two tier-1 options maximizes leverage',
+      'Sequoia term sheet sets a strong benchmark -use it to accelerate other conversations',
+      'Prioritize Insight Partners DD -having two tier-1 options maximizes leverage',
       'Keep target list warm: even declined investors today may lead your next round',
     ],
   },

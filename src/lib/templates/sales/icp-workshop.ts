@@ -17,7 +17,7 @@ export const icpWorkshop: Template = {
     },
   ],
   defaultData: {
-    title: 'Ideal Customer Profile Workshop — [product_name]',
+    title: 'Ideal Customer Profile Workshop -[product_name]',
     subtitle: 'Define who you sell to, and who you do not',
     sections: [
       {
@@ -65,10 +65,10 @@ export const icpWorkshop: Template = {
         items: [
           'Company has fewer than 10 employees or no dedicated sales team',
           'Primarily offline or brick-and-mortar business model',
-          'No existing CRM — they need to solve more fundamental problems first',
+          'No existing CRM -they need to solve more fundamental problems first',
           'Extremely long sales cycles (18+ months) with heavy procurement processes',
           'Industry with heavy regulatory requirements we cannot yet support (government, defense)',
-          'Budget expectation below $200/month — indicates low willingness to invest in tooling',
+          'Budget expectation below $200/month -indicates low willingness to invest in tooling',
         ],
       },
     ],

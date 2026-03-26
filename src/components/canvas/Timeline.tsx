@@ -38,7 +38,7 @@ export default function Timeline({ events = [], insights, recommendations }: Tim
           </span>
           {events.length >= 2 && (
             <span className="text-[10px] text-white/20">
-              {events[0].date} — {events[events.length - 1].date}
+              {events[0].date} - {events[events.length - 1].date}
             </span>
           )}
         </div>

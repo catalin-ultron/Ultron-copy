@@ -24,7 +24,7 @@ export const hookGenerator: Template = {
         category: 'Curiosity Gap',
         hook: 'I discovered something about [topic] that nobody talks about.',
         example:
-          'I discovered something about hiring that nobody talks about. The best candidates never apply — here\'s how we find them.',
+          'I discovered something about hiring that nobody talks about. The best candidates never apply -here\'s how we find them.',
         platform: 'linkedin',
         color: '#6366F1',
       },
@@ -33,7 +33,7 @@ export const hookGenerator: Template = {
         category: 'Contrarian Take',
         hook: 'Unpopular opinion: Everything you know about [topic] is wrong.',
         example:
-          'Unpopular opinion: Multitasking isn\'t killing your productivity — context-switching without systems is. Here\'s the difference.',
+          'Unpopular opinion: Multitasking isn\'t killing your productivity -context-switching without systems is. Here\'s the difference.',
         platform: 'twitter',
         color: '#EC4899',
       },
@@ -93,9 +93,9 @@ export const hookGenerator: Template = {
       },
     ],
     insights: [
-      'The first line determines 80% of your engagement — spend 50% of your writing time on the hook',
+      'The first line determines 80% of your engagement -spend 50% of your writing time on the hook',
       'Curiosity Gap and Story Hooks perform best on LinkedIn; Bold Claims and Listicles win on Twitter',
-      'Always deliver on the promise your hook makes — clickbait destroys long-term trust',
+      'Always deliver on the promise your hook makes -clickbait destroys long-term trust',
       'Test 2-3 hook styles per week and track which formats get the most saves and shares',
     ],
   },

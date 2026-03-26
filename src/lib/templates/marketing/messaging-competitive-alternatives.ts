@@ -17,7 +17,7 @@ export const messagingCompetitiveAlternatives: Template = {
     },
   ],
   defaultData: {
-    title: 'Competitive Alternatives — [product_name]',
+    title: 'Competitive Alternatives -[product_name]',
     columns: [
       { key: 'cluster', label: 'Alternative Cluster', type: 'text' },
       { key: 'description', label: 'What They Do', type: 'text' },
@@ -28,25 +28,25 @@ export const messagingCompetitiveAlternatives: Template = {
       {
         cluster: 'Direct Competitors',
         description: '[Other products in your category that solve a similar problem]',
-        pros: '[What they do well — be honest]',
+        pros: '[What they do well -be honest]',
         limitations: '[The specific gap your product fills]',
       },
       {
         cluster: 'Manual Processes',
-        description: '[Spreadsheets, email, Slack — how they handle it without software]',
+        description: '[Spreadsheets, email, Slack -how they handle it without software]',
         pros: '[Free, familiar, no learning curve]',
         limitations: '[Not scalable, error-prone, no visibility]',
       },
       {
         cluster: 'Adjacent Tools / Workarounds',
-        description: '[Tools not built for this but repurposed — e.g., using a PM tool as a CRM]',
+        description: '[Tools not built for this but repurposed -e.g., using a PM tool as a CRM]',
         pros: '[Already in their stack, no new vendor]',
         limitations: '[Missing core features, data fragmentation]',
       },
     ],
     insights: [
       'Build CLUSTERS of alternatives, not just a list of competitors. Include manual processes and workarounds.',
-      'Always acknowledge pros — buyers know alternatives have strengths. Ignoring them kills credibility.',
+      'Always acknowledge pros -buyers know alternatives have strengths. Ignoring them kills credibility.',
       'Each limitation in the Gap column maps to a capability your product should deliver.',
     ],
     recommendations: [

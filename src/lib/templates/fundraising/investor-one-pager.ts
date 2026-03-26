@@ -4,7 +4,7 @@ export const investorOnePager: Template = {
   id: 'fundraising-investor-one-pager',
   name: 'Investor One-Pager',
   description:
-    'A concise one-page overview for investor outreach. Covers the essentials — company, problem, solution, traction, and ask — in a scannable format.',
+    'A concise one-page overview for investor outreach. Covers the essentials -company, problem, solution, traction, and ask -in a scannable format.',
   category: 'fundraising',
   icon: 'file-text',
   canvasType: 'structured_doc',
@@ -17,7 +17,7 @@ export const investorOnePager: Template = {
     },
   ],
   defaultData: {
-    title: '[company_name] — Investor One-Pager',
+    title: '[company_name] -Investor One-Pager',
     sections: [
       {
         heading: 'Company Overview',
@@ -66,7 +66,7 @@ export const investorOnePager: Template = {
       {
         heading: 'The Ask',
         content:
-          'Raising $8M Series A to scale go-to-market, expand the product platform, and reach $6M ARR within 18 months.\n\nUse of Funds:\n• 50% — Sales & Marketing (hire 6 AEs, scale demand gen)\n• 35% — Product & Engineering (new platform capabilities)\n• 15% — G&A & Operations',
+          'Raising $8M Series A to scale go-to-market, expand the product platform, and reach $6M ARR within 18 months.\n\nUse of Funds:\n• 50% -Sales & Marketing (hire 6 AEs, scale demand gen)\n• 35% -Product & Engineering (new platform capabilities)\n• 15% -G&A & Operations',
         highlights: [
           { label: 'Raising', value: '$8M' },
           { label: 'Target ARR', value: '$6M (18mo)' },
@@ -76,7 +76,7 @@ export const investorOnePager: Template = {
     ],
     insights: [
       'Send the one-pager ahead of first meetings to let investors arrive prepared',
-      'Update traction metrics monthly — stale numbers undermine credibility',
+      'Update traction metrics monthly -stale numbers undermine credibility',
       'Pair with a 2-minute Loom video walkthrough for cold outreach to boost response rates',
     ],
   },

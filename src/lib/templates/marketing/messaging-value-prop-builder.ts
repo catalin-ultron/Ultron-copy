@@ -23,16 +23,16 @@ export const messagingValuePropBuilder: Template = {
     },
   ],
   defaultData: {
-    title: 'Value Proposition — [product_name]',
+    title: 'Value Proposition -[product_name]',
     subtitle: 'Connecting product capabilities to customer outcomes for [target_persona].',
     sections: [
       {
         heading: 'Functional Benefits',
         type: 'comparison',
         items: [
-          { label: 'Capability 1', value: '[1st order benefit — direct & most believable]', detail: '[2nd order: what this enables] → [3rd order: business impact]' },
-          { label: 'Capability 2', value: '[1st order benefit]', detail: '[2nd order benefit] → [3rd order benefit]' },
-          { label: 'Capability 3', value: '[1st order benefit]', detail: '[2nd order benefit] → [3rd order benefit]' },
+          { label: 'Capability 1', value: '[1st order benefit -direct & most believable]', detail: '[2nd order: what this enables] > [3rd order: business impact]' },
+          { label: 'Capability 2', value: '[1st order benefit]', detail: '[2nd order benefit] > [3rd order benefit]' },
+          { label: 'Capability 3', value: '[1st order benefit]', detail: '[2nd order benefit] > [3rd order benefit]' },
         ],
       },
       {
@@ -40,7 +40,7 @@ export const messagingValuePropBuilder: Template = {
         type: 'stat',
         items: [
           { label: 'Social Benefit', value: '[How it makes them look to their team/org]', detail: 'Social benefits drive sharing and word-of-mouth', highlight: true },
-          { label: 'Emotional Benefit', value: '[How it makes them feel — relief, confidence, control]', detail: 'Emotional benefits reduce churn and increase advocacy' },
+          { label: 'Emotional Benefit', value: '[How it makes them feel -relief, confidence, control]', detail: 'Emotional benefits reduce churn and increase advocacy' },
         ],
       },
       {
@@ -80,7 +80,7 @@ export const messagingValuePropBuilder: Template = {
     insights: [
       'Benefits are the OPPOSITE of the problems identified in your ICP analysis.',
       'Separate functional (what improves), social (how they look), and emotional (how they feel) benefits.',
-      'Cost of Inaction creates urgency — it\'s the pain of NOT switching, not the benefit of switching.',
+      'Cost of Inaction creates urgency -it\'s the pain of NOT switching, not the benefit of switching.',
     ],
   },
 };

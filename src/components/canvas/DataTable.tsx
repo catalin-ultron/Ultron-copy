@@ -35,7 +35,7 @@ function isNumericType(type?: string): boolean {
 }
 
 function formatCell(value: string | number | undefined): string {
-  if (value === undefined || value === null) return "—";
+  if (value === undefined || value === null) return "-";
   return String(value);
 }
 

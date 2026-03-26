@@ -17,7 +17,7 @@ export const pitchDeckBuilder: Template = {
     },
   ],
   defaultData: {
-    title: '[company_name] — Series A Pitch Deck',
+    title: '[company_name] -Series A Pitch Deck',
     slides: [
       {
         id: 'slide-problem',
@@ -29,14 +29,14 @@ export const pitchDeckBuilder: Template = {
       {
         id: 'slide-solution',
         heading: 'Our Solution',
-        body: '[company_name] solves this by [one-sentence value proposition].\n\nShow, don\'t tell — include a product screenshot or demo GIF. Explain the core mechanism in plain language.',
+        body: '[company_name] solves this by [one-sentence value proposition].\n\nShow, don\'t tell -include a product screenshot or demo GIF. Explain the core mechanism in plain language.',
         layout: 'text' as const,
-        footnote: 'Keep it to one core value prop — save the features for later',
+        footnote: 'Keep it to one core value prop -save the features for later',
       },
       {
         id: 'slide-market',
         heading: 'Market Opportunity',
-        body: 'TAM: $XX billion — [broad market definition]\nSAM: $XX billion — [serviceable segment]\nSOM: $XX million — [realistic 3-year target]',
+        body: 'TAM: $XX billion -[broad market definition]\nSAM: $XX billion -[serviceable segment]\nSOM: $XX million -[realistic 3-year target]',
         layout: 'list' as const,
         items: [
           { label: 'Bottom-up calculation based on [number] target companies × [ARPA]' },
@@ -64,12 +64,12 @@ export const pitchDeckBuilder: Template = {
           { label: 'Notable logos: [Customer A], [Customer B], [Customer C]' },
           { label: 'Key milestone: [recent win or partnership]' },
         ],
-        footnote: 'This is your most important slide — lead with your strongest metric',
+        footnote: 'This is your most important slide -lead with your strongest metric',
       },
       {
         id: 'slide-business-model',
         heading: 'Business Model',
-        body: 'How [company_name] makes money.\n\nPricing: [Pricing model — per seat, usage-based, tiered]\nACVs: $XX,000 average contract value\nUnit Economics: LTV $XXK / CAC $XXK = X:1 ratio\nExpansion: XX% of revenue from upsell/cross-sell',
+        body: 'How [company_name] makes money.\n\nPricing: [Pricing model -per seat, usage-based, tiered]\nACVs: $XX,000 average contract value\nUnit Economics: LTV $XXK / CAC $XXK = X:1 ratio\nExpansion: XX% of revenue from upsell/cross-sell',
         layout: 'text' as const,
         footnote: 'Show a clear path to improving unit economics over time',
       },
@@ -79,17 +79,17 @@ export const pitchDeckBuilder: Template = {
         body: 'Position [company_name] in the market and explain your differentiation.',
         layout: 'do_dont' as const,
         items: [
-          { label: '[company_name]: [Key differentiator 1 — what you do better]', type: 'do' as const },
+          { label: '[company_name]: [Key differentiator 1 -what you do better]', type: 'do' as const },
           { label: 'Incumbent A: [Their weakness or limitation]', type: 'dont' as const },
-          { label: '[company_name]: [Key differentiator 2 — unfair advantage]', type: 'do' as const },
+          { label: '[company_name]: [Key differentiator 2 -unfair advantage]', type: 'do' as const },
           { label: 'Startup B: [Their weakness or trade-off]', type: 'dont' as const },
         ],
-        footnote: 'Acknowledge competition honestly — investors will do their own research',
+        footnote: 'Acknowledge competition honestly -investors will do their own research',
       },
       {
         id: 'slide-team',
         heading: 'Team',
-        body: 'Highlight 3-4 key team members with relevant experience.\n\n[Name] — CEO: [Relevant background, e.g., "Previously VP Sales at Datadog"]\n[Name] — CTO: [Relevant background, e.g., "Built ML infrastructure at Stripe"]\n[Name] — VP Sales: [Relevant background]\n\nAdvisors: [Notable names with relevant expertise]',
+        body: 'Highlight 3-4 key team members with relevant experience.\n\n[Name] -CEO: [Relevant background, e.g., "Previously VP Sales at Datadog"]\n[Name] -CTO: [Relevant background, e.g., "Built ML infrastructure at Stripe"]\n[Name] -VP Sales: [Relevant background]\n\nAdvisors: [Notable names with relevant expertise]',
         layout: 'text' as const,
         footnote: 'Show why THIS team is uniquely positioned to win this market',
       },
@@ -104,12 +104,12 @@ export const pitchDeckBuilder: Template = {
           { label: 'Path to profitability: [Timeline and milestones]' },
           { label: 'Key assumptions: [Growth rate, conversion, expansion]' },
         ],
-        footnote: 'Be realistic — over-promising kills trust in due diligence',
+        footnote: 'Be realistic -over-promising kills trust in due diligence',
       },
       {
         id: 'slide-ask',
         heading: 'The Ask',
-        body: 'Raising $X.XM Series A to:\n\n1. Scale GTM team from X to X reps\n2. Expand product into [new capability]\n3. Hit $X.XM ARR by [date]\n\nUse of funds:\n• XX% — Sales & Marketing\n• XX% — Product & Engineering\n• XX% — Operations & G&A',
+        body: 'Raising $X.XM Series A to:\n\n1. Scale GTM team from X to X reps\n2. Expand product into [new capability]\n3. Hit $X.XM ARR by [date]\n\nUse of funds:\n• XX% -Sales & Marketing\n• XX% -Product & Engineering\n• XX% -Operations & G&A',
         layout: 'text' as const,
         footnote: 'Be specific about milestones this capital unlocks',
       },
@@ -118,7 +118,7 @@ export const pitchDeckBuilder: Template = {
     branding: { name: '[company_name]' },
     insights: [
       'The best pitch decks tell a story: Problem  Solution  Proof  Vision  Ask',
-      'Spend 60% of your time on the Traction and Market slides — these drive investor conviction',
+      'Spend 60% of your time on the Traction and Market slides -these drive investor conviction',
       'Keep the deck to 10-12 slides max; save detail for the appendix and data room',
       'Practice delivering in under 20 minutes to leave time for Q&A',
     ],

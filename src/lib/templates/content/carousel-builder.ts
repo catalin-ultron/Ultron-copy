@@ -39,7 +39,7 @@ export const carouselBuilder: Template = {
       {
         id: 'slide-3',
         heading: '2. Limit Your Typefaces',
-        body: 'Stick to 2 fonts maximum — one for headings, one for body. Consistency builds trust and recognition.',
+        body: 'Stick to 2 fonts maximum -one for headings, one for body. Consistency builds trust and recognition.',
         layout: 'do_dont' as const,
         items: [
           { label: 'Pair a bold sans-serif heading with a clean body font', type: 'do' as const },
@@ -73,7 +73,7 @@ export const carouselBuilder: Template = {
       {
         id: 'slide-6',
         heading: 'Start Applying These Rules Today',
-        body: 'Pick one rule, apply it to your next project, and see the difference. Clean design isn\'t about doing less — it\'s about doing the right things.\n\nFollow for more [topic] tips.',
+        body: 'Pick one rule, apply it to your next project, and see the difference. Clean design isn\'t about doing less -it\'s about doing the right things.\n\nFollow for more [topic] tips.',
         layout: 'cta' as const,
         footnote: 'Save this post for later ',
       },
@@ -83,7 +83,7 @@ export const carouselBuilder: Template = {
     insights: [
       'Carousels get 3x more engagement than static posts on LinkedIn',
       'Keep each slide to one core idea for maximum retention',
-      'Use the first slide as a hook — it determines swipe-through rate',
+      'Use the first slide as a hook -it determines swipe-through rate',
       'End with a clear CTA: follow, save, comment, or share',
     ],
   },

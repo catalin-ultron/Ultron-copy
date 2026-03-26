@@ -31,7 +31,7 @@ export const icpDiscoveryProcess: Template = {
     },
   ],
   defaultData: {
-    title: 'ICP Discovery Process — [product_name]',
+    title: 'ICP Discovery Process -[product_name]',
     root: {
       id: 'start',
       label: 'Ready to analyze customer base?',
@@ -95,7 +95,7 @@ export const icpDiscoveryProcess: Template = {
           edge_label: 'Not enough customers yet',
           node: {
             id: 'hustle',
-            label: 'Stay in hustle mode — acquire ECPs',
+            label: 'Stay in hustle mode -acquire ECPs',
             description: 'Early Customer Profile ≠ ICP. Keep testing until you hit the threshold.',
             type: 'outcome',
           },

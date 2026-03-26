@@ -49,7 +49,7 @@ export const campaignPlanner: Template = {
             preview:
               'A deep-dive article setting up the problem narrative that the campaign addresses. Positions our POV.',
             cta: 'Read the full article',
-            notes: 'SEO target: "how to [topic]" — aim for 1500+ words',
+            notes: 'SEO target: "how to [topic]" -aim for 1500+ words',
           },
           {
             platform: 'Twitter/X',
@@ -82,7 +82,7 @@ export const campaignPlanner: Template = {
             title: 'Launch Email to Full List',
             status: 'draft',
             time: '09:30',
-            hook: 'Introducing [product/feature] — built for teams like yours',
+            hook: 'Introducing [product/feature] -built for teams like yours',
             preview:
               'Full launch email with benefits, social proof, and CTA to sign up or book a demo.',
             cta: 'Get started free / Book a demo',
@@ -108,7 +108,7 @@ export const campaignPlanner: Template = {
             title: 'Customer Testimonial Post',
             status: 'planned',
             time: '10:00',
-            hook: '"This tool saved our team 12 hours per week" — Sarah, VP Sales',
+            hook: '"This tool saved our team 12 hours per week" -Sarah, VP Sales',
             preview:
               'Social proof post featuring an early customer quote and results.',
             cta: 'See how they did it',
@@ -162,9 +162,9 @@ export const campaignPlanner: Template = {
       },
     ],
     insights: [
-      'Heaviest content load is on launch day (Wednesday) — ensure all assets are final by Monday EOD',
+      'Heaviest content load is on launch day (Wednesday) -ensure all assets are final by Monday EOD',
       'Repurpose the blog article into the Twitter thread and LinkedIn post to maximize reach',
-      'Product Hunt launch timing is critical — coordinate team upvotes for the first 2 hours',
+      'Product Hunt launch timing is critical -coordinate team upvotes for the first 2 hours',
       'Track UTM-tagged links per channel to attribute sign-ups back to specific posts',
     ],
   },

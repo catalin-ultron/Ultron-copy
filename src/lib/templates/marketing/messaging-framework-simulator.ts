@@ -30,14 +30,14 @@ export const messagingFrameworkSimulator: Template = {
     },
   ],
   defaultData: {
-    title: 'Messaging Framework — [product_name]',
+    title: 'Messaging Framework -[product_name]',
     slides: [
       {
         id: 'mf1',
-        heading: 'Messaging Framework — [product_name]',
+        heading: 'Messaging Framework -[product_name]',
         body: 'The complete messaging foundation for [product_name] targeting [target_persona] in [industry].\n\nThis framework is the single source of truth for all sales & marketing assets: homepage, sales deck, email sequences, demos, and onboarding.',
         layout: 'title',
-        footnote: 'Swipe through each section →',
+        footnote: 'Swipe through each section >',
       },
       {
         id: 'mf2',
@@ -47,7 +47,7 @@ export const messagingFrameworkSimulator: Template = {
       },
       {
         id: 'mf3',
-        heading: 'Your ICP — [target_persona]',
+        heading: 'Your ICP -[target_persona]',
         layout: 'list',
         items: [
           { label: 'Persona: [target_persona] in [industry] companies' },
@@ -63,15 +63,15 @@ export const messagingFrameworkSimulator: Template = {
         heading: 'Competitive Alternatives',
         layout: 'list',
         items: [
-          { label: 'Cluster 1: [Direct competitors] — Pros: [acknowledge] — Gap: [limitation]' },
-          { label: 'Cluster 2: [Manual processes] — Pros: [acknowledge] — Gap: [limitation]' },
-          { label: 'Cluster 3: [Workarounds/tools] — Pros: [acknowledge] — Gap: [limitation]' },
+          { label: 'Cluster 1: [Direct competitors] -Pros: [acknowledge] -Gap: [limitation]' },
+          { label: 'Cluster 2: [Manual processes] -Pros: [acknowledge] -Gap: [limitation]' },
+          { label: 'Cluster 3: [Workarounds/tools] -Pros: [acknowledge] -Gap: [limitation]' },
         ],
       },
       {
         id: 'mf5',
-        heading: 'Your Product — [product_name]',
-        body: 'Category: [What type of product are you?]\n\nCapability 1: [What they can now DO] → Powered by [features]\nCapability 2: [What they can now DO] → Powered by [features]\nCapability 3: [What they can now DO] → Powered by [features]',
+        heading: 'Your Product -[product_name]',
+        body: 'Category: [What type of product are you?]\n\nCapability 1: [What they can now DO] > Powered by [features]\nCapability 2: [What they can now DO] > Powered by [features]\nCapability 3: [What they can now DO] > Powered by [features]',
         layout: 'text',
       },
       {
@@ -90,7 +90,7 @@ export const messagingFrameworkSimulator: Template = {
       },
       {
         id: 'mf7',
-        heading: 'Your Sales Story — [product_name]',
+        heading: 'Your Sales Story -[product_name]',
         body: '[Market shift] is causing [problem] for [target_persona]. Today they [status quo] but it has [limitations]. [product_name] enables [capabilities] so they can [dream state]. Unlike [alternatives], we [differentiator]. Companies like [proof] see [results].',
         layout: 'quote',
       },

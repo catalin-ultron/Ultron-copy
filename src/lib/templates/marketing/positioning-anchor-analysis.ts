@@ -24,7 +24,7 @@ export const positioningAnchorAnalysis: Template = {
     },
   ],
   defaultData: {
-    title: 'Primary Positioning Anchor Analysis — [product_name]',
+    title: 'Primary Positioning Anchor Analysis -[product_name]',
     columns: [
       { key: 'dimension', label: 'Dimension', type: 'text' },
       { key: 'activity', label: 'Activity Positioning', type: 'text' },
@@ -41,13 +41,13 @@ export const positioningAnchorAnalysis: Template = {
       { dimension: 'Budget ownership', activity: 'No clear budget', useCase: 'Emerging', category: 'Clear budget line item', competitive: 'Budget already allocated' },
       { dimension: 'Search demand', activity: 'None / very low', useCase: 'Problem-based', category: 'Category-based', competitive: 'Competitor-based' },
       { dimension: 'Messaging focus', activity: 'Name the pain', useCase: 'Job-to-be-done + friction', category: 'Differentiation in category', competitive: '"Why us vs X"' },
-      { dimension: 'Proof type', activity: 'Before → After', useCase: 'Workflow Power + Outcomes', category: 'Comparative Proof', competitive: 'Switch & Upgrade Proof' },
+      { dimension: 'Proof type', activity: 'Before > After', useCase: 'Workflow Power + Outcomes', category: 'Comparative Proof', competitive: 'Switch & Upgrade Proof' },
       { dimension: 'Main GTM goal', activity: 'Create awareness', useCase: 'Own the use case', category: 'Win comparisons', competitive: 'Steal demand from leader' },
     ],
     insights: [
       'Analyze [product_name] against each dimension to determine where your product fits today.',
       'Choose your anchor based on how buyers think, not how you want them to think.',
-      'Your positioning can evolve: Activity → Use Case → Category → Competitive Alternative as the market matures.',
+      'Your positioning can evolve: Activity > Use Case > Category > Competitive Alternative as the market matures.',
     ],
     recommendations: [
       'If buyers don\'t Google a category for your solution, you are likely Activity or Use Case.',

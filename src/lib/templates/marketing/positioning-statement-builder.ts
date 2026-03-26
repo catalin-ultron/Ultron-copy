@@ -31,14 +31,14 @@ export const positioningStatementBuilder: Template = {
     },
   ],
   defaultData: {
-    title: 'Positioning Statement — [product_name]',
+    title: 'Positioning Statement -[product_name]',
     subtitle: 'Primary: [primary_anchor] | Secondary: [secondary_angle]',
     sections: [
       {
         heading: 'Market Understanding',
         content: 'The foundational inputs that shape your positioning.',
         items: [
-          'Target ICP: [Describe your ideal customer — role, company size, industry, stage]',
+          'Target ICP: [Describe your ideal customer -role, company size, industry, stage]',
           'Job-to-be-done: [What do they want to achieve?]',
           'Core Problem: [Why is this difficult today, regardless of solution?]',
           'Status Quo: [What do they currently use to solve this?]',
@@ -57,7 +57,7 @@ export const positioningStatementBuilder: Template = {
       },
       {
         heading: 'Your Positioning Anchors',
-        content: 'Primary Anchor: [primary_anchor] — this classifies your product.\nSecondary Angle: [secondary_angle] — this differentiates you inside the anchor.',
+        content: 'Primary Anchor: [primary_anchor] -this classifies your product.\nSecondary Angle: [secondary_angle] -this differentiates you inside the anchor.',
         type: 'highlight',
       },
       {
@@ -72,7 +72,7 @@ export const positioningStatementBuilder: Template = {
       },
       {
         heading: 'One-Sentence Positioning (Market-Facing)',
-        content: '[Fill in based on your primary anchor template — see positioning templates for the right format]',
+        content: '[Fill in based on your primary anchor template -see positioning templates for the right format]',
         type: 'callout',
       },
     ],
@@ -84,7 +84,7 @@ export const positioningStatementBuilder: Template = {
     insights: [
       'Complete the market understanding section first. The inputs determine the output.',
       'Test your one-liner on 5+ ICP members. If they need explanation, it\'s too vague.',
-      'Positioning is not a tagline — it\'s a strategic decision that shapes your entire GTM.',
+      'Positioning is not a tagline -it\'s a strategic decision that shapes your entire GTM.',
     ],
   },
 };

@@ -39,9 +39,9 @@ export const channelStrategyMatrix: Template = {
     },
     insights: [
       'Start with Quick Wins to build momentum and prove ROI to leadership',
-      'SEO is the highest-impact Strategic Bet — invest early, it compounds',
-      'Deprioritize print and generic display — low ROI for B2B SaaS',
-      'Optimize retargeting ads — good efficiency but requires ongoing management',
+      'SEO is the highest-impact Strategic Bet -invest early, it compounds',
+      'Deprioritize print and generic display -low ROI for B2B SaaS',
+      'Optimize retargeting ads -good efficiency but requires ongoing management',
     ],
   },
 };

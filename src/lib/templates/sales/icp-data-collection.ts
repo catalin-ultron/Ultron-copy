@@ -17,7 +17,7 @@ export const icpDataCollection: Template = {
     },
   ],
   defaultData: {
-    title: 'ICP Data Collection — [product_name]',
+    title: 'ICP Data Collection -[product_name]',
     sections: [
       {
         heading: 'Customer Data Sources',

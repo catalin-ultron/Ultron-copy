@@ -81,7 +81,7 @@ export const infographicBuilder: Template = {
           {
             label: 'DAU/MAU Ratio',
             value: '> 40%',
-            detail: 'Stickiness metric — measures daily engagement among monthly users',
+            detail: 'Stickiness metric -measures daily engagement among monthly users',
           },
           {
             label: 'Time to Value',
@@ -138,7 +138,7 @@ export const infographicBuilder: Template = {
     ],
     source: 'Compiled from OpenView, Bessemer, SaaStr, and KeyBanc benchmarks (2025)',
     insights: [
-      'Focus on NRR above all else — it compounds and reduces dependency on new logos',
+      'Focus on NRR above all else -it compounds and reduces dependency on new logos',
       'Track leading indicators (activation, engagement) not just lagging ones (churn, revenue)',
       'Benchmark against your stage, not just top-quartile public companies',
       'The Rule of 40 matters most from Series B onward; pre-Series A focus on growth rate alone',

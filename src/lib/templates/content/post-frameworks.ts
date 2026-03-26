@@ -4,19 +4,19 @@ export const postFrameworks: Template = {
   id: 'content-post-frameworks',
   name: 'Post Frameworks',
   description:
-    'A collection of proven copywriting frameworks adapted for social media. AIDA, PAS, BAB, 4Ps, and STAR — each with structure and examples.',
+    'A collection of proven copywriting frameworks adapted for social media. AIDA, PAS, BAB, 4Ps, and STAR -each with structure and examples.',
   category: 'content',
   icon: 'layout',
   canvasType: 'text_cards',
   defaultData: {
-    title: 'Post Frameworks — Write Better Content, Faster',
+    title: 'Post Frameworks -Write Better Content, Faster',
     cards: [
       {
         id: 'framework-aida',
         category: 'AIDA',
         hook: 'Attention  Interest  Desire  Action',
         example:
-          'A: "90% of startups fail at marketing — not product."\n\nI: "After analyzing 200+ failed launches, one pattern emerged: they built first, marketed never."\n\nD: "Imagine having a pipeline of qualified leads before you write a single line of code."\n\nA: "Download our pre-launch marketing playbook (link in comments)."',
+          'A: "90% of startups fail at marketing -not product."\n\nI: "After analyzing 200+ failed launches, one pattern emerged: they built first, marketed never."\n\nD: "Imagine having a pipeline of qualified leads before you write a single line of code."\n\nA: "Download our pre-launch marketing playbook (link in comments)."',
         platform: 'linkedin',
         color: '#6366F1',
       },
@@ -25,7 +25,7 @@ export const postFrameworks: Template = {
         category: 'PAS',
         hook: 'Problem  Agitation  Solution',
         example:
-          'P: "You spend 3 hours writing a post. It gets 12 likes. You wonder why you bother."\n\nA: "Meanwhile, others with half your expertise are going viral. The algorithm feels rigged. Your content disappears into the void."\n\nS: "The difference isn\'t talent — it\'s structure. Here are 3 frameworks that turned my engagement around in 30 days."',
+          'P: "You spend 3 hours writing a post. It gets 12 likes. You wonder why you bother."\n\nA: "Meanwhile, others with half your expertise are going viral. The algorithm feels rigged. Your content disappears into the void."\n\nS: "The difference isn\'t talent -it\'s structure. Here are 3 frameworks that turned my engagement around in 30 days."',
         platform: 'linkedin',
         color: '#EC4899',
       },
@@ -58,10 +58,10 @@ export const postFrameworks: Template = {
       },
     ],
     insights: [
-      'PAS is the highest-converting framework for posts that sell — lead with pain, then offer relief',
+      'PAS is the highest-converting framework for posts that sell -lead with pain, then offer relief',
       'AIDA works best for announcing new products or features; BAB is ideal for personal stories',
       'STAR is perfect for case studies and experience-based content that builds credibility',
-      'Mix frameworks throughout the week — repetitive structure becomes invisible to your audience',
+      'Mix frameworks throughout the week -repetitive structure becomes invisible to your audience',
       'Always write the hook first, then choose the framework that fits the message',
     ],
   },

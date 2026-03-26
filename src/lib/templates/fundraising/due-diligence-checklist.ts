@@ -163,9 +163,9 @@ export const dueDiligenceChecklist: Template = {
       },
     ],
     insights: [
-      'Start preparing the data room 4-6 weeks before fundraising — last-minute scrambles signal operational weakness',
+      'Start preparing the data room 4-6 weeks before fundraising -last-minute scrambles signal operational weakness',
       'Organize all documents in a shared data room (Notion, Google Drive, or Docsend) with clear folder structure',
-      'Flag any missing items early and disclose known issues proactively — surprises kill deals',
+      'Flag any missing items early and disclose known issues proactively -surprises kill deals',
       'Assign an internal owner for each section to ensure completeness and timely updates',
     ],
   },

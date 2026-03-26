@@ -112,8 +112,8 @@ export const launchReadiness: Template = {
     ],
     insights: [
       '13 of 16 items are green or yellow. 1 critical blocker: launch video.',
-      'All technical infrastructure items are green — engineering is ready.',
-      'Marketing assets are the biggest risk area — monitor closely.',
+      'All technical infrastructure items are green -engineering is ready.',
+      'Marketing assets are the biggest risk area -monitor closely.',
       'Recommend a launch day war room from 8am-12pm with all team leads.',
     ],
   },

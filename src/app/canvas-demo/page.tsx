@@ -40,7 +40,7 @@ const comparisonData = {
   insights: [
     "Relevance AI scores highest on features (9/10) with its multi-step chain builder, but has the steepest learning curve.",
     "Zapier dominates integrations (10/10) with 7,000+ apps but scores lowest on customer support.",
-    "Lindy.ai offers the best ease-of-use (9/10) — ideal for non-technical operators who need quick deployment.",
+    "Lindy.ai offers the best ease-of-use (9/10) -ideal for non-technical operators who need quick deployment.",
   ],
 };
 
@@ -81,9 +81,9 @@ const kanbanData = {
     },
   ],
   insights: [
-    "Pipeline is top-heavy — 3 leads in New vs. 2 in Qualified. Focus on moving DataPrime and CloudBase forward.",
+    "Pipeline is top-heavy -3 leads in New vs. 2 in Qualified. Focus on moving DataPrime and CloudBase forward.",
     "Average deal score increases sharply from Contacted (60) to Qualified (80). The qualification criteria are working.",
-    "Won deals average 92.5 score — any lead above 80 should be fast-tracked to close.",
+    "Won deals average 92.5 score -any lead above 80 should be fast-tracked to close.",
   ],
 };
 
@@ -91,16 +91,16 @@ const scoreCardData = {
   title: "SEO Health Check",
   overallScore: 72,
   metrics: [
-    { name: "Page Speed", score: 85, detail: "Desktop 92ms, Mobile 1.8s — above average for SaaS sites", status: "good" as const },
+    { name: "Page Speed", score: 85, detail: "Desktop 92ms, Mobile 1.8s -above average for SaaS sites", status: "good" as const },
     { name: "Mobile Usability", score: 91, detail: "All pages mobile-friendly, responsive design verified across 12 breakpoints", status: "good" as const },
     { name: "SSL Certificate", score: 100, detail: "Valid TLS 1.3, HSTS enabled, no mixed content warnings", status: "good" as const },
-    { name: "Indexing", score: 45, detail: "23 pages indexed of 48 total — sitemap needs update, orphan pages detected", status: "warning" as const },
-    { name: "Backlinks", score: 32, detail: "47 referring domains, DR 28 — need link building campaign urgently", status: "critical" as const },
+    { name: "Indexing", score: 45, detail: "23 pages indexed of 48 total -sitemap needs update, orphan pages detected", status: "warning" as const },
+    { name: "Backlinks", score: 32, detail: "47 referring domains, DR 28 -need link building campaign urgently", status: "critical" as const },
     { name: "Core Web Vitals", score: 68, detail: "LCP 2.4s (needs work), FID 95ms (good), CLS 0.08 (good)", status: "warning" as const },
   ],
   insights: [
     "Backlinks are the biggest weakness (32/100). A targeted link-building campaign could boost DR from 28 to 40+ in 90 days.",
-    "25 pages are not indexed — check for noindex tags, thin content, and missing internal links.",
+    "25 pages are not indexed -check for noindex tags, thin content, and missing internal links.",
     "Core Web Vitals LCP of 2.4s is borderline. Optimizing hero images and deferring non-critical JS would improve this.",
   ],
 };
@@ -220,41 +220,41 @@ const calendarData = {
     },
   ],
   insights: [
-    "LinkedIn and blog content dominate the schedule — consider adding more Twitter threads for reach.",
+    "LinkedIn and blog content dominate the schedule -consider adding more Twitter threads for reach.",
     "Saturday (Mar 22) has no content planned. Weekend posts on LinkedIn get 18% higher engagement.",
-    "3 of 8 posts are still in draft — finalize by Thursday to maintain the publishing cadence.",
+    "3 of 8 posts are still in draft -finalize by Thursday to maintain the publishing cadence.",
   ],
 };
 
 const sequenceData = {
-  sequence_name: "Cold Outreach — SaaS Decision Makers",
+  sequence_name: "Cold Outreach -SaaS Decision Makers",
   steps: [
     {
       step: 1,
       subject: "Quick question about {{company}} growth",
-      preview: "Hi {{first_name}}, I noticed {{company}} just raised Series A — congrats! I work with similar-stage companies to automate their outbound pipeline using AI agents. Would a 15-min demo be useful?",
+      preview: "Hi {{first_name}}, I noticed {{company}} just raised Series A -congrats! I work with similar-stage companies to automate their outbound pipeline using AI agents. Would a 15-min demo be useful?",
       send_day: 1,
       status: "sent" as const,
     },
     {
       step: 2,
-      subject: "Re: {{company}} — case study inside",
-      preview: "Following up on my last note. Thought you might find this relevant — we helped DataPrime go from 20 to 85 qualified leads/month using autonomous AI agents. Here's the full breakdown...",
+      subject: "Re: {{company}} -case study inside",
+      preview: "Following up on my last note. Thought you might find this relevant -we helped DataPrime go from 20 to 85 qualified leads/month using autonomous AI agents. Here's the full breakdown...",
       send_day: 4,
       status: "active" as const,
     },
     {
       step: 3,
-      subject: "Last one — free audit for {{company}}",
+      subject: "Last one -free audit for {{company}}",
       preview: "I know you're busy so I'll keep this short. We're offering a free pipeline audit for high-growth SaaS companies this month. No strings attached. If the timing isn't right, no worries at all.",
       send_day: 7,
       status: "draft" as const,
     },
   ],
   insights: [
-    "Step 1 has a 34% open rate — the personalized Series A mention is driving opens. Keep this pattern.",
+    "Step 1 has a 34% open rate -the personalized Series A mention is driving opens. Keep this pattern.",
     "3-day gap between Step 1 and 2 is optimal. Data shows reply rates drop 40% with gaps over 5 days.",
-    "Consider adding a Step 4 with a LinkedIn connection request for non-responders — multi-channel increases reply rates by 28%.",
+    "Consider adding a Step 4 with a LinkedIn connection request for non-responders -multi-channel increases reply rates by 28%.",
   ],
 };
 
@@ -305,9 +305,9 @@ const pricingData = {
     },
   ],
   insights: [
-    "Ultron Max offers the most features per dollar at $79/mo — 2.5x cheaper than Relevance AI with equivalent capabilities.",
+    "Ultron Max offers the most features per dollar at $79/mo -2.5x cheaper than Relevance AI with equivalent capabilities.",
     "Lindy.ai Pro lacks API access and custom workflows, limiting it to simple use cases only.",
-    "Relevance AI Business at $199/mo doesn't include dedicated support — a surprising gap at that price point.",
+    "Relevance AI Business at $199/mo doesn't include dedicated support -a surprising gap at that price point.",
   ],
 };
 
@@ -325,7 +325,7 @@ const lineChartData = {
     { name: "Aug", value: 35500 },
   ],
   insights: [
-    "Revenue grew 196% from Jan ($12K) to Aug ($35.5K) — strong month-over-month acceleration.",
+    "Revenue grew 196% from Jan ($12K) to Aug ($35.5K) -strong month-over-month acceleration.",
     "April dip to $17.2K correlates with the Q1 churn spike. Retention improvements in May drove recovery.",
   ],
 };
@@ -341,7 +341,7 @@ const barChartData = {
     { name: "Pricing", value: 88 },
   ],
   insights: [
-    "AI Quality (92) is our strongest differentiator — lean into this in positioning and sales collateral.",
+    "AI Quality (92) is our strongest differentiator -lean into this in positioning and sales collateral.",
     "Support (70) is the weakest score. Hiring 2 more support engineers would close this gap.",
   ],
 };
@@ -356,21 +356,21 @@ const pieChartData = {
     { name: "Others", value: 25 },
   ],
   insights: [
-    "Zapier holds 42% market share but their AI capabilities are limited — this is our entry point.",
-    "The 'Others' segment (25%) represents fragmented small players — ripe for consolidation.",
+    "Zapier holds 42% market share but their AI capabilities are limited -this is our entry point.",
+    "The 'Others' segment (25%) represents fragmented small players -ripe for consolidation.",
   ],
 };
 
 const timelineData = {
   events: [
-    { date: "Mar 2024", title: "Seed Round", description: "Raised $2.5M seed led by Gradient Ventures. Focused on building core AI agent infrastructure and assembling the founding team.", color: "#34C759" },
-    { date: "Jul 2024", title: "Product Launch", description: "Launched v1.0 with 5 AI agents: Sentinel, Cortex, Specter, Striker, Pulse. Onboarded first 50 beta customers.", color: "#0098F3" },
-    { date: "Nov 2024", title: "Series A", description: "Closed $12M Series A at $60M valuation. Expanding team to 25 people, building enterprise features and SOC2.", color: "#AF52DE" },
-    { date: "Feb 2025", title: "Enterprise Launch", description: "Deployed for 3 Fortune 500 companies. Launched SOC2 compliance, SSO, advanced analytics, and custom agent builder.", color: "#FFD60A" },
+    { date: "Mar 2024", title: "Seed Round", description: "Raised $2.5M seed led by Gradient Ventures. Focused on building core AI agent infrastructure and assembling the founding team.", color: "#22c55e" },
+    { date: "Jul 2024", title: "Product Launch", description: "Launched v1.0 with 5 AI agents: Sentinel, Cortex, Specter, Striker, Pulse. Onboarded first 50 beta customers.", color: "#3b82f6" },
+    { date: "Nov 2024", title: "Series A", description: "Closed $12M Series A at $60M valuation. Expanding team to 25 people, building enterprise features and SOC2.", color: "#a855f7" },
+    { date: "Feb 2025", title: "Enterprise Launch", description: "Deployed for 3 Fortune 500 companies. Launched SOC2 compliance, SSO, advanced analytics, and custom agent builder.", color: "#f59e0b" },
     { date: "Mar 2026", title: "Platform v3.0", description: "Canvas visual components, client portal, deployment system, and composable agent architecture. 500+ active teams.", color: "#DA4E24" },
   ],
   insights: [
-    "18 months from seed to enterprise deployment — faster than industry average of 24 months.",
+    "18 months from seed to enterprise deployment -faster than industry average of 24 months.",
     "Revenue milestone: $0 to $500K ARR in first 8 months post-launch.",
     "Next milestone: Platform v4.0 with marketplace for third-party agent templates (Q3 2026).",
   ],
@@ -385,7 +385,7 @@ const funnelData = {
   ],
   insights: [
     "25.6% visitor-to-signup rate is strong (industry avg: 15-20%). The landing page is converting well.",
-    "Signup-to-activation drop-off is 43.7% — onboarding flow needs improvement. Consider adding guided setup wizard.",
+    "Signup-to-activation drop-off is 43.7% -onboarding flow needs improvement. Consider adding guided setup wizard.",
     "3.4% overall conversion rate translates to ~$33.6K MRR at $80/mo average. Target: improve activation to get to $50K MRR.",
   ],
 };
@@ -397,11 +397,11 @@ const matrixData = {
   quadrants: ["Quick Wins", "Strategic Bets", "Deprioritize", "Optimize"] as [string, string, string, string],
   items: {
     tl: [
-      { name: "LinkedIn organic posts", description: "3x/week thought leadership — already generating 40% of inbound" },
+      { name: "LinkedIn organic posts", description: "3x/week thought leadership -already generating 40% of inbound" },
       { name: "Email nurture drips", description: "Automated sequences for trial users, 22% conversion rate" },
     ],
     tr: [
-      { name: "Podcast launch", description: "Weekly B2B GTM podcast — high authority building, 6-month ramp" },
+      { name: "Podcast launch", description: "Weekly B2B GTM podcast -high authority building, 6-month ramp" },
       { name: "Partner ecosystem", description: "Co-sell with HubSpot/Salesforce partners, complex but high LTV" },
     ],
     bl: [
@@ -409,14 +409,14 @@ const matrixData = {
       { name: "Trade show booths", description: "$15K+ per event, inconsistent lead quality" },
     ],
     br: [
-      { name: "Google Ads", description: "Running but CPA is $180 — needs landing page optimization" },
+      { name: "Google Ads", description: "Running but CPA is $180 -needs landing page optimization" },
       { name: "Cold outbound", description: "2% reply rate, improve targeting and personalization" },
     ],
   },
   insights: [
-    "LinkedIn organic and email nurture are your highest-ROI channels right now — double down on content velocity.",
+    "LinkedIn organic and email nurture are your highest-ROI channels right now -double down on content velocity.",
     "Google Ads CPA of $180 is 2x target. A/B test landing pages before increasing spend.",
-    "Podcast is a 6-month play but compounds — start now for Q4 pipeline impact.",
+    "Podcast is a 6-month play but compounds -start now for Q4 pipeline impact.",
   ],
 };
 
@@ -428,7 +428,7 @@ const checklistData = {
       items: [
         { label: "ICP clearly defined with firmographic + behavioral criteria", status: "pass" as const, detail: "3 ICP segments documented with scoring model" },
         { label: "Value proposition tested with 10+ prospects", status: "pass" as const, detail: "Win rate improved 18% after positioning refresh" },
-        { label: "Competitive battle cards up to date", status: "warning" as const, detail: "Last updated 45 days ago — Lindy.ai launched new features since" },
+        { label: "Competitive battle cards up to date", status: "warning" as const, detail: "Last updated 45 days ago -Lindy.ai launched new features since" },
         { label: "Pricing page reflects current packaging", status: "fail" as const, detail: "Enterprise tier still shows old feature set" },
       ],
     },
@@ -437,14 +437,14 @@ const checklistData = {
       items: [
         { label: "CRM pipeline stages match buyer journey", status: "pass" as const },
         { label: "Lead scoring model active and calibrated", status: "pass" as const, detail: "MQL threshold set at 65, validated against last 200 conversions" },
-        { label: "Sales playbook documented for each ICP", status: "warning" as const, detail: "Only 2 of 3 ICPs have playbooks — mid-market segment missing" },
+        { label: "Sales playbook documented for each ICP", status: "warning" as const, detail: "Only 2 of 3 ICPs have playbooks -mid-market segment missing" },
         { label: "Demo environment stable and up to date", status: "pass" as const },
       ],
     },
     {
       name: "Content & Demand Gen",
       items: [
-        { label: "Blog publishing cadence ≥ 2x/week", status: "fail" as const, detail: "Currently averaging 0.8 posts/week — content team understaffed" },
+        { label: "Blog publishing cadence ≥ 2x/week", status: "fail" as const, detail: "Currently averaging 0.8 posts/week -content team understaffed" },
         { label: "Email sequences for each funnel stage", status: "pass" as const },
         { label: "Case studies for top 2 verticals", status: "warning" as const, detail: "Have SaaS case study, missing fintech vertical" },
         { label: "SEO keyword strategy documented", status: "pass" as const, detail: "Targeting 45 keywords, ranking page 1 for 12" },
@@ -452,9 +452,9 @@ const checklistData = {
     },
   ],
   insights: [
-    "Overall readiness is 67% — the pricing page and blog cadence are the two critical blockers to fix this week.",
+    "Overall readiness is 67% -the pricing page and blog cadence are the two critical blockers to fix this week.",
     "Sales infrastructure is the strongest area (75%). Positioning needs the competitive battle cards refreshed.",
-    "Missing mid-market playbook is a risk — this segment represents 35% of pipeline.",
+    "Missing mid-market playbook is a risk -this segment represents 35% of pipeline.",
   ],
 };
 
@@ -467,7 +467,7 @@ const decisionTreeData = {
     type: "question" as const,
     children: [
       {
-        edge_label: "Yes — ICP match confirmed",
+        edge_label: "Yes -ICP match confirmed",
         node: {
           id: "q2",
           label: "Has the lead shown buying intent?",
@@ -475,7 +475,7 @@ const decisionTreeData = {
           type: "question" as const,
           children: [
             {
-              edge_label: "Yes — high intent signals",
+              edge_label: "Yes -high intent signals",
               node: {
                 id: "a1",
                 label: "Route to AE for immediate outreach",
@@ -486,7 +486,7 @@ const decisionTreeData = {
                     edge_label: "After qualification call",
                     node: {
                       id: "o1",
-                      label: "SQL — Add to pipeline with deal score",
+                      label: "SQL -Add to pipeline with deal score",
                       description: "Expected close rate: 35%. Average deal size: $18K ARR.",
                       type: "outcome" as const,
                     },
@@ -495,7 +495,7 @@ const decisionTreeData = {
               },
             },
             {
-              edge_label: "No — low/no intent",
+              edge_label: "No -low/no intent",
               node: {
                 id: "a2",
                 label: "Enroll in nurture sequence",
@@ -506,7 +506,7 @@ const decisionTreeData = {
                     edge_label: "After nurture completes",
                     node: {
                       id: "o2",
-                      label: "MQL — Re-evaluate after engagement scoring",
+                      label: "MQL -Re-evaluate after engagement scoring",
                       description: "Move to AE queue if engagement score exceeds 65.",
                       type: "outcome" as const,
                     },
@@ -518,18 +518,18 @@ const decisionTreeData = {
         },
       },
       {
-        edge_label: "No — outside ICP",
+        edge_label: "No -outside ICP",
         node: {
           id: "a3",
           label: "Tag as non-ICP, add to general newsletter",
-          description: "Don't discard — 12% of non-ICP leads convert through referrals",
+          description: "Don't discard -12% of non-ICP leads convert through referrals",
           type: "action" as const,
           children: [
             {
               edge_label: "Result",
               node: {
                 id: "o3",
-                label: "Passive — Monitor for ICP changes",
+                label: "Passive -Monitor for ICP changes",
                 description: "Re-evaluate if company raises funding or enters target vertical.",
                 type: "outcome" as const,
               },
@@ -540,8 +540,8 @@ const decisionTreeData = {
     ],
   },
   insights: [
-    "High-intent ICP leads have a 35% close rate — the 4-hour SLA is critical, response time drops close rate 10% per hour after that.",
-    "12% of non-ICP leads convert via referrals — don't burn this bridge with aggressive disqualification.",
+    "High-intent ICP leads have a 35% close rate -the 4-hour SLA is critical, response time drops close rate 10% per hour after that.",
+    "12% of non-ICP leads convert via referrals -don't burn this bridge with aggressive disqualification.",
     "Nurture sequence converts 18% of low-intent ICP leads to SQL within 30 days.",
   ],
 };
@@ -557,22 +557,22 @@ const swotGridData = {
   weaknesses: [
     { text: "Small brand awareness", detail: "DR 28, only 47 referring domains vs competitors at 200+" },
     { text: "Limited case studies", detail: "Only 3 published case studies, need 10+ for enterprise credibility" },
-    { text: "No SOC2 Type II yet", detail: "Type I complete, Type II audit in progress — blocks some enterprise deals" },
+    { text: "No SOC2 Type II yet", detail: "Type I complete, Type II audit in progress -blocks some enterprise deals" },
   ],
   opportunities: [
     { text: "AI agent market growing 340% YoY", detail: "Gartner predicts $12B market by 2028" },
-    { text: "Competitor gaps in mid-market", detail: "Zapier too simple, Relevance too complex — sweet spot is underserved" },
+    { text: "Competitor gaps in mid-market", detail: "Zapier too simple, Relevance too complex -sweet spot is underserved" },
     { text: "Platform ecosystem play", detail: "Agent marketplace could create network effects and lock-in" },
     { text: "Channel partnerships", detail: "HubSpot and Salesforce ecosystems have no strong AI agent partner yet" },
   ],
   threats: [
     { text: "Big tech entering space", detail: "Microsoft Copilot, Google Duet expanding to agent workflows" },
-    { text: "Funding environment tightening", detail: "Series B valuations compressed 30% — need to hit profitability milestones" },
+    { text: "Funding environment tightening", detail: "Series B valuations compressed 30% -need to hit profitability milestones" },
     { text: "Customer AI fatigue", detail: "Buyers overwhelmed by AI tool proliferation, harder to differentiate" },
   ],
   insights: [
-    "The mid-market gap is the #1 opportunity — position as 'Zapier intelligence, enterprise power, startup speed'.",
-    "SOC2 Type II is the most urgent weakness — it's blocking 4 enterprise deals worth $280K ARR.",
+    "The mid-market gap is the #1 opportunity -position as 'Zapier intelligence, enterprise power, startup speed'.",
+    "SOC2 Type II is the most urgent weakness -it's blocking 4 enterprise deals worth $280K ARR.",
     "Big tech threat is real but their agent products are horizontal. Our vertical GTM focus is defensible for 18-24 months.",
   ],
 };
@@ -594,9 +594,9 @@ const radarChartData = {
     values: [65, 60, 70, 58, 72, 65, 55, 50],
   },
   insights: [
-    "Product (91) and Sales Process (82) are standout strengths — well above industry average of 72 and 60 respectively.",
+    "Product (91) and Sales Process (82) are standout strengths -well above industry average of 72 and 60 respectively.",
     "Partnerships (35) is the biggest gap and below industry average (50). Channel strategy needs immediate attention.",
-    "Content (55) is below industry average (70) — the blog cadence issue is dragging this down significantly.",
+    "Content (55) is below industry average (70) -the blog cadence issue is dragging this down significantly.",
   ],
 };
 
@@ -606,11 +606,11 @@ const radarChartData = {
 const carouselData = {
   title: "5 Rules of Clean Design",
   slides: [
-    { id: "s1", heading: "5 Rules of Clean Design", body: "A visual guide to creating designs that breathe, communicate, and convert.", layout: "title" as const, footnote: "Swipe to learn →" },
+    { id: "s1", heading: "5 Rules of Clean Design", body: "A visual guide to creating designs that breathe, communicate, and convert.", layout: "title" as const, footnote: "Swipe to learn" },
     { id: "s2", heading: "1. Whitespace Is Not Wasted Space", layout: "do_dont" as const, items: [{ label: "Use at least 40px padding between sections", type: "do" as const }, { label: "Cram every pixel with content", type: "dont" as const }] },
-    { id: "s3", heading: "2. Limit Your Typefaces", body: "Stick to 2 fonts maximum — one for headings, one for body.", layout: "do_dont" as const, items: [{ label: "Pair a bold sans-serif heading with a clean body font", type: "do" as const }, { label: 'Use 5 different fonts to "add variety"', type: "dont" as const }] },
+    { id: "s3", heading: "2. Limit Your Typefaces", body: "Stick to 2 fonts maximum -one for headings, one for body.", layout: "do_dont" as const, items: [{ label: "Pair a bold sans-serif heading with a clean body font", type: "do" as const }, { label: 'Use 5 different fonts to "add variety"', type: "dont" as const }] },
     { id: "s4", heading: "3. Use Color with Purpose", layout: "list" as const, items: [{ label: "1 primary color for CTAs and key actions" }, { label: "1-2 secondary colors for accents" }, { label: "Neutral palette for text and backgrounds" }, { label: "Semantic colors for feedback (success, error, warning)" }] },
-    { id: "s5", heading: '"Good design is as little design as possible."', body: "— Dieter Rams", layout: "quote" as const },
+    { id: "s5", heading: '"Good design is as little design as possible."', body: "- Dieter Rams", layout: "quote" as const },
     { id: "s6", heading: "Start Applying These Rules Today", body: "Pick one rule, apply it to your next project, and see the difference.\n\nFollow for more design tips.", layout: "cta" as const },
   ],
   style: "light" as const,
@@ -619,7 +619,7 @@ const carouselData = {
 };
 
 const tractionData = {
-  title: "3 Stages to €1M ARR — Traction Dashboard",
+  title: "3 Stages to €1M ARR -Traction Dashboard",
   period: "Q1 2026",
   kpis: [
     { label: "ARR", value: "€320,000", change: "+42% QoQ", trend: "up" as const, status: "good" as const },
@@ -647,8 +647,8 @@ const tractionData = {
     { label: "GTM Fit", value: "Upcoming", percentage: 15 },
   ],
   insights: [
-    "Currently in Stage 2 (Focus Mode) at €320K ARR — on track to reach €1M ARR by Q4 2026",
-    "At 18% MoM growth, the math works: €320K → €1M ARR in ~7 months",
+    "Currently in Stage 2 (Focus Mode) at €320K ARR -on track to reach €1M ARR by Q4 2026",
+    "At 18% MoM growth, the math works: €320K >€1M ARR in ~7 months",
     "Key risk: premature expansion into new ICPs before the core playbook is proven",
   ],
 };
@@ -656,18 +656,18 @@ const tractionData = {
 const hookCardsData = {
   title: "Hook Formulas for Sales Content",
   cards: [
-    { id: "h1", category: "Curiosity Gap", hook: "I discovered something about [topic] that nobody talks about.", example: 'I discovered something about hiring that nobody talks about. The best candidates never apply.', platform: "linkedin", color: "#6366F1" },
-    { id: "h2", category: "Contrarian Take", hook: "Unpopular opinion: Everything you know about [topic] is wrong.", example: "Unpopular opinion: Multitasking isn't killing your productivity — context-switching without systems is.", platform: "twitter", color: "#EC4899" },
-    { id: "h3", category: "Stat Opener", hook: "[Number]% of [group] fail at [topic]. Here's what the other [remaining]% do differently.", example: "92% of New Year's resolutions fail by February. Here's what the 8% do differently.", platform: "linkedin", color: "#14B8A6" },
-    { id: "h4", category: "Story Hook", hook: "[Time] ago, I [starting point]. Today, I [result]. Here's the full story:", example: "18 months ago, I was burning out at 80-hour weeks. Today, I work 35 hours and earn 3x more.", platform: "linkedin", color: "#F59E0B" },
-    { id: "h5", category: "Bold Claim", hook: "[Topic] is a solved problem. Most people just overcomplicate it.", example: "Content creation is a solved problem. Here's the 30-minute system I use for a week of content.", platform: "twitter", color: "#EF4444" },
-    { id: "h6", category: "How-To", hook: "How to [achieve outcome] (even if [common objection]):", example: "How to build a personal brand on LinkedIn (even if you have zero followers).", platform: "linkedin", color: "#22C55E" },
+    { id: "h1", category: "Curiosity Gap", hook: "I discovered something about [topic] that nobody talks about.", example: 'I discovered something about hiring that nobody talks about. The best candidates never apply.', platform: "linkedin", color: "#3b82f6" },
+    { id: "h2", category: "Contrarian Take", hook: "Unpopular opinion: Everything you know about [topic] is wrong.", example: "Unpopular opinion: Multitasking isn't killing your productivity -context-switching without systems is.", platform: "twitter", color: "#ec4899" },
+    { id: "h3", category: "Stat Opener", hook: "[Number]% of [group] fail at [topic]. Here's what the other [remaining]% do differently.", example: "92% of New Year's resolutions fail by February. Here's what the 8% do differently.", platform: "linkedin", color: "#22c55e" },
+    { id: "h4", category: "Story Hook", hook: "[Time] ago, I [starting point]. Today, I [result]. Here's the full story:", example: "18 months ago, I was burning out at 80-hour weeks. Today, I work 35 hours and earn 3x more.", platform: "linkedin", color: "#f59e0b" },
+    { id: "h5", category: "Bold Claim", hook: "[Topic] is a solved problem. Most people just overcomplicate it.", example: "Content creation is a solved problem. Here's the 30-minute system I use for a week of content.", platform: "twitter", color: "#DA4E24" },
+    { id: "h6", category: "How-To", hook: "How to [achieve outcome] (even if [common objection]):", example: "How to build a personal brand on LinkedIn (even if you have zero followers).", platform: "linkedin", color: "#a855f7" },
   ],
   insights: ["The first line determines 80% of engagement", "Curiosity Gap and Story Hooks perform best on LinkedIn"],
 };
 
 const capTableData = {
-  title: "Capitalization Table — Post Series A",
+  title: "Capitalization Table -Post Series A",
   columns: [
     { key: "shareholder", label: "Shareholder", type: "text" as const },
     { key: "shareClass", label: "Share Class", type: "text" as const },
@@ -682,10 +682,10 @@ const capTableData = {
     { shareholder: "Sequoia Capital", shareClass: "Series A Preferred", shares: 2000000, ownership: 20.0, invested: "$5,000,000", valuation: "$5,000,000" },
     { shareholder: "First Round Capital", shareClass: "Seed Preferred", shares: 1000000, ownership: 10.0, invested: "$1,500,000", valuation: "$2,500,000" },
     { shareholder: "Angel Investors (3)", shareClass: "Seed Preferred", shares: 500000, ownership: 5.0, invested: "$500,000", valuation: "$1,250,000" },
-    { shareholder: "ESOP", shareClass: "Options (Common)", shares: 1000000, ownership: 10.0, invested: "—", valuation: "$2,500,000" },
+    { shareholder: "ESOP", shareClass: "Options (Common)", shares: 1000000, ownership: 10.0, invested: "-", valuation: "$2,500,000" },
   ],
-  totals: { shareholder: "Total", shareClass: "—", shares: 10000000, ownership: 100.0, invested: "$7,050,000", valuation: "$25,000,000" },
-  insights: ["Founders retain 55% combined post-Series A", "ESOP at 10% — plan to expand to 15% before Series B"],
+  totals: { shareholder: "Total", shareClass: "-", shares: 10000000, ownership: 100.0, invested: "$7,050,000", valuation: "$25,000,000" },
+  insights: ["Founders retain 55% combined post-Series A", "ESOP at 10% -plan to expand to 15% before Series B"],
 };
 
 const proposalData = {
@@ -702,13 +702,13 @@ const proposalData = {
 };
 
 const positioningData = {
-  title: "Positioning Canvas — Ultron",
+  title: "Positioning Canvas -Ultron",
   anchors: [
     { dimension: "Target Audience", your_product: "Mid-market B2B SaaS (50-500 employees)", competitors: { "Zapier": "SMB and prosumers (1-50 employees)", "Relevance AI": "Enterprise (1000+ employees)" } },
     { dimension: "Key Differentiator", your_product: "AI-powered automation with human-in-the-loop control", competitors: { "Zapier": "Breadth of integrations (7000+ apps)", "Relevance AI": "Enterprise-grade multi-step chains" } },
     { dimension: "Buying Process", your_product: "2-4 week evaluation, champion + VP approval", competitors: { "Zapier": "Same-day sign-up, credit card", "Relevance AI": "3-6 month procurement with legal" } },
     { dimension: "Channel Alignment", your_product: "Product-led growth + outbound sales hybrid", competitors: { "Zapier": "Pure PLG, self-serve only", "Relevance AI": "Enterprise field sales" } },
-    { dimension: "Budget Sensitivity", your_product: "Value-oriented — transparent pricing, quick ROI", competitors: { "Zapier": "Freemium-led, low willingness to pay", "Relevance AI": "Premium pricing, long procurement" } },
+    { dimension: "Budget Sensitivity", your_product: "Value-oriented -transparent pricing, quick ROI", competitors: { "Zapier": "Freemium-led, low willingness to pay", "Relevance AI": "Premium pricing, long procurement" } },
   ],
   recommendation: "The mid-market gap between Zapier (too simple) and Relevance AI (too complex) is our sweet spot. Double down on the 'AI + human control' narrative.",
   insights: ["Ultron occupies a distinct mid-market position", "The hybrid PLG + sales motion is a competitive moat", "Biggest risk: being perceived as too complex for SMB, too small for enterprise"],
@@ -738,13 +738,13 @@ const infographicData = {
     ]},
   ],
   source: "Compiled from OpenView, Bessemer, SaaStr benchmarks (2025)",
-  insights: ["Focus on NRR above all else — it compounds", "Track leading indicators (activation, engagement) not just lagging ones"],
+  insights: ["Focus on NRR above all else -it compounds", "Track leading indicators (activation, engagement) not just lagging ones"],
 };
 
 // ─── POSITIONING PLAYBOOK ────────────────────────────────────
 
 const positioningAnchorComparison = {
-  title: "Primary Positioning Anchors — Full Comparison",
+  title: "Primary Positioning Anchors -Full Comparison",
   columns: [
     { key: "dimension", label: "Dimension", type: "text" as const },
     { key: "activity", label: "Activity Positioning", type: "text" as const },
@@ -762,18 +762,18 @@ const positioningAnchorComparison = {
     { dimension: "Search demand", activity: "None / very low", useCase: "Problem / workflow-based", category: "Category-based", competitive: "Competitor-based" },
     { dimension: "G2 / Capterra category", activity: "Does not exist", useCase: "Fragmented", category: "Clearly defined", competitive: "Clearly defined" },
     { dimension: "Messaging focus", activity: "Name the activity + expose the pain", useCase: "Job-to-be-done + friction removed", category: "Differentiation within category", competitive: '"Why us vs X"' },
-    { dimension: "Social proof type", activity: "Before → After transformation", useCase: "Workflow Power + Outcome Proof", category: "Comparative Proof", competitive: "Switch & Upgrade Proof" },
+    { dimension: "Social proof type", activity: "Before >After transformation", useCase: "Workflow Power + Outcome Proof", category: "Comparative Proof", competitive: "Switch & Upgrade Proof" },
     { dimension: "Main GTM goal", activity: "Create awareness", useCase: "Own the use case", category: "Win comparisons", competitive: "Steal demand from the leader" },
     { dimension: "Clarity test", activity: '"This is work we do."', useCase: '"This is work we want to do better."', category: '"This is the type of software we need."', competitive: '"We currently use X."' },
   ],
   highlights: [
-    { row: 0, color: "#6366F1" },
+    { row: 0, color: "#DA4E24" },
     { row: 2, color: "#3b82f6" },
     { row: 10, color: "#22c55e" },
   ],
   insights: [
     "Choose your anchor based on how buyers think today, not how you want them to think.",
-    "Market maturity determines which anchor fits. Activity → Use Case → Category → Competitive is the natural progression.",
+    "Market maturity determines which anchor fits. Activity >Use Case >Category >Competitive is the natural progression.",
     "You can use different anchors in different channels: Activity in thought leadership, Use Case on website, Category on comparison pages.",
   ],
   recommendations: [
@@ -784,7 +784,7 @@ const positioningAnchorComparison = {
 };
 
 const positioningExamplesTable = {
-  title: "The 4 Types of Positioning — Real Examples",
+  title: "The 4 Types of Positioning -Real Examples",
   columns: [
     { key: "product", label: "Product", type: "text" as const },
     { key: "activity", label: "Activity", type: "text" as const },
@@ -808,7 +808,7 @@ const positioningExamplesTable = {
   ],
   insights: [
     "The same product can be positioned four completely different ways depending on market maturity and buyer awareness.",
-    "Activity positioning works when buyers don't even know a category exists — you name the pain.",
+    "Activity positioning works when buyers don't even know a category exists -you name the pain.",
     "Competitive Alternative only works when the leader is well-known and you have a clear wedge.",
   ],
 };
@@ -822,7 +822,7 @@ const positioningDecisionTreeData = {
     type: "question" as const,
     children: [
       {
-        edge_label: "Yes — dominant leader exists + you have a clear wedge",
+        edge_label: "Yes -dominant leader exists + you have a clear wedge",
         node: {
           id: "o_competitive",
           label: "Competitive Alternative Positioning",
@@ -831,7 +831,7 @@ const positioningDecisionTreeData = {
         },
       },
       {
-        edge_label: "No — or no clear wedge against the leader",
+        edge_label: "No -or no clear wedge against the leader",
         node: {
           id: "q1",
           label: "Do buyers Google a specific software category?",
@@ -839,7 +839,7 @@ const positioningDecisionTreeData = {
           type: "question" as const,
           children: [
             {
-              edge_label: "Yes — buyers think in category terms",
+              edge_label: "Yes -buyers think in category terms",
               node: {
                 id: "o_category",
                 label: "Product Category Positioning",
@@ -848,7 +848,7 @@ const positioningDecisionTreeData = {
               },
             },
             {
-              edge_label: "No — buyers don't search by category",
+              edge_label: "No -buyers don't search by category",
               node: {
                 id: "q2",
                 label: "Can buyers clearly describe what they want to achieve?",
@@ -856,7 +856,7 @@ const positioningDecisionTreeData = {
                 type: "question" as const,
                 children: [
                   {
-                    edge_label: "Yes — they articulate the job, not the category",
+                    edge_label: "Yes -they articulate the job, not the category",
                     node: {
                       id: "o_usecase",
                       label: "Use Case Positioning",
@@ -865,7 +865,7 @@ const positioningDecisionTreeData = {
                     },
                   },
                   {
-                    edge_label: "No — they can't even articulate the problem clearly",
+                    edge_label: "No -they can't even articulate the problem clearly",
                     node: {
                       id: "q3",
                       label: "Is the dominant solution still manual?",
@@ -873,20 +873,20 @@ const positioningDecisionTreeData = {
                       type: "question" as const,
                       children: [
                         {
-                          edge_label: "Yes — mostly manual workflows",
+                          edge_label: "Yes -mostly manual workflows",
                           node: {
                             id: "o_activity",
                             label: "Activity Positioning",
-                            description: "\"We help you do X\". Name the manual activity, expose the pain, show the before → after transformation.",
+                            description: "\"We help you do X\". Name the manual activity, expose the pain, show the before >after transformation.",
                             type: "outcome" as const,
                           },
                         },
                         {
-                          edge_label: "No — not manual either",
+                          edge_label: "No -not manual either",
                           node: {
                             id: "o_reevaluate",
                             label: "Re-evaluate your market understanding",
-                            description: "If buyers don't search by category, can't articulate the job, and aren't doing it manually — revisit your ICP and problem definition.",
+                            description: "If buyers don't search by category, can't articulate the job, and aren't doing it manually -revisit your ICP and problem definition.",
                             type: "action" as const,
                           },
                         },
@@ -902,22 +902,22 @@ const positioningDecisionTreeData = {
     ],
   },
   insights: [
-    "Answer these questions top to bottom. No strategy debates — just yes or no.",
+    "Answer these questions top to bottom. No strategy debates -just yes or no.",
     "Choose based on how buyers think today, not how you want them to think.",
-    "Your positioning can mature over time: Activity → Use Case → Category → Alternative. But it doesn't have to be linear.",
+    "Your positioning can mature over time: Activity >Use Case >Category >Alternative. But it doesn't have to be linear.",
     "You can deliberately stay in Use Case positioning even when a category exists, if the category is crowded or expensive to compete in.",
   ],
 };
 
 const secondaryAnglesData = {
-  title: "Secondary Positioning Angles — Differentiation Inside Your Anchor",
+  title: "Secondary Positioning Angles -Differentiation Inside Your Anchor",
   cards: [
     {
       id: "niche",
       category: "Niche Down",
       hook: "Focus on a specific ICP",
       body: "Narrow your target to a specific segment within the broader market. Makes your product feel purpose-built for them.",
-      example: "\"We help B2B SaaS founders manage their prospects\" — CRM positioned as Use Case + Niche",
+      example: "\"We help B2B SaaS founders manage their prospects\" -CRM positioned as Use Case + Niche",
       platform: "ICP-focused",
       color: "#3b82f6",
     },
@@ -926,7 +926,7 @@ const secondaryAnglesData = {
       category: "Low-Cost Player",
       hook: "Compete on affordability",
       body: "Position as the budget-friendly alternative. Works when incumbents are overpriced for your target segment.",
-      example: "\"A HubSpot alternative without enterprise pricing\" — CRM as Competitive Alternative + Low-Cost",
+      example: "\"A HubSpot alternative without enterprise pricing\" -CRM as Competitive Alternative + Low-Cost",
       platform: "Price-focused",
       color: "#22c55e",
     },
@@ -935,7 +935,7 @@ const secondaryAnglesData = {
       category: "Premium Player",
       hook: "Compete on performance and depth",
       body: "Position as the best-in-class option. Justify higher price with superior quality, support, or capabilities.",
-      example: "\"The most reliable scheduling software for recruiting teams\" — Scheduling as Category + Premium",
+      example: "\"The most reliable scheduling software for recruiting teams\" -Scheduling as Category + Premium",
       platform: "Quality-focused",
       color: "#a855f7",
     },
@@ -944,7 +944,7 @@ const secondaryAnglesData = {
       category: "Unique Attribute",
       hook: "Compete on a specific feature or fact only true for you",
       body: "Something structurally different about your product that competitors cannot easily replicate.",
-      example: "\"Manage your prospects with native WhatsApp integration\" — CRM as Use Case + Unique Attribute",
+      example: "\"Manage your prospects with native WhatsApp integration\" -CRM as Use Case + Unique Attribute",
       platform: "Feature-focused",
       color: "#f59e0b",
     },
@@ -953,20 +953,20 @@ const secondaryAnglesData = {
       category: "Lite Version",
       hook: "Similar alternative to complex tools",
       body: "Position as the simpler version of an established product. Remove complexity, keep the core value.",
-      example: "\"A no-code way to guide users through onboarding\" — Digital Adoption as Use Case + Lite",
+      example: "\"A no-code way to guide users through onboarding\" -Digital Adoption as Use Case + Lite",
       platform: "Simplicity-focused",
       color: "#ec4899",
     },
   ],
   insights: [
     "Choose max 2 secondary angles. More than 2 dilutes your positioning.",
-    "The secondary angle does not classify your product — it differentiates you inside the chosen anchor.",
+    "The secondary angle does not classify your product -it differentiates you inside the chosen anchor.",
     "Niche + Unique Attribute is the most defensible combination for early-stage startups.",
   ],
 };
 
 const combinedPositioningExamples = {
-  title: "Combined Positioning — Primary + Secondary = Clear Statement",
+  title: "Combined Positioning -Primary + Secondary = Clear Statement",
   columns: [
     { key: "market", label: "Market", type: "text" as const },
     { key: "primary", label: "Primary Anchor", type: "text" as const },
@@ -997,7 +997,7 @@ const combinedPositioningExamples = {
   insights: [
     "The best positioning statements combine a clear primary anchor with 1-2 secondary angles.",
     "Notice how the same market (CRM, Scheduling) can have completely different positioning depending on anchor + angle.",
-    "Your positioning statement should be immediately clear to your ICP — if they need to think, it's too vague.",
+    "Your positioning statement should be immediately clear to your ICP -if they need to think, it's too vague.",
   ],
 };
 
@@ -1006,7 +1006,7 @@ const positioningStatementTemplates = {
   cards: [
     {
       id: "activity_tpl",
-      category: "01 — Activity Positioning",
+      category: "01 -Activity Positioning",
       hook: "Template",
       body: "We help [ICP] [manual activity they currently do] so they can [outcome].",
       example: "We help B2B SaaS founders track all their customer information in one place so they never lose deal context.",
@@ -1014,7 +1014,7 @@ const positioningStatementTemplates = {
     },
     {
       id: "usecase_tpl",
-      category: "02 — Use Case Positioning",
+      category: "02 -Use Case Positioning",
       hook: "Template",
       body: "We help [ICP] [clear job-to-be-done] without [limitations of the status quo]. Optional: Using [unique differentiator].",
       example: "We help B2B SaaS founders manage their prospects without juggling spreadsheets and scattered notes.",
@@ -1022,7 +1022,7 @@ const positioningStatementTemplates = {
     },
     {
       id: "category_tpl",
-      category: "03 — Product Category Positioning",
+      category: "03 -Product Category Positioning",
       hook: "Template",
       body: "We are a [product category] for [specific ICP]. Or: We are a [product category] with [unique differentiator].",
       example: "We are a CRM software for early-stage SaaS founders. We are a lightweight CRM built for startups.",
@@ -1030,7 +1030,7 @@ const positioningStatementTemplates = {
     },
     {
       id: "competitive_tpl",
-      category: "04 — Competitive Alternative Positioning",
+      category: "04 -Competitive Alternative Positioning",
       hook: "Template",
       body: "We are a [product category] alternative to [leader] built for [ICP] with [unique differentiator]. Or: We are the [clear improvement adjective] alternative to [leader] for [ICP] who want [clear outcome or advantage].",
       example: "We are the lightweight alternative to HubSpot for early-stage SaaS founders who want to manage their pipeline without enterprise complexity.",
@@ -1044,16 +1044,16 @@ const positioningStatementTemplates = {
 };
 
 const positioningWorksheetChecklist = {
-  title: "Positioning Worksheet — Build Your Statement",
+  title: "Positioning Worksheet -Build Your Statement",
   sections: [
     {
       heading: "1. Understand the Market",
       items: [
-        { label: "Target ICP defined — who is facing the challenge your product solves?", status: "pending" as const, detail: "Be specific: role, company size, industry, stage" },
-        { label: "Use case (job-to-be-done) articulated — what do they want to achieve?", status: "pending" as const, detail: "One sentence describing the desired outcome" },
-        { label: "Core problem identified — why is this difficult today?", status: "pending" as const, detail: "The strategic or operational pain, regardless of solution" },
-        { label: "Alternative solutions mapped — what kinds of alternatives exist?", status: "pending" as const, detail: "Build clusters: manual processes, point tools, platforms, competitors" },
-        { label: "Dominant current solution identified — what do they actually use today?", status: "pending" as const, detail: "The status quo you are replacing" },
+        { label: "Target ICP defined -who is facing the challenge your product solves?", status: "pending" as const, detail: "Be specific: role, company size, industry, stage" },
+        { label: "Use case (job-to-be-done) articulated -what do they want to achieve?", status: "pending" as const, detail: "One sentence describing the desired outcome" },
+        { label: "Core problem identified -why is this difficult today?", status: "pending" as const, detail: "The strategic or operational pain, regardless of solution" },
+        { label: "Alternative solutions mapped -what kinds of alternatives exist?", status: "pending" as const, detail: "Build clusters: manual processes, point tools, platforms, competitors" },
+        { label: "Dominant current solution identified -what do they actually use today?", status: "pending" as const, detail: "The status quo you are replacing" },
         { label: "3 key limitations of status quo documented", status: "pending" as const, detail: "Why doesn't their current approach solve the problem properly?" },
       ],
     },
@@ -1068,23 +1068,23 @@ const positioningWorksheetChecklist = {
     {
       heading: "3. Articulate Your Positioning",
       items: [
-        { label: "Strategic positioning statement written (3-5 sentences, internal version)", status: "pending" as const, detail: "Not marketing copy — the internal narrative for why you exist" },
+        { label: "Strategic positioning statement written (3-5 sentences, internal version)", status: "pending" as const, detail: "Not marketing copy -the internal narrative for why you exist" },
         { label: "One-sentence positioning statement crafted (market-facing)", status: "pending" as const, detail: "Use the template matching your primary anchor" },
-        { label: "Tested with 5+ ICP members — do they immediately get it?", status: "pending" as const, detail: "If they need explanation, the positioning is too vague or wrong level of specificity" },
+        { label: "Tested with 5+ ICP members -do they immediately get it?", status: "pending" as const, detail: "If they need explanation, the positioning is too vague or wrong level of specificity" },
       ],
     },
   ],
   insights: [
     "Complete sections 1 and 2 before writing any positioning statement. The inputs determine the output.",
     "The most common mistake is choosing too vague a level of specificity. 'Business software' is too vague. 'Outbound Sales CRM software' is too specific. 'CRM software' is right.",
-    "Positioning is not a tagline exercise — it's a strategic decision that shapes your entire GTM.",
+    "Positioning is not a tagline exercise -it's a strategic decision that shapes your entire GTM.",
   ],
 };
 
 // ─── MESSAGING FRAMEWORK SIMULATOR (Calendly Example) ───────
 
 const messagingMarketData = {
-  title: "SaaS Messaging Framework — Step 1: The Market",
+  title: "SaaS Messaging Framework -Step 1: The Market",
   subtitle: "Context setting: What's happening in the market and why does the problem occur?",
   sections: [
     {
@@ -1100,22 +1100,22 @@ const messagingMarketData = {
       heading: "The Problem Chain",
       type: "flow" as const,
       items: [
-        { label: "Market Insight", value: "Companies are hiring faster than ever, across multiple time zones, relying on email and LinkedIn outreach to recruit talent.", detail: "This is the context — the market reality." },
+        { label: "Market Insight", value: "Companies are hiring faster than ever, across multiple time zones, relying on email and LinkedIn outreach to recruit talent.", detail: "This is the context -the market reality." },
         { label: "The Problem", value: "Scheduling first interviews with candidates is an annoying, time-consuming, and inefficient task.", detail: "Recruiters face this issue ~15x per week." },
-        { label: "Negative Consequence", value: "Takes 30min per slot → Less time for sourcing → Fewer candidates in pipeline → Slower hiring → Higher costs", detail: "The problem cascades through the entire hiring funnel." },
+        { label: "Negative Consequence", value: "Takes 30min per slot >Less time for sourcing >Fewer candidates in pipeline >Slower hiring >Higher costs", detail: "The problem cascades through the entire hiring funnel." },
       ],
     },
   ],
-  source: "Calendly Example — SaaS Messaging Framework",
+  source: "Calendly Example -SaaS Messaging Framework",
   insights: [
     "Always start messaging with the MARKET, not your product. Context setting creates urgency.",
-    "The problem chain shows why inaction has a cost — it's not just annoying, it impacts business metrics.",
-    "Your market insight should be something your ICP already knows and feels — it builds immediate credibility.",
+    "The problem chain shows why inaction has a cost -it's not just annoying, it impacts business metrics.",
+    "Your market insight should be something your ICP already knows and feels -it builds immediate credibility.",
   ],
 };
 
 const messagingICPStoryData = {
-  title: "SaaS Messaging Framework — Step 2: ICP & Sales Story",
+  title: "SaaS Messaging Framework -Step 2: ICP & Sales Story",
   subtitle: "Who's facing this problem? Map their full journey from persona to dream state.",
   sections: [
     {
@@ -1130,7 +1130,7 @@ const messagingICPStoryData = {
       ],
     },
     {
-      heading: "Status Quo → Problem → Dream State",
+      heading: "Status Quo >Problem >Dream State",
       type: "flow" as const,
       items: [
         { label: "Primary Current Solution", value: "Using email and LinkedIn messages to book first calls with candidates", detail: "On average 6x emails back and forth. Once confirmed, manually tracked in ATS with a calendar invite." },
@@ -1139,16 +1139,16 @@ const messagingICPStoryData = {
       ],
     },
   ],
-  source: "Calendly Example — Recruiter ICP",
+  source: "Calendly Example -Recruiter ICP",
   insights: [
     "If you target multiple personas (VP Sales + Head of CS), create separate messaging frameworks for each.",
     "The gap between Status Quo and Dream State is your product's opportunity space.",
-    "Good messaging maps the full story: Persona → Context → Current Solution → Pain → Dream State.",
+    "Good messaging maps the full story: Persona >Context >Current Solution >Pain >Dream State.",
   ],
 };
 
 const messagingAlternativesData = {
-  title: "SaaS Messaging Framework — Step 3: Competitive Alternatives",
+  title: "SaaS Messaging Framework -Step 3: Competitive Alternatives",
   columns: [
     { key: "cluster", label: "Alternative Cluster", type: "text" as const },
     { key: "description", label: "What They Do", type: "text" as const },
@@ -1160,7 +1160,7 @@ const messagingAlternativesData = {
       cluster: "Other Scheduling Tools",
       description: "Direct competitors like Doodle, SavvyCal, Cal.com that automate meeting booking",
       pros: "Can still book meetings without email back and forth",
-      limitations: "No ATS integration — scheduling data stays siloed from recruiting workflow",
+      limitations: "No ATS integration -scheduling data stays siloed from recruiting workflow",
     },
     {
       cluster: "Scheduling via Phone",
@@ -1182,7 +1182,7 @@ const messagingAlternativesData = {
   ],
   insights: [
     "Build CLUSTERS of alternatives, not just direct competitors. Include manual processes and workarounds.",
-    "Always acknowledge the pros — buyers know alternatives have strengths. Ignoring them kills credibility.",
+    "Always acknowledge the pros -buyers know alternatives have strengths. Ignoring them kills credibility.",
     "The limitation column is your competitive edge. Each gap is a capability your product should fill.",
     "Bonus: Build detailed battle cards for each individual direct competitor (separate from this framework).",
   ],
@@ -1194,7 +1194,7 @@ const messagingAlternativesData = {
 };
 
 const messagingProductData = {
-  title: "SaaS Messaging Framework — Step 4: Your Product",
+  title: "SaaS Messaging Framework -Step 4: Your Product",
   columns: [
     { key: "capability", label: "Capability", type: "text" as const },
     { key: "description", label: "What the ICP can now do", type: "text" as const },
@@ -1213,7 +1213,7 @@ const messagingProductData = {
     },
     {
       capability: "Collect candidate data seamlessly",
-      description: "Gather relevant information and store it directly in the ATS — no copy-paste",
+      description: "Gather relevant information and store it directly in the ATS -no copy-paste",
       features: "Custom forms, ATS integration (Greenhouse, Lever, etc.), Auto-sync",
     },
   ],
@@ -1223,15 +1223,15 @@ const messagingProductData = {
     { row: 2, color: "#a855f7" },
   ],
   insights: [
-    "Focus on the TOP 3 capabilities — not an exhaustive feature list. Buyers don't care about 50 features.",
-    "Structure: Capability (what they can DO) → Features (HOW they do it). Capabilities sell, features prove.",
+    "Focus on the TOP 3 capabilities -not an exhaustive feature list. Buyers don't care about 50 features.",
+    "Structure: Capability (what they can DO) >Features (HOW they do it). Capabilities sell, features prove.",
     "Product category goes at the top: Calendly is a 'Scheduling tool'. This sets the mental model.",
     "Find your top features by asking: Which capabilities would customers LOSE if this feature disappeared?",
   ],
 };
 
 const messagingValuePropData = {
-  title: "SaaS Messaging Framework — Step 5: Value Proposition",
+  title: "SaaS Messaging Framework -Step 5: Value Proposition",
   subtitle: "Connect product capabilities to customer outcomes. What's in it for them?",
   sections: [
     {
@@ -1280,51 +1280,51 @@ const messagingValuePropData = {
       type: "comparison" as const,
       items: [
         { label: "Time Cost", value: "30 min per candidate just scheduling", detail: "Less time sourcing = fewer candidates in pipeline" },
-        { label: "Experience Cost", value: "Candidates expect smooth processes", detail: "Bad experience → fewer applications, dropouts, longer time-to-hire" },
+        { label: "Experience Cost", value: "Candidates expect smooth processes", detail: "Bad experience >fewer applications, dropouts, longer time-to-hire" },
       ],
     },
   ],
-  source: "Calendly Example — Value Proposition Framework",
+  source: "Calendly Example -Value Proposition Framework",
   insights: [
     "Benefits are the OPPOSITE of the problems. If the problem is 'slow scheduling', the benefit is 'fast scheduling'.",
     "Separate functional benefits (what improves) from social/emotional (how it feels). Both matter.",
-    "Cost of Inaction answers 'Why now?' — it's the pain of NOT switching. This creates urgency.",
+    "Cost of Inaction answers 'Why now?' -it's the pain of NOT switching. This creates urgency.",
     "Social proof + unique differentiator together answer the buyer's final question: 'Why you specifically?'",
   ],
 };
 
 const messagingFrameworkCarousel = {
-  title: "SaaS Messaging Framework — Complete Simulator",
+  title: "SaaS Messaging Framework -Complete Simulator",
   slides: [
     {
       id: "mf1",
       heading: "SaaS Messaging Framework",
       body: "Build the foundation for your homepage, sales deck, email sequences, product demos, and all sales & marketing assets.\n\nMessaging is NOT copy. Messaging = what to say. Copy = how to say it.",
       layout: "title" as const,
-      footnote: "Swipe to build your framework step by step →",
+      footnote: "Swipe to build your framework step by step",
     },
     {
       id: "mf2",
       heading: "The 5 Questions Your Messaging Must Answer",
       layout: "list" as const,
       items: [
-        { label: "What's happening? — The market context and status quo" },
-        { label: "Why should they care? — What's in it for the customer" },
-        { label: "Why now? — The cost of inaction" },
-        { label: "Why you? — Your unique POV and differentiator" },
-        { label: "Why trust you? — Social proof and results" },
+        { label: "What's happening? -The market context and status quo" },
+        { label: "Why should they care? -What's in it for the customer" },
+        { label: "Why now? -The cost of inaction" },
+        { label: "Why you? -Your unique POV and differentiator" },
+        { label: "Why trust you? -Social proof and results" },
       ],
     },
     {
       id: "mf3",
       heading: "Step 1: The Market",
-      body: "Start with the market insight — a specific change or shift creating the problem.\n\nExample: Companies are hiring across time zones. It takes 6 emails to book one interview. Recruiters face this 15x/week.",
+      body: "Start with the market insight -a specific change or shift creating the problem.\n\nExample: Companies are hiring across time zones. It takes 6 emails to book one interview. Recruiters face this 15x/week.",
       layout: "text" as const,
     },
     {
       id: "mf4",
       heading: "Step 2: Your ICP",
-      body: "Map the full persona journey:\n\nPersona → Company Type → Context → Jobs to be Done → Status Quo → Problems → Dream State\n\nIf you target multiple personas, duplicate the entire framework for each.",
+      body: "Map the full persona journey:\n\nPersona >Company Type >Context >Jobs to be Done >Status Quo >Problems >Dream State\n\nIf you target multiple personas, duplicate the entire framework for each.",
       layout: "text" as const,
     },
     {
@@ -1334,14 +1334,14 @@ const messagingFrameworkCarousel = {
       items: [
         { label: "List all alternatives (including 'do nothing')" },
         { label: "Group into clusters (direct competitors, manual processes, workarounds)" },
-        { label: "Acknowledge the pros — buyers know alternatives have strengths" },
-        { label: "Identify limitations (the gap) — this is your opening" },
+        { label: "Acknowledge the pros -buyers know alternatives have strengths" },
+        { label: "Identify limitations (the gap) -this is your opening" },
       ],
     },
     {
       id: "mf6",
       heading: "Step 4: Your Product",
-      body: "Not a feature dump. Structure it as:\n\nProduct Category (what you are)\n→ Top 3 Capabilities (what customers can DO)\n→ Top Features (HOW they do it)\n\nCapabilities sell. Features prove.",
+      body: "Not a feature dump. Structure it as:\n\nProduct Category (what you are)\n> Top 3 Capabilities (what customers can DO)\n> Top Features (HOW they do it)\n\nCapabilities sell. Features prove.",
       layout: "text" as const,
     },
     {
@@ -1349,12 +1349,12 @@ const messagingFrameworkCarousel = {
       heading: "Step 5: Value Proposition",
       layout: "list" as const,
       items: [
-        { label: "Functional benefits — what increases or decreases (the opposite of problems)" },
-        { label: "Social & emotional benefits — how it makes them feel and look" },
-        { label: "Enabled value / ROI — the measurable business impact" },
-        { label: "Social proof — logos, numbers, case studies" },
-        { label: "Unique differentiator — what's only true for you" },
-        { label: "Cost of inaction — why not switching hurts MORE than switching" },
+        { label: "Functional benefits -what increases or decreases (the opposite of problems)" },
+        { label: "Social & emotional benefits -how it makes them feel and look" },
+        { label: "Enabled value / ROI -the measurable business impact" },
+        { label: "Social proof -logos, numbers, case studies" },
+        { label: "Unique differentiator -what's only true for you" },
+        { label: "Cost of inaction -why not switching hurts MORE than switching" },
         { label: "Top 3 objections + how to overcome them" },
       ],
     },
@@ -1373,23 +1373,23 @@ const messagingFrameworkCarousel = {
     {
       id: "mf10",
       heading: "Build Your Messaging Framework Now",
-      body: "Use the Messaging Framework template in Ultron.\nTell Ultron about your product and ICP — it builds the full 5-part framework for you.\n\nYour messaging becomes the single source of truth for all sales & marketing.",
+      body: "Use the Messaging Framework template in Ultron.\nTell Ultron about your product and ICP -it builds the full 5-part framework for you.\n\nYour messaging becomes the single source of truth for all sales & marketing.",
       layout: "cta" as const,
     },
   ],
   style: "dark" as const,
   branding: { name: "Ultron Growth", handle: "@ultronhq" },
   insights: [
-    "Messaging defines copy. Copy can change by channel, stage, and audience — messaging stays consistent.",
+    "Messaging defines copy. Copy can change by channel, stage, and audience -messaging stays consistent.",
     "Build the framework once, use it everywhere: homepage, sales deck, sequences, onboarding, demos.",
-    "The framework follows a customer-centric order: Market → ICP → Alternatives → Product → Value. You only talk about yourself in steps 4-5.",
+    "The framework follows a customer-centric order: Market >ICP >Alternatives >Product >Value. You only talk about yourself in steps 4-5.",
   ],
 };
 
 // ─── OUTBOUND TECH STACK ─────────────────────────────────────
 
 const outboundStackCategories = {
-  title: "Outbound GTM Tech Stack — 10 Tool Categories",
+  title: "Outbound GTM Tech Stack -10 Tool Categories",
   columns: [
     { key: "category", label: "Category", type: "text" as const },
     { key: "priority", label: "Priority", type: "text" as const },
@@ -1429,32 +1429,32 @@ const outboundPhases = {
   events: [
     {
       date: "Phase 1",
-      title: "Initial Setup — Validate Segments & Messaging",
+      title: "Initial Setup -Validate Segments & Messaging",
       description: "Define initial customer profiles. Break ICP into sub-cohorts (by location, title, language). Set up CRM, gather contacts via Sales Navigator + Evaboot, launch multichannel campaigns via Lemlist/LaGrowthMachine. Target: 30% LinkedIn acceptance, 50% email open rate, 10% response rate, 3-5% positive interest.",
       color: "#22c55e",
     },
     {
       date: "Phase 2",
-      title: "Quality Enhancement — Enrich & Personalize",
+      title: "Quality Enhancement -Enrich & Personalize",
       description: "Build primary ICP from Phase 1 patterns. Add enrichment (BetterContact waterfall), scraping (Instant Data Scraper), and trigger-based timing (Trigify, Ocean.io). Personalize outreach with scraped context: 'I just saw your job listing for XYZ on Indeed...' Focus on data quality over volume.",
       color: "#3b82f6",
     },
     {
       date: "Phase 3",
-      title: "Advanced Integration — Scale with Infrastructure",
+      title: "Advanced Integration -Scale with Infrastructure",
       description: "Account-level enrichment with Clay. Separate channels: dedicated LinkedIn tools (HeyReach, Expandi) + dedicated email tools (Smartlead, Woodpecker). Add infrastructure (Mailforge/Maildoso for domain rotation + warm-up). Connect tools via Zapier/Make. Implement web visitor tracking (RB2B) and cold calling (PhoneBurner).",
       color: "#a855f7",
     },
   ],
   insights: [
-    "Most founders jump to Phase 3 tools immediately. Start with Phase 1 — validate your ICP and messaging first.",
+    "Most founders jump to Phase 3 tools immediately. Start with Phase 1 -validate your ICP and messaging first.",
     "Phase 2 is where most outbound becomes profitable. Personalization and timing beat volume every time.",
     "Phase 3 requires infrastructure investment. Without domain rotation and warm-up, mass outreach hits spam.",
   ],
 };
 
 const outboundMetrics = {
-  title: "Phase 1 — Outbound Target Metrics",
+  title: "Phase 1 -Outbound Target Metrics",
   overallScore: 0,
   metrics: [
     { name: "LinkedIn Acceptance Rate", score: 30, detail: "Target: 30%. Connection requests accepted by prospects on LinkedIn.", status: "warning" as const },
@@ -1471,7 +1471,7 @@ const outboundMetrics = {
 };
 
 const outboundDecisionTree = {
-  title: "Outbound Tool Selection — What Do You Need?",
+  title: "Outbound Tool Selection -What Do You Need?",
   root: {
     id: "start",
     label: "What phase is your outbound at?",
@@ -1479,7 +1479,7 @@ const outboundDecisionTree = {
     type: "question" as const,
     children: [
       {
-        edge_label: "Just starting — no outbound yet",
+        edge_label: "Just starting -no outbound yet",
         node: {
           id: "p1",
           label: "Phase 1: Contact Data + Outreach + CRM",
@@ -1557,7 +1557,7 @@ const outboundDecisionTree = {
 };
 
 const outboundChecklist = {
-  title: "Outbound Tech Stack — Setup Checklist",
+  title: "Outbound Tech Stack -Setup Checklist",
   sections: [
     {
       heading: "Phase 1: Foundation",
@@ -1575,7 +1575,7 @@ const outboundChecklist = {
     {
       heading: "Phase 2: Quality",
       items: [
-        { label: "Analyze Phase 1 data — identify winning ICP cohorts", status: "pending" as const, detail: "Which segments had highest response and interest rates?" },
+        { label: "Analyze Phase 1 data -identify winning ICP cohorts", status: "pending" as const, detail: "Which segments had highest response and interest rates?" },
         { label: "Add enrichment tool (BetterContact or Prospeo)", status: "pending" as const, detail: "Waterfall enrichment: verify emails, find phone numbers, add firmographics." },
         { label: "Add scraping tool (Instant Data Scraper)", status: "pending" as const, detail: "Scrape job boards, LinkedIn commenters, event attendees for personalized outreach." },
         { label: "Add trigger tool (Trigify or Ocean.io)", status: "pending" as const, detail: "Define triggers: new hires, funding, job postings, tech adoption signals." },
@@ -1588,7 +1588,7 @@ const outboundChecklist = {
         { label: "Set up Clay for account-level enrichment", status: "pending" as const, detail: "Or hire an agency. Clay is powerful but complex for beginners." },
         { label: "Add outreach infrastructure (Mailforge or Maildoso)", status: "pending" as const, detail: "Domain rotation + email warm-up. Required for mass outreach without hitting spam." },
         { label: "Separate LinkedIn and email tools", status: "pending" as const, detail: "LinkedIn: HeyReach or Expandi. Email: Smartlead or Woodpecker. Better results than multichannel." },
-        { label: "Connect tools via Zapier or Make", status: "pending" as const, detail: "Automate lead flow: web visitor → enrichment → outreach → CRM." },
+        { label: "Connect tools via Zapier or Make", status: "pending" as const, detail: "Automate lead flow: web visitor >enrichment >outreach >CRM." },
         { label: "Add web visitor tracking (RB2B or Leadfeeder)", status: "pending" as const, detail: "Identify high-intent visitors. Route to outreach immediately." },
       ],
     },
@@ -1611,20 +1611,20 @@ const icpTimingThresholds = {
     { key: "note", label: "Note", type: "text" },
   ],
   rows: [
-    { segment: "Enterprise", acv: "€100k+", when: "After ~5 customers", note: "Low sample size — make assumptions, iterate fast" },
+    { segment: "Enterprise", acv: "€100k+", when: "After ~5 customers", note: "Low sample size -make assumptions, iterate fast" },
     { segment: "Mid-Market", acv: "€25–100k", when: "After ~25 customers", note: "Enough data for initial patterns" },
     { segment: "SMB", acv: "€5–25k", when: "After ~100 customers", note: "Statistically relevant sample" },
     { segment: "Prosumer / Small Biz", acv: "Up to €5k", when: "Minimum 100 customers", note: "High volume needed for signal" },
   ],
   insights: [
-    "The more data the better — a sample size of 100+ becomes statistically relevant.",
+    "The more data the better -a sample size of 100+ becomes statistically relevant.",
     "Enterprise deals need fewer customers but deeper qualitative analysis per account.",
     "Don't wait too long: even 5 enterprise customers reveal strong directional patterns.",
   ],
 };
 
 const icpWinningIndicators = {
-  title: "Winning Indicators — 4 Categories",
+  title: "Winning Indicators -4 Categories",
   sections: [
     {
       heading: "Usage & Product Engagement",
@@ -1632,7 +1632,7 @@ const icpWinningIndicators = {
       items: [
         { label: "Frequency of key actions", detail: "Daily/weekly logins, core product activities (emails sent, calls scheduled, data uploaded)" },
         { label: "Depth of feature adoption", detail: "Advanced vs. basic feature usage. Power users signal strong fit." },
-        { label: "Integration usage", detail: "API calls, 3rd-party app connections — deeper integration = stickier customer" },
+        { label: "Integration usage", detail: "API calls, 3rd-party app connections -deeper integration = stickier customer" },
       ],
     },
     {
@@ -1652,7 +1652,7 @@ const icpWinningIndicators = {
       items: [
         { label: "Roadmap fit", detail: "Do they need features you're excited to build?" },
         { label: "Referenceability", detail: "Willingness for case studies, testimonials, co-marketing" },
-        { label: "Cultural fit", detail: "Values alignment — some verticals/personas are more pleasant to work with" },
+        { label: "Cultural fit", detail: "Values alignment -some verticals/personas are more pleasant to work with" },
       ],
     },
     {
@@ -1667,7 +1667,7 @@ const icpWinningIndicators = {
   ],
   insights: [
     "Best-fit customers: high engagement, strong commercial metrics, low support needs, strategic alignment.",
-    "If segments have huge differences in support/infra costs, calculate actual profit — revenue alone is misleading.",
+    "If segments have huge differences in support/infra costs, calculate actual profit -revenue alone is misleading.",
     "The magic is blending quantitative data with qualitative intuition while knowing the limitations of each.",
   ],
 };
@@ -1678,20 +1678,20 @@ const icpDataCollectionChecklist = {
     {
       heading: "Customer Data Sources",
       items: [
-        { label: "Firmographics — industry, employee count, revenue, location", status: "pending" as const, detail: "Export from CRM. Cover 12+ months of customer data." },
-        { label: "Technographics — existing tech stack, previous solution", status: "pending" as const, detail: "What tools they use alongside yours. What they replaced." },
-        { label: "Product usage data — login frequency, feature adoption", status: "pending" as const, detail: "Export from product analytics (Mixpanel, Amplitude, etc.)" },
-        { label: "Sales data — sales cycle, lead source, deal value", status: "pending" as const, detail: "Export from CRM. Include both won and lost deals." },
-        { label: "Persona data — champion role, decision-maker role", status: "pending" as const, detail: "Who bought vs. who uses. Titles, departments, seniority." },
-        { label: "Support data — tickets, NPS, health score", status: "pending" as const, detail: "Export from help desk (Intercom, Zendesk, etc.)" },
-        { label: "Payment data — revenue, billing period, churn", status: "pending" as const, detail: "Export from Stripe, Chargebee, or accounting system." },
+        { label: "Firmographics -industry, employee count, revenue, location", status: "pending" as const, detail: "Export from CRM. Cover 12+ months of customer data." },
+        { label: "Technographics -existing tech stack, previous solution", status: "pending" as const, detail: "What tools they use alongside yours. What they replaced." },
+        { label: "Product usage data -login frequency, feature adoption", status: "pending" as const, detail: "Export from product analytics (Mixpanel, Amplitude, etc.)" },
+        { label: "Sales data -sales cycle, lead source, deal value", status: "pending" as const, detail: "Export from CRM. Include both won and lost deals." },
+        { label: "Persona data -champion role, decision-maker role", status: "pending" as const, detail: "Who bought vs. who uses. Titles, departments, seniority." },
+        { label: "Support data -tickets, NPS, health score", status: "pending" as const, detail: "Export from help desk (Intercom, Zendesk, etc.)" },
+        { label: "Payment data -revenue, billing period, churn", status: "pending" as const, detail: "Export from Stripe, Chargebee, or accounting system." },
       ],
     },
     {
       heading: "Segmentation Analysis",
       items: [
-        { label: "First-pass segmentation — group by obvious criteria", status: "pending" as const, detail: "Industry, company size, geography. Create core segment groups." },
-        { label: "Deep-dive segmentation — layer advanced filters", status: "pending" as const, detail: "Vertical-specific metrics, use cases, personas, pain points." },
+        { label: "First-pass segmentation -group by obvious criteria", status: "pending" as const, detail: "Industry, company size, geography. Create core segment groups." },
+        { label: "Deep-dive segmentation -layer advanced filters", status: "pending" as const, detail: "Vertical-specific metrics, use cases, personas, pain points." },
         { label: "Score segments against winning indicators", status: "pending" as const, detail: "1-5 points per category. Use Excel or Google Sheets." },
         { label: "Identify winning patterns across top segments", status: "pending" as const, detail: "Which segments score highest across usage, commercial, strategic, success?" },
       ],
@@ -1700,7 +1700,7 @@ const icpDataCollectionChecklist = {
       heading: "Post-ICP GTM Revamp",
       items: [
         { label: "Recalibrate positioning and value proposition", status: "pending" as const, detail: "Adapt messaging for your winning segment specifically." },
-        { label: "Revamp GTM assets — website, sales deck, LinkedIn", status: "pending" as const, detail: "Every touchpoint should speak directly to your ICP." },
+        { label: "Revamp GTM assets -website, sales deck, LinkedIn", status: "pending" as const, detail: "Every touchpoint should speak directly to your ICP." },
         { label: "Focus channels and activities on ICP", status: "pending" as const, detail: "Double down where your ICP hangs out. Cut everything else." },
         { label: "Update pricing to align with ICP willingness to pay", status: "pending" as const, detail: "Pricing should match segment ACV expectations." },
       ],
@@ -1709,12 +1709,12 @@ const icpDataCollectionChecklist = {
   insights: [
     "Bonus: run the same exercise for lost deals. Understanding why you lose reveals ICP anti-patterns.",
     "Moving from 'hustle mode' to 'focus mode' is how you reach Product-Market Fit faster.",
-    "Focusing on one segment means saying NO to many things. That's the hard part — and the point.",
+    "Focusing on one segment means saying NO to many things. That's the hard part -and the point.",
   ],
 };
 
 const icpScoringMatrix = {
-  title: "ICP Scoring Matrix — Segment Comparison",
+  title: "ICP Scoring Matrix -Segment Comparison",
   columns: [
     { key: "segment", label: "Segment", type: "text" },
     { key: "usage", label: "Usage (1-5)", type: "text" },
@@ -1733,14 +1733,14 @@ const icpScoringMatrix = {
     { segment: "Education", usage: "3", commercial: "1", strategic: "2", success: "4", total: "10", verdict: "Weak fit" },
   ],
   insights: [
-    "FinTech SaaS scores highest (18/20) — deep product engagement, highest ACVs, strong roadmap alignment.",
-    "E-commerce is the #2 segment (16/20) — highest commercial score but lower strategic alignment.",
+    "FinTech SaaS scores highest (18/20) -deep product engagement, highest ACVs, strong roadmap alignment.",
+    "E-commerce is the #2 segment (16/20) -highest commercial score but lower strategic alignment.",
     "Red flag: if no segment clearly stands out, wait for more data or re-examine your segmentation criteria.",
   ],
 };
 
 const icpDeepDiveVariables = {
-  title: "Deep-Dive Segmentation — Advanced Variables",
+  title: "Deep-Dive Segmentation -Advanced Variables",
   cards: [
     {
       heading: "Vertical-Specific Metrics",
@@ -1760,18 +1760,18 @@ const icpDeepDiveVariables = {
     },
     {
       heading: "Previous Solution",
-      body: "What they replaced reveals their sophistication: spreadsheet → first tool (easier sell), competitor → switch (harder sell, higher intent). Technographic data is gold for segmentation.",
+      body: "What they replaced reveals their sophistication: spreadsheet >first tool (easier sell), competitor >switch (harder sell, higher intent). Technographic data is gold for segmentation.",
     },
   ],
   insights: [
     "Every business has different relevant criteria. Mindmap your way to the variables that make a difference.",
     "Surface-level segments (industry, size) often reveal initial patterns but rarely the full picture.",
-    "Layer advanced filters on top of first-pass segments to find the hidden gems — your true ICP.",
+    "Layer advanced filters on top of first-pass segments to find the hidden gems -your true ICP.",
   ],
 };
 
 const icpDiscoveryFlow = {
-  title: "ICP Discovery — 5-Step Process",
+  title: "ICP Discovery -5-Step Process",
   root: {
     id: "start",
     label: "Do you have 5-100+ customers?",
@@ -1779,7 +1779,7 @@ const icpDiscoveryFlow = {
     type: "question" as const,
     children: [
       {
-        edge_label: "Yes — ready to analyze",
+        edge_label: "Yes -ready to analyze",
         node: {
           id: "s1",
           label: "Step 1: Define Winning Indicators",
@@ -1852,7 +1852,7 @@ const icpDiscoveryFlow = {
         },
       },
       {
-        edge_label: "No — still in hustle mode",
+        edge_label: "No -still in hustle mode",
         node: {
           id: "hustle",
           label: "Keep acquiring ECPs (Early Customer Profile)",
@@ -1876,12 +1876,12 @@ const icpDiscoveryFlow = {
   insights: [
     "There's an art (qualitative intuition) and a science (quantitative data) to ICP discovery. Blend both.",
     "Early Customer Profile ≠ Ideal Customer Profile. ECPs are experimental, solution-aware. ICPs require proof and are harder to reach.",
-    "The fastest path to €1M ARR isn't casting a wider net — it's going narrow and deep in one segment.",
+    "The fastest path to €1M ARR isn't casting a wider net -it's going narrow and deep in one segment.",
   ],
 };
 
 const icpCaseStudies = {
-  title: "ICP Case Studies — Results",
+  title: "ICP Case Studies -Results",
   columns: [
     { key: "company", label: "Company", type: "text" },
     { key: "challenge", label: "Challenge", type: "text" },
@@ -1893,22 +1893,81 @@ const icpCaseStudies = {
     {
       company: "Locaboo",
       challenge: "Broad positioning across multiple industries and use cases. Unfocused GTM.",
-      process: "Segmented by industry → niched by resources managed, previous solution, company size, use case → identified winning segment",
+      process: "Segmented by industry >niched by resources managed, previous solution, company size, use case >identified winning segment",
       key_insight: "A specific amount of 'resources managed' was the leading indicator of fit. Higher win rates, ACVs, product adoption, near-zero churn.",
-      result: "Win rates: 27% → 50%. ACVs increased 60%.",
+      result: "Win rates: 27% >50%. ACVs increased 60%.",
     },
     {
       company: "SalesAutoPilot",
       challenge: "Marketing automation serving SMBs across brick-and-mortar, e-commerce, B2B, info-marketers. Spread too thin.",
-      process: "Segmented by industry → looked beyond revenue to actual profit (support + infra costs) → e-commerce emerged as most profitable",
+      process: "Segmented by industry >looked beyond revenue to actual profit (support + infra costs) >e-commerce emerged as most profitable",
       key_insight: "High-revenue segments consumed significant resources. E-commerce had deep engagement, less support, willing to pay for advanced features.",
       result: "41% MRR increase post-rebrand to e-commerce focus.",
     },
   ],
   insights: [
-    "Locaboo's 27% → 50% win rate proves that ICP focus doesn't limit growth — it accelerates it.",
+    "Locaboo's 27% >50% win rate proves that ICP focus doesn't limit growth -it accelerates it.",
     "SalesAutoPilot shows why revenue alone is misleading. Calculate actual profit per segment.",
-    "Both companies had to say NO to existing customer types. That's the hardest — and most important — step.",
+    "Both companies had to say NO to existing customer types. That's the hardest -and most important -step.",
+  ],
+};
+
+// ─── GROWTH ASSESSMENT CANVASES ──────────────────────────────
+
+const growthAssessmentRadar = {
+  title: "Growth Assessment - 8 Dimensions",
+  axes: [
+    { label: "ICP & Positioning", value: 72 },
+    { label: "Sales & Pipeline", value: 58 },
+    { label: "Marketing & GTM", value: 45 },
+    { label: "Content & Distribution", value: 38 },
+    { label: "Revenue & Economics", value: 81 },
+    { label: "Fundraising", value: 65 },
+    { label: "Team & Operations", value: 70 },
+    { label: "Growth & Scalability", value: 52 },
+  ],
+  comparison: {
+    label: "Industry Benchmark",
+    values: [60, 55, 50, 45, 60, 50, 55, 50],
+  },
+  insights: [
+    "Revenue & Economics (81) is your strongest dimension - well above industry benchmark of 60.",
+    "Content & Distribution (38) is the biggest gap - below industry average by 7 points. Prioritize content velocity.",
+    "Marketing & GTM (45) and Growth & Scalability (52) need attention - both below benchmark.",
+  ],
+};
+
+const growthAssessmentScoreCard = {
+  title: "Growth Assessment - Overall Health",
+  overallScore: 60,
+  metrics: [
+    { name: "ICP & Positioning", score: 72, detail: "ICP defined but positioning not yet validated with 10+ prospects", status: "good" as const },
+    { name: "Sales & Pipeline", score: 58, detail: "Pipeline exists but qualification criteria inconsistent across reps", status: "warning" as const },
+    { name: "Marketing & GTM", score: 45, detail: "No systematic demand gen. Relying on founder-led outbound only.", status: "warning" as const },
+    { name: "Content & Distribution", score: 38, detail: "Blog averaging 0.5 posts/week. No SEO strategy. No content repurposing.", status: "critical" as const },
+    { name: "Revenue & Economics", score: 81, detail: "Strong unit economics: LTV/CAC 4.2x, NRR 118%, gross margin 78%", status: "good" as const },
+    { name: "Fundraising", score: 65, detail: "Seed closed. Series A deck needs updating. No investor pipeline tracked.", status: "warning" as const },
+    { name: "Team & Operations", score: 70, detail: "Core team solid but missing Head of Marketing hire", status: "good" as const },
+    { name: "Growth & Scalability", score: 52, detail: "Manual processes still dominate. Need automation for onboarding and support.", status: "warning" as const },
+  ],
+  insights: [
+    "Overall score of 60/100 puts you in the 'Focus Mode' stage - strong foundation but execution gaps.",
+    "Content (38) is your #1 bottleneck. Hiring a content lead would improve Marketing, Content, and Growth scores.",
+    "Revenue economics (81) prove product-market fit signal - double down on GTM to capitalize.",
+  ],
+};
+
+const growthAssessmentPieBreakdown = {
+  type: "pie" as const,
+  title: "Growth Assessment - Score Distribution",
+  data: [
+    { name: "Strong (70+)", value: 3 },
+    { name: "Moderate (50-69)", value: 3 },
+    { name: "Needs Work (<50)", value: 2 },
+  ],
+  insights: [
+    "3 of 8 dimensions are strong (70+): ICP, Revenue, and Team.",
+    "2 dimensions need urgent attention (<50): Content and Marketing.",
   ],
 };
 
@@ -1933,42 +1992,46 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "GTM SWOT Analysis", type: "swot_grid", data: swotGridData },
   { title: "GTM Readiness Radar", type: "radar_chart", data: radarChartData },
   // ── NEW: 7 new canvas types ──
-  { title: "Carousel — Clean Design Tips", type: "carousel", data: carouselData },
-  { title: "Traction Dashboard — 3 Stages to €1M ARR", type: "metrics_dashboard", data: tractionData },
+  { title: "Carousel -Clean Design Tips", type: "carousel", data: carouselData },
+  { title: "Traction Dashboard -3 Stages to €1M ARR", type: "metrics_dashboard", data: tractionData },
   { title: "Hook Generator", type: "text_cards", data: hookCardsData },
-  { title: "Cap Table — Post Series A", type: "data_table", data: capTableData },
+  { title: "Cap Table -Post Series A", type: "data_table", data: capTableData },
   { title: "Sales Proposal", type: "structured_doc", data: proposalData },
   { title: "Positioning Canvas", type: "positioning_map", data: positioningData },
   { title: "SaaS Growth Metrics Infographic", type: "infographic", data: infographicData },
   // ── POSITIONING PLAYBOOK ──
-  { title: "Primary Positioning Anchors — Comparison", type: "data_table", data: positioningAnchorComparison },
-  { title: "The 4 Types of Positioning — Examples", type: "data_table", data: positioningExamplesTable },
-  { title: "Positioning Decision Tree — Choose Your Anchor", type: "decision_tree", data: positioningDecisionTreeData },
-  { title: "Secondary Angles — Differentiation", type: "text_cards", data: secondaryAnglesData },
-  { title: "Combined Positioning — Primary + Secondary", type: "data_table", data: combinedPositioningExamples },
+  { title: "Primary Positioning Anchors -Comparison", type: "data_table", data: positioningAnchorComparison },
+  { title: "The 4 Types of Positioning -Examples", type: "data_table", data: positioningExamplesTable },
+  { title: "Positioning Decision Tree -Choose Your Anchor", type: "decision_tree", data: positioningDecisionTreeData },
+  { title: "Secondary Angles -Differentiation", type: "text_cards", data: secondaryAnglesData },
+  { title: "Combined Positioning -Primary + Secondary", type: "data_table", data: combinedPositioningExamples },
   { title: "One-Sentence Positioning Templates", type: "text_cards", data: positioningStatementTemplates },
   { title: "Positioning Worksheet", type: "checklist", data: positioningWorksheetChecklist },
   // ── MESSAGING FRAMEWORK SIMULATOR ──
   { title: "Messaging: Market Context", type: "infographic", data: messagingMarketData },
   { title: "Messaging: ICP & Sales Story", type: "infographic", data: messagingICPStoryData },
   { title: "Messaging: Competitive Alternatives", type: "data_table", data: messagingAlternativesData },
-  { title: "Messaging: Product — Category, Capabilities, Features", type: "data_table", data: messagingProductData },
+  { title: "Messaging: Product -Category, Capabilities, Features", type: "data_table", data: messagingProductData },
   { title: "Messaging: Value Proposition", type: "infographic", data: messagingValuePropData },
   { title: "Messaging: Full Framework Simulator", type: "carousel", data: messagingFrameworkCarousel },
   // ── OUTBOUND TECH STACK ──
-  { title: "Outbound Tech Stack — 10 Categories", type: "data_table", data: outboundStackCategories },
-  { title: "Outbound Stack — 3-Phase Implementation", type: "timeline", data: outboundPhases },
-  { title: "Outbound Phase 1 — Target Metrics", type: "score_card", data: outboundMetrics },
-  { title: "Outbound Stack — Tool Selection Flow", type: "decision_tree", data: outboundDecisionTree },
-  { title: "Outbound Stack — Setup Checklist", type: "checklist", data: outboundChecklist },
+  { title: "Outbound Tech Stack -10 Categories", type: "data_table", data: outboundStackCategories },
+  { title: "Outbound Stack -3-Phase Implementation", type: "timeline", data: outboundPhases },
+  { title: "Outbound Phase 1 -Target Metrics", type: "score_card", data: outboundMetrics },
+  { title: "Outbound Stack -Tool Selection Flow", type: "decision_tree", data: outboundDecisionTree },
+  { title: "Outbound Stack -Setup Checklist", type: "checklist", data: outboundChecklist },
   // ── ICP ANALYSIS PLAYBOOK ──
-  { title: "ICP — When to Analyze (Timing Thresholds)", type: "data_table", data: icpTimingThresholds },
-  { title: "ICP — Winning Indicators Framework", type: "infographic", data: icpWinningIndicators },
-  { title: "ICP — Data Collection Checklist", type: "checklist", data: icpDataCollectionChecklist },
-  { title: "ICP — Segment Scoring Matrix", type: "data_table", data: icpScoringMatrix },
-  { title: "ICP — Deep-Dive Segmentation Variables", type: "text_cards", data: icpDeepDiveVariables },
-  { title: "ICP — 5-Step Discovery Flow", type: "decision_tree", data: icpDiscoveryFlow },
-  { title: "ICP — Case Studies (Locaboo & SalesAutoPilot)", type: "data_table", data: icpCaseStudies },
+  { title: "ICP -When to Analyze (Timing Thresholds)", type: "data_table", data: icpTimingThresholds },
+  { title: "ICP -Winning Indicators Framework", type: "infographic", data: icpWinningIndicators },
+  { title: "ICP -Data Collection Checklist", type: "checklist", data: icpDataCollectionChecklist },
+  { title: "ICP -Segment Scoring Matrix", type: "data_table", data: icpScoringMatrix },
+  { title: "ICP -Deep-Dive Segmentation Variables", type: "text_cards", data: icpDeepDiveVariables },
+  { title: "ICP -5-Step Discovery Flow", type: "decision_tree", data: icpDiscoveryFlow },
+  { title: "ICP -Case Studies (Locaboo & SalesAutoPilot)", type: "data_table", data: icpCaseStudies },
+  // ── GROWTH ASSESSMENT ──
+  { title: "Growth Assessment -8 Dimensions (Radar)", type: "radar_chart", data: growthAssessmentRadar },
+  { title: "Growth Assessment -Overall Health", type: "score_card", data: growthAssessmentScoreCard },
+  { title: "Growth Assessment -Score Distribution", type: "chart", data: growthAssessmentPieBreakdown },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────
@@ -1985,7 +2048,7 @@ export default function CanvasDemoPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">Ultron Canvas</h1>
-              <p className="text-xs text-white/30 mt-0.5">23 visual components &middot; 46 templates &middot; 5 categories</p>
+              <p className="text-xs text-white/30 mt-0.5">23 visual components &middot; 49 templates &middot; 6 categories</p>
             </div>
           </div>
           <p className="text-sm text-white/40 max-w-xl leading-relaxed">
