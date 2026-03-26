@@ -272,97 +272,6 @@ function SessionCard({ session }: { session: ActivitySession }) {
   );
 }
 
-// ── Chat Tool Activity Section ──────────────────────────────────────────
-
-function ChatToolActivity({ events }: { events: ChatToolEvent[] }) {
-  const [expanded, setExpanded] = useState(true);
-
-  if (events.length === 0) return null;
-
-  // Group by tool name
-  const toolCounts = new Map<string, number>();
-  for (const e of events) {
-    if (e.phase === "start") {
-      toolCounts.set(e.name, (toolCounts.get(e.name) || 0) + 1);
-    }
-  }
-
-  const activeTools = events.filter(e => e.phase === "start" && !events.some(
-    end => end.phase === "end" && end.id === e.id
-  ));
-
-  const isRunning = activeTools.length > 0;
-
-  return (
-    <div className="mx-3 mb-3 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] overflow-hidden">
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-[rgba(255,255,255,0.03)] transition-colors text-left"
-      >
-        {expanded ? (
-          <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.4)] shrink-0" />
-        ) : (
-          <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.4)] shrink-0" />
-        )}
-        <Terminal className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] shrink-0" />
-        <span className="text-[12px] font-medium text-[rgba(255,255,255,0.8)]">
-          Chat Activity
-        </span>
-        <div className="flex-1" />
-        {isRunning && (
-          <div className="w-3 h-3 rounded-full border-2 border-[rgba(255,255,255,0.15)] border-t-white animate-spin shrink-0" />
-        )}
-        <span className="text-[10px] text-[rgba(255,255,255,0.4)] tabular-nums">
-          {toolCounts.size} {toolCounts.size === 1 ? "tool" : "tools"} · {events.filter(e => e.phase === "start").length} calls
-        </span>
-      </button>
-
-      {expanded && (
-        <div className="px-3 pb-3 pt-0">
-          <div className="ml-[22px] space-y-[2px]">
-            {events.filter(e => e.phase === "start").map((event, i, arr) => {
-              const endEvent = events.find(e => e.phase === "end" && e.id === event.id);
-              const isLast = i === arr.length - 1;
-              const isActive = !endEvent;
-              const agentTab = classifyAgent(event.name + " " + (event.input || ""));
-              const ToolAgentIcon = AGENT_META[agentTab].icon;
-
-              return (
-                <div key={event.id} className="flex items-start gap-1.5 pl-3">
-                  <span className="text-[rgba(255,255,255,0.2)] text-[13px] leading-[20px] select-none shrink-0">
-                    {isLast ? "└" : "├"}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className={`font-mono text-[11px] ${isActive ? "text-[rgba(255,255,255,0.7)]" : "text-[rgba(255,255,255,0.45)]"}`}>
-                        {event.name}
-                      </span>
-                      <ToolAgentIcon className="w-2.5 h-2.5 text-[rgba(255,255,255,0.25)] shrink-0 ml-0.5" />
-                      {event.input && (
-                        <span className="text-[10px] text-[rgba(255,255,255,0.3)] truncate max-w-[150px]">
-                          · {event.input}
-                        </span>
-                      )}
-                      {isActive && (
-                        <div className="w-2 h-2 rounded-full border border-[rgba(255,255,255,0.2)] border-t-white/60 animate-spin shrink-0 ml-1" />
-                      )}
-                    </div>
-                    {endEvent?.result && (
-                      <p className="text-[10px] text-[rgba(255,255,255,0.3)] mt-0.5 truncate">
-                        {endEvent.result}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
 interface DispatchEvent {
   agent: AgentTab;
   time: number;
@@ -390,8 +299,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   const dispatchTimeRef = useRef<number>(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
-  // Chat tool events (received via custom events from ChatInterface)
-  const [chatToolEvents, setChatToolEvents] = useState<ChatToolEvent[]>([]);
+  // (Chat tool events removed — no longer shown in Activity tab)
 
   // Pinned memories (Key Takeaways)
   interface PinnedMemory {
@@ -402,23 +310,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   }
   const [pinnedMemories, setPinnedMemories] = useState<PinnedMemory[]>([]);
   const [pinnedExpanded, setPinnedExpanded] = useState(true);
-
-  // Listen for chat tool events
-  useEffect(() => {
-    function onToolEvent(e: Event) {
-      const event = (e as CustomEvent).detail as ChatToolEvent;
-      setChatToolEvents(prev => [...prev, event]);
-    }
-    function onClearTools() {
-      setChatToolEvents([]);
-    }
-    window.addEventListener("ultron:chat-tool-event", onToolEvent);
-    window.addEventListener("ultron:clear-deliverables", onClearTools); // piggyback on existing clear
-    return () => {
-      window.removeEventListener("ultron:chat-tool-event", onToolEvent);
-      window.removeEventListener("ultron:clear-deliverables", onClearTools);
-    };
-  }, []);
 
   // Listen for pinned memories from ChatInterface
   useEffect(() => {
@@ -702,11 +593,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
       {/* ─── ACTIVITY VIEW ─── */}
       {panelTab === "activity" && (
         <>
-          {/* Live chat tool activity */}
-          {chatToolEvents.length > 0 && (
-            <ChatToolActivity events={chatToolEvents} />
-          )}
-
           {/* Activity feed — unified, grouped into sessions */}
           <div ref={scrollRef} className="flex-1 overflow-y-auto">
             <div className="p-3 space-y-2">
