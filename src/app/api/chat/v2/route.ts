@@ -896,9 +896,45 @@ RULES:
                 userId: userId!,
               };
 
-              // Skill progress callback — pushes SSE events during skill execution
+              // Skill progress callback — pushes SSE tool events for L-tree rendering
               const onSkillProgress: SkillProgressCallback = (event) => {
-                controller.enqueue(sse({ status: event.message }));
+                switch (event.type) {
+                  case "status":
+                    controller.enqueue(sse({ status: event.message }));
+                    break;
+                  case "turn":
+                    controller.enqueue(sse({
+                      tool: `${event.skillId}_turn`,
+                      phase: "start",
+                      input: event.message,
+                      id: `skill-turn-${event.skillId}-${event.turn}`,
+                    }));
+                    break;
+                  case "tool_start":
+                    controller.enqueue(sse({
+                      tool: event.tool || event.skillId,
+                      phase: "start",
+                      input: event.message,
+                      id: `skill-${event.skillId}-${event.tool}-${Date.now()}`,
+                    }));
+                    break;
+                  case "tool_end":
+                    controller.enqueue(sse({
+                      tool: event.tool || event.skillId,
+                      phase: "end",
+                      result: event.message,
+                      id: `skill-${event.skillId}-${event.tool}-end-${Date.now()}`,
+                    }));
+                    break;
+                  case "error":
+                    controller.enqueue(sse({
+                      tool: event.tool || event.skillId,
+                      phase: "end",
+                      result: `Error: ${event.message}`,
+                      id: `skill-${event.skillId}-error-${Date.now()}`,
+                    }));
+                    break;
+                }
               };
 
               // Emit all status labels upfront

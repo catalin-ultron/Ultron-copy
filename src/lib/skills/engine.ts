@@ -247,7 +247,21 @@ async function _executeSkill(
   conversationContext: string | undefined,
   emit: SkillProgressCallback
 ): Promise<MissionResult> {
+  emit({
+    type: "tool_start",
+    skillId: skill.id,
+    message: "Loading profile, memories, and context",
+    tool: "load_context",
+  });
+
   const sessionContext = await buildSessionContext(userId, workspaceCode, objective);
+
+  emit({
+    type: "tool_end",
+    skillId: skill.id,
+    message: "Context loaded",
+    tool: "load_context",
+  });
 
   const systemPrompt = [
     skill.content,
@@ -338,12 +352,15 @@ async function _executeSkill(
     if (stopReason === "tool_use" && toolUseBlocks.length > 0) {
       messages.push({ role: "assistant", content });
 
-      // Emit tool start events
+      // Emit tool start events with input summary
       for (const tb of toolUseBlocks) {
+        const inputSummary = tb.input
+          ? Object.values(tb.input).filter(v => typeof v === "string").map(v => (v as string).slice(0, 60)).join(", ").slice(0, 80)
+          : "";
         emit({
           type: "tool_start",
           skillId: skill.id,
-          message: `${skill.name}: calling ${tb.name}`,
+          message: inputSummary ? `${tb.name}: ${inputSummary}` : `Calling ${tb.name}`,
           tool: tb.name,
           turn: turn + 1,
         });
@@ -358,10 +375,13 @@ async function _executeSkill(
               toolContext
             );
 
+            const resultPreview = typeof result === "string" && result.length > 0
+              ? result.slice(0, 60).replace(/\n/g, " ")
+              : "done";
             emit({
               type: "tool_end",
               skillId: skill.id,
-              message: `${skill.name}: ${toolBlock.name} done`,
+              message: `${toolBlock.name}: ${resultPreview}`,
               tool: toolBlock.name,
               turn: turn + 1,
             });
@@ -410,6 +430,12 @@ async function _executeSkill(
   // Auto-save memory
   let memorySaved = false;
   try {
+    emit({
+      type: "tool_start",
+      skillId: skill.id,
+      message: "Saving results to memory",
+      tool: "save_memory",
+    });
     const memorySummary = finalResult.length > 500
       ? finalResult.slice(0, 500) + "..."
       : finalResult;
@@ -426,9 +452,10 @@ async function _executeSkill(
     memorySaved = true;
 
     emit({
-      type: "status",
+      type: "tool_end",
       skillId: skill.id,
-      message: `${skill.name}: memory saved`,
+      message: "Memory saved",
+      tool: "save_memory",
     });
   } catch {
     // best-effort
@@ -437,6 +464,12 @@ async function _executeSkill(
   // Auto-log activity
   let activitiesLogged = false;
   try {
+    emit({
+      type: "tool_start",
+      skillId: skill.id,
+      message: "Logging activity",
+      tool: "log_activity",
+    });
     await executeTool(
       "log_activity",
       {
@@ -448,18 +481,20 @@ async function _executeSkill(
     activitiesLogged = true;
 
     emit({
-      type: "status",
+      type: "tool_end",
       skillId: skill.id,
-      message: `${skill.name}: activity logged`,
+      message: "Activity logged",
+      tool: "log_activity",
     });
   } catch {
     // best-effort
   }
 
   emit({
-    type: "status",
+    type: "tool_end",
     skillId: skill.id,
-    message: `${skill.name}: complete`,
+    message: `${skill.name} complete`,
+    tool: `${skill.id}_complete`,
   });
 
   return {
