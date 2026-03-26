@@ -525,17 +525,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   // Group activities into sessions
   const sessions = groupIntoSessions(activities);
 
-  // Scroll-to-message handler
-  const scrollToMessage = useCallback((messageId: string) => {
-    const el = document.querySelector(`[data-message-id="${messageId}"]`);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-      el.classList.add("ring-1", "ring-[rgba(218,78,36,0.4)]", "rounded-xl");
-      setTimeout(() => {
-        el.classList.remove("ring-1", "ring-[rgba(218,78,36,0.4)]", "rounded-xl");
-      }, 2000);
-    }
-  }, []);
+  // (scrollToMessage removed — canvas blocks now render in sidebar panel)
 
   // Download all deliverables as JSON
   const downloadAll = useCallback(() => {

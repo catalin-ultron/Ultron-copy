@@ -2639,8 +2639,7 @@ export default function ChatInterface({
                             <div className="mt-2 pl-[22px] ml-[7px] space-y-1.5">
                               {quickReplies.map((qr, qrIdx) => (
                                 <div key={qrIdx} className="flex flex-wrap items-center gap-1.5">
-                                  {qr.options.map((opt, optIdx) => {
-                                    const isLast = optIdx === qr.options.length - 1;
+                                  {qr.options.map((opt) => {
                                     const isSelected = qr.multi && multiSelections.has(opt);
                                     return (
                                       <button
