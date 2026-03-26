@@ -1150,6 +1150,8 @@ export default function ChatInterface({
   // Track conversation ID across concurrent messages — the prop updates async,
   // but we need the ID immediately when a new conversation is created mid-stream.
   const effectiveConversationIdRef = useRef<string | null>(conversationId);
+  // Skip DB message reload when we just created this conversation ourselves
+  const skipNextLoadRef = useRef(false);
 
   // Initialize template registry once on mount
   useEffect(() => { initializeTemplateRegistry(); }, []);
@@ -1272,9 +1274,6 @@ export default function ChatInterface({
   }, [conversationId]);
 
   useEffect(() => {
-    // Abort any in-progress stream before switching conversations
-    abortControllerRef.current?.abort();
-
     // Clear deliverables and tool events when conversation changes
     window.dispatchEvent(new CustomEvent("ultron:clear-deliverables"));
     setChatToolEvents([]);
@@ -1284,6 +1283,35 @@ export default function ChatInterface({
       setSessionTitle(null);
       return;
     }
+
+    // If we just created this conversation ourselves, the messages are already
+    // in local state — skip the DB reload to avoid wiping optimistic messages.
+    if (skipNextLoadRef.current) {
+      skipNextLoadRef.current = false;
+      // Still sync tabs and title
+      supabase.from("conversations").select("title").eq("id", conversationId).single().then(({ data }) => {
+        if (data) setSessionTitle(data.title);
+        setOpenTabs(prev => {
+          const title = data?.title || null;
+          if (prev.find(t => t.id === conversationId)) {
+            return prev.map(t => t.id === conversationId ? { ...t, title } : t);
+          }
+          const tempIdx = prev.findIndex(t => t.id.startsWith("new-"));
+          if (tempIdx >= 0) {
+            const updated = [...prev];
+            updated[tempIdx] = { id: conversationId!, title };
+            return updated;
+          }
+          const next = [...prev, { id: conversationId!, title }];
+          return next.slice(-4);
+        });
+        setActiveTabId(conversationId);
+      });
+      return;
+    }
+
+    // Switching to a different conversation — abort stream and load from DB
+    abortControllerRef.current?.abort();
 
     // Fetch conversation title
     supabase.from("conversations").select("title").eq("id", conversationId).single().then(({ data }) => {
@@ -1334,14 +1362,6 @@ export default function ChatInterface({
         });
 
         setMessages(messagesWithTools);
-
-        // Re-emit tool events to sidebar
-        const allEvents = messagesWithTools
-          .filter(m => m.toolActivity)
-          .flatMap(m => m.toolActivity!);
-        allEvents.forEach(event => {
-          window.dispatchEvent(new CustomEvent("ultron:chat-tool-event", { detail: event }));
-        });
       }
       setLoading(false);
     }
@@ -1932,6 +1952,8 @@ export default function ChatInterface({
       pendingToolEventsRef.current = [];
       // Notify parent AFTER stream is done so useEffect doesn't wipe messages mid-stream
       if (newConversationId && !conversationId && onConversationCreated) {
+        // Skip DB reload — our local messages are the source of truth
+        skipNextLoadRef.current = true;
         onConversationCreated(newConversationId);
         // Auto-generate a smart tab title in the background
         (async () => {

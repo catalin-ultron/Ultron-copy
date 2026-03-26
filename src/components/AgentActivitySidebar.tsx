@@ -424,6 +424,9 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     }
     function onClearDeliverables() {
       setDeliverables([]);
+      // Also clear builder content and reset tab when conversation changes
+      setBuilderContent(null);
+      setPanelTab("activity");
     }
     window.addEventListener("ultron:deliverable", onDeliverable);
     window.addEventListener("ultron:clear-deliverables", onClearDeliverables);
