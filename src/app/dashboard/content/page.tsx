@@ -6,7 +6,6 @@ import { SocialPost, SocialAccount, PostAnalytics, AccountAnalytics, AutomationR
 import { cn } from "@/lib/utils";
 import {
   Calendar,
-  List,
   PenSquare,
   BarChart3,
   Zap,
@@ -19,59 +18,111 @@ import {
   Clock,
   CheckCircle2,
   TrendingUp,
-  Image as ImageIcon,
 } from "lucide-react";
 import ContentCalendarView from "@/components/content/ContentCalendarView";
 import PostComposer from "@/components/content/PostComposer";
 import PostListView from "@/components/content/PostListView";
 import ContentAnalytics from "@/components/content/ContentAnalytics";
 import AutomationRules from "@/components/content/AutomationRules";
-import SocialAccounts from "@/components/content/SocialAccounts";
 import PostDetailPanel from "@/components/content/PostDetailPanel";
-import QueueView from "@/components/content/QueueView";
-import MediaLibrary from "@/components/content/MediaLibrary";
+import ConnectAccountsWizard from "@/components/content/ConnectAccountsWizard";
+import { PlatformBadge } from "@/components/content/PlatformIcon";
 import { formatNumber } from "@/lib/utils";
 
-type Tab = "overview" | "calendar" | "list" | "queue" | "analytics" | "automations" | "accounts" | "media";
+// ─── Dummy data for populated preview ────────────────────────────────────────
+
+const now = new Date();
+const day = (offset: number) => {
+  const d = new Date(now);
+  d.setDate(d.getDate() + offset);
+  return d.toISOString();
+};
+const past = (offset: number) => day(-offset);
+
+const DUMMY_ACCOUNTS: SocialAccount[] = [
+  { id: "da-1", user_id: "demo", provider: "instagram", provider_account_id: "ig-001", username: "ultronhq", display_name: "Ultron HQ", avatar_url: null, access_token_encrypted: "", refresh_token_encrypted: null, token_expires_at: null, scopes: ["publish"], status: "active", metadata: {}, last_synced_at: past(1), created_at: past(30), updated_at: past(1) },
+  { id: "da-2", user_id: "demo", provider: "linkedin", provider_account_id: "li-001", username: "ultron-inc", display_name: "Ultron Inc.", avatar_url: null, access_token_encrypted: "", refresh_token_encrypted: null, token_expires_at: null, scopes: ["publish"], status: "active", metadata: {}, last_synced_at: past(1), created_at: past(28), updated_at: past(1) },
+  { id: "da-3", user_id: "demo", provider: "x", provider_account_id: "x-001", username: "ultron_ai", display_name: "Ultron", avatar_url: null, access_token_encrypted: "", refresh_token_encrypted: null, token_expires_at: null, scopes: ["publish"], status: "active", metadata: {}, last_synced_at: past(2), created_at: past(25), updated_at: past(2) },
+];
+
+const DUMMY_POSTS: SocialPost[] = [
+  { id: "dp-1", user_id: "demo", title: null, plain_text: "Just shipped our new AI-powered content scheduler. Write once, publish everywhere. The future of social media management is here. #AI #ContentHub", rich_text: null, platforms: ["instagram", "linkedin", "x"], status: "published", scheduled_at: past(3), published_at: past(3), media_urls: [], tags: ["launch", "ai", "product"], publish_results: {}, created_at: past(5), updated_at: past(3) },
+  { id: "dp-2", user_id: "demo", title: null, plain_text: "5 ways to 10x your social media engagement without spending a dime on ads. Thread below. 🧵", rich_text: null, platforms: ["x"], status: "published", scheduled_at: past(5), published_at: past(5), media_urls: [], tags: ["tips", "engagement"], publish_results: {}, created_at: past(6), updated_at: past(5) },
+  { id: "dp-3", user_id: "demo", title: null, plain_text: "Behind the scenes: How we built Ultron's autonomous agent system. Our engineering team breaks down the architecture, the challenges, and the breakthroughs.", rich_text: null, platforms: ["linkedin"], status: "published", scheduled_at: past(7), published_at: past(7), media_urls: [], tags: ["engineering", "behindthescenes"], publish_results: {}, created_at: past(8), updated_at: past(7) },
+  { id: "dp-4", user_id: "demo", title: null, plain_text: "New case study: How @acme_corp increased their lead pipeline by 340% using Ultron's outreach automation. Full story on our blog.", rich_text: null, platforms: ["linkedin", "x"], status: "scheduled", scheduled_at: day(2), published_at: null, media_urls: [], tags: ["casestudy", "results"], publish_results: {}, created_at: past(1), updated_at: past(1) },
+  { id: "dp-5", user_id: "demo", title: null, plain_text: "Weekly tip: The best time to post on LinkedIn is Tuesday-Thursday, 8-10 AM. But the BEST time is when YOUR audience is online. Check your analytics!", rich_text: null, platforms: ["instagram", "linkedin"], status: "scheduled", scheduled_at: day(4), published_at: null, media_urls: [], tags: ["tips", "linkedin"], publish_results: {}, created_at: past(1), updated_at: past(1) },
+  { id: "dp-6", user_id: "demo", title: null, plain_text: "Draft: Announcing our Series A funding round. More details coming soon. Need to finalize numbers with the team before publishing.", rich_text: null, platforms: [], status: "draft", scheduled_at: null, published_at: null, media_urls: [], tags: ["announcement"], publish_results: {}, created_at: past(2), updated_at: past(2) },
+  { id: "dp-7", user_id: "demo", title: null, plain_text: "We're hiring! Looking for senior engineers, product designers, and growth marketers. Remote-first, competitive comp, meaningful work.", rich_text: null, platforms: ["instagram", "linkedin", "x"], status: "draft", scheduled_at: null, published_at: null, media_urls: [], tags: ["hiring", "careers"], publish_results: {}, created_at: past(3), updated_at: past(3) },
+  { id: "dp-8", user_id: "demo", title: null, plain_text: "Video content performs 2x better than static images on every platform. Here's our simple framework for creating engaging video in under 10 minutes.", rich_text: null, platforms: ["instagram", "tiktok"], status: "published", scheduled_at: past(10), published_at: past(10), media_urls: [], tags: ["video", "tips"], publish_results: {}, created_at: past(12), updated_at: past(10) },
+];
+
+const DUMMY_POST_ANALYTICS: PostAnalytics[] = [
+  { id: "pa-1", post_id: "dp-1", platform: "instagram", impressions: 12400, reach: 8900, likes: 342, comments: 28, shares: 56, clicks: 189, engagement_rate: 0.047, measured_at: past(2) },
+  { id: "pa-2", post_id: "dp-1", platform: "linkedin", impressions: 8700, reach: 6200, likes: 215, comments: 42, shares: 87, clicks: 312, engagement_rate: 0.075, measured_at: past(2) },
+  { id: "pa-3", post_id: "dp-1", platform: "x", impressions: 23100, reach: 18400, likes: 567, comments: 89, shares: 234, clicks: 445, engagement_rate: 0.058, measured_at: past(2) },
+  { id: "pa-4", post_id: "dp-2", platform: "x", impressions: 45200, reach: 32100, likes: 1243, comments: 178, shares: 892, clicks: 567, engagement_rate: 0.064, measured_at: past(4) },
+  { id: "pa-5", post_id: "dp-3", platform: "linkedin", impressions: 6800, reach: 4900, likes: 189, comments: 34, shares: 67, clicks: 234, engagement_rate: 0.077, measured_at: past(6) },
+  { id: "pa-6", post_id: "dp-8", platform: "instagram", impressions: 18900, reach: 14200, likes: 876, comments: 92, shares: 134, clicks: 378, engagement_rate: 0.078, measured_at: past(9) },
+  { id: "pa-7", post_id: "dp-8", platform: "tiktok", impressions: 34500, reach: 28700, likes: 2340, comments: 312, shares: 567, clicks: 890, engagement_rate: 0.119, measured_at: past(9) },
+];
+
+const DUMMY_ACCOUNT_ANALYTICS: AccountAnalytics[] = [
+  { id: "aa-1", social_account_id: "da-1", date: past(1).slice(0, 10), followers: 14200, following: 892, posts_count: 234, engagement_rate: 0.045, impressions: 45000, reach: 32000 },
+  { id: "aa-2", social_account_id: "da-2", date: past(1).slice(0, 10), followers: 8900, following: 456, posts_count: 156, engagement_rate: 0.062, impressions: 28000, reach: 19000 },
+  { id: "aa-3", social_account_id: "da-3", date: past(1).slice(0, 10), followers: 23400, following: 312, posts_count: 892, engagement_rate: 0.038, impressions: 67000, reach: 48000 },
+];
+
+const DUMMY_AUTOMATIONS: AutomationRule[] = [
+  { id: "ar-1", user_id: "demo", name: "Cross-post to LinkedIn", description: "Automatically repost high-performing X posts to LinkedIn", trigger_type: "engagement_threshold", trigger_config: { metric: "likes", threshold: 100 }, action_type: "repost", action_config: { target_platform: "linkedin" }, platforms: ["x"], is_active: true, trigger_count: 12, last_triggered_at: past(3), created_at: past(20), updated_at: past(3) },
+  { id: "ar-2", user_id: "demo", name: "Engagement alerts", description: "Notify when any post exceeds 500 impressions in 24h", trigger_type: "engagement_threshold", trigger_config: { metric: "impressions", threshold: 500 }, action_type: "notify", action_config: { channel: "slack" }, platforms: ["instagram", "linkedin", "x"], is_active: true, trigger_count: 34, last_triggered_at: past(1), created_at: past(15), updated_at: past(1) },
+];
+
+// ─── Page component ──────────────────────────────────────────────────────────
+
+type Tab = "overview" | "calendar" | "analytics" | "automations";
 
 export default function ContentPage() {
   const [tab, setTab] = useState<Tab>("overview");
-  const [posts, setPosts] = useState<SocialPost[]>([]);
-  const [accounts, setAccounts] = useState<SocialAccount[]>([]);
-  const [postAnalytics, setPostAnalytics] = useState<PostAnalytics[]>([]);
-  const [accountAnalytics, setAccountAnalytics] = useState<AccountAnalytics[]>([]);
-  const [automationRules, setAutomationRules] = useState<AutomationRule[]>([]);
-  const [mediaItems, setMediaItems] = useState<MediaItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [posts, setPosts] = useState<SocialPost[]>(DUMMY_POSTS);
+  const [accounts, setAccounts] = useState<SocialAccount[]>(DUMMY_ACCOUNTS);
+  const [postAnalytics, setPostAnalytics] = useState<PostAnalytics[]>(DUMMY_POST_ANALYTICS);
+  const [accountAnalytics, setAccountAnalytics] = useState<AccountAnalytics[]>(DUMMY_ACCOUNT_ANALYTICS);
+  const [automationRules, setAutomationRules] = useState<AutomationRule[]>(DUMMY_AUTOMATIONS);
+  const [loading, setLoading] = useState(false);
   const [showComposer, setShowComposer] = useState(false);
   const [composerDate, setComposerDate] = useState<Date | null>(null);
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
+  const [showAccountsWizard, setShowAccountsWizard] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
 
-  // Load all data
+  // Load real data (overlays on top of dummy data if available)
   useEffect(() => {
     async function load() {
       const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { setLoading(false); return; }
+      if (!session) return;
       setUserId(session.user.id);
 
       const headers: Record<string, string> = session.access_token
         ? { Authorization: `Bearer ${session.access_token}` }
         : {};
 
-      const [postsRes, accountsRes, analyticsRes, automationsRes] = await Promise.all([
-        fetch("/api/content/posts", { headers }).then((r) => r.json()),
-        fetch("/api/content/accounts", { headers }).then((r) => r.json()),
-        fetch("/api/content/analytics?days=90", { headers }).then((r) => r.json()),
-        fetch("/api/content/automations", { headers }).then((r) => r.json()),
-      ]);
+      try {
+        const [postsRes, accountsRes, analyticsRes, automationsRes] = await Promise.all([
+          fetch("/api/content/posts", { headers }).then((r) => r.json()).catch(() => ({})),
+          fetch("/api/content/accounts", { headers }).then((r) => r.json()).catch(() => ({})),
+          fetch("/api/content/analytics?days=90", { headers }).then((r) => r.json()).catch(() => ({})),
+          fetch("/api/content/automations", { headers }).then((r) => r.json()).catch(() => ({})),
+        ]);
 
-      setPosts(postsRes.posts || []);
-      setAccounts(accountsRes.accounts || []);
-      setPostAnalytics(analyticsRes.postAnalytics || []);
-      setAccountAnalytics(analyticsRes.accountAnalytics || []);
-      setAutomationRules(automationsRes.rules || []);
-      setLoading(false);
+        // Only override dummy data if real data exists
+        if (postsRes.posts?.length) setPosts(postsRes.posts);
+        if (accountsRes.accounts?.length) setAccounts(accountsRes.accounts);
+        if (analyticsRes.postAnalytics?.length) setPostAnalytics(analyticsRes.postAnalytics);
+        if (analyticsRes.accountAnalytics?.length) setAccountAnalytics(analyticsRes.accountAnalytics);
+        if (automationsRes.rules?.length) setAutomationRules(automationsRes.rules);
+      } catch {
+        // Keep dummy data on error
+      }
     }
     load();
   }, []);
@@ -79,7 +130,6 @@ export default function ContentPage() {
   // Real-time subscriptions
   useEffect(() => {
     if (!userId) return;
-
     const channel = supabase
       .channel("social_posts_changes")
       .on(
@@ -87,20 +137,19 @@ export default function ContentPage() {
         { event: "*", schema: "public", table: "social_posts", filter: `user_id=eq.${userId}` },
         (payload) => {
           if (payload.eventType === "INSERT") {
-            setPosts((prev: SocialPost[]) => [payload.new as SocialPost, ...prev]);
+            setPosts((prev) => [payload.new as SocialPost, ...prev]);
           } else if (payload.eventType === "UPDATE") {
             const updated = payload.new as SocialPost;
-            setPosts((prev: SocialPost[]) => prev.map((p: SocialPost) => (p.id === updated.id ? updated : p)));
+            setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
             if (selectedPost?.id === updated.id) setSelectedPost(updated);
           } else if (payload.eventType === "DELETE") {
             const deleted = payload.old as { id: string };
-            setPosts((prev: SocialPost[]) => prev.filter((p: SocialPost) => p.id !== deleted.id));
+            setPosts((prev) => prev.filter((p) => p.id !== deleted.id));
             if (selectedPost?.id === deleted.id) setSelectedPost(null);
           }
         },
       )
       .subscribe();
-
     return () => { supabase.removeChannel(channel); };
   }, [userId, selectedPost?.id]);
 
@@ -119,13 +168,9 @@ export default function ContentPage() {
     media_urls: string[];
   }) => {
     const headers = await getAuthHeaders();
-    const res = await fetch("/api/content/posts", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(post),
-    });
+    const res = await fetch("/api/content/posts", { method: "POST", headers, body: JSON.stringify(post) });
     const { post: newPost } = await res.json();
-    if (newPost) setPosts((prev: SocialPost[]) => [newPost, ...prev]);
+    if (newPost) setPosts((prev) => [newPost, ...prev]);
     setShowComposer(false);
     setComposerDate(null);
   }, [getAuthHeaders]);
@@ -133,26 +178,28 @@ export default function ContentPage() {
   const handleDeletePost = useCallback(async (id: string) => {
     const headers = await getAuthHeaders();
     await fetch(`/api/content/posts/${id}`, { method: "DELETE", headers });
-    setPosts((prev: SocialPost[]) => prev.filter((p: SocialPost) => p.id !== id));
+    setPosts((prev) => prev.filter((p) => p.id !== id));
+  }, [getAuthHeaders]);
+
+  const handleUpdatePost = useCallback(async (id: string, updates: Partial<SocialPost>) => {
+    const headers = await getAuthHeaders();
+    const res = await fetch(`/api/content/posts/${id}`, { method: "PATCH", headers, body: JSON.stringify(updates) });
+    const { post: updated } = await res.json();
+    if (updated) {
+      setPosts((prev) => prev.map((p) => (p.id === id ? updated : p)));
+      setSelectedPost(updated);
+    }
   }, [getAuthHeaders]);
 
   // Automation CRUD
   const handleSaveAutomation = useCallback(async (rule: Partial<AutomationRule>) => {
     const headers = await getAuthHeaders();
-    const res = await fetch("/api/content/automations", {
-      method: "POST",
-      headers,
-      body: JSON.stringify(rule),
-    });
+    const res = await fetch("/api/content/automations", { method: "POST", headers, body: JSON.stringify(rule) });
     const { rule: saved } = await res.json();
     if (!saved) return;
-    setAutomationRules((prev: AutomationRule[]) => {
-      const idx = prev.findIndex((r: AutomationRule) => r.id === saved.id);
-      if (idx >= 0) {
-        const next = [...prev];
-        next[idx] = saved;
-        return next;
-      }
+    setAutomationRules((prev) => {
+      const idx = prev.findIndex((r) => r.id === saved.id);
+      if (idx >= 0) { const next = [...prev]; next[idx] = saved; return next; }
       return [saved, ...prev];
     });
   }, [getAuthHeaders]);
@@ -160,73 +207,37 @@ export default function ContentPage() {
   const handleDeleteAutomation = useCallback(async (id: string) => {
     const headers = await getAuthHeaders();
     await fetch(`/api/content/automations?id=${id}`, { method: "DELETE", headers });
-    setAutomationRules((prev: AutomationRule[]) => prev.filter((r: AutomationRule) => r.id !== id));
+    setAutomationRules((prev) => prev.filter((r) => r.id !== id));
   }, [getAuthHeaders]);
 
   const handleToggleAutomation = useCallback(async (id: string, active: boolean) => {
     const headers = await getAuthHeaders();
-    await fetch("/api/content/automations", {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify({ id, is_active: active }),
-    });
-    setAutomationRules((prev: AutomationRule[]) =>
-      prev.map((r: AutomationRule) => (r.id === id ? { ...r, is_active: active } : r)),
-    );
+    await fetch("/api/content/automations", { method: "PATCH", headers, body: JSON.stringify({ id, is_active: active }) });
+    setAutomationRules((prev) => prev.map((r) => (r.id === id ? { ...r, is_active: active } : r)));
   }, [getAuthHeaders]);
 
   // Account handlers
   const handleConnectAccount = useCallback((provider: string) => {
-    // TODO: OAuth flow - for now show a placeholder
     alert(`OAuth flow for ${provider} coming soon. This will redirect to the platform's authorization page.`);
   }, []);
 
   const handleDisconnectAccount = useCallback(async (id: string) => {
     const headers = await getAuthHeaders();
     await fetch(`/api/content/accounts?id=${id}`, { method: "DELETE", headers });
-    setAccounts((prev: SocialAccount[]) => prev.filter((a: SocialAccount) => a.id !== id));
+    setAccounts((prev) => prev.filter((a) => a.id !== id));
   }, [getAuthHeaders]);
 
-  const handleRefreshAccount = useCallback(async (id: string) => {
+  const handleRefreshAccount = useCallback(async (_id: string) => {
     // TODO: re-sync account data via OAuth refresh
   }, []);
 
-  // Post update
-  const handleUpdatePost = useCallback(async (id: string, updates: Partial<SocialPost>) => {
-    const headers = await getAuthHeaders();
-    const res = await fetch(`/api/content/posts/${id}`, {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify(updates),
-    });
-    const { post: updated } = await res.json();
-    if (updated) {
-      setPosts((prev: SocialPost[]) => prev.map((p: SocialPost) => (p.id === id ? updated : p)));
-      setSelectedPost(updated);
-    }
-  }, [getAuthHeaders]);
-
-  // Media handlers
-  const handleUploadMedia = useCallback(async (file: File) => {
-    // TODO: Upload to Supabase Storage, then insert into media_library
-  }, []);
-
-  const handleDeleteMedia = useCallback(async (id: string) => {
-    const headers = await getAuthHeaders();
-    // TODO: Delete from Supabase Storage + media_library table
-    setMediaItems((prev: MediaItem[]) => prev.filter((m: MediaItem) => m.id !== id));
-  }, [getAuthHeaders]);
-
-  // View post handler
-  const handleViewPost = useCallback((post: SocialPost) => {
-    setSelectedPost(post);
-  }, []);
+  const handleViewPost = useCallback((post: SocialPost) => { setSelectedPost(post); }, []);
 
   // Stats
-  const publishedCount = posts.filter((p: SocialPost) => p.status === "published").length;
-  const scheduledCount = posts.filter((p: SocialPost) => p.status === "scheduled").length;
-  const draftCount = posts.filter((p: SocialPost) => p.status === "draft").length;
-  const activeAccounts = accounts.filter((a: SocialAccount) => a.status === "active").length;
+  const publishedCount = posts.filter((p) => p.status === "published").length;
+  const scheduledCount = posts.filter((p) => p.status === "scheduled").length;
+  const draftCount = posts.filter((p) => p.status === "draft").length;
+  const activeAccounts = accounts.filter((a) => a.status === "active").length;
 
   if (loading) {
     return (
@@ -247,12 +258,8 @@ export default function ContentPage() {
   const TABS: { key: Tab; label: string; icon: typeof Calendar }[] = [
     { key: "overview", label: "Overview", icon: TrendingUp },
     { key: "calendar", label: "Calendar", icon: Calendar },
-    { key: "list", label: "Posts", icon: List },
-    { key: "queue", label: "Queue", icon: Clock },
-    { key: "media", label: "Media", icon: ImageIcon },
     { key: "analytics", label: "Analytics", icon: BarChart3 },
     { key: "automations", label: "Automations", icon: Zap },
-    { key: "accounts", label: "Accounts", icon: Users },
   ];
 
   return (
@@ -266,10 +273,7 @@ export default function ContentPage() {
           </p>
         </div>
         <button
-          onClick={() => {
-            setShowComposer(true);
-            setComposerDate(null);
-          }}
+          onClick={() => { setShowComposer(true); setComposerDate(null); }}
           className="flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-white text-sm transition-all duration-200 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)]"
         >
           <Plus className="w-4 h-4" />
@@ -287,10 +291,7 @@ export default function ContentPage() {
         ].map((kpi) => {
           const Icon = kpi.icon;
           return (
-            <div
-              key={kpi.label}
-              className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4"
-            >
+            <div key={kpi.label} className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
               <div className="flex items-center gap-2 mb-1">
                 <Icon className={cn("w-3.5 h-3.5", kpi.color)} />
                 <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">{kpi.label}</span>
@@ -324,16 +325,13 @@ export default function ContentPage() {
         })}
       </div>
 
-      {/* Composer modal */}
+      {/* Composer */}
       {showComposer && (
         <PostComposer
           accounts={accounts}
           initialDate={composerDate}
           onSave={handleSavePost}
-          onCancel={() => {
-            setShowComposer(false);
-            setComposerDate(null);
-          }}
+          onCancel={() => { setShowComposer(false); setComposerDate(null); }}
         />
       )}
 
@@ -343,10 +341,7 @@ export default function ContentPage() {
           {/* Quick actions */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <button
-              onClick={() => {
-                setShowComposer(true);
-                setComposerDate(null);
-              }}
+              onClick={() => { setShowComposer(true); setComposerDate(null); }}
               className="flex items-center gap-3 p-4 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] hover:border-[rgba(255,255,255,0.15)] transition-all group"
             >
               <div className="p-2 rounded-lg bg-[#DA4E24]/10 text-[#DA4E24]">
@@ -372,7 +367,7 @@ export default function ContentPage() {
               <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
             </button>
             <button
-              onClick={() => setTab("accounts")}
+              onClick={() => setShowAccountsWizard(true)}
               className="flex items-center gap-3 p-4 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#0A0A0A] hover:border-[rgba(255,255,255,0.15)] transition-all group"
             >
               <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
@@ -388,17 +383,9 @@ export default function ContentPage() {
 
           {/* Recent posts */}
           <div>
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold">
-                Recent Posts
-              </h3>
-              <button
-                onClick={() => setTab("list")}
-                className="text-xs text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.65)] transition-colors"
-              >
-                View all
-              </button>
-            </div>
+            <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3">
+              Recent Posts
+            </h3>
             {posts.length === 0 ? (
               <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
                 <Send className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
@@ -416,7 +403,7 @@ export default function ContentPage() {
                   </button>
                   <a
                     href="/dashboard/chat?department=creates"
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 text-white/60 text-xs font-medium hover:text-white hover:bg-white/10 transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.6)] text-xs font-medium hover:text-white hover:bg-[rgba(255,255,255,0.1)] transition-colors"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
                     Ask Ultron
@@ -444,9 +431,10 @@ export default function ContentPage() {
                   .sort((a, b) => (a.scheduled_at || "").localeCompare(b.scheduled_at || ""))
                   .slice(0, 5)
                   .map((post) => (
-                    <div
+                    <button
                       key={post.id}
-                      className="flex items-center gap-3 p-3 rounded-xl border border-[rgba(255,255,255,0.06)] bg-white/[0.01]"
+                      onClick={() => handleViewPost(post)}
+                      className="w-full flex items-center gap-3 p-3 rounded-xl border border-[rgba(255,255,255,0.06)] bg-white/[0.01] hover:border-[rgba(255,255,255,0.12)] transition-all text-left"
                     >
                       <Clock className="w-4 h-4 text-blue-400 shrink-0" />
                       <div className="flex-1 min-w-0">
@@ -456,18 +444,13 @@ export default function ContentPage() {
                       </div>
                       <div className="flex items-center gap-1">
                         {post.platforms.map((p) => (
-                          <span
-                            key={p}
-                            className="text-[10px] text-white/30 bg-white/5 px-1.5 py-0.5 rounded"
-                          >
-                            {p}
-                          </span>
+                          <PlatformBadge key={p} provider={p} />
                         ))}
                       </div>
                       <span className="text-[11px] text-[rgba(255,255,255,0.45)] shrink-0">
                         {post.scheduled_at ? new Date(post.scheduled_at).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
                       </span>
-                    </div>
+                    </button>
                   ))}
               </div>
             </div>
@@ -478,19 +461,8 @@ export default function ContentPage() {
       {tab === "calendar" && (
         <ContentCalendarView
           posts={posts}
-          onNewPost={(date) => {
-            setComposerDate(date || null);
-            setShowComposer(true);
-          }}
+          onNewPost={(date) => { setComposerDate(date || null); setShowComposer(true); }}
           onViewPost={handleViewPost}
-        />
-      )}
-
-      {tab === "list" && (
-        <PostListView
-          posts={posts}
-          onViewPost={handleViewPost}
-          onDeletePost={handleDeletePost}
         />
       )}
 
@@ -512,37 +484,24 @@ export default function ContentPage() {
         />
       )}
 
-      {tab === "accounts" && (
-        <SocialAccounts
-          accounts={accounts}
-          onConnect={handleConnectAccount}
-          onDisconnect={handleDisconnectAccount}
-          onRefresh={handleRefreshAccount}
-        />
-      )}
-
-      {tab === "queue" && (
-        <QueueView posts={posts} onViewPost={handleViewPost} />
-      )}
-
-      {tab === "media" && (
-        <MediaLibrary
-          items={mediaItems}
-          onUpload={handleUploadMedia}
-          onDelete={handleDeleteMedia}
-        />
-      )}
-
       {/* Post detail slide-over */}
       {selectedPost && (
         <PostDetailPanel
           post={selectedPost}
           onClose={() => setSelectedPost(null)}
           onUpdate={handleUpdatePost}
-          onDelete={async (id) => {
-            await handleDeletePost(id);
-            setSelectedPost(null);
-          }}
+          onDelete={async (id) => { await handleDeletePost(id); setSelectedPost(null); }}
+        />
+      )}
+
+      {/* Accounts wizard */}
+      {showAccountsWizard && (
+        <ConnectAccountsWizard
+          accounts={accounts}
+          onConnect={handleConnectAccount}
+          onDisconnect={handleDisconnectAccount}
+          onRefresh={handleRefreshAccount}
+          onClose={() => setShowAccountsWizard(false)}
         />
       )}
     </div>

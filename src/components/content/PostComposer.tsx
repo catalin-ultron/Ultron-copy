@@ -1,28 +1,19 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { cn } from "@/lib/utils";
 import {
   Image,
   Video,
-  Smile,
-  Bold,
-  Italic,
-  List,
-  Link2,
-  AtSign,
   Hash,
-  Calendar,
-  Clock,
   Send,
   Save,
   X,
-  Sparkles,
-  ChevronDown,
   Palette,
 } from "lucide-react";
 import { PlatformIcon, PlatformBadge, SUPPORTED_PLATFORMS, getPlatformMeta } from "./PlatformIcon";
 import { SocialAccount } from "@/lib/supabase";
+import DateTimePicker from "./DateTimePicker";
 
 type Props = {
   accounts: SocialAccount[];
@@ -47,7 +38,9 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
   const [tags, setTags] = useState<string[]>([]);
   const [tagInput, setTagInput] = useState("");
   const [saving, setSaving] = useState(false);
-  const [showPlatformPicker, setShowPlatformPicker] = useState(false);
+  const [mediaFiles, setMediaFiles] = useState<{ name: string; type: string; url: string }[]>([]);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   const connectedProviders = [...new Set(accounts.filter((a) => a.status === "active").map((a) => a.provider))];
 
@@ -67,14 +60,11 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
 
   const charCounts: Record<string, number> = {
     x: 280,
-    twitter: 280,
     linkedin: 3000,
     instagram: 2200,
     facebook: 63206,
     tiktok: 2200,
     threads: 500,
-    bluesky: 300,
-    mastodon: 500,
   };
 
   const maxChars = selectedPlatforms.length > 0
@@ -82,6 +72,27 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
     : 5000;
 
   const isOverLimit = text.length > maxChars;
+
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, type: "image" | "video") => {
+    const files = e.target.files;
+    if (!files) return;
+    const newFiles = Array.from(files).map((f) => ({
+      name: f.name,
+      type,
+      url: URL.createObjectURL(f),
+    }));
+    setMediaFiles((prev) => [...prev, ...newFiles]);
+    e.target.value = "";
+  };
+
+  const removeMedia = (index: number) => {
+    setMediaFiles((prev) => {
+      const next = [...prev];
+      URL.revokeObjectURL(next[index].url);
+      next.splice(index, 1);
+      return next;
+    });
+  };
 
   const handleSave = useCallback(
     async (status: "draft" | "scheduled") => {
@@ -94,13 +105,13 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           scheduled_at: scheduledDate ? new Date(scheduledDate).toISOString() : null,
           status,
           tags,
-          media_urls: [],
+          media_urls: mediaFiles.map((f) => f.url),
         });
       } finally {
         setSaving(false);
       }
     },
-    [text, selectedPlatforms, scheduledDate, tags, onSave],
+    [text, selectedPlatforms, scheduledDate, tags, mediaFiles, onSave],
   );
 
   return (
@@ -108,7 +119,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-[rgba(255,255,255,0.06)]">
         <h3 className="text-sm font-heading font-semibold text-white">New Post</h3>
-        <button onClick={onCancel} className="p-1 rounded hover:bg-white/5 text-white/40 hover:text-white/70">
+        <button onClick={onCancel} className="p-1 rounded hover:bg-white/5 text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)]">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -118,7 +129,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
         <div className="flex items-center gap-2 flex-wrap">
           <span className="text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold">Publish to:</span>
           {connectedProviders.length === 0 ? (
-            <span className="text-xs text-white/30">No accounts connected</span>
+            <span className="text-xs text-[rgba(255,255,255,0.3)]">No accounts connected</span>
           ) : (
             connectedProviders.map((provider) => (
               <button
@@ -127,19 +138,14 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
                 className={cn(
                   "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all",
                   selectedPlatforms.includes(provider)
-                    ? "ring-1 ring-white/20 bg-white/10 text-white"
-                    : "bg-white/5 text-white/40 hover:text-white/60",
+                    ? "ring-1 ring-[rgba(255,255,255,0.2)] bg-[rgba(255,255,255,0.1)] text-white"
+                    : "bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]",
                 )}
               >
                 <PlatformIcon provider={provider} size="xs" />
                 {getPlatformMeta(provider).label}
               </button>
             ))
-          )}
-          {connectedProviders.length === 0 && (
-            <a href="/dashboard/content/accounts" className="text-xs text-[#DA4E24] hover:underline">
-              Connect accounts
-            </a>
           )}
         </div>
       </div>
@@ -150,30 +156,62 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="What do you want to share?"
-          className="w-full bg-transparent text-white text-sm placeholder:text-white/20 resize-none outline-none min-h-[160px] leading-relaxed"
+          className="w-full bg-transparent text-white text-sm placeholder:text-[rgba(255,255,255,0.2)] resize-none outline-none min-h-[160px] leading-relaxed"
           autoFocus
         />
 
-        {/* Media upload area */}
+        {/* Media previews */}
+        {mediaFiles.length > 0 && (
+          <div className="flex items-center gap-2 flex-wrap pb-3">
+            {mediaFiles.map((f, i) => (
+              <div key={i} className="relative group">
+                {f.type === "image" ? (
+                  <img src={f.url} alt="" className="w-16 h-16 rounded-lg object-cover border border-[rgba(255,255,255,0.08)]" />
+                ) : (
+                  <div className="w-16 h-16 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] flex items-center justify-center">
+                    <Video className="w-5 h-5 text-[rgba(255,255,255,0.3)]" />
+                  </div>
+                )}
+                <button
+                  onClick={() => removeMedia(i)}
+                  className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                  <X className="w-3 h-3 text-[rgba(255,255,255,0.5)]" />
+                </button>
+                <span className="absolute bottom-1 left-1 text-[8px] text-[rgba(255,255,255,0.4)] bg-black/60 rounded px-1">{f.name.slice(0, 10)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Media upload buttons */}
         <div className="flex items-center gap-2 pt-3 border-t border-[rgba(255,255,255,0.04)]">
-          <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-white/40 hover:text-white/60 hover:bg-white/5 text-xs transition-colors">
+          <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleFileSelect(e, "image")} />
+          <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={(e) => handleFileSelect(e, "video")} />
+
+          <button
+            onClick={() => imageInputRef.current?.click()}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors"
+          >
             <Image className="w-3.5 h-3.5" />
             Image
           </button>
-          <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-white/40 hover:text-white/60 hover:bg-white/5 text-xs transition-colors">
+          <button
+            onClick={() => videoInputRef.current?.click()}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors"
+          >
             <Video className="w-3.5 h-3.5" />
             Video
           </button>
-          <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-white/40 hover:text-white/60 hover:bg-white/5 text-xs transition-colors">
+          <button
+            onClick={() => alert("Design editor coming soon — this will open a Polotno-based graphics editor.")}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors"
+          >
             <Palette className="w-3.5 h-3.5" />
             Design
           </button>
-          <button className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-white/40 hover:text-white/60 hover:bg-white/5 text-xs transition-colors">
-            <Sparkles className="w-3.5 h-3.5" />
-            AI Assist
-          </button>
           <div className="flex-1" />
-          <span className={cn("text-[11px] tabular-nums", isOverLimit ? "text-red-400" : "text-white/30")}>
+          <span className={cn("text-[11px] tabular-nums", isOverLimit ? "text-red-400" : "text-[rgba(255,255,255,0.3)]")}>
             {text.length}/{maxChars}
           </span>
         </div>
@@ -185,11 +223,11 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           {tags.map((t) => (
             <span
               key={t}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 text-white/60 text-[11px]"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.6)] text-[11px]"
             >
               <Hash className="w-3 h-3" />
               {t}
-              <button onClick={() => setTags(tags.filter((x) => x !== t))} className="hover:text-white/90">
+              <button onClick={() => setTags(tags.filter((x) => x !== t))} className="hover:text-[rgba(255,255,255,0.9)]">
                 <X className="w-2.5 h-2.5" />
               </button>
             </span>
@@ -204,27 +242,25 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
               }
             }}
             placeholder="Add tag..."
-            className="bg-transparent text-[11px] text-white/50 placeholder:text-white/20 outline-none w-20"
+            className="bg-transparent text-[11px] text-[rgba(255,255,255,0.5)] placeholder:text-[rgba(255,255,255,0.2)] outline-none w-20"
           />
         </div>
       </div>
 
       {/* Footer */}
       <div className="flex items-center justify-between px-4 py-3 border-t border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]">
-        <div className="flex items-center gap-2">
-          <Calendar className="w-3.5 h-3.5 text-white/30" />
-          <input
-            type="datetime-local"
+        <div className="w-[200px]">
+          <DateTimePicker
             value={scheduledDate}
-            onChange={(e) => setScheduledDate(e.target.value)}
-            className="bg-transparent text-xs text-white/60 outline-none [color-scheme:dark]"
+            onChange={setScheduledDate}
+            placeholder="Schedule for..."
           />
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={() => handleSave("draft")}
             disabled={saving || !text.trim()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-white/10 text-xs font-medium transition-colors disabled:opacity-30"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] text-xs font-medium transition-colors disabled:opacity-30"
           >
             <Save className="w-3.5 h-3.5" />
             Save Draft

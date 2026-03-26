@@ -9,7 +9,6 @@ import {
   Save,
   Send,
   Trash2,
-  Calendar,
   Clock,
   CheckCircle2,
   XCircle,
@@ -20,6 +19,7 @@ import {
   ExternalLink,
   RotateCcw,
 } from "lucide-react";
+import DateTimePicker from "./DateTimePicker";
 
 type Props = {
   post: SocialPost;
@@ -170,18 +170,11 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
             <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
               Schedule
             </label>
-            <div className="flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-white/30" />
-              <input
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(e) => {
-                  setScheduledAt(e.target.value);
-                  setDirty(true);
-                }}
-                className="flex-1 bg-white/[0.03] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-sm text-white outline-none focus:border-[#DA4E24]/50 [color-scheme:dark]"
-              />
-            </div>
+            <DateTimePicker
+              value={scheduledAt}
+              onChange={(v) => { setScheduledAt(v); setDirty(true); }}
+              placeholder="Pick a date & time"
+            />
           </div>
 
           {/* Tags */}
