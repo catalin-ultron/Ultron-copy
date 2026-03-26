@@ -539,6 +539,7 @@ export default function GrowthAssessment({
   const [qIndex, setQIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<number, Record<number, number>>>({});
   const containerRef = useRef<HTMLDivElement>(null);
+  const transitioning = useRef(false);
 
   const dimension = DIMENSIONS[dimIndex];
   const question = dimension?.questions[qIndex];
@@ -553,7 +554,7 @@ export default function GrowthAssessment({
 
   const isLast =
     dimIndex === DIMENSIONS.length - 1 &&
-    qIndex === dimension.questions.length - 1;
+    qIndex === (dimension?.questions.length ?? 1) - 1;
 
   const goNext = useCallback(() => {
     if (qIndex < dimension.questions.length - 1) {
@@ -591,8 +592,12 @@ export default function GrowthAssessment({
   }, [answers, onComplete]);
 
   // Auto-advance: select option → save → move forward after brief delay
+  // Uses a ref guard to prevent rapid double-clicks from corrupting state
   const selectAndAdvance = useCallback(
     (optionIdx: number) => {
+      if (transitioning.current) return;
+      transitioning.current = true;
+
       setAnswers((prev) => ({
         ...prev,
         [dimIndex]: {
@@ -603,6 +608,7 @@ export default function GrowthAssessment({
 
       // Small delay so user sees their selection highlighted
       setTimeout(() => {
+        transitioning.current = false;
         if (isLast) {
           // Build results inline since state won't be updated yet
           const updatedAnswers = {
@@ -637,6 +643,9 @@ export default function GrowthAssessment({
     },
     [dimIndex, qIndex, isLast, answers, goNext, onComplete],
   );
+
+  // Guard: if indices are out of bounds (e.g. rapid clicks during transition), don't render
+  if (!dimension || !question) return null;
 
   const DimIcon = dimension.icon;
   const progressPercent = Math.round((currentFlat / totalQuestions) * 100);
