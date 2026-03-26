@@ -1708,6 +1708,8 @@ export default function ChatInterface({
     const userMessage = input.trim() || (attachedFiles.length > 0 ? `[Attached ${attachedFiles.length} file(s)]` : "");
     const currentTemplateData = selectedTemplateData;
     const currentFiles = [...attachedFiles];
+    const currentMemories = [...selectedMemories];
+    const currentLeads = [...selectedLeads];
     setInput("");
     setSelectedCanvas(null);
     setSelectedTemplateData(null);
@@ -1763,8 +1765,8 @@ export default function ChatInterface({
           conversationId: activeConvId,
           canvasType: selectedCanvas,
           templateData: currentTemplateData || undefined,
-          attachedMemories: selectedMemories.length > 0 ? selectedMemories.map(m => ({ id: m.id, text: m.text, agent: m.agent, tags: m.tags })) : undefined,
-          attachedLeads: selectedLeads.length > 0 ? selectedLeads.map(l => ({ id: l.id, name: l.name, company: l.company, title: l.title, email: l.email, score: l.score, status: l.status })) : undefined,
+          attachedMemories: currentMemories.length > 0 ? currentMemories.map(m => ({ id: m.id, text: m.text, agent: m.agent, tags: m.tags })) : undefined,
+          attachedLeads: currentLeads.length > 0 ? currentLeads.map(l => ({ id: l.id, name: l.name, company: l.company, title: l.title, email: l.email, score: l.score, status: l.status })) : undefined,
           attachedFiles: currentFiles.length > 0 ? currentFiles : undefined,
           enabledIntegrations: selectedIntegrations.size > 0 ? Array.from(selectedIntegrations) : undefined,
         }),

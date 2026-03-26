@@ -310,6 +310,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   }
   const [pinnedMemories, setPinnedMemories] = useState<PinnedMemory[]>([]);
   const [pinnedExpanded, setPinnedExpanded] = useState(true);
+  const [expandedMemoryId, setExpandedMemoryId] = useState<string | null>(null);
 
   // Listen for pinned memories from ChatInterface
   useEffect(() => {
@@ -632,33 +633,64 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                   </button>
                   {pinnedExpanded && (
                     <div className="px-3 pb-2 space-y-1.5">
-                      {pinnedMemories.map(mem => (
-                        <div
-                          key={mem.id}
-                          className="group/pin flex items-start gap-2 px-2 py-1.5 rounded-md hover:bg-[rgba(255,255,255,0.03)] transition-colors"
-                        >
-                          <div className="w-1 h-1 rounded-full bg-[#DA4E24] mt-1.5 shrink-0" />
-                          <p className="text-[11px] text-[rgba(255,255,255,0.6)] leading-relaxed flex-1 line-clamp-3">
-                            {mem.text.slice(0, 200)}{mem.text.length > 200 ? "..." : ""}
-                          </p>
-                          <button
-                            onClick={async () => {
-                              try {
-                                await fetch("/api/memory/browse", {
-                                  method: "POST",
-                                  headers: { "Content-Type": "application/json" },
-                                  body: JSON.stringify({ action: "delete", id: mem.id }),
-                                });
-                                setPinnedMemories(prev => prev.filter(p => p.id !== mem.id));
-                              } catch { /* ignore */ }
-                            }}
-                            className="opacity-0 group-hover/pin:opacity-100 p-0.5 text-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.5)] transition-all shrink-0"
-                            title="Remove"
+                      {pinnedMemories.map(mem => {
+                        const isMemExpanded = expandedMemoryId === mem.id;
+                        return (
+                          <div
+                            key={mem.id}
+                            className="group/pin rounded-md hover:bg-[rgba(255,255,255,0.03)] transition-colors"
                           >
-                            <Trash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
+                            <div className="flex items-start gap-2 px-2 py-1.5">
+                              <div className="w-1 h-1 rounded-full bg-[#DA4E24] mt-1.5 shrink-0" />
+                              <button
+                                onClick={() => setExpandedMemoryId(isMemExpanded ? null : mem.id)}
+                                className="text-left flex-1 min-w-0"
+                              >
+                                <p className={`text-[11px] text-[rgba(255,255,255,0.6)] leading-relaxed ${isMemExpanded ? "" : "line-clamp-2"}`}>
+                                  {mem.text}
+                                </p>
+                                {mem.text.length > 120 && (
+                                  <span className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.5)] mt-0.5 inline-flex items-center gap-0.5">
+                                    {isMemExpanded ? "Show less" : "Show more"}
+                                  </span>
+                                )}
+                              </button>
+                              <button
+                                onClick={async () => {
+                                  try {
+                                    await fetch("/api/memory/browse", {
+                                      method: "POST",
+                                      headers: { "Content-Type": "application/json" },
+                                      body: JSON.stringify({ action: "delete", id: mem.id }),
+                                    });
+                                    setPinnedMemories(prev => prev.filter(p => p.id !== mem.id));
+                                  } catch { /* ignore */ }
+                                }}
+                                className="opacity-0 group-hover/pin:opacity-100 p-0.5 text-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.5)] transition-all shrink-0"
+                                title="Remove"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            </div>
+                            {isMemExpanded && (
+                              <div className="px-2 pb-2 ml-5">
+                                {mem.tags && mem.tags.length > 0 && (
+                                  <div className="flex gap-1 flex-wrap mt-1">
+                                    {mem.tags.map(tag => (
+                                      <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)]">
+                                        {tag}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                                <span className="text-[10px] text-[rgba(255,255,255,0.3)] mt-1 block">
+                                  {formatRelativeTime(mem.created_at)}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

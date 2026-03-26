@@ -13,6 +13,9 @@ import {
   Loader2,
   Filter,
   Database,
+  ChevronDown,
+  ChevronUp,
+  Bookmark,
 } from "lucide-react";
 
 interface Memory {
@@ -35,6 +38,7 @@ export default function MemoryPage() {
   const [filterTag, setFilterTag] = useState<string>("all");
   const [mode, setMode] = useState<"recent" | "search">("recent");
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
   useEffect(() => {
     loadData();
@@ -251,69 +255,74 @@ export default function MemoryPage() {
       </div>
 
       {/* Memories List */}
-      <div className="space-y-3">
+      <div className="space-y-2">
         {filtered.map((memory) => {
-          const agent = agents.find((a) => a.name.toLowerCase() === memory.agent?.toLowerCase());
-          const config = agent?.config as Record<string, string> | null;
-          const iconName = config?.icon || "Brain";
-          const color = config?.color || "#DA4E24";
-          const IconComponent = getAgentIcon(iconName);
+          const isPinned = (memory.tags || []).includes("pinned");
+          const isExpanded = expandedId === memory.id;
+          const isLong = memory.text.length > 200;
 
           return (
             <div
               key={memory.id}
-              className="border border-[rgba(255,255,255,0.06)] rounded-xl p-4 bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.03)] transition-colors"
+              className="border border-[rgba(255,255,255,0.06)] rounded-xl bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.03)] transition-colors overflow-hidden"
             >
-              <div className="flex items-start gap-3">
-                <div
-                  className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5"
-                  style={{ backgroundColor: `${color}15`, border: `1px solid ${color}30` }}
-                >
-                  <IconComponent className="w-4 h-4" style={{ color }} />
-                </div>
-
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs font-heading text-[#DA4E24]">{memory.agent}</span>
-                    <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
-                      {formatRelativeTime(memory.created_at)}
-                    </span>
-                    {memory.similarity !== undefined && (
-                      <span className="text-[10px] font-heading text-[#34C759] bg-[rgba(52,199,89,0.1)] px-1.5 py-0.5 rounded">
-                        {(memory.similarity * 100).toFixed(0)}% match
+              {/* Header row */}
+              <div className="flex items-center gap-2 px-4 pt-3 pb-1">
+                {isPinned ? (
+                  <Bookmark className="w-3.5 h-3.5 text-[#DA4E24] fill-current shrink-0" />
+                ) : (
+                  <Database className="w-3.5 h-3.5 text-[rgba(255,255,255,0.25)] shrink-0" />
+                )}
+                <span className="text-[11px] font-heading text-[#DA4E24]">{memory.agent}</span>
+                <span className="text-[10px] text-[rgba(255,255,255,0.3)]">
+                  {formatRelativeTime(memory.created_at)}
+                </span>
+                {memory.similarity !== undefined && (
+                  <span className="text-[10px] font-heading text-[#34C759] bg-[rgba(52,199,89,0.1)] px-1.5 py-0.5 rounded">
+                    {(memory.similarity * 100).toFixed(0)}%
+                  </span>
+                )}
+                <div className="flex-1" />
+                {(memory.tags || []).length > 0 && (
+                  <div className="flex gap-1">
+                    {memory.tags.map((tag) => (
+                      <span
+                        key={tag}
+                        className="text-[9px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)]"
+                      >
+                        {tag}
                       </span>
-                    )}
+                    ))}
                   </div>
-
-                  <p className="text-xs text-[rgba(255,255,255,0.7)] leading-relaxed mb-2">
-                    {memory.text}
-                  </p>
-
-                  {(memory.tags || []).length > 0 && (
-                    <div className="flex gap-1 flex-wrap">
-                      {memory.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.55)]"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
+                )}
                 <button
-                  onClick={() => handleDelete(memory.id)}
-                  className={`p-1.5 rounded-lg border transition-colors flex-shrink-0 ${
+                  onClick={(e) => { e.stopPropagation(); handleDelete(memory.id); }}
+                  className={`p-1 rounded transition-colors shrink-0 ${
                     deleteConfirm === memory.id
-                      ? "text-[#FF453A] border-[rgba(255,69,58,0.3)] bg-[rgba(255,69,58,0.1)]"
-                      : "text-[rgba(255,255,255,0.15)] border-transparent hover:text-[rgba(255,255,255,0.4)]"
+                      ? "text-[#FF453A] bg-[rgba(255,69,58,0.1)]"
+                      : "text-[rgba(255,255,255,0.12)] hover:text-[rgba(255,255,255,0.4)]"
                   }`}
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-3 h-3" />
                 </button>
               </div>
+
+              {/* Content — truncated by default, expandable */}
+              <button
+                onClick={() => setExpandedId(isExpanded ? null : memory.id)}
+                className="w-full text-left px-4 pb-3"
+              >
+                <p className={`text-[12px] text-[rgba(255,255,255,0.6)] leading-relaxed whitespace-pre-wrap ${
+                  isExpanded ? "" : "line-clamp-3"
+                }`}>
+                  {memory.text}
+                </p>
+                {isLong && (
+                  <span className="inline-flex items-center gap-0.5 mt-1 text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.5)]">
+                    {isExpanded ? <><ChevronUp className="w-3 h-3" /> Show less</> : <><ChevronDown className="w-3 h-3" /> Show more</>}
+                  </span>
+                )}
+              </button>
             </div>
           );
         })}
