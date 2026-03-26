@@ -75,28 +75,6 @@ const INTEGRATIONS: {
   { id: "telegram", label: "Telegram", logo: "/telegram.png", authType: "link", linkUrl: "https://t.me/ultron_biz_bot" },
 ];
 
-/**
- * Maps integration IDs → tool names they control.
- * Tools not listed here are "core" and always available.
- */
-const INTEGRATION_TOOL_MAP: Record<string, string[]> = {
-  apollo: ["enrich_lead", "search_people", "search_companies"],
-  brave: ["web_search", "web_search_multiple"],
-  reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments"],
-  slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
-  stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions"],
-  hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
-  maps: [],
-  notion: [],
-  airtable: [],
-  clickup: [],
-  calendly: [],
-  n8n: [],
-  apify: [],
-  instagram: [],
-  telegram: [],
-};
-
 const CANVAS_TYPES: { id: string; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: "comparison_table", label: "Comparison Table", description: "Compare options side by side", icon: Table2 },
   { id: "kanban", label: "Kanban Board", description: "Pipeline & workflow stages", icon: Columns3 },

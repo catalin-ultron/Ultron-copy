@@ -11,7 +11,6 @@ import {
   StickyNote,
   Megaphone,
   Workflow,
-  MessageCircle,
   Send,
   Sheet,
   Plug,

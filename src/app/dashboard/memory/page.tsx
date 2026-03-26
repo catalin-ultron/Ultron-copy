@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Agent } from "@/lib/supabase";
-import { getAgentIcon } from "@/components/mission-control/AgentManager";
 import { formatRelativeTime } from "@/lib/utils";
 import MarkdownContent from "@/components/MarkdownContent";
 import {

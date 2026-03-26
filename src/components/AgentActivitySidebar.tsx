@@ -12,7 +12,7 @@ import {
   Monitor, BookOpen, ListChecks, CheckCircle2, AlertTriangle,
   Table2, Columns3, Gauge, CalendarDays, CreditCard, Clock,
   Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar,
-  FileText, Download, ChevronRight, ChevronDown, Terminal,
+  FileText, Download, ChevronRight, ChevronDown,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
