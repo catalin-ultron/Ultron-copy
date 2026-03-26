@@ -21,7 +21,7 @@ export async function POST(req: Request) {
     // Auth: header or body
     const body = await req.json().catch(() => ({}));
     const secret =
-      (body as Record<string, unknown>).webhook_secret ||
+      String((body as Record<string, unknown>).webhook_secret || "") ||
       req.headers.get("x-webhook-secret");
     if (secret && !safeCompare(secret, webhookSecret)) {
       return Response.json({ error: "unauthorized" }, { status: 401 });
