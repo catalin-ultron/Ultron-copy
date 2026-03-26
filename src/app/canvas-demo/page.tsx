@@ -741,6 +741,346 @@ const infographicData = {
   insights: ["Focus on NRR above all else — it compounds", "Track leading indicators (activation, engagement) not just lagging ones"],
 };
 
+// ─── POSITIONING PLAYBOOK ────────────────────────────────────
+
+const positioningAnchorComparison = {
+  title: "Primary Positioning Anchors — Full Comparison",
+  columns: [
+    { key: "dimension", label: "Dimension", type: "text" as const },
+    { key: "activity", label: "Activity Positioning", type: "text" as const },
+    { key: "useCase", label: "Use Case Positioning", type: "text" as const },
+    { key: "category", label: "Product Category Positioning", type: "text" as const },
+    { key: "competitive", label: "Competitive Alternative Positioning", type: "text" as const },
+  ],
+  rows: [
+    { dimension: "How you describe the product", activity: '"We help you do X"', useCase: '"We help you do X without Y"', category: '"We are a X"', competitive: '"We\'re a [Leader]-alternative" / "We replace X"' },
+    { dimension: "Buyer awareness", activity: "Low", useCase: "Medium", category: "High", competitive: "High" },
+    { dimension: "Market maturity", activity: "Pre-market", useCase: "Emerging", category: "Established", competitive: "Mature (clear market leader exists)" },
+    { dimension: "Dominant alternative (status quo)", activity: "Manual workflows", useCase: "Broken workflows and tool stacks", category: "Direct competitors", competitive: "Named market leader (dominant vendor)" },
+    { dimension: "Buying comparison", activity: "Doing nothing", useCase: "Alternative workflows", category: "Other vendors", competitive: "Leader comparison" },
+    { dimension: "Budget ownership", activity: "No clear budget", useCase: "Emerging", category: "Clear budget line item", competitive: "Budget already allocated" },
+    { dimension: "Search demand", activity: "None / very low", useCase: "Problem / workflow-based", category: "Category-based", competitive: "Competitor-based" },
+    { dimension: "G2 / Capterra category", activity: "Does not exist", useCase: "Fragmented", category: "Clearly defined", competitive: "Clearly defined" },
+    { dimension: "Messaging focus", activity: "Name the activity + expose the pain", useCase: "Job-to-be-done + friction removed", category: "Differentiation within category", competitive: '"Why us vs X"' },
+    { dimension: "Social proof type", activity: "Before → After transformation", useCase: "Workflow Power + Outcome Proof", category: "Comparative Proof", competitive: "Switch & Upgrade Proof" },
+    { dimension: "Main GTM goal", activity: "Create awareness", useCase: "Own the use case", category: "Win comparisons", competitive: "Steal demand from the leader" },
+    { dimension: "Clarity test", activity: '"This is work we do."', useCase: '"This is work we want to do better."', category: '"This is the type of software we need."', competitive: '"We currently use X."' },
+  ],
+  highlights: [
+    { row: 0, color: "#6366F1" },
+    { row: 2, color: "#3b82f6" },
+    { row: 10, color: "#22c55e" },
+  ],
+  insights: [
+    "Choose your anchor based on how buyers think today, not how you want them to think.",
+    "Market maturity determines which anchor fits. Activity → Use Case → Category → Competitive is the natural progression.",
+    "You can use different anchors in different channels: Activity in thought leadership, Use Case on website, Category on comparison pages.",
+  ],
+  recommendations: [
+    "Start by answering: when buyers look for a solution, do they Google a category, describe a problem, or not search at all?",
+    "If no clear budget exists for your solution, you are likely in Activity or Use Case territory.",
+    "If buyers compare you to a well-known leader, lean into Competitive Alternative positioning.",
+  ],
+};
+
+const positioningExamplesTable = {
+  title: "The 4 Types of Positioning — Real Examples",
+  columns: [
+    { key: "product", label: "Product", type: "text" as const },
+    { key: "activity", label: "Activity", type: "text" as const },
+    { key: "useCase", label: "Use Case", type: "text" as const },
+    { key: "category", label: "Product Category", type: "text" as const },
+    { key: "competitive", label: "Competitive Alternative", type: "text" as const },
+  ],
+  rows: [
+    { product: "CRM", activity: "Track all your customer infos in one database", useCase: "Manage your prospects", category: "CRM software", competitive: "HubSpot alternative" },
+    { product: "Scheduling", activity: "Sending emails back and forth to find a time", useCase: "Schedule meetings with prospects", category: "Scheduling software", competitive: "Calendly alternative" },
+    { product: "Digital Adoption", activity: "Explaining features manually via calls, PDFs, or Loom videos", useCase: "Guide users through product onboarding", category: "Digital Adoption Platform", competitive: "WalkMe alternative" },
+    { product: "Product Analytics", activity: "Exporting raw event data and manually building reports", useCase: "Understand how users behave inside your product", category: "Product Analytics Software", competitive: "Mixpanel alternative" },
+    { product: "Presentation", activity: "Designing slides manually in static documents", useCase: "Create structured pitch decks for stakeholders", category: "Presentation Software", competitive: "PowerPoint alternative" },
+  ],
+  highlights: [
+    { row: 0, color: "#3b82f6" },
+    { row: 1, color: "#22c55e" },
+    { row: 2, color: "#a855f7" },
+    { row: 3, color: "#f59e0b" },
+    { row: 4, color: "#ec4899" },
+  ],
+  insights: [
+    "The same product can be positioned four completely different ways depending on market maturity and buyer awareness.",
+    "Activity positioning works when buyers don't even know a category exists — you name the pain.",
+    "Competitive Alternative only works when the leader is well-known and you have a clear wedge.",
+  ],
+};
+
+const positioningDecisionTreeData = {
+  title: "How to Choose Your Primary Positioning Anchor",
+  root: {
+    id: "q0",
+    label: "Is there a dominant, well-known market leader?",
+    description: "Almost every buyer knows them, owns most category mindshare, is the default comparison point",
+    type: "question" as const,
+    children: [
+      {
+        edge_label: "Yes — dominant leader exists + you have a clear wedge",
+        node: {
+          id: "o_competitive",
+          label: "Competitive Alternative Positioning",
+          description: "\"We're a [Leader]-alternative\" / \"We replace X\". Position directly against the leader with your unique wedge.",
+          type: "outcome" as const,
+        },
+      },
+      {
+        edge_label: "No — or no clear wedge against the leader",
+        node: {
+          id: "q1",
+          label: "Do buyers Google a specific software category?",
+          description: "Do they compare vendors on G2/Capterra? Ask for demos of multiple vendors in the same category?",
+          type: "question" as const,
+          children: [
+            {
+              edge_label: "Yes — buyers think in category terms",
+              node: {
+                id: "o_category",
+                label: "Product Category Positioning",
+                description: "\"We are a X\". Buyers already have a mental model. Differentiate within the recognized category.",
+                type: "outcome" as const,
+              },
+            },
+            {
+              edge_label: "No — buyers don't search by category",
+              node: {
+                id: "q2",
+                label: "Can buyers clearly describe what they want to achieve?",
+                description: "They articulate the job-to-be-done but don't know what type of software solves it. Example: \"We need to schedule interviews faster.\"",
+                type: "question" as const,
+                children: [
+                  {
+                    edge_label: "Yes — they articulate the job, not the category",
+                    node: {
+                      id: "o_usecase",
+                      label: "Use Case Positioning",
+                      description: "\"We help you do X without Y\". Own the job-to-be-done and remove the friction from their current workflow.",
+                      type: "outcome" as const,
+                    },
+                  },
+                  {
+                    edge_label: "No — they can't even articulate the problem clearly",
+                    node: {
+                      id: "q3",
+                      label: "Is the dominant solution still manual?",
+                      description: "Do most potential customers say: \"We just use spreadsheets\", \"We handle this in Slack/email\", \"We don't have a tool for this\"?",
+                      type: "question" as const,
+                      children: [
+                        {
+                          edge_label: "Yes — mostly manual workflows",
+                          node: {
+                            id: "o_activity",
+                            label: "Activity Positioning",
+                            description: "\"We help you do X\". Name the manual activity, expose the pain, show the before → after transformation.",
+                            type: "outcome" as const,
+                          },
+                        },
+                        {
+                          edge_label: "No — not manual either",
+                          node: {
+                            id: "o_reevaluate",
+                            label: "Re-evaluate your market understanding",
+                            description: "If buyers don't search by category, can't articulate the job, and aren't doing it manually — revisit your ICP and problem definition.",
+                            type: "action" as const,
+                          },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+  insights: [
+    "Answer these questions top to bottom. No strategy debates — just yes or no.",
+    "Choose based on how buyers think today, not how you want them to think.",
+    "Your positioning can mature over time: Activity → Use Case → Category → Alternative. But it doesn't have to be linear.",
+    "You can deliberately stay in Use Case positioning even when a category exists, if the category is crowded or expensive to compete in.",
+  ],
+};
+
+const secondaryAnglesData = {
+  title: "Secondary Positioning Angles — Differentiation Inside Your Anchor",
+  cards: [
+    {
+      id: "niche",
+      category: "Niche Down",
+      hook: "Focus on a specific ICP",
+      body: "Narrow your target to a specific segment within the broader market. Makes your product feel purpose-built for them.",
+      example: "\"We help B2B SaaS founders manage their prospects\" — CRM positioned as Use Case + Niche",
+      platform: "ICP-focused",
+      color: "#3b82f6",
+    },
+    {
+      id: "lowcost",
+      category: "Low-Cost Player",
+      hook: "Compete on affordability",
+      body: "Position as the budget-friendly alternative. Works when incumbents are overpriced for your target segment.",
+      example: "\"A HubSpot alternative without enterprise pricing\" — CRM as Competitive Alternative + Low-Cost",
+      platform: "Price-focused",
+      color: "#22c55e",
+    },
+    {
+      id: "premium",
+      category: "Premium Player",
+      hook: "Compete on performance and depth",
+      body: "Position as the best-in-class option. Justify higher price with superior quality, support, or capabilities.",
+      example: "\"The most reliable scheduling software for recruiting teams\" — Scheduling as Category + Premium",
+      platform: "Quality-focused",
+      color: "#a855f7",
+    },
+    {
+      id: "unique",
+      category: "Unique Attribute",
+      hook: "Compete on a specific feature or fact only true for you",
+      body: "Something structurally different about your product that competitors cannot easily replicate.",
+      example: "\"Manage your prospects with native WhatsApp integration\" — CRM as Use Case + Unique Attribute",
+      platform: "Feature-focused",
+      color: "#f59e0b",
+    },
+    {
+      id: "lite",
+      category: "Lite Version",
+      hook: "Similar alternative to complex tools",
+      body: "Position as the simpler version of an established product. Remove complexity, keep the core value.",
+      example: "\"A no-code way to guide users through onboarding\" — Digital Adoption as Use Case + Lite",
+      platform: "Simplicity-focused",
+      color: "#ec4899",
+    },
+  ],
+  insights: [
+    "Choose max 2 secondary angles. More than 2 dilutes your positioning.",
+    "The secondary angle does not classify your product — it differentiates you inside the chosen anchor.",
+    "Niche + Unique Attribute is the most defensible combination for early-stage startups.",
+  ],
+};
+
+const combinedPositioningExamples = {
+  title: "Combined Positioning — Primary + Secondary = Clear Statement",
+  columns: [
+    { key: "market", label: "Market", type: "text" as const },
+    { key: "primary", label: "Primary Anchor", type: "text" as const },
+    { key: "secondary", label: "Secondary Angle", type: "text" as const },
+    { key: "positioning", label: "Positioning Example", type: "text" as const },
+  ],
+  rows: [
+    { market: "CRM", primary: "Use Case", secondary: "Niche", positioning: "We help B2B SaaS founders manage their prospects." },
+    { market: "CRM", primary: "Product Category", secondary: "Lite", positioning: "A lightweight CRM built for startups." },
+    { market: "CRM", primary: "Competitive Alternative", secondary: "Low-Cost", positioning: "A HubSpot alternative without enterprise pricing." },
+    { market: "Scheduling", primary: "Use Case", secondary: "Unique Attribute", positioning: "Schedule meetings with candidates with native ATS integration." },
+    { market: "Scheduling", primary: "Competitive Alternative", secondary: "Niche", positioning: "A Calendly alternative built for recruiters." },
+    { market: "Digital Adoption", primary: "Use Case", secondary: "Lite", positioning: "A no-code way to guide users through onboarding." },
+    { market: "Digital Adoption", primary: "Competitive Alternative", secondary: "Lite", positioning: "A simpler WalkMe alternative for SaaS companies." },
+    { market: "Product Analytics", primary: "Competitive Alternative", secondary: "Lite", positioning: "A lightweight Mixpanel alternative." },
+    { market: "Product Analytics", primary: "Use Case", secondary: "Unique Attribute", positioning: "Understand user behavior with AI-powered insights." },
+    { market: "Presentation", primary: "Product Category", secondary: "Premium", positioning: "Presentation software with white-glove support for board decks." },
+    { market: "Presentation", primary: "Use Case", secondary: "Niche", positioning: "Create investor-ready pitch decks for startups." },
+    { market: "Presentation", primary: "Competitive Alternative", secondary: "Unique Attribute", positioning: "A PowerPoint alternative with AI-powered slide generation." },
+  ],
+  highlights: [
+    { row: 0, color: "#3b82f6" },
+    { row: 3, color: "#22c55e" },
+    { row: 5, color: "#a855f7" },
+    { row: 7, color: "#f59e0b" },
+    { row: 9, color: "#ec4899" },
+  ],
+  insights: [
+    "The best positioning statements combine a clear primary anchor with 1-2 secondary angles.",
+    "Notice how the same market (CRM, Scheduling) can have completely different positioning depending on anchor + angle.",
+    "Your positioning statement should be immediately clear to your ICP — if they need to think, it's too vague.",
+  ],
+};
+
+const positioningStatementTemplates = {
+  title: "One-Sentence Positioning Statement Templates",
+  cards: [
+    {
+      id: "activity_tpl",
+      category: "01 — Activity Positioning",
+      hook: "Template",
+      body: "We help [ICP] [manual activity they currently do] so they can [outcome].",
+      example: "We help B2B SaaS founders track all their customer information in one place so they never lose deal context.",
+      color: "#3b82f6",
+    },
+    {
+      id: "usecase_tpl",
+      category: "02 — Use Case Positioning",
+      hook: "Template",
+      body: "We help [ICP] [clear job-to-be-done] without [limitations of the status quo]. Optional: Using [unique differentiator].",
+      example: "We help B2B SaaS founders manage their prospects without juggling spreadsheets and scattered notes.",
+      color: "#22c55e",
+    },
+    {
+      id: "category_tpl",
+      category: "03 — Product Category Positioning",
+      hook: "Template",
+      body: "We are a [product category] for [specific ICP]. Or: We are a [product category] with [unique differentiator].",
+      example: "We are a CRM software for early-stage SaaS founders. We are a lightweight CRM built for startups.",
+      color: "#a855f7",
+    },
+    {
+      id: "competitive_tpl",
+      category: "04 — Competitive Alternative Positioning",
+      hook: "Template",
+      body: "We are a [product category] alternative to [leader] built for [ICP] with [unique differentiator]. Or: We are the [clear improvement adjective] alternative to [leader] for [ICP] who want [clear outcome or advantage].",
+      example: "We are the lightweight alternative to HubSpot for early-stage SaaS founders who want to manage their pipeline without enterprise complexity.",
+      color: "#f59e0b",
+    },
+  ],
+  insights: [
+    "Pick the template that matches your primary anchor. Fill in the blanks with your specific ICP, differentiator, and outcome.",
+    "Test your one-liner on 5 people from your ICP. If they immediately understand what you do, it's working.",
+  ],
+};
+
+const positioningWorksheetChecklist = {
+  title: "Positioning Worksheet — Build Your Statement",
+  sections: [
+    {
+      heading: "1. Understand the Market",
+      items: [
+        { label: "Target ICP defined — who is facing the challenge your product solves?", status: "pending" as const, detail: "Be specific: role, company size, industry, stage" },
+        { label: "Use case (job-to-be-done) articulated — what do they want to achieve?", status: "pending" as const, detail: "One sentence describing the desired outcome" },
+        { label: "Core problem identified — why is this difficult today?", status: "pending" as const, detail: "The strategic or operational pain, regardless of solution" },
+        { label: "Alternative solutions mapped — what kinds of alternatives exist?", status: "pending" as const, detail: "Build clusters: manual processes, point tools, platforms, competitors" },
+        { label: "Dominant current solution identified — what do they actually use today?", status: "pending" as const, detail: "The status quo you are replacing" },
+        { label: "3 key limitations of status quo documented", status: "pending" as const, detail: "Why doesn't their current approach solve the problem properly?" },
+      ],
+    },
+    {
+      heading: "2. Your Position in the Market",
+      items: [
+        { label: "Primary anchor chosen (Activity / Use Case / Category / Competitive Alternative)", status: "pending" as const, detail: "Use the decision tree: how do buyers think today?" },
+        { label: "Secondary angle(s) selected (max 2: Niche / Low-Cost / Premium / Unique Attribute / Lite)", status: "pending" as const, detail: "What makes you meaningfully different inside your anchor?" },
+        { label: "Competitive differentiator stated: \"Unlike [status quo], we [differentiator]\"", status: "pending" as const, detail: "The structural difference between you and the dominant alternative" },
+      ],
+    },
+    {
+      heading: "3. Articulate Your Positioning",
+      items: [
+        { label: "Strategic positioning statement written (3-5 sentences, internal version)", status: "pending" as const, detail: "Not marketing copy — the internal narrative for why you exist" },
+        { label: "One-sentence positioning statement crafted (market-facing)", status: "pending" as const, detail: "Use the template matching your primary anchor" },
+        { label: "Tested with 5+ ICP members — do they immediately get it?", status: "pending" as const, detail: "If they need explanation, the positioning is too vague or wrong level of specificity" },
+      ],
+    },
+  ],
+  insights: [
+    "Complete sections 1 and 2 before writing any positioning statement. The inputs determine the output.",
+    "The most common mistake is choosing too vague a level of specificity. 'Business software' is too vague. 'Outbound Sales CRM software' is too specific. 'CRM software' is right.",
+    "Positioning is not a tagline exercise — it's a strategic decision that shapes your entire GTM.",
+  ],
+};
+
 // ─── SECTIONS ───────────────────────────────────────────────
 
 const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknown> }> = [
@@ -769,6 +1109,14 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Sales Proposal", type: "structured_doc", data: proposalData },
   { title: "Positioning Canvas", type: "positioning_map", data: positioningData },
   { title: "SaaS Growth Metrics Infographic", type: "infographic", data: infographicData },
+  // ── POSITIONING PLAYBOOK ──
+  { title: "Primary Positioning Anchors — Comparison", type: "data_table", data: positioningAnchorComparison },
+  { title: "The 4 Types of Positioning — Examples", type: "data_table", data: positioningExamplesTable },
+  { title: "Positioning Decision Tree — Choose Your Anchor", type: "decision_tree", data: positioningDecisionTreeData },
+  { title: "Secondary Angles — Differentiation", type: "text_cards", data: secondaryAnglesData },
+  { title: "Combined Positioning — Primary + Secondary", type: "data_table", data: combinedPositioningExamples },
+  { title: "One-Sentence Positioning Templates", type: "text_cards", data: positioningStatementTemplates },
+  { title: "Positioning Worksheet", type: "checklist", data: positioningWorksheetChecklist },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────
@@ -785,7 +1133,7 @@ export default function CanvasDemoPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">Ultron Canvas</h1>
-              <p className="text-xs text-white/30 mt-0.5">23 visual components &middot; 32 templates &middot; 5 categories</p>
+              <p className="text-xs text-white/30 mt-0.5">23 visual components &middot; 39 templates &middot; 5 categories</p>
             </div>
           </div>
           <p className="text-sm text-white/40 max-w-xl leading-relaxed">
