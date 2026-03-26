@@ -25,6 +25,15 @@ export { default as outboundTechStackDefault } from './outbound-tech-stack';
 export { outboundSetupChecklist } from './outbound-setup-checklist';
 export { default as outboundSetupChecklistDefault } from './outbound-setup-checklist';
 
+export { icpDiscoveryProcess } from './icp-discovery-process';
+export { default as icpDiscoveryProcessDefault } from './icp-discovery-process';
+
+export { icpScoringMatrix } from './icp-scoring-matrix';
+export { default as icpScoringMatrixDefault } from './icp-scoring-matrix';
+
+export { icpDataCollection } from './icp-data-collection';
+export { default as icpDataCollectionDefault } from './icp-data-collection';
+
 import { registerTemplate } from '../registry';
 import { coldOutreachSequence } from './cold-outreach-sequence';
 import { leadScoringMatrix } from './lead-scoring-matrix';
@@ -35,6 +44,9 @@ import { proposalBuilder } from './proposal-builder';
 import { icpWorkshop } from './icp-workshop';
 import { outboundTechStack } from './outbound-tech-stack';
 import { outboundSetupChecklist } from './outbound-setup-checklist';
+import { icpDiscoveryProcess } from './icp-discovery-process';
+import { icpScoringMatrix } from './icp-scoring-matrix';
+import { icpDataCollection } from './icp-data-collection';
 
 export const salesTemplates = [
   coldOutreachSequence,
@@ -46,6 +58,9 @@ export const salesTemplates = [
   icpWorkshop,
   outboundTechStack,
   outboundSetupChecklist,
+  icpDiscoveryProcess,
+  icpScoringMatrix,
+  icpDataCollection,
 ];
 
 export function registerSalesTemplates(): void {

@@ -1600,6 +1600,318 @@ const outboundChecklist = {
   ],
 };
 
+// ─── ICP ANALYSIS PLAYBOOK ──────────────────────────────────
+
+const icpTimingThresholds = {
+  title: "When to Analyze Your First Customers",
+  columns: [
+    { key: "segment", label: "Segment", type: "text" },
+    { key: "acv", label: "ACV", type: "text" },
+    { key: "when", label: "When to Analyze", type: "text" },
+    { key: "note", label: "Note", type: "text" },
+  ],
+  rows: [
+    { segment: "Enterprise", acv: "€100k+", when: "After ~5 customers", note: "Low sample size — make assumptions, iterate fast" },
+    { segment: "Mid-Market", acv: "€25–100k", when: "After ~25 customers", note: "Enough data for initial patterns" },
+    { segment: "SMB", acv: "€5–25k", when: "After ~100 customers", note: "Statistically relevant sample" },
+    { segment: "Prosumer / Small Biz", acv: "Up to €5k", when: "Minimum 100 customers", note: "High volume needed for signal" },
+  ],
+  insights: [
+    "The more data the better — a sample size of 100+ becomes statistically relevant.",
+    "Enterprise deals need fewer customers but deeper qualitative analysis per account.",
+    "Don't wait too long: even 5 enterprise customers reveal strong directional patterns.",
+  ],
+};
+
+const icpWinningIndicators = {
+  title: "Winning Indicators — 4 Categories",
+  sections: [
+    {
+      heading: "Usage & Product Engagement",
+      icon: "activity",
+      items: [
+        { label: "Frequency of key actions", detail: "Daily/weekly logins, core product activities (emails sent, calls scheduled, data uploaded)" },
+        { label: "Depth of feature adoption", detail: "Advanced vs. basic feature usage. Power users signal strong fit." },
+        { label: "Integration usage", detail: "API calls, 3rd-party app connections — deeper integration = stickier customer" },
+      ],
+    },
+    {
+      heading: "Commercial Health",
+      icon: "dollar-sign",
+      items: [
+        { label: "Win rates", detail: "Which segments convert more easily during sales conversations?" },
+        { label: "Sales cycle length", detail: "Who closes faster? Shorter cycle = better fit." },
+        { label: "ACV & expansion", detail: "Higher ACVs, upsell/cross-sell potential, net revenue retention (NRR)" },
+        { label: "Actual profit", detail: "Revenue minus support costs minus infrastructure costs per segment" },
+        { label: "CAC & conversion rates", detail: "Visitor-to-demo, demo-to-close, acquisition cost per segment" },
+      ],
+    },
+    {
+      heading: "Strategic Alignment",
+      icon: "compass",
+      items: [
+        { label: "Roadmap fit", detail: "Do they need features you're excited to build?" },
+        { label: "Referenceability", detail: "Willingness for case studies, testimonials, co-marketing" },
+        { label: "Cultural fit", detail: "Values alignment — some verticals/personas are more pleasant to work with" },
+      ],
+    },
+    {
+      heading: "Customer Success",
+      icon: "heart",
+      items: [
+        { label: "NPS scores", detail: "Happy customers are sticky customers. Track per segment." },
+        { label: "Support intensity", detail: "Which customers require less hand-holding? Lower tickets = better fit." },
+        { label: "Qualitative feedback", detail: "What do founders and sales reps notice? Gut feeling matters." },
+      ],
+    },
+  ],
+  insights: [
+    "Best-fit customers: high engagement, strong commercial metrics, low support needs, strategic alignment.",
+    "If segments have huge differences in support/infra costs, calculate actual profit — revenue alone is misleading.",
+    "The magic is blending quantitative data with qualitative intuition while knowing the limitations of each.",
+  ],
+};
+
+const icpDataCollectionChecklist = {
+  title: "ICP Data Collection Checklist",
+  sections: [
+    {
+      heading: "Customer Data Sources",
+      items: [
+        { label: "Firmographics — industry, employee count, revenue, location", status: "pending" as const, detail: "Export from CRM. Cover 12+ months of customer data." },
+        { label: "Technographics — existing tech stack, previous solution", status: "pending" as const, detail: "What tools they use alongside yours. What they replaced." },
+        { label: "Product usage data — login frequency, feature adoption", status: "pending" as const, detail: "Export from product analytics (Mixpanel, Amplitude, etc.)" },
+        { label: "Sales data — sales cycle, lead source, deal value", status: "pending" as const, detail: "Export from CRM. Include both won and lost deals." },
+        { label: "Persona data — champion role, decision-maker role", status: "pending" as const, detail: "Who bought vs. who uses. Titles, departments, seniority." },
+        { label: "Support data — tickets, NPS, health score", status: "pending" as const, detail: "Export from help desk (Intercom, Zendesk, etc.)" },
+        { label: "Payment data — revenue, billing period, churn", status: "pending" as const, detail: "Export from Stripe, Chargebee, or accounting system." },
+      ],
+    },
+    {
+      heading: "Segmentation Analysis",
+      items: [
+        { label: "First-pass segmentation — group by obvious criteria", status: "pending" as const, detail: "Industry, company size, geography. Create core segment groups." },
+        { label: "Deep-dive segmentation — layer advanced filters", status: "pending" as const, detail: "Vertical-specific metrics, use cases, personas, pain points." },
+        { label: "Score segments against winning indicators", status: "pending" as const, detail: "1-5 points per category. Use Excel or Google Sheets." },
+        { label: "Identify winning patterns across top segments", status: "pending" as const, detail: "Which segments score highest across usage, commercial, strategic, success?" },
+      ],
+    },
+    {
+      heading: "Post-ICP GTM Revamp",
+      items: [
+        { label: "Recalibrate positioning and value proposition", status: "pending" as const, detail: "Adapt messaging for your winning segment specifically." },
+        { label: "Revamp GTM assets — website, sales deck, LinkedIn", status: "pending" as const, detail: "Every touchpoint should speak directly to your ICP." },
+        { label: "Focus channels and activities on ICP", status: "pending" as const, detail: "Double down where your ICP hangs out. Cut everything else." },
+        { label: "Update pricing to align with ICP willingness to pay", status: "pending" as const, detail: "Pricing should match segment ACV expectations." },
+      ],
+    },
+  ],
+  insights: [
+    "Bonus: run the same exercise for lost deals. Understanding why you lose reveals ICP anti-patterns.",
+    "Moving from 'hustle mode' to 'focus mode' is how you reach Product-Market Fit faster.",
+    "Focusing on one segment means saying NO to many things. That's the hard part — and the point.",
+  ],
+};
+
+const icpScoringMatrix = {
+  title: "ICP Scoring Matrix — Segment Comparison",
+  columns: [
+    { key: "segment", label: "Segment", type: "text" },
+    { key: "usage", label: "Usage (1-5)", type: "text" },
+    { key: "commercial", label: "Commercial (1-5)", type: "text" },
+    { key: "strategic", label: "Strategic (1-5)", type: "text" },
+    { key: "success", label: "Success (1-5)", type: "text" },
+    { key: "total", label: "Total (/20)", type: "text" },
+    { key: "verdict", label: "Verdict", type: "text" },
+  ],
+  rows: [
+    { segment: "FinTech SaaS", usage: "5", commercial: "4", strategic: "5", success: "4", total: "18", verdict: "🏆 Best fit" },
+    { segment: "E-commerce", usage: "4", commercial: "5", strategic: "3", success: "4", total: "16", verdict: "Strong fit" },
+    { segment: "Healthcare", usage: "3", commercial: "3", strategic: "4", success: "2", total: "12", verdict: "Moderate" },
+    { segment: "Retail / Brick & Mortar", usage: "2", commercial: "2", strategic: "2", success: "3", total: "9", verdict: "Weak fit" },
+    { segment: "Agencies", usage: "4", commercial: "2", strategic: "1", success: "3", total: "10", verdict: "Weak fit" },
+    { segment: "Education", usage: "3", commercial: "1", strategic: "2", success: "4", total: "10", verdict: "Weak fit" },
+  ],
+  insights: [
+    "FinTech SaaS scores highest (18/20) — deep product engagement, highest ACVs, strong roadmap alignment.",
+    "E-commerce is the #2 segment (16/20) — highest commercial score but lower strategic alignment.",
+    "Red flag: if no segment clearly stands out, wait for more data or re-examine your segmentation criteria.",
+  ],
+};
+
+const icpDeepDiveVariables = {
+  title: "Deep-Dive Segmentation — Advanced Variables",
+  cards: [
+    {
+      heading: "Vertical-Specific Metrics",
+      body: "Metrics unique to the industry: number of SKUs (e-commerce), transaction volume (payments), leads contacted (sales tools), marketing budget (performance marketing). These reveal which sub-segments are power users.",
+    },
+    {
+      heading: "Use Case Segmentation",
+      body: "How they use your product matters more than who they are. Example: Calendly users doing sales scheduling vs. recruiting scheduling have totally different needs and willingness to pay.",
+    },
+    {
+      heading: "User Persona",
+      body: "Manager vs. executive vs. individual contributor. Roles and titles matter: marketing people vs. product people use tools differently and have different budgets.",
+    },
+    {
+      heading: "Pain Point Clusters",
+      body: "Group customers by the problem they're solving: hiring problems vs. funding challenges, reducing costs vs. growing faster. Different pain points signal different ICP segments.",
+    },
+    {
+      heading: "Previous Solution",
+      body: "What they replaced reveals their sophistication: spreadsheet → first tool (easier sell), competitor → switch (harder sell, higher intent). Technographic data is gold for segmentation.",
+    },
+  ],
+  insights: [
+    "Every business has different relevant criteria. Mindmap your way to the variables that make a difference.",
+    "Surface-level segments (industry, size) often reveal initial patterns but rarely the full picture.",
+    "Layer advanced filters on top of first-pass segments to find the hidden gems — your true ICP.",
+  ],
+};
+
+const icpDiscoveryFlow = {
+  title: "ICP Discovery — 5-Step Process",
+  root: {
+    id: "start",
+    label: "Do you have 5-100+ customers?",
+    description: "Enterprise: ~5. Mid-Market: ~25. SMB/Prosumer: 100+.",
+    type: "question" as const,
+    children: [
+      {
+        edge_label: "Yes — ready to analyze",
+        node: {
+          id: "s1",
+          label: "Step 1: Define Winning Indicators",
+          description: "Usage intensity, commercial health, strategic alignment, customer success metrics. What does a 'best-fit' customer look like?",
+          type: "action" as const,
+          children: [
+            {
+              edge_label: "Indicators defined",
+              node: {
+                id: "s2",
+                label: "Step 2: Collect Customer Data",
+                description: "Export 12+ months: firmographics, technographics, product usage, sales data, persona data, support, payment.",
+                type: "action" as const,
+                children: [
+                  {
+                    edge_label: "Data collected",
+                    node: {
+                      id: "s3",
+                      label: "Step 3: First-Pass Segmentation",
+                      description: "Group by obvious criteria: industry, company size, geography. Create core segment groups.",
+                      type: "action" as const,
+                      children: [
+                        {
+                          edge_label: "Segments created",
+                          node: {
+                            id: "s4",
+                            label: "Step 4: Deep-Dive Segmentation",
+                            description: "Layer advanced filters: vertical-specific metrics, use cases, personas, pain points. Find hidden gems.",
+                            type: "action" as const,
+                            children: [
+                              {
+                                edge_label: "Sub-segments identified",
+                                node: {
+                                  id: "s5",
+                                  label: "Step 5: Pattern Recognition",
+                                  description: "Score segments against winning indicators (1-5 per category). Create scoring matrix. Identify winners.",
+                                  type: "action" as const,
+                                  children: [
+                                    {
+                                      edge_label: "ICP identified",
+                                      node: {
+                                        id: "gtm",
+                                        label: "Revamp GTM around your ICP",
+                                        description: "Recalibrate positioning, revamp assets, focus channels, update pricing. Go from hustle mode to focus mode.",
+                                        type: "outcome" as const,
+                                      },
+                                    },
+                                    {
+                                      edge_label: "No clear winner",
+                                      node: {
+                                        id: "wait",
+                                        label: "Need more data or different criteria",
+                                        description: "If <100 customers, wait. Otherwise re-examine segmentation criteria. Try deeper variables.",
+                                        type: "outcome" as const,
+                                      },
+                                    },
+                                  ],
+                                },
+                              },
+                            ],
+                          },
+                        },
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      {
+        edge_label: "No — still in hustle mode",
+        node: {
+          id: "hustle",
+          label: "Keep acquiring ECPs (Early Customer Profile)",
+          description: "Throw everything at the wall. These early customers are solution-aware, experimental, in the market. They differ from your eventual ICP.",
+          type: "action" as const,
+          children: [
+            {
+              edge_label: "Hit customer threshold",
+              node: {
+                id: "ready",
+                label: "Stop and analyze your customer base",
+                description: "Not all customers are equal. Some will be great fit, others drain resources and churn fast. Time to find the pattern.",
+                type: "outcome" as const,
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+  insights: [
+    "There's an art (qualitative intuition) and a science (quantitative data) to ICP discovery. Blend both.",
+    "Early Customer Profile ≠ Ideal Customer Profile. ECPs are experimental, solution-aware. ICPs require proof and are harder to reach.",
+    "The fastest path to €1M ARR isn't casting a wider net — it's going narrow and deep in one segment.",
+  ],
+};
+
+const icpCaseStudies = {
+  title: "ICP Case Studies — Results",
+  columns: [
+    { key: "company", label: "Company", type: "text" },
+    { key: "challenge", label: "Challenge", type: "text" },
+    { key: "process", label: "Process", type: "text" },
+    { key: "key_insight", label: "Key Insight", type: "text" },
+    { key: "result", label: "Result", type: "text" },
+  ],
+  rows: [
+    {
+      company: "Locaboo",
+      challenge: "Broad positioning across multiple industries and use cases. Unfocused GTM.",
+      process: "Segmented by industry → niched by resources managed, previous solution, company size, use case → identified winning segment",
+      key_insight: "A specific amount of 'resources managed' was the leading indicator of fit. Higher win rates, ACVs, product adoption, near-zero churn.",
+      result: "Win rates: 27% → 50%. ACVs increased 60%.",
+    },
+    {
+      company: "SalesAutoPilot",
+      challenge: "Marketing automation serving SMBs across brick-and-mortar, e-commerce, B2B, info-marketers. Spread too thin.",
+      process: "Segmented by industry → looked beyond revenue to actual profit (support + infra costs) → e-commerce emerged as most profitable",
+      key_insight: "High-revenue segments consumed significant resources. E-commerce had deep engagement, less support, willing to pay for advanced features.",
+      result: "41% MRR increase post-rebrand to e-commerce focus.",
+    },
+  ],
+  insights: [
+    "Locaboo's 27% → 50% win rate proves that ICP focus doesn't limit growth — it accelerates it.",
+    "SalesAutoPilot shows why revenue alone is misleading. Calculate actual profit per segment.",
+    "Both companies had to say NO to existing customer types. That's the hardest — and most important — step.",
+  ],
+};
+
 // ─── SECTIONS ───────────────────────────────────────────────
 
 const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknown> }> = [
@@ -1649,6 +1961,14 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Outbound Phase 1 — Target Metrics", type: "score_card", data: outboundMetrics },
   { title: "Outbound Stack — Tool Selection Flow", type: "decision_tree", data: outboundDecisionTree },
   { title: "Outbound Stack — Setup Checklist", type: "checklist", data: outboundChecklist },
+  // ── ICP ANALYSIS PLAYBOOK ──
+  { title: "ICP — When to Analyze (Timing Thresholds)", type: "data_table", data: icpTimingThresholds },
+  { title: "ICP — Winning Indicators Framework", type: "infographic", data: icpWinningIndicators },
+  { title: "ICP — Data Collection Checklist", type: "checklist", data: icpDataCollectionChecklist },
+  { title: "ICP — Segment Scoring Matrix", type: "data_table", data: icpScoringMatrix },
+  { title: "ICP — Deep-Dive Segmentation Variables", type: "text_cards", data: icpDeepDiveVariables },
+  { title: "ICP — 5-Step Discovery Flow", type: "decision_tree", data: icpDiscoveryFlow },
+  { title: "ICP — Case Studies (Locaboo & SalesAutoPilot)", type: "data_table", data: icpCaseStudies },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────
@@ -1665,7 +1985,7 @@ export default function CanvasDemoPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">Ultron Canvas</h1>
-              <p className="text-xs text-white/30 mt-0.5">23 visual components &middot; 39 templates &middot; 5 categories</p>
+              <p className="text-xs text-white/30 mt-0.5">23 visual components &middot; 46 templates &middot; 5 categories</p>
             </div>
           </div>
           <p className="text-sm text-white/40 max-w-xl leading-relaxed">
