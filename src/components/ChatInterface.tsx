@@ -3167,8 +3167,39 @@ export default function ChatInterface({
                   <GrowthAssessment
                     onClose={() => setShowAssessment(false)}
                     onComplete={(results) => {
-                      console.log("[GrowthAssessment] Results:", results);
                       setShowAssessment(false);
+
+                      // Build a structured message with the assessment results
+                      const dimLabels: Record<string, string> = {
+                        icp_positioning: "ICP & Positioning",
+                        sales_pipeline: "Sales & Pipeline",
+                        marketing_gtm: "Marketing & GTM",
+                        content_distribution: "Content & Distribution",
+                        revenue_economics: "Revenue & Economics",
+                        fundraising: "Fundraising",
+                        team_operations: "Team & Operations",
+                        growth_scalability: "Growth & Scalability",
+                      };
+
+                      const scoreLines = Object.entries(results.dimensions)
+                        .map(([id, score]) => `- ${dimLabels[id] || id}: ${score}/100`)
+                        .join("\n");
+
+                      const assessmentMessage = [
+                        `I just completed my Growth Assessment. Overall score: ${results.overallScore}/100.`,
+                        "",
+                        "Scores by dimension:",
+                        scoreLines,
+                        "",
+                        "Analyze these results. Generate a radar chart showing all 8 dimensions, then give me a prioritized action plan focusing on my weakest areas. Be specific — tell me exactly what to do first.",
+                      ].join("\n");
+
+                      // Auto-select radar_chart canvas type
+                      setSelectedCanvas("radar_chart");
+                      setSelectedTemplateName(null);
+
+                      // Send as a user message
+                      sendMessage(assessmentMessage);
                     }}
                   />
                 </div>
