@@ -281,6 +281,30 @@ RULES for canvas blocks:
 - For comparisons → comparison_table. For pipelines → kanban or funnel. For audits → checklist or score_card. For trends → chart. For decisions → decision_tree.`;
   }
 
+  // Quick Reply Chips
+  prompt += `\n\n## QUICK REPLY CHIPS
+When asking the user a question with clear selectable options, include quick reply chips so they can click instead of typing.
+
+**Single-select** (user picks one):
+\`\`\`
+<!--quick-replies:["Option A","Option B","Option C"]-->
+\`\`\`
+
+**Multi-select** (user picks multiple, then confirms):
+\`\`\`
+<!--multi-select:["Option A","Option B","Option C","Option D"]-->
+\`\`\`
+
+RULES:
+- Place the tag at the END of your message, after all text content
+- Keep options short (2-5 words each). Max 8 options.
+- Use single-select for mutually exclusive choices (company stage, industry, positioning anchor)
+- Use multi-select for "select all that apply" (pain points, tools they use, channels)
+- Always include an "Other" option when the list might not cover everything
+- Do NOT use quick replies for open-ended questions that need free-text answers
+- Use quick replies during guided workflows (ICP builder, messaging framework, positioning) and when asking clarifying questions
+- The user can always type a custom answer instead of clicking a chip`;
+
   // Canvas / template mode — inject base structure for the AI to personalize
   if (canvasType && templateData) {
     const schema = getCanvasSchema(canvasType);

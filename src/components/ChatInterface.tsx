@@ -1078,6 +1078,48 @@ interface ParseResult {
   streamingRawJson: string | null;
 }
 
+// ── Quick Reply Chips ──────────────────────────────────────────
+// Ultron can include quick replies in messages using:
+//   <!--quick-replies:["Option A","Option B","Option C"]-->
+//   <!--multi-select:["Option A","Option B","Option C"]-->
+
+interface QuickReplyData {
+  options: string[];
+  multi: boolean;
+}
+
+function parseQuickReplies(content: string): { text: string; quickReplies: QuickReplyData | null } {
+  // Match single-select quick replies
+  const singleMatch = content.match(/<!--quick-replies:([\s\S]*?)-->/);
+  if (singleMatch) {
+    try {
+      const options = JSON.parse(singleMatch[1]);
+      if (Array.isArray(options) && options.length > 0) {
+        return {
+          text: content.replace(singleMatch[0], "").trim(),
+          quickReplies: { options, multi: false },
+        };
+      }
+    } catch { /* invalid JSON */ }
+  }
+
+  // Match multi-select quick replies
+  const multiMatch = content.match(/<!--multi-select:([\s\S]*?)-->/);
+  if (multiMatch) {
+    try {
+      const options = JSON.parse(multiMatch[1]);
+      if (Array.isArray(options) && options.length > 0) {
+        return {
+          text: content.replace(multiMatch[0], "").trim(),
+          quickReplies: { options, multi: true },
+        };
+      }
+    } catch { /* invalid JSON */ }
+  }
+
+  return { text: content, quickReplies: null };
+}
+
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function parseCanvasFromContent(content: string): ParseResult {
   const blocks: CanvasBlockData[] = [];
@@ -1175,6 +1217,8 @@ export default function ChatInterface({
   const [activePill, setActivePill] = useState<string | null>(null);
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [showAssessment, setShowAssessment] = useState(false);
+  const [usedChipMsgIds, setUsedChipMsgIds] = useState<Set<string>>(new Set());
+  const [multiSelections, setMultiSelections] = useState<Set<string>>(new Set());
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [styleSubOpen, setStyleSubOpen] = useState(false);
   const [moreSubOpen, setMoreSubOpen] = useState(false);
@@ -2575,6 +2619,72 @@ export default function ChatInterface({
                             createdAt={msg.created_at}
                           />
                         )}
+                        {/* Quick Reply Chips — only on last assistant message, not yet used */}
+                        {(() => {
+                          const isLastAssistant = msg.id === [...messages].reverse().find(m => m.role === "assistant")?.id;
+                          if (!isLastAssistant || isMsgStreaming || usedChipMsgIds.has(msg.id)) return null;
+                          const { quickReplies } = parseQuickReplies(msg.content);
+                          if (!quickReplies) return null;
+
+                          if (quickReplies.multi) {
+                            return (
+                              <div className="flex flex-wrap gap-2 mt-3">
+                                {quickReplies.options.map((opt) => {
+                                  const isSelected = multiSelections.has(opt);
+                                  return (
+                                    <button
+                                      key={opt}
+                                      onClick={() => setMultiSelections(prev => {
+                                        const next = new Set(prev);
+                                        if (next.has(opt)) next.delete(opt); else next.add(opt);
+                                        return next;
+                                      })}
+                                      className={cn(
+                                        "px-3 py-2 rounded-xl text-sm font-medium transition-all border",
+                                        isSelected
+                                          ? "bg-white text-[#0A0A0A] border-white"
+                                          : "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:bg-[rgba(255,255,255,0.1)]"
+                                      )}
+                                    >
+                                      {isSelected && <Check className="w-3 h-3 inline mr-1.5 -mt-0.5" />}
+                                      {opt}
+                                    </button>
+                                  );
+                                })}
+                                {multiSelections.size > 0 && (
+                                  <button
+                                    onClick={() => {
+                                      const selected = Array.from(multiSelections).join(", ");
+                                      setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
+                                      setMultiSelections(new Set());
+                                      sendMessage(selected);
+                                    }}
+                                    className="px-4 py-2 rounded-xl text-sm font-semibold bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-colors"
+                                  >
+                                    Continue
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <div className="flex flex-wrap gap-2 mt-3">
+                              {quickReplies.options.map((opt) => (
+                                <button
+                                  key={opt}
+                                  onClick={() => {
+                                    setUsedChipMsgIds(prev => new Set(prev).add(msg.id));
+                                    sendMessage(opt);
+                                  }}
+                                  className="px-3 py-2 rounded-xl text-sm font-medium bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.25)] hover:bg-[rgba(255,255,255,0.1)] hover:text-white transition-all"
+                                >
+                                  {opt}
+                                </button>
+                              ))}
+                            </div>
+                          );
+                        })()}
                         {/* Pin to memory button — visible on hover */}
                         {!isMsgStreaming && msg.content.length > 20 && (
                           <div className="flex items-center gap-1 mt-1 opacity-0 group-hover/msg:opacity-100 transition-opacity">
