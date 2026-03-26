@@ -6,7 +6,7 @@ import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -678,6 +678,128 @@ function OnboardingWizard({ open, onClose, firstName, onOpenProfile, onOpenTempl
   );
 }
 
+// ── Upgrade Modal (shown when free users hit daily limit) ────────────────────
+
+function UpgradeModal({ open, onClose }: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+
+  if (!open) return null;
+
+  const sections = [
+    {
+      icon: MessageCircle,
+      title: "Unlimited conversations",
+      subtitle: "No daily message cap",
+      description: "Chat as much as you need, whenever you need. No more waiting for tomorrow.",
+      bullets: [
+        "No 5-message daily limit",
+        "Continue conversations without interruption",
+        "Work at your pace, not ours",
+      ],
+    },
+    {
+      icon: Zap,
+      title: "Specialized skills run autonomously",
+      subtitle: "Research, outreach, content — executed in parallel",
+      description: "I activate sub-agents that work independently on complex tasks:",
+      bullets: [
+        "Competitive analysis, company deep dives, market research",
+        "Cold email sequences, LinkedIn posts, content creation",
+        "Lead scoring, prospecting, and CRM updates",
+        "Multiple skills running at the same time",
+      ],
+    },
+    {
+      icon: Brain,
+      title: "I remember and learn",
+      subtitle: "Full memory across every session",
+      description: "I build context about your business over time. Every conversation makes the next one better.",
+      bullets: [
+        "Persistent memory across all sessions",
+        "Your company profile shapes every output",
+        "Results improve as I learn your preferences",
+      ],
+    },
+  ];
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
+      <div className="relative w-full max-w-2xl mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.8)] max-h-[85vh] flex flex-col">
+        {/* Header */}
+        <div className="px-6 pt-6 pb-5">
+          <h2 className="text-2xl font-semibold text-white mb-3">
+            You&apos;ve used your 5 free messages today
+          </h2>
+          <p className="text-sm text-[rgba(255,255,255,0.7)] leading-relaxed">
+            Upgrade to Max to keep chatting now. On Max, I don&apos;t just answer questions — I run specialized skills in parallel, save leads to your CRM, send emails, and build visual reports. All autonomously.
+          </p>
+        </div>
+
+        {/* Divider */}
+        <div className="border-t border-[rgba(255,255,255,0.08)]" />
+
+        {/* Scrollable sections */}
+        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+          {sections.map((section, idx) => {
+            const Icon = section.icon;
+            return (
+              <div
+                key={idx}
+                className="border border-[rgba(255,255,255,0.08)] rounded-xl p-5 hover:border-[rgba(255,255,255,0.15)] transition-colors"
+              >
+                {/* Section header */}
+                <div className="flex items-center gap-3 mb-4">
+                  <div className="w-8 h-8 rounded-lg bg-[rgba(255,255,255,0.06)] flex items-center justify-center">
+                    <Icon className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-semibold text-white">{section.title}</h3>
+                    <p className="text-xs text-[rgba(255,255,255,0.6)]">{section.subtitle}</p>
+                  </div>
+                </div>
+
+                {/* Description */}
+                <p className="text-sm text-[rgba(255,255,255,0.7)] mb-3">{section.description}</p>
+
+                {/* Bullets */}
+                <div className="space-y-2">
+                  {section.bullets.map((bullet, i) => (
+                    <div key={i} className="flex items-start gap-2.5">
+                      <div className="w-1 h-1 rounded-full bg-[rgba(255,255,255,0.5)] mt-1.5 flex-shrink-0" />
+                      <span className="text-sm text-white">{bullet}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Footer */}
+        <div className="border-t border-[rgba(255,255,255,0.08)]" />
+        <div className="flex items-center justify-end px-6 py-4 gap-3">
+          <button
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg text-sm text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+          >
+            Maybe later
+          </button>
+          <button
+            onClick={() => { onClose(); router.push("/dashboard/settings"); }}
+            className="px-5 py-2 rounded-lg text-sm bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)] transition-colors font-medium"
+          >
+            Upgrade to Max
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ── Agent definitions for "/" slash commands ─────────────────────────────────
 const AGENTS = [
   { id: "cortex", label: "Cortex", description: "Research & intelligence", icon: Brain, color: "#A78BFA", examples: ["Research my competitors", "Analyze market trends", "Deep dive into industry"] },
@@ -1054,6 +1176,7 @@ export default function ChatInterface({
   const [userPlan, setUserPlan] = useState<"free" | "max">("free");
   const [dailyLimitReached, setDailyLimitReached] = useState(false);
   const [creditsExhausted, setCreditsExhausted] = useState(false);
+  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   // Track the ID of the currently-streaming assistant message
   const [streamingMsgId, setStreamingMsgId] = useState<string | null>(null);
   // UI-only selectors (not wired to backend)
@@ -1806,6 +1929,7 @@ export default function ChatInterface({
           // Also remove the user message we just added (it was rejected)
           setMessages((prev) => prev.filter((m) => m.id !== userMsg.id));
           setDailyLimitReached(true);
+          setShowUpgradeModal(true);
           setStreaming(false);
       setStreamStatus(null);
           setStreamingMsgId(null);
@@ -3408,6 +3532,12 @@ export default function ChatInterface({
           setSlashSelectedIdx(0);
           setTimeout(() => textareaRef.current?.focus(), 0);
         }}
+      />
+
+      {/* Upgrade Modal (daily limit) */}
+      <UpgradeModal
+        open={showUpgradeModal}
+        onClose={() => setShowUpgradeModal(false)}
       />
 
       {/* API Key Connect Modal */}
