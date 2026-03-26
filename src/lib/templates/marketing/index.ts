@@ -28,6 +28,15 @@ export { default as positioningDecisionTreeDefault } from './positioning-decisio
 export { positioningStatementBuilder } from './positioning-statement-builder';
 export { default as positioningStatementBuilderDefault } from './positioning-statement-builder';
 
+export { messagingFrameworkSimulator } from './messaging-framework-simulator';
+export { default as messagingFrameworkSimulatorDefault } from './messaging-framework-simulator';
+
+export { messagingCompetitiveAlternatives } from './messaging-competitive-alternatives';
+export { default as messagingCompetitiveAlternativesDefault } from './messaging-competitive-alternatives';
+
+export { messagingValuePropBuilder } from './messaging-value-prop-builder';
+export { default as messagingValuePropBuilderDefault } from './messaging-value-prop-builder';
+
 import { registerTemplate } from '../registry';
 import { gtmChecklist } from './gtm-checklist';
 import { launchReadiness } from './launch-readiness';
@@ -39,6 +48,9 @@ import { swotAnalysis } from './swot-analysis';
 import { positioningAnchorAnalysis } from './positioning-anchor-analysis';
 import { positioningDecisionTree } from './positioning-decision-tree';
 import { positioningStatementBuilder } from './positioning-statement-builder';
+import { messagingFrameworkSimulator } from './messaging-framework-simulator';
+import { messagingCompetitiveAlternatives } from './messaging-competitive-alternatives';
+import { messagingValuePropBuilder } from './messaging-value-prop-builder';
 
 export const marketingTemplates = [
   gtmChecklist,
@@ -51,6 +63,9 @@ export const marketingTemplates = [
   positioningAnchorAnalysis,
   positioningDecisionTree,
   positioningStatementBuilder,
+  messagingFrameworkSimulator,
+  messagingCompetitiveAlternatives,
+  messagingValuePropBuilder,
 ];
 
 export function registerMarketingTemplates(): void {

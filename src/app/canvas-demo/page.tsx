@@ -1081,6 +1081,311 @@ const positioningWorksheetChecklist = {
   ],
 };
 
+// ─── MESSAGING FRAMEWORK SIMULATOR (Calendly Example) ───────
+
+const messagingMarketData = {
+  title: "SaaS Messaging Framework — Step 1: The Market",
+  subtitle: "Context setting: What's happening in the market and why does the problem occur?",
+  sections: [
+    {
+      heading: "Market Insight",
+      type: "stat" as const,
+      items: [
+        { label: "The Shift", value: "Remote & hybrid hiring", detail: "Companies hiring across time zones need to coordinate interviews with candidates they've never met in person.", highlight: true },
+        { label: "The Scale", value: "15+ interviews/week", detail: "Fast-scaling tech companies run 15-30 screening calls per week per recruiter, all requiring scheduling coordination.", icon: "trending-up" },
+        { label: "The Friction", value: "6x emails per meeting", detail: "On average, it takes 6 email back-and-forths to find an appropriate time slot that fits both schedules.", icon: "zap" },
+      ],
+    },
+    {
+      heading: "The Problem Chain",
+      type: "flow" as const,
+      items: [
+        { label: "Market Insight", value: "Companies are hiring faster than ever, across multiple time zones, relying on email and LinkedIn outreach to recruit talent.", detail: "This is the context — the market reality." },
+        { label: "The Problem", value: "Scheduling first interviews with candidates is an annoying, time-consuming, and inefficient task.", detail: "Recruiters face this issue ~15x per week." },
+        { label: "Negative Consequence", value: "Takes 30min per slot → Less time for sourcing → Fewer candidates in pipeline → Slower hiring → Higher costs", detail: "The problem cascades through the entire hiring funnel." },
+      ],
+    },
+  ],
+  source: "Calendly Example — SaaS Messaging Framework",
+  insights: [
+    "Always start messaging with the MARKET, not your product. Context setting creates urgency.",
+    "The problem chain shows why inaction has a cost — it's not just annoying, it impacts business metrics.",
+    "Your market insight should be something your ICP already knows and feels — it builds immediate credibility.",
+  ],
+};
+
+const messagingICPStoryData = {
+  title: "SaaS Messaging Framework — Step 2: ICP & Sales Story",
+  subtitle: "Who's facing this problem? Map their full journey from persona to dream state.",
+  sections: [
+    {
+      heading: "Persona & Context",
+      type: "list" as const,
+      items: [
+        { label: "Persona", value: "Recruiter & Talent Acquisition", detail: "The person doing the scheduling work daily", highlight: true },
+        { label: "Company Types", value: "Fast-scaling tech companies", detail: "With x+ recruiting calls per month" },
+        { label: "Context", value: "Hiring 10 new positions every quarter", detail: "Relying on LinkedIn and email outreach to recruit talent" },
+        { label: "Jobs to be Done", value: "Search profiles, send 25+ cold outreach/day, screen candidates", detail: "Core daily activities that require scheduling" },
+        { label: "Responsibility", value: "Hire new team members as fast as possible", detail: "Speed-to-hire is their primary KPI" },
+      ],
+    },
+    {
+      heading: "Status Quo → Problem → Dream State",
+      type: "flow" as const,
+      items: [
+        { label: "Primary Current Solution", value: "Using email and LinkedIn messages to book first calls with candidates", detail: "On average 6x emails back and forth. Once confirmed, manually tracked in ATS with a calendar invite." },
+        { label: "Problems & Pain", value: "30 min per slot, less time for sourcing, fewer candidates in pipeline", detail: "Decreased profit, costs of hiring increase, takes longer to fill the role" },
+        { label: "Dream State", value: "Smooth recruitment process with full pipeline of candidates", detail: "Scheduled meetings and all relevant data tracked in the ATS software automatically" },
+      ],
+    },
+  ],
+  source: "Calendly Example — Recruiter ICP",
+  insights: [
+    "If you target multiple personas (VP Sales + Head of CS), create separate messaging frameworks for each.",
+    "The gap between Status Quo and Dream State is your product's opportunity space.",
+    "Good messaging maps the full story: Persona → Context → Current Solution → Pain → Dream State.",
+  ],
+};
+
+const messagingAlternativesData = {
+  title: "SaaS Messaging Framework — Step 3: Competitive Alternatives",
+  columns: [
+    { key: "cluster", label: "Alternative Cluster", type: "text" as const },
+    { key: "description", label: "What They Do", type: "text" as const },
+    { key: "pros", label: "Acknowledge the Pros", type: "text" as const },
+    { key: "limitations", label: "Limitations (The Gap)", type: "text" as const },
+  ],
+  rows: [
+    {
+      cluster: "Other Scheduling Tools",
+      description: "Direct competitors like Doodle, SavvyCal, Cal.com that automate meeting booking",
+      pros: "Can still book meetings without email back and forth",
+      limitations: "No ATS integration — scheduling data stays siloed from recruiting workflow",
+    },
+    {
+      cluster: "Scheduling via Phone",
+      description: "Calling candidates directly to find a time slot",
+      pros: "Find appropriate time slots for a first meeting quickly",
+      limitations: "No async work possible. Not scalable. Not modern. Interrupts both parties.",
+    },
+    {
+      cluster: "Email + Forms",
+      description: "Asking candidates for available dates via email threads or Google Forms",
+      pros: "Can ask candidates to share relevant information before the meeting",
+      limitations: "Still requires internal coordination. No shared calendars. High back-and-forth friction.",
+    },
+  ],
+  highlights: [
+    { row: 0, color: "#3b82f6" },
+    { row: 1, color: "#f59e0b" },
+    { row: 2, color: "#ec4899" },
+  ],
+  insights: [
+    "Build CLUSTERS of alternatives, not just direct competitors. Include manual processes and workarounds.",
+    "Always acknowledge the pros — buyers know alternatives have strengths. Ignoring them kills credibility.",
+    "The limitation column is your competitive edge. Each gap is a capability your product should fill.",
+    "Bonus: Build detailed battle cards for each individual direct competitor (separate from this framework).",
+  ],
+  recommendations: [
+    "Step 1: List all alternatives (including doing nothing).",
+    "Step 2: Group into clusters by type.",
+    "Step 3: For each cluster, identify the specific limitation your product overcomes.",
+  ],
+};
+
+const messagingProductData = {
+  title: "SaaS Messaging Framework — Step 4: Your Product",
+  columns: [
+    { key: "capability", label: "Capability", type: "text" as const },
+    { key: "description", label: "What the ICP can now do", type: "text" as const },
+    { key: "features", label: "Powered by (Top Features)", type: "text" as const },
+  ],
+  rows: [
+    {
+      capability: "Share availability with others",
+      description: "Candidates can see available time slots and self-book without any back-and-forth",
+      features: "Shareable calendar link, Pop-up widget, In-line website embed",
+    },
+    {
+      capability: "Schedule group meetings",
+      description: "Coordinate meetings with multiple colleagues and candidates in one step",
+      features: "Round Robin scheduling, Routing rules, Team availability view",
+    },
+    {
+      capability: "Collect candidate data seamlessly",
+      description: "Gather relevant information and store it directly in the ATS — no copy-paste",
+      features: "Custom forms, ATS integration (Greenhouse, Lever, etc.), Auto-sync",
+    },
+  ],
+  highlights: [
+    { row: 0, color: "#3b82f6" },
+    { row: 1, color: "#22c55e" },
+    { row: 2, color: "#a855f7" },
+  ],
+  insights: [
+    "Focus on the TOP 3 capabilities — not an exhaustive feature list. Buyers don't care about 50 features.",
+    "Structure: Capability (what they can DO) → Features (HOW they do it). Capabilities sell, features prove.",
+    "Product category goes at the top: Calendly is a 'Scheduling tool'. This sets the mental model.",
+    "Find your top features by asking: Which capabilities would customers LOSE if this feature disappeared?",
+  ],
+};
+
+const messagingValuePropData = {
+  title: "SaaS Messaging Framework — Step 5: Value Proposition",
+  subtitle: "Connect product capabilities to customer outcomes. What's in it for them?",
+  sections: [
+    {
+      heading: "Functional Benefits (per capability)",
+      type: "comparison" as const,
+      items: [
+        { label: "Share Availability", value: "Find dates without email back-and-forth", detail: "Reduce time spent on booking meetings. Connect 5x faster with candidates." },
+        { label: "Group Scheduling", value: "Zero coordination needed for group meetings", detail: "Reduce time organizing multi-person interviews by 80%." },
+        { label: "Collect Data", value: "Relevant candidate info captured automatically", detail: "Less time to store info in ATS (no copy-paste). Better candidate experience." },
+      ],
+    },
+    {
+      heading: "Social & Emotional Benefits",
+      type: "stat" as const,
+      items: [
+        { label: "Social Benefit", value: "Be a modern, overperforming recruiting specialist", detail: "Stand out as efficient and tech-savvy in the organization", highlight: true },
+        { label: "Emotional Benefit", value: "Reduce the stress of manual scheduling work", detail: "Eliminate the daily frustration of email ping-pong" },
+      ],
+    },
+    {
+      heading: "Enabled Value (Why Buy / ROI)",
+      type: "stat" as const,
+      items: [
+        { label: "Screening Calls", value: "+100%", detail: "Increase in initial screening calls booked per week", icon: "trending-up" },
+        { label: "Time to Schedule", value: "-60%", detail: "Faster time to schedule candidate interviews", icon: "zap" },
+        { label: "Time-to-Interview", value: "-75%", detail: "Decrease in total time-to-interview from first contact", icon: "zap" },
+      ],
+    },
+    {
+      heading: "Social Proof",
+      type: "quote" as const,
+      items: [
+        { label: "Scale", value: "20 million users worldwide use Calendly for scheduling.", detail: "Mass adoption = trust signal" },
+        { label: "Logos", value: "Airtable, Glassdoor & Agile Search trust Calendly for their Recruiting.", detail: "Named customers in the same ICP vertical" },
+      ],
+    },
+    {
+      heading: "Unique Differentiator (Why You)",
+      type: "list" as const,
+      items: [
+        { label: "The Wedge", value: "Unlike other scheduling tools, Calendly integrates perfectly into your HR workflow", detail: "With 100+ integrations and native ATS connections, making your recruiting experience next-level.", highlight: true },
+      ],
+    },
+    {
+      heading: "Cost of Inaction (Why Now)",
+      type: "comparison" as const,
+      items: [
+        { label: "Time Cost", value: "30 min per candidate just scheduling", detail: "Less time sourcing = fewer candidates in pipeline" },
+        { label: "Experience Cost", value: "Candidates expect smooth processes", detail: "Bad experience → fewer applications, dropouts, longer time-to-hire" },
+      ],
+    },
+  ],
+  source: "Calendly Example — Value Proposition Framework",
+  insights: [
+    "Benefits are the OPPOSITE of the problems. If the problem is 'slow scheduling', the benefit is 'fast scheduling'.",
+    "Separate functional benefits (what improves) from social/emotional (how it feels). Both matter.",
+    "Cost of Inaction answers 'Why now?' — it's the pain of NOT switching. This creates urgency.",
+    "Social proof + unique differentiator together answer the buyer's final question: 'Why you specifically?'",
+  ],
+};
+
+const messagingFrameworkCarousel = {
+  title: "SaaS Messaging Framework — Complete Simulator",
+  slides: [
+    {
+      id: "mf1",
+      heading: "SaaS Messaging Framework",
+      body: "Build the foundation for your homepage, sales deck, email sequences, product demos, and all sales & marketing assets.\n\nMessaging is NOT copy. Messaging = what to say. Copy = how to say it.",
+      layout: "title" as const,
+      footnote: "Swipe to build your framework step by step →",
+    },
+    {
+      id: "mf2",
+      heading: "The 5 Questions Your Messaging Must Answer",
+      layout: "list" as const,
+      items: [
+        { label: "What's happening? — The market context and status quo" },
+        { label: "Why should they care? — What's in it for the customer" },
+        { label: "Why now? — The cost of inaction" },
+        { label: "Why you? — Your unique POV and differentiator" },
+        { label: "Why trust you? — Social proof and results" },
+      ],
+    },
+    {
+      id: "mf3",
+      heading: "Step 1: The Market",
+      body: "Start with the market insight — a specific change or shift creating the problem.\n\nExample: Companies are hiring across time zones. It takes 6 emails to book one interview. Recruiters face this 15x/week.",
+      layout: "text" as const,
+    },
+    {
+      id: "mf4",
+      heading: "Step 2: Your ICP",
+      body: "Map the full persona journey:\n\nPersona → Company Type → Context → Jobs to be Done → Status Quo → Problems → Dream State\n\nIf you target multiple personas, duplicate the entire framework for each.",
+      layout: "text" as const,
+    },
+    {
+      id: "mf5",
+      heading: "Step 3: Competitive Alternatives",
+      layout: "list" as const,
+      items: [
+        { label: "List all alternatives (including 'do nothing')" },
+        { label: "Group into clusters (direct competitors, manual processes, workarounds)" },
+        { label: "Acknowledge the pros — buyers know alternatives have strengths" },
+        { label: "Identify limitations (the gap) — this is your opening" },
+      ],
+    },
+    {
+      id: "mf6",
+      heading: "Step 4: Your Product",
+      body: "Not a feature dump. Structure it as:\n\nProduct Category (what you are)\n→ Top 3 Capabilities (what customers can DO)\n→ Top Features (HOW they do it)\n\nCapabilities sell. Features prove.",
+      layout: "text" as const,
+    },
+    {
+      id: "mf7",
+      heading: "Step 5: Value Proposition",
+      layout: "list" as const,
+      items: [
+        { label: "Functional benefits — what increases or decreases (the opposite of problems)" },
+        { label: "Social & emotional benefits — how it makes them feel and look" },
+        { label: "Enabled value / ROI — the measurable business impact" },
+        { label: "Social proof — logos, numbers, case studies" },
+        { label: "Unique differentiator — what's only true for you" },
+        { label: "Cost of inaction — why not switching hurts MORE than switching" },
+        { label: "Top 3 objections + how to overcome them" },
+      ],
+    },
+    {
+      id: "mf8",
+      heading: "Bonus: Your POV & Sales Story",
+      body: "Combine all elements into your unique narrative:\n\n[Market shift] is causing [problem] for [ICP]. Today they use [status quo] but it has [limitations]. [Your product] enables [capabilities] so they can [dream state]. Unlike [alternatives], we [differentiator]. Companies like [proof] see [results].",
+      layout: "text" as const,
+    },
+    {
+      id: "mf9",
+      heading: '"Without a messaging framework, you start at zero every time."',
+      body: "Every email, landing page, and pitch uses different words. Fix that.",
+      layout: "quote" as const,
+    },
+    {
+      id: "mf10",
+      heading: "Build Your Messaging Framework Now",
+      body: "Use the Messaging Framework template in Ultron.\nTell Ultron about your product and ICP — it builds the full 5-part framework for you.\n\nYour messaging becomes the single source of truth for all sales & marketing.",
+      layout: "cta" as const,
+    },
+  ],
+  style: "dark" as const,
+  branding: { name: "Ultron Growth", handle: "@ultronhq" },
+  insights: [
+    "Messaging defines copy. Copy can change by channel, stage, and audience — messaging stays consistent.",
+    "Build the framework once, use it everywhere: homepage, sales deck, sequences, onboarding, demos.",
+    "The framework follows a customer-centric order: Market → ICP → Alternatives → Product → Value. You only talk about yourself in steps 4-5.",
+  ],
+};
+
 // ─── SECTIONS ───────────────────────────────────────────────
 
 const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknown> }> = [
@@ -1117,6 +1422,13 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Combined Positioning — Primary + Secondary", type: "data_table", data: combinedPositioningExamples },
   { title: "One-Sentence Positioning Templates", type: "text_cards", data: positioningStatementTemplates },
   { title: "Positioning Worksheet", type: "checklist", data: positioningWorksheetChecklist },
+  // ── MESSAGING FRAMEWORK SIMULATOR ──
+  { title: "Messaging: Market Context", type: "infographic", data: messagingMarketData },
+  { title: "Messaging: ICP & Sales Story", type: "infographic", data: messagingICPStoryData },
+  { title: "Messaging: Competitive Alternatives", type: "data_table", data: messagingAlternativesData },
+  { title: "Messaging: Product — Category, Capabilities, Features", type: "data_table", data: messagingProductData },
+  { title: "Messaging: Value Proposition", type: "infographic", data: messagingValuePropData },
+  { title: "Messaging: Full Framework Simulator", type: "carousel", data: messagingFrameworkCarousel },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────
