@@ -14,6 +14,7 @@ import MarkdownContent from "@/components/MarkdownContent";
 import ClaudeCodeMessage from "@/components/ClaudeCodeMessage";
 import type { ToolEvent } from "@/components/ClaudeCodeMessage";
 import TemplatePicker, { substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
+import GrowthAssessment from "@/components/GrowthAssessment";
 import { initializeTemplateRegistry, getTemplatesByCategory, type Template } from "@/lib/templates";
 
 type ChatMessage = {
@@ -1173,6 +1174,7 @@ export default function ChatInterface({
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [activePill, setActivePill] = useState<string | null>(null);
   const [canvasOpen, setCanvasOpen] = useState(false);
+  const [showAssessment, setShowAssessment] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [styleSubOpen, setStyleSubOpen] = useState(false);
   const [moreSubOpen, setMoreSubOpen] = useState(false);
@@ -2961,6 +2963,25 @@ export default function ChatInterface({
                           </button>
                         );
                       })}
+                      {/* Assessment button — below categories */}
+                      <div className="mt-auto border-t border-[rgba(255,255,255,0.08)]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCanvasOpen(false);
+                            setShowAssessment(true);
+                          }}
+                          className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-[rgba(255,255,255,0.03)]"
+                        >
+                          <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                            <Zap className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium text-white block">Assessment</span>
+                            <span className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5 block">Find your growth stage</span>
+                          </div>
+                        </button>
+                      </div>
                     </div>
                     {/* Vertical divider */}
                     <div className="w-px bg-[rgba(255,255,255,0.08)]" />
@@ -3516,6 +3537,16 @@ export default function ChatInterface({
       <UpgradeModal
         open={showUpgradeModal}
         onClose={() => setShowUpgradeModal(false)}
+      />
+
+      {/* Growth Assessment */}
+      <GrowthAssessment
+        open={showAssessment}
+        onClose={() => setShowAssessment(false)}
+        onComplete={(results) => {
+          console.log("[GrowthAssessment] Results:", results);
+          setShowAssessment(false);
+        }}
       />
 
       {/* API Key Connect Modal */}
