@@ -1,7 +1,7 @@
 /**
  * POST /api/chat/mission-result
  *
- * Callback endpoint for the Hetzner mission system.
+ * Callback endpoint for the mission system.
  * When a mission completes, the cron bridge POSTs the synthesized
  * result here, and we save it as an assistant message in the conversation.
  *

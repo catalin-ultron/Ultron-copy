@@ -402,7 +402,7 @@ export const CHAT_TOOLS = [
     function: {
       name: "run_mission",
       description:
-        "Launch a deep-research mission on the Hetzner server. Missions use multiple AI agents in parallel — an orchestrator breaks the objective into sub-tasks, specialized skill agents execute each one with web search and analysis tools, then a synthesizer compiles everything into an actionable report. Use this for complex requests that need thorough research: competitive analysis, market sizing, company deep dives, multi-company comparisons, lead qualification batches, content strategy, etc. The mission runs in the background (1-2 minutes) and posts results back to the conversation when done.",
+        "Launch a deep-research mission using multiple AI agents in parallel. An orchestrator breaks the objective into sub-tasks, specialized agents execute each one with web search and analysis tools, then a synthesizer compiles everything into an actionable report. Use this for complex requests that need thorough research: competitive analysis, market sizing, company deep dives, multi-company comparisons, lead qualification batches, content strategy, etc. The mission runs in the background (1-2 minutes) and posts results back to the conversation when done.",
       parameters: {
         type: "object",
         properties: {
@@ -1769,10 +1769,10 @@ async function runMissionTool(
     console.error("[runMissionTool]", err);
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes("timeout") || msg.includes("AbortError")) {
-      return "Cannot reach the Hetzner mission server (timeout). The server may be down.";
+      return "Mission server is not responding (timeout). It may be temporarily unavailable.";
     }
     if (msg.includes("fetch failed") || msg.includes("ECONNREFUSED")) {
-      return "Cannot connect to the Hetzner mission server. It appears to be offline.";
+      return "Cannot connect to the mission server. It appears to be offline.";
     }
     return `Mission dispatch failed: ${msg}`;
   }
@@ -1928,7 +1928,7 @@ render();
 </html>`;
 }
 
-// ─── Hetzner Server Tool Executors ───────────────────────────────────────────
+// ─── Agent Server Tool Executors ─────────────────────────────────────────────
 
 const AGENT_JOB_NAMES: Record<string, string> = {
   sentinel: "Ultron Cron — sentinel",
@@ -1947,7 +1947,7 @@ async function triggerAgentTool(args: Record<string, unknown>): Promise<string> 
   }
 
   if (!process.env.CRON_BRIDGE_URL) {
-    return "Hetzner cron bridge is not configured (CRON_BRIDGE_URL not set).";
+    return "Agent server is not configured (CRON_BRIDGE_URL not set).";
   }
 
   try {
@@ -1956,7 +1956,7 @@ async function triggerAgentTool(args: Record<string, unknown>): Promise<string> 
 
     if (result.ok) {
       const queued = result.queued || 1;
-      return `Agent "${agent}" triggered successfully. ${queued} job(s) queued on Hetzner. The agent will check for tasks and begin working.${result.batchId ? ` Batch ID: ${result.batchId}` : ""}`;
+      return `Agent "${agent}" triggered successfully. ${queued} job(s) queued. The agent will check for tasks and begin working.${result.batchId ? ` Batch ID: ${result.batchId}` : ""}`;
     } else {
       return `Failed to trigger ${agent}: ${JSON.stringify(result)}`;
     }
@@ -1964,7 +1964,7 @@ async function triggerAgentTool(args: Record<string, unknown>): Promise<string> 
     console.error("[triggerAgentTool]", err);
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes("CRON_BRIDGE_URL") || msg.includes("fetch failed") || msg.includes("ECONNREFUSED")) {
-      return "Cannot reach the Hetzner server. It may be down or the tunnel is disconnected.";
+      return "Cannot reach the agent server. It may be temporarily unavailable.";
     }
     return `Failed to trigger ${agent}: ${msg}`;
   }
@@ -1973,7 +1973,7 @@ async function triggerAgentTool(args: Record<string, unknown>): Promise<string> 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function listAgentJobsTool(): Promise<string> {
   if (!process.env.CRON_BRIDGE_URL) {
-    return "Hetzner cron bridge is not configured (CRON_BRIDGE_URL not set).";
+    return "Agent server is not configured (CRON_BRIDGE_URL not set).";
   }
 
   try {
@@ -1981,17 +1981,17 @@ async function listAgentJobsTool(): Promise<string> {
     const jobs = result.jobs || [];
 
     if (jobs.length === 0) {
-      return "No cron jobs found on the Hetzner server. The agents may need to be set up via /api/ops/cron-sync.";
+      return "No scheduled jobs found. The agents may need to be set up via /api/ops/cron-sync.";
     }
 
-    return `${jobs.length} cron jobs on Hetzner:\n\n` + jobs.map((j, i) => {
+    return `${jobs.length} scheduled jobs:\n\n` + jobs.map((j, i) => {
       return `${i + 1}. ${j.name || "Unnamed"}${j.id ? ` (ID: ${j.id})` : ""}`;
     }).join("\n");
   } catch (err) {
     console.error("[listAgentJobsTool]", err);
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes("fetch failed") || msg.includes("ECONNREFUSED")) {
-      return "Cannot reach the Hetzner server. It may be down or the tunnel is disconnected.";
+      return "Cannot reach the agent server. It may be temporarily unavailable.";
     }
     return `Failed to list jobs: ${msg}`;
   }
@@ -2001,7 +2001,7 @@ async function listAgentJobsTool(): Promise<string> {
 async function serverHealthTool(): Promise<string> {
   const bridgeUrl = process.env.CRON_BRIDGE_URL;
   if (!bridgeUrl) {
-    return "Hetzner cron bridge is not configured (CRON_BRIDGE_URL not set).";
+    return "Agent server is not configured (CRON_BRIDGE_URL not set).";
   }
 
   const baseUrl = bridgeUrl.replace(/\/+$/, "");
@@ -2031,10 +2031,10 @@ async function serverHealthTool(): Promise<string> {
     console.error("[serverHealthTool]", err);
     const msg = err instanceof Error ? err.message : String(err);
     if (msg.includes("timeout") || msg.includes("AbortError")) {
-      return `Hetzner server at ${baseUrl} is not responding (timeout after 5s). The server may be down or the Cloudflare tunnel is disconnected.`;
+      return `Agent server at ${baseUrl} is not responding (timeout after 5s). It may be temporarily unavailable.`;
     }
     if (msg.includes("fetch failed") || msg.includes("ECONNREFUSED")) {
-      return `Cannot connect to Hetzner server at ${baseUrl}. The server appears to be offline.`;
+      return `Cannot connect to agent server at ${baseUrl}. It appears to be offline.`;
     }
     return `Health check failed: ${msg}`;
   }

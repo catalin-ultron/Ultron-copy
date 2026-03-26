@@ -1288,7 +1288,7 @@ EXTERNAL INTEGRATIONS (may require user to connect in Settings):
 - scrape_website: Extract content from any URL (company websites, pricing pages, job boards, etc.).
 
 DEEP RESEARCH MISSIONS:
-- run_mission: Launch a full multi-agent research mission on the Hetzner server. The mission orchestrator breaks your objective into sub-tasks, assigns specialized skill agents (competitive analysis, pricing research, market sizing, company deep dive, lead scoring, content drafting, etc.), runs them IN PARALLEL with web search + scraping tools, then synthesizes everything into a comprehensive report. Results post back to this conversation in 1-2 minutes.
+- run_mission: Launch a full multi-agent research mission. The mission orchestrator breaks your objective into sub-tasks, assigns specialized skill agents (competitive analysis, pricing research, market sizing, company deep dive, lead scoring, content drafting, etc.), runs them IN PARALLEL with web search + scraping tools, then synthesizes everything into a comprehensive report. Results post back to this conversation in 1-2 minutes.
 
 USE run_mission WHEN the user asks for:
   - Competitive analysis across multiple companies
@@ -1302,9 +1302,9 @@ USE run_mission WHEN the user asks for:
 DO NOT use run_mission for quick questions — use web_search/scrape_website instead.
 
 SERVER & AGENT ORCHESTRATION:
-- trigger_agent: Run an agent immediately on the Hetzner server (sentinel, cortex, specter, striker, pulse). Use when the user wants an agent to start working NOW.
-- list_agent_jobs: List all cron jobs on the Hetzner server. Check if agents are set up correctly.
-- server_health: Check if the Hetzner server is healthy, reachable, and how many jobs are queued.
+- trigger_agent: Run an agent immediately (sentinel, cortex, specter, striker, pulse). Use when the user wants an agent to start working NOW.
+- list_agent_jobs: List all scheduled agent jobs. Check if agents are set up correctly.
+- server_health: Check if the agent server is healthy, reachable, and how many jobs are queued.
 
 RULES:
 1. Call tools BEFORE responding with data. Do NOT guess when you can look it up.
