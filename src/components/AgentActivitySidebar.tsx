@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react"
 import { supabase } from "@/lib/supabase";
 
 const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
+import MarkdownContent from "@/components/MarkdownContent";
 import { formatRelativeTime } from "@/lib/utils";
 import {
   Shield, Brain, Eye, Zap, Activity, Bookmark, Trash2,
@@ -646,13 +647,14 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                                 onClick={() => setExpandedMemoryId(isMemExpanded ? null : mem.id)}
                                 className="text-left flex-1 min-w-0"
                               >
-                                <p className={`text-[11px] text-[rgba(255,255,255,0.6)] leading-relaxed ${isMemExpanded ? "" : "line-clamp-2"}`}>
-                                  {mem.text}
-                                </p>
-                                {mem.text.length > 120 && (
-                                  <span className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.5)] mt-0.5 inline-flex items-center gap-0.5">
-                                    {isMemExpanded ? "Show less" : "Show more"}
+                                {isMemExpanded ? (
+                                  <span className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.5)] inline-flex items-center gap-0.5">
+                                    Show less
                                   </span>
+                                ) : (
+                                  <p className="text-[11px] text-[rgba(255,255,255,0.6)] leading-relaxed line-clamp-2">
+                                    {mem.text.replace(/[#*_~`>|[\]-]/g, "").replace(/\n{2,}/g, " ").slice(0, 200)}
+                                  </p>
                                 )}
                               </button>
                               <button
@@ -673,9 +675,12 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               </button>
                             </div>
                             {isMemExpanded && (
-                              <div className="px-2 pb-2 ml-5">
+                              <div className="px-2 pb-2 ml-5 max-h-[300px] overflow-y-auto">
+                                <div className="text-[11px] text-[rgba(255,255,255,0.6)] leading-relaxed">
+                                  <MarkdownContent content={mem.text} />
+                                </div>
                                 {mem.tags && mem.tags.length > 0 && (
-                                  <div className="flex gap-1 flex-wrap mt-1">
+                                  <div className="flex gap-1 flex-wrap mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">
                                     {mem.tags.map(tag => (
                                       <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)]">
                                         {tag}
