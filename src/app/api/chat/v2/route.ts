@@ -13,7 +13,7 @@ export const fetchCache = 'force-no-store';
  */
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { CHAT_TOOLS, executeTool, getToolStatusLabel, consumeToolSideChannel } from "@/lib/chat-tools";
+import { CHAT_TOOLS, executeToolFull, getToolStatusLabel } from "@/lib/chat-tools";
 import { getMcpTools, isMcpTool, executeMcpTool, getMcpToolStatusLabel } from "@/lib/mcp-client";
 import type { ToolContext } from "@/lib/chat-tools";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
@@ -220,7 +220,8 @@ CONTENT RULES:
 
   prompt += `\n\nTOOL USE INSTRUCTIONS:
 - Call tools BEFORE responding with data. Don't guess when you can look it up.
-- Use web_search for any factual claims about companies, pricing, statistics
+- Use run_skill for ANY task that matches a skill (competitive analysis, cold emails, lead scoring, company research, content creation, etc.). Skills are specialized sub-agents with dedicated tools — they can WRITE (save leads, create tasks, send emails) while the chat layer can only READ. ALWAYS prefer run_skill over doing the work manually with basic tools.
+- Use web_search for quick factual lookups about companies, pricing, statistics
 - Use web_search_multiple when comparing multiple entities
 - Use scrape_website to read full pages with a real browser (renders JavaScript, handles SPAs). Use screenshot=true to capture visual state.
 - Use browser_action for multi-step browser automation: clicking through pages, filling forms, navigating multi-page flows, extracting data from interactive sites
@@ -228,8 +229,8 @@ CONTENT RULES:
 - Use get_company_profile to personalize responses with their business context
 - Use search_memories to find what you've already researched
 - Use get_pipeline_stats for dashboard-level pipeline overviews
-- Multiple tools can be called simultaneously — use this to parallelize research
-- ALWAYS report what you are doing step by step. When executing tools, briefly state what you're about to do: "Browsing their pricing page...", "Clicking through to the features section...", etc.`;
+- Multiple tools can be called simultaneously — use this to parallelize. When running multiple skills or searches, call them ALL at once, not one at a time.
+- ALWAYS report what you are doing step by step. When executing tools, briefly state what you're about to do: "Running competitive analysis...", "Browsing their pricing page...", etc.`;
 
   // Canvas capabilities
   if (!canvasType) {
@@ -572,7 +573,7 @@ RULES:
           }
 
           // ── Anthropic tool-use loop ───────────────────────────────────
-          const MAX_TOOL_ROUNDS = 5;
+          const MAX_TOOL_ROUNDS = 8;
           let toolRound = 0;
           // Accumulate actual token usage across all rounds for billing
           let totalInputTokens = 0;
@@ -837,35 +838,53 @@ RULES:
                 content: assistantContentBlocks,
               });
 
-              // Execute tools and build tool_result blocks
-              const toolResults: Array<{ type: string; tool_use_id: string; content: string }> = [];
+              // Execute tools in parallel and build tool_result blocks
               const toolCtx: ToolContext = {
                 supabase: createClient(supabaseUrl, supabaseServiceKey),
                 userId: userId!,
               };
 
+              // Emit all status labels upfront
               for (const tb of toolUseBlocks) {
                 const args = (tb.input || {}) as Record<string, unknown>;
-
-                // Inject hidden context for mission tool
                 if (tb.name === "run_mission") {
                   args._conversation_id = convId || "";
                   args._workspace_code = profile?.workspace_code || "";
                 }
-
                 const statusLabel = isMcpTool(tb.name!)
                   ? getMcpToolStatusLabel(tb.name!, args)
                   : getToolStatusLabel(tb.name!, args);
                 controller.enqueue(sse({ status: `${statusLabel}...` }));
+              }
 
-                console.log(`[Chat v2] Executing: ${tb.name}(${JSON.stringify(args).slice(0, 200)})`);
-                const result = isMcpTool(tb.name!)
-                  ? await executeMcpTool(tb.name!, args)
-                  : await executeTool(tb.name!, args, toolCtx);
+              // Execute ALL tools in parallel
+              console.log(`[Chat v2] Executing ${toolUseBlocks.length} tool(s) in parallel`);
+              const execResults = await Promise.all(
+                toolUseBlocks.map(async (tb) => {
+                  const args = (tb.input || {}) as Record<string, unknown>;
+                  if (tb.name === "run_mission") {
+                    args._conversation_id = convId || "";
+                    args._workspace_code = profile?.workspace_code || "";
+                  }
+
+                  console.log(`[Chat v2] Executing: ${tb.name}(${JSON.stringify(args).slice(0, 200)})`);
+
+                  if (isMcpTool(tb.name!)) {
+                    const result = await executeMcpTool(tb.name!, args);
+                    return { tb, result, sideChannel: {} };
+                  }
+
+                  const { result, sideChannel } = await executeToolFull(tb.name!, args, toolCtx);
+                  return { tb, result, sideChannel };
+                })
+              );
+
+              // Process results sequentially for SSE events (order matters for frontend)
+              const toolResults: Array<{ type: string; tool_use_id: string; content: string }> = [];
+              for (const { tb, result, sideChannel } of execResults) {
                 console.log(`[Chat v2] Result: ${result.slice(0, 300)}`);
 
                 // Extract frontend markers (__DOC_DOWNLOAD__, __DECK_CAROUSEL__)
-                // and stream them as text to the frontend while stripping from model context
                 let toolResultForModel = result;
                 const docDownloadMatch = result.match(/__DOC_DOWNLOAD__([A-Za-z0-9+/=]+)/);
                 if (docDownloadMatch) {
@@ -877,8 +896,7 @@ RULES:
                   controller.enqueue(sse({ text: `\n__DECK_CAROUSEL__${deckCarouselMatch[1]}\n` }));
                   toolResultForModel = toolResultForModel.replace(/__DECK_CAROUSEL__[A-Za-z0-9+/=]+/, "").trim();
                 }
-                // Check for builder content via side-channel (avoids base64 encode/decode)
-                const sideChannel = consumeToolSideChannel();
+                // Side-channel data (e.g. builder content from generate_deck)
                 if (sideChannel.builderContent) {
                   controller.enqueue(sse({
                     builder_title: sideChannel.builderContent.title,

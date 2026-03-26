@@ -11,6 +11,8 @@ import type { BrowserAction } from "@/lib/browserbase";
 import { searchMemories } from "@/lib/agentMemory";
 import { decrypt } from "@/lib/encryption";
 import { listCronJobs, runCronJobs } from "@/lib/openclaw";
+import { runSkillMission } from "@/lib/skills/engine";
+import { getSkillRoutes } from "@/lib/skills/registry";
 // Content rendering uses dynamic import: @/lib/content-renderer
 
 // ─── Context passed to tool executors ────────────────────────────────────────
@@ -396,13 +398,41 @@ export const CHAT_TOOLS = [
       },
     },
   },
-  // ── Mission Orchestration ──
+  // ── Skill Execution (THE key tool — bridges chat to sub-agent skills) ──
+  {
+    type: "function" as const,
+    function: {
+      name: "run_skill",
+      description:
+        `Activate a specialized skill as a sub-agent. Skills run independently with their own tools, memory access, and multi-step reasoning. They can READ and WRITE (save leads, create tasks, send emails, etc.) — the chat layer cannot. Use this whenever the user's request matches a skill's purpose. Available skills:\n${getSkillRoutes().map(s => `- ${s.id}: ${s.name} (${s.category}) — ${s.description}`).join("\n")}`,
+      parameters: {
+        type: "object",
+        properties: {
+          skill_id: {
+            type: "string",
+            enum: getSkillRoutes().map(s => s.id),
+            description: "Which skill to activate.",
+          },
+          objective: {
+            type: "string",
+            description: "Clear description of what to accomplish. Be specific — include company names, criteria, desired output format, and any user preferences.",
+          },
+          conversation_context: {
+            type: "string",
+            description: "Relevant conversation context to pass to the skill (recent messages, user preferences, prior research results). The skill runs in a separate context and needs this to stay informed.",
+          },
+        },
+        required: ["skill_id", "objective"],
+      },
+    },
+  },
+  // ── Mission Orchestration (legacy — prefer run_skill for targeted tasks) ──
   {
     type: "function" as const,
     function: {
       name: "run_mission",
       description:
-        "Launch a deep-research mission using multiple AI agents in parallel. An orchestrator breaks the objective into sub-tasks, specialized agents execute each one with web search and analysis tools, then a synthesizer compiles everything into an actionable report. Use this for complex requests that need thorough research: competitive analysis, market sizing, company deep dives, multi-company comparisons, lead qualification batches, content strategy, etc. The mission runs in the background (1-2 minutes) and posts results back to the conversation when done.",
+        "Launch a deep-research mission using multiple AI agents in parallel. An orchestrator breaks the objective into sub-tasks, specialized agents execute each one with web search and analysis tools, then a synthesizer compiles everything into an actionable report. Use this for complex requests that need thorough research across MULTIPLE topics simultaneously. For targeted single-skill tasks (competitive analysis, cold email, lead scoring, etc.), prefer run_skill instead.",
       parameters: {
         type: "object",
         properties: {
@@ -860,6 +890,12 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       const summary = acts.slice(0, 3).map(a => a.action).join(" → ");
       return `Browser: ${summary}${acts.length > 3 ? ` (+${acts.length - 3} more)` : ""} ${args.start_url ? `on ${(args.start_url as string).slice(0, 40)}` : ""}`;
     }
+    case "run_skill": {
+      const skillId = (args.skill_id as string) || "unknown";
+      const skillRoutes = getSkillRoutes();
+      const skillName = skillRoutes.find(s => s.id === skillId)?.name || skillId;
+      return `Running skill: ${skillName} — "${(args.objective as string || "").slice(0, 40)}"`;
+    }
     case "run_mission":
       return `Launching mission: "${(args.objective as string || "").slice(0, 50)}"`;
     case "generate_document": {
@@ -1214,22 +1250,47 @@ export interface ToolSideChannel {
   builderContent?: { title: string; code: string };
 }
 
-/** Stores side-channel data from the most recent tool execution */
-let _lastSideChannel: ToolSideChannel = {};
-
-/** Get and clear the side-channel data from the last executeTool call */
-export function consumeToolSideChannel(): ToolSideChannel {
-  const data = _lastSideChannel;
-  _lastSideChannel = {};
-  return data;
+/** Full result from executeTool — includes side-channel for parallel-safe execution */
+export interface ToolExecResult {
+  result: string;
+  sideChannel: ToolSideChannel;
 }
 
+/** @deprecated Use executeToolFull for parallel-safe execution */
+export function consumeToolSideChannel(): ToolSideChannel {
+  return {};
+}
+
+/**
+ * Execute a tool and return result + side-channel data.
+ * Parallel-safe — no global state.
+ */
+export async function executeToolFull(
+  name: string,
+  args: Record<string, unknown>,
+  ctx?: ToolContext
+): Promise<ToolExecResult> {
+  const sideChannel: ToolSideChannel = {};
+  const result = await _executeTool(name, args, ctx, sideChannel);
+  return { result, sideChannel };
+}
+
+/** Legacy wrapper — returns only the result string */
 export async function executeTool(
   name: string,
   args: Record<string, unknown>,
   ctx?: ToolContext
 ): Promise<string> {
-  _lastSideChannel = {};
+  const { result } = await executeToolFull(name, args, ctx);
+  return result;
+}
+
+async function _executeTool(
+  name: string,
+  args: Record<string, unknown>,
+  ctx: ToolContext | undefined,
+  _sideChannel: ToolSideChannel
+): Promise<string> {
   switch (name) {
     case "web_search": {
       const query = (args.query as string) || "";
@@ -1295,7 +1356,11 @@ export async function executeTool(
     case "browser_action": {
       return browserActionTool(args);
     }
-    // ── Mission orchestration ──
+    // ── Skill execution (sub-agent) ──
+    case "run_skill": {
+      return runSkillTool(args, ctx);
+    }
+    // ── Mission orchestration (legacy) ──
     case "run_mission": {
       return runMissionTool(args);
     }
@@ -1720,6 +1785,62 @@ async function browserActionTool(
   }
 }
 
+// ─── Skill Tool Executor ──────────────────────────────────────────────────────
+
+async function runSkillTool(
+  args: Record<string, unknown>,
+  ctx?: ToolContext
+): Promise<string> {
+  const skillId = (args.skill_id as string) || "";
+  const objective = (args.objective as string) || "";
+  const conversationContext = (args.conversation_context as string) || undefined;
+
+  if (!skillId) return "No skill_id provided.";
+  if (!objective) return "No objective provided for the skill.";
+  if (!ctx) return "Internal error: no context available for skill execution.";
+
+  // Resolve workspace_code from user profile
+  const { data: profile } = await ctx.supabase
+    .from("profiles")
+    .select("workspace_code")
+    .eq("id", ctx.userId)
+    .single();
+
+  const workspaceCode = profile?.workspace_code || "";
+  if (!workspaceCode) {
+    return "Cannot run skill: user profile has no workspace_code.";
+  }
+
+  try {
+    console.log(`[runSkillTool] Running skill "${skillId}" for user ${ctx.userId}: ${objective.slice(0, 100)}`);
+
+    const result = await runSkillMission({
+      skillId,
+      objective,
+      userId: ctx.userId,
+      workspaceCode,
+      conversationContext,
+    });
+
+    const parts = [
+      `Skill "${skillId}" completed.`,
+      result.memorySaved ? "Memory saved." : "",
+      result.activitiesLogged ? "Activity logged." : "",
+      "",
+      result.result,
+    ].filter(Boolean);
+
+    return parts.join("\n");
+  } catch (err) {
+    console.error("[runSkillTool]", err);
+    const msg = err instanceof Error ? err.message : String(err);
+    if (msg.includes("Skill not found")) {
+      return `Unknown skill: "${skillId}". Use one of the available skill IDs.`;
+    }
+    return `Skill execution failed: ${msg}`;
+  }
+}
+
 // ─── Mission Tool Executor ────────────────────────────────────────────────────
 
 async function runMissionTool(
@@ -1849,7 +1970,7 @@ async function generateDeckTool(
       buildSlideHtml(s.heading ? s : s.slidePrompt, style, i, slides.length, format)
     );
     const builderHtml = buildSlideViewer(title, slideHtmls);
-    _lastSideChannel = { builderContent: { title, code: builderHtml } };
+    _sideChannel.builderContent = { title, code: builderHtml };
 
     return `Deck "${title}" generated successfully with ${rendered.length} ${format} slides. The user can see the slides in the chat and edit them in the Builder panel. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}`;
   } catch (err) {
