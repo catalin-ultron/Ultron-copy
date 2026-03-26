@@ -18,8 +18,10 @@ import ApprovalQueue from "@/components/ApprovalQueue";
 
 type Tab = "agents" | "blueprints" | "deployments" | "approvals";
 
+const DISABLED_TABS: Set<Tab> = new Set(["agents"]);
+
 export default function AgentsPage() {
-  const [tab, setTab] = useState<Tab>("agents");
+  const [tab, setTab] = useState<Tab>("blueprints");
   const [agents, setAgents] = useState<Agent[]>([]);
   const [recentActions, setRecentActions] = useState<McActionLog[]>([]);
   const [loading, setLoading] = useState(true);
@@ -229,13 +231,17 @@ export default function AgentsPage() {
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = tab === t.key;
+          const disabled = DISABLED_TABS.has(t.key);
           return (
             <button
               key={t.key}
-              onClick={() => setTab(t.key)}
+              onClick={() => !disabled && setTab(t.key)}
+              disabled={disabled}
               className={cn(
                 "flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 border-b-2 -mb-px",
-                active
+                disabled
+                  ? "text-[rgba(255,255,255,0.2)] border-transparent cursor-not-allowed"
+                  : active
                   ? "text-white border-[#DA4E24]"
                   : "text-[rgba(255,255,255,0.45)] border-transparent hover:text-[rgba(255,255,255,0.65)]"
               )}

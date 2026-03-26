@@ -6,7 +6,7 @@ import BlueprintEditor from "@/components/BlueprintEditor";
 
 export default function NewBlueprintPage() {
   return (
-    <div className="p-6 lg:p-8 space-y-6">
+    <div className="p-6 lg:p-8 space-y-6 max-w-4xl mx-auto">
       <div className="flex items-center gap-3">
         <Link
           href="/dashboard/agents"
