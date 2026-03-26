@@ -1147,6 +1147,9 @@ export default function ChatInterface({
   const sessionsModalRef = useRef<HTMLDivElement>(null);
   const sessionsButtonRef = useRef<HTMLDivElement>(null);
   const pendingToolEventsRef = useRef<ToolEvent[]>([]);
+  // Track conversation ID across concurrent messages — the prop updates async,
+  // but we need the ID immediately when a new conversation is created mid-stream.
+  const effectiveConversationIdRef = useRef<string | null>(conversationId);
 
   // Initialize template registry once on mount
   useEffect(() => { initializeTemplateRegistry(); }, []);
@@ -1262,6 +1265,11 @@ export default function ChatInterface({
     }
     loadProfile();
   }, []);
+
+  useEffect(() => {
+    // Keep ref in sync with prop
+    effectiveConversationIdRef.current = conversationId;
+  }, [conversationId]);
 
   useEffect(() => {
     // Abort any in-progress stream before switching conversations
@@ -1691,13 +1699,15 @@ export default function ChatInterface({
       }
 
       // Use v2 API route (direct Anthropic, no dispatcher)
+      // Use the ref so we pick up the conversation ID even if created mid-stream
+      const activeConvId = effectiveConversationIdRef.current;
       const response = await fetch("/api/chat/v2", {
         method: "POST",
         headers,
         body: JSON.stringify({
           message: userMessage,
           department,
-          conversationId,
+          conversationId: activeConvId,
           canvasType: selectedCanvas,
           templateData: currentTemplateData || undefined,
           attachedMemories: selectedMemories.length > 0 ? selectedMemories.map(m => ({ id: m.id, text: m.text, agent: m.agent, tags: m.tags })) : undefined,
@@ -1754,7 +1764,11 @@ export default function ChatInterface({
 
       // Capture new conversation ID but DON'T notify parent yet —
       // changing conversationId mid-stream triggers useEffect that wipes messages.
+      // However, store it in the ref immediately so concurrent messages use it.
       newConversationId = response.headers.get("X-Conversation-Id");
+      if (newConversationId) {
+        effectiveConversationIdRef.current = newConversationId;
+      }
 
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
