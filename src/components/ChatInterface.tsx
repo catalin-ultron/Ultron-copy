@@ -2628,7 +2628,7 @@ export default function ChatInterface({
                           if (quickReplies.length === 0) return null;
 
                           return (
-                            <div className="mt-2 pl-[22px] border-l border-white/[0.06] ml-[7px] space-y-1.5">
+                            <div className="mt-2 pl-[22px] ml-[7px] space-y-1.5">
                               {quickReplies.map((qr, qrIdx) => (
                                 <div key={qrIdx} className="flex flex-wrap items-center gap-1.5">
                                   {qr.options.map((opt, optIdx) => {
