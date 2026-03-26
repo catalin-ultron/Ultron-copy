@@ -10,22 +10,15 @@
 export function safeCompare(a: string | null | undefined, b: string | null | undefined): boolean {
   if (!a || !b) return false;
   if (a.length !== b.length) return false;
-  try {
-    // Node.js runtime
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const crypto = require("crypto");
-    return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
-  } catch {
-    // Edge runtime fallback — constant-time XOR comparison
-    const encoder = new TextEncoder();
-    const bufA = encoder.encode(a);
-    const bufB = encoder.encode(b);
-    let diff = 0;
-    for (let i = 0; i < bufA.length; i++) {
-      diff |= bufA[i] ^ bufB[i];
-    }
-    return diff === 0;
+  // Constant-time XOR comparison (works in both Node.js and Edge runtimes)
+  const encoder = new TextEncoder();
+  const bufA = encoder.encode(a);
+  const bufB = encoder.encode(b);
+  let diff = 0;
+  for (let i = 0; i < bufA.length; i++) {
+    diff |= bufA[i] ^ bufB[i];
   }
+  return diff === 0;
 }
 
 /**
