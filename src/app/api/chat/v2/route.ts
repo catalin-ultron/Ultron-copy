@@ -212,9 +212,11 @@ INFOGRAPHIC STRUCTURE (1080x1920 vertical):
 CONTENT RULES:
 - Write ACTUAL content, never design instructions
 - Every slide needs a clear, punchy heading (max 8 words)
+- Every content/stats slide MUST have 3-5 bullets with real text
 - Use specific numbers: "47% faster" not "significantly faster"
 - Bullets start with action verbs or concrete facts
-- Hook slides: use curiosity gaps, contrarian takes, or specific stats`;
+- Hook slides: use curiosity gaps, contrarian takes, or specific stats
+- NEVER generate a slide with just a heading and no bullets — always include supporting content`;
 
   prompt += `\n\nTOOL USE INSTRUCTIONS:
 - Call tools BEFORE responding with data. Don't guess when you can look it up.

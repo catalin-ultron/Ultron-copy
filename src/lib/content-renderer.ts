@@ -296,13 +296,36 @@ function extractBullets(prompt: string): string[] {
   const bullets: string[] = [];
 
   // Look for explicit bullet patterns: "- item", "• item", "* item", "1. item"
-  const bulletMatches = prompt.match(/(?:^|\n)\s*(?:[-•*]|\d+[.)]) *(.+)/gm);
+  // Matches at start of line OR after ". " (inline bullets from single-line slidePrompts)
+  const bulletMatches = prompt.match(/(?:^|\n|(?<=\.\s))\s*(?:[-•*]|\d+[.)]) *(.+)/gm);
   if (bulletMatches?.length) {
     for (const b of bulletMatches) {
-      const text = b.replace(/^\s*(?:[-•*]|\d+[.)]) */, "").trim();
+      // Clean the matched text: remove bullet prefix and any trailing period-started bullets
+      let text = b.replace(/^\s*(?:[-•*]|\d+[.)]) */, "").trim();
+      // If this captured multiple inline bullets, split them
+      const inlineParts = text.split(/\.\s+[-•*]\s*/);
+      if (inlineParts.length > 1) {
+        for (const part of inlineParts) {
+          const clean = part.replace(/\.+$/, "").trim();
+          if (clean.length > 2) bullets.push(clean);
+        }
+      } else {
+        text = text.replace(/\.+$/, "").trim();
+        if (text.length > 2) bullets.push(text);
+      }
+    }
+    if (bullets.length > 0) return bullets.slice(0, 6);
+  }
+
+  // Look for inline bullets separated by ". - " (common single-line format)
+  const inlineBulletParts = prompt.split(/\.\s*-\s+/);
+  if (inlineBulletParts.length >= 3) {
+    // First part is the heading, rest are bullets
+    for (let i = 1; i < inlineBulletParts.length; i++) {
+      const text = inlineBulletParts[i].replace(/\.+$/, "").trim();
       if (text.length > 2) bullets.push(text);
     }
-    return bullets.slice(0, 6);
+    if (bullets.length > 0) return bullets.slice(0, 6);
   }
 
   // Look for comma-separated lists after keywords like "include", "featuring", "with"

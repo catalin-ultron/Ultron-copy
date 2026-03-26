@@ -420,34 +420,34 @@ export const CHAT_TOOLS = [
           },
           slides: {
             type: "array",
-            description: "Array of slide definitions. IMPORTANT: Each slidePrompt must contain ACTUAL CONTENT (real headings, real text, real numbers) — NOT design instructions. The renderer handles layout automatically.",
+            description: "Array of slide definitions. Write ACTUAL CONTENT (real text, real numbers) — NOT design instructions. The renderer handles layout automatically.",
             items: {
               type: "object",
               properties: {
-                slidePrompt: {
+                heading: {
                   type: "string",
-                  description: `The CONTENT for this slide. Write the actual text that appears on the slide. The system auto-detects layout from content structure.
-
-SLIDE TYPES (detected automatically):
-1. TITLE SLIDE — First slide or contains "title slide". Write: heading + subtitle.
-   Example: 'title slide. heading: "5 AI Automations That Replace Your Marketing Team". subtitle: "A founder-led growth playbook by NXT Enterprises"'
-
-2. STAT SLIDE — Contains numbers with %, k, M, B. Write: heading + stats.
-   Example: 'Key Growth Metrics. - 300% pipeline increase in 90 days. - 47% reduction in CAC. - 5x faster lead qualification. - $2.1M influenced pipeline'
-
-3. CONTENT SLIDE — Everything else. Write: heading + bullet points.
-   Example: 'Automation 1: Content Repurposing Engine. - One founder post becomes 12 platform-native pieces. - AI matches your voice from 3 writing samples. - Handles LinkedIn, Twitter/X, Instagram, newsletter. - Saves 15+ hours per week on content creation'
-
-RULES:
-- Write REAL content, not descriptions of content
-- Include specific numbers, names, and details
-- Use bullet points with "-" prefix for lists
-- Keep headings short and punchy (max 8 words)
-- For carousels: write scroll-stopping hooks, one key idea per slide
-- For decks: structure as narrative arc (hook → problem → solution → proof → CTA)`,
+                  description: "Short, punchy slide heading (max 8 words). E.g. '5 AI Automations That Replace Your Marketing Team' or 'Content Repurposing Engine'",
+                },
+                subtitle: {
+                  type: "string",
+                  description: "Optional subtitle or tagline. Used on title slides and for additional context. E.g. 'A founder-led growth playbook by NXT Enterprises'",
+                },
+                bullets: {
+                  type: "array",
+                  items: { type: "string" },
+                  description: `3-5 bullet points with REAL content. Each bullet should be a concrete fact, stat, or action.
+Examples:
+- Stat bullets: "300% pipeline increase in 90 days", "47% reduction in CAC", "$2.1M influenced pipeline"
+- Content bullets: "One founder post becomes 12 platform-native pieces", "AI matches your voice from 3 writing samples", "Saves 15+ hours per week on content creation"
+RULES: Use specific numbers. Start with action verbs or concrete facts. Never write vague placeholder text.`,
+                },
+                type: {
+                  type: "string",
+                  enum: ["title", "content", "stats"],
+                  description: "Slide type. 'title' for first/last slides (heading + subtitle, no bullets needed). 'stats' when bullets contain numbers/metrics. 'content' for everything else (default).",
                 },
               },
-              required: ["slidePrompt"],
+              required: ["heading", "bullets"],
             },
           },
           format: {
@@ -1692,13 +1692,34 @@ async function generateDeckTool(
 ): Promise<string> {
   const title = args.title as string;
   const style = (args.style as string) || "dark theme, modern, clean, professional";
-  const slides = args.slides as Array<{ slidePrompt: string }>;
+  const rawSlides = args.slides as Array<{
+    slidePrompt?: string;
+    heading?: string;
+    subtitle?: string;
+    bullets?: string[];
+    type?: "title" | "content" | "stats";
+  }>;
   const format = (args.format as "deck" | "carousel" | "infographic") || "deck";
   const output = (args.output as string) || "both";
 
-  if (!title || !slides?.length) {
+  if (!title || !rawSlides?.length) {
     return "Error: generate_deck requires title and at least one slide.";
   }
+
+  // Convert structured slide fields to slidePrompt for the renderer
+  const slides = rawSlides.map((s) => {
+    if (s.slidePrompt) return { slidePrompt: s.slidePrompt };
+    const parts: string[] = [];
+    if (s.type === "title") parts.push("title slide.");
+    if (s.heading) parts.push(`heading: "${s.heading}".`);
+    if (s.subtitle) parts.push(`subtitle: "${s.subtitle}".`);
+    if (s.bullets?.length) {
+      for (const b of s.bullets) {
+        parts.push(`- ${b}`);
+      }
+    }
+    return { slidePrompt: parts.join("\n") };
+  });
 
   try {
     const { renderSlides } = await import("@/lib/content-renderer");
