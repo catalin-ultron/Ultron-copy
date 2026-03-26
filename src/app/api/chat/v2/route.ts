@@ -222,6 +222,7 @@ CONTENT RULES:
   prompt += `\n\nTOOL USE INSTRUCTIONS:
 - Call tools BEFORE responding with data. Don't guess when you can look it up.
 - Use run_skill for ANY task that matches a skill (competitive analysis, cold emails, lead scoring, company research, content creation, etc.). Skills are specialized sub-agents with dedicated tools — they can WRITE (save leads, create tasks, send emails) while the chat layer can only READ. ALWAYS prefer run_skill over doing the work manually with basic tools.
+- After run_skill returns structured results (comparisons, scores, metrics, pipeline data), FORMAT the response as a canvas block when visual output would genuinely help. Choose the right canvas type for the data: comparison_table for competitor analysis, score_card for lead scoring/audits, funnel for pipeline data, chart for trends, kanban for pipeline stages, metrics_dashboard for KPI overviews. Do NOT always use a canvas — simple answers like email drafts, short summaries, or single facts should stay as text.
 - Use web_search for quick factual lookups about companies, pricing, statistics
 - Use web_search_multiple when comparing multiple entities
 - Use scrape_website to read full pages with a real browser (renders JavaScript, handles SPAs). Use screenshot=true to capture visual state.

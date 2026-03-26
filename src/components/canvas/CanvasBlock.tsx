@@ -1,9 +1,10 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useCallback, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { Download, Image as ImageIcon, FileText, Check } from "lucide-react";
 
 // ---------------------------------------------------------------------------
 // Error boundary – catches render crashes in canvas components
@@ -111,6 +112,103 @@ function UnknownBlock({ type }: { type: string }) {
 }
 
 // ---------------------------------------------------------------------------
+// Export toolbar – PNG & PDF download
+// ---------------------------------------------------------------------------
+
+function ExportToolbar({
+  containerRef,
+  type,
+}: {
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  type: string;
+}) {
+  const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
+  const [done, setDone] = useState<"png" | "pdf" | null>(null);
+
+  const filename = type.replace(/_/g, "-");
+
+  const capture = useCallback(async () => {
+    const el = containerRef.current;
+    if (!el) return null;
+    const html2canvas = (await import("html2canvas")).default;
+    return html2canvas(el, {
+      backgroundColor: "#0a0a0a",
+      scale: 2,
+      useCORS: true,
+      // Ignore the toolbar itself so it doesn't appear in the export
+      ignoreElements: (element: Element) => element.getAttribute("data-export-toolbar") === "true",
+    });
+  }, [containerRef]);
+
+  const exportPng = useCallback(async () => {
+    setExporting("png");
+    try {
+      const canvas = await capture();
+      if (!canvas) return;
+      const link = document.createElement("a");
+      link.download = `${filename}.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      setDone("png");
+      setTimeout(() => setDone(null), 2000);
+    } catch (err) {
+      console.error("[CanvasBlock] PNG export failed:", err);
+    } finally {
+      setExporting(null);
+    }
+  }, [capture, filename]);
+
+  const exportPdf = useCallback(async () => {
+    setExporting("pdf");
+    try {
+      const canvas = await capture();
+      if (!canvas) return;
+      const imgData = canvas.toDataURL("image/png");
+      const { jsPDF } = await import("jspdf");
+      const pdf = new jsPDF({
+        orientation: canvas.width > canvas.height ? "landscape" : "portrait",
+        unit: "px",
+        format: [canvas.width, canvas.height],
+      });
+      pdf.addImage(imgData, "PNG", 0, 0, canvas.width, canvas.height);
+      pdf.save(`${filename}.pdf`);
+      setDone("pdf");
+      setTimeout(() => setDone(null), 2000);
+    } catch (err) {
+      console.error("[CanvasBlock] PDF export failed:", err);
+    } finally {
+      setExporting(null);
+    }
+  }, [capture, filename]);
+
+  return (
+    <div
+      data-export-toolbar="true"
+      className="absolute top-3 right-3 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+    >
+      <button
+        onClick={exportPng}
+        disabled={!!exporting}
+        className="flex items-center gap-1 px-2 py-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white bg-[rgba(0,0,0,0.5)] hover:bg-[rgba(0,0,0,0.7)] backdrop-blur-sm rounded-md transition-colors disabled:opacity-40 border border-white/[0.06]"
+        title="Download as PNG"
+      >
+        {done === "png" ? <Check className="w-3 h-3 text-emerald-400" /> : <ImageIcon className="w-3 h-3" />}
+        PNG
+      </button>
+      <button
+        onClick={exportPdf}
+        disabled={!!exporting}
+        className="flex items-center gap-1 px-2 py-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white bg-[rgba(0,0,0,0.5)] hover:bg-[rgba(0,0,0,0.7)] backdrop-blur-sm rounded-md transition-colors disabled:opacity-40 border border-white/[0.06]"
+        title="Download as PDF"
+      >
+        {done === "pdf" ? <Check className="w-3 h-3 text-emerald-400" /> : <FileText className="w-3 h-3" />}
+        PDF
+      </button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // CanvasBlock – public API
 // ---------------------------------------------------------------------------
 
@@ -123,14 +221,17 @@ export interface CanvasBlockProps {
 
 export default function CanvasBlock({ type, data, className }: CanvasBlockProps) {
   const Component = registry[type];
+  const containerRef = useRef<HTMLDivElement>(null);
 
   return (
     <div
+      ref={containerRef}
       className={cn(
-        "relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-white/[0.02] to-transparent p-6",
+        "group relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-b from-white/[0.02] to-transparent p-6",
         className,
       )}
     >
+      {Component && <ExportToolbar containerRef={containerRef} type={type} />}
       {Component ? (
         <CanvasErrorBoundary type={type}>
           <Suspense fallback={<LoadingDots />}>
