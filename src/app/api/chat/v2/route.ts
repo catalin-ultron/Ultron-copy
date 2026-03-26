@@ -16,6 +16,7 @@ import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { CHAT_TOOLS, executeToolFull, getToolStatusLabel } from "@/lib/chat-tools";
 import { getMcpTools, isMcpTool, executeMcpTool, getMcpToolStatusLabel } from "@/lib/mcp-client";
 import type { ToolContext } from "@/lib/chat-tools";
+import type { SkillProgressCallback } from "@/lib/skills/engine";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
 import { profileToPromptContext } from "@/lib/profile-presets";
 
@@ -230,7 +231,12 @@ CONTENT RULES:
 - Use search_memories to find what you've already researched
 - Use get_pipeline_stats for dashboard-level pipeline overviews
 - Multiple tools can be called simultaneously — use this to parallelize. When running multiple skills or searches, call them ALL at once, not one at a time.
-- ALWAYS report what you are doing step by step. When executing tools, briefly state what you're about to do: "Running competitive analysis...", "Browsing their pricing page...", etc.`;
+- ALWAYS report what you are doing step by step. When executing tools, briefly state what you're about to do: "Running competitive analysis...", "Browsing their pricing page...", etc.
+
+CRITICAL RULES — NEVER VIOLATE:
+- NEVER describe tool results without actually calling the tool. If you say "I ran competitive-analysis" but there is no run_skill tool_use block in your response, you are LYING. The user can see tool call blocks — if there are none, nothing ran.
+- NEVER fabricate, hallucinate, or narrate what a tool "would" return. Either call the tool and report real results, or say you haven't run it yet.
+- If the user asks you to run something, CALL THE TOOL. Do not write a story about what would happen. Actually invoke run_skill/web_search/etc.`;
 
   // Canvas capabilities
   if (!canvasType) {
@@ -844,6 +850,11 @@ RULES:
                 userId: userId!,
               };
 
+              // Skill progress callback — pushes SSE events during skill execution
+              const onSkillProgress: SkillProgressCallback = (event) => {
+                controller.enqueue(sse({ status: event.message }));
+              };
+
               // Emit all status labels upfront
               for (const tb of toolUseBlocks) {
                 const args = (tb.input || {}) as Record<string, unknown>;
@@ -874,7 +885,7 @@ RULES:
                     return { tb, result, sideChannel: {} };
                   }
 
-                  const { result, sideChannel } = await executeToolFull(tb.name!, args, toolCtx);
+                  const { result, sideChannel } = await executeToolFull(tb.name!, args, toolCtx, onSkillProgress);
                   return { tb, result, sideChannel };
                 })
               );

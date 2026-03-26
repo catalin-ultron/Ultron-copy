@@ -12,6 +12,7 @@ import { searchMemories } from "@/lib/agentMemory";
 import { decrypt } from "@/lib/encryption";
 import { listCronJobs, runCronJobs } from "@/lib/openclaw";
 import { runSkillMission } from "@/lib/skills/engine";
+import type { SkillProgressCallback } from "@/lib/skills/engine";
 import { getSkillRoutes } from "@/lib/skills/registry";
 // Content rendering uses dynamic import: @/lib/content-renderer
 
@@ -1264,14 +1265,16 @@ export function consumeToolSideChannel(): ToolSideChannel {
 /**
  * Execute a tool and return result + side-channel data.
  * Parallel-safe — no global state.
+ * @param onSkillProgress - Optional callback forwarded to run_skill for SSE streaming
  */
 export async function executeToolFull(
   name: string,
   args: Record<string, unknown>,
-  ctx?: ToolContext
+  ctx?: ToolContext,
+  onSkillProgress?: SkillProgressCallback
 ): Promise<ToolExecResult> {
   const sideChannel: ToolSideChannel = {};
-  const result = await _executeTool(name, args, ctx, sideChannel);
+  const result = await _executeTool(name, args, ctx, sideChannel, onSkillProgress);
   return { result, sideChannel };
 }
 
@@ -1289,7 +1292,8 @@ async function _executeTool(
   name: string,
   args: Record<string, unknown>,
   ctx: ToolContext | undefined,
-  _sideChannel: ToolSideChannel
+  _sideChannel: ToolSideChannel,
+  _onSkillProgress?: SkillProgressCallback
 ): Promise<string> {
   switch (name) {
     case "web_search": {
@@ -1358,7 +1362,7 @@ async function _executeTool(
     }
     // ── Skill execution (sub-agent) ──
     case "run_skill": {
-      return runSkillTool(args, ctx);
+      return runSkillTool(args, ctx, _onSkillProgress);
     }
     // ── Mission orchestration (legacy) ──
     case "run_mission": {
@@ -1789,7 +1793,8 @@ async function browserActionTool(
 
 async function runSkillTool(
   args: Record<string, unknown>,
-  ctx?: ToolContext
+  ctx?: ToolContext,
+  onProgress?: SkillProgressCallback
 ): Promise<string> {
   const skillId = (args.skill_id as string) || "";
   const objective = (args.objective as string) || "";
@@ -1820,6 +1825,7 @@ async function runSkillTool(
       userId: ctx.userId,
       workspaceCode,
       conversationContext,
+      onProgress,
     });
 
     const parts = [
