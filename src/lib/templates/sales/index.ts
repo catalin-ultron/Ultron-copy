@@ -19,6 +19,12 @@ export { default as proposalBuilderDefault } from './proposal-builder';
 export { icpWorkshop } from './icp-workshop';
 export { default as icpWorkshopDefault } from './icp-workshop';
 
+export { outboundTechStack } from './outbound-tech-stack';
+export { default as outboundTechStackDefault } from './outbound-tech-stack';
+
+export { outboundSetupChecklist } from './outbound-setup-checklist';
+export { default as outboundSetupChecklistDefault } from './outbound-setup-checklist';
+
 import { registerTemplate } from '../registry';
 import { coldOutreachSequence } from './cold-outreach-sequence';
 import { leadScoringMatrix } from './lead-scoring-matrix';
@@ -27,6 +33,8 @@ import { competitorBattlecard } from './competitor-battlecard';
 import { objectionHandler } from './objection-handler';
 import { proposalBuilder } from './proposal-builder';
 import { icpWorkshop } from './icp-workshop';
+import { outboundTechStack } from './outbound-tech-stack';
+import { outboundSetupChecklist } from './outbound-setup-checklist';
 
 export const salesTemplates = [
   coldOutreachSequence,
@@ -36,6 +44,8 @@ export const salesTemplates = [
   objectionHandler,
   proposalBuilder,
   icpWorkshop,
+  outboundTechStack,
+  outboundSetupChecklist,
 ];
 
 export function registerSalesTemplates(): void {

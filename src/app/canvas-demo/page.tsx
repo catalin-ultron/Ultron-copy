@@ -1386,6 +1386,220 @@ const messagingFrameworkCarousel = {
   ],
 };
 
+// ─── OUTBOUND TECH STACK ─────────────────────────────────────
+
+const outboundStackCategories = {
+  title: "Outbound GTM Tech Stack — 10 Tool Categories",
+  columns: [
+    { key: "category", label: "Category", type: "text" as const },
+    { key: "priority", label: "Priority", type: "text" as const },
+    { key: "function", label: "Function", type: "text" as const },
+    { key: "tools", label: "Top Tools", type: "text" as const },
+  ],
+  rows: [
+    { category: "Contact Data", priority: "Mandatory", function: "Find contacts matching your ICP", tools: "Apollo.io, LinkedIn Sales Navigator, Evaboot, Clay" },
+    { category: "Outreach", priority: "Mandatory", function: "Touch contacts and deliver messaging", tools: "Lemlist, Woodpecker, Smartlead (email) · HeyReach, Expandi (LinkedIn)" },
+    { category: "CRM", priority: "Mandatory", function: "Track relationships and pipeline", tools: "Pipedrive, HubSpot, Attio, Breakcold, Folk, Close" },
+    { category: "Enrichment", priority: "Nice-to-have", function: "Enrich contacts with phone, email, firmographics", tools: "BetterContact, Prospeo, Fullenrich, Clay" },
+    { category: "Scraping", priority: "Nice-to-have", function: "Scrape contact data from LinkedIn, job boards, etc.", tools: "Clay, PhantomBuster, Instant Data Scraper, Bardeen" },
+    { category: "VoIP / Cold Calling", priority: "Nice-to-have", function: "Add cold calling to your GTM motion", tools: "Aircall, PhoneBurner, Glencoco" },
+    { category: "Notetaker", priority: "Nice-to-have", function: "Record meetings, auto-notes, sync to CRM", tools: "Sybill, Fireflies, Attention, tl;dv" },
+    { category: "Web Visitor ID", priority: "Nice-to-have", function: "Identify high-intent website visitors", tools: "RB2B, Leadfeeder, Snitcher" },
+    { category: "Trigger Events", priority: "Nice-to-have", function: "Identify best timing for outreach", tools: "Trigify, Ocean.io" },
+    { category: "Outreach Infrastructure", priority: "Nice-to-have", function: "Prevent email blocking, avoid spam", tools: "Mailforge, Maildoso" },
+  ],
+  highlights: [
+    { row: 0, color: "#22c55e" },
+    { row: 1, color: "#22c55e" },
+    { row: 2, color: "#22c55e" },
+  ],
+  insights: [
+    "Start with only the 3 mandatory categories: Contact Data + Outreach + CRM. Everything else comes later.",
+    "Avoid overengineering. A simple stack you actually use beats a complex stack you don't.",
+    "Many tools overlap (Clay does enrichment + scraping + triggers). Pick one multi-tool or specialize per category.",
+  ],
+  recommendations: [
+    "Phase 1: Contact Data + Outreach + CRM only.",
+    "Phase 2: Add Enrichment + Scraping + Triggers for quality.",
+    "Phase 3: Add Infrastructure + Web Visitor ID + VoIP for scale.",
+  ],
+};
+
+const outboundPhases = {
+  events: [
+    {
+      date: "Phase 1",
+      title: "Initial Setup — Validate Segments & Messaging",
+      description: "Define initial customer profiles. Break ICP into sub-cohorts (by location, title, language). Set up CRM, gather contacts via Sales Navigator + Evaboot, launch multichannel campaigns via Lemlist/LaGrowthMachine. Target: 30% LinkedIn acceptance, 50% email open rate, 10% response rate, 3-5% positive interest.",
+      color: "#22c55e",
+    },
+    {
+      date: "Phase 2",
+      title: "Quality Enhancement — Enrich & Personalize",
+      description: "Build primary ICP from Phase 1 patterns. Add enrichment (BetterContact waterfall), scraping (Instant Data Scraper), and trigger-based timing (Trigify, Ocean.io). Personalize outreach with scraped context: 'I just saw your job listing for XYZ on Indeed...' Focus on data quality over volume.",
+      color: "#3b82f6",
+    },
+    {
+      date: "Phase 3",
+      title: "Advanced Integration — Scale with Infrastructure",
+      description: "Account-level enrichment with Clay. Separate channels: dedicated LinkedIn tools (HeyReach, Expandi) + dedicated email tools (Smartlead, Woodpecker). Add infrastructure (Mailforge/Maildoso for domain rotation + warm-up). Connect tools via Zapier/Make. Implement web visitor tracking (RB2B) and cold calling (PhoneBurner).",
+      color: "#a855f7",
+    },
+  ],
+  insights: [
+    "Most founders jump to Phase 3 tools immediately. Start with Phase 1 — validate your ICP and messaging first.",
+    "Phase 2 is where most outbound becomes profitable. Personalization and timing beat volume every time.",
+    "Phase 3 requires infrastructure investment. Without domain rotation and warm-up, mass outreach hits spam.",
+  ],
+};
+
+const outboundMetrics = {
+  title: "Phase 1 — Outbound Target Metrics",
+  overallScore: 0,
+  metrics: [
+    { name: "LinkedIn Acceptance Rate", score: 30, detail: "Target: 30%. Connection requests accepted by prospects on LinkedIn.", status: "warning" as const },
+    { name: "Email Open Rate", score: 50, detail: "Target: 50%. Emails opened by recipients. Depends on subject lines and sender reputation.", status: "good" as const },
+    { name: "Email Bounce Rate", score: 95, detail: "Target: <5% bounce. Keep list clean with verified emails. High bounce kills domain reputation.", status: "good" as const },
+    { name: "Response Rate", score: 10, detail: "Target: 10% across LinkedIn and Email. Replies (positive + negative) to outreach.", status: "warning" as const },
+    { name: "Positive Interest Rate", score: 5, detail: "Target: 3-5%. Prospects who express genuine interest or book a meeting.", status: "critical" as const },
+  ],
+  insights: [
+    "If acceptance rate is below 20%, your targeting or profile is off. Fix ICP before scaling volume.",
+    "Open rate below 40% means subject lines need work. A/B test 3-5 variations per campaign.",
+    "Bounce rate above 5% is a red flag. Verify emails with enrichment tools before sending.",
+  ],
+};
+
+const outboundDecisionTree = {
+  title: "Outbound Tool Selection — What Do You Need?",
+  root: {
+    id: "start",
+    label: "What phase is your outbound at?",
+    description: "Choose based on where you are today, not where you want to be.",
+    type: "question" as const,
+    children: [
+      {
+        edge_label: "Just starting — no outbound yet",
+        node: {
+          id: "p1",
+          label: "Phase 1: Contact Data + Outreach + CRM",
+          description: "Start with Sales Navigator + Evaboot for contacts, Lemlist for multichannel outreach, and Pipedrive/HubSpot for CRM.",
+          type: "action" as const,
+          children: [
+            {
+              edge_label: "Getting replies but quality is low",
+              node: {
+                id: "p2",
+                label: "Phase 2: Add Enrichment + Triggers",
+                description: "Add BetterContact for data enrichment, Instant Data Scraper for context, Trigify for timing-based outreach.",
+                type: "action" as const,
+                children: [
+                  {
+                    edge_label: "Ready to scale volume",
+                    node: {
+                      id: "p3",
+                      label: "Phase 3: Infrastructure + Specialization",
+                      description: "Add Mailforge/Maildoso for domain rotation. Separate LinkedIn (HeyReach) and email (Smartlead) tools. Connect via Zapier/Make. Add RB2B for web visitor data.",
+                      type: "outcome" as const,
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        },
+      },
+      {
+        edge_label: "Have outbound running but not working",
+        node: {
+          id: "diag",
+          label: "Diagnose: Is it targeting, messaging, or timing?",
+          description: "Check metrics: Low open rate = messaging. Low acceptance = targeting. Low interest = value prop or timing.",
+          type: "question" as const,
+          children: [
+            {
+              edge_label: "Targeting is off",
+              node: {
+                id: "fix_target",
+                label: "Rebuild ICP segments + use enrichment",
+                description: "Go back to Phase 1 ICP definition. Use Ocean.io for lookalike lists. Re-segment by firmographics.",
+                type: "action" as const,
+              },
+            },
+            {
+              edge_label: "Messaging doesn't resonate",
+              node: {
+                id: "fix_msg",
+                label: "Use scraped context for personalization",
+                description: "Add scraping tools (Instant Data Scraper, Bardeen). Reference job postings, funding events, LinkedIn activity in outreach.",
+                type: "action" as const,
+              },
+            },
+            {
+              edge_label: "Timing is wrong",
+              node: {
+                id: "fix_timing",
+                label: "Add trigger-based outreach",
+                description: "Implement Trigify or Ocean.io intent signals. Reach out when they're actively hiring, expanding, or evaluating tools.",
+                type: "action" as const,
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+  insights: [
+    "Most outbound fails because of targeting, not tools. Fix ICP before adding more software.",
+    "The 6 principles: Own the process, avoid overengineering, easy to implement, cost-conscious, user-friendly, measurable.",
+    "Start simple. A founder with Sales Navigator + Lemlist + Pipedrive can build a pipeline to €1M ARR.",
+  ],
+};
+
+const outboundChecklist = {
+  title: "Outbound Tech Stack — Setup Checklist",
+  sections: [
+    {
+      heading: "Phase 1: Foundation",
+      items: [
+        { label: "Define initial customer profile and break into sub-cohorts", status: "pending" as const, detail: "Segment by location, title/role, language, industry. Aim for 10-30+ cohorts to test." },
+        { label: "Set up CRM (Pipedrive, HubSpot, Attio, or Close)", status: "pending" as const, detail: "Ensure it integrates with your outreach tool. Track every interaction." },
+        { label: "Set up LinkedIn Sales Navigator", status: "pending" as const, detail: "Create saved searches for each ICP cohort. Use Boolean filters." },
+        { label: "Export contacts via Evaboot", status: "pending" as const, detail: "Export as many relevant contacts as possible during trial period." },
+        { label: "Set up multichannel outreach tool (Lemlist or LaGrowthMachine)", status: "pending" as const, detail: "Connect identity, create campaigns per ICP segment, set up DNS (DKIM/DMARC)." },
+        { label: "Launch first campaigns and track metrics", status: "pending" as const, detail: "Target: 30% LinkedIn acceptance, 50% email open, <5% bounce, 10% response, 3-5% interest." },
+        { label: "Set up VoIP tool (optional)", status: "pending" as const, detail: "PhoneBurner or Aircall. Use analytics to refine calling strategy." },
+        { label: "Set up notetaker (Fireflies or Sybill)", status: "pending" as const, detail: "Record all sales calls. Categorize notes to find common themes." },
+      ],
+    },
+    {
+      heading: "Phase 2: Quality",
+      items: [
+        { label: "Analyze Phase 1 data — identify winning ICP cohorts", status: "pending" as const, detail: "Which segments had highest response and interest rates?" },
+        { label: "Add enrichment tool (BetterContact or Prospeo)", status: "pending" as const, detail: "Waterfall enrichment: verify emails, find phone numbers, add firmographics." },
+        { label: "Add scraping tool (Instant Data Scraper)", status: "pending" as const, detail: "Scrape job boards, LinkedIn commenters, event attendees for personalized outreach." },
+        { label: "Add trigger tool (Trigify or Ocean.io)", status: "pending" as const, detail: "Define triggers: new hires, funding, job postings, tech adoption signals." },
+        { label: "Personalize messaging with scraped context", status: "pending" as const, detail: "Reference specific events: 'I saw your job listing for XYZ on Indeed...'" },
+      ],
+    },
+    {
+      heading: "Phase 3: Scale",
+      items: [
+        { label: "Set up Clay for account-level enrichment", status: "pending" as const, detail: "Or hire an agency. Clay is powerful but complex for beginners." },
+        { label: "Add outreach infrastructure (Mailforge or Maildoso)", status: "pending" as const, detail: "Domain rotation + email warm-up. Required for mass outreach without hitting spam." },
+        { label: "Separate LinkedIn and email tools", status: "pending" as const, detail: "LinkedIn: HeyReach or Expandi. Email: Smartlead or Woodpecker. Better results than multichannel." },
+        { label: "Connect tools via Zapier or Make", status: "pending" as const, detail: "Automate lead flow: web visitor → enrichment → outreach → CRM." },
+        { label: "Add web visitor tracking (RB2B or Leadfeeder)", status: "pending" as const, detail: "Identify high-intent visitors. Route to outreach immediately." },
+      ],
+    },
+  ],
+  insights: [
+    "Complete Phase 1 fully before moving to Phase 2. Most founders skip ahead and waste money on tools they don't need yet.",
+    "The biggest pitfall is overengineering. A simple stack you use daily beats a complex stack gathering dust.",
+    "Be cost-conscious: many tools offer free tiers or trials. Validate before committing to annual plans.",
+  ],
+};
+
 // ─── SECTIONS ───────────────────────────────────────────────
 
 const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknown> }> = [
@@ -1429,6 +1643,12 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Messaging: Product — Category, Capabilities, Features", type: "data_table", data: messagingProductData },
   { title: "Messaging: Value Proposition", type: "infographic", data: messagingValuePropData },
   { title: "Messaging: Full Framework Simulator", type: "carousel", data: messagingFrameworkCarousel },
+  // ── OUTBOUND TECH STACK ──
+  { title: "Outbound Tech Stack — 10 Categories", type: "data_table", data: outboundStackCategories },
+  { title: "Outbound Stack — 3-Phase Implementation", type: "timeline", data: outboundPhases },
+  { title: "Outbound Phase 1 — Target Metrics", type: "score_card", data: outboundMetrics },
+  { title: "Outbound Stack — Tool Selection Flow", type: "decision_tree", data: outboundDecisionTree },
+  { title: "Outbound Stack — Setup Checklist", type: "checklist", data: outboundChecklist },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────
