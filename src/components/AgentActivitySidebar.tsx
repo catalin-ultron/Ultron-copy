@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
 import { formatRelativeTime } from "@/lib/utils";
 import {
-  Shield, Brain, Eye, Zap, Activity,
+  Shield, Brain, Eye, Zap, Activity, Bookmark, Trash2,
   Search, Mail, Globe, BarChart3, Save, HeartPulse,
   Monitor, BookOpen, ListChecks, CheckCircle2, AlertTriangle,
   Table2, Columns3, Gauge, CalendarDays, CreditCard, Clock,
@@ -393,6 +393,16 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   // Chat tool events (received via custom events from ChatInterface)
   const [chatToolEvents, setChatToolEvents] = useState<ChatToolEvent[]>([]);
 
+  // Pinned memories (Key Takeaways)
+  interface PinnedMemory {
+    id: string;
+    text: string;
+    created_at: string;
+    tags?: string[];
+  }
+  const [pinnedMemories, setPinnedMemories] = useState<PinnedMemory[]>([]);
+  const [pinnedExpanded, setPinnedExpanded] = useState(true);
+
   // Listen for chat tool events
   useEffect(() => {
     function onToolEvent(e: Event) {
@@ -409,6 +419,47 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
       window.removeEventListener("ultron:clear-deliverables", onClearTools);
     };
   }, []);
+
+  // Listen for pinned memories from ChatInterface
+  useEffect(() => {
+    function onMemoryPinned(e: Event) {
+      const memory = (e as CustomEvent).detail as PinnedMemory;
+      setPinnedMemories(prev => {
+        if (prev.some(p => p.id === memory.id)) return prev;
+        return [memory, ...prev];
+      });
+    }
+    function onClearPinned() {
+      setPinnedMemories([]);
+    }
+    window.addEventListener("ultron:memory-pinned", onMemoryPinned);
+    window.addEventListener("ultron:clear-deliverables", onClearPinned);
+    return () => {
+      window.removeEventListener("ultron:memory-pinned", onMemoryPinned);
+      window.removeEventListener("ultron:clear-deliverables", onClearPinned);
+    };
+  }, []);
+
+  // Load pinned memories for current session on mount
+  useEffect(() => {
+    if (!userId) return;
+    (async () => {
+      try {
+        const res = await fetch("/api/memory/browse", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "recent", days: 30, limit: 50 }),
+        });
+        if (res.ok) {
+          const { memories } = await res.json();
+          const pinned = (memories || []).filter((m: PinnedMemory & { tags?: string[] }) =>
+            m.tags?.includes("pinned")
+          );
+          setPinnedMemories(pinned);
+        }
+      } catch { /* ignore */ }
+    })();
+  }, [userId]);
 
   // Deliverables state
   const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
@@ -672,7 +723,62 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 <SessionCard key={session.id} session={session} />
               ))}
 
-              {!justDispatched && sessions.length === 0 && (
+              {/* ─── Key Takeaways (pinned memories) ─── */}
+              {pinnedMemories.length > 0 && (
+                <div className="mt-3 rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]">
+                  <button
+                    onClick={() => setPinnedExpanded(!pinnedExpanded)}
+                    className="w-full flex items-center justify-between px-3 py-2 text-left"
+                  >
+                    <div className="flex items-center gap-2">
+                      <Bookmark className="w-3.5 h-3.5 text-[#DA4E24]" />
+                      <span className="text-[11px] font-heading text-[rgba(255,255,255,0.7)] uppercase tracking-wider">
+                        Key Takeaways
+                      </span>
+                      <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">
+                        {pinnedMemories.length}
+                      </span>
+                    </div>
+                    {pinnedExpanded
+                      ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                      : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                    }
+                  </button>
+                  {pinnedExpanded && (
+                    <div className="px-3 pb-2 space-y-1.5">
+                      {pinnedMemories.map(mem => (
+                        <div
+                          key={mem.id}
+                          className="group/pin flex items-start gap-2 px-2 py-1.5 rounded-md hover:bg-[rgba(255,255,255,0.03)] transition-colors"
+                        >
+                          <div className="w-1 h-1 rounded-full bg-[#DA4E24] mt-1.5 shrink-0" />
+                          <p className="text-[11px] text-[rgba(255,255,255,0.6)] leading-relaxed flex-1 line-clamp-3">
+                            {mem.text.slice(0, 200)}{mem.text.length > 200 ? "..." : ""}
+                          </p>
+                          <button
+                            onClick={async () => {
+                              try {
+                                await fetch("/api/memory/browse", {
+                                  method: "POST",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ action: "delete", id: mem.id }),
+                                });
+                                setPinnedMemories(prev => prev.filter(p => p.id !== mem.id));
+                              } catch { /* ignore */ }
+                            }}
+                            className="opacity-0 group-hover/pin:opacity-100 p-0.5 text-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.5)] transition-all shrink-0"
+                            title="Remove"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!justDispatched && sessions.length === 0 && pinnedMemories.length === 0 && (
                 <div className="text-center py-12">
                   <Activity className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.15)]" />
                   <p className="text-[11px] text-[rgba(255,255,255,0.45)] font-heading">

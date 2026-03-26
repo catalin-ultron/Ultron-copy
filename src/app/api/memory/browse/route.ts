@@ -27,6 +27,21 @@ export async function POST(req: Request) {
     const body = await req.json();
     const { action } = body;
 
+    if (action === "add") {
+      const { agent, text, tags = [], metadata = {} } = body;
+      if (!text) {
+        return Response.json({ error: "text is required" }, { status: 400 });
+      }
+      try {
+        const { addMemory } = await import("@/lib/agentMemory");
+        const memory = await addMemory(agent || "ULTRON", text, tags, metadata, session.user.id);
+        return Response.json({ ok: true, memory });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return Response.json({ error: msg }, { status: 500 });
+      }
+    }
+
     if (action === "recent") {
       const { days = 30, limit = 100, agent } = body;
       try {

@@ -192,19 +192,24 @@ export default function MemoryPage() {
             >
               All
             </button>
-            {agents.map((agent) => (
-              <button
-                key={agent.id}
-                onClick={() => setFilterAgent(agent.name)}
-                className={`px-2 py-1 rounded text-[10px] font-heading transition-colors ${
-                  filterAgent === agent.name
-                    ? "bg-[rgba(218,78,36,0.15)] text-[#DA4E24] border border-[rgba(218,78,36,0.3)]"
-                    : "text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.06)] hover:text-white"
-                }`}
-              >
-                {agent.name}
-              </button>
-            ))}
+            {(() => {
+              // Merge agent names from agents table + unique agents found in memories
+              const agentNames = new Set(agents.map(a => a.name));
+              memories.forEach(m => { if (m.agent) agentNames.add(m.agent); });
+              return Array.from(agentNames).sort().map((name) => (
+                <button
+                  key={name}
+                  onClick={() => setFilterAgent(name)}
+                  className={`px-2 py-1 rounded text-[10px] font-heading transition-colors ${
+                    filterAgent === name
+                      ? "bg-[rgba(218,78,36,0.15)] text-[#DA4E24] border border-[rgba(218,78,36,0.3)]"
+                      : "text-[rgba(255,255,255,0.55)] border border-[rgba(255,255,255,0.06)] hover:text-white"
+                  }`}
+                >
+                  {name}
+                </button>
+              ));
+            })()}
           </div>
         </div>
 

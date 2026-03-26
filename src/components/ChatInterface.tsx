@@ -6,7 +6,7 @@ import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn } from "@/lib/utils";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -1107,6 +1107,10 @@ export default function ChatInterface({
   const [thinkingIndex, setThinkingIndex] = useState(0);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
   const [chatCollapsed, setChatCollapsed] = useState(false);
+  // Pinned messages (saved to memory)
+  const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<string>>(new Set());
+  const [pinningId, setPinningId] = useState<string | null>(null);
+
   // Profile modal & context bar
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileContextExpanded, setProfileContextExpanded] = useState(false);
@@ -1629,6 +1633,35 @@ export default function ChatInterface({
       textarea.style.height = "auto";
       textarea.style.height = Math.min(textarea.scrollHeight, 160) + "px";
     }
+  }
+
+  async function handlePinMessage(msgId: string, content: string) {
+    if (pinnedMessageIds.has(msgId) || pinningId) return;
+    setPinningId(msgId);
+    try {
+      const res = await fetch("/api/memory/browse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "add",
+          agent: "ULTRON",
+          text: content.slice(0, 2000),
+          tags: ["pinned", "chat-snapshot"],
+          metadata: {
+            messageId: msgId,
+            conversationId: effectiveConversationIdRef.current,
+            pinnedAt: new Date().toISOString(),
+          },
+        }),
+      });
+      if (res.ok) {
+        setPinnedMessageIds(prev => new Set(prev).add(msgId));
+        // Notify Activity sidebar about new pinned memory
+        const { memory } = await res.json();
+        window.dispatchEvent(new CustomEvent("ultron:memory-pinned", { detail: memory }));
+      }
+    } catch { /* ignore pin failures silently */ }
+    setPinningId(null);
   }
 
   async function handleFileUpload(files: FileList | null) {
@@ -2416,26 +2449,47 @@ export default function ChatInterface({
                 <div className={cn(
                   msg.role === "user"
                     ? "message-bubble max-w-[85%]"
-                    : "w-full pl-1"
+                    : "w-full pl-1 group/msg"
                 )}>
                   {msg.content ? (
                     msg.role === "assistant" ? (
-                      userPlan === "free" && isExecutionPlan(msg.content) ? (
-                        <ExecutionPlanMessage
-                          content={msg.content}
-                          isStreaming={isMsgStreaming}
-                          planLevel={getPlanLevel(msg.id)}
-                          onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
-                        />
-                      ) : (
-                        <ClaudeCodeMessage
-                          content={msg.content}
-                          toolActivity={msg.toolActivity || []}
-                          isStreaming={isMsgStreaming}
-                          messageId={msg.id}
-                          createdAt={msg.created_at}
-                        />
-                      )
+                      <>
+                        {userPlan === "free" && isExecutionPlan(msg.content) ? (
+                          <ExecutionPlanMessage
+                            content={msg.content}
+                            isStreaming={isMsgStreaming}
+                            planLevel={getPlanLevel(msg.id)}
+                            onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
+                          />
+                        ) : (
+                          <ClaudeCodeMessage
+                            content={msg.content}
+                            toolActivity={msg.toolActivity || []}
+                            isStreaming={isMsgStreaming}
+                            messageId={msg.id}
+                            createdAt={msg.created_at}
+                          />
+                        )}
+                        {/* Pin to memory button — visible on hover */}
+                        {!isMsgStreaming && msg.content.length > 20 && (
+                          <div className="flex items-center gap-1 mt-1 opacity-0 group-hover/msg:opacity-100 transition-opacity">
+                            <button
+                              onClick={() => handlePinMessage(msg.id, msg.content)}
+                              disabled={pinnedMessageIds.has(msg.id) || pinningId === msg.id}
+                              className={cn(
+                                "flex items-center gap-1 px-2 py-1 rounded-md text-[10px] transition-all",
+                                pinnedMessageIds.has(msg.id)
+                                  ? "text-[#DA4E24] bg-[rgba(218,78,36,0.1)]"
+                                  : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.05)]"
+                              )}
+                              title={pinnedMessageIds.has(msg.id) ? "Saved to memory" : "Save to memory"}
+                            >
+                              <Bookmark className={cn("w-3 h-3", pinnedMessageIds.has(msg.id) && "fill-current")} />
+                              {pinningId === msg.id ? "Saving..." : pinnedMessageIds.has(msg.id) ? "Saved" : "Save to memory"}
+                            </button>
+                          </div>
+                        )}
+                      </>
                     ) : (
                       <div className="text-sm whitespace-pre-wrap break-words leading-relaxed text-white">
                         {msg.attachedFiles && msg.attachedFiles.length > 0 && (
