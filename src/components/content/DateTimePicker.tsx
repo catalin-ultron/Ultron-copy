@@ -102,11 +102,11 @@ export default function DateTimePicker({ value, onChange, placeholder = "Pick da
         className={cn(
           "flex items-center gap-2 px-3 py-2 rounded-xl border text-xs transition-all text-left w-full",
           parsed
-            ? "border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.04)] text-white"
-            : "border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] text-[rgba(255,255,255,0.60)]",
+            ? "border-[rgba(255,255,255,0.20)] bg-[rgba(255,255,255,0.06)] text-white"
+            : "border-[rgba(255,255,255,0.15)] bg-[rgba(255,255,255,0.04)] text-[rgba(255,255,255,0.85)]",
         )}
       >
-        <Calendar className="w-3.5 h-3.5 shrink-0" />
+        <Calendar className="w-3.5 h-3.5 shrink-0 text-[rgba(255,255,255,0.7)]" />
         <span className="flex-1 truncate">{formattedDisplay}</span>
         {parsed && (
           <button onClick={clear} className="p-0.5 rounded hover:bg-white/10 text-[rgba(255,255,255,0.3)] hover:text-white/60">
@@ -117,7 +117,7 @@ export default function DateTimePicker({ value, onChange, placeholder = "Pick da
 
       {/* Dropdown */}
       {open && (
-        <div className="absolute left-0 top-full mt-2 z-50 w-[280px] bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.8)] overflow-hidden">
+        <div className="absolute left-0 bottom-full mb-2 z-50 w-[280px] bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.8)] overflow-hidden">
           {/* Month nav */}
           <div className="flex items-center justify-between px-4 pt-4 pb-2">
             <button onClick={prevMonth} className="p-1 rounded-lg hover:bg-white/5 text-[rgba(255,255,255,0.4)] hover:text-white transition-colors">

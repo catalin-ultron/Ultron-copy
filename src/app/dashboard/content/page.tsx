@@ -18,6 +18,8 @@ import {
   Clock,
   CheckCircle2,
   TrendingUp,
+  Eye,
+  Radio,
 } from "lucide-react";
 import ContentCalendarView from "@/components/content/ContentCalendarView";
 import PostComposer from "@/components/content/PostComposer";
@@ -85,11 +87,27 @@ type Tab = "overview" | "calendar" | "analytics" | "automations";
 
 export default function ContentPage() {
   const [tab, setTab] = useState<Tab>("overview");
-  const [posts, setPosts] = useState<SocialPost[]>(DUMMY_POSTS);
-  const [accounts, setAccounts] = useState<SocialAccount[]>(DUMMY_ACCOUNTS);
-  const [postAnalytics, setPostAnalytics] = useState<PostAnalytics[]>(DUMMY_POST_ANALYTICS);
-  const [accountAnalytics, setAccountAnalytics] = useState<AccountAnalytics[]>(DUMMY_ACCOUNT_ANALYTICS);
-  const [automationRules, setAutomationRules] = useState<AutomationRule[]>(DUMMY_AUTOMATIONS);
+  const [demoMode, setDemoMode] = useState(true);
+
+  // Real data (from API)
+  const [realPosts, setRealPosts] = useState<SocialPost[]>([]);
+  const [realAccounts, setRealAccounts] = useState<SocialAccount[]>([]);
+  const [realPostAnalytics, setRealPostAnalytics] = useState<PostAnalytics[]>([]);
+  const [realAccountAnalytics, setRealAccountAnalytics] = useState<AccountAnalytics[]>([]);
+  const [realAutomationRules, setRealAutomationRules] = useState<AutomationRule[]>([]);
+
+  // Derived: show demo or real data based on toggle
+  const posts = demoMode ? DUMMY_POSTS : realPosts;
+  const accounts = demoMode ? DUMMY_ACCOUNTS : realAccounts;
+  const postAnalytics = demoMode ? DUMMY_POST_ANALYTICS : realPostAnalytics;
+  const accountAnalytics = demoMode ? DUMMY_ACCOUNT_ANALYTICS : realAccountAnalytics;
+  const automationRules = demoMode ? DUMMY_AUTOMATIONS : realAutomationRules;
+
+  // Setters that work on real data (used by CRUD operations)
+  const setPosts = setRealPosts;
+  const setAccounts = setRealAccounts;
+  const setAutomationRules = setRealAutomationRules;
+
   const [loading] = useState(false);
   const [showComposer, setShowComposer] = useState(false);
   const [composerDate, setComposerDate] = useState<Date | null>(null);
@@ -97,7 +115,10 @@ export default function ContentPage() {
   const [showAccountsWizard, setShowAccountsWizard] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
 
-  // Load real data (overlays on top of dummy data if available)
+  // Auto-switch to live when user starts creating content
+  const goLive = useCallback(() => { setDemoMode(false); }, []);
+
+  // Load real data
   useEffect(() => {
     async function load() {
       const { data: { session } } = await supabase.auth.getSession();
@@ -116,14 +137,13 @@ export default function ContentPage() {
           fetch("/api/content/automations", { headers }).then((r) => r.json()).catch(() => ({})),
         ]);
 
-        // Only override dummy data if real data exists
-        if (postsRes.posts?.length) setPosts(postsRes.posts);
-        if (accountsRes.accounts?.length) setAccounts(accountsRes.accounts);
-        if (analyticsRes.postAnalytics?.length) setPostAnalytics(analyticsRes.postAnalytics);
-        if (analyticsRes.accountAnalytics?.length) setAccountAnalytics(analyticsRes.accountAnalytics);
-        if (automationsRes.rules?.length) setAutomationRules(automationsRes.rules);
+        if (postsRes.posts?.length) { setRealPosts(postsRes.posts); setDemoMode(false); }
+        if (accountsRes.accounts?.length) setRealAccounts(accountsRes.accounts);
+        if (analyticsRes.postAnalytics?.length) setRealPostAnalytics(analyticsRes.postAnalytics);
+        if (analyticsRes.accountAnalytics?.length) setRealAccountAnalytics(analyticsRes.accountAnalytics);
+        if (automationsRes.rules?.length) setRealAutomationRules(automationsRes.rules);
       } catch {
-        // Keep dummy data on error
+        // Keep demo mode on error
       }
     }
     load();
@@ -139,14 +159,15 @@ export default function ContentPage() {
         { event: "*", schema: "public", table: "social_posts", filter: `user_id=eq.${userId}` },
         (payload) => {
           if (payload.eventType === "INSERT") {
-            setPosts((prev) => [payload.new as SocialPost, ...prev]);
+            setRealPosts((prev) => [payload.new as SocialPost, ...prev]);
+            setDemoMode(false);
           } else if (payload.eventType === "UPDATE") {
             const updated = payload.new as SocialPost;
-            setPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+            setRealPosts((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
             if (selectedPost?.id === updated.id) setSelectedPost(updated);
           } else if (payload.eventType === "DELETE") {
             const deleted = payload.old as { id: string };
-            setPosts((prev) => prev.filter((p) => p.id !== deleted.id));
+            setRealPosts((prev) => prev.filter((p) => p.id !== deleted.id));
             if (selectedPost?.id === deleted.id) setSelectedPost(null);
           }
         },
@@ -174,10 +195,10 @@ export default function ContentPage() {
     const headers = await getAuthHeaders();
     const res = await fetch("/api/content/posts", { method: "POST", headers, body: JSON.stringify(post) });
     const { post: newPost } = await res.json();
-    if (newPost) setPosts((prev) => [newPost, ...prev]);
+    if (newPost) { setPosts((prev) => [newPost, ...prev]); goLive(); }
     setShowComposer(false);
     setComposerDate(null);
-  }, [getAuthHeaders]);
+  }, [getAuthHeaders, goLive]);
 
   const handleDeletePost = useCallback(async (id: string) => {
     const headers = await getAuthHeaders();
@@ -277,14 +298,45 @@ export default function ContentPage() {
             Schedule, publish, and analyze your social media content
           </p>
         </div>
-        <button
-          onClick={() => { setShowComposer(true); setComposerDate(null); }}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-white text-sm transition-all duration-200 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)]"
-        >
-          <Plus className="w-4 h-4" />
-          New Post
-        </button>
+        <div className="flex items-center gap-3">
+          {/* Demo / Live toggle */}
+          <button
+            onClick={() => setDemoMode(!demoMode)}
+            className={cn(
+              "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-all border",
+              demoMode
+                ? "border-[rgba(255,255,255,0.15)] bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.85)] hover:border-[rgba(255,255,255,0.25)]"
+                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/15",
+            )}
+          >
+            {demoMode ? <Eye className="w-3.5 h-3.5" /> : <Radio className="w-3.5 h-3.5" />}
+            {demoMode ? "Demo View" : "Live"}
+          </button>
+          <button
+            onClick={() => { setShowComposer(true); setComposerDate(null); goLive(); }}
+            className="flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-white text-sm transition-all duration-200 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)]"
+          >
+            <Plus className="w-4 h-4" />
+            New Post
+          </button>
+        </div>
       </div>
+
+      {/* Demo mode banner */}
+      {demoMode && (
+        <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]">
+          <Eye className="w-4 h-4 text-[rgba(255,255,255,0.5)] shrink-0" />
+          <span className="text-xs text-[rgba(255,255,255,0.7)]">
+            You&apos;re viewing <span className="text-white font-medium">demo data</span> to preview what the Content Hub looks like with content. Create a post or connect an account to switch to your real data.
+          </span>
+          <button
+            onClick={goLive}
+            className="ml-auto text-xs text-[#DA4E24] hover:text-[#E8622C] font-medium whitespace-nowrap transition-colors"
+          >
+            Switch to Live
+          </button>
+        </div>
+      )}
 
       {/* KPI strip */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
