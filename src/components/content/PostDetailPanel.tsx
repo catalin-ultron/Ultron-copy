@@ -65,6 +65,8 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
   );
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [mediaPreviewIndex, setMediaPreviewIndex] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -106,6 +108,8 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
     const files = e.target.files;
     if (!files || files.length === 0) return;
     e.target.value = "";
+    setUploading(true);
+    setUploadError(null);
 
     const newUrls = [...post.media_urls];
     for (const file of Array.from(files)) {
@@ -116,13 +120,19 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
         if (res.ok) {
           const { media } = await res.json();
           if (media?.file_url) newUrls.push(media.file_url);
+        } else {
+          const err = await res.json().catch(() => ({ error: `Upload failed (${res.status})` }));
+          setUploadError(err.error || `Upload failed (${res.status})`);
         }
-      } catch { /* skip failed uploads */ }
+      } catch (err) {
+        setUploadError(err instanceof Error ? err.message : "Upload failed — check connection");
+      }
     }
 
     if (newUrls.length > post.media_urls.length) {
       await onUpdate(post.id, { media_urls: newUrls });
     }
+    setUploading(false);
   };
 
   // Determine if a URL is a video
@@ -390,11 +400,15 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
                     />
                     <button
                       onClick={() => fileInputRef.current?.click()}
-                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[rgba(255,255,255,0.1)] text-[11px] text-white/50 hover:text-white/70 hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                      disabled={uploading}
+                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[rgba(255,255,255,0.1)] text-[11px] text-white/50 hover:text-white/70 hover:border-[rgba(255,255,255,0.2)] transition-colors disabled:opacity-40"
                     >
                       <Plus className="w-3 h-3" />
-                      Add more files
+                      {uploading ? "Uploading..." : "Add more files"}
                     </button>
+                    {uploadError && (
+                      <p className="text-[10px] text-red-400 mt-2 text-center">{uploadError}</p>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -417,11 +431,15 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
                   />
                   <button
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[rgba(255,255,255,0.1)] text-[11px] text-white/50 hover:text-white/70 hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                    disabled={uploading}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[rgba(255,255,255,0.1)] text-[11px] text-white/50 hover:text-white/70 hover:border-[rgba(255,255,255,0.2)] transition-colors disabled:opacity-40"
                   >
                     <Plus className="w-3 h-3" />
-                    Upload files
+                    {uploading ? "Uploading..." : "Upload files"}
                   </button>
+                  {uploadError && (
+                    <p className="text-[10px] text-red-400 mt-2">{uploadError}</p>
+                  )}
                 </div>
               )}
             </div>
