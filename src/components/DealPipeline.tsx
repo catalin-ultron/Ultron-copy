@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { Deal } from "@/lib/supabase";
 import { supabase } from "@/lib/supabase";
 import { cn, formatCurrency, stageOrder } from "@/lib/utils";
-import { X, DollarSign, Mail, Calendar, FileText, AlertTriangle, ArrowRight, User } from "lucide-react";
+import { X, DollarSign, Mail, Calendar, FileText, AlertTriangle, ArrowRight, User, Link2, Receipt, Repeat, ExternalLink, Loader2 } from "lucide-react";
 
 type DealPipelineProps = {
   deals: Deal[];
@@ -25,6 +25,67 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
   const [draggedDeal, setDraggedDeal] = useState<string | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
   const [linkedLead, setLinkedLead] = useState<Record<string, unknown> | null>(null);
+  const [stripeAction, setStripeAction] = useState<string | null>(null);
+  const [stripeLoading, setStripeLoading] = useState(false);
+  const [stripeResult, setStripeResult] = useState<{ url?: string; message?: string; error?: string } | null>(null);
+
+  const handleStripeAction = async (action: string, deal: Deal) => {
+    if (!deal.contact_email && action !== "payment_link") {
+      setStripeResult({ error: "Contact email is required for this action." });
+      return;
+    }
+    setStripeLoading(true);
+    setStripeResult(null);
+    setStripeAction(action);
+
+    try {
+      const body: Record<string, unknown> = {
+        action,
+        deal_id: deal.id,
+        company: deal.company || "Client",
+        amount: Number(deal.value) || 0,
+      };
+
+      if (action === "payment_link") {
+        body.description = `Payment for ${deal.company || "deal"}`;
+      } else if (action === "invoice") {
+        body.email = deal.contact_email;
+        body.name = deal.contact_name;
+        body.items = [{ description: `${deal.company || "Deal"} — ${stageLabels[deal.stage]} stage`, amount: Number(deal.value) || 0 }];
+        body.days_until_due = 30;
+      } else if (action === "subscribe") {
+        body.email = deal.contact_email;
+        body.name = deal.contact_name;
+        body.interval = "month";
+        body.product_name = deal.company || "Subscription";
+      }
+
+      const res = await fetch("/api/stripe/deals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        setStripeResult({
+          url: data.url || data.invoice_url,
+          message: action === "payment_link"
+            ? "Payment link created"
+            : action === "invoice"
+            ? "Invoice created and sent"
+            : "Subscription created",
+        });
+        onUpdate();
+      } else {
+        setStripeResult({ error: data.error || "Failed" });
+      }
+    } catch (err) {
+      setStripeResult({ error: err instanceof Error ? err.message : "Network error" });
+    } finally {
+      setStripeLoading(false);
+    }
+  };
 
   // Fetch linked lead when deal is selected
   useEffect(() => {
@@ -222,6 +283,82 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                     </div>
                     <span className="inline-block mt-1.5 text-[10px] text-[rgba(255,255,255,0.4)] uppercase tracking-wider capitalize">{linkedLead.status as string}</span>
                   </div>
+                </div>
+              )}
+
+              {/* Stripe actions */}
+              {selectedDeal.stage !== "won" && selectedDeal.stage !== "lost" && (
+                <div className="mt-5 pt-4 border-t border-[rgba(255,255,255,0.06)]">
+                  <div className="flex items-center gap-2 mb-3">
+                    <DollarSign className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
+                    <h3 className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Billing</h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => handleStripeAction("payment_link", selectedDeal)}
+                      disabled={stripeLoading}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.15)] transition-all disabled:opacity-30"
+                    >
+                      {stripeLoading && stripeAction === "payment_link" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Link2 className="w-3 h-3" />}
+                      Payment Link
+                    </button>
+                    <button
+                      onClick={() => handleStripeAction("invoice", selectedDeal)}
+                      disabled={stripeLoading}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.15)] transition-all disabled:opacity-30"
+                    >
+                      {stripeLoading && stripeAction === "invoice" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Receipt className="w-3 h-3" />}
+                      Invoice
+                    </button>
+                    <button
+                      onClick={() => handleStripeAction("subscribe", selectedDeal)}
+                      disabled={stripeLoading}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.15)] transition-all disabled:opacity-30"
+                    >
+                      {stripeLoading && stripeAction === "subscribe" ? <Loader2 className="w-3 h-3 animate-spin" /> : <Repeat className="w-3 h-3" />}
+                      Subscribe
+                    </button>
+                  </div>
+
+                  {/* Result */}
+                  {stripeResult && (
+                    <div className={cn("mt-3 rounded-lg p-3 text-xs", stripeResult.error ? "bg-red-500/10 border border-red-500/20" : "bg-emerald-500/10 border border-emerald-500/20")}>
+                      {stripeResult.error ? (
+                        <p className="text-red-400">{stripeResult.error}</p>
+                      ) : (
+                        <div>
+                          <p className="text-emerald-400 font-medium">{stripeResult.message}</p>
+                          {stripeResult.url && (
+                            <a
+                              href={stripeResult.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-center gap-1 mt-1.5 text-[#DA4E24] hover:underline"
+                            >
+                              <ExternalLink className="w-3 h-3" />
+                              Open link
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Stripe metadata (if deal has Stripe data) */}
+              {selectedDeal.metadata && (selectedDeal.metadata as Record<string, unknown>).stripe_payment_link && (
+                <div className="mt-3 pt-3 border-t border-[rgba(255,255,255,0.04)]">
+                  <a
+                    href={(selectedDeal.metadata as Record<string, string>).stripe_payment_link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 text-[11px] text-[#DA4E24] hover:underline"
+                  >
+                    <Link2 className="w-3 h-3" />
+                    Payment link
+                    <ExternalLink className="w-3 h-3" />
+                  </a>
                 </div>
               )}
             </div>

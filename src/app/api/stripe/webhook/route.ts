@@ -298,6 +298,129 @@ export async function POST(req: Request) {
         break;
       }
 
+      // ─── Deal-related events ────────────────────────────────────────────
+
+      case "invoice.paid": {
+        const invoice = event.data.object as Stripe.Invoice;
+        const dealId = invoice.metadata?.deal_id;
+
+        if (dealId && invoice.metadata?.source === "ultron_deals") {
+          // Find deal owner and update deal stage to won
+          const { data: deal } = await admin
+            .from("deals")
+            .select("id, user_id, company, stage")
+            .eq("id", dealId)
+            .single();
+
+          if (deal && deal.stage !== "won") {
+            await admin.from("deals").update({
+              stage: "won",
+              probability: 100,
+              metadata: {
+                stripe_invoice_id: invoice.id,
+                stripe_invoice_status: "paid",
+                paid_at: new Date().toISOString(),
+              },
+            }).eq("id", dealId);
+
+            // Log activity
+            await admin.from("crm_activities").insert({
+              user_id: deal.user_id,
+              lead_id: null,
+              type: "system",
+              title: "Invoice paid",
+              description: `Invoice for ${deal.company || "deal"} was paid — $${(invoice.amount_paid || 0) / 100}. Deal moved to Won.`,
+              metadata: { deal_id: dealId, invoice_id: invoice.id },
+            });
+
+            console.log("[Stripe Webhook] Deal moved to won:", dealId);
+          }
+        }
+
+        const customerId = typeof invoice.customer === "string" ? invoice.customer : invoice.customer?.id;
+        const { data: paidProfile } = await admin.from("profiles").select("id").eq("stripe_customer_id", customerId).single();
+        await logBillingEvent(admin, event, paidProfile?.id || null, invoice.amount_paid, "paid");
+        break;
+      }
+
+      case "customer.subscription.created": {
+        const subscription = event.data.object as Stripe.Subscription;
+        const dealId = subscription.metadata?.deal_id;
+
+        if (dealId && subscription.metadata?.source === "ultron_deals") {
+          const { data: deal } = await admin
+            .from("deals")
+            .select("id, user_id, company")
+            .eq("id", dealId)
+            .single();
+
+          if (deal) {
+            await admin.from("deals").update({
+              stage: "won",
+              probability: 100,
+              metadata: {
+                stripe_subscription_id: subscription.id,
+                stripe_subscription_status: subscription.status,
+                billing_type: "recurring",
+              },
+            }).eq("id", dealId);
+
+            await admin.from("crm_activities").insert({
+              user_id: deal.user_id,
+              lead_id: null,
+              type: "system",
+              title: "Subscription created",
+              description: `Recurring subscription created for ${deal.company || "deal"}. Deal moved to Won.`,
+              metadata: { deal_id: dealId, subscription_id: subscription.id },
+            });
+
+            console.log("[Stripe Webhook] Subscription created for deal:", dealId);
+          }
+        }
+
+        await logBillingEvent(admin, event, null, null, subscription.status);
+        break;
+      }
+
+      case "payment_intent.succeeded": {
+        const pi = event.data.object as Stripe.PaymentIntent;
+        const dealId = pi.metadata?.deal_id;
+
+        if (dealId && pi.metadata?.source === "ultron_deals") {
+          const { data: deal } = await admin
+            .from("deals")
+            .select("id, user_id, company, stage")
+            .eq("id", dealId)
+            .single();
+
+          if (deal && deal.stage !== "won") {
+            await admin.from("deals").update({
+              stage: "won",
+              probability: 100,
+              metadata: {
+                stripe_payment_id: pi.id,
+                paid_at: new Date().toISOString(),
+                amount_paid: pi.amount / 100,
+              },
+            }).eq("id", dealId);
+
+            await admin.from("crm_activities").insert({
+              user_id: deal.user_id,
+              lead_id: null,
+              type: "system",
+              title: "Payment received",
+              description: `Payment of $${pi.amount / 100} received for ${deal.company || "deal"}. Deal moved to Won.`,
+              metadata: { deal_id: dealId, payment_intent_id: pi.id },
+            });
+
+            console.log("[Stripe Webhook] Payment succeeded, deal moved to won:", dealId);
+          }
+        }
+
+        await logBillingEvent(admin, event, null, pi.amount, "succeeded");
+        break;
+      }
+
       default:
         console.log("[Stripe Webhook] Unhandled event type:", event.type);
     }

@@ -15,12 +15,26 @@ import {
   DollarSign,
   TrendingUp,
   Target,
+  Repeat,
+  Receipt,
+  AlertCircle,
+  BarChart3,
 } from "lucide-react";
+
+type RevenueMetrics = {
+  mrr: number;
+  arr: number;
+  totalCollected: number;
+  outstanding: number;
+  activeSubscriptions: number;
+  pastDueSubscriptions: number;
+};
 
 export default function DealsPage() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
   const [usingDemo, setUsingDemo] = useState(false);
+  const [revenue, setRevenue] = useState<RevenueMetrics | null>(null);
 
   const [userId, setUserId] = useState<string | null>(null);
 
@@ -49,9 +63,20 @@ export default function DealsPage() {
     setLoading(false);
   }, [userId]);
 
+  const fetchRevenue = useCallback(async () => {
+    try {
+      const res = await fetch("/api/stripe/deals");
+      if (res.ok) {
+        const data = await res.json();
+        if (data.mrr !== undefined) setRevenue(data);
+      }
+    } catch { /* Stripe not configured — skip */ }
+  }, []);
+
   useEffect(() => {
     fetchDeals();
-  }, [fetchDeals]);
+    fetchRevenue();
+  }, [fetchDeals, fetchRevenue]);
 
   const totalPipeline = deals
     .filter((d) => !["won", "lost"].includes(d.stage))
@@ -159,6 +184,63 @@ export default function DealsPage() {
               </div>
             </div>
           </div>
+
+          {/* Revenue metrics (Stripe) */}
+          {revenue && (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+              <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
+                <div className="p-2.5 rounded-lg bg-[rgba(99,102,241,0.1)] border border-[rgba(99,102,241,0.2)]">
+                  <Repeat className="w-5 h-5 text-[#6366F1]" />
+                </div>
+                <div>
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">MRR</p>
+                  <p className="text-lg font-heading font-bold text-white">
+                    {formatCurrency(revenue.mrr)}
+                  </p>
+                </div>
+              </div>
+              <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
+                <div className="p-2.5 rounded-lg bg-[rgba(16,185,129,0.1)] border border-[rgba(16,185,129,0.2)]">
+                  <BarChart3 className="w-5 h-5 text-[#10B981]" />
+                </div>
+                <div>
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Collected (30d)</p>
+                  <p className="text-lg font-heading font-bold text-white">
+                    {formatCurrency(revenue.totalCollected)}
+                  </p>
+                </div>
+              </div>
+              <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
+                <div className="p-2.5 rounded-lg bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)]">
+                  <Receipt className="w-5 h-5 text-[#F59E0B]" />
+                </div>
+                <div>
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Outstanding</p>
+                  <p className="text-lg font-heading font-bold text-white">
+                    {formatCurrency(revenue.outstanding)}
+                  </p>
+                </div>
+              </div>
+              <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
+                <div className="p-2.5 rounded-lg bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)]">
+                  {revenue.pastDueSubscriptions > 0 ? (
+                    <AlertCircle className="w-5 h-5 text-[#EF4444]" />
+                  ) : (
+                    <TrendingUp className="w-5 h-5 text-[rgba(255,255,255,0.7)]" />
+                  )}
+                </div>
+                <div>
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Subscriptions</p>
+                  <p className="text-lg font-heading font-bold text-white">
+                    {revenue.activeSubscriptions}
+                    {revenue.pastDueSubscriptions > 0 && (
+                      <span className="text-sm text-[#EF4444] ml-1">({revenue.pastDueSubscriptions} past due)</span>
+                    )}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Pipeline Velocity */}
           {userId && !usingDemo && <PipelineVelocity userId={userId} />}

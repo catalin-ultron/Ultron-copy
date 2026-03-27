@@ -674,6 +674,86 @@ RULES: Use specific numbers. Start with action verbs or concrete facts. Never wr
       },
     },
   },
+  // ── Stripe Deal Operations ──
+  {
+    type: "function" as const,
+    function: {
+      name: "stripe_create_payment_link",
+      description: "Create a Stripe payment link for a deal. Returns a URL the client can use to pay. Use when a deal needs a quick payment collection.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          deal_id: { type: "string", description: "Deal ID to attach payment to" },
+          amount: { type: "number", description: "Amount in USD" },
+          company: { type: "string", description: "Company/client name" },
+          description: { type: "string", description: "Description of what they are paying for" },
+        },
+        required: ["amount", "company"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "stripe_create_invoice",
+      description: "Create and send a Stripe invoice for a deal. Creates a professional invoice with line items and payment terms.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          deal_id: { type: "string", description: "Deal ID to attach invoice to" },
+          email: { type: "string", description: "Client email to send invoice to" },
+          name: { type: "string", description: "Client name" },
+          items: {
+            type: "array",
+            description: "Invoice line items",
+            items: {
+              type: "object",
+              properties: {
+                description: { type: "string" },
+                amount: { type: "number", description: "Amount in USD" },
+              },
+              required: ["description", "amount"],
+            },
+          },
+          days_until_due: { type: "number", description: "Payment terms in days (default 30)" },
+          send: { type: "boolean", description: "Send invoice immediately (default true)" },
+        },
+        required: ["email", "items"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "stripe_create_subscription",
+      description: "Create a recurring Stripe subscription for a deal. Use when closing a deal with recurring billing (monthly or annual).",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          deal_id: { type: "string", description: "Deal ID to attach subscription to" },
+          email: { type: "string", description: "Client email" },
+          name: { type: "string", description: "Client name" },
+          amount: { type: "number", description: "Amount per billing period in USD" },
+          interval: { type: "string", enum: ["month", "year"], description: "Billing interval" },
+          product_name: { type: "string", description: "Product or service name" },
+          trial_days: { type: "number", description: "Free trial period in days" },
+        },
+        required: ["email", "amount", "interval"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "stripe_revenue_metrics",
+      description: "Get revenue metrics from Stripe: MRR, ARR, total collected (30d), outstanding invoices, active subscriptions. Use to answer questions about revenue, billing, and financial health.",
+      parameters: {
+        type: "object" as const,
+        properties: {},
+        required: [],
+      },
+    },
+  },
   // ── HubSpot Integration ──
   {
     type: "function" as const,
@@ -1406,6 +1486,14 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return "Fetching Stripe payments";
     case "stripe_list_subscriptions":
       return "Fetching Stripe subscriptions";
+    case "stripe_create_payment_link":
+      return `Creating payment link: $${args.amount || ""}`;
+    case "stripe_create_invoice":
+      return `Creating invoice for ${(args.email as string || "").slice(0, 30)}`;
+    case "stripe_create_subscription":
+      return `Creating subscription: $${args.amount || ""}/${args.interval || "month"}`;
+    case "stripe_revenue_metrics":
+      return "Fetching revenue metrics";
     case "hubspot_search_contacts":
       return `Searching HubSpot: "${(args.query as string || "").slice(0, 40)}"`;
     case "hubspot_list_deals":
@@ -2398,6 +2486,22 @@ async function _executeTool(
       if (!ctx) return "Internal error: no database context.";
       return stripeListSubscriptions(ctx, args);
     }
+    case "stripe_create_payment_link": {
+      if (!ctx) return "Internal error: no database context.";
+      return stripeCreatePaymentLink(ctx, args);
+    }
+    case "stripe_create_invoice": {
+      if (!ctx) return "Internal error: no database context.";
+      return stripeCreateInvoice(ctx, args);
+    }
+    case "stripe_create_subscription": {
+      if (!ctx) return "Internal error: no database context.";
+      return stripeCreateSubscription(ctx, args);
+    }
+    case "stripe_revenue_metrics": {
+      if (!ctx) return "Internal error: no database context.";
+      return stripeRevenueMetrics(ctx);
+    }
     // ── HubSpot ──
     case "hubspot_search_contacts": {
       if (!ctx) return "Internal error: no database context.";
@@ -3344,6 +3448,274 @@ async function stripeListSubscriptions(ctx: ToolContext, args: Record<string, un
     const price = item ? `${((item.price?.unit_amount || 0) / 100).toFixed(2)} ${(item.price?.currency || "usd").toUpperCase()}/${item.price?.recurring?.interval || "month"}` : "unknown price";
     return `${i + 1}. ${s.id} — ${s.status} — ${price}\n   Renews: ${new Date(s.current_period_end * 1000).toISOString().slice(0, 10)}`;
   }).join("\n");
+}
+
+// ─── Stripe Deal Executors ────────────────────────────────────────────────────
+
+async function stripeCreatePaymentLink(_ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = process.env.STRIPE_SECRET_KEY;
+  if (!token) return "Stripe is not configured. STRIPE_SECRET_KEY is missing from environment variables.";
+
+  const amount = args.amount as number;
+  const company = (args.company as string) || "Client";
+  const dealId = (args.deal_id as string) || "manual";
+  const description = (args.description as string) || `Payment for ${company}`;
+
+  try {
+    const res = await fetch("https://api.stripe.com/v1/prices", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        unit_amount: String(Math.round(amount * 100)),
+        currency: "usd",
+        "product_data[name]": description,
+        "product_data[metadata][deal_id]": dealId,
+      }),
+    });
+    const price = await res.json();
+    if (price.error) return `Stripe error: ${price.error.message}`;
+
+    const linkRes = await fetch("https://api.stripe.com/v1/payment_links", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        "line_items[0][price]": price.id,
+        "line_items[0][quantity]": "1",
+        "metadata[deal_id]": dealId,
+        "metadata[source]": "ultron_deals",
+      }),
+    });
+    const link = await linkRes.json();
+    if (link.error) return `Stripe error: ${link.error.message}`;
+
+    return `Payment link created for ${company}:\n\nAmount: $${amount.toLocaleString()}\nURL: ${link.url}\n\nShare this link with the client to collect payment.`;
+  } catch (err) {
+    return `Error creating payment link: ${err instanceof Error ? err.message : "unknown error"}`;
+  }
+}
+
+async function stripeCreateInvoice(_ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = process.env.STRIPE_SECRET_KEY;
+  if (!token) return "Stripe is not configured. STRIPE_SECRET_KEY is missing from environment variables.";
+
+  const email = args.email as string;
+  const name = (args.name as string) || undefined;
+  const items = args.items as Array<{ description: string; amount: number }>;
+  const daysUntilDue = (args.days_until_due as number) || 30;
+  const shouldSend = args.send !== false;
+
+  if (!email || !items?.length) return "Error: email and items are required.";
+
+  try {
+    // Find or create customer
+    const searchRes = await fetch(`https://api.stripe.com/v1/customers?email=${encodeURIComponent(email)}&limit=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const searchData = await searchRes.json();
+    let customerId: string;
+
+    if (searchData.data?.length > 0) {
+      customerId = searchData.data[0].id;
+    } else {
+      const createParams = new URLSearchParams({ email });
+      if (name) createParams.set("name", name);
+      const createRes = await fetch("https://api.stripe.com/v1/customers", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: createParams,
+      });
+      const customer = await createRes.json();
+      if (customer.error) return `Stripe error creating customer: ${customer.error.message}`;
+      customerId = customer.id;
+    }
+
+    // Create invoice items
+    for (const item of items) {
+      await fetch("https://api.stripe.com/v1/invoiceitems", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          customer: customerId,
+          amount: String(Math.round(item.amount * 100)),
+          currency: "usd",
+          description: item.description,
+        }),
+      });
+    }
+
+    // Create invoice
+    const invRes = await fetch("https://api.stripe.com/v1/invoices", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        customer: customerId,
+        collection_method: "send_invoice",
+        days_until_due: String(daysUntilDue),
+        auto_advance: "true",
+        "metadata[source]": "ultron_deals",
+        "metadata[deal_id]": (args.deal_id as string) || "",
+      }),
+    });
+    const invoice = await invRes.json();
+    if (invoice.error) return `Stripe error creating invoice: ${invoice.error.message}`;
+
+    // Finalize
+    await fetch(`https://api.stripe.com/v1/invoices/${invoice.id}/finalize`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    // Send if requested
+    if (shouldSend) {
+      await fetch(`https://api.stripe.com/v1/invoices/${invoice.id}/send`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    }
+
+    const totalAmount = items.reduce((s, i) => s + i.amount, 0);
+    return `Invoice created and ${shouldSend ? "sent" : "drafted"}:\n\nTo: ${name || email} (${email})\nAmount: $${totalAmount.toLocaleString()}\nDue: Net ${daysUntilDue} days\nItems: ${items.map(i => `${i.description} — $${i.amount}`).join(", ")}\nInvoice URL: ${invoice.hosted_invoice_url || "pending"}\nID: ${invoice.id}`;
+  } catch (err) {
+    return `Error creating invoice: ${err instanceof Error ? err.message : "unknown error"}`;
+  }
+}
+
+async function stripeCreateSubscription(_ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const token = process.env.STRIPE_SECRET_KEY;
+  if (!token) return "Stripe is not configured. STRIPE_SECRET_KEY is missing from environment variables.";
+
+  const email = args.email as string;
+  const name = (args.name as string) || undefined;
+  const amount = args.amount as number;
+  const interval = (args.interval as string) || "month";
+  const productName = (args.product_name as string) || "Subscription";
+  const trialDays = args.trial_days as number | undefined;
+
+  if (!email || !amount) return "Error: email and amount are required.";
+
+  try {
+    // Find or create customer
+    const searchRes = await fetch(`https://api.stripe.com/v1/customers?email=${encodeURIComponent(email)}&limit=1`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const searchData = await searchRes.json();
+    let customerId: string;
+
+    if (searchData.data?.length > 0) {
+      customerId = searchData.data[0].id;
+    } else {
+      const createParams = new URLSearchParams({ email });
+      if (name) createParams.set("name", name);
+      const createRes = await fetch("https://api.stripe.com/v1/customers", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+        body: createParams,
+      });
+      const customer = await createRes.json();
+      if (customer.error) return `Stripe error: ${customer.error.message}`;
+      customerId = customer.id;
+    }
+
+    // Create price
+    const priceRes = await fetch("https://api.stripe.com/v1/prices", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        unit_amount: String(Math.round(amount * 100)),
+        currency: "usd",
+        "recurring[interval]": interval,
+        "product_data[name]": productName,
+      }),
+    });
+    const price = await priceRes.json();
+    if (price.error) return `Stripe error: ${price.error.message}`;
+
+    // Create subscription
+    const subParams = new URLSearchParams({
+      customer: customerId,
+      "items[0][price]": price.id,
+      "metadata[source]": "ultron_deals",
+      "metadata[deal_id]": (args.deal_id as string) || "",
+    });
+    if (trialDays) subParams.set("trial_period_days", String(trialDays));
+
+    const subRes = await fetch("https://api.stripe.com/v1/subscriptions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+      body: subParams,
+    });
+    const sub = await subRes.json();
+    if (sub.error) return `Stripe error: ${sub.error.message}`;
+
+    const renewDate = new Date(sub.current_period_end * 1000).toISOString().slice(0, 10);
+    return `Subscription created:\n\nCustomer: ${name || email}\nAmount: $${amount}/${interval}\nProduct: ${productName}\nStatus: ${sub.status}${trialDays ? `\nTrial: ${trialDays} days` : ""}\nRenews: ${renewDate}\nSubscription ID: ${sub.id}`;
+  } catch (err) {
+    return `Error creating subscription: ${err instanceof Error ? err.message : "unknown error"}`;
+  }
+}
+
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+async function stripeRevenueMetrics(_ctx: ToolContext): Promise<string> {
+  const token = process.env.STRIPE_SECRET_KEY;
+  if (!token) return "Stripe is not configured. STRIPE_SECRET_KEY is missing from environment variables.";
+
+  try {
+    // Get active subscriptions for MRR
+    const subsRes = await fetch("https://api.stripe.com/v1/subscriptions?status=active&limit=100", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const subsData = await subsRes.json();
+    const activeSubs = subsData.data || [];
+
+    let mrr = 0;
+    for (const sub of activeSubs) {
+      for (const item of (sub.items?.data || [])) {
+        const amt = (item.price?.unit_amount || 0) / 100;
+        if (item.price?.recurring?.interval === "year") {
+          mrr += amt / 12;
+        } else {
+          mrr += amt;
+        }
+      }
+    }
+
+    // Past due subscriptions
+    const pastDueRes = await fetch("https://api.stripe.com/v1/subscriptions?status=past_due&limit=100", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const pastDueData = await pastDueRes.json();
+
+    // Recent charges (30 days)
+    const thirtyDaysAgo = Math.floor(Date.now() / 1000) - 30 * 86400;
+    const chargesRes = await fetch(`https://api.stripe.com/v1/charges?limit=100&created[gte]=${thirtyDaysAgo}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const chargesData = await chargesRes.json();
+    const charges = chargesData.data || [];
+    const collected = charges.filter((c: { status: string }) => c.status === "succeeded").reduce((s: number, c: { amount: number }) => s + c.amount / 100, 0);
+
+    // Outstanding invoices
+    const invRes = await fetch("https://api.stripe.com/v1/invoices?status=open&limit=100", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const invData = await invRes.json();
+    const outstanding = (invData.data || []).reduce((s: number, i: { amount_remaining: number }) => s + (i.amount_remaining || 0) / 100, 0);
+
+    return [
+      "Revenue Metrics",
+      "",
+      `MRR: $${mrr.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `ARR: $${(mrr * 12).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `Collected (30d): $${collected.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `Outstanding: $${outstanding.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+      `Active Subscriptions: ${activeSubs.length}`,
+      `Past Due: ${(pastDueData.data || []).length}`,
+      "",
+      `Last 30 days: ${charges.filter((c: { status: string }) => c.status === "succeeded").length} successful payments`,
+    ].join("\n");
+  } catch (err) {
+    return `Error fetching metrics: ${err instanceof Error ? err.message : "unknown error"}`;
+  }
 }
 
 // ─── HubSpot Integration Executors ───────────────────────────────────────────
