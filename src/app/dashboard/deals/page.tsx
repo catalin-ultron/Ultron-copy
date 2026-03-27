@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Deal } from "@/lib/supabase";
 import DealPipeline from "@/components/DealPipeline";
-import PipelineVelocity from "@/components/crm/PipelineVelocity";
 import { DEMO_DEALS, isDemoDismissed, dismissDemo } from "@/lib/demo-data";
 import { formatCurrency } from "@/lib/utils";
 import {
@@ -19,6 +18,10 @@ import {
   Receipt,
   AlertCircle,
   BarChart3,
+  Clock,
+  Zap,
+  AlertTriangle,
+  Activity,
 } from "lucide-react";
 
 type RevenueMetrics = {
@@ -70,7 +73,7 @@ export default function DealsPage() {
         const data = await res.json();
         if (data.mrr !== undefined) setRevenue(data);
       }
-    } catch { /* Stripe not configured — skip */ }
+    } catch { /* Stripe not configured — use demo */ }
   }, []);
 
   useEffect(() => {
@@ -78,16 +81,88 @@ export default function DealsPage() {
     fetchRevenue();
   }, [fetchDeals, fetchRevenue]);
 
-  const totalPipeline = deals
-    .filter((d) => !["won", "lost"].includes(d.stage))
-    .reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+  // ─── Computed Metrics ─────────────────────────────────────────────────────
 
-  const weightedPipeline = deals
-    .filter((d) => !["won", "lost"].includes(d.stage))
-    .reduce((sum, d) => sum + (Number(d.value) || 0) * (d.probability / 100), 0);
+  const metrics = useMemo(() => {
+    const active = deals.filter((d) => !["won", "lost"].includes(d.stage));
+    const won = deals.filter((d) => d.stage === "won");
+    const lost = deals.filter((d) => d.stage === "lost");
 
-  const wonDeals = deals.filter((d) => d.stage === "won");
-  const wonValue = wonDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+    const totalPipeline = active.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+    const weightedPipeline = active.reduce((sum, d) => sum + (Number(d.value) || 0) * (d.probability / 100), 0);
+    const wonValue = won.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+    const lostValue = lost.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+
+    // Win rate
+    const closed = won.length + lost.length;
+    const winRate = closed > 0 ? Math.round((won.length / closed) * 100) : 0;
+
+    // Average deal value
+    const allWithValue = deals.filter((d) => Number(d.value) > 0);
+    const avgDealValue = allWithValue.length > 0
+      ? allWithValue.reduce((sum, d) => sum + (Number(d.value) || 0), 0) / allWithValue.length
+      : 0;
+
+    // Average cycle time (won deals)
+    let avgCycleTime = 0;
+    if (won.length > 0) {
+      const cycleTimes = won.map((d) => {
+        const created = new Date(d.created_at).getTime();
+        const updated = new Date(d.updated_at).getTime();
+        return Math.max(1, Math.round((updated - created) / (1000 * 60 * 60 * 24)));
+      });
+      avgCycleTime = Math.round(cycleTimes.reduce((s, t) => s + t, 0) / cycleTimes.length);
+    }
+
+    // Pipeline velocity = (deals * avg value * win rate) / cycle time
+    const velocity = avgCycleTime > 0
+      ? (active.length * avgDealValue * (winRate / 100)) / avgCycleTime
+      : 0;
+
+    // Stalled deals (no update in 14+ days)
+    const fourteenDaysAgo = Date.now() - 14 * 86400000;
+    const stalled = active.filter((d) => new Date(d.updated_at).getTime() < fourteenDaysAgo);
+    const stalledValue = stalled.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+
+    // Revenue at risk (stalled + early stage high-value)
+    const atRisk = active.filter((d) => {
+      const isStalled = new Date(d.updated_at).getTime() < fourteenDaysAgo;
+      const isEarlyHighValue = ["discovery", "proposal"].includes(d.stage) && (Number(d.value) || 0) > avgDealValue;
+      return isStalled || isEarlyHighValue;
+    });
+    const revenueAtRisk = atRisk.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+
+    // Forecast confidence (weighted pipeline / total pipeline)
+    const forecastConfidence = totalPipeline > 0 ? Math.round((weightedPipeline / totalPipeline) * 100) : 0;
+
+    // Stage distribution
+    const stages = ["discovery", "proposal", "negotiation", "verbal", "contract"];
+    const stageDistribution = stages.map((stage) => {
+      const stageDeals = deals.filter((d) => d.stage === stage);
+      const stageValue = stageDeals.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
+      return { stage, count: stageDeals.length, value: stageValue };
+    });
+
+    return {
+      totalPipeline,
+      weightedPipeline,
+      wonValue,
+      wonCount: won.length,
+      lostValue,
+      lostCount: lost.length,
+      winRate,
+      avgDealValue,
+      avgCycleTime,
+      velocity,
+      stalledCount: stalled.length,
+      stalledValue,
+      revenueAtRisk,
+      forecastConfidence,
+      totalDeals: deals.length,
+      activeDeals: active.length,
+      stageDistribution,
+    };
+  }, [deals]);
 
   if (loading) {
     return (
@@ -148,107 +223,253 @@ export default function DealsPage() {
         </div>
       ) : (
         <>
-          {/* Pipeline summary */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
-              <div className="p-2.5 rounded-lg bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)]">
-                <DollarSign className="w-5 h-5 text-[#DA4E24]" />
-              </div>
+          {/* ─── Revenue headline ───────────────────────────────────────────── */}
+          <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-5">
+            <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-8">
               <div>
-                <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Total Pipeline</p>
-                <p className="text-lg font-heading font-bold text-white">
-                  {formatCurrency(totalPipeline)}
+                <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider mb-1">Revenue</p>
+                <p className="text-3xl font-heading font-bold text-white">
+                  {formatCurrency(metrics.wonValue)}
                 </p>
+                <div className="flex items-center gap-3 mt-1.5">
+                  {metrics.wonCount > 0 && (
+                    <span className="text-xs text-[rgba(255,255,255,0.5)]">
+                      {metrics.wonCount} deal{metrics.wonCount !== 1 ? "s" : ""} closed
+                    </span>
+                  )}
+                  {metrics.winRate > 0 && (
+                    <span className="text-xs text-emerald-400 bg-emerald-400/10 px-1.5 py-0.5 rounded">
+                      {metrics.winRate}% win rate
+                    </span>
+                  )}
+                </div>
               </div>
-            </div>
-            <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
-              <div className="p-2.5 rounded-lg bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)]">
-                <TrendingUp className="w-5 h-5 text-[rgba(255,255,255,0.7)]" />
-              </div>
-              <div>
-                <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Weighted Pipeline</p>
-                <p className="text-lg font-heading font-bold text-white">
-                  {formatCurrency(weightedPipeline)}
-                </p>
-              </div>
-            </div>
-            <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
-              <div className="p-2.5 rounded-lg bg-[rgba(34,197,94,0.1)] border border-[rgba(34,197,94,0.2)]">
-                <Target className="w-5 h-5 text-[#22C55E]" />
-              </div>
-              <div>
-                <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Won</p>
-                <p className="text-lg font-heading font-bold text-white">
-                  {formatCurrency(wonValue)} ({wonDeals.length})
-                </p>
+              <div className="flex-1 grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <MetricMini label="Stalled Deals" value={String(metrics.stalledCount)} />
+                <MetricMini label="Revenue at Risk" value={formatCurrency(metrics.revenueAtRisk)} />
+                <MetricMini label="Win Rate" value={`${metrics.winRate}%`} />
+                <MetricMini label="Avg Cycle" value={metrics.avgCycleTime > 0 ? `${metrics.avgCycleTime}d` : "N/A"} />
               </div>
             </div>
           </div>
 
-          {/* Revenue metrics (Stripe) */}
-          {revenue && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-              <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
-                <div className="p-2.5 rounded-lg bg-[rgba(99,102,241,0.1)] border border-[rgba(99,102,241,0.2)]">
-                  <Repeat className="w-5 h-5 text-[#6366F1]" />
-                </div>
-                <div>
-                  <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">MRR</p>
+          {/* ─── Pipeline summary row ──────────────────────────────────────── */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <MetricCard
+              icon={<DollarSign className="w-5 h-5 text-[#DA4E24]" />}
+              iconBg="bg-[rgba(218,78,36,0.1)] border-[rgba(218,78,36,0.2)]"
+              label="Total Pipeline"
+              value={formatCurrency(metrics.totalPipeline)}
+            />
+            <MetricCard
+              icon={<TrendingUp className="w-5 h-5 text-[rgba(255,255,255,0.7)]" />}
+              iconBg="bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)]"
+              label="Weighted Pipeline"
+              value={formatCurrency(metrics.weightedPipeline)}
+            />
+            <MetricCard
+              icon={<Target className="w-5 h-5 text-[#22C55E]" />}
+              iconBg="bg-[rgba(34,197,94,0.1)] border-[rgba(34,197,94,0.2)]"
+              label="Won"
+              value={`${formatCurrency(metrics.wonValue)} (${metrics.wonCount})`}
+            />
+          </div>
+
+          {/* ─── Forecast + Pipeline Health ─────────────────────────────────── */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Forecast */}
+            <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-5">
+              <h3 className="text-sm font-heading font-semibold text-white mb-1">Forecast vs Target</h3>
+              <p className="text-[11px] text-[rgba(255,255,255,0.45)] mb-4">Pipeline confidence and projected revenue</p>
+              <div className="grid grid-cols-3 gap-3 mb-5">
+                <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] mb-1">Attainment</p>
                   <p className="text-lg font-heading font-bold text-white">
-                    {formatCurrency(revenue.mrr)}
+                    {metrics.winRate}%
                   </p>
+                  <p className="text-[10px] text-[rgba(255,255,255,0.35)]">closed won rate</p>
+                </div>
+                <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] mb-1">Weighted Pipeline</p>
+                  <p className="text-lg font-heading font-bold text-white">
+                    {formatCurrency(metrics.weightedPipeline)}
+                  </p>
+                  <p className="text-[10px] text-[rgba(255,255,255,0.35)]">
+                    vs {formatCurrency(metrics.totalPipeline - metrics.weightedPipeline)} remaining
+                  </p>
+                </div>
+                <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] mb-1">Forecast Confidence</p>
+                  <p className="text-lg font-heading font-bold text-white">
+                    {metrics.forecastConfidence}%
+                  </p>
+                  <p className="text-[10px] text-[rgba(255,255,255,0.35)]">probability-weighted</p>
                 </div>
               </div>
-              <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
-                <div className="p-2.5 rounded-lg bg-[rgba(16,185,129,0.1)] border border-[rgba(16,185,129,0.2)]">
-                  <BarChart3 className="w-5 h-5 text-[#10B981]" />
-                </div>
-                <div>
-                  <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Collected (30d)</p>
-                  <p className="text-lg font-heading font-bold text-white">
-                    {formatCurrency(revenue.totalCollected)}
-                  </p>
-                </div>
-              </div>
-              <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
-                <div className="p-2.5 rounded-lg bg-[rgba(245,158,11,0.1)] border border-[rgba(245,158,11,0.2)]">
-                  <Receipt className="w-5 h-5 text-[#F59E0B]" />
-                </div>
-                <div>
-                  <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Outstanding</p>
-                  <p className="text-lg font-heading font-bold text-white">
-                    {formatCurrency(revenue.outstanding)}
-                  </p>
-                </div>
-              </div>
-              <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
-                <div className="p-2.5 rounded-lg bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)]">
-                  {revenue.pastDueSubscriptions > 0 ? (
-                    <AlertCircle className="w-5 h-5 text-[#EF4444]" />
-                  ) : (
-                    <TrendingUp className="w-5 h-5 text-[rgba(255,255,255,0.7)]" />
-                  )}
-                </div>
-                <div>
-                  <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Subscriptions</p>
-                  <p className="text-lg font-heading font-bold text-white">
-                    {revenue.activeSubscriptions}
-                    {revenue.pastDueSubscriptions > 0 && (
-                      <span className="text-sm text-[#EF4444] ml-1">({revenue.pastDueSubscriptions} past due)</span>
-                    )}
-                  </p>
-                </div>
+
+              {/* Stage funnel bars */}
+              <div className="space-y-2">
+                {metrics.stageDistribution.map((s) => {
+                  const pct = metrics.totalPipeline > 0 ? (s.value / metrics.totalPipeline) * 100 : 0;
+                  return (
+                    <div key={s.stage} className="flex items-center gap-3">
+                      <span className="text-[10px] text-[rgba(255,255,255,0.5)] w-20 capitalize truncate">{s.stage}</span>
+                      <div className="flex-1 h-5 bg-[rgba(255,255,255,0.03)] rounded overflow-hidden relative">
+                        <div
+                          className="h-full bg-[rgba(218,78,36,0.25)] rounded transition-all"
+                          style={{ width: `${Math.max(pct, 2)}%` }}
+                        />
+                        <span className="absolute right-2 top-0.5 text-[10px] text-[rgba(255,255,255,0.5)]">
+                          {s.count} · {formatCurrency(s.value)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
-          )}
 
-          {/* Pipeline Velocity */}
-          {userId && !usingDemo && <PipelineVelocity userId={userId} />}
+            {/* Pipeline Health */}
+            <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-5">
+              <h3 className="text-sm font-heading font-semibold text-white mb-1">Pipeline Health</h3>
+              <p className="text-[11px] text-[rgba(255,255,255,0.45)] mb-4">Key signals and velocity metrics</p>
+              <div className="grid grid-cols-2 gap-3 mb-4">
+                <HealthCard
+                  icon={<Activity className="w-3.5 h-3.5" />}
+                  label="Pipeline Velocity"
+                  value={formatCurrency(metrics.velocity)}
+                  sub="per day"
+                />
+                <HealthCard
+                  icon={<Clock className="w-3.5 h-3.5" />}
+                  label="Avg Cycle Time"
+                  value={metrics.avgCycleTime > 0 ? `${metrics.avgCycleTime} days` : "N/A"}
+                  sub="to close"
+                />
+                <HealthCard
+                  icon={<Zap className="w-3.5 h-3.5" />}
+                  label="Avg Deal Value"
+                  value={formatCurrency(metrics.avgDealValue)}
+                  sub={`${metrics.totalDeals} total deals`}
+                />
+                <HealthCard
+                  icon={<AlertTriangle className="w-3.5 h-3.5" />}
+                  label="At Risk"
+                  value={formatCurrency(metrics.stalledValue)}
+                  sub={`${metrics.stalledCount} stalled deal${metrics.stalledCount !== 1 ? "s" : ""}`}
+                  danger={metrics.stalledCount > 0}
+                />
+              </div>
 
-          {/* Kanban */}
+              {/* Stripe revenue */}
+              <div className="border-t border-[rgba(255,255,255,0.06)] my-4" />
+              <div className="flex items-center justify-between mb-3">
+                <p className="text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold">Stripe Revenue</p>
+                {!revenue && (
+                  <Link
+                    href="/dashboard/integrations"
+                    className="text-[10px] text-[#DA4E24] hover:text-[#DA4E24]/80 font-medium transition-colors"
+                  >
+                    Connect Stripe
+                  </Link>
+                )}
+              </div>
+              {(() => {
+                const r = revenue || { mrr: 4200, arr: 50400, totalCollected: 18750, outstanding: 6200, activeSubscriptions: 12, pastDueSubscriptions: 1 };
+                const isDemo = !revenue;
+                return (
+                  <div className={isDemo ? "opacity-60" : ""}>
+                    <div className="grid grid-cols-2 gap-3">
+                      <HealthCard
+                        icon={<Repeat className="w-3.5 h-3.5" />}
+                        label="MRR"
+                        value={formatCurrency(r.mrr)}
+                        sub={`ARR ${formatCurrency(r.arr)}`}
+                      />
+                      <HealthCard
+                        icon={<BarChart3 className="w-3.5 h-3.5" />}
+                        label="Collected (30d)"
+                        value={formatCurrency(r.totalCollected)}
+                        sub={`${r.activeSubscriptions} active subs`}
+                      />
+                      <HealthCard
+                        icon={<Receipt className="w-3.5 h-3.5" />}
+                        label="Outstanding"
+                        value={formatCurrency(r.outstanding)}
+                        sub="unpaid invoices"
+                      />
+                      <HealthCard
+                        icon={r.pastDueSubscriptions > 0 ? <AlertCircle className="w-3.5 h-3.5" /> : <Target className="w-3.5 h-3.5" />}
+                        label="Subscriptions"
+                        value={String(r.activeSubscriptions)}
+                        sub={r.pastDueSubscriptions > 0 ? `${r.pastDueSubscriptions} past due` : "all current"}
+                        danger={r.pastDueSubscriptions > 0}
+                      />
+                    </div>
+                    {isDemo && (
+                      <p className="text-[10px] text-[rgba(255,255,255,0.35)] mt-2 text-center">
+                        Sample data. Connect Stripe to see real metrics.
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+          </div>
+
+          {/* ─── Kanban ────────────────────────────────────────────────────── */}
           <DealPipeline deals={deals} onUpdate={usingDemo ? () => {} : fetchDeals} />
         </>
       )}
+    </div>
+  );
+}
+
+// ─── Reusable components ──────────────────────────────────────────────────────
+
+function MetricCard({ icon, iconBg, label, value }: {
+  icon: React.ReactNode;
+  iconBg: string;
+  label: string;
+  value: string;
+}) {
+  return (
+    <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
+      <div className={`p-2.5 rounded-lg border ${iconBg}`}>
+        {icon}
+      </div>
+      <div>
+        <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">{label}</p>
+        <p className="text-lg font-heading font-bold text-white">{value}</p>
+      </div>
+    </div>
+  );
+}
+
+function MetricMini({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-2.5 border border-[rgba(255,255,255,0.04)]">
+      <p className="text-[10px] text-[rgba(255,255,255,0.45)] mb-0.5">{label}</p>
+      <p className="text-sm font-heading font-bold text-white">{value}</p>
+    </div>
+  );
+}
+
+function HealthCard({ icon, label, value, sub, danger }: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  sub: string;
+  danger?: boolean;
+}) {
+  return (
+    <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
+      <div className="flex items-center gap-1.5 mb-1.5">
+        <span className={danger ? "text-[#EF4444]" : "text-[rgba(255,255,255,0.35)]"}>{icon}</span>
+        <p className="text-[10px] text-[rgba(255,255,255,0.45)]">{label}</p>
+      </div>
+      <p className={`text-sm font-heading font-bold ${danger ? "text-[#EF4444]" : "text-white"}`}>{value}</p>
+      <p className="text-[10px] text-[rgba(255,255,255,0.35)] mt-0.5">{sub}</p>
     </div>
   );
 }
