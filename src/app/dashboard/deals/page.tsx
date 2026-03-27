@@ -125,34 +125,34 @@ export default function DealsPage() {
         <>
           {/* Pipeline summary */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <div className="card p-4 flex items-center gap-4">
-              <div className="p-2.5 rounded-lg bg-primary/10 border border-primary/20">
-                <DollarSign className="w-5 h-5 text-primary" />
+            <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
+              <div className="p-2.5 rounded-lg bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)]">
+                <DollarSign className="w-5 h-5 text-[#DA4E24]" />
               </div>
               <div>
-                <p className="text-xs text-text-tertiary uppercase">Total Pipeline</p>
+                <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Total Pipeline</p>
                 <p className="text-lg font-heading font-bold text-white">
                   {formatCurrency(totalPipeline)}
                 </p>
               </div>
             </div>
-            <div className="card p-4 flex items-center gap-4">
-              <div className="p-2.5 rounded-lg bg-secondary/10 border border-secondary/20">
-                <TrendingUp className="w-5 h-5 text-secondary" />
+            <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
+              <div className="p-2.5 rounded-lg bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)]">
+                <TrendingUp className="w-5 h-5 text-[rgba(255,255,255,0.7)]" />
               </div>
               <div>
-                <p className="text-xs text-text-tertiary uppercase">Weighted Pipeline</p>
+                <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Weighted Pipeline</p>
                 <p className="text-lg font-heading font-bold text-white">
                   {formatCurrency(weightedPipeline)}
                 </p>
               </div>
             </div>
-            <div className="card p-4 flex items-center gap-4">
-              <div className="p-2.5 rounded-lg bg-success/10 border border-success/20">
-                <Target className="w-5 h-5 text-success" />
+            <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 flex items-center gap-4">
+              <div className="p-2.5 rounded-lg bg-[rgba(34,197,94,0.1)] border border-[rgba(34,197,94,0.2)]">
+                <Target className="w-5 h-5 text-[#22C55E]" />
               </div>
               <div>
-                <p className="text-xs text-text-tertiary uppercase">Won</p>
+                <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">Won</p>
                 <p className="text-lg font-heading font-bold text-white">
                   {formatCurrency(wonValue)} ({wonDeals.length})
                 </p>

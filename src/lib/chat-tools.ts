@@ -1287,6 +1287,31 @@ RULES: Use specific numbers. Start with action verbs or concrete facts. Never wr
       },
     },
   },
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_manage_deals",
+      description: "Create, list, update, and manage deals in the sales pipeline. Use this to track opportunities from discovery to close.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          action: { type: "string", enum: ["list", "create", "update", "convert_lead"], description: "Action to perform" },
+          deal_id: { type: "string", description: "Deal ID (for update)" },
+          lead_id: { type: "string", description: "Lead ID to link or convert from" },
+          company: { type: "string", description: "Company name" },
+          contact_name: { type: "string", description: "Primary contact name" },
+          contact_email: { type: "string", description: "Primary contact email" },
+          value: { type: "number", description: "Deal value in USD" },
+          stage: { type: "string", enum: ["discovery", "proposal", "negotiation", "verbal", "contract", "won", "lost"], description: "Pipeline stage" },
+          next_action: { type: "string", description: "Next action item" },
+          notes: { type: "string", description: "Deal notes" },
+          loss_reason: { type: "string", description: "Reason for loss (when stage=lost)" },
+          filter_stage: { type: "string", description: "Filter deals by stage (for list action)" },
+        },
+        required: ["action"],
+      },
+    },
+  },
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -1451,6 +1476,13 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
     }
     case "crm_pipeline_velocity":
       return "Calculating pipeline velocity metrics";
+    case "crm_manage_deals": {
+      const action = args.action as string || "list";
+      if (action === "convert_lead") return "Converting lead to deal";
+      if (action === "create") return `Creating deal: ${((args.company as string) || "").slice(0, 40)}`;
+      if (action === "update") return "Updating deal";
+      return "Listing deals";
+    }
     default:
       return name;
   }
@@ -2448,6 +2480,10 @@ async function _executeTool(
     case "crm_pipeline_velocity": {
       if (!ctx) return "Internal error: no database context.";
       return crmPipelineVelocity(ctx, args);
+    }
+    case "crm_manage_deals": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmManageDeals(ctx, args);
     }
     default:
       return `Unknown tool: ${name}`;
@@ -3998,4 +4034,100 @@ async function crmPipelineVelocity(
   lines.push(`\nPipeline velocity: $${velocity.toLocaleString(undefined, { maximumFractionDigits: 0 })}/day`);
 
   return lines.join("\n");
+}
+
+async function crmManageDeals(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const action = (args.action as string) || "list";
+
+  if (action === "list") {
+    let query = ctx.supabase.from("deals").select("*").eq("user_id", ctx.userId).order("created_at", { ascending: false });
+    if (args.filter_stage) query = query.eq("stage", args.filter_stage as string);
+    const { data, error } = await query.limit(50);
+    if (error) return `Error listing deals: ${error.message}`;
+    if (!data || data.length === 0) return "No deals found.";
+    const lines = data.map((d: Record<string, unknown>) =>
+      `• ${d.company || "Unknown"} — ${d.stage} — $${Number(d.value || 0).toLocaleString()} (${d.probability}%) — Contact: ${d.contact_name || "—"} ${d.contact_email ? `<${d.contact_email}>` : ""}`
+    );
+    return `Found ${data.length} deal(s):\n${lines.join("\n")}`;
+  }
+
+  if (action === "create") {
+    const stageProbability: Record<string, number> = { discovery: 10, proposal: 25, negotiation: 50, verbal: 75, contract: 90, won: 100, lost: 0 };
+    const stage = (args.stage as string) || "discovery";
+    const row = {
+      user_id: ctx.userId,
+      lead_id: (args.lead_id as string) || null,
+      company: (args.company as string) || null,
+      contact_name: (args.contact_name as string) || null,
+      contact_email: (args.contact_email as string) || null,
+      value: args.value != null ? Number(args.value) : null,
+      stage,
+      probability: stageProbability[stage] ?? 10,
+      next_action: (args.next_action as string) || null,
+      notes: (args.notes as string) || null,
+      loss_reason: (args.loss_reason as string) || null,
+    };
+    const { data, error } = await ctx.supabase.from("deals").insert(row).select().single();
+    if (error) return `Error creating deal: ${error.message}`;
+    return `Deal created: ${data.company || "Unknown"} — ${data.stage} stage — $${Number(data.value || 0).toLocaleString()}. ID: ${data.id}`;
+  }
+
+  if (action === "update") {
+    const dealId = args.deal_id as string;
+    if (!dealId) return "Error: deal_id is required for update.";
+    const updates: Record<string, unknown> = {};
+    if (args.company != null) updates.company = args.company;
+    if (args.contact_name != null) updates.contact_name = args.contact_name;
+    if (args.contact_email != null) updates.contact_email = args.contact_email;
+    if (args.value != null) updates.value = Number(args.value);
+    if (args.stage != null) {
+      updates.stage = args.stage;
+      const stageProbability: Record<string, number> = { discovery: 10, proposal: 25, negotiation: 50, verbal: 75, contract: 90, won: 100, lost: 0 };
+      updates.probability = stageProbability[args.stage as string] ?? 10;
+    }
+    if (args.next_action != null) updates.next_action = args.next_action;
+    if (args.notes != null) updates.notes = args.notes;
+    if (args.loss_reason != null) updates.loss_reason = args.loss_reason;
+    if (args.lead_id != null) updates.lead_id = args.lead_id;
+    if (Object.keys(updates).length === 0) return "Nothing to update.";
+    const { error } = await ctx.supabase.from("deals").update(updates).eq("id", dealId).eq("user_id", ctx.userId);
+    if (error) return `Error updating deal: ${error.message}`;
+    return `Deal ${dealId} updated successfully.`;
+  }
+
+  if (action === "convert_lead") {
+    const leadId = args.lead_id as string;
+    if (!leadId) return "Error: lead_id is required for convert_lead.";
+    const { data: lead, error: leadErr } = await ctx.supabase.from("leads").select("*").eq("id", leadId).eq("user_id", ctx.userId).single();
+    if (leadErr || !lead) return `Error: Lead not found — ${leadErr?.message || "no data"}`;
+    const stageProbability: Record<string, number> = { discovery: 10, proposal: 25, negotiation: 50, verbal: 75, contract: 90, won: 100, lost: 0 };
+    const stage = (args.stage as string) || "discovery";
+    const row = {
+      user_id: ctx.userId,
+      lead_id: leadId,
+      company: (args.company as string) || lead.company || null,
+      contact_name: (args.contact_name as string) || lead.name || null,
+      contact_email: (args.contact_email as string) || lead.email || null,
+      value: args.value != null ? Number(args.value) : null,
+      stage,
+      probability: stageProbability[stage] ?? 10,
+      next_action: (args.next_action as string) || null,
+      notes: (args.notes as string) || null,
+    };
+    const { data: deal, error: dealErr } = await ctx.supabase.from("deals").insert(row).select().single();
+    if (dealErr) return `Error creating deal from lead: ${dealErr.message}`;
+    // Update lead status to converted
+    await ctx.supabase.from("leads").update({ status: "converted" }).eq("id", leadId).eq("user_id", ctx.userId);
+    // Log activity on the lead
+    await ctx.supabase.from("crm_activities").insert({
+      user_id: ctx.userId,
+      lead_id: leadId,
+      type: "status_change",
+      title: "Converted to deal",
+      description: `Lead converted to deal: ${deal.company || "Unknown"} — $${Number(deal.value || 0).toLocaleString()} in ${deal.stage} stage`,
+    });
+    return `Lead "${lead.name || lead.email}" converted to deal: ${deal.company || "Unknown"} — ${deal.stage} stage — $${Number(deal.value || 0).toLocaleString()}. Deal ID: ${deal.id}`;
+  }
+
+  return `Unknown action: ${action}. Use list, create, update, or convert_lead.`;
 }

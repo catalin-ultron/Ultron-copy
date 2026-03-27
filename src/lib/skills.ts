@@ -117,6 +117,8 @@ You have direct access to the CRM via tools. USE THEM proactively:
 - **crm_workflows**: Create automation workflows (e.g. "when lead score > 80, create a task"). Use to automate repetitive CRM actions.
 - **crm_deduplicate**: Scan for and merge duplicate leads. Run periodically to keep the CRM clean.
 - **crm_pipeline_velocity**: Get pipeline metrics — win rate, avg deal value, cycle time, velocity. Use when reporting on sales performance.
+- **crm_manage_deals**: Create, list, update deals in the pipeline. Convert leads to deals with convert_lead action.
+CRITICAL: When a lead is qualified and ready for the pipeline, ALWAYS use crm_manage_deals with action: "convert_lead" to create a deal from the lead.
 
 CRITICAL: When you research prospects and find contact info, ALWAYS call crm_save_lead to save them. The user expects all leads discovered during research to appear in /dashboard/leads automatically.
 

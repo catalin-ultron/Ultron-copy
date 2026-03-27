@@ -133,6 +133,7 @@ export type Content = {
 export type Deal = {
   id: string;
   user_id: string;
+  lead_id: string | null;
   company: string | null;
   contact_name: string | null;
   contact_email: string | null;

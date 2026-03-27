@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Deal } from "@/lib/supabase";
 import { supabase } from "@/lib/supabase";
 import { cn, formatCurrency, stageOrder } from "@/lib/utils";
-import { X, DollarSign, Mail, Calendar, FileText } from "lucide-react";
+import { X, DollarSign, Mail, Calendar, FileText, AlertTriangle, ArrowRight, User } from "lucide-react";
 
 type DealPipelineProps = {
   deals: Deal[];
@@ -21,19 +21,17 @@ const stageLabels: Record<string, string> = {
   lost: "Lost",
 };
 
-const stageColors: Record<string, string> = {
-  discovery: "border-t-text-tertiary",
-  proposal: "border-t-primary",
-  negotiation: "border-t-warning",
-  verbal: "border-t-secondary",
-  contract: "border-t-primary-hover",
-  won: "border-t-success",
-  lost: "border-t-danger",
-};
-
 export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
   const [draggedDeal, setDraggedDeal] = useState<string | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
+  const [linkedLead, setLinkedLead] = useState<Record<string, unknown> | null>(null);
+
+  // Fetch linked lead when deal is selected
+  useEffect(() => {
+    if (!selectedDeal?.lead_id) { setLinkedLead(null); return; }
+    supabase.from("leads").select("name, email, company, title, score, status").eq("id", selectedDeal.lead_id).single()
+      .then(({ data }) => setLinkedLead(data));
+  }, [selectedDeal]);
 
   function getDealsForStage(stage: string): Deal[] {
     return deals.filter((d) => d.stage === stage);
@@ -43,39 +41,22 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
     return getDealsForStage(stage).reduce((sum, d) => sum + (Number(d.value) || 0), 0);
   }
 
-  function handleDragStart(dealId: string) {
-    setDraggedDeal(dealId);
-  }
-
-  function handleDragOver(e: React.DragEvent) {
-    e.preventDefault();
-  }
-
   async function handleDrop(stage: string) {
     if (!draggedDeal) return;
-
     const probability: Record<string, number> = {
-      discovery: 10,
-      proposal: 25,
-      negotiation: 50,
-      verbal: 75,
-      contract: 90,
-      won: 100,
-      lost: 0,
+      discovery: 10, proposal: 25, negotiation: 50, verbal: 75, contract: 90, won: 100, lost: 0,
     };
-
     await supabase
       .from("deals")
       .update({ stage, probability: probability[stage] || 0 })
       .eq("id", draggedDeal);
-
     setDraggedDeal(null);
     onUpdate();
   }
 
   return (
     <>
-      <div className="flex gap-3 overflow-x-auto pb-4">
+      <div className="flex gap-2 overflow-x-auto pb-2">
         {stageOrder.map((stage) => {
           const stageDeals = getDealsForStage(stage);
           const stageValue = getStageValue(stage);
@@ -83,56 +64,53 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
           return (
             <div
               key={stage}
-              onDragOver={handleDragOver}
+              onDragOver={(e) => e.preventDefault()}
               onDrop={() => handleDrop(stage)}
-              className={cn(
-                "flex-shrink-0 w-64 bg-surface rounded-xl border border-border overflow-hidden border-t-2",
-                stageColors[stage]
-              )}
+              className="min-w-[150px] flex-1 bg-[rgba(255,255,255,0.02)] rounded-xl border border-[rgba(255,255,255,0.06)] overflow-hidden"
             >
-              <div className="px-3 py-3 border-b border-border">
+              <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-heading font-semibold text-text-primary">
+                  <h3 className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">
                     {stageLabels[stage]}
                   </h3>
-                  <span className="text-xs text-text-tertiary bg-background px-2 py-0.5 rounded-full">
+                  <span className="text-[10px] text-[rgba(255,255,255,0.35)] bg-[rgba(255,255,255,0.04)] px-1.5 py-0.5 rounded-full">
                     {stageDeals.length}
                   </span>
                 </div>
                 {stageValue > 0 && (
-                  <p className="text-xs text-text-tertiary mt-1">
+                  <p className="text-[10px] text-[rgba(255,255,255,0.35)] font-mono mt-0.5">
                     {formatCurrency(stageValue)}
                   </p>
                 )}
               </div>
 
-              <div className="p-2 space-y-2 min-h-[200px]">
+              <div className="p-1.5 space-y-1.5 min-h-[100px]">
                 {stageDeals.map((deal) => (
                   <div
                     key={deal.id}
                     draggable
-                    onDragStart={() => handleDragStart(deal.id)}
+                    onDragStart={() => setDraggedDeal(deal.id)}
                     onClick={() => setSelectedDeal(deal)}
                     className={cn(
-                      "card p-3 cursor-grab active:cursor-grabbing",
-                      draggedDeal === deal.id && "opacity-50"
+                      "bg-[rgba(255,255,255,0.03)] hover:bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.06)] rounded-lg p-2.5 cursor-grab active:cursor-grabbing transition-colors",
+                      draggedDeal === deal.id && "opacity-40"
                     )}
                   >
-                    <h4 className="text-sm font-medium text-text-primary truncate">
+                    <h4 className="text-xs font-medium text-white truncate">
                       {deal.company || "Unknown"}
                     </h4>
                     {deal.contact_name && (
-                      <p className="text-xs text-text-tertiary truncate mt-0.5">
+                      <p className="text-[10px] text-[rgba(255,255,255,0.45)] truncate mt-0.5">
                         {deal.contact_name}
                       </p>
                     )}
-                    <div className="flex items-center justify-between mt-2">
+                    <div className="flex items-center justify-between mt-1.5">
                       {deal.value != null && (
-                        <span className="text-xs font-mono font-bold text-text-primary">
+                        <span className="text-[11px] font-mono font-bold text-white">
                           {formatCurrency(Number(deal.value))}
                         </span>
                       )}
-                      <span className="text-[10px] text-text-tertiary">
+                      <span className="text-[10px] text-[rgba(255,255,255,0.3)]">
                         {deal.probability}%
                       </span>
                     </div>
@@ -144,74 +122,111 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
         })}
       </div>
 
-      {/* Deal detail panel */}
+      {/* Deal detail modal */}
       {selectedDeal && (
-        <>
-          <div className="fixed inset-0 bg-black/40 z-40" onClick={() => setSelectedDeal(null)} />
-          <div className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-surface border-l border-border z-50 overflow-y-auto">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center">
+          <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setSelectedDeal(null)} />
+          <div className="relative w-full max-w-lg mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.8)] max-h-[80vh] overflow-y-auto">
             <div className="p-6">
-              <div className="flex items-start justify-between mb-6">
+              {/* Header */}
+              <div className="flex items-start justify-between mb-5">
                 <div>
-                  <h2 className="text-lg font-heading font-semibold text-text-primary">
+                  <h2 className="text-lg font-heading font-semibold text-white">
                     {selectedDeal.company || "Unknown"}
                   </h2>
-                  <p className="text-sm text-text-secondary capitalize">
+                  <span className="inline-block mt-1 text-[10px] text-[rgba(255,255,255,0.6)] uppercase tracking-wider font-heading font-semibold bg-[rgba(255,255,255,0.06)] px-2 py-0.5 rounded-full capitalize">
                     {selectedDeal.stage} stage
-                  </p>
+                  </span>
                 </div>
-                <button onClick={() => setSelectedDeal(null)} className="p-1 text-text-tertiary hover:text-text-primary">
-                  <X className="w-5 h-5" />
+                <button onClick={() => setSelectedDeal(null)} className="p-1.5 rounded-lg text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] transition-colors">
+                  <X className="w-4 h-4" />
                 </button>
               </div>
 
-              <div className="space-y-4">
+              {/* Info rows */}
+              <div className="space-y-3">
                 {selectedDeal.value != null && (
-                  <div className="flex items-center gap-3 text-sm">
-                    <DollarSign className="w-4 h-4 text-text-tertiary" />
-                    <span className="text-text-secondary font-mono">
-                      {formatCurrency(Number(selectedDeal.value))}
-                    </span>
-                    <span className="text-text-tertiary">({selectedDeal.probability}% probability)</span>
+                  <div className="flex items-center gap-3">
+                    <DollarSign className="w-4 h-4 text-[rgba(255,255,255,0.35)] flex-shrink-0" />
+                    <span className="text-sm text-white font-mono">{formatCurrency(Number(selectedDeal.value))}</span>
+                    <span className="text-xs text-[rgba(255,255,255,0.4)]">{selectedDeal.probability}% probability</span>
                   </div>
                 )}
                 {selectedDeal.contact_name && (
-                  <div className="flex items-center gap-3 text-sm">
-                    <Mail className="w-4 h-4 text-text-tertiary" />
-                    <div>
-                      <span className="text-text-secondary">{selectedDeal.contact_name}</span>
-                      {selectedDeal.contact_email && (
-                        <span className="text-text-tertiary ml-2">({selectedDeal.contact_email})</span>
-                      )}
-                    </div>
+                  <div className="flex items-center gap-3">
+                    <Mail className="w-4 h-4 text-[rgba(255,255,255,0.35)] flex-shrink-0" />
+                    <span className="text-sm text-[rgba(255,255,255,0.85)]">{selectedDeal.contact_name}</span>
+                    {selectedDeal.contact_email && (
+                      <span className="text-xs text-[rgba(255,255,255,0.45)]">{selectedDeal.contact_email}</span>
+                    )}
                   </div>
                 )}
                 {selectedDeal.next_action && (
-                  <div className="flex items-center gap-3 text-sm">
-                    <Calendar className="w-4 h-4 text-text-tertiary" />
-                    <span className="text-text-secondary">{selectedDeal.next_action}</span>
+                  <div className="flex items-center gap-3">
+                    <Calendar className="w-4 h-4 text-[rgba(255,255,255,0.35)] flex-shrink-0" />
+                    <span className="text-sm text-[rgba(255,255,255,0.85)]">{selectedDeal.next_action}</span>
                   </div>
                 )}
-                {selectedDeal.notes && (
-                  <div className="pt-4 border-t border-border">
-                    <div className="flex items-center gap-2 mb-2">
-                      <FileText className="w-4 h-4 text-text-tertiary" />
-                      <h3 className="text-sm font-medium text-text-primary">Notes</h3>
-                    </div>
-                    <p className="text-sm text-text-secondary leading-relaxed">
-                      {selectedDeal.notes}
-                    </p>
-                  </div>
-                )}
-                {selectedDeal.loss_reason && (
-                  <div className="pt-4 border-t border-border">
-                    <h3 className="text-sm font-medium text-danger mb-1">Loss Reason</h3>
-                    <p className="text-sm text-text-secondary">{selectedDeal.loss_reason}</p>
+                {selectedDeal.last_contact_date && (
+                  <div className="flex items-center gap-3">
+                    <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.35)] flex-shrink-0" />
+                    <span className="text-sm text-[rgba(255,255,255,0.85)]">
+                      Last contact: {new Date(selectedDeal.last_contact_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                    </span>
                   </div>
                 )}
               </div>
+
+              {/* Notes */}
+              {selectedDeal.notes && (
+                <div className="mt-5 pt-4 border-t border-[rgba(255,255,255,0.06)]">
+                  <div className="flex items-center gap-2 mb-2">
+                    <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
+                    <h3 className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Notes</h3>
+                  </div>
+                  <p className="text-sm text-[rgba(255,255,255,0.7)] leading-relaxed">{selectedDeal.notes}</p>
+                </div>
+              )}
+
+              {/* Loss reason */}
+              {selectedDeal.loss_reason && (
+                <div className="mt-4 pt-4 border-t border-[rgba(255,255,255,0.06)]">
+                  <div className="flex items-center gap-2 mb-2">
+                    <AlertTriangle className="w-3.5 h-3.5 text-[#EF4444]" />
+                    <h3 className="text-[11px] text-[#EF4444] uppercase tracking-wider font-heading font-semibold">Loss Reason</h3>
+                  </div>
+                  <p className="text-sm text-[rgba(255,255,255,0.7)]">{selectedDeal.loss_reason}</p>
+                </div>
+              )}
+
+              {/* Linked lead */}
+              {linkedLead && (
+                <div className="mt-4 pt-4 border-t border-[rgba(255,255,255,0.06)]">
+                  <div className="flex items-center gap-2 mb-2">
+                    <User className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
+                    <h3 className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Source Lead</h3>
+                  </div>
+                  <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.06)]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-white">{linkedLead.name as string || "—"}</span>
+                      {(linkedLead.score as number) > 0 && (
+                        <span className={cn("text-xs font-medium", (linkedLead.score as number) >= 80 ? "text-emerald-400" : (linkedLead.score as number) >= 50 ? "text-amber-400" : "text-[rgba(255,255,255,0.4)]")}>
+                          Score: {linkedLead.score as number}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-2 mt-1">
+                      {!!linkedLead.title && <span className="text-xs text-[rgba(255,255,255,0.45)]">{String(linkedLead.title)}</span>}
+                      {!!linkedLead.title && !!linkedLead.company && <span className="text-[rgba(255,255,255,0.15)]">·</span>}
+                      {!!linkedLead.company && <span className="text-xs text-[rgba(255,255,255,0.45)]">{String(linkedLead.company)}</span>}
+                    </div>
+                    <span className="inline-block mt-1.5 text-[10px] text-[rgba(255,255,255,0.4)] uppercase tracking-wider capitalize">{linkedLead.status as string}</span>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
-        </>
+        </div>
       )}
     </>
   );
