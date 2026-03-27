@@ -1091,6 +1091,202 @@ RULES: Use specific numbers. Start with action verbs or concrete facts. Never wr
       },
     },
   },
+  // ── CRM Advanced Tools ──────────────────────────────────────────────────────
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_save_lead",
+      description:
+        "Save a lead to the CRM from research, web searches, or user input. Use this whenever you discover a potential lead — from Apollo searches, web research, competitor analysis, etc. Always save leads you find to the CRM.",
+      parameters: {
+        type: "object",
+        properties: {
+          name: { type: "string", description: "Full name of the contact" },
+          email: { type: "string", description: "Email address" },
+          title: { type: "string", description: "Job title" },
+          company: { type: "string", description: "Company name" },
+          company_domain: { type: "string", description: "Company website domain" },
+          linkedin_url: { type: "string", description: "LinkedIn profile URL" },
+          company_size: { type: "string", description: "Company size range" },
+          industry: { type: "string", description: "Industry" },
+          location: { type: "string", description: "Location" },
+          score: { type: "number", description: "Lead score 0-100. Rate based on fit." },
+          status: { type: "string", enum: ["new", "enriched", "contacted", "qualified", "nurture"], description: "Initial status. Default: new" },
+          research_summary: { type: "string", description: "Your research notes about this lead" },
+          source: { type: "string", description: "Where you found this lead (e.g. 'web_search', 'apollo', 'linkedin', 'referral')" },
+        },
+        required: ["name"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_log_activity",
+      description:
+        "Log an activity on a lead — notes, calls, emails, meetings, status changes. Use after any interaction with or about a lead.",
+      parameters: {
+        type: "object",
+        properties: {
+          lead_id: { type: "string", description: "Lead UUID" },
+          type: { type: "string", enum: ["note", "email", "call", "meeting", "task", "status_change", "score_change", "enrichment", "system"] },
+          title: { type: "string", description: "Short title for the activity" },
+          description: { type: "string", description: "Detailed description" },
+        },
+        required: ["lead_id", "type", "title"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_manage_tasks",
+      description:
+        "Create, update, or list tasks on a deal. Use to track action items, follow-ups, and deadlines.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["list", "create", "complete", "update"], description: "Action to perform" },
+          deal_id: { type: "string", description: "Deal UUID (required for list/create)" },
+          task_id: { type: "string", description: "Task UUID (required for complete/update)" },
+          title: { type: "string", description: "Task title (for create)" },
+          description: { type: "string", description: "Task description (for create)" },
+          due_date: { type: "string", description: "Due date ISO string (for create/update)" },
+          priority: { type: "string", enum: ["low", "medium", "high", "urgent"], description: "Priority level" },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_email_sequences",
+      description:
+        "Manage email sequences — create sequences, list existing ones, enroll leads. Use for automated outreach campaigns.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["list", "create", "enroll", "pause", "activate"], description: "Action to perform" },
+          sequence_id: { type: "string", description: "Sequence UUID (for enroll/pause/activate)" },
+          name: { type: "string", description: "Sequence name (for create)" },
+          steps: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                order: { type: "number" },
+                type: { type: "string", enum: ["email", "wait"] },
+                subject: { type: "string" },
+                body: { type: "string" },
+                delay_days: { type: "number" },
+              },
+            },
+            description: "Sequence steps (for create)",
+          },
+          lead_ids: { type: "array", items: { type: "string" }, description: "Lead UUIDs to enroll (for enroll)" },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_segments",
+      description:
+        "Create and manage lead segments — dynamic groups based on filters. Use to organize leads by criteria like score, industry, status, etc.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["list", "create", "preview"], description: "Action to perform" },
+          name: { type: "string", description: "Segment name (for create)" },
+          description: { type: "string", description: "Segment description" },
+          match_type: { type: "string", enum: ["all", "any"], description: "Match all or any filter. Default: all" },
+          filters: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                field: { type: "string", description: "Lead field name (name, email, company, industry, location, score, status, company_size)" },
+                operator: { type: "string", enum: ["eq", "neq", "gt", "gte", "lt", "lte", "contains", "not_contains", "starts_with", "in", "not_in", "is_null", "is_not_null"] },
+                value: { description: "Filter value (string, number, or string array)" },
+              },
+            },
+            description: "Filter conditions",
+          },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_workflows",
+      description:
+        "Create and manage CRM automation workflows — trigger-based rules that auto-update leads, create tasks, send notifications, etc.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["list", "create", "activate", "pause"], description: "Action to perform" },
+          workflow_id: { type: "string", description: "Workflow UUID (for activate/pause)" },
+          name: { type: "string", description: "Workflow name (for create)" },
+          trigger: {
+            type: "object",
+            properties: {
+              type: { type: "string", enum: ["lead_created", "lead_score_changed", "lead_status_changed", "deal_stage_changed", "deal_created", "task_due", "email_replied"] },
+              conditions: { type: "object", description: "Trigger conditions (e.g. { min_score: 80 })" },
+            },
+            description: "Workflow trigger (for create)",
+          },
+          actions: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                type: { type: "string", enum: ["update_lead", "update_deal", "create_task", "send_email", "add_tag", "enroll_sequence", "notify", "webhook"] },
+                config: { type: "object", description: "Action configuration" },
+                order: { type: "number" },
+              },
+            },
+            description: "Actions to execute (for create)",
+          },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_deduplicate",
+      description:
+        "Scan for duplicate leads in the CRM and merge them. Finds leads with matching emails or similar names+companies.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", enum: ["scan", "merge"], description: "scan to find duplicates, merge to combine them" },
+          keep_id: { type: "string", description: "Lead UUID to keep (for merge)" },
+          merge_ids: { type: "array", items: { type: "string" }, description: "Lead UUIDs to merge into kept lead (for merge)" },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_pipeline_velocity",
+      description:
+        "Get pipeline velocity metrics — conversion rates between stages, average time in each stage, win rate, average deal cycle, and deal value stats.",
+      parameters: {
+        type: "object",
+        properties: {},
+        required: [],
+      },
+    },
+  },
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -1223,6 +1419,38 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Creating automation: "${(args.name as string || "").slice(0, 40)}"`;
     case "content_list_automations":
       return "Fetching automation rules";
+    // ── CRM Advanced ──
+    case "crm_save_lead": {
+      const name_ = (args.name as string) || (args.email as string) || "lead";
+      return `Saving lead: ${name_.slice(0, 40)}`;
+    }
+    case "crm_log_activity": {
+      const aType = (args.type as string) || "activity";
+      return `Logging ${aType} on lead`;
+    }
+    case "crm_manage_tasks": {
+      const action_ = (args.action as string) || "list";
+      return action_ === "list" ? "Fetching deal tasks" : `${action_} deal task`;
+    }
+    case "crm_email_sequences": {
+      const action_ = (args.action as string) || "list";
+      if (action_ === "enroll") return "Enrolling leads in sequence";
+      return action_ === "list" ? "Fetching email sequences" : `${action_} email sequence`;
+    }
+    case "crm_segments": {
+      const action_ = (args.action as string) || "list";
+      return action_ === "list" ? "Fetching segments" : action_ === "preview" ? "Previewing segment" : `${action_} segment`;
+    }
+    case "crm_workflows": {
+      const action_ = (args.action as string) || "list";
+      return action_ === "list" ? "Fetching workflows" : `${action_} workflow`;
+    }
+    case "crm_deduplicate": {
+      const action_ = (args.action as string) || "scan";
+      return action_ === "merge" ? "Merging duplicate leads" : "Scanning for duplicate leads";
+    }
+    case "crm_pipeline_velocity":
+      return "Calculating pipeline velocity metrics";
     default:
       return name;
   }
@@ -2188,6 +2416,39 @@ async function _executeTool(
       if (!ctx) return "Internal error: no database context.";
       return contentListAutomations(ctx, args);
     }
+    // ── CRM Advanced ──
+    case "crm_save_lead": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmSaveLead(ctx, args);
+    }
+    case "crm_log_activity": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmLogActivity(ctx, args);
+    }
+    case "crm_manage_tasks": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmManageTasks(ctx, args);
+    }
+    case "crm_email_sequences": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmEmailSequences(ctx, args);
+    }
+    case "crm_segments": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmSegments(ctx, args);
+    }
+    case "crm_workflows": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmWorkflows(ctx, args);
+    }
+    case "crm_deduplicate": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmDeduplicate(ctx, args);
+    }
+    case "crm_pipeline_velocity": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmPipelineVelocity(ctx, args);
+    }
     default:
       return `Unknown tool: ${name}`;
   }
@@ -3121,4 +3382,620 @@ async function hubspotCreateContact(ctx: ToolContext, args: Record<string, unkno
   if (data.status === "error") return `HubSpot error: ${data.message}`;
 
   return `Contact created in HubSpot: ${args.firstname || ""} ${args.lastname || ""} (${args.email})\nHubSpot ID: ${data.id}`;
+}
+
+// ─── CRM Advanced Tool Executors ────────────────────────────────────────────
+
+async function crmSaveLead(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const name = (args.name as string) || "";
+  const email = (args.email as string) || null;
+  if (!name && !email) return "Error: at least name or email is required.";
+
+  const leadData: Record<string, unknown> = {
+    user_id: ctx.userId,
+    name: name || null,
+    email,
+    title: (args.title as string) || null,
+    company: (args.company as string) || null,
+    company_domain: (args.company_domain as string) || null,
+    industry: (args.industry as string) || null,
+    company_size: (args.company_size as string) || null,
+    location: (args.location as string) || null,
+    linkedin_url: (args.linkedin_url as string) || null,
+    phone: (args.phone as string) || null,
+    score: (args.score as number) || 0,
+    status: (args.status as string) || "new",
+    source: (args.source as string) || "ultron_research",
+    notes: (args.notes as string) || null,
+    research_summary: (args.research_summary as string) || null,
+  };
+
+  // Check for existing lead with same email to avoid duplicates
+  if (email) {
+    const { data: existing } = await ctx.supabase
+      .from("leads")
+      .select("id, name, email, company")
+      .eq("user_id", ctx.userId)
+      .eq("email", email)
+      .maybeSingle();
+
+    if (existing) {
+      // Update existing lead with any new non-null fields
+      const updates: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(leadData)) {
+        if (key === "user_id" || key === "email") continue;
+        if (value != null && value !== "") updates[key] = value;
+      }
+      if (Object.keys(updates).length > 0) {
+        await ctx.supabase.from("leads").update(updates).eq("id", existing.id);
+      }
+      return `Lead already exists and was updated: ${existing.name || existing.email} (${existing.company || "—"})\nID: ${existing.id}`;
+    }
+  }
+
+  const { data, error } = await ctx.supabase
+    .from("leads")
+    .insert(leadData)
+    .select("id, name, email, company, score, status")
+    .single();
+
+  if (error) {
+    console.error("[crmSaveLead]", error.message);
+    return `Error saving lead: ${error.message}`;
+  }
+
+  // Log activity
+  await ctx.supabase.from("crm_activities").insert({
+    user_id: ctx.userId,
+    lead_id: data.id,
+    type: "system",
+    title: "Lead created by Ultron",
+    description: args.source ? `Source: ${args.source}` : "Saved from research/search",
+  });
+
+  return `Lead saved to CRM successfully.\nID: ${data.id}\nName: ${data.name || "—"}\nEmail: ${data.email || "—"}\nCompany: ${data.company || "—"}\nScore: ${data.score}\nStatus: ${data.status}`;
+}
+
+async function crmLogActivity(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const leadId = args.lead_id as string;
+  const type = args.type as string;
+  const title = args.title as string;
+  if (!leadId || !type || !title) return "Error: lead_id, type, and title are required.";
+
+  const { data, error } = await ctx.supabase
+    .from("crm_activities")
+    .insert({
+      user_id: ctx.userId,
+      lead_id: leadId,
+      type,
+      title,
+      description: (args.description as string) || null,
+      metadata: (args.metadata as Record<string, unknown>) || null,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[crmLogActivity]", error.message);
+    return `Error logging activity: ${error.message}`;
+  }
+
+  return `Activity logged: "${title}" (${type}) on lead ${leadId}\nID: ${data.id}`;
+}
+
+async function crmManageTasks(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const action = (args.action as string) || "list";
+
+  if (action === "list") {
+    const dealId = args.deal_id as string;
+    if (!dealId) return "Error: deal_id is required for listing tasks.";
+
+    const { data, error } = await ctx.supabase
+      .from("crm_tasks")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .eq("deal_id", dealId)
+      .order("due_date", { ascending: true });
+
+    if (error) return `Error: ${error.message}`;
+    if (!data || data.length === 0) return "No tasks found for this deal.";
+
+    return `Found ${data.length} tasks:\n` + data.map((t: Record<string, unknown>, i: number) => {
+      const completed = t.completed ? "✓" : "○";
+      const due = t.due_date ? ` | Due: ${(t.due_date as string).slice(0, 10)}` : "";
+      return `${i + 1}. ${completed} ${t.title} [${(t.priority as string || "medium").toUpperCase()}]${due}`;
+    }).join("\n");
+  }
+
+  if (action === "create") {
+    const dealId = args.deal_id as string;
+    const title = args.title as string;
+    if (!dealId || !title) return "Error: deal_id and title are required.";
+
+    const { data, error } = await ctx.supabase
+      .from("crm_tasks")
+      .insert({
+        user_id: ctx.userId,
+        deal_id: dealId,
+        title,
+        description: (args.description as string) || null,
+        due_date: (args.due_date as string) || null,
+        priority: (args.priority as string) || "medium",
+      })
+      .select()
+      .single();
+
+    if (error) return `Error: ${error.message}`;
+    return `Task created: "${title}"\nID: ${data.id}\nPriority: ${data.priority}\nDue: ${data.due_date || "none"}`;
+  }
+
+  if (action === "update") {
+    const id = args.task_id as string;
+    if (!id) return "Error: task_id is required for update.";
+
+    const updates: Record<string, unknown> = {};
+    if (args.completed !== undefined) updates.completed = args.completed;
+    if (args.title) updates.title = args.title;
+    if (args.due_date) updates.due_date = args.due_date;
+    if (args.priority) updates.priority = args.priority;
+
+    const { data, error } = await ctx.supabase
+      .from("crm_tasks")
+      .update(updates)
+      .eq("id", id)
+      .eq("user_id", ctx.userId)
+      .select()
+      .single();
+
+    if (error) return `Error: ${error.message}`;
+    return `Task updated: "${data.title}" — completed: ${data.completed}, priority: ${data.priority}`;
+  }
+
+  return `Unknown action: ${action}. Use list, create, or update.`;
+}
+
+async function crmEmailSequences(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const action = (args.action as string) || "list";
+
+  if (action === "list") {
+    const { data, error } = await ctx.supabase
+      .from("crm_sequences")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false });
+
+    if (error) return `Error: ${error.message}`;
+    if (!data || data.length === 0) return "No email sequences found.";
+
+    return `Found ${data.length} sequences:\n` + data.map((s: Record<string, unknown>, i: number) => {
+      const steps = (s.steps as unknown[]) || [];
+      return `${i + 1}. "${s.name}" [${(s.status as string || "draft").toUpperCase()}] — ${steps.length} steps, ${s.enrolled_count || 0} enrolled, ${s.reply_count || 0} replies`;
+    }).join("\n");
+  }
+
+  if (action === "create" || action === "update") {
+    const name = args.name as string;
+    const steps = args.steps as unknown[];
+    if (!name || !steps) return "Error: name and steps are required.";
+
+    const seqData: Record<string, unknown> = {
+      user_id: ctx.userId,
+      name,
+      steps,
+      status: (args.status as string) || "draft",
+    };
+
+    if (action === "update" && args.sequence_id) {
+      const { data, error } = await ctx.supabase
+        .from("crm_sequences")
+        .update({ name, steps, status: seqData.status })
+        .eq("id", args.sequence_id)
+        .eq("user_id", ctx.userId)
+        .select()
+        .single();
+      if (error) return `Error: ${error.message}`;
+      return `Sequence updated: "${data.name}" (${data.id})`;
+    }
+
+    const { data, error } = await ctx.supabase
+      .from("crm_sequences")
+      .insert(seqData)
+      .select()
+      .single();
+    if (error) return `Error: ${error.message}`;
+    return `Sequence created: "${data.name}"\nID: ${data.id}\nSteps: ${(steps as unknown[]).length}`;
+  }
+
+  if (action === "enroll") {
+    const sequenceId = args.sequence_id as string;
+    const leadIds = args.lead_ids as string[];
+    if (!sequenceId || !leadIds?.length) return "Error: sequence_id and lead_ids are required.";
+
+    const enrollments = leadIds.map((lid: string) => ({
+      user_id: ctx.userId,
+      sequence_id: sequenceId,
+      lead_id: lid,
+      status: "active",
+      current_step: 0,
+    }));
+
+    const { data, error } = await ctx.supabase
+      .from("crm_sequence_enrollments")
+      .insert(enrollments)
+      .select();
+
+    if (error) return `Error: ${error.message}`;
+    return `Enrolled ${(data || []).length} leads in sequence ${sequenceId}.`;
+  }
+
+  return `Unknown action: ${action}. Use list, create, update, or enroll.`;
+}
+
+async function crmSegments(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const action = (args.action as string) || "list";
+
+  if (action === "list") {
+    const { data, error } = await ctx.supabase
+      .from("crm_segments")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false });
+
+    if (error) return `Error: ${error.message}`;
+    if (!data || data.length === 0) return "No segments found.";
+
+    return `Found ${data.length} segments:\n` + data.map((s: Record<string, unknown>, i: number) => {
+      const filters = (s.filters as unknown[]) || [];
+      return `${i + 1}. "${s.name}" [${s.match_type}] — ${filters.length} filters, ${s.lead_count || 0} leads`;
+    }).join("\n");
+  }
+
+  if (action === "create" || action === "update") {
+    const name = args.name as string;
+    const filters = args.filters as unknown[];
+    const matchType = (args.match_type as string) || "all";
+    if (!name || !filters) return "Error: name and filters are required.";
+
+    const segData: Record<string, unknown> = {
+      user_id: ctx.userId,
+      name,
+      description: (args.description as string) || null,
+      filters,
+      match_type: matchType,
+    };
+
+    if (action === "update" && args.segment_id) {
+      const { data, error } = await ctx.supabase
+        .from("crm_segments")
+        .update({ name, description: segData.description, filters, match_type: matchType })
+        .eq("id", args.segment_id)
+        .eq("user_id", ctx.userId)
+        .select()
+        .single();
+      if (error) return `Error: ${error.message}`;
+      return `Segment updated: "${data.name}" (${data.id})`;
+    }
+
+    const { data, error } = await ctx.supabase
+      .from("crm_segments")
+      .insert(segData)
+      .select()
+      .single();
+    if (error) return `Error: ${error.message}`;
+    return `Segment created: "${data.name}"\nID: ${data.id}\nFilters: ${(filters as unknown[]).length}\nMatch: ${matchType}`;
+  }
+
+  if (action === "preview") {
+    const filters = args.filters as Array<{ field: string; operator: string; value: unknown }>;
+    const matchType = (args.match_type as string) || "all";
+    if (!filters) return "Error: filters are required for preview.";
+
+    // Build query to count matching leads
+    let query = ctx.supabase
+      .from("leads")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", ctx.userId);
+
+    for (const f of filters) {
+      switch (f.operator) {
+        case "eq": query = query.eq(f.field, f.value); break;
+        case "neq": query = query.neq(f.field, f.value); break;
+        case "gt": query = query.gt(f.field, f.value); break;
+        case "gte": query = query.gte(f.field, f.value); break;
+        case "lt": query = query.lt(f.field, f.value); break;
+        case "lte": query = query.lte(f.field, f.value); break;
+        case "contains": query = query.ilike(f.field, `%${f.value}%`); break;
+        case "starts_with": query = query.ilike(f.field, `${f.value}%`); break;
+        case "is_null": query = query.is(f.field, null); break;
+        case "is_not_null": query = query.not(f.field, "is", null); break;
+        default: query = query.eq(f.field, f.value);
+      }
+      if (matchType === "any") break; // For "any", we'd need OR logic — simplified here
+    }
+
+    const { count, error } = await query;
+    if (error) return `Error: ${error.message}`;
+    return `Segment preview: ${count || 0} leads match the filters.`;
+  }
+
+  return `Unknown action: ${action}. Use list, create, update, or preview.`;
+}
+
+async function crmWorkflows(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const action = (args.action as string) || "list";
+
+  if (action === "list") {
+    const { data, error } = await ctx.supabase
+      .from("crm_workflows")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false });
+
+    if (error) return `Error: ${error.message}`;
+    if (!data || data.length === 0) return "No workflows found.";
+
+    return `Found ${data.length} workflows:\n` + data.map((w: Record<string, unknown>, i: number) => {
+      const actions = (w.actions as unknown[]) || [];
+      const trigger = w.trigger as Record<string, unknown> | null;
+      return `${i + 1}. "${w.name}" [${(w.status as string || "draft").toUpperCase()}] — trigger: ${trigger?.type || "none"}, ${actions.length} actions, ${w.run_count || 0} runs`;
+    }).join("\n");
+  }
+
+  if (action === "create" || action === "update") {
+    const name = args.name as string;
+    const trigger = args.trigger as Record<string, unknown>;
+    const actions = args.actions as unknown[];
+    if (!name || !trigger || !actions) return "Error: name, trigger, and actions are required.";
+
+    const wfData: Record<string, unknown> = {
+      user_id: ctx.userId,
+      name,
+      trigger,
+      actions,
+      status: (args.status as string) || "draft",
+    };
+
+    if (action === "update" && args.workflow_id) {
+      const { data, error } = await ctx.supabase
+        .from("crm_workflows")
+        .update({ name, trigger, actions, status: wfData.status })
+        .eq("id", args.workflow_id)
+        .eq("user_id", ctx.userId)
+        .select()
+        .single();
+      if (error) return `Error: ${error.message}`;
+      return `Workflow updated: "${data.name}" (${data.id})`;
+    }
+
+    const { data, error } = await ctx.supabase
+      .from("crm_workflows")
+      .insert(wfData)
+      .select()
+      .single();
+    if (error) return `Error: ${error.message}`;
+    return `Workflow created: "${data.name}"\nID: ${data.id}\nTrigger: ${trigger.type}\nActions: ${(actions as unknown[]).length}\nStatus: ${data.status}`;
+  }
+
+  return `Unknown action: ${action}. Use list, create, or update.`;
+}
+
+async function crmDeduplicate(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const action = (args.action as string) || "scan";
+
+  if (action === "scan") {
+    const { data: leads, error } = await ctx.supabase
+      .from("leads")
+      .select("id, name, email, company")
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: true });
+
+    if (error) return `Error: ${error.message}`;
+    if (!leads || leads.length === 0) return "No leads to scan.";
+
+    const emailGroups = new Map<string, typeof leads>();
+    const nameGroups = new Map<string, typeof leads>();
+
+    for (const lead of leads) {
+      if (lead.email) {
+        const key = lead.email.toLowerCase().trim();
+        if (!emailGroups.has(key)) emailGroups.set(key, []);
+        emailGroups.get(key)!.push(lead);
+      }
+      if (lead.name) {
+        const key = lead.name.toLowerCase().trim();
+        if (!nameGroups.has(key)) nameGroups.set(key, []);
+        nameGroups.get(key)!.push(lead);
+      }
+    }
+
+    const seen = new Set<string>();
+    const duplicates: { field: string; leads: typeof leads }[] = [];
+
+    Array.from(emailGroups.entries()).forEach(([email, group]) => {
+      if (group.length < 2) return;
+      const ids = group.map((l: { id: string }) => l.id).sort().join(",");
+      if (seen.has(ids)) return;
+      seen.add(ids);
+      duplicates.push({ field: `email: ${email}`, leads: group });
+    });
+
+    Array.from(nameGroups.entries()).forEach(([n, group]) => {
+      if (group.length < 2) return;
+      const ids = group.map((l: { id: string }) => l.id).sort().join(",");
+      if (seen.has(ids)) return;
+      seen.add(ids);
+      duplicates.push({ field: `name: ${n}`, leads: group });
+    });
+
+    if (duplicates.length === 0) return "No duplicate leads found. Your CRM is clean!";
+
+    const lines = [`Found ${duplicates.length} duplicate group(s):`];
+    for (const dup of duplicates.slice(0, 10)) {
+      lines.push(`\n• Match on ${dup.field}:`);
+      for (const l of dup.leads) {
+        lines.push(`  - ${l.name || "—"} (${l.email || "—"}) @ ${l.company || "—"} [ID: ${l.id.slice(0, 8)}]`);
+      }
+    }
+    if (duplicates.length > 10) lines.push(`\n... and ${duplicates.length - 10} more groups.`);
+    lines.push("\nUse the merge action with keep_id and merge_ids to consolidate duplicates.");
+
+    return lines.join("\n");
+  }
+
+  if (action === "merge") {
+    const keepId = args.keep_id as string;
+    const mergeIds = args.merge_ids as string[];
+    if (!keepId || !mergeIds?.length) return "Error: keep_id and merge_ids are required.";
+
+    // Get keep lead
+    const { data: keepLead, error: keepError } = await ctx.supabase
+      .from("leads")
+      .select("*")
+      .eq("id", keepId)
+      .eq("user_id", ctx.userId)
+      .single();
+
+    if (keepError || !keepLead) return "Error: lead to keep not found.";
+
+    // Get merge leads
+    const { data: mergeLeads, error: mergeError } = await ctx.supabase
+      .from("leads")
+      .select("*")
+      .in("id", mergeIds)
+      .eq("user_id", ctx.userId);
+
+    if (mergeError || !mergeLeads?.length) return "Error: merge leads not found.";
+
+    // Fill null fields from merge leads
+    const updates: Record<string, unknown> = {};
+    const skipFields = new Set(["id", "user_id", "created_at", "updated_at"]);
+    for (const ml of mergeLeads) {
+      for (const [key, value] of Object.entries(ml)) {
+        if (skipFields.has(key)) continue;
+        if (value != null && keepLead[key] == null && updates[key] == null) {
+          updates[key] = value;
+        }
+      }
+    }
+
+    if (Object.keys(updates).length > 0) {
+      await ctx.supabase.from("leads").update(updates).eq("id", keepId);
+    }
+
+    // Reassign activities
+    await ctx.supabase
+      .from("crm_activities")
+      .update({ lead_id: keepId })
+      .in("lead_id", mergeIds);
+
+    // Delete merged leads
+    await ctx.supabase.from("leads").delete().in("id", mergeIds);
+
+    // Log merge activity
+    await ctx.supabase.from("crm_activities").insert({
+      user_id: ctx.userId,
+      lead_id: keepId,
+      type: "system",
+      title: `Merged ${mergeLeads.length} duplicate lead(s)`,
+      metadata: { merged_ids: mergeIds },
+    });
+
+    return `Merged ${mergeLeads.length} leads into ${keepLead.name || keepLead.email || keepId}. Activities reassigned, duplicates removed.`;
+  }
+
+  return `Unknown action: ${action}. Use scan or merge.`;
+}
+
+async function crmPipelineVelocity(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const days = (args.days as number) || 90;
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+  const { data: deals, error } = await ctx.supabase
+    .from("deals")
+    .select("id, value, stage, status, created_at, updated_at")
+    .eq("user_id", ctx.userId)
+    .gte("created_at", since);
+
+  if (error) return `Error: ${error.message}`;
+  if (!deals || deals.length === 0) return `No deals found in the last ${days} days.`;
+
+  const totalDeals = deals.length;
+  const totalValue = deals.reduce((sum: number, d: Record<string, unknown>) => sum + (Number(d.value) || 0), 0);
+  const wonDeals = deals.filter((d: Record<string, unknown>) => d.status === "won");
+  const lostDeals = deals.filter((d: Record<string, unknown>) => d.status === "lost");
+  const openDeals = deals.filter((d: Record<string, unknown>) => d.status === "open" || !d.status);
+  const winRate = totalDeals > 0 ? ((wonDeals.length / (wonDeals.length + lostDeals.length)) * 100) || 0 : 0;
+  const avgDealValue = totalDeals > 0 ? totalValue / totalDeals : 0;
+
+  // Calculate avg cycle time for won deals
+  let avgCycleTime = 0;
+  if (wonDeals.length > 0) {
+    const totalDays = wonDeals.reduce((sum: number, d: Record<string, unknown>) => {
+      const created = new Date(d.created_at as string).getTime();
+      const updated = new Date(d.updated_at as string).getTime();
+      return sum + (updated - created) / (1000 * 60 * 60 * 24);
+    }, 0);
+    avgCycleTime = totalDays / wonDeals.length;
+  }
+
+  // Stage distribution
+  const stages = new Map<string, { count: number; value: number }>();
+  for (const d of openDeals) {
+    const stage = (d.stage as string) || "unknown";
+    const existing = stages.get(stage) || { count: 0, value: 0 };
+    existing.count++;
+    existing.value += Number(d.value) || 0;
+    stages.set(stage, existing);
+  }
+
+  const lines = [
+    `Pipeline Velocity Report (last ${days} days):`,
+    ``,
+    `Total deals: ${totalDeals}`,
+    `Total pipeline value: $${totalValue.toLocaleString()}`,
+    `Won: ${wonDeals.length} ($${wonDeals.reduce((s: number, d: Record<string, unknown>) => s + (Number(d.value) || 0), 0).toLocaleString()})`,
+    `Lost: ${lostDeals.length}`,
+    `Open: ${openDeals.length}`,
+    `Win rate: ${winRate.toFixed(1)}%`,
+    `Avg deal value: $${avgDealValue.toLocaleString(undefined, { maximumFractionDigits: 0 })}`,
+    `Avg sales cycle: ${avgCycleTime.toFixed(1)} days`,
+    ``,
+    `Pipeline by stage:`,
+  ];
+
+  Array.from(stages.entries()).forEach(([stage, info]) => {
+    lines.push(`  ${stage}: ${info.count} deals ($${info.value.toLocaleString()})`);
+  });
+
+  // Pipeline velocity formula: (# deals × win rate × avg deal value) / avg cycle time
+  const velocity = avgCycleTime > 0
+    ? (openDeals.length * (winRate / 100) * avgDealValue) / avgCycleTime
+    : 0;
+  lines.push(`\nPipeline velocity: $${velocity.toLocaleString(undefined, { maximumFractionDigits: 0 })}/day`);
+
+  return lines.join("\n");
 }

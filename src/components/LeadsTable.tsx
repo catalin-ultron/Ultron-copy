@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Lead } from "@/lib/supabase";
 import { cn, formatDate, getStatusColor } from "@/lib/utils";
+import ActivityTimeline from "@/components/crm/ActivityTimeline";
 import {
   ChevronUp,
   ChevronDown,
@@ -268,6 +269,11 @@ export default function LeadsTable({ leads }: LeadsTableProps) {
                     </p>
                   </div>
                 )}
+
+                {/* Activity Timeline */}
+                <div className="pt-4 border-t border-border">
+                  <ActivityTimeline leadId={selectedLead.id} />
+                </div>
               </div>
             </div>
           </div>

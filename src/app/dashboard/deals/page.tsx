@@ -5,6 +5,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Deal } from "@/lib/supabase";
 import DealPipeline from "@/components/DealPipeline";
+import PipelineVelocity from "@/components/crm/PipelineVelocity";
 import { formatCurrency } from "@/lib/utils";
 import {
   Handshake,
@@ -131,6 +132,9 @@ export default function DealsPage() {
               </div>
             </div>
           </div>
+
+          {/* Pipeline Velocity */}
+          {userId && <PipelineVelocity userId={userId} />}
 
           {/* Kanban */}
           <DealPipeline deals={deals} onUpdate={fetchDeals} />

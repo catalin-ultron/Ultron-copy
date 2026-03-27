@@ -148,6 +148,106 @@ export type Deal = {
   updated_at: string;
 };
 
+// ── CRM Advanced Types ───────────────────────────────────────────────────────
+
+export type LeadActivity = {
+  id: string;
+  user_id: string;
+  lead_id: string;
+  type: "note" | "email" | "call" | "meeting" | "task" | "status_change" | "score_change" | "enrichment" | "system";
+  title: string;
+  description: string | null;
+  metadata: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export type DealTask = {
+  id: string;
+  user_id: string;
+  deal_id: string;
+  title: string;
+  description: string | null;
+  due_date: string | null;
+  completed: boolean;
+  priority: "low" | "medium" | "high" | "urgent";
+  created_at: string;
+  updated_at: string;
+};
+
+export type EmailSequence = {
+  id: string;
+  user_id: string;
+  name: string;
+  status: "draft" | "active" | "paused" | "completed";
+  steps: EmailSequenceStep[];
+  enrolled_count: number;
+  reply_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type EmailSequenceStep = {
+  order: number;
+  subject: string;
+  body: string;
+  delay_days: number;
+  type: "email" | "wait" | "condition";
+};
+
+export type EmailSequenceEnrollment = {
+  id: string;
+  user_id: string;
+  sequence_id: string;
+  lead_id: string;
+  current_step: number;
+  status: "active" | "completed" | "replied" | "bounced" | "unsubscribed";
+  next_send_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LeadSegment = {
+  id: string;
+  user_id: string;
+  name: string;
+  description: string | null;
+  filters: SegmentFilter[];
+  match_type: "all" | "any";
+  lead_count: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SegmentFilter = {
+  field: string;
+  operator: "eq" | "neq" | "gt" | "gte" | "lt" | "lte" | "contains" | "not_contains" | "starts_with" | "in" | "not_in" | "is_null" | "is_not_null";
+  value: string | number | string[];
+};
+
+export type CrmWorkflow = {
+  id: string;
+  user_id: string;
+  name: string;
+  status: "active" | "paused" | "draft";
+  trigger: WorkflowTrigger;
+  actions: WorkflowAction[];
+  run_count: number;
+  last_run_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type WorkflowTrigger = {
+  type: "lead_created" | "lead_score_changed" | "lead_status_changed" | "deal_stage_changed" | "deal_created" | "task_due" | "email_replied";
+  conditions: Record<string, unknown>;
+};
+
+export type WorkflowAction = {
+  type: "update_lead" | "update_deal" | "create_task" | "send_email" | "add_tag" | "enroll_sequence" | "notify" | "webhook";
+  config: Record<string, unknown>;
+  order: number;
+};
+
 export type Agent = {
   id: string;
   user_id: string;
