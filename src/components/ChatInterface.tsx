@@ -15,6 +15,7 @@ import ClaudeCodeMessage from "@/components/ClaudeCodeMessage";
 import type { ToolEvent } from "@/components/ClaudeCodeMessage";
 import TemplatePicker, { substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
 import GrowthAssessment from "@/components/GrowthAssessment";
+import DealsModal from "@/components/DealsModal";
 import { initializeTemplateRegistry, getTemplatesByCategory, type Template } from "@/lib/templates";
 
 type ChatMessage = {
@@ -1267,6 +1268,8 @@ export default function ChatInterface({
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<string>>(new Set());
   const [pinningId, setPinningId] = useState<string | null>(null);
 
+  // Deals modal
+  const [dealsModalOpen, setDealsModalOpen] = useState(false);
   // Profile modal & context bar
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileContextExpanded, setProfileContextExpanded] = useState(false);
@@ -3701,7 +3704,13 @@ export default function ChatInterface({
                           )}
                         </button>
 
-                        {/* 7. Add files or photos */}
+                        {/* 7. Deals — opens modal */}
+                        <button type="button" onClick={() => { setPlusMenuOpen(false); setDealsModalOpen(true); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <DollarSign className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
+                          Deals
+                        </button>
+
+                        {/* 8. Add files or photos */}
                         <button type="button" onClick={() => { setPlusMenuOpen(false); fileInputRef.current?.click(); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl">
                           <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Add files or photos
@@ -3817,6 +3826,9 @@ export default function ChatInterface({
 
         </div>
       </div>
+
+      {/* Deals Modal */}
+      <DealsModal open={dealsModalOpen} onClose={() => setDealsModalOpen(false)} />
 
       {/* Profile Settings Modal */}
       <ProfileSettingsModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} profile={profileData} onSaved={setProfileData} />
