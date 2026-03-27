@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import { supabase, SocialPost } from "@/lib/supabase";
+import { SocialPost } from "@/lib/supabase";
 import { cn, formatDate } from "@/lib/utils";
 import { PlatformBadge, PlatformIcon } from "./PlatformIcon";
 import {
@@ -257,26 +257,33 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
     const newUrls = [...post.media_urls];
     for (const file of Array.from(files)) {
       try {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) { setUploadError("Not authenticated"); break; }
+        // Step 1: Get signed upload URL (tiny JSON request)
+        const signRes = await fetch("/api/content/media/sign", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ fileName: file.name, contentType: file.type }),
+        });
+        if (!signRes.ok) {
+          const err = await signRes.json().catch(() => ({ error: `Sign failed (${signRes.status})` }));
+          setUploadError(err.error || `Sign failed (${signRes.status})`);
+          break;
+        }
+        const { signedUrl, publicUrl } = await signRes.json();
 
-        const ext = file.name.split(".").pop() || "bin";
-        const filePath = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+        // Step 2: Upload directly to Supabase Storage
+        const uploadRes = await fetch(signedUrl, {
+          method: "PUT",
+          headers: { "Content-Type": file.type, "x-upsert": "false" },
+          body: file,
+        });
 
-        const { error: storageErr } = await supabase.storage
-          .from("content-media")
-          .upload(filePath, file, { contentType: file.type, upsert: false });
-
-        if (storageErr) {
-          setUploadError(storageErr.message);
+        if (!uploadRes.ok) {
+          const errText = await uploadRes.text().catch(() => `Upload failed (${uploadRes.status})`);
+          setUploadError(errText || `Upload failed (${uploadRes.status})`);
           break;
         }
 
-        const { data: urlData } = supabase.storage
-          .from("content-media")
-          .getPublicUrl(filePath);
-
-        newUrls.push(urlData.publicUrl);
+        newUrls.push(publicUrl);
       } catch (err) {
         setUploadError(err instanceof Error ? err.message : "Upload failed — check connection");
       }
