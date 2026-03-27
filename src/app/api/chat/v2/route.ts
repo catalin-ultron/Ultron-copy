@@ -502,6 +502,17 @@ export async function POST(req: Request) {
       last.content = message;
     }
 
+    // Trim to last 10 turns to control context size and cost.
+    // Keeps the most recent and relevant context without sending the entire history.
+    const MAX_HISTORY_TURNS = 10;
+    if (messages.length > MAX_HISTORY_TURNS) {
+      messages.splice(0, messages.length - MAX_HISTORY_TURNS);
+      // Ensure first message is a user message (Anthropic requires it)
+      if (messages[0]?.role === "assistant") {
+        messages.shift();
+      }
+    }
+
     // Ensure messages start with user (Anthropic requirement)
     if (messages.length > 0 && messages[0].role !== "user") {
       messages.shift();
@@ -596,7 +607,7 @@ RULES:
       return false;
     });
     const selectedModel = pickModel(message, isFreeUser, canvasType);
-    const maxTokens = canvasType ? 8192 : 4096;
+    const maxTokens = canvasType ? 8192 : 2048;
 
     // ── Build the response stream ───────────────────────────────────────
     const stream = new ReadableStream({
@@ -695,9 +706,15 @@ RULES:
               { type: "text", text: systemPrompt, cache_control: { type: "ephemeral" } },
             ];
 
+            // On middle tool-routing rounds (2 to MAX-2), use Haiku (3.75x cheaper).
+            // First 2 rounds and last 2 rounds stay on Sonnet for quality.
+            const isMiddleRound = toolRound >= 2 && toolRound <= MAX_TOOL_ROUNDS - 2;
+            const roundModel = (isMiddleRound && !canvasType) ? MODEL_HAIKU : selectedModel;
+            const roundMaxTokens = roundModel === MODEL_HAIKU ? Math.min(maxTokens, 1024) : maxTokens;
+
             const body: Record<string, unknown> = {
-              model: selectedModel,
-              max_tokens: maxTokens,
+              model: roundModel,
+              max_tokens: roundMaxTokens,
               system: systemBlocks,
               messages: anthropicMessages,
               stream: true,
@@ -707,24 +724,43 @@ RULES:
               body.tools = anthropicTools;
             }
 
-            const response = await fetch(ANTHROPIC_API_URL, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-api-key": anthropicKey,
-                "anthropic-version": "2023-06-01",
-                "anthropic-beta": "prompt-caching-2024-07-31",
-              },
-              body: JSON.stringify(body),
-            });
+            // Retry with exponential backoff on 429/529
+            let response: Response | null = null;
+            const MAX_RETRIES = 3;
+            const requestHeaders = {
+              "Content-Type": "application/json",
+              "x-api-key": anthropicKey,
+              "anthropic-version": "2023-06-01",
+              "anthropic-beta": "prompt-caching-2024-07-31",
+            };
+            const requestBody = JSON.stringify(body);
 
-            if (!response.ok) {
-              const errText = await response.text();
-              console.error(`[Chat v2] Anthropic error ${response.status}:`, errText.slice(0, 500));
+            for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+              response = await fetch(ANTHROPIC_API_URL, {
+                method: "POST",
+                headers: requestHeaders,
+                body: requestBody,
+              });
+
+              if (response.ok || (response.status !== 429 && response.status !== 529)) {
+                break; // Success or non-retryable error
+              }
+
+              if (attempt < MAX_RETRIES) {
+                const delay = Math.pow(2, attempt + 1) * 1000; // 2s, 4s, 8s
+                console.warn(`[Chat v2] Retrying after ${response.status} (attempt ${attempt + 1}/${MAX_RETRIES}, waiting ${delay}ms)`);
+                controller.enqueue(sse({ status: "Service busy, retrying..." }));
+                await new Promise((resolve) => setTimeout(resolve, delay));
+              }
+            }
+
+            if (!response!.ok) {
+              const errText = await response!.text();
+              console.error(`[Chat v2] Anthropic error ${response!.status}:`, errText.slice(0, 500));
               let userMsg = "Sorry, I encountered an error. Please try again.";
-              if (response.status === 429) {
+              if (response!.status === 429) {
                 userMsg = "I'm being rate-limited right now. Please wait a moment and try again.";
-              } else if (response.status === 529) {
+              } else if (response!.status === 529) {
                 userMsg = "The AI service is temporarily overloaded. Please try again in a moment.";
               }
               fullResponse += userMsg;
@@ -743,7 +779,7 @@ RULES:
               return;
             }
 
-            if (!response.body) {
+            if (!response!.body) {
               controller.enqueue(sse({ text: "No response received." }));
               controller.enqueue(encoder.encode("data: [DONE]\n\n"));
               controller.close();
@@ -751,7 +787,7 @@ RULES:
             }
 
             // ── Parse Anthropic SSE stream ────────────────────────────
-            const reader = response.body.getReader();
+            const reader = response!.body!.getReader();
             const decoder = new TextDecoder();
             let buffer = "";
             let assistantText = "";
@@ -1011,10 +1047,16 @@ RULES:
                   }));
                 }
 
+                // Cap tool results to prevent runaway context growth across rounds
+                const MAX_TOOL_RESULT_CHARS = 1500;
+                const truncatedResult = toolResultForModel.length > MAX_TOOL_RESULT_CHARS
+                  ? toolResultForModel.slice(0, MAX_TOOL_RESULT_CHARS) + "\n...[truncated]"
+                  : toolResultForModel;
+
                 toolResults.push({
                   type: "tool_result",
                   tool_use_id: tb.id!,
-                  content: toolResultForModel,
+                  content: truncatedResult,
                 });
 
                 // Emit tool end event
