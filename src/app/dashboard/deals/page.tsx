@@ -5,12 +5,9 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Deal } from "@/lib/supabase";
 import DealPipeline from "@/components/DealPipeline";
-import { DEMO_DEALS, isDemoDismissed, dismissDemo } from "@/lib/demo-data";
+import { DEMO_DEALS } from "@/lib/demo-data";
 import { formatCurrency } from "@/lib/utils";
 import {
-  Handshake,
-  ArrowRight,
-  MessageSquare,
   DollarSign,
   TrendingUp,
   Target,
@@ -59,7 +56,7 @@ export default function DealsPage() {
     if (data && data.length > 0) {
       setDeals(data);
       setUsingDemo(false);
-    } else if (!isDemoDismissed("deals")) {
+    } else {
       setDeals(DEMO_DEALS);
       setUsingDemo(true);
     }
@@ -177,11 +174,22 @@ export default function DealsPage() {
 
   return (
     <div className="p-6 lg:p-8 space-y-6">
-      <div>
-        <h1 className="text-2xl font-heading font-bold text-white">Deal Pipeline</h1>
-        <p className="text-text-secondary text-sm mt-1">
-          Track and manage your sales pipeline with Deal Closer
-        </p>
+      <div className="flex items-start justify-between">
+        <div>
+          <h1 className="text-2xl font-heading font-bold text-white">Deal Pipeline</h1>
+          <p className="text-text-secondary text-sm mt-1">
+            Track and manage your sales pipeline with Deal Closer
+          </p>
+        </div>
+        {!revenue && (
+          <button
+            onClick={() => window.open("https://dashboard.stripe.com/apikeys", "_blank")}
+            className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] text-white hover:bg-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all"
+          >
+            <DollarSign className="w-4 h-4 text-[#DA4E24]" />
+            Connect Stripe
+          </button>
+        )}
       </div>
 
       {/* Demo banner */}
@@ -190,39 +198,16 @@ export default function DealsPage() {
           <p className="text-sm text-[rgba(255,255,255,0.80)]">
             <span className="font-heading font-semibold text-[#DA4E24]">Demo data</span> — sample deals to help you explore. They disappear when you add your own.
           </p>
-          <button
-            onClick={() => {
-              dismissDemo("deals");
-              setDeals([]);
-              setUsingDemo(false);
-            }}
-            className="shrink-0 ml-4 text-xs text-[rgba(255,255,255,0.60)] hover:text-white border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-1.5 hover:bg-[rgba(255,255,255,0.05)] transition-colors"
+          <Link
+            href="/dashboard/chat?department=sales"
+            className="shrink-0 ml-4 text-xs text-white bg-[#DA4E24] hover:bg-[#DA4E24]/80 rounded-lg px-3 py-1.5 transition-colors font-medium"
           >
-            Dismiss
-          </button>
+            Start closing deals
+          </Link>
         </div>
       )}
 
-      {deals.length === 0 ? (
-        <div className="card p-12 text-center">
-          <Handshake className="w-12 h-12 text-text-tertiary mx-auto mb-4" />
-          <h2 className="text-lg font-heading font-semibold text-white mb-2">
-            No deals yet
-          </h2>
-          <p className="text-text-secondary text-sm max-w-md mx-auto mb-6">
-            Tell Ultron about your prospects. Deals will appear in your pipeline automatically.
-          </p>
-          <Link
-            href="/dashboard/chat?department=sales"
-            className="btn-primary inline-flex items-center gap-2 text-sm"
-          >
-            <MessageSquare className="w-4 h-4" />
-            Start closing deals
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-      ) : (
-        <>
+      <>
           {/* ─── Revenue headline ───────────────────────────────────────────── */}
           <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-5">
             <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-8">
@@ -420,7 +405,6 @@ export default function DealsPage() {
           {/* ─── Kanban ────────────────────────────────────────────────────── */}
           <DealPipeline deals={deals} onUpdate={usingDemo ? () => {} : fetchDeals} />
         </>
-      )}
     </div>
   );
 }
