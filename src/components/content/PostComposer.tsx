@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { PlatformIcon, getPlatformMeta } from "./PlatformIcon";
-import { SocialAccount } from "@/lib/supabase";
+import { supabase, SocialAccount } from "@/lib/supabase";
 import DateTimePicker from "./DateTimePicker";
 import RichTextEditor from "./RichTextEditor";
 
@@ -72,32 +72,39 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
 
 
   const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
 
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>, type: "image" | "video") => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
     e.target.value = "";
     setUploading(true);
+    setUploadError(null);
     try {
       for (const file of Array.from(files)) {
-        // Use local blob URL for immediate preview, and attempt server upload in parallel
-        const blobUrl = URL.createObjectURL(file);
-        setMediaFiles((prev) => [...prev, { name: file.name, type, url: blobUrl }]);
+        const ext = file.name.split(".").pop() || "bin";
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) { setUploadError("Not authenticated"); break; }
 
-        // Try server upload in background — replace blob URL with permanent URL if successful
-        const formData = new FormData();
-        formData.append("file", file);
-        fetch("/api/content/media", { method: "POST", body: formData })
-          .then(async (res) => {
-            if (res.ok) {
-              const { media } = await res.json();
-              if (media?.file_url) {
-                setMediaFiles((prev) => prev.map((f) => f.url === blobUrl ? { ...f, url: media.file_url } : f));
-              }
-            }
-          })
-          .catch(() => { /* keep blob URL as fallback */ });
+        const filePath = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+        const { error: storageErr } = await supabase.storage
+          .from("content-media")
+          .upload(filePath, file, { contentType: file.type, upsert: false });
+
+        if (storageErr) {
+          setUploadError(storageErr.message);
+          break;
+        }
+
+        const { data: urlData } = supabase.storage
+          .from("content-media")
+          .getPublicUrl(filePath);
+
+        setMediaFiles((prev) => [...prev, { name: file.name, type, url: urlData.publicUrl }]);
       }
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
     }
@@ -220,6 +227,11 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
               </div>
             ))}
           </div>
+        )}
+
+        {/* Upload error */}
+        {uploadError && (
+          <p className="text-[10px] text-red-400 pb-2">{uploadError}</p>
         )}
 
         {/* Media upload buttons */}

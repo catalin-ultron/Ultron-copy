@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import { SocialPost } from "@/lib/supabase";
+import { supabase, SocialPost } from "@/lib/supabase";
 import { cn, formatDate } from "@/lib/utils";
 import { PlatformBadge, PlatformIcon } from "./PlatformIcon";
 import {
@@ -256,17 +256,27 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
 
     const newUrls = [...post.media_urls];
     for (const file of Array.from(files)) {
-      const formData = new FormData();
-      formData.append("file", file);
       try {
-        const res = await fetch("/api/content/media", { method: "POST", body: formData });
-        if (res.ok) {
-          const { media } = await res.json();
-          if (media?.file_url) newUrls.push(media.file_url);
-        } else {
-          const err = await res.json().catch(() => ({ error: `Upload failed (${res.status})` }));
-          setUploadError(err.error || `Upload failed (${res.status})`);
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) { setUploadError("Not authenticated"); break; }
+
+        const ext = file.name.split(".").pop() || "bin";
+        const filePath = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+
+        const { error: storageErr } = await supabase.storage
+          .from("content-media")
+          .upload(filePath, file, { contentType: file.type, upsert: false });
+
+        if (storageErr) {
+          setUploadError(storageErr.message);
+          break;
         }
+
+        const { data: urlData } = supabase.storage
+          .from("content-media")
+          .getPublicUrl(filePath);
+
+        newUrls.push(urlData.publicUrl);
       } catch (err) {
         setUploadError(err instanceof Error ? err.message : "Upload failed — check connection");
       }
