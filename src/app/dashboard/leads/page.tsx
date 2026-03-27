@@ -336,14 +336,26 @@ export default function LeadsPage() {
               <p className="text-[rgba(255,255,255,0.60)] text-sm max-w-md mx-auto mb-6">
                 Your agents will populate leads here as they prospect. You can also ask Ultron to find leads via Chat.
               </p>
-              <Link
-                href="/dashboard/chat?department=sales"
-                className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all"
-              >
-                <MessageSquare className="w-4 h-4" />
-                Find leads with Ultron
-                <ArrowRight className="w-4 h-4" />
-              </Link>
+              <div className="flex items-center gap-3 justify-center">
+                <Link
+                  href="/dashboard/chat?department=sales"
+                  className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all"
+                >
+                  <MessageSquare className="w-4 h-4" />
+                  Find leads with Ultron
+                  <ArrowRight className="w-4 h-4" />
+                </Link>
+                <button
+                  onClick={async () => {
+                    const res = await fetch("/api/crm/seed-demo", { method: "POST" });
+                    if (res.ok) window.location.reload();
+                  }}
+                  className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.80)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
+                >
+                  <Zap className="w-4 h-4" />
+                  Load Demo Data
+                </button>
+              </div>
             </div>
           ) : (
             <LeadsTable leads={leads} />
