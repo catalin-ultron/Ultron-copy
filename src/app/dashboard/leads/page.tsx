@@ -9,13 +9,12 @@ import SegmentBuilder from "@/components/crm/SegmentBuilder";
 import EmailSequenceBuilder from "@/components/crm/EmailSequenceBuilder";
 import WorkflowBuilder from "@/components/crm/WorkflowBuilder";
 import DeduplicatePanel from "@/components/crm/DeduplicatePanel";
-import { DEMO_LEADS, DEMO_SEGMENTS, DEMO_SEQUENCES, DEMO_WORKFLOWS, isDemoDismissed, dismissDemo } from "@/lib/demo-data";
+import { DEMO_LEADS, DEMO_SEGMENTS, DEMO_SEQUENCES, DEMO_WORKFLOWS } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
 import {
   Target,
   Download,
-  ArrowRight,
-  MessageSquare,
+  Upload,
   Users,
   TrendingUp,
   Filter,
@@ -44,6 +43,7 @@ export default function LeadsPage() {
   const [tab, setTab] = useState<Tab>("leads");
   const [showDedup, setShowDedup] = useState(false);
   const [usingDemo, setUsingDemo] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   // Segments
   const [segments, setSegments] = useState<LeadSegment[]>([]);
@@ -90,7 +90,7 @@ export default function LeadsPage() {
       if (fetchedLeads.length > 0) {
         setLeads(fetchedLeads);
         setUsingDemo(false);
-      } else if (!isDemoDismissed("leads")) {
+      } else {
         setLeads(DEMO_LEADS);
         setUsingDemo(true);
       }
@@ -107,10 +107,10 @@ export default function LeadsPage() {
       if (res.ok) {
         const json = await res.json();
         const fetched = json.segments || [];
-        setSegments(fetched.length > 0 ? fetched : (isDemoDismissed("segments") ? [] : DEMO_SEGMENTS));
+        setSegments(fetched.length > 0 ? fetched : DEMO_SEGMENTS);
       }
     } catch {
-      if (!isDemoDismissed("segments")) setSegments(DEMO_SEGMENTS);
+      setSegments(DEMO_SEGMENTS);
     }
     setSegmentsLoading(false);
   }, []);
@@ -123,10 +123,10 @@ export default function LeadsPage() {
       if (res.ok) {
         const json = await res.json();
         const fetched = json.sequences || [];
-        setSequences(fetched.length > 0 ? fetched : (isDemoDismissed("sequences") ? [] : DEMO_SEQUENCES));
+        setSequences(fetched.length > 0 ? fetched : DEMO_SEQUENCES);
       }
     } catch {
-      if (!isDemoDismissed("sequences")) setSequences(DEMO_SEQUENCES);
+      setSequences(DEMO_SEQUENCES);
     }
     setSequencesLoading(false);
   }, []);
@@ -139,10 +139,10 @@ export default function LeadsPage() {
       if (res.ok) {
         const json = await res.json();
         const fetched = json.workflows || [];
-        setWorkflows(fetched.length > 0 ? fetched : (isDemoDismissed("workflows") ? [] : DEMO_WORKFLOWS));
+        setWorkflows(fetched.length > 0 ? fetched : DEMO_WORKFLOWS);
       }
     } catch {
-      if (!isDemoDismissed("workflows")) setWorkflows(DEMO_WORKFLOWS);
+      setWorkflows(DEMO_WORKFLOWS);
     }
     setWorkflowsLoading(false);
   }, []);
@@ -242,6 +242,65 @@ export default function LeadsPage() {
     URL.revokeObjectURL(url);
   }
 
+  async function importCSV(file: File) {
+    setImporting(true);
+    try {
+      const text = await file.text();
+      const lines = text.split("\n").filter((l) => l.trim());
+      if (lines.length < 2) { setImporting(false); return; }
+
+      const headers = lines[0].split(",").map((h) => h.replace(/"/g, "").trim().toLowerCase());
+      const rows: Partial<Lead>[] = [];
+
+      for (let i = 1; i < lines.length; i++) {
+        const values = lines[i].match(/(".*?"|[^,]+)/g)?.map((v) => v.replace(/^"|"$/g, "").trim()) || [];
+        const row: Record<string, string> = {};
+        headers.forEach((h, idx) => { row[h] = values[idx] || ""; });
+
+        rows.push({
+          name: row.name || row.full_name || row["full name"] || "",
+          email: row.email || row.email_address || "",
+          title: row.title || row.job_title || row["job title"] || "",
+          company: row.company || row.organization || "",
+          phone: row.phone || row.phone_number || "",
+          location: row.location || row.city || "",
+          industry: row.industry || row.sector || "",
+          score: parseInt(row.score || "50") || 50,
+          status: (row.status as Lead["status"]) || "new",
+          source: row.source || "csv_import",
+        });
+      }
+
+      if (rows.length === 0) { setImporting(false); return; }
+
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) { setImporting(false); return; }
+
+      const leadsToInsert = rows
+        .filter((r) => r.name || r.email)
+        .map((r) => ({ ...r, user_id: session.user.id }));
+
+      const { error } = await supabase.from("leads").insert(leadsToInsert);
+      if (error) {
+        console.error("CSV import error:", error.message);
+      } else {
+        // Refresh leads
+        const { data } = await supabase
+          .from("leads")
+          .select("*")
+          .eq("user_id", session.user.id)
+          .order("created_at", { ascending: false });
+        if (data && data.length > 0) {
+          setLeads(data);
+          setUsingDemo(false);
+        }
+      }
+    } catch (err) {
+      console.error("CSV import failed:", err);
+    }
+    setImporting(false);
+  }
+
   // Computed stats
   const newLeads = leads.filter((l) => l.status === "new").length;
   const hotLeads = leads.filter((l) => l.score >= 80).length;
@@ -276,6 +335,20 @@ export default function LeadsPage() {
             <Copy className="w-3.5 h-3.5" />
             Deduplicate
           </button>
+          <label className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.80)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors cursor-pointer">
+            {importing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
+            Import CSV
+            <input
+              type="file"
+              accept=".csv"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) importCSV(file);
+                e.target.value = "";
+              }}
+            />
+          </label>
           {leads.length > 0 && (
             <button
               onClick={exportCSV}
@@ -314,7 +387,7 @@ export default function LeadsPage() {
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
-              <MessageSquare className="w-3.5 h-3.5 text-[rgba(255,255,255,0.60)]" />
+              <Mail className="w-3.5 h-3.5 text-[rgba(255,255,255,0.60)]" />
               <span className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading uppercase tracking-wider">Engaged</span>
             </div>
             <div className="text-xl font-heading font-bold text-white">{replied}</div>
@@ -349,50 +422,20 @@ export default function LeadsPage() {
       {usingDemo && (
         <div className="flex items-center justify-between rounded-xl border border-[#DA4E24]/30 bg-[#DA4E24]/5 px-4 py-3">
           <p className="text-sm text-[rgba(255,255,255,0.80)]">
-            <span className="font-heading font-semibold text-[#DA4E24]">Demo data</span> — this is sample data to help you explore. It will disappear when you add your own leads.
+            <span className="font-heading font-semibold text-[#DA4E24]">Sample data</span> — explore the CRM with demo leads. Your real data will replace this automatically.
           </p>
-          <button
-            onClick={() => {
-              dismissDemo("leads");
-              dismissDemo("segments");
-              dismissDemo("sequences");
-              dismissDemo("workflows");
-              setLeads([]);
-              setSegments([]);
-              setSequences([]);
-              setWorkflows([]);
-              setUsingDemo(false);
-            }}
-            className="shrink-0 ml-4 text-xs text-[rgba(255,255,255,0.60)] hover:text-white border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-1.5 hover:bg-[rgba(255,255,255,0.05)] transition-colors"
+          <Link
+            href="/dashboard/chat?department=sales"
+            className="shrink-0 ml-4 text-xs text-[#DA4E24] hover:text-white border border-[#DA4E24]/30 rounded-lg px-3 py-1.5 hover:bg-[#DA4E24]/10 transition-colors font-medium"
           >
-            Dismiss
-          </button>
+            Start finding leads
+          </Link>
         </div>
       )}
 
       {/* ═══ LEADS TAB ═══ */}
       {tab === "leads" && (
-        <>
-          {leads.length === 0 ? (
-            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
-              <Target className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
-              <h2 className="text-lg font-heading font-semibold text-white mb-2">No leads yet</h2>
-              <p className="text-[rgba(255,255,255,0.60)] text-sm max-w-md mx-auto mb-6">
-                Your agents will populate leads here as they prospect. You can also ask Ultron to find leads via Chat.
-              </p>
-              <Link
-                href="/dashboard/chat?department=sales"
-                className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all"
-              >
-                <MessageSquare className="w-4 h-4" />
-                Find leads with Ultron
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          ) : (
-            <LeadsTable leads={leads} />
-          )}
-        </>
+        <LeadsTable leads={leads} />
       )}
 
       {/* ═══ SEGMENTS TAB ═══ */}
