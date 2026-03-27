@@ -558,6 +558,36 @@ function OnboardingWizard({ open, onClose, firstName, onOpenProfile, onOpenTempl
       buttonLabel: "Go to Agents",
       action: () => { onClose(); router.push("/dashboard/agents"); },
     },
+    {
+      icon: Newspaper,
+      title: "Manage your content and social media",
+      subtitle: "Plan, schedule, and publish across all your channels",
+      description: "The Content Hub gives you a full publishing workflow:",
+      bullets: [
+        "Connect your social accounts (X, LinkedIn, Instagram, Facebook, TikTok, YouTube)",
+        "Create and schedule posts with a visual calendar",
+        "Preview how your content will look on each platform",
+        "Track performance with built-in analytics",
+      ],
+      footer: "You can also ask me to draft posts, repurpose content across platforms, or build a content calendar for you. Everything lives in one place.",
+      buttonLabel: "Go to Content Hub",
+      action: () => { onClose(); router.push("/dashboard/content"); },
+    },
+    {
+      icon: Users,
+      title: "Track your leads and deals",
+      subtitle: "A lightweight CRM built into your workspace",
+      description: "Manage your pipeline without leaving Ultron:",
+      bullets: [
+        "Add and organize leads with status tracking",
+        "Create deals and move them through your pipeline",
+        "Log activities, tasks, and follow-ups",
+        "Connect HubSpot, Apollo, or Apify for enrichment",
+      ],
+      footer: "You can also ask me to find leads, enrich contacts, create outreach sequences, or update your pipeline directly from chat.",
+      buttonLabel: "Go to CRM",
+      action: () => { onClose(); router.push("/dashboard/leads"); },
+    },
   ];
 
   return (

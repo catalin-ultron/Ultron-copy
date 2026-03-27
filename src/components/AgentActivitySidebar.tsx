@@ -1048,7 +1048,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                     return (
                       <div
                         key={task.id}
-                        className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] overflow-hidden"
+                        className="relative rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]"
                       >
                         <div className="px-3 py-2.5">
                           {/* Header row */}
@@ -1093,7 +1093,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                                   <MoreHorizontal className="w-3 h-3" />
                                 </button>
                                 {taskMenuOpen === task.id && (
-                                  <div className="absolute right-0 top-full mt-1 z-50 w-32 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-lg shadow-[0_8px_32px_rgba(0,0,0,0.5)] overflow-hidden">
+                                  <div className="absolute right-0 bottom-full mb-1 z-50 w-32 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-lg shadow-[0_8px_32px_rgba(0,0,0,0.5)]">
                                     <button
                                       onClick={() => handleRunNow(task.id)}
                                       className="w-full px-3 py-1.5 text-left text-[11px] text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.06)] flex items-center gap-2"
