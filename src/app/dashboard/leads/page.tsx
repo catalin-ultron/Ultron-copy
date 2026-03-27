@@ -9,6 +9,7 @@ import SegmentBuilder from "@/components/crm/SegmentBuilder";
 import EmailSequenceBuilder from "@/components/crm/EmailSequenceBuilder";
 import WorkflowBuilder from "@/components/crm/WorkflowBuilder";
 import DeduplicatePanel from "@/components/crm/DeduplicatePanel";
+import { DEMO_LEADS, DEMO_SEGMENTS, DEMO_SEQUENCES, DEMO_WORKFLOWS, isDemoDismissed, dismissDemo } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
 import {
   Target,
@@ -43,6 +44,7 @@ export default function LeadsPage() {
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<Tab>("leads");
   const [showDedup, setShowDedup] = useState(false);
+  const [usingDemo, setUsingDemo] = useState(false);
 
   // Segments
   const [segments, setSegments] = useState<LeadSegment[]>([]);
@@ -68,13 +70,14 @@ export default function LeadsPage() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { setLoading(false); return; }
 
+      let fetchedLeads: Lead[] = [];
       try {
         const res = await fetch("/api/mc/leads", {
           headers: { Authorization: `Bearer ${session.access_token}` },
         });
         if (res.ok) {
           const json = await res.json();
-          setLeads(json.leads || []);
+          fetchedLeads = json.leads || [];
         }
       } catch {
         const { data } = await supabase
@@ -82,7 +85,15 @@ export default function LeadsPage() {
           .select("*")
           .eq("user_id", session.user.id)
           .order("created_at", { ascending: false });
-        if (data) setLeads(data);
+        if (data) fetchedLeads = data;
+      }
+
+      if (fetchedLeads.length > 0) {
+        setLeads(fetchedLeads);
+        setUsingDemo(false);
+      } else if (!isDemoDismissed("leads")) {
+        setLeads(DEMO_LEADS);
+        setUsingDemo(true);
       }
       setLoading(false);
     }
@@ -96,9 +107,12 @@ export default function LeadsPage() {
       const res = await fetch("/api/crm/segments");
       if (res.ok) {
         const json = await res.json();
-        setSegments(json.segments || []);
+        const fetched = json.segments || [];
+        setSegments(fetched.length > 0 ? fetched : (isDemoDismissed("segments") ? [] : DEMO_SEGMENTS));
       }
-    } catch { /* ignore */ }
+    } catch {
+      if (!isDemoDismissed("segments")) setSegments(DEMO_SEGMENTS);
+    }
     setSegmentsLoading(false);
   }, []);
 
@@ -109,9 +123,12 @@ export default function LeadsPage() {
       const res = await fetch("/api/crm/sequences");
       if (res.ok) {
         const json = await res.json();
-        setSequences(json.sequences || []);
+        const fetched = json.sequences || [];
+        setSequences(fetched.length > 0 ? fetched : (isDemoDismissed("sequences") ? [] : DEMO_SEQUENCES));
       }
-    } catch { /* ignore */ }
+    } catch {
+      if (!isDemoDismissed("sequences")) setSequences(DEMO_SEQUENCES);
+    }
     setSequencesLoading(false);
   }, []);
 
@@ -122,9 +139,12 @@ export default function LeadsPage() {
       const res = await fetch("/api/crm/workflows");
       if (res.ok) {
         const json = await res.json();
-        setWorkflows(json.workflows || []);
+        const fetched = json.workflows || [];
+        setWorkflows(fetched.length > 0 ? fetched : (isDemoDismissed("workflows") ? [] : DEMO_WORKFLOWS));
       }
-    } catch { /* ignore */ }
+    } catch {
+      if (!isDemoDismissed("workflows")) setWorkflows(DEMO_WORKFLOWS);
+    }
     setWorkflowsLoading(false);
   }, []);
 
@@ -326,6 +346,31 @@ export default function LeadsPage() {
         })}
       </div>
 
+      {/* Demo banner */}
+      {usingDemo && (
+        <div className="flex items-center justify-between rounded-xl border border-[#DA4E24]/30 bg-[#DA4E24]/5 px-4 py-3">
+          <p className="text-sm text-[rgba(255,255,255,0.80)]">
+            <span className="font-heading font-semibold text-[#DA4E24]">Demo data</span> — this is sample data to help you explore. It will disappear when you add your own leads.
+          </p>
+          <button
+            onClick={() => {
+              dismissDemo("leads");
+              dismissDemo("segments");
+              dismissDemo("sequences");
+              dismissDemo("workflows");
+              setLeads([]);
+              setSegments([]);
+              setSequences([]);
+              setWorkflows([]);
+              setUsingDemo(false);
+            }}
+            className="shrink-0 ml-4 text-xs text-[rgba(255,255,255,0.60)] hover:text-white border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-1.5 hover:bg-[rgba(255,255,255,0.05)] transition-colors"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
       {/* ═══ LEADS TAB ═══ */}
       {tab === "leads" && (
         <>
@@ -336,26 +381,14 @@ export default function LeadsPage() {
               <p className="text-[rgba(255,255,255,0.60)] text-sm max-w-md mx-auto mb-6">
                 Your agents will populate leads here as they prospect. You can also ask Ultron to find leads via Chat.
               </p>
-              <div className="flex items-center gap-3 justify-center">
-                <Link
-                  href="/dashboard/chat?department=sales"
-                  className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all"
-                >
-                  <MessageSquare className="w-4 h-4" />
-                  Find leads with Ultron
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <button
-                  onClick={async () => {
-                    const res = await fetch("/api/crm/seed-demo", { method: "POST" });
-                    if (res.ok) window.location.reload();
-                  }}
-                  className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.80)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
-                >
-                  <Zap className="w-4 h-4" />
-                  Load Demo Data
-                </button>
-              </div>
+              <Link
+                href="/dashboard/chat?department=sales"
+                className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all"
+              >
+                <MessageSquare className="w-4 h-4" />
+                Find leads with Ultron
+                <ArrowRight className="w-4 h-4" />
+              </Link>
             </div>
           ) : (
             <LeadsTable leads={leads} />

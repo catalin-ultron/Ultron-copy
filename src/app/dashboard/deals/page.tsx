@@ -6,6 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { Deal } from "@/lib/supabase";
 import DealPipeline from "@/components/DealPipeline";
 import PipelineVelocity from "@/components/crm/PipelineVelocity";
+import { DEMO_DEALS, isDemoDismissed, dismissDemo } from "@/lib/demo-data";
 import { formatCurrency } from "@/lib/utils";
 import {
   Handshake,
@@ -19,6 +20,7 @@ import {
 export default function DealsPage() {
   const [deals, setDeals] = useState<Deal[]>([]);
   const [loading, setLoading] = useState(true);
+  const [usingDemo, setUsingDemo] = useState(false);
 
   const [userId, setUserId] = useState<string | null>(null);
 
@@ -37,7 +39,13 @@ export default function DealsPage() {
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
-    if (data) setDeals(data);
+    if (data && data.length > 0) {
+      setDeals(data);
+      setUsingDemo(false);
+    } else if (!isDemoDismissed("deals")) {
+      setDeals(DEMO_DEALS);
+      setUsingDemo(true);
+    }
     setLoading(false);
   }, [userId]);
 
@@ -75,6 +83,25 @@ export default function DealsPage() {
           Track and manage your sales pipeline with Deal Closer
         </p>
       </div>
+
+      {/* Demo banner */}
+      {usingDemo && (
+        <div className="flex items-center justify-between rounded-xl border border-[#DA4E24]/30 bg-[#DA4E24]/5 px-4 py-3">
+          <p className="text-sm text-[rgba(255,255,255,0.80)]">
+            <span className="font-heading font-semibold text-[#DA4E24]">Demo data</span> — sample deals to help you explore. They disappear when you add your own.
+          </p>
+          <button
+            onClick={() => {
+              dismissDemo("deals");
+              setDeals([]);
+              setUsingDemo(false);
+            }}
+            className="shrink-0 ml-4 text-xs text-[rgba(255,255,255,0.60)] hover:text-white border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-1.5 hover:bg-[rgba(255,255,255,0.05)] transition-colors"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {deals.length === 0 ? (
         <div className="card p-12 text-center">
@@ -134,10 +161,10 @@ export default function DealsPage() {
           </div>
 
           {/* Pipeline Velocity */}
-          {userId && <PipelineVelocity userId={userId} />}
+          {userId && !usingDemo && <PipelineVelocity userId={userId} />}
 
           {/* Kanban */}
-          <DealPipeline deals={deals} onUpdate={fetchDeals} />
+          <DealPipeline deals={deals} onUpdate={usingDemo ? () => {} : fetchDeals} />
         </>
       )}
     </div>
