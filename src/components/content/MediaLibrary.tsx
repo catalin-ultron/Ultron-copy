@@ -132,7 +132,7 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
           <h3 className="text-sm font-heading font-semibold text-white mb-1">
             {search ? "No results" : "No media yet"}
           </h3>
-          <p className="text-[rgba(255,255,255,0.55)] text-xs">
+          <p className="text-[rgba(255,255,255,0.85)] text-xs">
             {search ? "Try a different search term" : "Upload images and videos for your posts"}
           </p>
         </div>
@@ -187,8 +187,8 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
                 </div>
 
                 <div className="p-2">
-                  <p className="text-[10px] text-white/50 truncate">{item.file_name}</p>
-                  <p className="text-[9px] text-white/20">{formatFileSize(item.file_size)}</p>
+                  <p className="text-[10px] text-white/80 truncate">{item.file_name}</p>
+                  <p className="text-[9px] text-white/60">{formatFileSize(item.file_size)}</p>
                 </div>
               </div>
             );
@@ -199,13 +199,13 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
           <table className="w-full">
             <thead>
               <tr className="border-b border-[rgba(255,255,255,0.06)]">
-                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
+                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.85)]">
                   File
                 </th>
-                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
+                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.85)]">
                   Type
                 </th>
-                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.45)]">
+                <th className="text-left px-4 py-2.5 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.85)]">
                   Size
                 </th>
                 <th className="w-20" />
@@ -239,8 +239,8 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
                         <span className="text-xs text-white truncate max-w-[200px]">{item.file_name}</span>
                       </div>
                     </td>
-                    <td className="px-4 py-2.5 text-[11px] text-white/40 capitalize">{item.file_type}</td>
-                    <td className="px-4 py-2.5 text-[11px] text-white/40 tabular-nums">{formatFileSize(item.file_size)}</td>
+                    <td className="px-4 py-2.5 text-[11px] text-white/70 capitalize">{item.file_type}</td>
+                    <td className="px-4 py-2.5 text-[11px] text-white/70 tabular-nums">{formatFileSize(item.file_size)}</td>
                     <td className="px-2 py-2.5">
                       <div className="flex items-center gap-1">
                         <button
@@ -271,7 +271,7 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
         </div>
       )}
 
-      <p className="text-[10px] text-white/20 text-center">
+      <p className="text-[10px] text-white/60 text-center">
         {filtered.length} file{filtered.length !== 1 ? "s" : ""}
         {search ? ` matching "${search}"` : ""}
       </p>

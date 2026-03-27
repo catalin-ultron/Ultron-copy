@@ -47,7 +47,7 @@ export default function ConnectAccountsWizard({ accounts, onConnect, onDisconnec
         <div className="flex items-center justify-between px-6 pt-6 pb-4">
           <div>
             <h2 className="text-lg font-heading font-bold text-white">Social Accounts</h2>
-            <p className="text-sm text-[rgba(255,255,255,0.60)] mt-0.5">
+            <p className="text-sm text-[rgba(255,255,255,0.85)] mt-0.5">
               Connect your social media platforms to schedule and publish content
             </p>
           </div>
@@ -91,12 +91,12 @@ export default function ConnectAccountsWizard({ accounts, onConnect, onDisconnec
                     <StatusIcon className={cn("w-3.5 h-3.5 shrink-0", status.color)} />
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-[11px] text-[rgba(255,255,255,0.50)]">
+                    <span className="text-[11px] text-[rgba(255,255,255,0.80)]">
                       {meta.label}
                       {account.username && ` · @${account.username}`}
                     </span>
                     {account.last_synced_at && (
-                      <span className="text-[10px] text-[rgba(255,255,255,0.30)] flex items-center gap-1">
+                      <span className="text-[10px] text-[rgba(255,255,255,0.60)] flex items-center gap-1">
                         <Clock className="w-3 h-3" />
                         {new Date(account.last_synced_at).toLocaleDateString()}
                       </span>
@@ -116,7 +116,7 @@ export default function ConnectAccountsWizard({ accounts, onConnect, onDisconnec
                   )}
                   <button
                     onClick={() => onRefresh(account.id)}
-                    className="p-1.5 rounded-lg text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] transition-colors"
+                    className="p-1.5 rounded-lg text-[rgba(255,255,255,0.5)] hover:text-[rgba(255,255,255,0.8)] hover:bg-[rgba(255,255,255,0.05)] transition-colors"
                     title="Sync"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
@@ -144,11 +144,11 @@ export default function ConnectAccountsWizard({ accounts, onConnect, onDisconnec
               >
                 <PlatformIcon provider={provider} size="md" />
                 <div className="flex-1 min-w-0">
-                  <span className="text-sm font-medium text-[rgba(255,255,255,0.60)] group-hover:text-white block">
+                  <span className="text-sm font-medium text-[rgba(255,255,255,0.80)] group-hover:text-white block">
                     {meta.label}
                   </span>
                 </div>
-                <span className="text-[11px] text-[rgba(255,255,255,0.25)] group-hover:text-[rgba(255,255,255,0.50)] transition-colors">
+                <span className="text-[11px] text-[rgba(255,255,255,0.55)] group-hover:text-[rgba(255,255,255,0.80)] transition-colors">
                   Connect
                 </span>
               </button>
@@ -159,13 +159,13 @@ export default function ConnectAccountsWizard({ accounts, onConnect, onDisconnec
         {/* Footer */}
         <div className="border-t border-[rgba(255,255,255,0.08)]" />
         <div className="flex items-center justify-between px-6 py-4">
-          <div className="flex items-center gap-2 text-[rgba(255,255,255,0.3)]">
+          <div className="flex items-center gap-2 text-[rgba(255,255,255,0.60)]">
             <Shield className="w-3.5 h-3.5" />
             <span className="text-[11px]">Secured with OAuth 2.0</span>
           </div>
           <button
             onClick={onClose}
-            className="px-4 py-2 rounded-lg text-sm text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] transition-colors"
+            className="px-4 py-2 rounded-lg text-sm text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] transition-colors"
           >
             Close
           </button>

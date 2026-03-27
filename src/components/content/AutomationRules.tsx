@@ -114,7 +114,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-xs text-[rgba(255,255,255,0.65)]">
+          <p className="text-xs text-[rgba(255,255,255,0.85)]">
             {rules.length} rule{rules.length !== 1 ? "s" : ""} configured
             {" - "}
             {rules.filter((r) => r.is_active).length} active
@@ -145,7 +145,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.65)] uppercase tracking-wider font-heading font-semibold mb-1.5">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-1.5">
                 Name
               </label>
               <input
@@ -156,7 +156,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
               />
             </div>
             <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.65)] uppercase tracking-wider font-heading font-semibold mb-1.5">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-1.5">
                 Description
               </label>
               <input
@@ -170,7 +170,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
 
           {/* Trigger */}
           <div>
-            <label className="block text-[11px] text-[rgba(255,255,255,0.65)] uppercase tracking-wider font-heading font-semibold mb-2">
+            <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
               When this happens (Trigger)
             </label>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
@@ -184,7 +184,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
                       "flex flex-col items-center gap-1.5 p-3 rounded-lg border transition-all text-center",
                       form.trigger_type === t.value
                         ? "border-[#DA4E24]/50 bg-[#DA4E24]/10 text-white"
-                        : "border-[rgba(255,255,255,0.06)] bg-white/[0.02] text-white/40 hover:text-white/60",
+                        : "border-[rgba(255,255,255,0.06)] bg-white/[0.02] text-white/60 hover:text-white/80",
                     )}
                   >
                     <Icon className="w-4 h-4" />
@@ -197,7 +197,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
 
           {/* Action */}
           <div>
-            <label className="block text-[11px] text-[rgba(255,255,255,0.65)] uppercase tracking-wider font-heading font-semibold mb-2">
+            <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
               Do this (Action)
             </label>
             <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
@@ -211,7 +211,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
                       "flex flex-col items-center gap-1.5 p-3 rounded-lg border transition-all text-center",
                       form.action_type === a.value
                         ? "border-[#DA4E24]/50 bg-[#DA4E24]/10 text-white"
-                        : "border-[rgba(255,255,255,0.06)] bg-white/[0.02] text-white/40 hover:text-white/60",
+                        : "border-[rgba(255,255,255,0.06)] bg-white/[0.02] text-white/60 hover:text-white/80",
                     )}
                   >
                     <Icon className="w-4 h-4" />
@@ -226,7 +226,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
           {form.trigger_type === "engagement_threshold" && (
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-[11px] text-[rgba(255,255,255,0.65)] uppercase tracking-wider font-heading font-semibold mb-1.5">
+                <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-1.5">
                   Metric
                 </label>
                 <select
@@ -243,7 +243,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
                 </select>
               </div>
               <div>
-                <label className="block text-[11px] text-[rgba(255,255,255,0.65)] uppercase tracking-wider font-heading font-semibold mb-1.5">
+                <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-1.5">
                   Threshold
                 </label>
                 <input
@@ -260,7 +260,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
 
           {form.trigger_type === "keyword_mention" && (
             <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.65)] uppercase tracking-wider font-heading font-semibold mb-1.5">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-1.5">
                 Keywords (comma-separated)
               </label>
               <input
@@ -276,7 +276,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
 
           {form.action_type === "auto_reply" && (
             <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.65)] uppercase tracking-wider font-heading font-semibold mb-1.5">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-1.5">
                 Reply Message
               </label>
               <textarea
@@ -293,7 +293,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
 
           {form.action_type === "webhook" && (
             <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.65)] uppercase tracking-wider font-heading font-semibold mb-1.5">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-1.5">
                 Webhook URL
               </label>
               <input
@@ -310,7 +310,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
           <div className="flex justify-end gap-2 pt-2">
             <button
               onClick={resetForm}
-              className="px-3 py-1.5 rounded-lg text-xs text-white/40 hover:text-white/60 transition-colors"
+              className="px-3 py-1.5 rounded-lg text-xs text-white/60 hover:text-white/80 transition-colors"
             >
               Cancel
             </button>
@@ -331,7 +331,7 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
           <Zap className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
           <h3 className="text-sm font-heading font-semibold text-white mb-1">No automations yet</h3>
-          <p className="text-[rgba(255,255,255,0.65)] text-xs mb-4">Create rules to automate actions based on triggers</p>
+          <p className="text-[rgba(255,255,255,0.85)] text-xs mb-4">Create rules to automate actions based on triggers</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -367,15 +367,15 @@ export default function AutomationRules({ rules, onSave, onDelete, onToggle }: P
                     <div className="flex items-center gap-2">
                       <h4 className="text-sm font-medium text-white">{rule.name}</h4>
                       {rule.trigger_count > 0 && (
-                        <span className="text-[10px] text-white/30 bg-white/5 px-1.5 py-0.5 rounded">
+                        <span className="text-[10px] text-white/60 bg-white/5 px-1.5 py-0.5 rounded">
                           Triggered {rule.trigger_count}x
                         </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2 mt-1 text-[11px] text-white/40">
+                    <div className="flex items-center gap-2 mt-1 text-[11px] text-white/70">
                       <TriggerIcon className="w-3 h-3" />
                       <span>{trigger?.label || rule.trigger_type}</span>
-                      <span className="text-white/20">then</span>
+                      <span className="text-white/50">then</span>
                       <ActionIcon className="w-3 h-3" />
                       <span>{action?.label || rule.action_type}</span>
                     </div>

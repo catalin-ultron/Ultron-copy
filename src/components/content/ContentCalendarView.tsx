@@ -12,12 +12,12 @@ type Props = {
 };
 
 const STATUS_COLORS: Record<string, string> = {
-  draft: "bg-white/10 text-white/60",
+  draft: "bg-white/10 text-white/80",
   scheduled: "bg-blue-500/20 text-blue-400",
   publishing: "bg-yellow-500/20 text-yellow-400",
   published: "bg-emerald-500/20 text-emerald-400",
   failed: "bg-red-500/20 text-red-400",
-  cancelled: "bg-white/5 text-white/30",
+  cancelled: "bg-white/5 text-white/60",
 };
 
 export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Props) {
@@ -73,7 +73,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
           <span
             className={cn(
               "text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full",
-              isToday ? "bg-[#DA4E24] text-white" : "text-white/60",
+              isToday ? "bg-[#DA4E24] text-white" : "text-white/80",
             )}
           >
             {d}
@@ -97,7 +97,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
             </button>
           ))}
           {dayPosts.length > 3 && (
-            <span className="text-[10px] text-[rgba(255,255,255,0.60)] pl-1.5">+{dayPosts.length - 3} more</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.85)] pl-1.5">+{dayPosts.length - 3} more</span>
           )}
         </div>
       </div>,
@@ -110,7 +110,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
         <div className="flex items-center gap-3">
           <button
             onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
-            className="p-1.5 rounded-lg hover:bg-white/5 text-white/50 hover:text-white transition-colors"
+            className="p-1.5 rounded-lg hover:bg-white/5 text-white/70 hover:text-white transition-colors"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -119,14 +119,14 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
           </h3>
           <button
             onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
-            className="p-1.5 rounded-lg hover:bg-white/5 text-white/50 hover:text-white transition-colors"
+            className="p-1.5 rounded-lg hover:bg-white/5 text-white/70 hover:text-white transition-colors"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
         <button
           onClick={() => setCurrentDate(new Date())}
-          className="text-xs text-[rgba(255,255,255,0.60)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
+          className="text-xs text-[rgba(255,255,255,0.85)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
         >
           Today
         </button>
@@ -135,7 +135,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
       {/* Day headers */}
       <div className="grid grid-cols-7 gap-1.5">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-          <div key={d} className="text-[10px] font-heading font-semibold uppercase tracking-wider text-[rgba(255,255,255,0.60)] text-center py-1">
+          <div key={d} className="text-[10px] font-heading font-semibold uppercase tracking-wider text-[rgba(255,255,255,0.85)] text-center py-1">
             {d}
           </div>
         ))}
@@ -152,7 +152,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
         ].map((s) => (
           <div key={s.label} className="flex items-center gap-1.5">
             <span className={cn("w-2 h-2 rounded-full", s.color)} />
-            <span className="text-[10px] text-[rgba(255,255,255,0.60)]">{s.label}</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.85)]">{s.label}</span>
           </div>
         ))}
       </div>

@@ -98,7 +98,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
             onClick={() => setTimeRange(d)}
             className={cn(
               "px-3 py-1 rounded-md text-xs font-medium transition-colors",
-              timeRange === d ? "bg-white/10 text-white" : "text-white/40 hover:text-white/60",
+              timeRange === d ? "bg-white/10 text-white" : "text-white/60 hover:text-white/80",
             )}
           >
             {d}d
@@ -117,7 +117,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
             >
               <div className="flex items-center gap-2 mb-1">
                 <Icon className={cn("w-3.5 h-3.5", kpi.color)} />
-                <span className="text-[10px] text-[rgba(255,255,255,0.65)] font-heading uppercase">
+                <span className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading uppercase">
                   {kpi.label}
                 </span>
               </div>
@@ -135,7 +135,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-5">
           <h3 className="text-sm font-heading font-semibold text-white mb-4">Platform Performance</h3>
           {platformBreakdown.length === 0 ? (
-            <p className="text-xs text-white/30 text-center py-6">No platform data yet</p>
+            <p className="text-xs text-white/60 text-center py-6">No platform data yet</p>
           ) : (
             <div className="space-y-3">
               {platformBreakdown.map((p) => {
@@ -148,7 +148,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
                         <PlatformIcon provider={p.platform} size="xs" />
                         <span className="text-xs text-white/80">{meta.label}</span>
                       </div>
-                      <div className="flex items-center gap-3 text-[11px] text-white/50">
+                      <div className="flex items-center gap-3 text-[11px] text-white/80">
                         <span>{formatNumber(p.impressions)} views</span>
                         <span>{formatNumber(p.likes)} likes</span>
                       </div>
@@ -174,7 +174,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-5">
           <h3 className="text-sm font-heading font-semibold text-white mb-4">Top Performing Posts</h3>
           {topPosts.length === 0 ? (
-            <p className="text-xs text-white/30 text-center py-6">No post data yet</p>
+            <p className="text-xs text-white/60 text-center py-6">No post data yet</p>
           ) : (
             <div className="space-y-3">
               {topPosts.map(({ post, total }, i) => (
@@ -182,14 +182,14 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
                   key={post.id}
                   className="flex items-start gap-3 p-2.5 rounded-lg hover:bg-white/[0.02] transition-colors"
                 >
-                  <span className="text-[11px] font-bold text-white/30 w-4 pt-0.5">{i + 1}</span>
+                  <span className="text-[11px] font-bold text-white/60 w-4 pt-0.5">{i + 1}</span>
                   <div className="flex-1 min-w-0">
                     <p className="text-xs text-white truncate">{post.plain_text?.slice(0, 60) || post.title}</p>
                     <div className="flex items-center gap-2 mt-1">
                       {post.platforms.map((p) => (
                         <PlatformIcon key={p} provider={p} size="xs" />
                       ))}
-                      <span className="text-[10px] text-white/30">
+                      <span className="text-[10px] text-white/60">
                         Score: {formatNumber(total)}
                       </span>
                     </div>
@@ -222,7 +222,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
                     <p className="text-xs text-white font-medium truncate">
                       {account.display_name || account.username}
                     </p>
-                    <p className="text-[11px] text-white/40">
+                    <p className="text-[11px] text-white/70">
                       {getPlatformMeta(account.provider).label}
                     </p>
                   </div>
@@ -231,7 +231,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
                       <p className="text-sm font-heading font-bold text-white tabular-nums">
                         {formatNumber(latestAnalytics.followers)}
                       </p>
-                      <p className="text-[10px] text-white/30">followers</p>
+                      <p className="text-[10px] text-white/60">followers</p>
                     </div>
                   )}
                 </div>

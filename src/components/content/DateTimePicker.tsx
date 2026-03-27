@@ -103,7 +103,7 @@ export default function DateTimePicker({ value, onChange, placeholder = "Pick da
           "flex items-center gap-2 px-3 py-2 rounded-xl border text-xs transition-all text-left w-full",
           parsed
             ? "border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.04)] text-white"
-            : "border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] text-[rgba(255,255,255,0.35)]",
+            : "border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] text-[rgba(255,255,255,0.60)]",
         )}
       >
         <Calendar className="w-3.5 h-3.5 shrink-0" />
@@ -134,7 +134,7 @@ export default function DateTimePicker({ value, onChange, placeholder = "Pick da
           {/* Day headers */}
           <div className="grid grid-cols-7 px-3">
             {DAYS.map((d) => (
-              <div key={d} className="text-center text-[10px] font-medium text-[rgba(255,255,255,0.3)] py-1.5">{d}</div>
+              <div key={d} className="text-center text-[10px] font-medium text-[rgba(255,255,255,0.6)] py-1.5">{d}</div>
             ))}
           </div>
 
@@ -158,7 +158,7 @@ export default function DateTimePicker({ value, onChange, placeholder = "Pick da
                       ? "bg-[#DA4E24] text-white"
                       : isToday
                         ? "text-[#DA4E24] bg-[#DA4E24]/10"
-                        : "text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.06)] hover:text-white",
+                        : "text-[rgba(255,255,255,0.8)] hover:bg-[rgba(255,255,255,0.06)] hover:text-white",
                   )}
                 >
                   {day}

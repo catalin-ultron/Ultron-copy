@@ -38,14 +38,14 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
     <div className="space-y-6">
       {/* Connected accounts */}
       <div>
-        <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3">
+        <h3 className="text-xs text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-3">
           Connected Accounts ({accounts.length})
         </h3>
         {accounts.length === 0 ? (
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-8 text-center">
             <Shield className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
             <h3 className="text-sm font-heading font-semibold text-white mb-1">No accounts connected</h3>
-            <p className="text-[rgba(255,255,255,0.55)] text-xs">Connect your social media accounts to start scheduling</p>
+            <p className="text-[rgba(255,255,255,0.85)] text-xs">Connect your social media accounts to start scheduling</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -76,12 +76,12 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
                         </h4>
                         <StatusIcon className={cn("w-3.5 h-3.5 shrink-0", status.color)} />
                       </div>
-                      <p className="text-xs text-white/40 mt-0.5">
+                      <p className="text-xs text-white/70 mt-0.5">
                         {meta.label}
                         {account.username && ` @${account.username}`}
                       </p>
                       {account.last_synced_at && (
-                        <p className="text-[10px] text-white/20 mt-1 flex items-center gap-1">
+                        <p className="text-[10px] text-white/60 mt-1 flex items-center gap-1">
                           <Clock className="w-3 h-3" />
                           Last synced: {new Date(account.last_synced_at).toLocaleDateString()}
                         </p>
@@ -101,7 +101,7 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
                     )}
                     <button
                       onClick={() => onRefresh(account.id)}
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] text-white/40 hover:text-white/60 hover:bg-white/5 transition-colors"
+                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] text-white/70 hover:text-white/60 hover:bg-white/5 transition-colors"
                     >
                       <RefreshCw className="w-3 h-3" />
                       Sync
@@ -125,7 +125,7 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
       {/* Add new accounts */}
       {availablePlatforms.length > 0 && (
         <div>
-          <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3">
+          <h3 className="text-xs text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-3">
             Available Platforms
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
@@ -138,10 +138,10 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
                   className="flex flex-col items-center gap-2 p-4 rounded-xl border border-[rgba(255,255,255,0.06)] bg-white/[0.02] hover:bg-white/[0.04] hover:border-[rgba(255,255,255,0.12)] transition-all group"
                 >
                   <PlatformIcon provider={provider} size="md" />
-                  <span className="text-xs text-white/50 group-hover:text-white/70 font-medium">
+                  <span className="text-xs text-white/70 group-hover:text-white/90 font-medium">
                     {meta.label}
                   </span>
-                  <span className="text-[10px] text-white/20 flex items-center gap-1">
+                  <span className="text-[10px] text-white/60 flex items-center gap-1">
                     <Plus className="w-3 h-3" /> Connect
                   </span>
                 </button>
@@ -155,7 +155,7 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
       <div className="flex items-start gap-3 p-4 rounded-xl border border-[rgba(255,255,255,0.04)] bg-white/[0.01]">
         <Shield className="w-4 h-4 text-white/20 mt-0.5 shrink-0" />
         <div>
-          <p className="text-xs text-[rgba(255,255,255,0.45)]">
+          <p className="text-xs text-[rgba(255,255,255,0.85)]">
             All connections use official OAuth flows. We never store your passwords.
             Tokens are encrypted at rest and can be revoked at any time.
           </p>

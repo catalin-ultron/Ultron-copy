@@ -140,9 +140,9 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
       {/* Platform selector */}
       <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.06)]">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[11px] text-[rgba(255,255,255,0.55)] uppercase tracking-wider font-heading font-semibold">Publish to:</span>
+          <span className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Publish to:</span>
           {connectedProviders.length === 0 ? (
-            <span className="text-xs text-[rgba(255,255,255,0.3)]">No accounts connected</span>
+            <span className="text-xs text-[rgba(255,255,255,0.6)]">No accounts connected</span>
           ) : (
             connectedProviders.map((provider) => (
               <button
@@ -152,7 +152,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
                   "flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-all",
                   selectedPlatforms.includes(provider)
                     ? "ring-1 ring-[rgba(255,255,255,0.2)] bg-[rgba(255,255,255,0.1)] text-white"
-                    : "bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]",
+                    : "bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)]",
                 )}
               >
                 <PlatformIcon provider={provider} size="xs" />
@@ -180,9 +180,11 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
                 {f.type === "image" ? (
                   <img src={f.url} alt="" className="w-16 h-16 rounded-lg object-cover border border-[rgba(255,255,255,0.08)]" />
                 ) : (
-                  <div className="w-16 h-16 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] flex items-center justify-center">
-                    <Video className="w-5 h-5 text-[rgba(255,255,255,0.3)]" />
-                  </div>
+                  <video
+                    src={f.url}
+                    muted
+                    className="w-16 h-16 rounded-lg object-cover border border-[rgba(255,255,255,0.08)] bg-black"
+                  />
                 )}
                 <button
                   onClick={() => removeMedia(i)}
@@ -190,7 +192,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
                 >
                   <X className="w-3 h-3 text-[rgba(255,255,255,0.5)]" />
                 </button>
-                <span className="absolute bottom-1 left-1 text-[8px] text-[rgba(255,255,255,0.4)] bg-black/60 rounded px-1">{f.name.slice(0, 10)}</span>
+                <span className="absolute bottom-1 left-1 text-[8px] text-[rgba(255,255,255,0.7)] bg-black/60 rounded px-1">{f.name.slice(0, 10)}</span>
               </div>
             ))}
           </div>
@@ -204,7 +206,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           <button
             onClick={() => imageInputRef.current?.click()}
             disabled={uploading}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors disabled:opacity-30"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors disabled:opacity-30"
           >
             <Image className="w-3.5 h-3.5" />
             {uploading ? "Uploading..." : "Image"}
@@ -212,7 +214,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           <button
             onClick={() => videoInputRef.current?.click()}
             disabled={uploading}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors disabled:opacity-30"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors disabled:opacity-30"
           >
             <Video className="w-3.5 h-3.5" />
             Video
@@ -228,7 +230,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           {tags.map((t) => (
             <span
               key={t}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.6)] text-[11px]"
+              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.8)] text-[11px]"
             >
               <Hash className="w-3 h-3" />
               {t}
@@ -247,7 +249,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
               }
             }}
             placeholder="Add tag..."
-            className="bg-transparent text-[11px] text-[rgba(255,255,255,0.5)] placeholder:text-[rgba(255,255,255,0.2)] outline-none w-20"
+            className="bg-transparent text-[11px] text-[rgba(255,255,255,0.8)] placeholder:text-[rgba(255,255,255,0.35)] outline-none w-20"
           />
         </div>
       </div>
@@ -265,7 +267,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           <button
             onClick={() => handleSave("draft")}
             disabled={saving || !text.trim()}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] text-xs font-medium transition-colors disabled:opacity-30"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.8)] hover:text-white hover:bg-[rgba(255,255,255,0.1)] text-xs font-medium transition-colors disabled:opacity-30"
           >
             <Save className="w-3.5 h-3.5" />
             Save Draft

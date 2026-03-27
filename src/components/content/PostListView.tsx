@@ -22,12 +22,12 @@ type Props = {
 };
 
 const STATUS_CONFIG: Record<string, { icon: typeof Clock; label: string; className: string }> = {
-  draft: { icon: FileText, label: "Draft", className: "text-white/50 bg-white/5" },
+  draft: { icon: FileText, label: "Draft", className: "text-white/70 bg-white/5" },
   scheduled: { icon: Clock, label: "Scheduled", className: "text-blue-400 bg-blue-500/10" },
   publishing: { icon: Send, label: "Publishing", className: "text-yellow-400 bg-yellow-500/10" },
   published: { icon: CheckCircle2, label: "Published", className: "text-emerald-400 bg-emerald-500/10" },
   failed: { icon: XCircle, label: "Failed", className: "text-red-400 bg-red-500/10" },
-  cancelled: { icon: XCircle, label: "Cancelled", className: "text-white/30 bg-white/5" },
+  cancelled: { icon: XCircle, label: "Cancelled", className: "text-white/60 bg-white/5" },
 };
 
 export default function PostListView({ posts, onViewPost, onDeletePost }: Props) {
@@ -38,7 +38,7 @@ export default function PostListView({ posts, onViewPost, onDeletePost }: Props)
       <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
         <FileText className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
         <h3 className="text-sm font-heading font-semibold text-white mb-1">No posts yet</h3>
-        <p className="text-[rgba(255,255,255,0.65)] text-xs">Create your first post to get started</p>
+        <p className="text-[rgba(255,255,255,0.85)] text-xs">Create your first post to get started</p>
       </div>
     );
   }
@@ -48,16 +48,16 @@ export default function PostListView({ posts, onViewPost, onDeletePost }: Props)
       <table className="w-full">
         <thead>
           <tr className="border-b border-[rgba(255,255,255,0.06)]">
-            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.60)]">
+            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.85)]">
               Content
             </th>
-            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.60)]">
+            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.85)]">
               Platforms
             </th>
-            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.60)]">
+            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.85)]">
               Status
             </th>
-            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.60)]">
+            <th className="text-left px-4 py-3 text-[10px] font-heading font-bold uppercase tracking-wider text-[rgba(255,255,255,0.85)]">
               Scheduled
             </th>
             <th className="w-10" />
@@ -80,7 +80,7 @@ export default function PostListView({ posts, onViewPost, onDeletePost }: Props)
                   {post.tags.length > 0 && (
                     <div className="flex items-center gap-1 mt-1">
                       {post.tags.slice(0, 3).map((t) => (
-                        <span key={t} className="text-[10px] text-white/30 bg-white/5 px-1.5 py-0.5 rounded">
+                        <span key={t} className="text-[10px] text-white/60 bg-white/5 px-1.5 py-0.5 rounded">
                           #{t}
                         </span>
                       ))}
@@ -93,7 +93,7 @@ export default function PostListView({ posts, onViewPost, onDeletePost }: Props)
                       <PlatformBadge key={p} provider={p} />
                     ))}
                     {post.platforms.length === 0 && (
-                      <span className="text-[11px] text-white/20">No platforms</span>
+                      <span className="text-[11px] text-white/60">No platforms</span>
                     )}
                   </div>
                 </td>
@@ -108,7 +108,7 @@ export default function PostListView({ posts, onViewPost, onDeletePost }: Props)
                     {status.label}
                   </span>
                 </td>
-                <td className="px-4 py-3 text-xs text-white/50">
+                <td className="px-4 py-3 text-xs text-white/80">
                   {post.scheduled_at ? formatDate(post.scheduled_at) : "-"}
                 </td>
                 <td className="px-2 py-3 relative">
@@ -117,7 +117,7 @@ export default function PostListView({ posts, onViewPost, onDeletePost }: Props)
                       e.stopPropagation();
                       setMenuOpen(menuOpen === post.id ? null : post.id);
                     }}
-                    className="p-1 rounded hover:bg-white/5 text-white/30 hover:text-white/60"
+                    className="p-1 rounded hover:bg-white/5 text-white/50 hover:text-white/70"
                   >
                     <MoreHorizontal className="w-4 h-4" />
                   </button>
@@ -129,7 +129,7 @@ export default function PostListView({ posts, onViewPost, onDeletePost }: Props)
                           onViewPost(post);
                           setMenuOpen(null);
                         }}
-                        className="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-white/60 hover:text-white hover:bg-white/5"
+                        className="flex items-center gap-2 w-full px-3 py-1.5 text-xs text-white/80 hover:text-white hover:bg-white/5"
                       >
                         <Eye className="w-3.5 h-3.5" /> View
                       </button>

@@ -273,7 +273,7 @@ export default function ContentPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-heading font-bold text-white">Content Hub</h1>
-          <p className="text-[rgba(255,255,255,0.65)] text-sm mt-1">
+          <p className="text-[rgba(255,255,255,0.85)] text-sm mt-1">
             Schedule, publish, and analyze your social media content
           </p>
         </div>
@@ -299,7 +299,7 @@ export default function ContentPage() {
             <div key={kpi.label} className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
               <div className="flex items-center gap-2 mb-1">
                 <Icon className={cn("w-3.5 h-3.5", kpi.color)} />
-                <span className="text-[10px] text-[rgba(255,255,255,0.65)] font-heading uppercase">{kpi.label}</span>
+                <span className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading uppercase">{kpi.label}</span>
               </div>
               <div className="text-xl font-heading font-bold text-white tabular-nums">{kpi.value}</div>
             </div>
@@ -320,7 +320,7 @@ export default function ContentPage() {
                 "flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 border-b-2 -mb-px whitespace-nowrap",
                 active
                   ? "text-white border-[#DA4E24]"
-                  : "text-[rgba(255,255,255,0.55)] border-transparent hover:text-[rgba(255,255,255,0.75)]",
+                  : "text-[rgba(255,255,255,0.85)] border-transparent hover:text-white",
               )}
             >
               <Icon className="w-4 h-4" />
@@ -354,9 +354,9 @@ export default function ContentPage() {
               </div>
               <div className="text-left">
                 <h3 className="text-sm font-medium text-white">Compose Post</h3>
-                <p className="text-[11px] text-[rgba(255,255,255,0.55)]">Write and schedule content</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.85)]">Write and schedule content</p>
               </div>
-              <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
+              <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.45)] ml-auto group-hover:text-[rgba(255,255,255,0.70)] transition-colors" />
             </button>
             <button
               onClick={() => setTab("analytics")}
@@ -367,9 +367,9 @@ export default function ContentPage() {
               </div>
               <div className="text-left">
                 <h3 className="text-sm font-medium text-white">View Analytics</h3>
-                <p className="text-[11px] text-[rgba(255,255,255,0.55)]">Track performance metrics</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.85)]">Track performance metrics</p>
               </div>
-              <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
+              <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.45)] ml-auto group-hover:text-[rgba(255,255,255,0.70)] transition-colors" />
             </button>
             <button
               onClick={() => setShowAccountsWizard(true)}
@@ -380,22 +380,22 @@ export default function ContentPage() {
               </div>
               <div className="text-left">
                 <h3 className="text-sm font-medium text-white">Connect Accounts</h3>
-                <p className="text-[11px] text-[rgba(255,255,255,0.55)]">Link social platforms</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.85)]">Link social platforms</p>
               </div>
-              <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
+              <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.45)] ml-auto group-hover:text-[rgba(255,255,255,0.70)] transition-colors" />
             </button>
           </div>
 
           {/* Recent posts */}
           <div>
-            <h3 className="text-xs text-[rgba(255,255,255,0.55)] uppercase tracking-wider font-heading font-semibold mb-3">
+            <h3 className="text-xs text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-3">
               Recent Posts
             </h3>
             {posts.length === 0 ? (
               <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
                 <Send className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
                 <h3 className="text-sm font-heading font-semibold text-white mb-1">No posts yet</h3>
-                <p className="text-[rgba(255,255,255,0.65)] text-xs mb-4">
+                <p className="text-[rgba(255,255,255,0.85)] text-xs mb-4">
                   Create your first post or ask Ultron to generate content for you
                 </p>
                 <div className="flex items-center justify-center gap-3">
@@ -408,7 +408,7 @@ export default function ContentPage() {
                   </button>
                   <a
                     href="/dashboard/chat?department=creates"
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.6)] text-xs font-medium hover:text-white hover:bg-[rgba(255,255,255,0.1)] transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.8)] text-xs font-medium hover:text-white hover:bg-[rgba(255,255,255,0.1)] transition-colors"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
                     Ask Ultron
@@ -427,7 +427,7 @@ export default function ContentPage() {
           {/* Upcoming scheduled */}
           {scheduledCount > 0 && (
             <div>
-              <h3 className="text-xs text-[rgba(255,255,255,0.55)] uppercase tracking-wider font-heading font-semibold mb-3">
+              <h3 className="text-xs text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-3">
                 Upcoming Schedule
               </h3>
               <div className="space-y-2">
@@ -452,7 +452,7 @@ export default function ContentPage() {
                           <PlatformBadge key={p} provider={p} />
                         ))}
                       </div>
-                      <span className="text-[11px] text-[rgba(255,255,255,0.55)] shrink-0">
+                      <span className="text-[11px] text-[rgba(255,255,255,0.85)] shrink-0">
                         {post.scheduled_at ? new Date(post.scheduled_at).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
                       </span>
                     </button>

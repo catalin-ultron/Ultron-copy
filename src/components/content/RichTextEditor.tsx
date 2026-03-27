@@ -118,7 +118,7 @@ export default function RichTextEditor({
                 "p-1.5 rounded-md transition-colors",
                 btn.active
                   ? "bg-[rgba(255,255,255,0.1)] text-white"
-                  : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.05)]",
+                  : "text-[rgba(255,255,255,0.60)] hover:text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.05)]",
               )}
             >
               <Icon className="w-3.5 h-3.5" />
@@ -129,7 +129,7 @@ export default function RichTextEditor({
         <span
           className={cn(
             "text-[10px] tabular-nums px-2",
-            isOverLimit ? "text-red-400" : "text-[rgba(255,255,255,0.30)]",
+            isOverLimit ? "text-red-400" : "text-[rgba(255,255,255,0.60)]",
           )}
         >
           {charCount}/{maxLength}
