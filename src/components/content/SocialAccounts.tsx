@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+
 import { SocialAccount } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import { PlatformIcon, getPlatformMeta, SUPPORTED_PLATFORMS } from "./PlatformIcon";
@@ -11,7 +11,6 @@ import {
   XCircle,
   RefreshCw,
   Trash2,
-  ExternalLink,
   Shield,
   Clock,
 } from "lucide-react";

@@ -10,12 +10,8 @@ import {
   Send,
   Trash2,
   Calendar,
-  Clock,
-  CheckCircle2,
   XCircle,
-  FileText,
   Hash,
-  Image,
   Copy,
   ExternalLink,
   RotateCcw,
@@ -129,7 +125,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
         <div className="flex-1 overflow-y-auto p-5 space-y-5">
           {/* Platforms */}
           <div>
-            <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
+            <label className="block text-[11px] text-[rgba(255,255,255,0.60)] uppercase tracking-wider font-heading font-semibold mb-2">
               Platforms
             </label>
             <div className="flex items-center gap-1.5 flex-wrap">
@@ -143,7 +139,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
 
           {/* Text editor */}
           <div>
-            <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
+            <label className="block text-[11px] text-[rgba(255,255,255,0.60)] uppercase tracking-wider font-heading font-semibold mb-2">
               Content
             </label>
             <textarea
@@ -168,7 +164,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
 
           {/* Schedule */}
           <div>
-            <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
+            <label className="block text-[11px] text-[rgba(255,255,255,0.60)] uppercase tracking-wider font-heading font-semibold mb-2">
               Schedule
             </label>
             <DateTimePicker
@@ -181,7 +177,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
           {/* Tags */}
           {post.tags.length > 0 && (
             <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.60)] uppercase tracking-wider font-heading font-semibold mb-2">
                 Tags
               </label>
               <div className="flex items-center gap-1.5 flex-wrap">
@@ -201,7 +197,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
           {/* Media */}
           {post.media_urls.length > 0 && (
             <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.60)] uppercase tracking-wider font-heading font-semibold mb-2">
                 Media
               </label>
               <div className="grid grid-cols-3 gap-2">
@@ -220,11 +216,11 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
           {/* Publish results */}
           {post.status === "published" && post.publish_results && Object.keys(post.publish_results).length > 0 && (
             <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-2">
+              <label className="block text-[11px] text-[rgba(255,255,255,0.60)] uppercase tracking-wider font-heading font-semibold mb-2">
                 Published Links
               </label>
               <div className="space-y-2">
-                {Object.entries(post.publish_results).map(([platform, result]) => (
+                {Object.entries(post.publish_results).map(([platform]) => (
                   <div
                     key={platform}
                     className="flex items-center gap-2 p-2 rounded-lg bg-white/[0.02] border border-[rgba(255,255,255,0.04)]"

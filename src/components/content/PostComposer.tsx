@@ -9,11 +9,11 @@ import {
   Send,
   Save,
   X,
-  Palette,
 } from "lucide-react";
-import { PlatformIcon, PlatformBadge, SUPPORTED_PLATFORMS, getPlatformMeta } from "./PlatformIcon";
+import { PlatformIcon, getPlatformMeta } from "./PlatformIcon";
 import { SocialAccount } from "@/lib/supabase";
 import DateTimePicker from "./DateTimePicker";
+import RichTextEditor from "./RichTextEditor";
 
 type Props = {
   accounts: SocialAccount[];
@@ -42,7 +42,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
   const imageInputRef = useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
 
-  const connectedProviders = [...new Set(accounts.filter((a) => a.status === "active").map((a) => a.provider))];
+  const connectedProviders = Array.from(new Set(accounts.filter((a) => a.status === "active").map((a) => a.provider)));
 
   const togglePlatform = (provider: string) => {
     setSelectedPlatforms((prev) =>
@@ -71,18 +71,31 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
     ? Math.min(...selectedPlatforms.map((p) => charCounts[p] || 5000))
     : 5000;
 
-  const isOverLimit = text.length > maxChars;
 
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>, type: "image" | "video") => {
+  const [uploading, setUploading] = useState(false);
+
+  const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>, type: "image" | "video") => {
     const files = e.target.files;
-    if (!files) return;
-    const newFiles = Array.from(files).map((f) => ({
-      name: f.name,
-      type,
-      url: URL.createObjectURL(f),
-    }));
-    setMediaFiles((prev) => [...prev, ...newFiles]);
+    if (!files || files.length === 0) return;
     e.target.value = "";
+    setUploading(true);
+    try {
+      for (const file of Array.from(files)) {
+        // Try uploading to Supabase Storage
+        const formData = new FormData();
+        formData.append("file", file);
+        const res = await fetch("/api/content/media", { method: "POST", body: formData });
+        if (res.ok) {
+          const { media } = await res.json();
+          setMediaFiles((prev) => [...prev, { name: file.name, type, url: media.file_url }]);
+        } else {
+          // Fallback to local blob URL if upload fails (e.g., no storage bucket yet)
+          setMediaFiles((prev) => [...prev, { name: file.name, type, url: URL.createObjectURL(file) }]);
+        }
+      }
+    } finally {
+      setUploading(false);
+    }
   };
 
   const removeMedia = (index: number) => {
@@ -127,7 +140,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
       {/* Platform selector */}
       <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.06)]">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold">Publish to:</span>
+          <span className="text-[11px] text-[rgba(255,255,255,0.55)] uppercase tracking-wider font-heading font-semibold">Publish to:</span>
           {connectedProviders.length === 0 ? (
             <span className="text-xs text-[rgba(255,255,255,0.3)]">No accounts connected</span>
           ) : (
@@ -152,12 +165,11 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
 
       {/* Editor area */}
       <div className="px-4 py-4">
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
+        <RichTextEditor
+          content=""
+          onChange={setText}
+          maxLength={maxChars}
           placeholder="What do you want to share?"
-          className="w-full bg-transparent text-white text-sm placeholder:text-[rgba(255,255,255,0.2)] resize-none outline-none min-h-[160px] leading-relaxed"
-          autoFocus
         />
 
         {/* Media previews */}
@@ -191,29 +203,22 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
 
           <button
             onClick={() => imageInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors"
+            disabled={uploading}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors disabled:opacity-30"
           >
             <Image className="w-3.5 h-3.5" />
-            Image
+            {uploading ? "Uploading..." : "Image"}
           </button>
           <button
             onClick={() => videoInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors"
+            disabled={uploading}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors disabled:opacity-30"
           >
             <Video className="w-3.5 h-3.5" />
             Video
           </button>
-          <button
-            onClick={() => alert("Design editor coming soon — this will open a Polotno-based graphics editor.")}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors"
-          >
-            <Palette className="w-3.5 h-3.5" />
-            Design
-          </button>
+          {/* Design button hidden — Polotno editor integration planned */}
           <div className="flex-1" />
-          <span className={cn("text-[11px] tabular-nums", isOverLimit ? "text-red-400" : "text-[rgba(255,255,255,0.3)]")}>
-            {text.length}/{maxChars}
-          </span>
         </div>
       </div>
 

@@ -9,11 +9,9 @@ import {
   Film,
   FileText,
   Trash2,
-  X,
   Search,
   Grid,
   List,
-  Download,
   Copy,
   Check,
 } from "lucide-react";

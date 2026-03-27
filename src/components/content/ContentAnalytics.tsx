@@ -5,14 +5,9 @@ import { SocialPost, PostAnalytics, SocialAccount, AccountAnalytics } from "@/li
 import { cn, formatNumber } from "@/lib/utils";
 import { PlatformIcon, getPlatformMeta } from "./PlatformIcon";
 import {
-  TrendingUp,
-  TrendingDown,
   Eye,
   Heart,
-  MessageCircle,
-  Share2,
   MousePointer,
-  Users,
   BarChart3,
   ArrowUpRight,
 } from "lucide-react";
@@ -69,7 +64,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
         grouped.set(a.post_id, { post: p, total: score });
       }
     });
-    return [...grouped.values()].sort((a, b) => b.total - a.total).slice(0, 5);
+    return Array.from(grouped.values()).sort((a, b) => b.total - a.total).slice(0, 5);
   }, [posts, recentAnalytics]);
 
   const platformBreakdown = useMemo(() => {
@@ -81,7 +76,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
       existing.posts += 1;
       map.set(a.platform, existing);
     });
-    return [...map.entries()]
+    return Array.from(map.entries())
       .map(([platform, data]) => ({ platform, ...data }))
       .sort((a, b) => b.impressions - a.impressions);
   }, [recentAnalytics]);
@@ -122,7 +117,7 @@ export default function ContentAnalytics({ posts, postAnalytics, accounts, accou
             >
               <div className="flex items-center gap-2 mb-1">
                 <Icon className={cn("w-3.5 h-3.5", kpi.color)} />
-                <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">
+                <span className="text-[10px] text-[rgba(255,255,255,0.65)] font-heading uppercase">
                   {kpi.label}
                 </span>
               </div>

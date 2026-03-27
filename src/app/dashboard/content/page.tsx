@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
-import { SocialPost, SocialAccount, PostAnalytics, AccountAnalytics, AutomationRule, MediaItem } from "@/lib/supabase";
+import { SocialPost, SocialAccount, PostAnalytics, AccountAnalytics, AutomationRule } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import {
   Calendar,
@@ -27,7 +27,7 @@ import AutomationRules from "@/components/content/AutomationRules";
 import PostDetailPanel from "@/components/content/PostDetailPanel";
 import ConnectAccountsWizard from "@/components/content/ConnectAccountsWizard";
 import { PlatformBadge } from "@/components/content/PlatformIcon";
-import { formatNumber } from "@/lib/utils";
+// formatNumber imported when needed
 
 // ─── Dummy data for populated preview ────────────────────────────────────────
 
@@ -40,36 +40,38 @@ const day = (offset: number) => {
 const past = (offset: number) => day(-offset);
 
 const DUMMY_ACCOUNTS: SocialAccount[] = [
-  { id: "da-1", user_id: "demo", provider: "instagram", provider_account_id: "ig-001", username: "ultronhq", display_name: "Ultron HQ", avatar_url: null, access_token_encrypted: "", refresh_token_encrypted: null, token_expires_at: null, scopes: ["publish"], status: "active", metadata: {}, last_synced_at: past(1), created_at: past(30), updated_at: past(1) },
-  { id: "da-2", user_id: "demo", provider: "linkedin", provider_account_id: "li-001", username: "ultron-inc", display_name: "Ultron Inc.", avatar_url: null, access_token_encrypted: "", refresh_token_encrypted: null, token_expires_at: null, scopes: ["publish"], status: "active", metadata: {}, last_synced_at: past(1), created_at: past(28), updated_at: past(1) },
-  { id: "da-3", user_id: "demo", provider: "x", provider_account_id: "x-001", username: "ultron_ai", display_name: "Ultron", avatar_url: null, access_token_encrypted: "", refresh_token_encrypted: null, token_expires_at: null, scopes: ["publish"], status: "active", metadata: {}, last_synced_at: past(2), created_at: past(25), updated_at: past(2) },
+  { id: "da-1", user_id: "demo", provider: "instagram", provider_account_id: "ig-001", username: "ultronhq", display_name: "Ultron HQ", avatar_url: null, access_token: "", refresh_token: null, token_expires_at: null, scopes: ["publish"], status: "active", metadata: {}, last_synced_at: past(1), created_at: past(30), updated_at: past(1) },
+  { id: "da-2", user_id: "demo", provider: "linkedin", provider_account_id: "li-001", username: "ultron-inc", display_name: "Ultron Inc.", avatar_url: null, access_token: "", refresh_token: null, token_expires_at: null, scopes: ["publish"], status: "active", metadata: {}, last_synced_at: past(1), created_at: past(28), updated_at: past(1) },
+  { id: "da-3", user_id: "demo", provider: "x", provider_account_id: "x-001", username: "ultron_ai", display_name: "Ultron", avatar_url: null, access_token: "", refresh_token: null, token_expires_at: null, scopes: ["publish"], status: "active", metadata: {}, last_synced_at: past(2), created_at: past(25), updated_at: past(2) },
 ];
 
 const DUMMY_POSTS: SocialPost[] = [
-  { id: "dp-1", user_id: "demo", title: null, plain_text: "Just shipped our new AI-powered content scheduler. Write once, publish everywhere. The future of social media management is here. #AI #ContentHub", rich_text: null, platforms: ["instagram", "linkedin", "x"], status: "published", scheduled_at: past(3), published_at: past(3), media_urls: [], tags: ["launch", "ai", "product"], publish_results: {}, created_at: past(5), updated_at: past(3) },
-  { id: "dp-2", user_id: "demo", title: null, plain_text: "5 ways to 10x your social media engagement without spending a dime on ads. Thread below. 🧵", rich_text: null, platforms: ["x"], status: "published", scheduled_at: past(5), published_at: past(5), media_urls: [], tags: ["tips", "engagement"], publish_results: {}, created_at: past(6), updated_at: past(5) },
-  { id: "dp-3", user_id: "demo", title: null, plain_text: "Behind the scenes: How we built Ultron's autonomous agent system. Our engineering team breaks down the architecture, the challenges, and the breakthroughs.", rich_text: null, platforms: ["linkedin"], status: "published", scheduled_at: past(7), published_at: past(7), media_urls: [], tags: ["engineering", "behindthescenes"], publish_results: {}, created_at: past(8), updated_at: past(7) },
-  { id: "dp-4", user_id: "demo", title: null, plain_text: "New case study: How @acme_corp increased their lead pipeline by 340% using Ultron's outreach automation. Full story on our blog.", rich_text: null, platforms: ["linkedin", "x"], status: "scheduled", scheduled_at: day(2), published_at: null, media_urls: [], tags: ["casestudy", "results"], publish_results: {}, created_at: past(1), updated_at: past(1) },
-  { id: "dp-5", user_id: "demo", title: null, plain_text: "Weekly tip: The best time to post on LinkedIn is Tuesday-Thursday, 8-10 AM. But the BEST time is when YOUR audience is online. Check your analytics!", rich_text: null, platforms: ["instagram", "linkedin"], status: "scheduled", scheduled_at: day(4), published_at: null, media_urls: [], tags: ["tips", "linkedin"], publish_results: {}, created_at: past(1), updated_at: past(1) },
-  { id: "dp-6", user_id: "demo", title: null, plain_text: "Draft: Announcing our Series A funding round. More details coming soon. Need to finalize numbers with the team before publishing.", rich_text: null, platforms: [], status: "draft", scheduled_at: null, published_at: null, media_urls: [], tags: ["announcement"], publish_results: {}, created_at: past(2), updated_at: past(2) },
-  { id: "dp-7", user_id: "demo", title: null, plain_text: "We're hiring! Looking for senior engineers, product designers, and growth marketers. Remote-first, competitive comp, meaningful work.", rich_text: null, platforms: ["instagram", "linkedin", "x"], status: "draft", scheduled_at: null, published_at: null, media_urls: [], tags: ["hiring", "careers"], publish_results: {}, created_at: past(3), updated_at: past(3) },
-  { id: "dp-8", user_id: "demo", title: null, plain_text: "Video content performs 2x better than static images on every platform. Here's our simple framework for creating engaging video in under 10 minutes.", rich_text: null, platforms: ["instagram", "tiktok"], status: "published", scheduled_at: past(10), published_at: past(10), media_urls: [], tags: ["video", "tips"], publish_results: {}, created_at: past(12), updated_at: past(10) },
+  { id: "dp-1", user_id: "demo", title: null, plain_text: "Just shipped our new AI-powered content scheduler. Write once, publish everywhere. The future of social media management is here. #AI #ContentHub", body: {}, platform_variants: {}, set_id: null, repeat_rule: null, approval_status: "approved" as const, metadata: {}, platforms: ["instagram", "linkedin", "x"], status: "published", scheduled_at: past(3), published_at: past(3), media_urls: [], tags: ["launch", "ai", "product"], publish_results: {}, created_at: past(5), updated_at: past(3) },
+  { id: "dp-2", user_id: "demo", title: null, plain_text: "5 ways to 10x your social media engagement without spending a dime on ads. Thread below. 🧵", body: {}, platform_variants: {}, set_id: null, repeat_rule: null, approval_status: "approved" as const, metadata: {}, platforms: ["x"], status: "published", scheduled_at: past(5), published_at: past(5), media_urls: [], tags: ["tips", "engagement"], publish_results: {}, created_at: past(6), updated_at: past(5) },
+  { id: "dp-3", user_id: "demo", title: null, plain_text: "Behind the scenes: How we built Ultron's autonomous agent system. Our engineering team breaks down the architecture, the challenges, and the breakthroughs.", body: {}, platform_variants: {}, set_id: null, repeat_rule: null, approval_status: "approved" as const, metadata: {}, platforms: ["linkedin"], status: "published", scheduled_at: past(7), published_at: past(7), media_urls: [], tags: ["engineering", "behindthescenes"], publish_results: {}, created_at: past(8), updated_at: past(7) },
+  { id: "dp-4", user_id: "demo", title: null, plain_text: "New case study: How @acme_corp increased their lead pipeline by 340% using Ultron's outreach automation. Full story on our blog.", body: {}, platform_variants: {}, set_id: null, repeat_rule: null, approval_status: "approved" as const, metadata: {}, platforms: ["linkedin", "x"], status: "scheduled", scheduled_at: day(2), published_at: null, media_urls: [], tags: ["casestudy", "results"], publish_results: {}, created_at: past(1), updated_at: past(1) },
+  { id: "dp-5", user_id: "demo", title: null, plain_text: "Weekly tip: The best time to post on LinkedIn is Tuesday-Thursday, 8-10 AM. But the BEST time is when YOUR audience is online. Check your analytics!", body: {}, platform_variants: {}, set_id: null, repeat_rule: null, approval_status: "approved" as const, metadata: {}, platforms: ["instagram", "linkedin"], status: "scheduled", scheduled_at: day(4), published_at: null, media_urls: [], tags: ["tips", "linkedin"], publish_results: {}, created_at: past(1), updated_at: past(1) },
+  { id: "dp-6", user_id: "demo", title: null, plain_text: "Draft: Announcing our Series A funding round. More details coming soon. Need to finalize numbers with the team before publishing.", body: {}, platform_variants: {}, set_id: null, repeat_rule: null, approval_status: "approved" as const, metadata: {}, platforms: [], status: "draft", scheduled_at: null, published_at: null, media_urls: [], tags: ["announcement"], publish_results: {}, created_at: past(2), updated_at: past(2) },
+  { id: "dp-7", user_id: "demo", title: null, plain_text: "We're hiring! Looking for senior engineers, product designers, and growth marketers. Remote-first, competitive comp, meaningful work.", body: {}, platform_variants: {}, set_id: null, repeat_rule: null, approval_status: "approved" as const, metadata: {}, platforms: ["instagram", "linkedin", "x"], status: "draft", scheduled_at: null, published_at: null, media_urls: [], tags: ["hiring", "careers"], publish_results: {}, created_at: past(3), updated_at: past(3) },
+  { id: "dp-8", user_id: "demo", title: null, plain_text: "Video content performs 2x better than static images on every platform. Here's our simple framework for creating engaging video in under 10 minutes.", body: {}, platform_variants: {}, set_id: null, repeat_rule: null, approval_status: "approved" as const, metadata: {}, platforms: ["instagram", "tiktok"], status: "published", scheduled_at: past(10), published_at: past(10), media_urls: [], tags: ["video", "tips"], publish_results: {}, created_at: past(12), updated_at: past(10) },
 ];
 
+const _pa = { user_id: "demo", platform_post_id: null, saves: 0, followers_gained: 0, extra_metrics: {}, created_at: past(2) };
 const DUMMY_POST_ANALYTICS: PostAnalytics[] = [
-  { id: "pa-1", post_id: "dp-1", platform: "instagram", impressions: 12400, reach: 8900, likes: 342, comments: 28, shares: 56, clicks: 189, engagement_rate: 0.047, measured_at: past(2) },
-  { id: "pa-2", post_id: "dp-1", platform: "linkedin", impressions: 8700, reach: 6200, likes: 215, comments: 42, shares: 87, clicks: 312, engagement_rate: 0.075, measured_at: past(2) },
-  { id: "pa-3", post_id: "dp-1", platform: "x", impressions: 23100, reach: 18400, likes: 567, comments: 89, shares: 234, clicks: 445, engagement_rate: 0.058, measured_at: past(2) },
-  { id: "pa-4", post_id: "dp-2", platform: "x", impressions: 45200, reach: 32100, likes: 1243, comments: 178, shares: 892, clicks: 567, engagement_rate: 0.064, measured_at: past(4) },
-  { id: "pa-5", post_id: "dp-3", platform: "linkedin", impressions: 6800, reach: 4900, likes: 189, comments: 34, shares: 67, clicks: 234, engagement_rate: 0.077, measured_at: past(6) },
-  { id: "pa-6", post_id: "dp-8", platform: "instagram", impressions: 18900, reach: 14200, likes: 876, comments: 92, shares: 134, clicks: 378, engagement_rate: 0.078, measured_at: past(9) },
-  { id: "pa-7", post_id: "dp-8", platform: "tiktok", impressions: 34500, reach: 28700, likes: 2340, comments: 312, shares: 567, clicks: 890, engagement_rate: 0.119, measured_at: past(9) },
+  { id: "pa-1", post_id: "dp-1", platform: "instagram", impressions: 12400, reach: 8900, likes: 342, comments: 28, shares: 56, clicks: 189, engagement_rate: 0.047, measured_at: past(2), ..._pa },
+  { id: "pa-2", post_id: "dp-1", platform: "linkedin", impressions: 8700, reach: 6200, likes: 215, comments: 42, shares: 87, clicks: 312, engagement_rate: 0.075, measured_at: past(2), ..._pa },
+  { id: "pa-3", post_id: "dp-1", platform: "x", impressions: 23100, reach: 18400, likes: 567, comments: 89, shares: 234, clicks: 445, engagement_rate: 0.058, measured_at: past(2), ..._pa },
+  { id: "pa-4", post_id: "dp-2", platform: "x", impressions: 45200, reach: 32100, likes: 1243, comments: 178, shares: 892, clicks: 567, engagement_rate: 0.064, measured_at: past(4), ..._pa },
+  { id: "pa-5", post_id: "dp-3", platform: "linkedin", impressions: 6800, reach: 4900, likes: 189, comments: 34, shares: 67, clicks: 234, engagement_rate: 0.077, measured_at: past(6), ..._pa },
+  { id: "pa-6", post_id: "dp-8", platform: "instagram", impressions: 18900, reach: 14200, likes: 876, comments: 92, shares: 134, clicks: 378, engagement_rate: 0.078, measured_at: past(9), ..._pa },
+  { id: "pa-7", post_id: "dp-8", platform: "tiktok", impressions: 34500, reach: 28700, likes: 2340, comments: 312, shares: 567, clicks: 890, engagement_rate: 0.119, measured_at: past(9), ..._pa },
 ];
 
+const _aa = { user_id: "demo", engagement: 0, profile_views: 0, extra_metrics: {}, created_at: past(1) };
 const DUMMY_ACCOUNT_ANALYTICS: AccountAnalytics[] = [
-  { id: "aa-1", social_account_id: "da-1", date: past(1).slice(0, 10), followers: 14200, following: 892, posts_count: 234, engagement_rate: 0.045, impressions: 45000, reach: 32000 },
-  { id: "aa-2", social_account_id: "da-2", date: past(1).slice(0, 10), followers: 8900, following: 456, posts_count: 156, engagement_rate: 0.062, impressions: 28000, reach: 19000 },
-  { id: "aa-3", social_account_id: "da-3", date: past(1).slice(0, 10), followers: 23400, following: 312, posts_count: 892, engagement_rate: 0.038, impressions: 67000, reach: 48000 },
+  { id: "aa-1", social_account_id: "da-1", date: past(1).slice(0, 10), followers: 14200, following: 892, posts_count: 234, impressions: 45000, ..._aa },
+  { id: "aa-2", social_account_id: "da-2", date: past(1).slice(0, 10), followers: 8900, following: 456, posts_count: 156, impressions: 28000, ..._aa },
+  { id: "aa-3", social_account_id: "da-3", date: past(1).slice(0, 10), followers: 23400, following: 312, posts_count: 892, impressions: 67000, ..._aa },
 ];
 
 const DUMMY_AUTOMATIONS: AutomationRule[] = [
@@ -88,7 +90,7 @@ export default function ContentPage() {
   const [postAnalytics, setPostAnalytics] = useState<PostAnalytics[]>(DUMMY_POST_ANALYTICS);
   const [accountAnalytics, setAccountAnalytics] = useState<AccountAnalytics[]>(DUMMY_ACCOUNT_ANALYTICS);
   const [automationRules, setAutomationRules] = useState<AutomationRule[]>(DUMMY_AUTOMATIONS);
-  const [loading, setLoading] = useState(false);
+  const [loading] = useState(false);
   const [showComposer, setShowComposer] = useState(false);
   const [composerDate, setComposerDate] = useState<Date | null>(null);
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
@@ -153,9 +155,11 @@ export default function ContentPage() {
     return () => { supabase.removeChannel(channel); };
   }, [userId, selectedPost?.id]);
 
-  const getAuthHeaders = useCallback(async () => {
+  const getAuthHeaders = useCallback(async (): Promise<Record<string, string>> => {
     const { data: { session } } = await supabase.auth.getSession();
-    return session?.access_token ? { Authorization: `Bearer ${session.access_token}`, "Content-Type": "application/json" } : { "Content-Type": "application/json" };
+    const h: Record<string, string> = { "Content-Type": "application/json" };
+    if (session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
+    return h;
   }, []);
 
   // Post CRUD
@@ -227,7 +231,8 @@ export default function ContentPage() {
     setAccounts((prev) => prev.filter((a) => a.id !== id));
   }, [getAuthHeaders]);
 
-  const handleRefreshAccount = useCallback(async (_id: string) => {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const handleRefreshAccount = useCallback(async (_: string) => {
     // TODO: re-sync account data via OAuth refresh
   }, []);
 
@@ -268,7 +273,7 @@ export default function ContentPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-heading font-bold text-white">Content Hub</h1>
-          <p className="text-[rgba(255,255,255,0.55)] text-sm mt-1">
+          <p className="text-[rgba(255,255,255,0.65)] text-sm mt-1">
             Schedule, publish, and analyze your social media content
           </p>
         </div>
@@ -294,7 +299,7 @@ export default function ContentPage() {
             <div key={kpi.label} className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] p-4">
               <div className="flex items-center gap-2 mb-1">
                 <Icon className={cn("w-3.5 h-3.5", kpi.color)} />
-                <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">{kpi.label}</span>
+                <span className="text-[10px] text-[rgba(255,255,255,0.65)] font-heading uppercase">{kpi.label}</span>
               </div>
               <div className="text-xl font-heading font-bold text-white tabular-nums">{kpi.value}</div>
             </div>
@@ -315,7 +320,7 @@ export default function ContentPage() {
                 "flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 border-b-2 -mb-px whitespace-nowrap",
                 active
                   ? "text-white border-[#DA4E24]"
-                  : "text-[rgba(255,255,255,0.45)] border-transparent hover:text-[rgba(255,255,255,0.65)]",
+                  : "text-[rgba(255,255,255,0.55)] border-transparent hover:text-[rgba(255,255,255,0.75)]",
               )}
             >
               <Icon className="w-4 h-4" />
@@ -349,7 +354,7 @@ export default function ContentPage() {
               </div>
               <div className="text-left">
                 <h3 className="text-sm font-medium text-white">Compose Post</h3>
-                <p className="text-[11px] text-[rgba(255,255,255,0.45)]">Write and schedule content</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.55)]">Write and schedule content</p>
               </div>
               <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
             </button>
@@ -362,7 +367,7 @@ export default function ContentPage() {
               </div>
               <div className="text-left">
                 <h3 className="text-sm font-medium text-white">View Analytics</h3>
-                <p className="text-[11px] text-[rgba(255,255,255,0.45)]">Track performance metrics</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.55)]">Track performance metrics</p>
               </div>
               <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
             </button>
@@ -375,7 +380,7 @@ export default function ContentPage() {
               </div>
               <div className="text-left">
                 <h3 className="text-sm font-medium text-white">Connect Accounts</h3>
-                <p className="text-[11px] text-[rgba(255,255,255,0.45)]">Link social platforms</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.55)]">Link social platforms</p>
               </div>
               <ArrowRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] ml-auto group-hover:text-[rgba(255,255,255,0.45)] transition-colors" />
             </button>
@@ -383,14 +388,14 @@ export default function ContentPage() {
 
           {/* Recent posts */}
           <div>
-            <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3">
+            <h3 className="text-xs text-[rgba(255,255,255,0.55)] uppercase tracking-wider font-heading font-semibold mb-3">
               Recent Posts
             </h3>
             {posts.length === 0 ? (
               <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
                 <Send className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
                 <h3 className="text-sm font-heading font-semibold text-white mb-1">No posts yet</h3>
-                <p className="text-[rgba(255,255,255,0.55)] text-xs mb-4">
+                <p className="text-[rgba(255,255,255,0.65)] text-xs mb-4">
                   Create your first post or ask Ultron to generate content for you
                 </p>
                 <div className="flex items-center justify-center gap-3">
@@ -422,7 +427,7 @@ export default function ContentPage() {
           {/* Upcoming scheduled */}
           {scheduledCount > 0 && (
             <div>
-              <h3 className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold mb-3">
+              <h3 className="text-xs text-[rgba(255,255,255,0.55)] uppercase tracking-wider font-heading font-semibold mb-3">
                 Upcoming Schedule
               </h3>
               <div className="space-y-2">
@@ -447,7 +452,7 @@ export default function ContentPage() {
                           <PlatformBadge key={p} provider={p} />
                         ))}
                       </div>
-                      <span className="text-[11px] text-[rgba(255,255,255,0.45)] shrink-0">
+                      <span className="text-[11px] text-[rgba(255,255,255,0.55)] shrink-0">
                         {post.scheduled_at ? new Date(post.scheduled_at).toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : ""}
                       </span>
                     </button>
