@@ -36,6 +36,7 @@ export default function RichTextEditor({
       CharacterCount.configure({ limit: maxLength }),
     ],
     content,
+    immediatelyRender: false,
     onUpdate: ({ editor }) => {
       onChange(editor.getText());
     },
