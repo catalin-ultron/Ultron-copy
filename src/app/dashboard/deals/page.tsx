@@ -212,13 +212,13 @@ export default function DealsPage() {
           <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-5">
             <div className="flex flex-col sm:flex-row sm:items-end gap-4 sm:gap-8">
               <div>
-                <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase tracking-wider mb-1">Revenue</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-1">Revenue</p>
                 <p className="text-3xl font-heading font-bold text-white">
                   {formatCurrency(metrics.wonValue)}
                 </p>
                 <div className="flex items-center gap-3 mt-1.5">
                   {metrics.wonCount > 0 && (
-                    <span className="text-xs text-[rgba(255,255,255,0.5)]">
+                    <span className="text-xs text-[rgba(255,255,255,0.60)]">
                       {metrics.wonCount} deal{metrics.wonCount !== 1 ? "s" : ""} closed
                     </span>
                   )}
@@ -265,30 +265,30 @@ export default function DealsPage() {
             {/* Forecast */}
             <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-5">
               <h3 className="text-sm font-heading font-semibold text-white mb-1">Forecast vs Target</h3>
-              <p className="text-[11px] text-[rgba(255,255,255,0.45)] mb-4">Pipeline confidence and projected revenue</p>
+              <p className="text-[11px] text-[rgba(255,255,255,0.60)] mb-4">Pipeline confidence and projected revenue</p>
               <div className="grid grid-cols-3 gap-3 mb-5">
                 <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
-                  <p className="text-xs text-[rgba(255,255,255,0.45)] mb-1">Attainment</p>
+                  <p className="text-[11px] text-[rgba(255,255,255,0.85)] font-heading mb-1">Attainment</p>
                   <p className="text-lg font-heading font-bold text-white">
                     {metrics.winRate}%
                   </p>
-                  <p className="text-[10px] text-[rgba(255,255,255,0.35)]">closed won rate</p>
+                  <p className="text-[10px] text-[rgba(255,255,255,0.60)]">closed won rate</p>
                 </div>
                 <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
-                  <p className="text-xs text-[rgba(255,255,255,0.45)] mb-1">Weighted Pipeline</p>
+                  <p className="text-[11px] text-[rgba(255,255,255,0.85)] font-heading mb-1">Weighted Pipeline</p>
                   <p className="text-lg font-heading font-bold text-white">
                     {formatCurrency(metrics.weightedPipeline)}
                   </p>
-                  <p className="text-[10px] text-[rgba(255,255,255,0.35)]">
+                  <p className="text-[10px] text-[rgba(255,255,255,0.60)]">
                     vs {formatCurrency(metrics.totalPipeline - metrics.weightedPipeline)} remaining
                   </p>
                 </div>
                 <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
-                  <p className="text-xs text-[rgba(255,255,255,0.45)] mb-1">Forecast Confidence</p>
+                  <p className="text-[11px] text-[rgba(255,255,255,0.85)] font-heading mb-1">Forecast Confidence</p>
                   <p className="text-lg font-heading font-bold text-white">
                     {metrics.forecastConfidence}%
                   </p>
-                  <p className="text-[10px] text-[rgba(255,255,255,0.35)]">probability-weighted</p>
+                  <p className="text-[10px] text-[rgba(255,255,255,0.60)]">probability-weighted</p>
                 </div>
               </div>
 
@@ -298,13 +298,13 @@ export default function DealsPage() {
                   const pct = metrics.totalPipeline > 0 ? (s.value / metrics.totalPipeline) * 100 : 0;
                   return (
                     <div key={s.stage} className="flex items-center gap-3">
-                      <span className="text-[10px] text-[rgba(255,255,255,0.5)] w-20 capitalize truncate">{s.stage}</span>
+                      <span className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading w-20 capitalize truncate">{s.stage}</span>
                       <div className="flex-1 h-5 bg-[rgba(255,255,255,0.03)] rounded overflow-hidden relative">
                         <div
                           className="h-full bg-[rgba(218,78,36,0.25)] rounded transition-all"
                           style={{ width: `${Math.max(pct, 2)}%` }}
                         />
-                        <span className="absolute right-2 top-0.5 text-[10px] text-[rgba(255,255,255,0.5)]">
+                        <span className="absolute right-2 top-0.5 text-[10px] text-[rgba(255,255,255,0.60)]">
                           {s.count} · {formatCurrency(s.value)}
                         </span>
                       </div>
@@ -317,7 +317,7 @@ export default function DealsPage() {
             {/* Pipeline Health */}
             <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-5">
               <h3 className="text-sm font-heading font-semibold text-white mb-1">Pipeline Health</h3>
-              <p className="text-[11px] text-[rgba(255,255,255,0.45)] mb-4">Key signals and velocity metrics</p>
+              <p className="text-[11px] text-[rgba(255,255,255,0.60)] mb-4">Key signals and velocity metrics</p>
               <div className="grid grid-cols-2 gap-3 mb-4">
                 <HealthCard
                   icon={<Activity className="w-3.5 h-3.5" />}
@@ -349,14 +349,14 @@ export default function DealsPage() {
               {/* Stripe revenue */}
               <div className="border-t border-[rgba(255,255,255,0.06)] my-4" />
               <div className="flex items-center justify-between mb-3">
-                <p className="text-[11px] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-heading font-semibold">Stripe Revenue</p>
+                <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Stripe Revenue</p>
                 {!revenue && (
-                  <Link
-                    href="/dashboard/integrations"
+                  <button
+                    onClick={() => window.open("https://dashboard.stripe.com/apikeys", "_blank")}
                     className="text-[10px] text-[#DA4E24] hover:text-[#DA4E24]/80 font-medium transition-colors"
                   >
                     Connect Stripe
-                  </Link>
+                  </button>
                 )}
               </div>
               {(() => {
@@ -392,7 +392,7 @@ export default function DealsPage() {
                       />
                     </div>
                     {isDemo && (
-                      <p className="text-[10px] text-[rgba(255,255,255,0.35)] mt-2 text-center">
+                      <p className="text-[10px] text-[rgba(255,255,255,0.60)] mt-2 text-center">
                         Sample data. Connect Stripe to see real metrics.
                       </p>
                     )}
@@ -423,7 +423,7 @@ function MetricCard({ icon, iconBg, label, value }: {
         {icon}
       </div>
       <div>
-        <p className="text-xs text-[rgba(255,255,255,0.45)] uppercase">{label}</p>
+        <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">{label}</p>
         <p className="text-lg font-heading font-bold text-white">{value}</p>
       </div>
     </div>
@@ -433,7 +433,7 @@ function MetricCard({ icon, iconBg, label, value }: {
 function MetricMini({ label, value }: { label: string; value: string }) {
   return (
     <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-2.5 border border-[rgba(255,255,255,0.04)]">
-      <p className="text-[10px] text-[rgba(255,255,255,0.45)] mb-0.5">{label}</p>
+      <p className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading mb-0.5">{label}</p>
       <p className="text-sm font-heading font-bold text-white">{value}</p>
     </div>
   );
@@ -449,11 +449,11 @@ function HealthCard({ icon, label, value, sub, danger }: {
   return (
     <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.04)]">
       <div className="flex items-center gap-1.5 mb-1.5">
-        <span className={danger ? "text-[#EF4444]" : "text-[rgba(255,255,255,0.35)]"}>{icon}</span>
-        <p className="text-[10px] text-[rgba(255,255,255,0.45)]">{label}</p>
+        <span className={danger ? "text-[#EF4444]" : "text-[rgba(255,255,255,0.60)]"}>{icon}</span>
+        <p className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading">{label}</p>
       </div>
       <p className={`text-sm font-heading font-bold ${danger ? "text-[#EF4444]" : "text-white"}`}>{value}</p>
-      <p className="text-[10px] text-[rgba(255,255,255,0.35)] mt-0.5">{sub}</p>
+      <p className="text-[10px] text-[rgba(255,255,255,0.60)] mt-0.5">{sub}</p>
     </div>
   );
 }
