@@ -826,6 +826,271 @@ RULES: Use specific numbers. Start with action verbs or concrete facts. Never wr
       },
     },
   },
+  // ── Content Hub Tools ──
+  {
+    type: "function" as const,
+    function: {
+      name: "content_create_post",
+      description:
+        "Create a new social media post. Can save as draft or schedule for publishing. Use when the user asks you to write, create, draft, or schedule a social media post. You can target specific platforms and set a publish time.",
+      parameters: {
+        type: "object",
+        properties: {
+          plain_text: {
+            type: "string",
+            description: "The post content/text. Write engaging, platform-appropriate copy.",
+          },
+          platforms: {
+            type: "array",
+            items: { type: "string", enum: ["instagram", "linkedin", "x", "facebook", "tiktok", "threads", "youtube", "reddit", "pinterest"] },
+            description: "Target platforms. Use get_company_profile to check which platforms the user has. Omit or empty for draft without platform assignment.",
+          },
+          status: {
+            type: "string",
+            enum: ["draft", "scheduled"],
+            description: "Post status. 'draft' saves without scheduling. 'scheduled' requires scheduled_at.",
+          },
+          scheduled_at: {
+            type: "string",
+            description: "ISO 8601 datetime for when to publish (e.g. '2026-04-01T10:00:00Z'). Required if status is 'scheduled'.",
+          },
+          tags: {
+            type: "array",
+            items: { type: "string" },
+            description: "Tags/labels for organizing (e.g. ['launch', 'product', 'tips']).",
+          },
+          media_urls: {
+            type: "array",
+            items: { type: "string" },
+            description: "URLs of media to attach (images, videos). Use media already in the user's library.",
+          },
+        },
+        required: ["plain_text"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "content_list_posts",
+      description:
+        "List and search the user's social media posts. Filter by status, platform, date range, or search text. Use to check what's scheduled, review drafts, find published content, or get an overview of the content pipeline.",
+      parameters: {
+        type: "object",
+        properties: {
+          status: {
+            type: "string",
+            enum: ["draft", "scheduled", "publishing", "published", "failed", "cancelled"],
+            description: "Filter by post status. Omit to get all.",
+          },
+          platform: {
+            type: "string",
+            description: "Filter by platform (e.g. 'linkedin', 'x'). Only returns posts targeting this platform.",
+          },
+          search: {
+            type: "string",
+            description: "Search text content (partial match, case-insensitive).",
+          },
+          days: {
+            type: "number",
+            description: "Only return posts from the last N days (based on created_at). Default: all.",
+          },
+          limit: {
+            type: "number",
+            description: "Max posts to return (default 20, max 50).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "content_update_post",
+      description:
+        "Update an existing social media post. Can change text, platforms, schedule, status, or tags. Use when the user wants to edit, reschedule, or change the status of a post.",
+      parameters: {
+        type: "object",
+        properties: {
+          post_id: {
+            type: "string",
+            description: "The ID of the post to update. Use content_list_posts to find it first.",
+          },
+          plain_text: {
+            type: "string",
+            description: "New post text (replaces existing).",
+          },
+          platforms: {
+            type: "array",
+            items: { type: "string" },
+            description: "New target platforms (replaces existing).",
+          },
+          status: {
+            type: "string",
+            enum: ["draft", "scheduled", "cancelled"],
+            description: "New status.",
+          },
+          scheduled_at: {
+            type: "string",
+            description: "New scheduled time (ISO 8601). Set status to 'scheduled' when providing this.",
+          },
+          tags: {
+            type: "array",
+            items: { type: "string" },
+            description: "New tags (replaces existing).",
+          },
+        },
+        required: ["post_id"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "content_delete_post",
+      description:
+        "Delete a social media post. Use when the user explicitly asks to remove or delete a post.",
+      parameters: {
+        type: "object",
+        properties: {
+          post_id: {
+            type: "string",
+            description: "The ID of the post to delete.",
+          },
+        },
+        required: ["post_id"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "content_get_analytics",
+      description:
+        "Get content performance analytics — impressions, likes, comments, shares, clicks, engagement rates, and top-performing posts. Use when the user asks about content performance, what's working, engagement stats, or wants a content report.",
+      parameters: {
+        type: "object",
+        properties: {
+          days: {
+            type: "number",
+            description: "Time range in days (default 30, max 90).",
+          },
+          platform: {
+            type: "string",
+            description: "Filter analytics to a specific platform.",
+          },
+          post_id: {
+            type: "string",
+            description: "Get analytics for a specific post only.",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "content_get_calendar",
+      description:
+        "Get the content calendar — shows scheduled and published posts organized by date. Use when the user asks about their content schedule, upcoming posts, what's planned, or wants to see the calendar.",
+      parameters: {
+        type: "object",
+        properties: {
+          days_ahead: {
+            type: "number",
+            description: "How many days ahead to look (default 14, max 60).",
+          },
+          days_back: {
+            type: "number",
+            description: "How many days back to include (default 7, max 30).",
+          },
+          platform: {
+            type: "string",
+            description: "Filter to a specific platform.",
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "content_list_accounts",
+      description:
+        "List the user's connected social media accounts. Shows which platforms are connected, account status, usernames, and last sync time. Use to check which platforms are available before creating posts.",
+      parameters: {
+        type: "object",
+        properties: {},
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "content_create_automation",
+      description:
+        "Create a content automation rule. Automations trigger actions based on events (e.g. cross-post when engagement hits a threshold, notify on publish, run on a schedule). Use when the user wants to automate content workflows.",
+      parameters: {
+        type: "object",
+        properties: {
+          name: {
+            type: "string",
+            description: "Rule name (e.g. 'Cross-post to LinkedIn on high engagement').",
+          },
+          description: {
+            type: "string",
+            description: "What this rule does.",
+          },
+          trigger_type: {
+            type: "string",
+            enum: ["post_published", "engagement_threshold", "new_follower", "keyword_mention", "schedule"],
+            description: "What triggers this rule.",
+          },
+          trigger_config: {
+            type: "object",
+            description: "Trigger configuration. For engagement_threshold: { metric: 'likes'|'comments'|'shares'|'impressions', threshold: number }. For schedule: { interval_minutes: number }. For keyword_mention: { keywords: 'word1,word2' }.",
+          },
+          action_type: {
+            type: "string",
+            enum: ["repost", "notify", "webhook", "create_post", "auto_reply"],
+            description: "What action to take when triggered.",
+          },
+          action_config: {
+            type: "object",
+            description: "Action configuration. For repost: { target_platform: string }. For webhook: { webhook_url: string }. For auto_reply: { message: string }. For create_post: { template: string }.",
+          },
+          platforms: {
+            type: "array",
+            items: { type: "string" },
+            description: "Which platforms this rule applies to. Empty means all.",
+          },
+        },
+        required: ["name", "trigger_type", "action_type"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "content_list_automations",
+      description:
+        "List the user's content automation rules. Shows rule names, triggers, actions, status (active/inactive), and trigger counts. Use when the user asks about their automations or wants to review/manage them.",
+      parameters: {
+        type: "object",
+        properties: {
+          active_only: {
+            type: "boolean",
+            description: "If true, only return active rules. Default: false (all rules).",
+          },
+        },
+        required: [],
+      },
+    },
+  },
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -932,6 +1197,32 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Browsing r/${(args.subreddit as string || "").slice(0, 30)}`;
     case "get_reddit_comments":
       return "Reading Reddit comments";
+    // ── Content Hub ──
+    case "content_create_post":
+      return `Creating ${(args.status as string) === "scheduled" ? "scheduled" : "draft"} post for ${((args.platforms as string[]) || []).join(", ") || "Content Hub"}`;
+    case "content_list_posts": {
+      const parts: string[] = [];
+      if (args.status) parts.push(args.status as string);
+      if (args.platform) parts.push(args.platform as string);
+      if (args.search) parts.push(`"${(args.search as string).slice(0, 30)}"`);
+      return parts.length > 0 ? `Fetching posts (${parts.join(", ")})` : "Fetching content posts";
+    }
+    case "content_update_post":
+      return `Updating post ${((args.post_id as string) || "").slice(0, 12)}`;
+    case "content_delete_post":
+      return `Deleting post ${((args.post_id as string) || "").slice(0, 12)}`;
+    case "content_get_analytics": {
+      const d = (args.days as number) || 30;
+      return args.post_id ? "Fetching post analytics" : `Analyzing content performance (${d}d)`;
+    }
+    case "content_get_calendar":
+      return "Loading content calendar";
+    case "content_list_accounts":
+      return "Checking connected social accounts";
+    case "content_create_automation":
+      return `Creating automation: "${(args.name as string || "").slice(0, 40)}"`;
+    case "content_list_automations":
+      return "Fetching automation rules";
     default:
       return name;
   }
@@ -1237,6 +1528,404 @@ async function calculateExpression(
   }
 }
 
+// ─── Content Hub executors ───────────────────────────────────────────────────
+
+async function contentCreatePost(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const plainText = (args.plain_text as string) || "";
+  if (!plainText.trim()) return "Error: plain_text is required.";
+
+  const platforms = (args.platforms as string[]) || [];
+  const status = (args.status as string) || "draft";
+  const scheduledAt = (args.scheduled_at as string) || null;
+  const tags = (args.tags as string[]) || [];
+  const mediaUrls = (args.media_urls as string[]) || [];
+
+  if (status === "scheduled" && !scheduledAt) {
+    return "Error: scheduled_at is required when status is 'scheduled'.";
+  }
+
+  const { data, error } = await ctx.supabase
+    .from("social_posts")
+    .insert({
+      user_id: ctx.userId,
+      plain_text: plainText,
+      platforms,
+      status,
+      scheduled_at: scheduledAt,
+      tags,
+      media_urls: mediaUrls,
+      body: {},
+      platform_variants: {},
+      metadata: { source: "chat" },
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[contentCreatePost]", error.message);
+    return `Error creating post: ${error.message}`;
+  }
+
+  const lines = [
+    `Post created successfully.`,
+    `ID: ${data.id}`,
+    `Status: ${data.status}`,
+    `Platforms: ${platforms.length > 0 ? platforms.join(", ") : "none (draft)"}`,
+    scheduledAt ? `Scheduled for: ${new Date(scheduledAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}` : null,
+    tags.length > 0 ? `Tags: ${tags.join(", ")}` : null,
+    `Text: "${plainText.slice(0, 100)}${plainText.length > 100 ? "..." : ""}"`,
+  ].filter(Boolean);
+
+  return lines.join("\n");
+}
+
+async function contentListPosts(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const limit = Math.min((args.limit as number) || 20, 50);
+
+  let query = ctx.supabase
+    .from("social_posts")
+    .select("id, plain_text, title, platforms, status, scheduled_at, published_at, tags, media_urls, created_at, updated_at")
+    .eq("user_id", ctx.userId)
+    .order("created_at", { ascending: false })
+    .limit(limit);
+
+  if (args.status) query = query.eq("status", args.status as string);
+  if (args.platform) query = query.contains("platforms", [args.platform as string]);
+  if (args.search) query = query.ilike("plain_text", `%${args.search}%`);
+  if (args.days) {
+    const cutoff = new Date(Date.now() - (args.days as number) * 24 * 60 * 60 * 1000).toISOString();
+    query = query.gte("created_at", cutoff);
+  }
+
+  const { data, error } = await query;
+  if (error) {
+    console.error("[contentListPosts]", error.message);
+    return `Error fetching posts: ${error.message}`;
+  }
+  if (!data || data.length === 0) {
+    return "No posts found matching the criteria.";
+  }
+
+  const statusCounts: Record<string, number> = {};
+  data.forEach((p) => { statusCounts[p.status] = (statusCounts[p.status] || 0) + 1; });
+  const summary = Object.entries(statusCounts).map(([s, c]) => `${c} ${s}`).join(", ");
+
+  return `Found ${data.length} posts (${summary}):\n\n` + data.map((p, i) => {
+    const parts = [
+      `${i + 1}. [${p.status.toUpperCase()}] "${(p.plain_text || p.title || "Untitled").slice(0, 80)}"`,
+      `   ID: ${p.id}`,
+      p.platforms?.length > 0 ? `   Platforms: ${p.platforms.join(", ")}` : null,
+      p.scheduled_at ? `   Scheduled: ${new Date(p.scheduled_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}` : null,
+      p.published_at ? `   Published: ${new Date(p.published_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}` : null,
+      p.tags?.length > 0 ? `   Tags: ${p.tags.join(", ")}` : null,
+      p.media_urls?.length > 0 ? `   Media: ${p.media_urls.length} file(s)` : null,
+    ].filter(Boolean);
+    return parts.join("\n");
+  }).join("\n\n");
+}
+
+async function contentUpdatePost(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const postId = args.post_id as string;
+  if (!postId) return "Error: post_id is required.";
+
+  // Build updates object — only include provided fields
+  const updates: Record<string, unknown> = {};
+  if (args.plain_text !== undefined) updates.plain_text = args.plain_text;
+  if (args.platforms !== undefined) updates.platforms = args.platforms;
+  if (args.status !== undefined) updates.status = args.status;
+  if (args.scheduled_at !== undefined) updates.scheduled_at = args.scheduled_at;
+  if (args.tags !== undefined) updates.tags = args.tags;
+
+  if (Object.keys(updates).length === 0) {
+    return "No updates provided. Specify at least one field to change.";
+  }
+
+  const { data, error } = await ctx.supabase
+    .from("social_posts")
+    .update(updates)
+    .eq("id", postId)
+    .eq("user_id", ctx.userId)
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[contentUpdatePost]", error.message);
+    return `Error updating post: ${error.message}`;
+  }
+
+  return `Post updated successfully.\nID: ${data.id}\nStatus: ${data.status}\nPlatforms: ${(data.platforms || []).join(", ") || "none"}\nText: "${(data.plain_text || "").slice(0, 100)}"`;
+}
+
+async function contentDeletePost(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const postId = args.post_id as string;
+  if (!postId) return "Error: post_id is required.";
+
+  const { error } = await ctx.supabase
+    .from("social_posts")
+    .delete()
+    .eq("id", postId)
+    .eq("user_id", ctx.userId);
+
+  if (error) {
+    console.error("[contentDeletePost]", error.message);
+    return `Error deleting post: ${error.message}`;
+  }
+  return `Post ${postId} deleted successfully.`;
+}
+
+async function contentGetAnalytics(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const days = Math.min((args.days as number) || 30, 90);
+  const cutoff = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+
+  let query = ctx.supabase
+    .from("post_analytics")
+    .select("post_id, platform, impressions, reach, likes, comments, shares, clicks, engagement_rate, measured_at")
+    .eq("user_id", ctx.userId)
+    .gte("measured_at", cutoff);
+
+  if (args.platform) query = query.eq("platform", args.platform as string);
+  if (args.post_id) query = query.eq("post_id", args.post_id as string);
+
+  const { data: analytics, error } = await query;
+  if (error) {
+    console.error("[contentGetAnalytics]", error.message);
+    return `Error fetching analytics: ${error.message}`;
+  }
+  if (!analytics || analytics.length === 0) {
+    return `No analytics data found for the last ${days} days.`;
+  }
+
+  // Aggregate totals
+  const totals = analytics.reduce(
+    (acc, a) => ({
+      impressions: acc.impressions + (a.impressions || 0),
+      reach: acc.reach + (a.reach || 0),
+      likes: acc.likes + (a.likes || 0),
+      comments: acc.comments + (a.comments || 0),
+      shares: acc.shares + (a.shares || 0),
+      clicks: acc.clicks + (a.clicks || 0),
+    }),
+    { impressions: 0, reach: 0, likes: 0, comments: 0, shares: 0, clicks: 0 }
+  );
+
+  const avgEngagement = analytics.length > 0
+    ? analytics.reduce((s, a) => s + (a.engagement_rate || 0), 0) / analytics.length
+    : 0;
+
+  // Platform breakdown
+  const byPlatform = new Map<string, { impressions: number; likes: number; posts: number }>();
+  analytics.forEach((a) => {
+    const existing = byPlatform.get(a.platform) || { impressions: 0, likes: 0, posts: 0 };
+    existing.impressions += a.impressions || 0;
+    existing.likes += a.likes || 0;
+    existing.posts += 1;
+    byPlatform.set(a.platform, existing);
+  });
+
+  // Top posts by engagement score
+  const postScores = new Map<string, number>();
+  analytics.forEach((a) => {
+    const score = (a.likes || 0) + (a.comments || 0) * 2 + (a.shares || 0) * 3 + (a.clicks || 0);
+    postScores.set(a.post_id, (postScores.get(a.post_id) || 0) + score);
+  });
+  const topPostIds = Array.from(postScores.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5);
+
+  const sections = [
+    `Content Analytics — Last ${days} days`,
+    ``,
+    `Overall:`,
+    `  Impressions: ${totals.impressions.toLocaleString()}`,
+    `  Reach: ${totals.reach.toLocaleString()}`,
+    `  Likes: ${totals.likes.toLocaleString()}`,
+    `  Comments: ${totals.comments.toLocaleString()}`,
+    `  Shares: ${totals.shares.toLocaleString()}`,
+    `  Clicks: ${totals.clicks.toLocaleString()}`,
+    `  Avg Engagement Rate: ${(avgEngagement * 100).toFixed(2)}%`,
+    ``,
+    `By Platform:`,
+    ...Array.from(byPlatform.entries()).map(([p, d]) =>
+      `  ${p}: ${d.impressions.toLocaleString()} impressions, ${d.likes.toLocaleString()} likes (${d.posts} data points)`
+    ),
+  ];
+
+  if (topPostIds.length > 0) {
+    sections.push(``, `Top Posts (by engagement score):`);
+    topPostIds.forEach(([pid, score], i) => {
+      sections.push(`  ${i + 1}. Post ${pid.slice(0, 12)}... — score: ${score}`);
+    });
+  }
+
+  return sections.join("\n");
+}
+
+async function contentGetCalendar(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const daysAhead = Math.min((args.days_ahead as number) || 14, 60);
+  const daysBack = Math.min((args.days_back as number) || 7, 30);
+
+  const from = new Date(Date.now() - daysBack * 24 * 60 * 60 * 1000).toISOString();
+  const to = new Date(Date.now() + daysAhead * 24 * 60 * 60 * 1000).toISOString();
+
+  let query = ctx.supabase
+    .from("social_posts")
+    .select("id, plain_text, title, platforms, status, scheduled_at, published_at, tags, created_at")
+    .eq("user_id", ctx.userId)
+    .in("status", ["scheduled", "publishing", "published", "failed"])
+    .gte("scheduled_at", from)
+    .lte("scheduled_at", to)
+    .order("scheduled_at", { ascending: true });
+
+  if (args.platform) query = query.contains("platforms", [args.platform as string]);
+
+  const { data, error } = await query;
+  if (error) {
+    console.error("[contentGetCalendar]", error.message);
+    return `Error fetching calendar: ${error.message}`;
+  }
+  if (!data || data.length === 0) {
+    return `No scheduled content found between ${new Date(from).toLocaleDateString()} and ${new Date(to).toLocaleDateString()}.`;
+  }
+
+  // Group by date
+  const groups = new Map<string, typeof data>();
+  data.forEach((p) => {
+    const date = new Date(p.scheduled_at!).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    const existing = groups.get(date) || [];
+    existing.push(p);
+    groups.set(date, existing);
+  });
+
+  const lines = [`Content Calendar (${new Date(from).toLocaleDateString()} → ${new Date(to).toLocaleDateString()})`, ``];
+
+  Array.from(groups.entries()).forEach(([date, posts]) => {
+    lines.push(`${date}:`);
+    posts.forEach((p) => {
+      const time = new Date(p.scheduled_at!).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+      lines.push(`  ${time} [${p.status}] "${(p.plain_text || p.title || "Untitled").slice(0, 60)}" → ${(p.platforms || []).join(", ") || "no platform"}`);
+    });
+    lines.push(``);
+  });
+
+  return lines.join("\n");
+}
+
+async function contentListAccounts(
+  ctx: ToolContext
+): Promise<string> {
+  const { data, error } = await ctx.supabase
+    .from("social_accounts")
+    .select("id, provider, username, display_name, status, last_synced_at, created_at")
+    .eq("user_id", ctx.userId)
+    .order("provider", { ascending: true });
+
+  if (error) {
+    console.error("[contentListAccounts]", error.message);
+    return `Error fetching accounts: ${error.message}`;
+  }
+  if (!data || data.length === 0) {
+    return "No social media accounts connected. The user needs to connect accounts in the Content Hub settings.";
+  }
+
+  const active = data.filter((a) => a.status === "active").length;
+
+  return `Connected social accounts (${active} active, ${data.length} total):\n\n` + data.map((a, i) => {
+    const parts = [
+      `${i + 1}. ${a.provider.toUpperCase()} — ${a.display_name || a.username || "Unknown"}`,
+      `   Status: ${a.status}`,
+      a.username ? `   Username: @${a.username}` : null,
+      a.last_synced_at ? `   Last synced: ${new Date(a.last_synced_at).toLocaleDateString()}` : null,
+    ].filter(Boolean);
+    return parts.join("\n");
+  }).join("\n\n");
+}
+
+async function contentCreateAutomation(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const name = (args.name as string) || "";
+  if (!name.trim()) return "Error: name is required.";
+
+  const { data, error } = await ctx.supabase
+    .from("automation_rules")
+    .insert({
+      user_id: ctx.userId,
+      name,
+      description: (args.description as string) || null,
+      trigger_type: (args.trigger_type as string) || "post_published",
+      trigger_config: (args.trigger_config as Record<string, unknown>) || {},
+      action_type: (args.action_type as string) || "notify",
+      action_config: (args.action_config as Record<string, unknown>) || {},
+      platforms: (args.platforms as string[]) || [],
+      is_active: true,
+    })
+    .select()
+    .single();
+
+  if (error) {
+    console.error("[contentCreateAutomation]", error.message);
+    return `Error creating automation: ${error.message}`;
+  }
+
+  return `Automation rule created successfully.\nID: ${data.id}\nName: ${data.name}\nTrigger: ${data.trigger_type}\nAction: ${data.action_type}\nPlatforms: ${(data.platforms || []).join(", ") || "all"}\nStatus: active`;
+}
+
+async function contentListAutomations(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  let query = ctx.supabase
+    .from("automation_rules")
+    .select("id, name, description, trigger_type, action_type, platforms, is_active, trigger_count, last_triggered_at, created_at")
+    .eq("user_id", ctx.userId)
+    .order("created_at", { ascending: false });
+
+  if (args.active_only) query = query.eq("is_active", true);
+
+  const { data, error } = await query;
+  if (error) {
+    console.error("[contentListAutomations]", error.message);
+    return `Error fetching automations: ${error.message}`;
+  }
+  if (!data || data.length === 0) {
+    return "No automation rules found. Create one to automate content workflows.";
+  }
+
+  const active = data.filter((r) => r.is_active).length;
+
+  return `Found ${data.length} automation rules (${active} active):\n\n` + data.map((r, i) => {
+    const parts = [
+      `${i + 1}. ${r.is_active ? "🟢" : "⚪"} ${r.name}`,
+      r.description ? `   ${r.description}` : null,
+      `   Trigger: ${r.trigger_type} → Action: ${r.action_type}`,
+      r.platforms?.length > 0 ? `   Platforms: ${r.platforms.join(", ")}` : `   Platforms: all`,
+      `   Triggered ${r.trigger_count || 0} time(s)`,
+      r.last_triggered_at ? `   Last triggered: ${new Date(r.last_triggered_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}` : null,
+      `   ID: ${r.id}`,
+    ].filter(Boolean);
+    return parts.join("\n");
+  }).join("\n\n");
+}
+
 // ─── Main executor ───────────────────────────────────────────────────────────
 
 /**
@@ -1447,6 +2136,43 @@ async function _executeTool(
     case "hubspot_create_contact": {
       if (!ctx) return "Internal error: no database context.";
       return hubspotCreateContact(ctx, args);
+    }
+    // ── Content Hub ──
+    case "content_create_post": {
+      if (!ctx) return "Internal error: no database context.";
+      return contentCreatePost(ctx, args);
+    }
+    case "content_list_posts": {
+      if (!ctx) return "Internal error: no database context.";
+      return contentListPosts(ctx, args);
+    }
+    case "content_update_post": {
+      if (!ctx) return "Internal error: no database context.";
+      return contentUpdatePost(ctx, args);
+    }
+    case "content_delete_post": {
+      if (!ctx) return "Internal error: no database context.";
+      return contentDeletePost(ctx, args);
+    }
+    case "content_get_analytics": {
+      if (!ctx) return "Internal error: no database context.";
+      return contentGetAnalytics(ctx, args);
+    }
+    case "content_get_calendar": {
+      if (!ctx) return "Internal error: no database context.";
+      return contentGetCalendar(ctx, args);
+    }
+    case "content_list_accounts": {
+      if (!ctx) return "Internal error: no database context.";
+      return contentListAccounts(ctx);
+    }
+    case "content_create_automation": {
+      if (!ctx) return "Internal error: no database context.";
+      return contentCreateAutomation(ctx, args);
+    }
+    case "content_list_automations": {
+      if (!ctx) return "Internal error: no database context.";
+      return contentListAutomations(ctx, args);
     }
     default:
       return `Unknown tool: ${name}`;
