@@ -99,9 +99,9 @@ export async function POST(req: NextRequest) {
   else if (file.type.startsWith("image/")) fileType = "image";
   else if (file.type.startsWith("video/")) fileType = "video";
 
-  // Insert into media_items table (use admin to bypass potential RLS)
+  // Insert into media_library table (use admin to bypass potential RLS)
   const { data: mediaItem, error: dbError } = await admin
-    .from("media_items")
+    .from("media_library")
     .insert({
       user_id: session.user.id,
       file_name: file.name,
@@ -136,7 +136,7 @@ export async function GET() {
 
   const admin = getAdminSupabase();
   const { data, error } = await admin
-    .from("media_items")
+    .from("media_library")
     .select("*")
     .eq("user_id", session.user.id)
     .order("created_at", { ascending: false });
@@ -158,7 +158,7 @@ export async function DELETE(req: NextRequest) {
 
   // Get file info first
   const { data: item } = await admin
-    .from("media_items")
+    .from("media_library")
     .select("file_url")
     .eq("id", id)
     .eq("user_id", session.user.id)
@@ -175,7 +175,7 @@ export async function DELETE(req: NextRequest) {
 
   // Delete from DB
   const { error } = await admin
-    .from("media_items")
+    .from("media_library")
     .delete()
     .eq("id", id)
     .eq("user_id", session.user.id);
