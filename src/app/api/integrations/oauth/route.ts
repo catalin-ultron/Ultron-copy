@@ -134,7 +134,7 @@ export async function GET(req: Request) {
     client_id: clientId,
     redirect_uri: redirectUri,
     state,
-    ...(config.scopes.length > 0 ? { scope: config.scopes.join(",") } : {}),
+    ...(config.scopes.length > 0 ? { scope: config.scopes.join(provider === "hubspot" ? " " : ",") } : {}),
     ...(config.extraParams || {}),
   });
 
