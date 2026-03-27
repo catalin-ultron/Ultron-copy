@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     path: "/",
   });
 
-  const callbackUrl = `${APP_URL}/api/auth/social/callback/${provider}`;
+  const callbackUrl = `${APP_URL}/api/auth/callback/${provider}`;
 
   switch (provider) {
     case "twitter":
@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
       const params = new URLSearchParams({
         response_type: "code",
         client_id: clientId,
-        redirect_uri: `${APP_URL}/api/auth/social/callback/twitter`,
+        redirect_uri: `${APP_URL}/api/auth/callback/twitter`,
         scope: "tweet.read tweet.write users.read offline.access",
         state,
         code_challenge: codeChallenge,
@@ -113,7 +113,7 @@ export async function GET(req: NextRequest) {
       if (!clientId) return NextResponse.json({ error: "Facebook not configured" }, { status: 500 });
       const params = new URLSearchParams({
         client_id: clientId,
-        redirect_uri: `${APP_URL}/api/auth/social/callback/facebook`,
+        redirect_uri: `${APP_URL}/api/auth/callback/facebook`,
         scope: "pages_manage_posts,pages_read_engagement,pages_read_user_content,pages_show_list",
         response_type: "code",
         state,
@@ -126,7 +126,7 @@ export async function GET(req: NextRequest) {
       if (!clientId) return NextResponse.json({ error: "Instagram not configured" }, { status: 500 });
       const params = new URLSearchParams({
         client_id: clientId,
-        redirect_uri: `${APP_URL}/api/auth/social/callback/instagram`,
+        redirect_uri: `${APP_URL}/api/auth/callback/instagram`,
         scope: "instagram_basic,instagram_content_publish,instagram_manage_comments,pages_show_list,pages_read_engagement",
         response_type: "code",
         state,

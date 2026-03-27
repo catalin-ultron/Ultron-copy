@@ -169,7 +169,21 @@ export default function IntegrationsPage() {
       }
     });
 
-    return () => subscription.unsubscribe();
+    // Listen for OAuth popup success
+    function handleOAuthMessage(e: MessageEvent) {
+      try {
+        const data = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+        if (data?.type === "ultron:oauth-success") {
+          fetchIntegrations();
+        }
+      } catch { /* ignore non-JSON messages */ }
+    }
+    window.addEventListener("message", handleOAuthMessage);
+
+    return () => {
+      subscription.unsubscribe();
+      window.removeEventListener("message", handleOAuthMessage);
+    };
   }, [fetchIntegrations]);
 
   function isConnected(provider: string): boolean {
