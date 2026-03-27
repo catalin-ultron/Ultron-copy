@@ -203,37 +203,39 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
 
         {/* Media upload buttons */}
         <div className="flex items-center gap-2 pt-3 border-t border-[rgba(255,255,255,0.04)]">
-          <label
-            className={cn(
-              "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors cursor-pointer",
-              uploading && "opacity-30 pointer-events-none",
-            )}
+          <input
+            id="composer-image-upload"
+            type="file"
+            accept="image/jpeg,image/png,image/gif,image/webp"
+            multiple
+            style={{ display: "none" }}
+            onChange={(e) => handleFileSelect(e, "image")}
+          />
+          <input
+            id="composer-video-upload"
+            type="file"
+            accept="video/mp4,video/quicktime,video/webm"
+            style={{ display: "none" }}
+            onChange={(e) => handleFileSelect(e, "video")}
+          />
+          <button
+            type="button"
+            onClick={() => document.getElementById("composer-image-upload")?.click()}
+            disabled={uploading}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors cursor-pointer disabled:opacity-30"
           >
-            <input
-              type="file"
-              accept="image/jpeg,image/png,image/gif,image/webp"
-              multiple
-              className="sr-only"
-              onChange={(e) => handleFileSelect(e, "image")}
-            />
             <ImageIcon className="w-3.5 h-3.5" />
             {uploading ? "Uploading..." : "Image"}
-          </label>
-          <label
-            className={cn(
-              "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors cursor-pointer",
-              uploading && "opacity-30 pointer-events-none",
-            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => document.getElementById("composer-video-upload")?.click()}
+            disabled={uploading}
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors cursor-pointer disabled:opacity-30"
           >
-            <input
-              type="file"
-              accept="video/mp4,video/quicktime,video/webm"
-              className="sr-only"
-              onChange={(e) => handleFileSelect(e, "video")}
-            />
             <Video className="w-3.5 h-3.5" />
             Video
-          </label>
+          </button>
           <div className="flex-1" />
         </div>
       </div>

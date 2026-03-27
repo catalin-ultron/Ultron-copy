@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { SocialPost } from "@/lib/supabase";
 import { cn, formatDate } from "@/lib/utils";
 import { PlatformBadge, PlatformIcon } from "./PlatformIcon";
@@ -15,6 +15,12 @@ import {
   Copy,
   ExternalLink,
   RotateCcw,
+  ImageIcon,
+  FileText,
+  Film,
+  Plus,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react";
 import DateTimePicker from "./DateTimePicker";
 
@@ -59,9 +65,12 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
   );
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [mediaPreviewIndex, setMediaPreviewIndex] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const status = STATUS_DISPLAY[post.status] || STATUS_DISPLAY.draft;
   const actions = STATUS_ACTIONS[post.status] || [];
+  const hasMedia = post.media_urls.length > 0;
 
   const handleSave = useCallback(async () => {
     setSaving(true);
@@ -93,13 +102,40 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
     }
   }, [post.id, scheduledAt, onUpdate]);
 
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0) return;
+    e.target.value = "";
+
+    const newUrls = [...post.media_urls];
+    for (const file of Array.from(files)) {
+      const formData = new FormData();
+      formData.append("file", file);
+      try {
+        const res = await fetch("/api/content/media", { method: "POST", body: formData });
+        if (res.ok) {
+          const { media } = await res.json();
+          if (media?.file_url) newUrls.push(media.file_url);
+        }
+      } catch { /* skip failed uploads */ }
+    }
+
+    if (newUrls.length > post.media_urls.length) {
+      await onUpdate(post.id, { media_urls: newUrls });
+    }
+  };
+
+  // Determine if a URL is a video
+  const isVideo = (url: string) => /\.(mp4|mov|webm|avi)/i.test(url);
+  const isPdf = (url: string) => /\.pdf$/i.test(url);
+
   return (
-    <div className="fixed inset-y-0 right-0 w-full max-w-lg z-50 flex">
+    <div className="fixed inset-y-0 right-0 w-full max-w-[720px] z-50 flex">
       {/* Backdrop */}
       <div className="fixed inset-0 bg-black/50" onClick={onClose} />
 
       {/* Panel */}
-      <div className="relative ml-auto w-full max-w-lg bg-[#0A0A0A] border-l border-[rgba(255,255,255,0.08)] flex flex-col h-full overflow-hidden">
+      <div className="relative ml-auto w-full max-w-[720px] bg-[#0A0A0A] border-l border-[rgba(255,255,255,0.08)] flex flex-col h-full overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[rgba(255,255,255,0.06)]">
           <div className="flex items-center gap-3">
@@ -121,140 +157,273 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
           </button>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
-          {/* Platforms */}
-          <div>
-            <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
-              Platforms
-            </label>
-            <div className="flex items-center gap-1.5 flex-wrap">
-              {post.platforms.length > 0 ? (
-                post.platforms.map((p) => <PlatformBadge key={p} provider={p} />)
-              ) : (
-                <span className="text-xs text-white/60">No platforms selected</span>
-              )}
-            </div>
-          </div>
-
-          {/* Text editor */}
-          <div>
-            <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
-              Content
-            </label>
-            <textarea
-              value={text}
-              onChange={(e) => {
-                setText(e.target.value);
-                setDirty(true);
-              }}
-              rows={8}
-              className="w-full bg-white/[0.03] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-white/20 outline-none focus:border-[#DA4E24]/50 resize-none leading-relaxed"
-            />
-            <div className="flex items-center justify-between mt-1">
-              <span className="text-[10px] text-white/60">{text.length} characters</span>
-              <button
-                onClick={() => navigator.clipboard.writeText(text)}
-                className="flex items-center gap-1 text-[10px] text-white/50 hover:text-white/70 transition-colors"
-              >
-                <Copy className="w-3 h-3" /> Copy
-              </button>
-            </div>
-          </div>
-
-          {/* Schedule */}
-          <div>
-            <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
-              Schedule
-            </label>
-            <DateTimePicker
-              value={scheduledAt}
-              onChange={(v) => { setScheduledAt(v); setDirty(true); }}
-              placeholder="Pick a date & time"
-            />
-          </div>
-
-          {/* Tags */}
-          {post.tags.length > 0 && (
-            <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
-                Tags
-              </label>
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {post.tags.map((t) => (
-                  <span
-                    key={t}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 text-white/80 text-[11px]"
-                  >
-                    <Hash className="w-3 h-3" />
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Media */}
-          {post.media_urls.length > 0 && (
-            <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
-                Media
-              </label>
-              <div className="grid grid-cols-3 gap-2">
-                {post.media_urls.map((url, i) => (
-                  <div
-                    key={i}
-                    className="aspect-square rounded-lg bg-white/5 border border-[rgba(255,255,255,0.06)] flex items-center justify-center overflow-hidden"
-                  >
-                    <img src={url} alt="" className="w-full h-full object-cover" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Publish results */}
-          {post.status === "published" && post.publish_results && Object.keys(post.publish_results).length > 0 && (
-            <div>
-              <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
-                Published Links
-              </label>
-              <div className="space-y-2">
-                {Object.entries(post.publish_results).map(([platform]) => (
-                  <div
-                    key={platform}
-                    className="flex items-center gap-2 p-2 rounded-lg bg-white/[0.02] border border-[rgba(255,255,255,0.04)]"
-                  >
-                    <PlatformIcon provider={platform} size="xs" />
-                    <span className="text-xs text-white/80 flex-1">{platform}</span>
-                    <ExternalLink className="w-3 h-3 text-white/50" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Metadata */}
-          <div className="pt-3 border-t border-[rgba(255,255,255,0.04)]">
-            <div className="grid grid-cols-2 gap-3 text-[11px]">
+        {/* Wizard body — two columns */}
+        <div className="flex-1 overflow-y-auto">
+          <div className="flex min-h-full">
+            {/* Left column — content */}
+            <div className="flex-1 p-5 space-y-5 min-w-0 border-r border-[rgba(255,255,255,0.04)]">
+              {/* Platforms */}
               <div>
-                <span className="text-white/60">Created</span>
-                <p className="text-white/80 mt-0.5">{formatDate(post.created_at)}</p>
+                <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
+                  Platforms
+                </label>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {post.platforms.length > 0 ? (
+                    post.platforms.map((p) => <PlatformBadge key={p} provider={p} />)
+                  ) : (
+                    <span className="text-xs text-white/60">No platforms selected</span>
+                  )}
+                </div>
               </div>
+
+              {/* Text editor */}
               <div>
-                <span className="text-white/60">Updated</span>
-                <p className="text-white/80 mt-0.5">{formatDate(post.updated_at)}</p>
+                <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
+                  Content
+                </label>
+                <textarea
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                    setDirty(true);
+                  }}
+                  rows={10}
+                  className="w-full bg-white/[0.03] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-white/20 outline-none focus:border-[#DA4E24]/50 resize-none leading-relaxed"
+                />
+                <div className="flex items-center justify-between mt-1">
+                  <span className="text-[10px] text-white/60">{text.length} characters</span>
+                  <button
+                    onClick={() => navigator.clipboard.writeText(text)}
+                    className="flex items-center gap-1 text-[10px] text-white/50 hover:text-white/70 transition-colors"
+                  >
+                    <Copy className="w-3 h-3" /> Copy
+                  </button>
+                </div>
               </div>
-              {post.published_at && (
+
+              {/* Schedule */}
+              <div>
+                <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
+                  Schedule
+                </label>
+                <DateTimePicker
+                  value={scheduledAt}
+                  onChange={(v) => { setScheduledAt(v); setDirty(true); }}
+                  placeholder="Pick a date & time"
+                />
+              </div>
+
+              {/* Tags */}
+              {post.tags.length > 0 && (
                 <div>
-                  <span className="text-white/60">Published</span>
-                  <p className="text-white/80 mt-0.5">{formatDate(post.published_at)}</p>
+                  <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
+                    Tags
+                  </label>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {post.tags.map((t) => (
+                      <span
+                        key={t}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/5 text-white/80 text-[11px]"
+                      >
+                        <Hash className="w-3 h-3" />
+                        {t}
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )}
-              <div>
-                <span className="text-white/60">ID</span>
-                <p className="text-white/60 mt-0.5 font-mono truncate">{post.id}</p>
+
+              {/* Publish results */}
+              {post.status === "published" && post.publish_results && Object.keys(post.publish_results).length > 0 && (
+                <div>
+                  <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-2">
+                    Published Links
+                  </label>
+                  <div className="space-y-2">
+                    {Object.entries(post.publish_results).map(([platform]) => (
+                      <div
+                        key={platform}
+                        className="flex items-center gap-2 p-2 rounded-lg bg-white/[0.02] border border-[rgba(255,255,255,0.04)]"
+                      >
+                        <PlatformIcon provider={platform} size="xs" />
+                        <span className="text-xs text-white/80 flex-1">{platform}</span>
+                        <ExternalLink className="w-3 h-3 text-white/50" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Metadata */}
+              <div className="pt-3 border-t border-[rgba(255,255,255,0.04)]">
+                <div className="grid grid-cols-2 gap-3 text-[11px]">
+                  <div>
+                    <span className="text-white/60">Created</span>
+                    <p className="text-white/80 mt-0.5">{formatDate(post.created_at)}</p>
+                  </div>
+                  <div>
+                    <span className="text-white/60">Updated</span>
+                    <p className="text-white/80 mt-0.5">{formatDate(post.updated_at)}</p>
+                  </div>
+                  {post.published_at && (
+                    <div>
+                      <span className="text-white/60">Published</span>
+                      <p className="text-white/80 mt-0.5">{formatDate(post.published_at)}</p>
+                    </div>
+                  )}
+                  <div>
+                    <span className="text-white/60">ID</span>
+                    <p className="text-white/60 mt-0.5 font-mono truncate">{post.id}</p>
+                  </div>
+                </div>
               </div>
+            </div>
+
+            {/* Right column — media/assets */}
+            <div className="w-[280px] shrink-0 bg-[rgba(255,255,255,0.01)] flex flex-col">
+              <div className="p-4 border-b border-[rgba(255,255,255,0.04)]">
+                <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">
+                  Assets
+                </label>
+              </div>
+
+              {hasMedia ? (
+                <div className="flex-1 flex flex-col">
+                  {/* Main preview */}
+                  <div className="relative aspect-square bg-black/30 m-4 rounded-lg overflow-hidden border border-[rgba(255,255,255,0.06)]">
+                    {isVideo(post.media_urls[mediaPreviewIndex]) ? (
+                      <video
+                        src={post.media_urls[mediaPreviewIndex]}
+                        controls
+                        className="w-full h-full object-contain"
+                      />
+                    ) : isPdf(post.media_urls[mediaPreviewIndex]) ? (
+                      <div className="w-full h-full flex flex-col items-center justify-center gap-2">
+                        <FileText className="w-10 h-10 text-[#DA4E24]/60" />
+                        <span className="text-[11px] text-white/60">PDF Document</span>
+                        <a
+                          href={post.media_urls[mediaPreviewIndex]}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[10px] text-[#DA4E24] hover:underline"
+                        >
+                          Open in new tab
+                        </a>
+                      </div>
+                    ) : (
+                      <img
+                        src={post.media_urls[mediaPreviewIndex]}
+                        alt=""
+                        className="w-full h-full object-contain"
+                      />
+                    )}
+
+                    {/* Navigation arrows */}
+                    {post.media_urls.length > 1 && (
+                      <>
+                        {mediaPreviewIndex > 0 && (
+                          <button
+                            onClick={() => setMediaPreviewIndex((i) => i - 1)}
+                            className="absolute left-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center hover:bg-black/80 transition-colors"
+                          >
+                            <ChevronLeft className="w-4 h-4 text-white" />
+                          </button>
+                        )}
+                        {mediaPreviewIndex < post.media_urls.length - 1 && (
+                          <button
+                            onClick={() => setMediaPreviewIndex((i) => i + 1)}
+                            className="absolute right-1.5 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full bg-black/60 backdrop-blur-sm flex items-center justify-center hover:bg-black/80 transition-colors"
+                          >
+                            <ChevronRight className="w-4 h-4 text-white" />
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {/* Counter */}
+                    {post.media_urls.length > 1 && (
+                      <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded bg-black/60 backdrop-blur-sm text-[10px] text-white/70">
+                        {mediaPreviewIndex + 1} / {post.media_urls.length}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Thumbnails */}
+                  {post.media_urls.length > 1 && (
+                    <div className="px-4 pb-3 flex items-center gap-1.5 flex-wrap">
+                      {post.media_urls.map((url, i) => (
+                        <button
+                          key={i}
+                          onClick={() => setMediaPreviewIndex(i)}
+                          className={cn(
+                            "w-12 h-12 rounded-md overflow-hidden border transition-all",
+                            i === mediaPreviewIndex
+                              ? "border-[#DA4E24] ring-1 ring-[#DA4E24]/30"
+                              : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)]",
+                          )}
+                        >
+                          {isVideo(url) ? (
+                            <div className="w-full h-full bg-black/30 flex items-center justify-center">
+                              <Film className="w-4 h-4 text-white/40" />
+                            </div>
+                          ) : isPdf(url) ? (
+                            <div className="w-full h-full bg-black/30 flex items-center justify-center">
+                              <FileText className="w-4 h-4 text-white/40" />
+                            </div>
+                          ) : (
+                            <img src={url} alt="" className="w-full h-full object-cover" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Add more media */}
+                  <div className="px-4 pb-4 mt-auto">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm,application/pdf"
+                      multiple
+                      style={{ display: "none" }}
+                      onChange={handleFileUpload}
+                    />
+                    <button
+                      onClick={() => fileInputRef.current?.click()}
+                      className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[rgba(255,255,255,0.1)] text-[11px] text-white/50 hover:text-white/70 hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                    >
+                      <Plus className="w-3 h-3" />
+                      Add more files
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* Empty state */
+                <div className="flex-1 flex flex-col items-center justify-center gap-3 p-6">
+                  <div className="w-14 h-14 rounded-2xl bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)] flex items-center justify-center">
+                    <ImageIcon className="w-6 h-6 text-[rgba(255,255,255,0.15)]" />
+                  </div>
+                  <div className="text-center">
+                    <p className="text-xs text-white/40">No media attached</p>
+                    <p className="text-[10px] text-white/25 mt-1">Images, videos, or PDFs</p>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm,application/pdf"
+                    multiple
+                    style={{ display: "none" }}
+                    onChange={handleFileUpload}
+                  />
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[rgba(255,255,255,0.1)] text-[11px] text-white/50 hover:text-white/70 hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                  >
+                    <Plus className="w-3 h-3" />
+                    Upload files
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </div>
