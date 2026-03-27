@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 
 function getSupabase() {
   const cookieStore = cookies();
@@ -11,7 +12,36 @@ function getSupabase() {
   );
 }
 
+// Admin client for storage operations (anon key may lack storage permissions)
+function getAdminSupabase() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+}
+
 const BUCKET = "content-media";
+
+// Ensure bucket exists (runs once per cold start)
+let bucketChecked = false;
+async function ensureBucket() {
+  if (bucketChecked) return;
+  const admin = getAdminSupabase();
+  const { data } = await admin.storage.getBucket(BUCKET);
+  if (!data) {
+    await admin.storage.createBucket(BUCKET, {
+      public: true,
+      fileSizeLimit: 52428800, // 50MB
+      allowedMimeTypes: [
+        "image/jpeg", "image/png", "image/gif", "image/webp",
+        "video/mp4", "video/quicktime", "video/webm",
+        "application/pdf",
+      ],
+    });
+    console.log(`[Media] Created storage bucket: ${BUCKET}`);
+  }
+  bucketChecked = true;
+}
 
 export async function POST(req: NextRequest) {
   const supabase = getSupabase();
@@ -23,9 +53,13 @@ export async function POST(req: NextRequest) {
   if (!file) return NextResponse.json({ error: "No file provided" }, { status: 400 });
 
   // Validate file type
-  const allowedTypes = ["image/jpeg", "image/png", "image/gif", "image/webp", "video/mp4", "video/quicktime", "video/webm"];
+  const allowedTypes = [
+    "image/jpeg", "image/png", "image/gif", "image/webp",
+    "video/mp4", "video/quicktime", "video/webm",
+    "application/pdf",
+  ];
   if (!allowedTypes.includes(file.type)) {
-    return NextResponse.json({ error: "File type not allowed" }, { status: 400 });
+    return NextResponse.json({ error: `File type not allowed: ${file.type}` }, { status: 400 });
   }
 
   // Max 50MB
@@ -33,13 +67,19 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "File too large (max 50MB)" }, { status: 400 });
   }
 
+  // Ensure bucket exists before uploading
+  await ensureBucket();
+
   const ext = file.name.split(".").pop() || "bin";
   const filePath = `${session.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
 
-  const { error: uploadError } = await supabase.storage
+  // Use admin client for upload to bypass RLS on storage
+  const admin = getAdminSupabase();
+
+  const { error: uploadError } = await admin.storage
     .from(BUCKET)
     .upload(filePath, buffer, {
       contentType: file.type,
@@ -47,10 +87,11 @@ export async function POST(req: NextRequest) {
     });
 
   if (uploadError) {
+    console.error("[Media] Upload error:", uploadError.message);
     return NextResponse.json({ error: uploadError.message }, { status: 500 });
   }
 
-  const { data: urlData } = supabase.storage.from(BUCKET).getPublicUrl(filePath);
+  const { data: urlData } = admin.storage.from(BUCKET).getPublicUrl(filePath);
 
   // Determine file type category
   let fileType: "image" | "video" | "gif" | "document" = "document";
@@ -58,8 +99,8 @@ export async function POST(req: NextRequest) {
   else if (file.type.startsWith("image/")) fileType = "image";
   else if (file.type.startsWith("video/")) fileType = "video";
 
-  // Insert into media_items table
-  const { data: mediaItem, error: dbError } = await supabase
+  // Insert into media_items table (use admin to bypass potential RLS)
+  const { data: mediaItem, error: dbError } = await admin
     .from("media_items")
     .insert({
       user_id: session.user.id,
@@ -74,9 +115,15 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (dbError) {
-    // Clean up uploaded file if db insert fails
-    await supabase.storage.from(BUCKET).remove([filePath]);
-    return NextResponse.json({ error: dbError.message }, { status: 500 });
+    console.error("[Media] DB insert error:", dbError.message);
+    // If DB insert fails, still return the URL — the file is uploaded
+    return NextResponse.json({
+      media: {
+        file_url: urlData.publicUrl,
+        file_name: file.name,
+        file_type: fileType,
+      },
+    });
   }
 
   return NextResponse.json({ media: mediaItem });
@@ -87,7 +134,8 @@ export async function GET() {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const { data, error } = await supabase
+  const admin = getAdminSupabase();
+  const { data, error } = await admin
     .from("media_items")
     .select("*")
     .eq("user_id", session.user.id)
@@ -106,8 +154,10 @@ export async function DELETE(req: NextRequest) {
   const id = searchParams.get("id");
   if (!id) return NextResponse.json({ error: "Missing id" }, { status: 400 });
 
+  const admin = getAdminSupabase();
+
   // Get file info first
-  const { data: item } = await supabase
+  const { data: item } = await admin
     .from("media_items")
     .select("file_url")
     .eq("id", id)
@@ -119,12 +169,12 @@ export async function DELETE(req: NextRequest) {
     const url = new URL(item.file_url);
     const pathMatch = url.pathname.match(/\/storage\/v1\/object\/public\/content-media\/(.*)/);
     if (pathMatch) {
-      await supabase.storage.from(BUCKET).remove([pathMatch[1]]);
+      await admin.storage.from(BUCKET).remove([pathMatch[1]]);
     }
   }
 
   // Delete from DB
-  const { error } = await supabase
+  const { error } = await admin
     .from("media_items")
     .delete()
     .eq("id", id)

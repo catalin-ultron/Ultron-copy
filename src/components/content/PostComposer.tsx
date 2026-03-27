@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import { cn } from "@/lib/utils";
 import {
   ImageIcon,
@@ -39,6 +39,8 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
   const [tagInput, setTagInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [mediaFiles, setMediaFiles] = useState<{ name: string; type: string; url: string }[]>([]);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
 
   const connectedProviders = Array.from(new Set(accounts.filter((a) => a.status === "active").map((a) => a.provider)));
 
@@ -131,7 +133,26 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
   );
 
   return (
-    <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] overflow-hidden">
+    <div className="relative border border-[rgba(255,255,255,0.08)] rounded-xl bg-[#0A0A0A] overflow-hidden">
+      {/* Hidden file inputs — at root level, outside Tiptap editor DOM */}
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/gif,image/webp,image/*"
+        multiple
+        tabIndex={-1}
+        style={{ position: "absolute", width: 0, height: 0, opacity: 0, overflow: "hidden", pointerEvents: "none" }}
+        onChange={(e) => handleFileSelect(e, "image")}
+      />
+      <input
+        ref={videoInputRef}
+        type="file"
+        accept="video/mp4,video/quicktime,video/webm,video/*"
+        tabIndex={-1}
+        style={{ position: "absolute", width: 0, height: 0, opacity: 0, overflow: "hidden", pointerEvents: "none" }}
+        onChange={(e) => handleFileSelect(e, "video")}
+      />
+
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-[rgba(255,255,255,0.06)]">
         <h3 className="text-sm font-heading font-semibold text-white">New Post</h3>
@@ -203,24 +224,13 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
 
         {/* Media upload buttons */}
         <div className="flex items-center gap-2 pt-3 border-t border-[rgba(255,255,255,0.04)]">
-          <input
-            id="composer-image-upload"
-            type="file"
-            accept="image/jpeg,image/png,image/gif,image/webp"
-            multiple
-            style={{ display: "none" }}
-            onChange={(e) => handleFileSelect(e, "image")}
-          />
-          <input
-            id="composer-video-upload"
-            type="file"
-            accept="video/mp4,video/quicktime,video/webm"
-            style={{ display: "none" }}
-            onChange={(e) => handleFileSelect(e, "video")}
-          />
           <button
             type="button"
-            onClick={() => document.getElementById("composer-image-upload")?.click()}
+            onClick={(evt) => {
+              evt.preventDefault();
+              evt.stopPropagation();
+              imageInputRef.current?.click();
+            }}
             disabled={uploading}
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors cursor-pointer disabled:opacity-30"
           >
@@ -229,7 +239,11 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           </button>
           <button
             type="button"
-            onClick={() => document.getElementById("composer-video-upload")?.click()}
+            onClick={(evt) => {
+              evt.preventDefault();
+              evt.stopPropagation();
+              videoInputRef.current?.click();
+            }}
             disabled={uploading}
             className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors cursor-pointer disabled:opacity-30"
           >

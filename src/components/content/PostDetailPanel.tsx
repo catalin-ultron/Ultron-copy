@@ -130,12 +130,12 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
   const isPdf = (url: string) => /\.pdf$/i.test(url);
 
   return (
-    <div className="fixed inset-y-0 right-0 w-full max-w-[720px] z-50 flex">
+    <div className="fixed inset-y-0 right-0 w-full max-w-[960px] z-50 flex">
       {/* Backdrop */}
       <div className="fixed inset-0 bg-black/50" onClick={onClose} />
 
       {/* Panel */}
-      <div className="relative ml-auto w-full max-w-[720px] bg-[#0A0A0A] border-l border-[rgba(255,255,255,0.08)] flex flex-col h-full overflow-hidden">
+      <div className="relative ml-auto w-full max-w-[960px] bg-[#0A0A0A] border-l border-[rgba(255,255,255,0.08)] flex flex-col h-full overflow-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-[rgba(255,255,255,0.06)]">
           <div className="flex items-center gap-3">
@@ -187,7 +187,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
                     setText(e.target.value);
                     setDirty(true);
                   }}
-                  rows={10}
+                  rows={14}
                   className="w-full bg-white/[0.03] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-white/20 outline-none focus:border-[#DA4E24]/50 resize-none leading-relaxed"
                 />
                 <div className="flex items-center justify-between mt-1">
@@ -280,7 +280,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
             </div>
 
             {/* Right column — media/assets */}
-            <div className="w-[280px] shrink-0 bg-[rgba(255,255,255,0.01)] flex flex-col">
+            <div className="w-[400px] shrink-0 bg-[rgba(255,255,255,0.01)] flex flex-col">
               <div className="p-4 border-b border-[rgba(255,255,255,0.04)]">
                 <label className="block text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">
                   Assets
