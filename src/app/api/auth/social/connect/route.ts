@@ -122,8 +122,22 @@ export async function GET(req: NextRequest) {
     }
 
     case "instagram": {
-      // Instagram uses Facebook OAuth — requires Facebook app
-      return NextResponse.json({ error: "Instagram OAuth requires Facebook Business app setup. Coming soon." }, { status: 501 });
+      const clientId = process.env.INSTAGRAM_APP_ID || process.env.FACEBOOK_APP_ID;
+      if (!clientId) return NextResponse.json({ error: "Instagram not configured" }, { status: 500 });
+      const params = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: `${APP_URL}/api/auth/social/callback/instagram`,
+        scope: "instagram_basic,instagram_content_publish,instagram_manage_comments,pages_show_list,pages_read_engagement",
+        response_type: "code",
+        state,
+      });
+      return NextResponse.redirect(`https://www.facebook.com/v21.0/dialog/oauth?${params}`);
+    }
+
+    case "discord":
+    case "telegram":
+    case "slack": {
+      return NextResponse.json({ error: `${provider.charAt(0).toUpperCase() + provider.slice(1)} integration coming soon.` }, { status: 501 });
     }
 
     default:

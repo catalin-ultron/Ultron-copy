@@ -23,8 +23,6 @@ type DuplicateCluster = {
   leads: Lead[];
 };
 
-const labelClass =
-  "text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold";
 
 const STATUS_COLORS: Record<string, string> = {
   new: "text-blue-400 bg-blue-500/10",

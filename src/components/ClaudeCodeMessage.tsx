@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
-import { ChevronRight, ChevronDown, ChevronLeft, Check, Loader2, Download, FileSpreadsheet, FileText, File, ImageIcon, Calendar, Tag, Globe, Clock, Pencil } from "lucide-react";
+import { ChevronRight, ChevronDown, ChevronLeft, Check, Loader2, Download, FileSpreadsheet, FileText, File, ImageIcon, Calendar, Tag, Globe, Pencil } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
 // Canvas blocks now render in sidebar — only ref cards shown in chat

@@ -7,7 +7,7 @@ import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLA
 import { cn, formatCurrency } from "@/lib/utils";
 import { DEMO_DEALS } from "@/lib/demo-data";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, Sparkles, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -1229,7 +1229,6 @@ export default function ChatInterface({
   const [multiSelections, setMultiSelections] = useState<Set<string>>(new Set());
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [styleSubOpen, setStyleSubOpen] = useState(false);
-  const [moreSubOpen, setMoreSubOpen] = useState(false);
   const [selectedCanvas, setSelectedCanvas] = useState<string | null>(null);
   const [selectedTemplateName, setSelectedTemplateName] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1614,7 +1613,7 @@ export default function ChatInterface({
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !plusMenuRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
-      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setStyleSubOpen(false); setIntegrationsOpen(false); setMoreSubOpen(false); }
+      if (plusMenuOpen && !plusMenuRef.current?.contains(e.target as Node)) { setPlusMenuOpen(false); setStyleSubOpen(false); setIntegrationsOpen(false); }
       if (canvasOpen && !canvasRef.current?.contains(e.target as Node) && !canvasBtnRef.current?.contains(e.target as Node)) setCanvasOpen(false);
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
@@ -3645,7 +3644,7 @@ export default function ChatInterface({
                   <div className="relative" ref={plusMenuRef}>
                     <button
                       type="button"
-                      onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); setStyleSubOpen(false); setMoreSubOpen(false); }}
+                      onClick={() => { setPlusMenuOpen(!plusMenuOpen); setModelOpen(false); setIntegrationsOpen(false); setStyleSubOpen(false); }}
                       className={cn(
                         "w-7 h-7 rounded-full flex items-center justify-center transition-all flex-shrink-0",
                         plusMenuOpen

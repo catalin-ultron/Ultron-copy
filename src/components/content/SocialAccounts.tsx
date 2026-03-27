@@ -131,18 +131,28 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
             {availablePlatforms.map((provider) => {
               const meta = getPlatformMeta(provider);
+              const comingSoon = ["discord", "telegram", "slack"].includes(provider);
               return (
                 <button
                   key={provider}
-                  onClick={() => onConnect(provider)}
-                  className="flex flex-col items-center gap-2 p-4 rounded-xl border border-[rgba(255,255,255,0.06)] bg-white/[0.02] hover:bg-white/[0.04] hover:border-[rgba(255,255,255,0.12)] transition-all group"
+                  onClick={() => !comingSoon && onConnect(provider)}
+                  disabled={comingSoon}
+                  className={cn(
+                    "flex flex-col items-center gap-2 p-4 rounded-xl border transition-all group",
+                    comingSoon
+                      ? "border-[rgba(255,255,255,0.04)] opacity-50 cursor-not-allowed"
+                      : "border-[rgba(255,255,255,0.06)] bg-white/[0.02] hover:bg-white/[0.04] hover:border-[rgba(255,255,255,0.12)]"
+                  )}
                 >
                   <PlatformIcon provider={provider} size="md" />
                   <span className="text-xs text-white/70 group-hover:text-white/90 font-medium">
                     {meta.label}
                   </span>
-                  <span className="text-[10px] text-white/60 flex items-center gap-1">
-                    <Plus className="w-3 h-3" /> Connect
+                  <span className={cn(
+                    "text-[10px] flex items-center gap-1",
+                    comingSoon ? "text-white/30" : "text-white/60"
+                  )}>
+                    {comingSoon ? "Coming soon" : <><Plus className="w-3 h-3" /> Connect</>}
                   </span>
                 </button>
               );

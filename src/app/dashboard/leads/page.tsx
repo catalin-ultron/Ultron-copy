@@ -25,7 +25,6 @@ import {
   Plus,
   Loader2,
   Pencil,
-  Trash2,
   Play,
   Pause,
 } from "lucide-react";

@@ -3,12 +3,25 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
+export const runtime = "nodejs";
+
 function getSupabase() {
   const cookieStore = cookies();
   return createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    { cookies: { getAll() { return cookieStore.getAll(); }, setAll() {} } },
+    {
+      cookies: {
+        getAll() { return cookieStore.getAll(); },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            );
+          } catch { /* Route Handler — set may fail in certain contexts */ }
+        },
+      },
+    },
   );
 }
 
@@ -53,8 +66,8 @@ async function ensureBucket() {
 
 export async function POST(req: NextRequest) {
   const supabase = getSupabase();
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (!user || authError) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const formData = await req.formData();
   const file = formData.get("file") as File | null;
@@ -84,7 +97,7 @@ export async function POST(req: NextRequest) {
   }
 
   const ext = file.name.split(".").pop() || "bin";
-  const filePath = `${session.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const filePath = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
   const arrayBuffer = await file.arrayBuffer();
   const buffer = Buffer.from(arrayBuffer);
@@ -116,7 +129,7 @@ export async function POST(req: NextRequest) {
   const { data: mediaItem, error: dbError } = await admin
     .from("media_library")
     .insert({
-      user_id: session.user.id,
+      user_id: user.id,
       file_name: file.name,
       file_url: urlData.publicUrl,
       file_type: fileType,
@@ -144,14 +157,14 @@ export async function POST(req: NextRequest) {
 
 export async function GET() {
   const supabase = getSupabase();
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const admin = getAdminSupabase();
   const { data, error } = await admin
     .from("media_library")
     .select("*")
-    .eq("user_id", session.user.id)
+    .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -160,8 +173,8 @@ export async function GET() {
 
 export async function DELETE(req: NextRequest) {
   const supabase = getSupabase();
-  const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { searchParams } = new URL(req.url);
   const id = searchParams.get("id");
@@ -174,7 +187,7 @@ export async function DELETE(req: NextRequest) {
     .from("media_library")
     .select("file_url")
     .eq("id", id)
-    .eq("user_id", session.user.id)
+    .eq("user_id", user.id)
     .single();
 
   // Delete from storage if we can parse the path
@@ -191,7 +204,7 @@ export async function DELETE(req: NextRequest) {
     .from("media_library")
     .delete()
     .eq("id", id)
-    .eq("user_id", session.user.id);
+    .eq("user_id", user.id);
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   return NextResponse.json({ success: true });

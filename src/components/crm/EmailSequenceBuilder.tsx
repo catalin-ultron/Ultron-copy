@@ -4,7 +4,6 @@ import { useState, useCallback } from "react";
 import { EmailSequence, EmailSequenceStep } from "@/lib/supabase";
 import {
   X,
-  Plus,
   ChevronUp,
   ChevronDown,
   Mail,

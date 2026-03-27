@@ -14,7 +14,7 @@ import {
   Table2, Columns3, Gauge, CalendarDays, CreditCard, Clock,
   Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar,
   FileText, Download, ChevronRight, ChevronDown,
-  Plus, Play, Pause, MoreHorizontal, X, Pencil,
+  Plus, Play, Pause, MoreHorizontal, Pencil,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -957,7 +957,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                     value={editingTask ? (editingTask.day_of_week ?? 1) : (newTask.day_of_week ?? 1)}
                     onChange={e => {
                       const val = parseInt(e.target.value);
-                      editingTask ? setEditingTask({ ...editingTask, day_of_week: val }) : setNewTask(p => ({ ...p, day_of_week: val }));
+                      if (editingTask) { setEditingTask({ ...editingTask, day_of_week: val }); } else { setNewTask(p => ({ ...p, day_of_week: val })); }
                     }}
                     className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white focus:outline-none focus:border-[rgba(255,255,255,0.15)] appearance-none"
                   >

@@ -96,6 +96,7 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
     }));
   }, []);
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const updateAction = useCallback((index: number, patch: Partial<WorkflowAction>) => {
     setActions((prev) => {
       const next = [...prev];

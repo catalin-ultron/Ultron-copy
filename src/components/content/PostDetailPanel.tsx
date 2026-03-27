@@ -66,7 +66,6 @@ const STATUS_DISPLAY: Record<string, { label: string; className: string }> = {
 
 // Platform preview mock engagement
 function PlatformPreview({ platform, text, mediaUrls }: { platform: string; text: string; mediaUrls: string[] }) {
-  const hasMedia = mediaUrls.length > 0;
   const isImage = (url: string) => /\.(jpg|jpeg|png|gif|webp)/i.test(url);
   const firstImage = mediaUrls.find(isImage);
 

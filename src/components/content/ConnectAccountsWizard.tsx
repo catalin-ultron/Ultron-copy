@@ -136,11 +136,18 @@ export default function ConnectAccountsWizard({ accounts, onConnect, onDisconnec
           {/* Available (not connected) platforms */}
           {availablePlatforms.map((provider) => {
             const meta = getPlatformMeta(provider);
+            const comingSoon = ["discord", "telegram", "slack"].includes(provider);
             return (
               <button
                 key={provider}
-                onClick={() => onConnect(provider)}
-                className="w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)] text-left transition-all group"
+                onClick={() => !comingSoon && onConnect(provider)}
+                disabled={comingSoon}
+                className={cn(
+                  "w-full flex items-center gap-3 px-4 py-3.5 rounded-xl border text-left transition-all group",
+                  comingSoon
+                    ? "border-[rgba(255,255,255,0.04)] opacity-50 cursor-not-allowed"
+                    : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)] hover:bg-[rgba(255,255,255,0.03)]"
+                )}
               >
                 <PlatformIcon provider={provider} size="md" />
                 <div className="flex-1 min-w-0">
@@ -148,8 +155,13 @@ export default function ConnectAccountsWizard({ accounts, onConnect, onDisconnec
                     {meta.label}
                   </span>
                 </div>
-                <span className="text-[11px] text-[rgba(255,255,255,0.55)] group-hover:text-[rgba(255,255,255,0.80)] transition-colors">
-                  Connect
+                <span className={cn(
+                  "text-[11px] transition-colors",
+                  comingSoon
+                    ? "text-[rgba(255,255,255,0.3)]"
+                    : "text-[rgba(255,255,255,0.55)] group-hover:text-[rgba(255,255,255,0.80)]"
+                )}>
+                  {comingSoon ? "Coming soon" : "Connect"}
                 </span>
               </button>
             );
