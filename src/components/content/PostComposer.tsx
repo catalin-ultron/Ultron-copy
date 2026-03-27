@@ -62,9 +62,8 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
     x: 280,
     linkedin: 3000,
     instagram: 2200,
-    facebook: 63206,
     tiktok: 2200,
-    threads: 500,
+    youtube: 5000,
   };
 
   const maxChars = selectedPlatforms.length > 0

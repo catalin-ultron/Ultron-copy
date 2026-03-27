@@ -245,9 +245,17 @@ export default function ContentPage() {
     setAutomationRules((prev) => prev.map((r) => (r.id === id ? { ...r, is_active: active } : r)));
   }, [getAuthHeaders]);
 
-  // Account handlers
+  // Account handlers — redirect to OAuth consent screen
   const handleConnectAccount = useCallback((provider: string) => {
-    alert(`OAuth flow for ${provider} coming soon. This will redirect to the platform's authorization page.`);
+    const oauthProviders = ["x", "twitter", "tiktok", "linkedin", "youtube", "instagram"];
+    const key = provider.toLowerCase() === "twitter" ? "x" : provider.toLowerCase();
+    if (oauthProviders.includes(key)) {
+      window.location.href = `/api/auth/social/connect?provider=${key}`;
+    } else if (key === "telegram") {
+      window.open("https://t.me/ultron_biz_bot", "_blank");
+    } else {
+      alert(`${provider} connection coming soon.`);
+    }
   }, []);
 
   const handleDisconnectAccount = useCallback(async (id: string) => {
