@@ -14,6 +14,7 @@ import {
   Table2, Columns3, Gauge, CalendarDays, CreditCard, Clock,
   Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar,
   FileText, Download, ChevronRight, ChevronDown,
+  Plus, Play, Pause, MoreHorizontal, X, Pencil,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -293,7 +294,26 @@ interface AgentActivitySidebarProps {
 
 // ── Top-level panel tabs ──────────────────────────────────────────────────
 
-type PanelTab = "activity" | "canvas" | "builder";
+type PanelTab = "activity" | "canvas" | "builder" | "scheduled";
+
+interface ScheduledTask {
+  id: string;
+  user_id: string;
+  name: string;
+  prompt: string;
+  department: string;
+  frequency: string;
+  time: string;
+  timezone: string;
+  day_of_week: number | null;
+  enabled: boolean;
+  last_run_at: string | null;
+  next_run_at: string | null;
+  last_result: string | null;
+  run_count: number;
+  integrations: string[];
+  created_at: string;
+}
 
 interface BuilderContent {
   code: string;
@@ -308,6 +328,88 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   const [justDispatched, setJustDispatched] = useState(false);
   const dispatchTimeRef = useRef<number>(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // ── Scheduled tasks state ──
+  const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
+  const [scheduledLoading, setScheduledLoading] = useState(false);
+  const [showCreateTask, setShowCreateTask] = useState(false);
+  const [editingTask, setEditingTask] = useState<ScheduledTask | null>(null);
+  const [newTask, setNewTask] = useState({ name: "", prompt: "", department: "general", frequency: "daily", time: "09:00", timezone: "UTC", day_of_week: null as number | null });
+  const [taskSaving, setTaskSaving] = useState(false);
+  const [taskMenuOpen, setTaskMenuOpen] = useState<string | null>(null);
+  const [runningTaskId, setRunningTaskId] = useState<string | null>(null);
+
+  const fetchScheduledTasks = useCallback(async () => {
+    setScheduledLoading(true);
+    try {
+      const res = await fetch("/api/scheduled-tasks");
+      if (res.ok) {
+        const { tasks } = await res.json();
+        setScheduledTasks(tasks || []);
+      }
+    } catch { /* ignore */ }
+    setScheduledLoading(false);
+  }, []);
+
+  // Load tasks when switching to scheduled tab
+  useEffect(() => {
+    if (panelTab === "scheduled") fetchScheduledTasks();
+  }, [panelTab, fetchScheduledTasks]);
+
+  const handleCreateTask = useCallback(async () => {
+    if (!newTask.name || !newTask.prompt) return;
+    setTaskSaving(true);
+    try {
+      const res = await fetch("/api/scheduled-tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newTask),
+      });
+      if (res.ok) {
+        const { task } = await res.json();
+        setScheduledTasks(prev => [task, ...prev]);
+        setShowCreateTask(false);
+        setNewTask({ name: "", prompt: "", department: "general", frequency: "daily", time: "09:00", timezone: "UTC", day_of_week: null });
+      }
+    } catch { /* ignore */ }
+    setTaskSaving(false);
+  }, [newTask]);
+
+  const handleUpdateTask = useCallback(async (id: string, updates: Partial<ScheduledTask>) => {
+    try {
+      const res = await fetch("/api/scheduled-tasks", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...updates }),
+      });
+      if (res.ok) {
+        const { task } = await res.json();
+        setScheduledTasks(prev => prev.map(t => t.id === id ? task : t));
+      }
+    } catch { /* ignore */ }
+  }, []);
+
+  const handleDeleteTask = useCallback(async (id: string) => {
+    try {
+      const res = await fetch(`/api/scheduled-tasks?id=${id}`, { method: "DELETE" });
+      if (res.ok) setScheduledTasks(prev => prev.filter(t => t.id !== id));
+    } catch { /* ignore */ }
+    setTaskMenuOpen(null);
+  }, []);
+
+  const handleRunNow = useCallback(async (id: string) => {
+    setRunningTaskId(id);
+    setTaskMenuOpen(null);
+    try {
+      await fetch("/api/scheduled-tasks/execute", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ task_id: id }),
+      });
+      await fetchScheduledTasks();
+    } catch { /* ignore */ }
+    setRunningTaskId(null);
+  }, [fetchScheduledTasks]);
 
   // (Chat tool events removed — no longer shown in Activity tab)
 
@@ -581,6 +683,24 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             </span>
           )}
         </button>
+        <button
+          onClick={() => setPanelTab("scheduled")}
+          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-heading uppercase tracking-wider rounded-lg transition-all ${
+            panelTab === "scheduled"
+              ? "text-white bg-[rgba(255,255,255,0.08)]"
+              : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
+          }`}
+        >
+          {panelTab === "scheduled" && (
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+          )}
+          Scheduled
+          {scheduledTasks.filter(t => t.enabled).length > 0 && panelTab !== "scheduled" && (
+            <span className="text-[10px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums">
+              {scheduledTasks.filter(t => t.enabled).length}
+            </span>
+          )}
+        </button>
         {builderContent && (
           <button
             onClick={() => setPanelTab("builder")}
@@ -739,6 +859,327 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             <p className="text-xs text-[rgba(255,255,255,0.5)]">Building {builderContent.title}...</p>
           </div>
         )
+      )}
+
+      {/* ─── SCHEDULED VIEW ─── */}
+      {panelTab === "scheduled" && (
+        <div className="flex-1 overflow-y-auto">
+          {showCreateTask || editingTask ? (
+            /* ── Create / Edit form ── */
+            <div className="p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <button
+                  onClick={() => { setShowCreateTask(false); setEditingTask(null); }}
+                  className="flex items-center gap-1 text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+                >
+                  <ChevronRight className="w-3 h-3 rotate-180" />
+                  All scheduled tasks
+                </button>
+              </div>
+              <h3 className="text-[13px] font-heading font-semibold text-white">
+                {editingTask ? "Edit task" : "New scheduled task"}
+              </h3>
+
+              {/* Name */}
+              <div>
+                <label className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold block mb-1.5">Name</label>
+                <input
+                  type="text"
+                  value={editingTask ? editingTask.name : newTask.name}
+                  onChange={e => editingTask ? setEditingTask({ ...editingTask, name: e.target.value }) : setNewTask(p => ({ ...p, name: e.target.value }))}
+                  placeholder="e.g., Daily lead research"
+                  className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.15)]"
+                />
+              </div>
+
+              {/* Prompt */}
+              <div>
+                <label className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold block mb-1.5">Prompt</label>
+                <textarea
+                  value={editingTask ? editingTask.prompt : newTask.prompt}
+                  onChange={e => editingTask ? setEditingTask({ ...editingTask, prompt: e.target.value }) : setNewTask(p => ({ ...p, prompt: e.target.value }))}
+                  placeholder="Describe what Ultron should do in each session"
+                  rows={4}
+                  className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.15)] resize-none"
+                />
+              </div>
+
+              {/* Department */}
+              <div>
+                <label className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold block mb-1.5">Department</label>
+                <select
+                  value={editingTask ? editingTask.department : newTask.department}
+                  onChange={e => editingTask ? setEditingTask({ ...editingTask, department: e.target.value }) : setNewTask(p => ({ ...p, department: e.target.value }))}
+                  className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white focus:outline-none focus:border-[rgba(255,255,255,0.15)] appearance-none"
+                >
+                  <option value="general">General</option>
+                  <option value="sales">Sales</option>
+                  <option value="marketing">Marketing</option>
+                  <option value="operations">Operations</option>
+                  <option value="research">Research</option>
+                </select>
+              </div>
+
+              {/* Frequency */}
+              <div>
+                <label className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold block mb-1.5">Frequency</label>
+                <select
+                  value={editingTask ? editingTask.frequency : newTask.frequency}
+                  onChange={e => editingTask ? setEditingTask({ ...editingTask, frequency: e.target.value }) : setNewTask(p => ({ ...p, frequency: e.target.value }))}
+                  className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white focus:outline-none focus:border-[rgba(255,255,255,0.15)] appearance-none"
+                >
+                  <option value="hourly">Hourly</option>
+                  <option value="daily">Daily</option>
+                  <option value="weekly">Weekly</option>
+                  <option value="monthly">Monthly</option>
+                </select>
+              </div>
+
+              {/* Time */}
+              <div>
+                <label className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold block mb-1.5">Time</label>
+                <input
+                  type="time"
+                  value={editingTask ? editingTask.time : newTask.time}
+                  onChange={e => editingTask ? setEditingTask({ ...editingTask, time: e.target.value }) : setNewTask(p => ({ ...p, time: e.target.value }))}
+                  className="bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white focus:outline-none focus:border-[rgba(255,255,255,0.15)]"
+                />
+                <p className="text-[10px] text-[rgba(255,255,255,0.35)] mt-1">
+                  Runs {(editingTask || newTask).frequency} at {(editingTask || newTask).time || "09:00"} UTC
+                </p>
+              </div>
+
+              {/* Day of week (for weekly) */}
+              {(editingTask ? editingTask.frequency : newTask.frequency) === "weekly" && (
+                <div>
+                  <label className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold block mb-1.5">Day</label>
+                  <select
+                    value={editingTask ? (editingTask.day_of_week ?? 1) : (newTask.day_of_week ?? 1)}
+                    onChange={e => {
+                      const val = parseInt(e.target.value);
+                      editingTask ? setEditingTask({ ...editingTask, day_of_week: val }) : setNewTask(p => ({ ...p, day_of_week: val }));
+                    }}
+                    className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white focus:outline-none focus:border-[rgba(255,255,255,0.15)] appearance-none"
+                  >
+                    <option value={0}>Sunday</option>
+                    <option value={1}>Monday</option>
+                    <option value={2}>Tuesday</option>
+                    <option value={3}>Wednesday</option>
+                    <option value={4}>Thursday</option>
+                    <option value={5}>Friday</option>
+                    <option value={6}>Saturday</option>
+                  </select>
+                </div>
+              )}
+
+              {/* Actions */}
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  onClick={() => { setShowCreateTask(false); setEditingTask(null); }}
+                  className="px-3 py-1.5 text-[11px] text-[rgba(255,255,255,0.6)] hover:text-white rounded-lg border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.15)] transition-all"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={async () => {
+                    if (editingTask) {
+                      setTaskSaving(true);
+                      await handleUpdateTask(editingTask.id, {
+                        name: editingTask.name,
+                        prompt: editingTask.prompt,
+                        department: editingTask.department,
+                        frequency: editingTask.frequency,
+                        time: editingTask.time,
+                        day_of_week: editingTask.day_of_week,
+                      });
+                      setEditingTask(null);
+                      setTaskSaving(false);
+                    } else {
+                      await handleCreateTask();
+                    }
+                  }}
+                  disabled={taskSaving || !(editingTask ? editingTask.name && editingTask.prompt : newTask.name && newTask.prompt)}
+                  className="px-4 py-1.5 text-[11px] font-medium text-white bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] rounded-lg border border-[rgba(255,255,255,0.1)] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {taskSaving ? "Saving..." : editingTask ? "Save" : "Create"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            /* ── Task list ── */
+            <div className="p-3 space-y-2">
+              {scheduledLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" />
+                </div>
+              ) : scheduledTasks.length === 0 ? (
+                <div className="text-center py-12">
+                  <Clock className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.15)]" />
+                  <p className="text-[11px] text-[rgba(255,255,255,0.45)] font-heading">
+                    No scheduled tasks yet
+                  </p>
+                  <p className="text-[10px] text-[rgba(255,255,255,0.35)] mt-1 mb-4">
+                    Create a scheduled task to run Ultron on a schedule.
+                  </p>
+                  <button
+                    onClick={() => setShowCreateTask(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] text-[rgba(255,255,255,0.6)] border border-[rgba(255,255,255,0.1)] rounded-lg hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-all"
+                  >
+                    <Plus className="w-3 h-3" />
+                    Create scheduled task
+                  </button>
+                </div>
+              ) : (
+                <>
+                  {/* Create button */}
+                  <button
+                    onClick={() => setShowCreateTask(true)}
+                    className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all"
+                  >
+                    <Plus className="w-3 h-3" />
+                    New task
+                  </button>
+
+                  {/* Task cards */}
+                  {scheduledTasks.map(task => {
+                    const isRunning = runningTaskId === task.id || task.last_result === "running...";
+                    const lastRunFailed = task.last_result?.startsWith("Error:");
+
+                    return (
+                      <div
+                        key={task.id}
+                        className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] overflow-hidden"
+                      >
+                        <div className="px-3 py-2.5">
+                          {/* Header row */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <p className="text-[12px] text-[rgba(255,255,255,0.8)] font-medium truncate">
+                                {task.name}
+                              </p>
+                              <div className="flex items-center gap-2 mt-0.5">
+                                <span className="text-[10px] text-[rgba(255,255,255,0.35)] capitalize">
+                                  {task.frequency}
+                                </span>
+                                <span className="text-[10px] text-[rgba(255,255,255,0.25)]">&middot;</span>
+                                <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
+                                  {task.time}
+                                </span>
+                                {task.department !== "general" && (
+                                  <>
+                                    <span className="text-[10px] text-[rgba(255,255,255,0.25)]">&middot;</span>
+                                    <span className="text-[10px] text-[rgba(255,255,255,0.35)] capitalize">
+                                      {task.department}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+
+                            {/* Toggle + menu */}
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                onClick={() => handleUpdateTask(task.id, { enabled: !task.enabled } as Partial<ScheduledTask>)}
+                                className={`p-1 rounded transition-colors ${task.enabled ? "text-green-400/70 hover:text-green-400" : "text-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.4)]"}`}
+                                title={task.enabled ? "Pause" : "Resume"}
+                              >
+                                {task.enabled ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
+                              </button>
+                              <div className="relative">
+                                <button
+                                  onClick={() => setTaskMenuOpen(taskMenuOpen === task.id ? null : task.id)}
+                                  className="p-1 text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.5)] transition-colors"
+                                >
+                                  <MoreHorizontal className="w-3 h-3" />
+                                </button>
+                                {taskMenuOpen === task.id && (
+                                  <div className="absolute right-0 top-full mt-1 z-50 w-32 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-lg shadow-[0_8px_32px_rgba(0,0,0,0.5)] overflow-hidden">
+                                    <button
+                                      onClick={() => handleRunNow(task.id)}
+                                      className="w-full px-3 py-1.5 text-left text-[11px] text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.06)] flex items-center gap-2"
+                                    >
+                                      <Play className="w-3 h-3" /> Run now
+                                    </button>
+                                    <button
+                                      onClick={() => { setEditingTask(task); setTaskMenuOpen(null); }}
+                                      className="w-full px-3 py-1.5 text-left text-[11px] text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.06)] flex items-center gap-2"
+                                    >
+                                      <Pencil className="w-3 h-3" /> Edit
+                                    </button>
+                                    <button
+                                      onClick={() => handleDeleteTask(task.id)}
+                                      className="w-full px-3 py-1.5 text-left text-[11px] text-red-400/70 hover:bg-[rgba(255,255,255,0.06)] flex items-center gap-2"
+                                    >
+                                      <Trash2 className="w-3 h-3" /> Delete
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Prompt preview */}
+                          <p className="text-[10px] text-[rgba(255,255,255,0.35)] mt-1.5 line-clamp-2 leading-relaxed">
+                            {task.prompt}
+                          </p>
+
+                          {/* Status row */}
+                          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[rgba(255,255,255,0.04)]">
+                            {isRunning ? (
+                              <div className="flex items-center gap-1.5">
+                                <div className="w-3 h-3 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" />
+                                <span className="text-[10px] text-[rgba(255,255,255,0.5)] animate-pulse">Running...</span>
+                              </div>
+                            ) : task.last_run_at ? (
+                              <div className="flex items-center gap-1.5">
+                                {lastRunFailed ? (
+                                  <AlertTriangle className="w-3 h-3 text-red-400/60" />
+                                ) : (
+                                  <CheckCircle2 className="w-3 h-3 text-green-400/50" />
+                                )}
+                                <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
+                                  {formatRelativeTime(task.last_run_at)}
+                                </span>
+                                {task.run_count > 0 && (
+                                  <>
+                                    <span className="text-[10px] text-[rgba(255,255,255,0.2)]">&middot;</span>
+                                    <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
+                                      {task.run_count} run{task.run_count !== 1 ? "s" : ""}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-[rgba(255,255,255,0.25)]">
+                                Not run yet
+                              </span>
+                            )}
+                            <div className="flex-1" />
+                            {task.next_run_at && task.enabled && (
+                              <span className="text-[10px] text-[rgba(255,255,255,0.25)]" title={`Next: ${new Date(task.next_run_at).toLocaleString()}`}>
+                                Next: {formatRelativeTime(task.next_run_at)}
+                              </span>
+                            )}
+                            {!task.enabled && (
+                              <span className="text-[10px] text-[rgba(255,255,255,0.2)]">Paused</span>
+                            )}
+                          </div>
+
+                          {/* Last result preview */}
+                          {task.last_result && task.last_result !== "running..." && (
+                            <p className={`text-[10px] mt-1.5 line-clamp-2 leading-relaxed ${lastRunFailed ? "text-red-400/50" : "text-[rgba(255,255,255,0.3)]"}`}>
+                              {task.last_result.slice(0, 150)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+            </div>
+          )}
+        </div>
       )}
 
       {/* ─── CANVAS VIEW — rendered canvas blocks ─── */}

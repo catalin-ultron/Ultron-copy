@@ -27,9 +27,9 @@ let bucketChecked = false;
 async function ensureBucket() {
   if (bucketChecked) return;
   const admin = getAdminSupabase();
-  const { data } = await admin.storage.getBucket(BUCKET);
+  const { data, error: getErr } = await admin.storage.getBucket(BUCKET);
   if (!data) {
-    await admin.storage.createBucket(BUCKET, {
+    const { error: createErr } = await admin.storage.createBucket(BUCKET, {
       public: true,
       fileSizeLimit: 52428800, // 50MB
       allowedMimeTypes: [
@@ -38,6 +38,14 @@ async function ensureBucket() {
         "application/pdf",
       ],
     });
+    if (createErr) {
+      // Bucket might already exist (race condition) — check again
+      const { data: recheck } = await admin.storage.getBucket(BUCKET);
+      if (!recheck) {
+        console.error("[Media] Cannot create bucket:", createErr.message, getErr?.message);
+        throw new Error(`Storage bucket unavailable: ${createErr.message}`);
+      }
+    }
     console.log(`[Media] Created storage bucket: ${BUCKET}`);
   }
   bucketChecked = true;
@@ -68,7 +76,12 @@ export async function POST(req: NextRequest) {
   }
 
   // Ensure bucket exists before uploading
-  await ensureBucket();
+  try {
+    await ensureBucket();
+  } catch (err) {
+    console.error("[Media] Bucket init failed:", err);
+    return NextResponse.json({ error: err instanceof Error ? err.message : "Storage init failed" }, { status: 500 });
+  }
 
   const ext = file.name.split(".").pop() || "bin";
   const filePath = `${session.user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;

@@ -108,9 +108,21 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params}`);
     }
 
+    case "facebook": {
+      const clientId = process.env.FACEBOOK_APP_ID;
+      if (!clientId) return NextResponse.json({ error: "Facebook not configured" }, { status: 500 });
+      const params = new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: `${APP_URL}/api/auth/social/callback/facebook`,
+        scope: "pages_manage_posts,pages_read_engagement,pages_read_user_content,pages_show_list",
+        response_type: "code",
+        state,
+      });
+      return NextResponse.redirect(`https://www.facebook.com/v21.0/dialog/oauth?${params}`);
+    }
+
     case "instagram": {
       // Instagram uses Facebook OAuth — requires Facebook app
-      // For now, redirect to Content Hub with a notice
       return NextResponse.json({ error: "Instagram OAuth requires Facebook Business app setup. Coming soon." }, { status: 501 });
     }
 
