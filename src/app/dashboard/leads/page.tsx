@@ -1,22 +1,73 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase";
-import { Lead } from "@/lib/supabase";
+import { Lead, LeadSegment, EmailSequence, CrmWorkflow } from "@/lib/supabase";
 import LeadsTable from "@/components/LeadsTable";
-import { Target, Download, ArrowRight, MessageSquare, Users, TrendingUp } from "lucide-react";
+import SegmentBuilder from "@/components/crm/SegmentBuilder";
+import EmailSequenceBuilder from "@/components/crm/EmailSequenceBuilder";
+import WorkflowBuilder from "@/components/crm/WorkflowBuilder";
+import DeduplicatePanel from "@/components/crm/DeduplicatePanel";
+import { cn } from "@/lib/utils";
+import {
+  Target,
+  Download,
+  ArrowRight,
+  MessageSquare,
+  Users,
+  TrendingUp,
+  Filter,
+  Mail,
+  Zap,
+  Copy,
+  Plus,
+  Loader2,
+  Pencil,
+  Trash2,
+  Play,
+  Pause,
+} from "lucide-react";
+
+type Tab = "leads" | "segments" | "sequences" | "workflows";
+
+const TABS: { key: Tab; label: string; icon: typeof Users }[] = [
+  { key: "leads", label: "Leads", icon: Users },
+  { key: "segments", label: "Segments", icon: Filter },
+  { key: "sequences", label: "Sequences", icon: Mail },
+  { key: "workflows", label: "Workflows", icon: Zap },
+];
 
 export default function LeadsPage() {
   const [leads, setLeads] = useState<Lead[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<Tab>("leads");
+  const [showDedup, setShowDedup] = useState(false);
 
+  // Segments
+  const [segments, setSegments] = useState<LeadSegment[]>([]);
+  const [segmentsLoading, setSegmentsLoading] = useState(false);
+  const [editingSegment, setEditingSegment] = useState<LeadSegment | undefined>(undefined);
+  const [showSegmentBuilder, setShowSegmentBuilder] = useState(false);
+
+  // Sequences
+  const [sequences, setSequences] = useState<EmailSequence[]>([]);
+  const [sequencesLoading, setSequencesLoading] = useState(false);
+  const [editingSequence, setEditingSequence] = useState<EmailSequence | undefined>(undefined);
+  const [showSequenceBuilder, setShowSequenceBuilder] = useState(false);
+
+  // Workflows
+  const [workflows, setWorkflows] = useState<CrmWorkflow[]>([]);
+  const [workflowsLoading, setWorkflowsLoading] = useState(false);
+  const [editingWorkflow, setEditingWorkflow] = useState<CrmWorkflow | undefined>(undefined);
+  const [showWorkflowBuilder, setShowWorkflowBuilder] = useState(false);
+
+  // Fetch leads
   useEffect(() => {
     async function fetchLeads() {
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) { setLoading(false); return; }
 
-      // Read via API route — uses service role key to bypass RLS
       try {
         const res = await fetch("/api/mc/leads", {
           headers: { Authorization: `Bearer ${session.access_token}` },
@@ -26,7 +77,6 @@ export default function LeadsPage() {
           setLeads(json.leads || []);
         }
       } catch {
-        // Fallback to direct Supabase read
         const { data } = await supabase
           .from("leads")
           .select("*")
@@ -38,6 +88,118 @@ export default function LeadsPage() {
     }
     fetchLeads();
   }, []);
+
+  // Fetch segments
+  const fetchSegments = useCallback(async () => {
+    setSegmentsLoading(true);
+    try {
+      const res = await fetch("/api/crm/segments");
+      if (res.ok) {
+        const json = await res.json();
+        setSegments(json.segments || []);
+      }
+    } catch { /* ignore */ }
+    setSegmentsLoading(false);
+  }, []);
+
+  // Fetch sequences
+  const fetchSequences = useCallback(async () => {
+    setSequencesLoading(true);
+    try {
+      const res = await fetch("/api/crm/sequences");
+      if (res.ok) {
+        const json = await res.json();
+        setSequences(json.sequences || []);
+      }
+    } catch { /* ignore */ }
+    setSequencesLoading(false);
+  }, []);
+
+  // Fetch workflows
+  const fetchWorkflows = useCallback(async () => {
+    setWorkflowsLoading(true);
+    try {
+      const res = await fetch("/api/crm/workflows");
+      if (res.ok) {
+        const json = await res.json();
+        setWorkflows(json.workflows || []);
+      }
+    } catch { /* ignore */ }
+    setWorkflowsLoading(false);
+  }, []);
+
+  // Load tab data on switch
+  useEffect(() => {
+    if (tab === "segments" && segments.length === 0) fetchSegments();
+    if (tab === "sequences" && sequences.length === 0) fetchSequences();
+    if (tab === "workflows" && workflows.length === 0) fetchWorkflows();
+  }, [tab, segments.length, sequences.length, workflows.length, fetchSegments, fetchSequences, fetchWorkflows]);
+
+  // Segment save
+  async function handleSaveSegment(data: Partial<LeadSegment>) {
+    const res = await fetch("/api/crm/segments", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) {
+      setShowSegmentBuilder(false);
+      setEditingSegment(undefined);
+      fetchSegments();
+    }
+  }
+
+  // Sequence save
+  async function handleSaveSequence(data: Partial<EmailSequence>) {
+    const res = await fetch("/api/crm/sequences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) {
+      setShowSequenceBuilder(false);
+      setEditingSequence(undefined);
+      fetchSequences();
+    }
+  }
+
+  // Workflow save
+  async function handleSaveWorkflow(data: Partial<CrmWorkflow>) {
+    const res = await fetch("/api/crm/workflows", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    if (res.ok) {
+      setShowWorkflowBuilder(false);
+      setEditingWorkflow(undefined);
+      fetchWorkflows();
+    }
+  }
+
+  // Deduplicate merge
+  async function handleMerge(keepId: string, mergeIds: string[]) {
+    const res = await fetch("/api/crm/deduplicate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keep_id: keepId, merge_ids: mergeIds }),
+    });
+    if (res.ok) {
+      // Refresh leads
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) {
+        try {
+          const lr = await fetch("/api/mc/leads", {
+            headers: { Authorization: `Bearer ${session.access_token}` },
+          });
+          if (lr.ok) {
+            const json = await lr.json();
+            setLeads(json.leads || []);
+          }
+        } catch { /* ignore */ }
+      }
+    }
+  }
 
   function exportCSV() {
     const headers = ["Name", "Email", "Title", "Company", "Score", "Status", "Location", "Industry"];
@@ -79,22 +241,32 @@ export default function LeadsPage() {
 
   return (
     <div className="p-6 lg:p-8 space-y-6">
+      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-heading font-bold text-white">Leads</h1>
-          <p className="text-[rgba(255,255,255,0.55)] text-sm mt-1">
+          <p className="text-[rgba(255,255,255,0.60)] text-sm mt-1">
             Prospect pipeline — sourced and scored by your agents
           </p>
         </div>
-        {leads.length > 0 && (
+        <div className="flex items-center gap-2">
           <button
-            onClick={exportCSV}
-            className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors"
+            onClick={() => setShowDedup(true)}
+            className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.80)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors"
           >
-            <Download className="w-3.5 h-3.5" />
-            Export CSV
+            <Copy className="w-3.5 h-3.5" />
+            Deduplicate
           </button>
-        )}
+          {leads.length > 0 && (
+            <button
+              onClick={exportCSV}
+              className="flex items-center gap-2 border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-2 text-xs text-[rgba(255,255,255,0.80)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export CSV
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Lead Stats */}
@@ -102,53 +274,348 @@ export default function LeadsPage() {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
-              <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Total Leads</span>
+              <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.60)]" />
+              <span className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading uppercase tracking-wider">Total Leads</span>
             </div>
             <div className="text-xl font-heading font-bold text-white">{leads.length}</div>
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <Target className="w-3.5 h-3.5 text-[#DA4E24]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">New</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading uppercase tracking-wider">New</span>
             </div>
             <div className="text-xl font-heading font-bold text-[#DA4E24]">{newLeads}</div>
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
               <TrendingUp className="w-3.5 h-3.5 text-[#34C759]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Hot (80+)</span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading uppercase tracking-wider">Hot (80+)</span>
             </div>
             <div className="text-xl font-heading font-bold text-[#34C759]">{hotLeads}</div>
           </div>
           <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
             <div className="flex items-center gap-2 mb-1">
-              <MessageSquare className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
-              <span className="text-[10px] text-[rgba(255,255,255,0.55)] font-heading uppercase">Engaged</span>
+              <MessageSquare className="w-3.5 h-3.5 text-[rgba(255,255,255,0.60)]" />
+              <span className="text-[10px] text-[rgba(255,255,255,0.85)] font-heading uppercase tracking-wider">Engaged</span>
             </div>
             <div className="text-xl font-heading font-bold text-white">{replied}</div>
           </div>
         </div>
       )}
 
-      {leads.length === 0 ? (
-        <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
-          <Target className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
-          <h2 className="text-lg font-heading font-semibold text-white mb-2">No leads yet</h2>
-          <p className="text-[rgba(255,255,255,0.55)] text-sm max-w-md mx-auto mb-6">
-            Your agents will populate leads here as they prospect. You can also ask Ultron to find leads via Chat.
-          </p>
-          <Link
-            href="/dashboard/chat?department=sales"
-            className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all"
-          >
-            <MessageSquare className="w-4 h-4" />
-            Find leads with Ultron
-            <ArrowRight className="w-4 h-4" />
-          </Link>
-        </div>
-      ) : (
-        <LeadsTable leads={leads} />
+      {/* Tab navigation */}
+      <div className="flex items-center gap-1 border-b border-[rgba(255,255,255,0.06)] overflow-x-auto">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.key;
+          return (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={cn(
+                "flex items-center gap-2 px-4 py-2.5 text-sm font-medium transition-all duration-200 border-b-2 -mb-px whitespace-nowrap",
+                active
+                  ? "text-white border-[#DA4E24]"
+                  : "text-[rgba(255,255,255,0.85)] border-transparent hover:text-white",
+              )}
+            >
+              <Icon className="w-4 h-4" />
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* ═══ LEADS TAB ═══ */}
+      {tab === "leads" && (
+        <>
+          {leads.length === 0 ? (
+            <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
+              <Target className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
+              <h2 className="text-lg font-heading font-semibold text-white mb-2">No leads yet</h2>
+              <p className="text-[rgba(255,255,255,0.60)] text-sm max-w-md mx-auto mb-6">
+                Your agents will populate leads here as they prospect. You can also ask Ultron to find leads via Chat.
+              </p>
+              <Link
+                href="/dashboard/chat?department=sales"
+                className="inline-flex items-center gap-2 text-sm px-4 py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all"
+              >
+                <MessageSquare className="w-4 h-4" />
+                Find leads with Ultron
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          ) : (
+            <LeadsTable leads={leads} />
+          )}
+        </>
+      )}
+
+      {/* ═══ SEGMENTS TAB ═══ */}
+      {tab === "segments" && (
+        <>
+          {showSegmentBuilder ? (
+            <SegmentBuilder
+              segment={editingSegment}
+              onSave={handleSaveSegment}
+              onCancel={() => { setShowSegmentBuilder(false); setEditingSegment(undefined); }}
+            />
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-[rgba(255,255,255,0.60)]">
+                  Create dynamic lead segments with filters to target specific audiences.
+                </p>
+                <button
+                  onClick={() => { setEditingSegment(undefined); setShowSegmentBuilder(true); }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#DA4E24] text-white text-xs font-medium hover:bg-[#E8622C] transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  New Segment
+                </button>
+              </div>
+
+              {segmentsLoading ? (
+                <div className="flex items-center justify-center py-16">
+                  <Loader2 className="w-5 h-5 animate-spin text-[rgba(255,255,255,0.60)]" />
+                </div>
+              ) : segments.length === 0 ? (
+                <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
+                  <Filter className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
+                  <h2 className="text-lg font-heading font-semibold text-white mb-2">No segments yet</h2>
+                  <p className="text-[rgba(255,255,255,0.60)] text-sm max-w-md mx-auto">
+                    Create segments to group leads by score, status, industry, or any combination of filters.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-3">
+                  {segments.map((seg) => (
+                    <div
+                      key={seg.id}
+                      className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A] hover:border-[rgba(255,255,255,0.15)] transition-colors"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <h3 className="text-sm font-heading font-semibold text-[rgba(255,255,255,0.85)]">{seg.name}</h3>
+                          {seg.description && (
+                            <p className="text-xs text-[rgba(255,255,255,0.60)] mt-0.5">{seg.description}</p>
+                          )}
+                          <div className="flex items-center gap-3 mt-2">
+                            <span className="text-[10px] text-[rgba(255,255,255,0.60)] font-heading uppercase tracking-wider">
+                              {seg.filters?.length || 0} filter{(seg.filters?.length || 0) !== 1 ? "s" : ""}
+                            </span>
+                            <span className="text-[10px] text-[rgba(255,255,255,0.60)]">|</span>
+                            <span className="text-[10px] text-[rgba(255,255,255,0.60)] font-heading uppercase tracking-wider">
+                              Match: {seg.match_type}
+                            </span>
+                            <span className="text-[10px] text-[rgba(255,255,255,0.60)]">|</span>
+                            <span className="text-[10px] text-[#DA4E24] font-heading font-semibold uppercase tracking-wider">
+                              {seg.lead_count || 0} leads
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => { setEditingSegment(seg); setShowSegmentBuilder(true); }}
+                          className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.60)] hover:text-white transition-colors"
+                        >
+                          <Pencil className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ═══ SEQUENCES TAB ═══ */}
+      {tab === "sequences" && (
+        <>
+          {showSequenceBuilder ? (
+            <EmailSequenceBuilder
+              sequence={editingSequence}
+              onSave={handleSaveSequence}
+              onCancel={() => { setShowSequenceBuilder(false); setEditingSequence(undefined); }}
+            />
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-[rgba(255,255,255,0.60)]">
+                  Build multi-step email sequences to automate outreach.
+                </p>
+                <button
+                  onClick={() => { setEditingSequence(undefined); setShowSequenceBuilder(true); }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#DA4E24] text-white text-xs font-medium hover:bg-[#E8622C] transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  New Sequence
+                </button>
+              </div>
+
+              {sequencesLoading ? (
+                <div className="flex items-center justify-center py-16">
+                  <Loader2 className="w-5 h-5 animate-spin text-[rgba(255,255,255,0.60)]" />
+                </div>
+              ) : sequences.length === 0 ? (
+                <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
+                  <Mail className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
+                  <h2 className="text-lg font-heading font-semibold text-white mb-2">No sequences yet</h2>
+                  <p className="text-[rgba(255,255,255,0.60)] text-sm max-w-md mx-auto">
+                    Create email sequences with timed follow-ups to nurture leads automatically.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-3">
+                  {sequences.map((seq) => {
+                    const steps = seq.steps || [];
+                    const statusColor =
+                      seq.status === "active" ? "text-emerald-400 bg-emerald-500/10" :
+                      seq.status === "paused" ? "text-amber-400 bg-amber-500/10" :
+                      seq.status === "completed" ? "text-blue-400 bg-blue-500/10" :
+                      "text-[rgba(255,255,255,0.60)] bg-white/5";
+                    return (
+                      <div
+                        key={seq.id}
+                        className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A] hover:border-[rgba(255,255,255,0.15)] transition-colors"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h3 className="text-sm font-heading font-semibold text-[rgba(255,255,255,0.85)]">{seq.name}</h3>
+                              <span className={cn("text-[10px] font-heading font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full", statusColor)}>
+                                {seq.status}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3 mt-2">
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)] font-heading uppercase tracking-wider">
+                                {steps.length} step{steps.length !== 1 ? "s" : ""}
+                              </span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)]">|</span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)] font-heading uppercase tracking-wider">
+                                {seq.enrolled_count || 0} enrolled
+                              </span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)]">|</span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)] font-heading uppercase tracking-wider">
+                                {seq.reply_count || 0} replies
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => { setEditingSequence(seq); setShowSequenceBuilder(true); }}
+                            className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.60)] hover:text-white transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* ═══ WORKFLOWS TAB ═══ */}
+      {tab === "workflows" && (
+        <>
+          {showWorkflowBuilder ? (
+            <WorkflowBuilder
+              workflow={editingWorkflow}
+              onSave={handleSaveWorkflow}
+              onCancel={() => { setShowWorkflowBuilder(false); setEditingWorkflow(undefined); }}
+            />
+          ) : (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <p className="text-sm text-[rgba(255,255,255,0.60)]">
+                  Automate CRM actions with trigger-based workflows.
+                </p>
+                <button
+                  onClick={() => { setEditingWorkflow(undefined); setShowWorkflowBuilder(true); }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#DA4E24] text-white text-xs font-medium hover:bg-[#E8622C] transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  New Workflow
+                </button>
+              </div>
+
+              {workflowsLoading ? (
+                <div className="flex items-center justify-center py-16">
+                  <Loader2 className="w-5 h-5 animate-spin text-[rgba(255,255,255,0.60)]" />
+                </div>
+              ) : workflows.length === 0 ? (
+                <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
+                  <Zap className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
+                  <h2 className="text-lg font-heading font-semibold text-white mb-2">No workflows yet</h2>
+                  <p className="text-[rgba(255,255,255,0.60)] text-sm max-w-md mx-auto">
+                    Create workflows to automatically update leads, create tasks, or send notifications when triggers fire.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-3">
+                  {workflows.map((wf) => {
+                    const actions = wf.actions || [];
+                    const trigger = wf.trigger;
+                    const statusColor =
+                      wf.status === "active" ? "text-emerald-400 bg-emerald-500/10" :
+                      wf.status === "paused" ? "text-amber-400 bg-amber-500/10" :
+                      "text-[rgba(255,255,255,0.60)] bg-white/5";
+                    const StatusIcon = wf.status === "active" ? Play : wf.status === "paused" ? Pause : Zap;
+                    return (
+                      <div
+                        key={wf.id}
+                        className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A] hover:border-[rgba(255,255,255,0.15)] transition-colors"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <StatusIcon className="w-3.5 h-3.5 text-[rgba(255,255,255,0.60)]" />
+                              <h3 className="text-sm font-heading font-semibold text-[rgba(255,255,255,0.85)]">{wf.name}</h3>
+                              <span className={cn("text-[10px] font-heading font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full", statusColor)}>
+                                {wf.status}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-3 mt-2">
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)] font-heading uppercase tracking-wider">
+                                Trigger: {trigger?.type?.replace(/_/g, " ") || "none"}
+                              </span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)]">|</span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)] font-heading uppercase tracking-wider">
+                                {actions.length} action{actions.length !== 1 ? "s" : ""}
+                              </span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)]">|</span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.60)] font-heading uppercase tracking-wider">
+                                {wf.run_count || 0} runs
+                              </span>
+                            </div>
+                          </div>
+                          <button
+                            onClick={() => { setEditingWorkflow(wf); setShowWorkflowBuilder(true); }}
+                            className="p-2 rounded-lg hover:bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.60)] hover:text-white transition-colors"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Deduplicate slide-over */}
+      {showDedup && (
+        <DeduplicatePanel
+          onClose={() => setShowDedup(false)}
+          onMerge={handleMerge}
+        />
       )}
     </div>
   );
