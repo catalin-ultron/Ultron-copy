@@ -2,9 +2,10 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 
-import { supabase, Lead, Profile } from "@/lib/supabase";
+import { supabase, Lead, Deal, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
-import { cn } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
+import { DEMO_DEALS } from "@/lib/demo-data";
 import { Department } from "@/lib/skills";
 import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, ExternalLink, Sparkles, MoreHorizontal, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -15,7 +16,6 @@ import ClaudeCodeMessage from "@/components/ClaudeCodeMessage";
 import type { ToolEvent } from "@/components/ClaudeCodeMessage";
 import TemplatePicker, { substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
 import GrowthAssessment from "@/components/GrowthAssessment";
-import DealsModal from "@/components/DealsModal";
 import { initializeTemplateRegistry, getTemplatesByCategory, type Template } from "@/lib/templates";
 
 type ChatMessage = {
@@ -65,8 +65,8 @@ const INTEGRATIONS: {
 }[] = [
   { id: "brave", label: "Brave", logo: "/brave.png", authType: "none" },
   { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
-  { id: "apollo", label: "Apollo", logo: "/apollo.png", authType: "api_key" },
-  { id: "apify", label: "Apify", logo: "/apify.png", authType: "api_key" },
+  { id: "apollo", label: "Apollo", logo: "/apollo.png", authType: "none" },
+  { id: "apify", label: "Apify", logo: "/apify.png", authType: "none" },
   { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key" },
   { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
   { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
@@ -1268,8 +1268,11 @@ export default function ChatInterface({
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<string>>(new Set());
   const [pinningId, setPinningId] = useState<string | null>(null);
 
-  // Deals modal
-  const [dealsModalOpen, setDealsModalOpen] = useState(false);
+  // Deals attachment panel
+  const [dealsPanelOpen, setDealsPanelOpen] = useState(false);
+  const [dealsItems, setDealsItems] = useState<Deal[]>([]);
+  const [dealsLoading, setDealsLoading] = useState(false);
+  const [dealsSearch, setDealsSearch] = useState("");
   // Profile modal & context bar
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileContextExpanded, setProfileContextExpanded] = useState(false);
@@ -1308,6 +1311,7 @@ export default function ChatInterface({
   const memoryPanelRef = useRef<HTMLDivElement>(null);
   const leadsPanelRef = useRef<HTMLDivElement>(null);
   const contentPanelRef = useRef<HTMLDivElement>(null);
+  const dealsPanelRef = useRef<HTMLDivElement>(null);
   const sessionMenuRef = useRef<HTMLDivElement>(null);
   const sessionsModalRef = useRef<HTMLDivElement>(null);
   const sessionsButtonRef = useRef<HTMLDivElement>(null);
@@ -1606,7 +1610,7 @@ export default function ChatInterface({
 
   // Close dropdowns on outside click
   useEffect(() => {
-    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen && !contentPanelOpen && !sessionMenuOpen && !sessionsModalOpen && !showAssessment) return;
+    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen && !contentPanelOpen && !dealsPanelOpen && !sessionMenuOpen && !sessionsModalOpen && !showAssessment) return;
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !plusMenuRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
@@ -1615,13 +1619,14 @@ export default function ChatInterface({
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
       if (contentPanelOpen && !contentPanelRef.current?.contains(e.target as Node)) setContentPanelOpen(false);
+      if (dealsPanelOpen && !dealsPanelRef.current?.contains(e.target as Node)) setDealsPanelOpen(false);
       if (sessionMenuOpen && !sessionMenuRef.current?.contains(e.target as Node)) setSessionMenuOpen(false);
       if (sessionsModalOpen && !sessionsModalRef.current?.contains(e.target as Node) && !sessionsButtonRef.current?.contains(e.target as Node)) setSessionsModalOpen(false);
       if (showAssessment && !assessmentRef.current?.contains(e.target as Node)) setShowAssessment(false);
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, contentPanelOpen, sessionMenuOpen, sessionsModalOpen, showAssessment]);
+  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, contentPanelOpen, dealsPanelOpen, sessionMenuOpen, sessionsModalOpen, showAssessment]);
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const toggleModel = useCallback((id: string) => {
@@ -1788,11 +1793,31 @@ export default function ChatInterface({
     setContentLoading(false);
   }, []);
 
+  // Fetch deals for deals panel (falls back to demo data when empty)
+  const fetchDeals = useCallback(async () => {
+    setDealsLoading(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase
+          .from("deals")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("created_at", { ascending: false });
+        setDealsItems(data && data.length > 0 ? data : DEMO_DEALS);
+      } else {
+        setDealsItems(DEMO_DEALS);
+      }
+    } catch { setDealsItems(DEMO_DEALS); }
+    setDealsLoading(false);
+  }, []);
+
   // Open memory panel
   const openMemoryPanel = useCallback(() => {
     setPlusMenuOpen(false);
     setLeadsPanelOpen(false);
     setContentPanelOpen(false);
+    setDealsPanelOpen(false);
     setMemoryPanelOpen(true);
     if (memoryItems.length === 0) fetchMemories();
   }, [memoryItems.length, fetchMemories]);
@@ -1802,6 +1827,7 @@ export default function ChatInterface({
     setPlusMenuOpen(false);
     setMemoryPanelOpen(false);
     setContentPanelOpen(false);
+    setDealsPanelOpen(false);
     setLeadsPanelOpen(true);
     if (leadsItems.length === 0) fetchLeads();
   }, [leadsItems.length, fetchLeads]);
@@ -1811,9 +1837,20 @@ export default function ChatInterface({
     setPlusMenuOpen(false);
     setMemoryPanelOpen(false);
     setLeadsPanelOpen(false);
+    setDealsPanelOpen(false);
     setContentPanelOpen(true);
     if (contentItems.length === 0) fetchContent();
   }, [contentItems.length, fetchContent]);
+
+  // Open deals panel
+  const openDealsPanel = useCallback(() => {
+    setPlusMenuOpen(false);
+    setMemoryPanelOpen(false);
+    setLeadsPanelOpen(false);
+    setContentPanelOpen(false);
+    setDealsPanelOpen(true);
+    if (dealsItems.length === 0) fetchDeals();
+  }, [dealsItems.length, fetchDeals]);
 
   const toggleMemory = useCallback((mem: MemoryItem) => {
     setSelectedMemories(prev =>
@@ -3315,7 +3352,7 @@ export default function ChatInterface({
                   <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
                     <span className="text-sm font-semibold text-white">Attach Memory</span>
                     <div className="flex-1" />
-                    <Link href="/dashboard/memory" className="text-xs text-[rgba(255,255,255,0.45)] hover:text-white transition-colors font-medium">
+                    <Link href="/dashboard/memory" className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium">
                       Go to Memory
                     </Link>
                   </div>
@@ -3377,7 +3414,7 @@ export default function ChatInterface({
                   <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
                     <span className="text-sm font-semibold text-white">Attach Leads</span>
                     <div className="flex-1" />
-                    <Link href="/dashboard/leads" className="text-xs text-[rgba(255,255,255,0.45)] hover:text-white transition-colors font-medium">
+                    <Link href="/dashboard/leads" className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium">
                       Go to Leads
                     </Link>
                   </div>
@@ -3449,7 +3486,7 @@ export default function ChatInterface({
                   <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
                     <span className="text-sm font-semibold text-white">Attach Content</span>
                     <div className="flex-1" />
-                    <Link href="/dashboard/content" className="text-xs text-[rgba(255,255,255,0.45)] hover:text-white transition-colors font-medium">
+                    <Link href="/dashboard/content" className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium">
                       Go to Content
                     </Link>
                   </div>
@@ -3520,6 +3557,86 @@ export default function ChatInterface({
                 </div>
               )}
 
+              {/* Deals attachment panel */}
+              {dealsPanelOpen && (
+                <div ref={dealsPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[420px] flex flex-col overflow-hidden">
+                  <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
+                    <span className="text-sm font-semibold text-white">Deals</span>
+                    <div className="flex-1" />
+                    <Link href="/dashboard/deals" className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium">
+                      Go to Deals
+                    </Link>
+                  </div>
+                  <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
+                    <input
+                      type="text"
+                      value={dealsSearch}
+                      onChange={(e) => setDealsSearch(e.target.value)}
+                      placeholder="Search deals..."
+                      className="w-full bg-transparent text-sm text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
+                    />
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    {dealsLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <div className="w-4 h-4 border-2 border-[#DA4E24] border-t-transparent rounded-full animate-spin" />
+                      </div>
+                    ) : dealsItems.length === 0 ? (
+                      <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No deals yet</div>
+                    ) : (
+                      dealsItems
+                        .filter(d => {
+                          if (!dealsSearch) return true;
+                          const q = dealsSearch.toLowerCase();
+                          return (d.company?.toLowerCase().includes(q) || d.contact_name?.toLowerCase().includes(q) || d.contact_email?.toLowerCase().includes(q) || d.stage?.toLowerCase().includes(q));
+                        })
+                        .map(deal => {
+                          const stageColor: Record<string, string> = {
+                            discovery: "bg-white/10 text-[rgba(255,255,255,0.6)]",
+                            proposal: "bg-[#DA4E24]/15 text-[#DA4E24]",
+                            negotiation: "bg-[#E8A838]/15 text-[#E8A838]",
+                            verbal: "bg-[#6366F1]/15 text-[#6366F1]",
+                            contract: "bg-[#F97316]/15 text-[#F97316]",
+                            won: "bg-emerald-500/15 text-emerald-400",
+                            lost: "bg-red-500/15 text-red-400",
+                          };
+                          return (
+                            <div
+                              key={deal.id}
+                              className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[rgba(255,255,255,0.03)] transition-colors"
+                            >
+                              <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                                <Briefcase className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm font-medium text-white truncate">{deal.company || "Unknown"}</span>
+                                  {deal.value != null && (
+                                    <span className="text-xs font-mono font-bold text-[rgba(255,255,255,0.7)]">
+                                      {formatCurrency(Number(deal.value))}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                  <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full font-medium capitalize", stageColor[deal.stage] || stageColor.discovery)}>
+                                    {deal.stage}
+                                  </span>
+                                  {deal.contact_name && (
+                                    <span className="text-xs text-[rgba(255,255,255,0.45)] truncate">{deal.contact_name}</span>
+                                  )}
+                                  {deal.probability > 0 && (
+                                    <span className="text-[10px] text-[rgba(255,255,255,0.35)]">{deal.probability}%</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Bottom row: + button + model selector + send button */}
               <div className="flex items-center justify-between px-4 pb-3 pt-1">
                 {/* + button */}
@@ -3549,70 +3666,17 @@ export default function ChatInterface({
                           onChange={(e) => handleFileUpload(e.target.files)}
                         />
 
-                        {/* 1. More → submenu */}
+                        {/* 1. Tools / Integrations → submenu */}
                         <div
                           className="relative"
-                          onMouseEnter={() => { setMoreSubOpen(true); setIntegrationsOpen(false); setStyleSubOpen(false); }}
-                          onMouseLeave={() => setMoreSubOpen(false)}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => { setMoreSubOpen(!moreSubOpen); setIntegrationsOpen(false); setStyleSubOpen(false); }}
-                            className={cn(
-                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]",
-                              moreSubOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.85)]"
-                            )}
-                          >
-                            <MoreHorizontal className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
-                            <span className="flex-1">More</span>
-                            <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                          </button>
-                          {moreSubOpen && (
-                            <div
-                              className="absolute left-full bottom-0 pl-1 z-[60]"
-                              onMouseEnter={() => setMoreSubOpen(true)}
-                              onMouseLeave={() => setMoreSubOpen(false)}
-                            >
-                              <div className="w-48 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
-                                {[
-                                  { label: "Client Kit", href: "https://www.51ultron.com/client-kit/" },
-                                  { label: "RFP Builder", href: "https://www.51ultron.com/rfp/" },
-                                  { label: "Agent Library", href: "https://www.51ultron.com/agents-map/" },
-                                  { label: "Documentation", href: "https://docs.51ultron.com/get-started/introduction" },
-                                  { label: "Support", href: "https://www.51ultron.com/contact/" },
-                                ].map((item, i, arr) => (
-                                  <a
-                                    key={item.label}
-                                    href={item.href}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className={cn(
-                                      "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left",
-                                      i === 0 && "rounded-t-xl",
-                                      i === arr.length - 1 && "rounded-b-xl",
-                                      i < arr.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
-                                    )}
-                                  >
-                                    <span className="flex-1">{item.label}</span>
-                                    <ExternalLink className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                                  </a>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-
-                        {/* 2. Tools / Integrations → submenu */}
-                        <div
-                          className="relative"
-                          onMouseEnter={() => { setIntegrationsOpen(true); setStyleSubOpen(false); setMoreSubOpen(false); }}
+                          onMouseEnter={() => { setIntegrationsOpen(true); setStyleSubOpen(false); }}
                           onMouseLeave={() => setIntegrationsOpen(false)}
                         >
                           <button
                             type="button"
-                            onClick={(e) => { e.stopPropagation(); setIntegrationsOpen(!integrationsOpen); setStyleSubOpen(false); setMoreSubOpen(false); }}
+                            onClick={(e) => { e.stopPropagation(); setIntegrationsOpen(!integrationsOpen); setStyleSubOpen(false); }}
                             className={cn(
-                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]",
+                              "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-t-xl border-b border-[rgba(255,255,255,0.04)]",
                               integrationsOpen ? "text-white bg-[rgba(255,255,255,0.04)]" : "text-[rgba(255,255,255,0.85)]"
                             )}
                           >
@@ -3671,13 +3735,13 @@ export default function ChatInterface({
                           )}
                         </div>
 
-                        {/* 3. Agents */}
+                        {/* 2. Agents */}
                         <Link href="/dashboard/agents" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Sparkles className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Agents
                         </Link>
 
-                        {/* 4. Memory — opens attachment panel */}
+                        {/* 3. Memory — opens attachment panel */}
                         <button type="button" onClick={openMemoryPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Memory
@@ -3686,7 +3750,13 @@ export default function ChatInterface({
                           )}
                         </button>
 
-                        {/* 5. Customers (renamed from Leads) — opens attachment panel */}
+                        {/* 4. Deals — opens attachment panel */}
+                        <button type="button" onClick={openDealsPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                          <Briefcase className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
+                          Deals
+                        </button>
+
+                        {/* 5. Customers — opens attachment panel */}
                         <button type="button" onClick={openLeadsPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Customers
@@ -3696,24 +3766,12 @@ export default function ChatInterface({
                         </button>
 
                         {/* 6. Content — opens attachment panel */}
-                        <button type="button" onClick={openContentPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                        <button type="button" onClick={openContentPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl">
                           <Newspaper className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Content
                           {selectedContentPosts.length > 0 && (
                             <span className="ml-auto text-[10px] text-white font-medium">{selectedContentPosts.length}</span>
                           )}
-                        </button>
-
-                        {/* 7. Deals — opens modal */}
-                        <button type="button" onClick={() => { setPlusMenuOpen(false); setDealsModalOpen(true); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
-                          <DollarSign className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
-                          Deals
-                        </button>
-
-                        {/* 8. Add files or photos */}
-                        <button type="button" onClick={() => { setPlusMenuOpen(false); fileInputRef.current?.click(); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl">
-                          <FileText className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
-                          Add files or photos
                         </button>
                       </div>
                     )}
@@ -3826,9 +3884,6 @@ export default function ChatInterface({
 
         </div>
       </div>
-
-      {/* Deals Modal */}
-      <DealsModal open={dealsModalOpen} onClose={() => setDealsModalOpen(false)} />
 
       {/* Profile Settings Modal */}
       <ProfileSettingsModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} profile={profileData} onSaved={setProfileData} />
