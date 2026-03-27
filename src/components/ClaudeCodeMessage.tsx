@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
-import { ChevronRight, ChevronDown, ChevronLeft, Check, Loader2, Download, FileSpreadsheet, FileText, File } from "lucide-react";
+import { ChevronRight, ChevronDown, ChevronLeft, Check, Loader2, Download, FileSpreadsheet, FileText, File, ImageIcon, Calendar, Tag, Globe, Clock, Pencil } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
 // Canvas blocks now render in sidebar — only ref cards shown in chat
@@ -717,14 +717,173 @@ function DeckCarousel({ payload }: { payload: string }) {
   );
 }
 
+// ── Post Wizard Card (rich display for Ultron-created posts) ─────────────────
+
+interface PostWizardData {
+  id: string;
+  plain_text: string;
+  platforms: string[];
+  status: string;
+  scheduled_at: string | null;
+  tags: string[];
+  media_urls: string[];
+  created_at?: string;
+}
+
+const PLATFORM_COLORS: Record<string, string> = {
+  x: "#1DA1F2",
+  linkedin: "#0A66C2",
+  tiktok: "#00F2EA",
+  youtube: "#FF0000",
+  instagram: "#E4405F",
+  discord: "#5865F2",
+  telegram: "#26A5E4",
+  slack: "#4A154B",
+};
+
+const STATUS_STYLES: Record<string, { bg: string; text: string; label: string }> = {
+  draft: { bg: "rgba(255,255,255,0.06)", text: "rgba(255,255,255,0.6)", label: "Draft" },
+  scheduled: { bg: "rgba(59,130,246,0.1)", text: "rgb(96,165,250)", label: "Scheduled" },
+  published: { bg: "rgba(34,197,94,0.1)", text: "rgb(74,222,128)", label: "Published" },
+  publishing: { bg: "rgba(234,179,8,0.1)", text: "rgb(250,204,21)", label: "Publishing" },
+};
+
+function PostWizardCard({ data }: { data: PostWizardData }) {
+  const statusStyle = STATUS_STYLES[data.status] || STATUS_STYLES.draft;
+  const hasMedia = data.media_urls && data.media_urls.length > 0;
+
+  function openInContentHub() {
+    window.open("/dashboard/content", "_blank");
+  }
+
+  return (
+    <div className="rounded-xl border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.02)] overflow-hidden my-3">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-lg bg-[#DA4E24]/15 flex items-center justify-center">
+            <Pencil className="w-3 h-3 text-[#DA4E24]" />
+          </div>
+          <span className="text-xs font-medium text-[rgba(255,255,255,0.8)]">Post Created</span>
+        </div>
+        <span
+          className="text-[10px] font-medium px-2 py-0.5 rounded-full"
+          style={{ backgroundColor: statusStyle.bg, color: statusStyle.text }}
+        >
+          {statusStyle.label}
+        </span>
+      </div>
+
+      {/* Body — wizard layout */}
+      <div className="flex">
+        {/* Left: content */}
+        <div className="flex-1 px-4 py-4 min-w-0">
+          {/* Post text */}
+          <p className="text-sm text-[rgba(255,255,255,0.9)] leading-relaxed whitespace-pre-wrap break-words line-clamp-6">
+            {data.plain_text}
+          </p>
+
+          {/* Platforms */}
+          {data.platforms.length > 0 && (
+            <div className="flex items-center gap-1.5 mt-3">
+              <Globe className="w-3 h-3 text-[rgba(255,255,255,0.4)]" />
+              <div className="flex items-center gap-1">
+                {data.platforms.map((p) => (
+                  <span
+                    key={p}
+                    className="text-[10px] font-medium px-1.5 py-0.5 rounded"
+                    style={{
+                      backgroundColor: `${PLATFORM_COLORS[p] || "#666"}15`,
+                      color: PLATFORM_COLORS[p] || "rgba(255,255,255,0.6)",
+                    }}
+                  >
+                    {p}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Schedule */}
+          {data.scheduled_at && (
+            <div className="flex items-center gap-1.5 mt-2">
+              <Calendar className="w-3 h-3 text-[rgba(255,255,255,0.4)]" />
+              <span className="text-[11px] text-[rgba(255,255,255,0.6)]">
+                {new Date(data.scheduled_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}
+              </span>
+            </div>
+          )}
+
+          {/* Tags */}
+          {data.tags.length > 0 && (
+            <div className="flex items-center gap-1.5 mt-2 flex-wrap">
+              <Tag className="w-3 h-3 text-[rgba(255,255,255,0.4)]" />
+              {data.tags.map((t) => (
+                <span key={t} className="text-[10px] text-[rgba(255,255,255,0.5)] bg-[rgba(255,255,255,0.04)] px-1.5 py-0.5 rounded">
+                  #{t}
+                </span>
+              ))}
+            </div>
+          )}
+
+          {/* Footer */}
+          <div className="flex items-center gap-3 mt-4 pt-3 border-t border-[rgba(255,255,255,0.04)]">
+            <button
+              onClick={openInContentHub}
+              className="text-[11px] font-medium text-[#DA4E24] hover:text-[#E8622C] transition-colors"
+            >
+              Open in Content Hub →
+            </button>
+            <span className="text-[10px] text-[rgba(255,255,255,0.3)]">
+              ID: {data.id.slice(0, 8)}
+            </span>
+          </div>
+        </div>
+
+        {/* Right: media/asset placeholder */}
+        <div className="w-[180px] shrink-0 border-l border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.01)]">
+          {hasMedia ? (
+            <div className="p-3 space-y-2 h-full">
+              {data.media_urls.slice(0, 3).map((url, i) => (
+                <div key={i} className="relative rounded-lg overflow-hidden aspect-square bg-black">
+                  {url.match(/\.(mp4|mov|webm)/i) ? (
+                    <video src={url} muted className="w-full h-full object-cover" />
+                  ) : (
+                    <img src={url} alt="" className="w-full h-full object-cover" />
+                  )}
+                </div>
+              ))}
+              {data.media_urls.length > 3 && (
+                <p className="text-[10px] text-[rgba(255,255,255,0.4)] text-center">
+                  +{data.media_urls.length - 3} more
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center h-full min-h-[160px] gap-2">
+              <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.04)] flex items-center justify-center">
+                <ImageIcon className="w-5 h-5 text-[rgba(255,255,255,0.15)]" />
+              </div>
+              <span className="text-[10px] text-[rgba(255,255,255,0.25)]">No media attached</span>
+              <span className="text-[9px] text-[rgba(255,255,255,0.15)]">Add images, videos, or PDFs</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // Parse __DOC_DOWNLOAD__ and __DECK_CAROUSEL__ markers from content
 function extractInlineMarkers(content: string): {
   cleanContent: string;
   downloads: string[];
   carousels: string[];
+  postWizards: PostWizardData[];
 } {
   const downloads: string[] = [];
   const carousels: string[] = [];
+  const postWizards: PostWizardData[] = [];
   let cleanContent = content;
 
   cleanContent = cleanContent.replace(/__DOC_DOWNLOAD__([A-Za-z0-9+/=]+)/g, (_, payload) => {
@@ -735,8 +894,15 @@ function extractInlineMarkers(content: string): {
     carousels.push(payload);
     return "";
   });
+  cleanContent = cleanContent.replace(/__POST_WIZARD__([A-Za-z0-9+/=]+)/g, (_, payload) => {
+    try {
+      const decoded = JSON.parse(atob(payload)) as PostWizardData;
+      postWizards.push(decoded);
+    } catch { /* skip invalid */ }
+    return "";
+  });
 
-  return { cleanContent: cleanContent.trim(), downloads, carousels };
+  return { cleanContent: cleanContent.trim(), downloads, carousels, postWizards };
 }
 
 // ── Main component ───────────────────────────────────────────────────────────
@@ -751,7 +917,7 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
   const emittedRef = useRef<Set<string>>(new Set());
 
   // Extract document download and carousel markers
-  const { cleanContent, downloads, carousels } = useMemo(
+  const { cleanContent, downloads, carousels, postWizards } = useMemo(
     () => extractInlineMarkers(content),
     [content]
   );
@@ -815,6 +981,11 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
             {carousels.map((c, i) => <DeckCarousel key={i} payload={c} />)}
           </div>
         )}
+        {postWizards.length > 0 && (
+          <div className="space-y-3">
+            {postWizards.map((pw, i) => <PostWizardCard key={pw.id || i} data={pw} />)}
+          </div>
+        )}
         {streamingRawJson && (
           <CanvasStreamingIndicator rawJson={streamingRawJson} />
         )}
@@ -848,6 +1019,12 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
       {downloads.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {downloads.map((dl, i) => <DocDownloadButton key={i} payload={dl} />)}
+        </div>
+      )}
+
+      {postWizards.length > 0 && (
+        <div className="space-y-3">
+          {postWizards.map((pw, i) => <PostWizardCard key={pw.id || i} data={pw} />)}
         </div>
       )}
 

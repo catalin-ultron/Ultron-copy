@@ -1,9 +1,9 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 import {
-  Image,
+  ImageIcon,
   Video,
   Hash,
   Send,
@@ -39,8 +39,6 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
   const [tagInput, setTagInput] = useState("");
   const [saving, setSaving] = useState(false);
   const [mediaFiles, setMediaFiles] = useState<{ name: string; type: string; url: string }[]>([]);
-  const imageInputRef = useRef<HTMLInputElement>(null);
-  const videoInputRef = useRef<HTMLInputElement>(null);
 
   const connectedProviders = Array.from(new Set(accounts.filter((a) => a.status === "active").map((a) => a.provider)));
 
@@ -205,26 +203,37 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
 
         {/* Media upload buttons */}
         <div className="flex items-center gap-2 pt-3 border-t border-[rgba(255,255,255,0.04)]">
-          <input ref={imageInputRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleFileSelect(e, "image")} />
-          <input ref={videoInputRef} type="file" accept="video/*" className="hidden" onChange={(e) => handleFileSelect(e, "video")} />
-
-          <button
-            onClick={() => imageInputRef.current?.click()}
-            disabled={uploading}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors disabled:opacity-30"
+          <label
+            className={cn(
+              "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors cursor-pointer",
+              uploading && "opacity-30 pointer-events-none",
+            )}
           >
-            <Image className="w-3.5 h-3.5" />
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp"
+              multiple
+              className="sr-only"
+              onChange={(e) => handleFileSelect(e, "image")}
+            />
+            <ImageIcon className="w-3.5 h-3.5" />
             {uploading ? "Uploading..." : "Image"}
-          </button>
-          <button
-            onClick={() => videoInputRef.current?.click()}
-            disabled={uploading}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors disabled:opacity-30"
+          </label>
+          <label
+            className={cn(
+              "flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-[rgba(255,255,255,0.7)] hover:text-[rgba(255,255,255,0.9)] hover:bg-[rgba(255,255,255,0.05)] text-xs transition-colors cursor-pointer",
+              uploading && "opacity-30 pointer-events-none",
+            )}
           >
+            <input
+              type="file"
+              accept="video/mp4,video/quicktime,video/webm"
+              className="sr-only"
+              onChange={(e) => handleFileSelect(e, "video")}
+            />
             <Video className="w-3.5 h-3.5" />
             Video
-          </button>
-          {/* Design button hidden — Polotno editor integration planned */}
+          </label>
           <div className="flex-1" />
         </div>
       </div>

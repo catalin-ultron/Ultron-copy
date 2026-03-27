@@ -189,7 +189,9 @@ When creating content, always include:
 - The full content piece, formatted for the platform
 - A suggested posting time
 - Engagement prediction with reasoning
-- 2-3 alternative hooks`,
+- 2-3 alternative hooks
+
+`,
 
     builds: `${dispatcherOverride}You are Ultron Builds, coordinating the Clone Army: deploying, managing, and monitoring AI agents that automate business operations.
 

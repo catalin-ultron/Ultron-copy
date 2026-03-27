@@ -996,6 +996,13 @@ RULES:
                   controller.enqueue(sse({ text: `\n__DECK_CAROUSEL__${deckCarouselMatch[1]}\n` }));
                   toolResultForModel = toolResultForModel.replace(/__DECK_CAROUSEL__[A-Za-z0-9+/=]+/, "").trim();
                 }
+                const postWizardMatch = result.match(/__POST_WIZARD__([A-Za-z0-9+/=]+)/);
+                if (postWizardMatch) {
+                  controller.enqueue(sse({ text: `\n__POST_WIZARD__${postWizardMatch[1]}\n` }));
+                  toolResultForModel = toolResultForModel.replace(/__POST_WIZARD__[A-Za-z0-9+/=]+/, "").trim();
+                  // Also strip the "IMPORTANT: Include this marker" instruction from the model result
+                  toolResultForModel = toolResultForModel.replace(/IMPORTANT: Include this marker.*$/m, "").trim();
+                }
                 // Side-channel data (e.g. builder content from generate_deck)
                 if (sideChannel.builderContent) {
                   controller.enqueue(sse({

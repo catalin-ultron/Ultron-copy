@@ -842,7 +842,7 @@ RULES: Use specific numbers. Start with action verbs or concrete facts. Never wr
           },
           platforms: {
             type: "array",
-            items: { type: "string", enum: ["instagram", "linkedin", "x", "facebook", "tiktok", "threads", "youtube", "reddit", "pinterest"] },
+            items: { type: "string", enum: ["instagram", "linkedin", "x", "tiktok", "youtube", "discord", "telegram", "slack"] },
             description: "Target platforms. Use get_company_profile to check which platforms the user has. Omit or empty for draft without platform assignment.",
           },
           status: {
@@ -1569,6 +1569,19 @@ async function contentCreatePost(
     return `Error creating post: ${error.message}`;
   }
 
+  // Build a rich marker for the chat UI to render as a wizard card
+  const wizardData = {
+    id: data.id,
+    plain_text: plainText,
+    platforms,
+    status: data.status,
+    scheduled_at: scheduledAt,
+    tags,
+    media_urls: mediaUrls,
+    created_at: data.created_at,
+  };
+  const marker = `__POST_WIZARD__${Buffer.from(JSON.stringify(wizardData)).toString("base64")}`;
+
   const lines = [
     `Post created successfully.`,
     `ID: ${data.id}`,
@@ -1577,6 +1590,7 @@ async function contentCreatePost(
     scheduledAt ? `Scheduled for: ${new Date(scheduledAt).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}` : null,
     tags.length > 0 ? `Tags: ${tags.join(", ")}` : null,
     `Text: "${plainText.slice(0, 100)}${plainText.length > 100 ? "..." : ""}"`,
+    `${marker}`,
   ].filter(Boolean);
 
   return lines.join("\n");
