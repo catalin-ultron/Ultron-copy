@@ -81,17 +81,23 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
     setUploading(true);
     try {
       for (const file of Array.from(files)) {
-        // Try uploading to Supabase Storage
+        // Use local blob URL for immediate preview, and attempt server upload in parallel
+        const blobUrl = URL.createObjectURL(file);
+        setMediaFiles((prev) => [...prev, { name: file.name, type, url: blobUrl }]);
+
+        // Try server upload in background — replace blob URL with permanent URL if successful
         const formData = new FormData();
         formData.append("file", file);
-        const res = await fetch("/api/content/media", { method: "POST", body: formData });
-        if (res.ok) {
-          const { media } = await res.json();
-          setMediaFiles((prev) => [...prev, { name: file.name, type, url: media.file_url }]);
-        } else {
-          // Fallback to local blob URL if upload fails (e.g., no storage bucket yet)
-          setMediaFiles((prev) => [...prev, { name: file.name, type, url: URL.createObjectURL(file) }]);
-        }
+        fetch("/api/content/media", { method: "POST", body: formData })
+          .then(async (res) => {
+            if (res.ok) {
+              const { media } = await res.json();
+              if (media?.file_url) {
+                setMediaFiles((prev) => prev.map((f) => f.url === blobUrl ? { ...f, url: media.file_url } : f));
+              }
+            }
+          })
+          .catch(() => { /* keep blob URL as fallback */ });
       }
     } finally {
       setUploading(false);

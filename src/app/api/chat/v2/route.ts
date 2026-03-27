@@ -359,7 +359,7 @@ interface ContentBlock {
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedFiles, enabledIntegrations } = await req.json();
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedContent, attachedFiles, enabledIntegrations } = await req.json();
 
     if (!message || !department) {
       return Response.json({ error: "Message and department are required" }, { status: 400 });
@@ -541,6 +541,13 @@ RULES:
         `- ${l.name || "Unknown"} | ${l.title || ""} at ${l.company || ""} | ${l.email || ""} | Score: ${l.score} | Status: ${l.status}`
       ).join("\n");
       systemPrompt += `\n\nATTACHED LEADS:\n${leadCtx}`;
+    }
+
+    if (attachedContent?.length > 0) {
+      const contentCtx = attachedContent.map((p: { id: string; plain_text: string; status: string; platforms: string[]; scheduled_at: string | null }) =>
+        `- [${p.status}] (${p.platforms.join(", ") || "no platform"}) ID:${p.id}\n  "${p.plain_text?.slice(0, 200) || "empty"}"${p.scheduled_at ? `\n  Scheduled: ${p.scheduled_at}` : ""}`
+      ).join("\n");
+      systemPrompt += `\n\nATTACHED CONTENT POSTS (user wants help with these):\n${contentCtx}`;
     }
 
     // ── SSE helpers ─────────────────────────────────────────────────────

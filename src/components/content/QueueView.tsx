@@ -45,13 +45,14 @@ const STATUS_ICON: Record<string, { icon: typeof Clock; color: string }> = {
 };
 
 export default function QueueView({ posts, onViewPost }: Props) {
+  // Creative Bank: show ALL posts — drafts, scheduled, published, and Ultron-created
   const grouped = useMemo(() => {
     const sorted = [...posts]
-      .filter((p) => p.status === "scheduled" || p.status === "publishing" || p.status === "published" || p.status === "failed")
+      .filter((p) => p.status === "scheduled" || p.status === "publishing" || p.status === "published" || p.status === "failed" || p.status === "draft")
       .sort((a, b) => {
         const dateA = a.scheduled_at || a.created_at;
         const dateB = b.scheduled_at || b.created_at;
-        return dateA.localeCompare(dateB);
+        return dateB.localeCompare(dateA); // newest first
       });
 
     const groups: { date: string; posts: SocialPost[] }[] = [];
@@ -73,8 +74,8 @@ export default function QueueView({ posts, onViewPost }: Props) {
     return (
       <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
         <Clock className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
-        <h3 className="text-sm font-heading font-semibold text-white mb-1">Queue is empty</h3>
-        <p className="text-[rgba(255,255,255,0.85)] text-xs">Schedule posts to see them in the queue</p>
+        <h3 className="text-sm font-heading font-semibold text-white mb-1">Creative Bank is empty</h3>
+        <p className="text-[rgba(255,255,255,0.85)] text-xs">Ask Ultron to create content or compose posts manually</p>
       </div>
     );
   }

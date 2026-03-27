@@ -19,7 +19,7 @@ import {
   CheckCircle2,
   TrendingUp,
   Eye,
-  Radio,
+  Vault,
 } from "lucide-react";
 import ContentCalendarView from "@/components/content/ContentCalendarView";
 import PostComposer from "@/components/content/PostComposer";
@@ -28,6 +28,7 @@ import ContentAnalytics from "@/components/content/ContentAnalytics";
 import AutomationRules from "@/components/content/AutomationRules";
 import PostDetailPanel from "@/components/content/PostDetailPanel";
 import ConnectAccountsWizard from "@/components/content/ConnectAccountsWizard";
+import QueueView from "@/components/content/QueueView";
 import { PlatformBadge } from "@/components/content/PlatformIcon";
 // formatNumber imported when needed
 
@@ -83,7 +84,7 @@ const DUMMY_AUTOMATIONS: AutomationRule[] = [
 
 // ─── Page component ──────────────────────────────────────────────────────────
 
-type Tab = "overview" | "calendar" | "analytics" | "automations";
+type Tab = "overview" | "creative-bank" | "calendar" | "analytics" | "automations";
 
 export default function ContentPage() {
   const [tab, setTab] = useState<Tab>("overview");
@@ -96,12 +97,15 @@ export default function ContentPage() {
   const [realAccountAnalytics, setRealAccountAnalytics] = useState<AccountAnalytics[]>([]);
   const [realAutomationRules, setRealAutomationRules] = useState<AutomationRule[]>([]);
 
+  // Track whether user has real content (to hide demo toggle)
+  const hasRealContent = realPosts.length > 0;
+
   // Derived: show demo or real data based on toggle
-  const posts = demoMode ? DUMMY_POSTS : realPosts;
-  const accounts = demoMode ? DUMMY_ACCOUNTS : realAccounts;
-  const postAnalytics = demoMode ? DUMMY_POST_ANALYTICS : realPostAnalytics;
-  const accountAnalytics = demoMode ? DUMMY_ACCOUNT_ANALYTICS : realAccountAnalytics;
-  const automationRules = demoMode ? DUMMY_AUTOMATIONS : realAutomationRules;
+  const posts = demoMode && !hasRealContent ? DUMMY_POSTS : realPosts;
+  const accounts = demoMode && !hasRealContent ? DUMMY_ACCOUNTS : realAccounts;
+  const postAnalytics = demoMode && !hasRealContent ? DUMMY_POST_ANALYTICS : realPostAnalytics;
+  const accountAnalytics = demoMode && !hasRealContent ? DUMMY_ACCOUNT_ANALYTICS : realAccountAnalytics;
+  const automationRules = demoMode && !hasRealContent ? DUMMY_AUTOMATIONS : realAutomationRules;
 
   // Setters that work on real data (used by CRUD operations)
   const setPosts = setRealPosts;
@@ -283,6 +287,7 @@ export default function ContentPage() {
 
   const TABS: { key: Tab; label: string; icon: typeof Calendar }[] = [
     { key: "overview", label: "Overview", icon: TrendingUp },
+    { key: "creative-bank", label: "Creative Bank", icon: Vault },
     { key: "calendar", label: "Calendar", icon: Calendar },
     { key: "analytics", label: "Analytics", icon: BarChart3 },
     { key: "automations", label: "Automations", icon: Zap },
@@ -299,19 +304,26 @@ export default function ContentPage() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {/* Demo / Live toggle */}
-          <button
-            onClick={() => setDemoMode(!demoMode)}
-            className={cn(
-              "flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium transition-all border",
-              demoMode
-                ? "border-[rgba(255,255,255,0.15)] bg-[rgba(255,255,255,0.05)] text-[rgba(255,255,255,0.85)] hover:border-[rgba(255,255,255,0.25)]"
-                : "border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/15",
-            )}
-          >
-            {demoMode ? <Eye className="w-3.5 h-3.5" /> : <Radio className="w-3.5 h-3.5" />}
-            {demoMode ? "Demo View" : "Live"}
-          </button>
+          {/* Demo / Live toggle — only shown when user has no real content */}
+          {!hasRealContent && (
+            <button
+              onClick={() => setDemoMode(!demoMode)}
+              className="flex items-center gap-2.5 group"
+            >
+              <span className="text-xs text-[rgba(255,255,255,0.6)] font-medium">
+                {demoMode ? "Demo" : "Live"}
+              </span>
+              <div className={cn(
+                "relative w-9 h-5 rounded-full transition-colors",
+                demoMode ? "bg-[rgba(255,255,255,0.15)]" : "bg-emerald-500/40",
+              )}>
+                <div className={cn(
+                  "absolute top-0.5 w-4 h-4 rounded-full transition-all shadow-sm",
+                  demoMode ? "left-0.5 bg-white/70" : "left-[18px] bg-emerald-400",
+                )} />
+              </div>
+            </button>
+          )}
           <button
             onClick={() => { setShowComposer(true); setComposerDate(null); goLive(); }}
             className="flex items-center gap-2 px-4 py-2 rounded-xl font-medium text-white text-sm transition-all duration-200 bg-[#DA4E24] hover:bg-[#E8622C] hover:shadow-[0_0_24px_rgba(218,78,36,0.25)]"
@@ -322,8 +334,8 @@ export default function ContentPage() {
         </div>
       </div>
 
-      {/* Demo mode banner */}
-      {demoMode && (
+      {/* Demo mode banner — only when in demo mode and no real content */}
+      {demoMode && !hasRealContent && (
         <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]">
           <Eye className="w-4 h-4 text-[rgba(255,255,255,0.5)] shrink-0" />
           <span className="text-xs text-[rgba(255,255,255,0.7)]">
@@ -513,6 +525,13 @@ export default function ContentPage() {
             </div>
           )}
         </div>
+      )}
+
+      {tab === "creative-bank" && (
+        <QueueView
+          posts={posts}
+          onViewPost={handleViewPost}
+        />
       )}
 
       {tab === "calendar" && (

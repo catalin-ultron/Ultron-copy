@@ -1244,16 +1244,21 @@ export default function ChatInterface({
   // Memory & Leads attachment panels
   const [memoryPanelOpen, setMemoryPanelOpen] = useState(false);
   const [leadsPanelOpen, setLeadsPanelOpen] = useState(false);
+  const [contentPanelOpen, setContentPanelOpen] = useState(false);
   const [selectedMemories, setSelectedMemories] = useState<MemoryItem[]>([]);
   const [selectedLeads, setSelectedLeads] = useState<Lead[]>([]);
+  const [selectedContentPosts, setSelectedContentPosts] = useState<Array<{ id: string; plain_text: string; status: string; platforms: string[]; scheduled_at: string | null }>>([]);
   const [attachedFiles, setAttachedFiles] = useState<Array<{ id: string; name: string; type: string; mediaType: string; data?: string; textContent?: string; size: number; preview?: string }>>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [memoryItems, setMemoryItems] = useState<MemoryItem[]>([]);
   const [leadsItems, setLeadsItems] = useState<Lead[]>([]);
   const [memorySearch, setMemorySearch] = useState("");
   const [leadsSearch, setLeadsSearch] = useState("");
+  const [contentSearch, setContentSearch] = useState("");
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [leadsLoading, setLeadsLoading] = useState(false);
+  const [contentLoading, setContentLoading] = useState(false);
+  const [contentItems, setContentItems] = useState<Array<{ id: string; plain_text: string; status: string; platforms: string[]; scheduled_at: string | null; tags: string[]; created_at: string }>>([]);
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [thinkingIndex, setThinkingIndex] = useState(0);
   const [streamStatus, setStreamStatus] = useState<string | null>(null);
@@ -1299,6 +1304,7 @@ export default function ChatInterface({
   const assessmentRef = useRef<HTMLDivElement>(null);
   const memoryPanelRef = useRef<HTMLDivElement>(null);
   const leadsPanelRef = useRef<HTMLDivElement>(null);
+  const contentPanelRef = useRef<HTMLDivElement>(null);
   const sessionMenuRef = useRef<HTMLDivElement>(null);
   const sessionsModalRef = useRef<HTMLDivElement>(null);
   const sessionsButtonRef = useRef<HTMLDivElement>(null);
@@ -1597,7 +1603,7 @@ export default function ChatInterface({
 
   // Close dropdowns on outside click
   useEffect(() => {
-    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen && !sessionMenuOpen && !sessionsModalOpen && !showAssessment) return;
+    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen && !contentPanelOpen && !sessionMenuOpen && !sessionsModalOpen && !showAssessment) return;
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !plusMenuRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
@@ -1605,13 +1611,14 @@ export default function ChatInterface({
       if (canvasOpen && !canvasRef.current?.contains(e.target as Node) && !canvasBtnRef.current?.contains(e.target as Node)) setCanvasOpen(false);
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
+      if (contentPanelOpen && !contentPanelRef.current?.contains(e.target as Node)) setContentPanelOpen(false);
       if (sessionMenuOpen && !sessionMenuRef.current?.contains(e.target as Node)) setSessionMenuOpen(false);
       if (sessionsModalOpen && !sessionsModalRef.current?.contains(e.target as Node) && !sessionsButtonRef.current?.contains(e.target as Node)) setSessionsModalOpen(false);
       if (showAssessment && !assessmentRef.current?.contains(e.target as Node)) setShowAssessment(false);
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, sessionMenuOpen, sessionsModalOpen, showAssessment]);
+  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, contentPanelOpen, sessionMenuOpen, sessionsModalOpen, showAssessment]);
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const toggleModel = useCallback((id: string) => {
@@ -1752,10 +1759,37 @@ export default function ChatInterface({
     setLeadsLoading(false);
   }, []);
 
+  // Fetch content posts
+  const fetchContent = useCallback(async () => {
+    setContentLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) {
+        const res = await fetch("/api/content/posts", { headers: { Authorization: `Bearer ${session.access_token}` } });
+        if (res.ok) {
+          const { posts } = await res.json();
+          if (posts?.length) {
+            setContentItems(posts.map((p: Record<string, unknown>) => ({
+              id: p.id as string,
+              plain_text: (p.plain_text as string) || "",
+              status: (p.status as string) || "draft",
+              platforms: (p.platforms as string[]) || [],
+              scheduled_at: (p.scheduled_at as string | null) || null,
+              tags: (p.tags as string[]) || [],
+              created_at: (p.created_at as string) || "",
+            })));
+          }
+        }
+      }
+    } catch { /* ignore */ }
+    setContentLoading(false);
+  }, []);
+
   // Open memory panel
   const openMemoryPanel = useCallback(() => {
     setPlusMenuOpen(false);
     setLeadsPanelOpen(false);
+    setContentPanelOpen(false);
     setMemoryPanelOpen(true);
     if (memoryItems.length === 0) fetchMemories();
   }, [memoryItems.length, fetchMemories]);
@@ -1764,9 +1798,19 @@ export default function ChatInterface({
   const openLeadsPanel = useCallback(() => {
     setPlusMenuOpen(false);
     setMemoryPanelOpen(false);
+    setContentPanelOpen(false);
     setLeadsPanelOpen(true);
     if (leadsItems.length === 0) fetchLeads();
   }, [leadsItems.length, fetchLeads]);
+
+  // Open content panel
+  const openContentPanel = useCallback(() => {
+    setPlusMenuOpen(false);
+    setMemoryPanelOpen(false);
+    setLeadsPanelOpen(false);
+    setContentPanelOpen(true);
+    if (contentItems.length === 0) fetchContent();
+  }, [contentItems.length, fetchContent]);
 
   const toggleMemory = useCallback((mem: MemoryItem) => {
     setSelectedMemories(prev =>
@@ -1777,6 +1821,12 @@ export default function ChatInterface({
   const toggleLead = useCallback((lead: Lead) => {
     setSelectedLeads(prev =>
       prev.some(l => l.id === lead.id) ? prev.filter(l => l.id !== lead.id) : [...prev, lead]
+    );
+  }, []);
+
+  const toggleContentPost = useCallback((post: { id: string; plain_text: string; status: string; platforms: string[]; scheduled_at: string | null }) => {
+    setSelectedContentPosts(prev =>
+      prev.some(p => p.id === post.id) ? prev.filter(p => p.id !== post.id) : [...prev, post]
     );
   }, []);
 
@@ -1863,6 +1913,7 @@ export default function ChatInterface({
     const currentFiles = [...attachedFiles];
     const currentMemories = [...selectedMemories];
     const currentLeads = [...selectedLeads];
+    const currentContentPosts = [...selectedContentPosts];
     setInput("");
     setSelectedCanvas(null);
     setSelectedTemplateData(null);
@@ -1870,9 +1921,11 @@ export default function ChatInterface({
     setPickerTemplate(null);
     setSelectedMemories([]);
     setSelectedLeads([]);
+    setSelectedContentPosts([]);
     setAttachedFiles([]);
     setMemoryPanelOpen(false);
     setLeadsPanelOpen(false);
+    setContentPanelOpen(false);
     setSlashOpen(false);
     setSlashFilter("");
     if (textareaRef.current) textareaRef.current.style.height = "auto";
@@ -1920,6 +1973,7 @@ export default function ChatInterface({
           templateData: currentTemplateData || undefined,
           attachedMemories: currentMemories.length > 0 ? currentMemories.map(m => ({ id: m.id, text: m.text, agent: m.agent, tags: m.tags })) : undefined,
           attachedLeads: currentLeads.length > 0 ? currentLeads.map(l => ({ id: l.id, name: l.name, company: l.company, title: l.title, email: l.email, score: l.score, status: l.status })) : undefined,
+          attachedContent: currentContentPosts.length > 0 ? currentContentPosts : undefined,
           attachedFiles: currentFiles.length > 0 ? currentFiles : undefined,
           enabledIntegrations: selectedIntegrations.size > 0 ? Array.from(selectedIntegrations) : undefined,
         }),
@@ -2955,8 +3009,8 @@ export default function ChatInterface({
                 />
               </div>
 
-              {/* Attachment chips (Files + Memory + Leads) */}
-              {(attachedFiles.length > 0 || selectedMemories.length > 0 || selectedLeads.length > 0) && (
+              {/* Attachment chips (Files + Memory + Leads + Content) */}
+              {(attachedFiles.length > 0 || selectedMemories.length > 0 || selectedLeads.length > 0 || selectedContentPosts.length > 0) && (
                 <div className="flex flex-wrap gap-1.5 px-4 pb-2">
                   {attachedFiles.map(file => (
                     <span key={file.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] text-[10px] text-[#DA4E24] font-medium">
@@ -2985,6 +3039,15 @@ export default function ChatInterface({
                       <Users className="w-2.5 h-2.5" />
                       <span className="max-w-[120px] truncate">{lead.name || lead.company || lead.email || "Lead"}</span>
                       <button type="button" onClick={() => toggleLead(lead)} className="ml-0.5 hover:text-white transition-colors">
+                        <X className="w-2.5 h-2.5" />
+                      </button>
+                    </span>
+                  ))}
+                  {selectedContentPosts.map(post => (
+                    <span key={post.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] text-[10px] text-[#DA4E24] font-medium">
+                      <Newspaper className="w-2.5 h-2.5" />
+                      <span className="max-w-[120px] truncate">{post.plain_text?.slice(0, 30) || "Post"}</span>
+                      <button type="button" onClick={() => toggleContentPost(post)} className="ml-0.5 hover:text-white transition-colors">
                         <X className="w-2.5 h-2.5" />
                       </button>
                     </span>
@@ -3377,6 +3440,83 @@ export default function ChatInterface({
                 </div>
               )}
 
+              {/* Content attachment panel */}
+              {contentPanelOpen && (
+                <div ref={contentPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[420px] flex flex-col overflow-hidden">
+                  <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
+                    <span className="text-sm font-semibold text-white">Attach Content</span>
+                    <div className="flex-1" />
+                    <Link href="/dashboard/content" className="text-xs text-[rgba(255,255,255,0.45)] hover:text-white transition-colors font-medium">
+                      Go to Content
+                    </Link>
+                  </div>
+                  <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
+                    <input
+                      type="text"
+                      value={contentSearch}
+                      onChange={(e) => setContentSearch(e.target.value)}
+                      placeholder="Search posts..."
+                      className="w-full bg-transparent text-sm text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
+                    />
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    {contentLoading ? (
+                      <div className="flex items-center justify-center py-8">
+                        <div className="w-4 h-4 border-2 border-[#DA4E24] border-t-transparent rounded-full animate-spin" />
+                      </div>
+                    ) : contentItems.length === 0 ? (
+                      <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No posts yet</div>
+                    ) : (
+                      contentItems
+                        .filter(p => !contentSearch || p.plain_text.toLowerCase().includes(contentSearch.toLowerCase()) || p.tags.some(t => t.toLowerCase().includes(contentSearch.toLowerCase())))
+                        .map(post => {
+                          const isSelected = selectedContentPosts.some(p => p.id === post.id);
+                          const statusColors: Record<string, string> = {
+                            draft: "bg-white/10 text-[rgba(255,255,255,0.6)]",
+                            scheduled: "bg-blue-500/15 text-blue-400",
+                            published: "bg-emerald-500/15 text-emerald-400",
+                            failed: "bg-red-500/15 text-red-400",
+                          };
+                          return (
+                            <button
+                              key={post.id}
+                              type="button"
+                              onClick={() => toggleContentPost(post)}
+                              className={cn(
+                                "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors",
+                                isSelected ? "bg-[rgba(218,78,36,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]",
+                              )}
+                            >
+                              <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                                <Newspaper className={cn("w-4 h-4", isSelected ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.7)]")} />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className={cn("text-sm font-medium line-clamp-1", isSelected ? "text-[#DA4E24]" : "text-white")}>
+                                  {post.plain_text?.slice(0, 80) || "Untitled post"}
+                                </p>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                  <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full font-medium", statusColors[post.status] || statusColors.draft)}>
+                                    {post.status}
+                                  </span>
+                                  {post.platforms.length > 0 && (
+                                    <span className="text-xs text-[rgba(255,255,255,0.45)]">{post.platforms.join(", ")}</span>
+                                  )}
+                                  {post.scheduled_at && (
+                                    <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
+                                      {new Date(post.scheduled_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-4 h-4 text-[#DA4E24] flex-shrink-0" />}
+                            </button>
+                          );
+                        })
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Bottom row: + button + model selector + send button */}
               <div className="flex items-center justify-between px-4 pb-3 pt-1">
                 {/* + button */}
@@ -3552,11 +3692,14 @@ export default function ChatInterface({
                           )}
                         </button>
 
-                        {/* 6. Content */}
-                        <Link href="/dashboard/content" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
+                        {/* 6. Content — opens attachment panel */}
+                        <button type="button" onClick={openContentPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Newspaper className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Content
-                        </Link>
+                          {selectedContentPosts.length > 0 && (
+                            <span className="ml-auto text-[10px] text-white font-medium">{selectedContentPosts.length}</span>
+                          )}
+                        </button>
 
                         {/* 7. Add files or photos */}
                         <button type="button" onClick={() => { setPlusMenuOpen(false); fileInputRef.current?.click(); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl">
