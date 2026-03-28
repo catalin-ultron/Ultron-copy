@@ -2,10 +2,10 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 
-import { supabase, Lead, Deal, Profile } from "@/lib/supabase";
+import { supabase, Lead, Profile } from "@/lib/supabase";
 import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLATFORMS, calcCompleteness } from "@/lib/profile-presets";
 import { cn, formatCurrency } from "@/lib/utils";
-import { DEMO_DEALS } from "@/lib/demo-data";
+// Demo data removed — deals now shown in sidebar Deals tab
 import { Department } from "@/lib/skills";
 import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -1352,11 +1352,7 @@ export default function ChatInterface({
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<string>>(new Set());
   const [pinningId, setPinningId] = useState<string | null>(null);
 
-  // Deals attachment panel
-  const [dealsPanelOpen, setDealsPanelOpen] = useState(false);
-  const [dealsItems, setDealsItems] = useState<Deal[]>([]);
-  const [dealsLoading, setDealsLoading] = useState(false);
-  const [dealsSearch, setDealsSearch] = useState("");
+  // Deals attachment panel (removed — now in sidebar Deals tab)
   // Profile modal & context bar
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [profileContextExpanded, setProfileContextExpanded] = useState(false);
@@ -1397,7 +1393,6 @@ export default function ChatInterface({
   const memoryPanelRef = useRef<HTMLDivElement>(null);
   const leadsPanelRef = useRef<HTMLDivElement>(null);
   const contentPanelRef = useRef<HTMLDivElement>(null);
-  const dealsPanelRef = useRef<HTMLDivElement>(null);
   const sessionMenuRef = useRef<HTMLDivElement>(null);
   const sessionsModalRef = useRef<HTMLDivElement>(null);
   const copilotRef = useRef<HTMLDivElement>(null);
@@ -1703,7 +1698,7 @@ export default function ChatInterface({
 
   // Close dropdowns on outside click
   useEffect(() => {
-    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen && !contentPanelOpen && !dealsPanelOpen && !sessionMenuOpen && !sessionsModalOpen && !showAssessment) return;
+    if (!modelOpen && !integrationsOpen && !plusMenuOpen && !canvasOpen && !memoryPanelOpen && !leadsPanelOpen && !contentPanelOpen && !sessionMenuOpen && !sessionsModalOpen && !showAssessment) return;
     const handleClick = (e: MouseEvent) => {
       if (modelOpen && !modelRef.current?.contains(e.target as Node)) setModelOpen(false);
       if (integrationsOpen && !plusMenuRef.current?.contains(e.target as Node)) setIntegrationsOpen(false);
@@ -1712,7 +1707,6 @@ export default function ChatInterface({
       if (memoryPanelOpen && !memoryPanelRef.current?.contains(e.target as Node)) setMemoryPanelOpen(false);
       if (leadsPanelOpen && !leadsPanelRef.current?.contains(e.target as Node)) setLeadsPanelOpen(false);
       if (contentPanelOpen && !contentPanelRef.current?.contains(e.target as Node)) setContentPanelOpen(false);
-      if (dealsPanelOpen && !dealsPanelRef.current?.contains(e.target as Node)) setDealsPanelOpen(false);
       if (sessionMenuOpen && !sessionMenuRef.current?.contains(e.target as Node)) setSessionMenuOpen(false);
       if (sessionsModalOpen && !sessionsModalRef.current?.contains(e.target as Node) && !sessionsButtonRef.current?.contains(e.target as Node)) setSessionsModalOpen(false);
       if (showAssessment && !assessmentRef.current?.contains(e.target as Node)) setShowAssessment(false);
@@ -1720,7 +1714,7 @@ export default function ChatInterface({
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, contentPanelOpen, dealsPanelOpen, sessionMenuOpen, sessionsModalOpen, showAssessment, copilotOpen]);
+  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, contentPanelOpen, sessionMenuOpen, sessionsModalOpen, showAssessment, copilotOpen]);
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const toggleModel = useCallback((id: string) => {
@@ -1904,31 +1898,11 @@ export default function ChatInterface({
     setContentLoading(false);
   }, []);
 
-  // Fetch deals for deals panel (falls back to demo data when empty)
-  const fetchDeals = useCallback(async () => {
-    setDealsLoading(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        const { data } = await supabase
-          .from("deals")
-          .select("*")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false });
-        setDealsItems(data && data.length > 0 ? data : DEMO_DEALS);
-      } else {
-        setDealsItems(DEMO_DEALS);
-      }
-    } catch { setDealsItems(DEMO_DEALS); }
-    setDealsLoading(false);
-  }, []);
-
   // Open memory panel
   const openMemoryPanel = useCallback(() => {
     setPlusMenuOpen(false);
     setLeadsPanelOpen(false);
     setContentPanelOpen(false);
-    setDealsPanelOpen(false);
     setMemoryPanelOpen(true);
     if (memoryItems.length === 0) fetchMemories();
   }, [memoryItems.length, fetchMemories]);
@@ -1938,7 +1912,6 @@ export default function ChatInterface({
     setPlusMenuOpen(false);
     setMemoryPanelOpen(false);
     setContentPanelOpen(false);
-    setDealsPanelOpen(false);
     setLeadsPanelOpen(true);
     if (leadsItems.length === 0) fetchLeads();
   }, [leadsItems.length, fetchLeads]);
@@ -1948,20 +1921,9 @@ export default function ChatInterface({
     setPlusMenuOpen(false);
     setMemoryPanelOpen(false);
     setLeadsPanelOpen(false);
-    setDealsPanelOpen(false);
     setContentPanelOpen(true);
     if (contentItems.length === 0) fetchContent();
   }, [contentItems.length, fetchContent]);
-
-  // Open deals panel
-  const openDealsPanel = useCallback(() => {
-    setPlusMenuOpen(false);
-    setMemoryPanelOpen(false);
-    setLeadsPanelOpen(false);
-    setContentPanelOpen(false);
-    setDealsPanelOpen(true);
-    if (dealsItems.length === 0) fetchDeals();
-  }, [dealsItems.length, fetchDeals]);
 
   const toggleMemory = useCallback((mem: MemoryItem) => {
     setSelectedMemories(prev =>
@@ -3811,86 +3773,6 @@ export default function ChatInterface({
                 </div>
               )}
 
-              {/* Deals attachment panel */}
-              {dealsPanelOpen && (
-                <div ref={dealsPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[420px] flex flex-col overflow-hidden">
-                  <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
-                    <span className="text-sm font-semibold text-white">Deals</span>
-                    <div className="flex-1" />
-                    <Link href="/dashboard/deals" className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium">
-                      Go to Deals
-                    </Link>
-                  </div>
-                  <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
-                    <input
-                      type="text"
-                      value={dealsSearch}
-                      onChange={(e) => setDealsSearch(e.target.value)}
-                      placeholder="Search deals..."
-                      className="w-full bg-transparent text-sm text-white placeholder-[rgba(255,255,255,0.25)] outline-none"
-                    />
-                  </div>
-                  <div className="flex-1 overflow-y-auto">
-                    {dealsLoading ? (
-                      <div className="flex items-center justify-center py-8">
-                        <div className="w-4 h-4 border-2 border-[#DA4E24] border-t-transparent rounded-full animate-spin" />
-                      </div>
-                    ) : dealsItems.length === 0 ? (
-                      <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No deals yet</div>
-                    ) : (
-                      dealsItems
-                        .filter(d => {
-                          if (!dealsSearch) return true;
-                          const q = dealsSearch.toLowerCase();
-                          return (d.company?.toLowerCase().includes(q) || d.contact_name?.toLowerCase().includes(q) || d.contact_email?.toLowerCase().includes(q) || d.stage?.toLowerCase().includes(q));
-                        })
-                        .map(deal => {
-                          const stageColor: Record<string, string> = {
-                            discovery: "bg-white/10 text-[rgba(255,255,255,0.6)]",
-                            proposal: "bg-[#DA4E24]/15 text-[#DA4E24]",
-                            negotiation: "bg-[#E8A838]/15 text-[#E8A838]",
-                            verbal: "bg-[#6366F1]/15 text-[#6366F1]",
-                            contract: "bg-[#F97316]/15 text-[#F97316]",
-                            won: "bg-emerald-500/15 text-emerald-400",
-                            lost: "bg-red-500/15 text-red-400",
-                          };
-                          return (
-                            <div
-                              key={deal.id}
-                              className="w-full flex items-center gap-3.5 px-4 py-3.5 text-left hover:bg-[rgba(255,255,255,0.03)] transition-colors"
-                            >
-                              <div className="w-9 h-9 rounded-xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
-                                <Briefcase className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-center gap-2">
-                                  <span className="text-sm font-medium text-white truncate">{deal.company || "Unknown"}</span>
-                                  {deal.value != null && (
-                                    <span className="text-xs font-mono font-bold text-[rgba(255,255,255,0.7)]">
-                                      {formatCurrency(Number(deal.value))}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="flex items-center gap-2 mt-0.5">
-                                  <span className={cn("text-[10px] px-1.5 py-0.5 rounded-full font-medium capitalize", stageColor[deal.stage] || stageColor.discovery)}>
-                                    {deal.stage}
-                                  </span>
-                                  {deal.contact_name && (
-                                    <span className="text-xs text-[rgba(255,255,255,0.45)] truncate">{deal.contact_name}</span>
-                                  )}
-                                  {deal.probability > 0 && (
-                                    <span className="text-[10px] text-[rgba(255,255,255,0.35)]">{deal.probability}%</span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })
-                    )}
-                  </div>
-                </div>
-              )}
-
               {/* Bottom row: + button + model selector + send button */}
               <div className="flex items-center justify-between px-4 pb-3 pt-1">
                 {/* + button */}
@@ -3998,13 +3880,7 @@ export default function ChatInterface({
                           )}
                         </button>
 
-                        {/* 4. Deals — opens attachment panel */}
-                        <button type="button" onClick={openDealsPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
-                          <Briefcase className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
-                          Deals
-                        </button>
-
-                        {/* 5. Customers — opens attachment panel */}
+                        {/* 4. Customers — opens attachment panel */}
                         <button type="button" onClick={openLeadsPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Customers

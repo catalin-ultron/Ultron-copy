@@ -15,7 +15,7 @@ import {
   Table2, Columns3, Gauge, CalendarDays, CreditCard, Clock,
   Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar,
   FileText, Download, ChevronRight, ChevronDown,
-  Plus, Play, Pause, MoreHorizontal, Pencil,
+  Plus, Play, Pause, MoreHorizontal, Pencil, Maximize2, X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -338,6 +338,9 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   const [justDispatched, setJustDispatched] = useState(false);
   const dispatchTimeRef = useRef<number>(0);
   const scrollRef = useRef<HTMLDivElement>(null);
+
+  // ── Canvas fullscreen state ──
+  const [canvasFullscreen, setCanvasFullscreen] = useState(false);
 
   // ── Deals state ──
   const [deals, setDeals] = useState<Deal[]>([]);
@@ -689,11 +692,11 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
   return (
     <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
-      {/* ─── Top-level tab switcher: ACTIVITY | CANVAS ─── */}
-      <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-0">
+      {/* ─── Top-level tab switcher: ACTIVITY | CANVAS | DEALS | SCHEDULE ─── */}
+      <div className="px-2 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-0">
         <button
           onClick={() => setPanelTab("activity")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-heading uppercase tracking-wider rounded-lg transition-all ${
+          className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
             panelTab === "activity"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
               : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
@@ -706,7 +709,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         </button>
         <button
           onClick={() => setPanelTab("canvas")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-heading uppercase tracking-wider rounded-lg transition-all ${
+          className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
             panelTab === "canvas"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
               : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
@@ -723,26 +726,8 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           )}
         </button>
         <button
-          onClick={() => setPanelTab("scheduled")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-heading uppercase tracking-wider rounded-lg transition-all ${
-            panelTab === "scheduled"
-              ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
-          }`}
-        >
-          {panelTab === "scheduled" && (
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
-          )}
-          Scheduled
-          {scheduledTasks.filter(t => t.enabled).length > 0 && panelTab !== "scheduled" && (
-            <span className="text-[10px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums">
-              {scheduledTasks.filter(t => t.enabled).length}
-            </span>
-          )}
-        </button>
-        <button
           onClick={() => setPanelTab("deals")}
-          className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-heading uppercase tracking-wider rounded-lg transition-all ${
+          className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
             panelTab === "deals"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
               : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
@@ -755,6 +740,24 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           {deals.length > 0 && panelTab !== "deals" && (
             <span className="text-[10px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums">
               {deals.length}
+            </span>
+          )}
+        </button>
+        <button
+          onClick={() => setPanelTab("scheduled")}
+          className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
+            panelTab === "scheduled"
+              ? "text-white bg-[rgba(255,255,255,0.08)]"
+              : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
+          }`}
+        >
+          {panelTab === "scheduled" && (
+            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+          )}
+          Schedule
+          {scheduledTasks.filter(t => t.enabled).length > 0 && panelTab !== "scheduled" && (
+            <span className="text-[10px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums">
+              {scheduledTasks.filter(t => t.enabled).length}
             </span>
           )}
         </button>
@@ -1254,21 +1257,31 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             </div>
           ) : (
             <div className="p-4 space-y-6">
-              {/* Export all */}
-              {deliverables.length > 1 && (
-                <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
-                    {deliverables.length} canvas{deliverables.length !== 1 ? "es" : ""}
-                  </span>
+              {/* Toolbar: count + fullscreen + export */}
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
+                  {deliverables.length} canvas{deliverables.length !== 1 ? "es" : ""}
+                </span>
+                <div className="flex items-center gap-2">
                   <button
-                    onClick={downloadAll}
+                    onClick={() => setCanvasFullscreen(true)}
                     className="flex items-center gap-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+                    title="Fullscreen"
                   >
-                    <Download className="w-3 h-3" />
-                    Export all
+                    <Maximize2 className="w-3 h-3" />
+                    Fullscreen
                   </button>
+                  {deliverables.length > 1 && (
+                    <button
+                      onClick={downloadAll}
+                      className="flex items-center gap-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+                    >
+                      <Download className="w-3 h-3" />
+                      Export
+                    </button>
+                  )}
                 </div>
-              )}
+              </div>
 
               {deliverables.map((d) => {
                 const canvasMeta = CANVAS_META[d.type];
@@ -1297,17 +1310,86 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         </div>
       )}
 
+      {/* ─── CANVAS FULLSCREEN OVERLAY ─── */}
+      {canvasFullscreen && (
+        <div className="fixed inset-0 z-[100] bg-[#0A0A0A] flex flex-col">
+          <div className="flex items-center justify-between px-6 py-4 border-b border-[rgba(255,255,255,0.08)]">
+            <div className="flex items-center gap-3">
+              <FileText className="w-4 h-4 text-[rgba(255,255,255,0.5)]" />
+              <span className="text-sm font-heading font-semibold text-white">
+                Canvas ({deliverables.length})
+              </span>
+            </div>
+            <div className="flex items-center gap-3">
+              <button
+                onClick={downloadAll}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[rgba(255,255,255,0.5)] hover:text-white border border-[rgba(255,255,255,0.1)] rounded-lg hover:bg-[rgba(255,255,255,0.05)] transition-all"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export all
+              </button>
+              <button
+                onClick={() => setCanvasFullscreen(false)}
+                className="p-2 text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.08)] rounded-lg transition-all"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+          <div className="flex-1 overflow-y-auto p-8">
+            <div className="max-w-5xl mx-auto space-y-8">
+              {deliverables.map((d) => {
+                const canvasMeta = CANVAS_META[d.type];
+                const typeLabel = canvasMeta?.label || d.type.replace(/_/g, " ");
+                return (
+                  <div key={d.id} className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium text-[rgba(255,255,255,0.7)] uppercase tracking-wider">
+                        {d.title || typeLabel}
+                      </p>
+                      <span className="text-xs text-[rgba(255,255,255,0.3)]">
+                        {formatRelativeTime(d.timestamp)}
+                      </span>
+                    </div>
+                    {d.data && (
+                      <Suspense fallback={<div className="h-32 rounded-xl bg-[rgba(255,255,255,0.02)] animate-pulse" />}>
+                        <CanvasBlock type={d.type} data={d.data} />
+                      </Suspense>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* ─── DEALS VIEW ─── */}
       {panelTab === "deals" && (() => {
-        const active = deals.filter((d) => !["won", "lost"].includes(d.stage));
-        const won = deals.filter((d) => d.stage === "won");
-        const lost = deals.filter((d) => d.stage === "lost");
+        // Sample pipeline data when no real deals exist
+        const SAMPLE_DEALS: Deal[] = [
+          { id: "s1", user_id: "", company: "Acme Corp", contact_name: "Sarah Chen", contact_email: "sarah@acme.com", value: 48000, stage: "discovery", probability: 20, source: "inbound", notes: "", created_at: new Date(Date.now() - 12 * 86400000).toISOString(), updated_at: new Date(Date.now() - 2 * 86400000).toISOString() } as Deal,
+          { id: "s2", user_id: "", company: "TechFlow Inc", contact_name: "Mike Rodriguez", contact_email: "mike@techflow.io", value: 125000, stage: "proposal", probability: 45, source: "outbound", notes: "", created_at: new Date(Date.now() - 20 * 86400000).toISOString(), updated_at: new Date(Date.now() - 1 * 86400000).toISOString() } as Deal,
+          { id: "s3", user_id: "", company: "Nexus Digital", contact_name: "Lisa Park", contact_email: "lisa@nexus.co", value: 72000, stage: "negotiation", probability: 65, source: "referral", notes: "", created_at: new Date(Date.now() - 30 * 86400000).toISOString(), updated_at: new Date(Date.now() - 3 * 86400000).toISOString() } as Deal,
+          { id: "s4", user_id: "", company: "CloudBase", contact_name: "James Wu", contact_email: "james@cloudbase.dev", value: 95000, stage: "verbal", probability: 85, source: "inbound", notes: "", created_at: new Date(Date.now() - 45 * 86400000).toISOString(), updated_at: new Date(Date.now() - 1 * 86400000).toISOString() } as Deal,
+          { id: "s5", user_id: "", company: "GreenScale", contact_name: "Ana Torres", contact_email: "ana@greenscale.com", value: 38000, stage: "discovery", probability: 15, source: "outbound", notes: "", created_at: new Date(Date.now() - 5 * 86400000).toISOString(), updated_at: new Date(Date.now() - 1 * 86400000).toISOString() } as Deal,
+          { id: "s6", user_id: "", company: "DataVault", contact_name: "Raj Patel", contact_email: "raj@datavault.io", value: 210000, stage: "contract", probability: 90, source: "referral", notes: "", created_at: new Date(Date.now() - 60 * 86400000).toISOString(), updated_at: new Date().toISOString() } as Deal,
+          { id: "s7", user_id: "", company: "PixelForge", contact_name: "Emma Blake", contact_email: "emma@pixelforge.co", value: 55000, stage: "won", probability: 100, source: "inbound", notes: "", created_at: new Date(Date.now() - 90 * 86400000).toISOString(), updated_at: new Date(Date.now() - 10 * 86400000).toISOString() } as Deal,
+          { id: "s8", user_id: "", company: "Orbit Systems", contact_name: "Tom Lee", contact_email: "tom@orbit.io", value: 32000, stage: "won", probability: 100, source: "outbound", notes: "", created_at: new Date(Date.now() - 75 * 86400000).toISOString(), updated_at: new Date(Date.now() - 5 * 86400000).toISOString() } as Deal,
+          { id: "s9", user_id: "", company: "Blueshift", contact_name: "Kara Novak", contact_email: "kara@blueshift.dev", value: 18000, stage: "lost", probability: 0, source: "inbound", notes: "", created_at: new Date(Date.now() - 40 * 86400000).toISOString(), updated_at: new Date(Date.now() - 15 * 86400000).toISOString() } as Deal,
+        ];
+        const displayDeals = deals.length > 0 ? deals : SAMPLE_DEALS;
+        const isSample = deals.length === 0;
+
+        const active = displayDeals.filter((d) => !["won", "lost"].includes(d.stage));
+        const won = displayDeals.filter((d) => d.stage === "won");
+        const lost = displayDeals.filter((d) => d.stage === "lost");
         const totalPipeline = active.reduce((s, d) => s + (Number(d.value) || 0), 0);
         const weightedPipeline = active.reduce((s, d) => s + (Number(d.value) || 0) * (d.probability / 100), 0);
         const wonValue = won.reduce((s, d) => s + (Number(d.value) || 0), 0);
         const closedTotal = won.length + lost.length;
         const winRate = closedTotal > 0 ? Math.round((won.length / closedTotal) * 100) : 0;
-        const dealsWithValue = deals.filter((d) => (Number(d.value) || 0) > 0);
+        const dealsWithValue = displayDeals.filter((d) => (Number(d.value) || 0) > 0);
         const avgDealValue = dealsWithValue.length > 0 ? dealsWithValue.reduce((s, d) => s + (Number(d.value) || 0), 0) / dealsWithValue.length : 0;
         const wonWithDates = won.filter((d) => d.created_at && d.updated_at);
         const avgCycleTime = wonWithDates.length > 0 ? Math.round(wonWithDates.reduce((s, d) => s + (new Date(d.updated_at).getTime() - new Date(d.created_at).getTime()) / 86400000, 0) / wonWithDates.length) : 0;
@@ -1324,6 +1406,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           <div className="flex-1 overflow-y-auto">
             <div className="p-3 space-y-3">
 
+              {isSample && (
+                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[rgba(218,78,36,0.08)] border border-[rgba(218,78,36,0.15)]">
+                  <span className="text-[10px] text-[#DA4E24] font-medium">Sample data</span>
+                  <span className="text-[10px] text-[rgba(255,255,255,0.4)]">Create deals to see your real pipeline</span>
+                </div>
+              )}
+
               {/* ── Pipeline Funnel ── */}
               <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden">
                 <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
@@ -1331,7 +1420,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 </div>
                 <div className="divide-y divide-[rgba(255,255,255,0.04)]">
                   {stages.map((stage) => {
-                    const stageDeals = deals.filter((d) => d.stage === stage);
+                    const stageDeals = displayDeals.filter((d) => d.stage === stage);
                     const stageValue = stageDeals.reduce((s, d) => s + (Number(d.value) || 0), 0);
                     const isExpanded = !!expandedStages[stage];
                     return (
@@ -1445,14 +1534,14 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                     <p className="text-[9px] text-[rgba(255,255,255,0.4)]">confidence</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-heading font-bold text-white">{deals.length}</p>
+                    <p className="text-sm font-heading font-bold text-white">{displayDeals.length}</p>
                     <p className="text-[9px] text-[rgba(255,255,255,0.4)]">total deals</p>
                   </div>
                 </div>
                 {/* Stage bars */}
                 <div className="space-y-1.5">
                   {stages.map((stage) => {
-                    const stgDeals = deals.filter((d) => d.stage === stage);
+                    const stgDeals = displayDeals.filter((d) => d.stage === stage);
                     const stgValue = stgDeals.reduce((s, d) => s + (Number(d.value) || 0), 0);
                     const pct = totalPipeline > 0 ? (stgValue / totalPipeline) * 100 : 0;
                     return (
