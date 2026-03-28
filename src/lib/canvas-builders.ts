@@ -64,6 +64,24 @@ function str(val: string | undefined, fallback = ""): string {
   return s;
 }
 
+/**
+ * Extract a short metric from a value that may contain extra words.
+ * "3x content output" → "3x", "+40% qualified pipeline" → "+40%", "$67K" → "$67K"
+ * If the value is already short (≤ 8 chars), return as-is.
+ */
+function shortMetric(val: string | undefined, fallback = ""): string {
+  const s = str(val, fallback);
+  if (!s) return fallback;
+  if (s.length <= 8) return s;
+  // Try to extract a metric-like token (e.g. +40%, 3x, $67K, <30 days, 8-12%)
+  const metricMatch = s.match(/^([<>]?\$?[+-]?\d[\d.,]*[%xX]?(?:\s*-\s*\d[\d.,]*[%xX]?)?(?:\s*(?:days?|mo|wks?|hrs?))?)/);
+  if (metricMatch) return metricMatch[1].trim();
+  // Fallback: take first word if it looks numeric
+  const firstWord = s.split(/\s+/)[0];
+  if (/\d/.test(firstWord)) return firstWord;
+  return s;
+}
+
 function num(val: string | undefined, fallback = 0): number {
   if (!val) return fallback;
   const n = parseFloat(val.replace(/[^0-9.\-]/g, ""));
@@ -73,6 +91,29 @@ function num(val: string | undefined, fallback = 0): number {
 function pipeList(val: string | undefined): string[] {
   if (!val) return [];
   return val.split("|").map(s => str(s)).filter(Boolean);
+}
+
+/**
+ * Try multiple field names for a pipe-separated list, also collect numbered keys.
+ * e.g. tryPipeList(fields, "points", "items", "reasons") tries each,
+ * and also collects point1, point2, ... / item1, item2, ...
+ */
+function tryPipeList(fields: Record<string, string>, ...keys: string[]): string[] {
+  // Try each key as a pipe list
+  for (const key of keys) {
+    const result = pipeList(fields[key]);
+    if (result.length > 0) return result;
+  }
+  // Collect numbered keys: key1, key2, ... for each base key
+  for (const key of keys) {
+    const collected: string[] = [];
+    for (let i = 1; i <= 20; i++) {
+      const val = fields[`${key}${i}`] || fields[`${key}_${i}`];
+      if (val) collected.push(str(val));
+    }
+    if (collected.length > 0) return collected;
+  }
+  return [];
 }
 
 function getSections(sections: ParsedSection[], type: string): ParsedSection[] {
@@ -137,16 +178,16 @@ export function buildLeadMagnet(
       preparedBy: sellerName,
       date,
       hook: {
-        metric: str(h.metric, "0%"),
+        metric: shortMetric(h.metric, "0%"),
         label: str(h.label, "Key Metric"),
         benchmark: num(h.benchmark),
         benchmarkLabel: str(h.benchmarkLabel, "Industry Average"),
         insight: str(h.insight, ""),
       },
       quickWins: quickWins.length > 0
-        ? quickWins.map(qw => ({
+        ? quickWins.slice(0, 3).map(qw => ({
             title: str(qw.fields.title, "Quick Win"),
-            metric: str(qw.fields.metric, "+20%"),
+            metric: shortMetric(qw.fields.metric, "+20%"),
             description: str(qw.fields.description, ""),
             icon: str(qw.fields.icon, "zap"),
             impact: num(qw.fields.impact, 70),
@@ -210,6 +251,13 @@ export function buildSalesBlueprint(
   const next = getSection(sections, "NEXT_STEPS");
   const meta = getSection(sections, "SALES_BLUEPRINT");
 
+  // Debug logging for diagnosing empty fields
+  console.log(`[SalesBlueprint Builder] Sections found: ${sections.map(s => s.type).join(", ")}`);
+  console.log(`[SalesBlueprint Builder] OUTCOME sections: ${outcomes.length}, fields:`, outcomes.map(o => Object.keys(o.fields)));
+  console.log(`[SalesBlueprint Builder] TESTIMONIAL sections: ${testimonials.length}, fields:`, testimonials.map(t => Object.keys(t.fields)));
+  console.log(`[SalesBlueprint Builder] COST_OF_INACTION fields:`, Object.keys(coi));
+  console.log(`[SalesBlueprint Builder] NEXT_STEPS fields:`, Object.keys(next));
+
   const companyName = str(extractCompanyName(sections), "Prospect");
 
   return {
@@ -227,12 +275,12 @@ export function buildSalesBlueprint(
         summary: str(sit.summary, ""),
       },
       opportunities: opps.length > 0
-        ? opps.map(o => ({
+        ? opps.slice(0, 3).map(o => ({
             title: str(o.fields.title, "Opportunity"),
-            insight: str(o.fields.insight, ""),
-            projectedImpact: str(o.fields.projectedImpact) || str(o.fields.impact, "+20%"),
+            insight: str(o.fields.insight) || str(o.fields.description, ""),
+            projectedImpact: shortMetric(o.fields.projectedImpact) || shortMetric(o.fields.projected_impact) || shortMetric(o.fields.impact, "+20%"),
             confidence: (str(o.fields.confidence, "medium")) as "high" | "medium" | "low",
-            dataPoints: pipeList(o.fields.dataPoints),
+            dataPoints: tryPipeList(o.fields, "dataPoints", "data_points", "evidence", "sources", "data"),
             icon: str(o.fields.icon, "trending-up"),
           }))
         : [],
@@ -251,7 +299,7 @@ export function buildSalesBlueprint(
         })),
       } : undefined,
       approach: approach.length > 0
-        ? approach.map((a, i) => ({
+        ? approach.slice(0, 4).map((a, i) => ({
             step: num(a.fields.step, i + 1),
             title: str(a.fields.title, `Phase ${i + 1}`),
             description: str(a.fields.description, ""),
@@ -260,23 +308,23 @@ export function buildSalesBlueprint(
         : [],
       outcomes: outcomes.map(o => ({
         icon: str(o.fields.icon, "trending-up"),
-        label: str(o.fields.label, "Result"),
-        value: str(o.fields.value, "+20%"),
-        sub: str(o.fields.sub, ""),
+        label: str(o.fields.label) || str(o.fields.title) || str(o.fields.name, "Result"),
+        value: shortMetric(o.fields.value) || shortMetric(o.fields.metric) || shortMetric(o.fields.result, "+20%"),
+        sub: str(o.fields.sub) || str(o.fields.subtitle) || str(o.fields.detail) || str(o.fields.description, ""),
       })),
       testimonials: testimonials.map(t => ({
-        company: str(t.fields.company, "Reference"),
-        metric: str(t.fields.metric, ""),
-        quote: str(t.fields.quote, ""),
-        similarity: str(t.fields.similarity, ""),
+        company: str(t.fields.company) || str(t.fields.name) || str(t.fields.client, "Reference"),
+        metric: str(t.fields.metric) || str(t.fields.value) || str(t.fields.result, ""),
+        quote: str(t.fields.quote) || str(t.fields.testimonial) || str(t.fields.text, ""),
+        similarity: str(t.fields.similarity) || str(t.fields.context) || str(t.fields.relevance, ""),
       })),
       costOfInaction: coi.headline ? {
         headline: str(coi.headline),
-        points: pipeList(coi.points),
+        points: tryPipeList(coi, "points", "items", "reasons", "bullets", "point"),
       } : undefined,
       nextSteps: next.headline ? {
         headline: str(next.headline, "Proposed Next Steps"),
-        deliverables: pipeList(next.deliverables),
+        deliverables: tryPipeList(next, "deliverables", "items", "actions", "steps", "deliverable"),
         timeline: str(next.timeline, "2 weeks"),
         note: str(next.note, ""),
       } : undefined,
@@ -341,21 +389,21 @@ export function buildPostCallBlueprint(
         weakness: str(c.fields.weakness, ""),
         yourEdge: str(c.fields.yourEdge) || str(c.fields.your_edge, ""),
       })),
-      playbook: playbook.map(pb => ({
+      playbook: playbook.slice(0, 4).map(pb => ({
         week: str(pb.fields.week, "W1"),
         title: str(pb.fields.title, "Phase"),
-        actions: pipeList(pb.fields.actions),
+        actions: tryPipeList(pb.fields, "actions", "items", "tasks", "action"),
       })),
-      outcomes: outcomes.map(o => ({
+      outcomes: outcomes.slice(0, 4).map(o => ({
         icon: str(o.fields.icon, "trending-up"),
-        label: str(o.fields.label, "Result"),
-        value: str(o.fields.value, "+20%"),
-        sub: str(o.fields.sub, ""),
+        label: str(o.fields.label) || str(o.fields.title) || str(o.fields.name, "Result"),
+        value: shortMetric(o.fields.value) || shortMetric(o.fields.metric) || shortMetric(o.fields.result, "+20%"),
+        sub: str(o.fields.sub) || str(o.fields.subtitle) || str(o.fields.detail) || str(o.fields.description, ""),
       })),
       proof: proofs.map(pr => ({
-        company: str(pr.fields.company, "Reference"),
-        metric: str(pr.fields.metric, ""),
-        quote: str(pr.fields.quote, ""),
+        company: str(pr.fields.company) || str(pr.fields.name) || str(pr.fields.client, "Reference"),
+        metric: shortMetric(pr.fields.metric) || shortMetric(pr.fields.value, ""),
+        quote: str(pr.fields.quote) || str(pr.fields.testimonial) || str(pr.fields.text, ""),
       })),
       quickWins: quickWins.map(qw => ({
         title: str(qw.fields.title, "Quick Win"),

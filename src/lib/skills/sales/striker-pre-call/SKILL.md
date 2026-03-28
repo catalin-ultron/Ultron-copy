@@ -265,7 +265,8 @@ Before returning, verify:
 - [ ] metric fields are SHORT (like "133%", "+40%", "3x") — never a sentence
 - [ ] impact fields are numbers (like 85) — never strings
 - [ ] At least 3 QUICKWIN sections with all 5 fields filled
-- [ ] At least 3 OPPORTUNITY sections
+- [ ] Exactly 3 OPPORTUNITY sections (never more, never less)
+- [ ] projectedImpact must be a SHORT metric only ("+40%", "3x", "+$67K") — NEVER multi-word like "3x content output"
 - [ ] All data is from actual research, not fabricated
 - [ ] Prospect name and company appear in [PROSPECT] section
 - [ ] No apostrophes anywhere in values
