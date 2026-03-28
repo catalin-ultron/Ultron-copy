@@ -2274,6 +2274,67 @@ const salesBlueprintData = {
   },
 };
 
+// ─── POST-CALL BLUEPRINT (Sales Blueprint - Phase 3) ──────────────
+
+const postCallBlueprintData = {
+  prospectName: "FlowBoard",
+  preparedBy: "Alex Rivera",
+  date: "Mar 28, 2026",
+  type: "service" as const,
+  recap: [
+    { label: "Core Problem", detail: "Trial-to-paid conversion at 3.1% — 4x below category average. Losing ~$86K/mo in potential MRR from existing trial volume." },
+    { label: "Root Cause", detail: "Single welcome email, no behavioral triggers, no activation milestones. Users who don't create a project by Day 3 never convert." },
+    { label: "Priority", detail: "Onboarding email sequence is the highest-impact lever. Team is ready to implement within 2 weeks." },
+    { label: "Decision Timeline", detail: "Q2 board meeting in 6 weeks — need to show conversion improvement before then." },
+  ],
+  audience: [
+    { title: "Technical PM Leads", description: "Engineering managers at Series A-B startups evaluating PM tools for growing teams. Care about integrations and workflow automation.", channels: ["LinkedIn", "Reddit", "Dev communities"] },
+    { title: "Ops-First Founders", description: "Non-technical founders running lean teams who need simple project tracking without the complexity of enterprise tools.", channels: ["Twitter", "Newsletters", "Product Hunt"] },
+  ],
+  content: [
+    { title: "Why 73% of PM tool trials fail in the first 48 hours", platform: "LinkedIn", preview: "Most project management tools lose users before they ever create their first project. Here's what the data shows about the critical activation window...", status: "ready" as const },
+    { title: "The 5-email sequence that doubled our trial conversion", platform: "Blog", preview: "We analyzed 140 SaaS onboarding flows and found a pattern. The top converters all share one thing: behavioral triggers tied to activation milestones...", status: "ready" as const },
+    { title: "Your onboarding email is costing you $86K/month", platform: "Twitter", preview: "Thread: We audited a PM SaaS with 2,400 trials/mo. They send ONE welcome email. Here's what happens when you add 4 more targeted touches...", status: "ready" as const },
+    { title: "Day 3 is make-or-break for SaaS trials", platform: "LinkedIn", preview: "We tracked 50,000 trial users across 12 PM tools. The data is clear: if a user hasn't completed their first project by Day 3, they're gone...", status: "draft" as const },
+  ],
+  outreach: [
+    { day: 0, subject: "Your FlowBoard trial is ready — here's your first project template", preview: "Welcome to FlowBoard! We set up a starter template based on the workflows most teams use in their first week..." },
+    { day: 1, subject: "Quick win: import your existing tasks in 2 clicks", preview: "Most teams already have tasks scattered across Slack, email, and docs. Here's the fastest way to get them into FlowBoard..." },
+    { day: 3, subject: "Teams that do this by Day 3 are 4x more likely to convert", preview: "We analyzed thousands of trials. The #1 predictor of conversion? Creating a shared project with at least one teammate..." },
+    { day: 7, subject: "How [Similar Company] cut their project delivery time by 40%", preview: "They were in the same spot — small team, growing fast, tools everywhere. Here's exactly what they set up in FlowBoard..." },
+    { day: 12, subject: "Your trial is ending — but your momentum doesn't have to", preview: "You've created 3 projects and invited 2 teammates. Here's what unlocks when you go Pro..." },
+  ],
+  competitors: [
+    { name: "Monday.com", description: "Enterprise-focused PM tool with heavy marketing spend. Dominates paid search and brand awareness.", weakness: "Overwhelming UI for small teams. Onboarding requires 30+ min setup. High churn in SMB segment.", yourEdge: "Simpler activation — users create first project in under 2 minutes." },
+    { name: "Linear", description: "Developer-first issue tracker. Strong in engineering teams, rapidly growing through word of mouth.", weakness: "No non-technical user onboarding. Limited project management features beyond engineering sprints.", yourEdge: "Built for the full team, not just devs. PM + engineering in one tool." },
+  ],
+  playbook: [
+    { week: "W1", title: "Foundation", actions: ["Deploy 5-email behavioral sequence", "Set up Day 3 activation prompt", "Install trial analytics tracking"] },
+    { week: "W2", title: "Content Launch", actions: ["Publish 4 content pieces across channels", "Launch LinkedIn outreach to target personas", "A/B test onboarding email subject lines"] },
+    { week: "W3", title: "Optimize", actions: ["Analyze Day 3 activation rates", "Refine email triggers based on user behavior", "Deploy exit-intent offer for expiring trials"] },
+    { week: "W4", title: "Scale", actions: ["Double down on highest-converting channel", "Expand content sprint for Week 3-4", "Prepare board meeting conversion report"] },
+  ],
+  outcomes: [
+    { icon: "trending-up", label: "Conversion Rate", value: "8-12%", sub: "Up from 3.1% within 8 weeks" },
+    { icon: "bar-chart", label: "Monthly Revenue", value: "+$67K", sub: "Additional MRR from same trial volume" },
+    { icon: "users", label: "Activated Users", value: "3.2x", sub: "More users reaching core value moment" },
+    { icon: "zap", label: "Payback Period", value: "<30 days", sub: "ROI positive within the first month" },
+  ],
+  proof: [
+    { company: "TaskPilot", metric: "+214%", quote: "Conversion went from 4.2% to 11.8% in 8 weeks after implementing behavioral email sequences and activation tracking. 2,800 trials/mo." },
+    { company: "DeployStack", metric: "+89%", quote: "The activation prompts alone recovered 340 users/month that were dropping off at Day 2. We didn't change the product — just the experience around it." },
+  ],
+  quickWins: [
+    { title: "Fix your welcome email", description: "Replace the generic 'Welcome to FlowBoard' with a direct link to a pre-built project template. Takes 5 minutes, lifts activation by 15-20%.", effort: "5 min" as const },
+    { title: "Add a Day 3 nudge", description: "Set up a simple in-app notification for users who haven't created a project yet. 'Need help getting started?' with a template link.", effort: "30 min" as const },
+    { title: "Turn on exit-intent", description: "When trial users hit the expiry page, offer 7 more days free. Recovers 22% of churning trials on average.", effort: "1 hour" as const },
+  ],
+  cta: {
+    label: "Ready to start? Let's book the kickoff.",
+    sublabel: "Everything above is ready to deploy — we just need the green light.",
+  },
+};
+
 // ─── PROSPECT AUDIT (Sales Blueprint - Phase 1) ──────────────
 
 const prospectAuditData = {
@@ -2485,6 +2546,8 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Lead Magnet -SaaS Founder → Prospect", type: "lead_magnet", data: leadMagnetSaasData },
   // ── SALES BLUEPRINT (During the Call) ──
   { title: "Sales Blueprint -FlowBoard Strategy Session", type: "sales_blueprint", data: salesBlueprintData },
+  // ── POST-CALL BLUEPRINT (After the Call) ──
+  { title: "Post-Call Blueprint -FlowBoard Deliverable", type: "post_call_blueprint", data: postCallBlueprintData },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────

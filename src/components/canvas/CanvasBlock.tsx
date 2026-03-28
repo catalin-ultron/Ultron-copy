@@ -69,6 +69,7 @@ const registry: Record<string, React.ComponentType<any>> = {
   prospect_audit: dynamic(() => import("./ProspectAudit"), { ssr: false }),
   lead_magnet: dynamic(() => import("./LeadMagnet"), { ssr: false }),
   sales_blueprint: dynamic(() => import("./SalesBlueprint"), { ssr: false }),
+  post_call_blueprint: dynamic(() => import("./PostCallBlueprint"), { ssr: false }),
 };
 
 // ---------------------------------------------------------------------------
