@@ -453,11 +453,7 @@ function ProfileSettingsModal({ open, onClose, profile, onSaved }: {
 
         {/* Footer */}
         <div className="border-t border-[rgba(255,255,255,0.08)]" />
-        <div className="flex items-center justify-between px-6 py-4">
-          <Link href="/dashboard/settings" className="flex items-center gap-1.5 text-[rgba(255,255,255,0.4)] hover:text-white transition-colors px-2 py-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.06)]" title="Account Settings">
-            <Settings className="w-4 h-4" />
-            <span className="text-xs">Settings</span>
-          </Link>
+        <div className="flex items-center justify-end px-6 py-4">
           <div className="flex items-center gap-3">
             <button onClick={onClose} className="px-4 py-2 rounded-lg text-sm text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] transition-colors">Cancel</button>
             <button onClick={handleSave} disabled={saving} className="px-5 py-2 rounded-lg text-sm bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)] transition-colors font-medium disabled:opacity-50">

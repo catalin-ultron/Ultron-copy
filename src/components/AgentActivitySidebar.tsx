@@ -1706,27 +1706,27 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
               {/* ── Profile ── */}
               <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4">
                 <div className="flex items-center gap-2 mb-3">
-                  <User className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
-                  <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Profile</p>
+                  <User className="w-3.5 h-3.5 text-[rgba(255,255,255,0.7)]" />
+                  <p className="text-[11px] text-white uppercase tracking-wider font-heading font-semibold">Profile</p>
                 </div>
                 <div className="space-y-2.5">
                   <div>
-                    <label className="text-[10px] text-[rgba(255,255,255,0.5)] block mb-1">Full Name</label>
+                    <label className="text-[10px] text-[rgba(255,255,255,0.7)] block mb-1">Full Name</label>
                     <input
                       type="text"
                       value={settingsProfile.full_name || ""}
                       onChange={(e) => setSettingsProfile(p => ({ ...p, full_name: e.target.value }))}
-                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.15)]"
+                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white placeholder:text-[rgba(255,255,255,0.35)] focus:outline-none focus:border-[rgba(255,255,255,0.15)]"
                       placeholder="Your full name"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] text-[rgba(255,255,255,0.5)] block mb-1">Email</label>
+                    <label className="text-[10px] text-[rgba(255,255,255,0.7)] block mb-1">Email</label>
                     <input
                       type="email"
                       value={settingsEmail}
                       disabled
-                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-[rgba(255,255,255,0.4)] opacity-60"
+                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-[rgba(255,255,255,0.5)] opacity-70"
                     />
                   </div>
                   <button
@@ -1747,8 +1747,8 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 return (
                   <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4">
                     <div className="flex items-center gap-2 mb-3">
-                      <CreditCard className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
-                      <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Plan</p>
+                      <CreditCard className="w-3.5 h-3.5 text-[rgba(255,255,255,0.7)]" />
+                      <p className="text-[11px] text-white uppercase tracking-wider font-heading font-semibold">Plan</p>
                     </div>
                     <div className="space-y-2.5">
                       {/* Starter card — full width */}
@@ -1764,8 +1764,8 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                         <div className="space-y-1.5 mb-3">
                           {["10 conversations per day", "Planning & Evaluation", "Command Center", "Tools & Integrations"].map((f) => (
                             <div key={f} className="flex items-center gap-2">
-                              <Check className="w-3 h-3 text-[rgba(255,255,255,0.5)] shrink-0" />
-                              <span className="text-[11px] text-[rgba(255,255,255,0.5)]">{f}</span>
+                              <Check className="w-3 h-3 text-[rgba(255,255,255,0.7)] shrink-0" />
+                              <span className="text-[11px] text-[rgba(255,255,255,0.65)]">{f}</span>
                             </div>
                           ))}
                         </div>
@@ -1784,12 +1784,12 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                             <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)]">Active</span>
                           )}
                         </div>
-                        <p className="text-xl font-heading font-bold text-white mb-3">$19<span className="text-[11px] font-normal text-[rgba(255,255,255,0.4)]"> /mo per user</span></p>
+                        <p className="text-xl font-heading font-bold text-white mb-3">$19<span className="text-[11px] font-normal text-[rgba(255,255,255,0.6)]"> /mo per user</span></p>
                         <div className="space-y-1.5 mb-3">
                           {["Everything in Free", "Execution & deployment", "Access to Agent Squad", "Unlimited conversations"].map((f) => (
                             <div key={f} className="flex items-center gap-2">
-                              <Check className="w-3 h-3 text-[rgba(255,255,255,0.5)] shrink-0" />
-                              <span className="text-[11px] text-[rgba(255,255,255,0.5)]">{f}</span>
+                              <Check className="w-3 h-3 text-[rgba(255,255,255,0.7)] shrink-0" />
+                              <span className="text-[11px] text-[rgba(255,255,255,0.65)]">{f}</span>
                             </div>
                           ))}
                         </div>
@@ -1812,13 +1812,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           <button
                             onClick={handleSettingsManageSub}
                             disabled={portalLoading}
-                            className="text-[10px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+                            className="text-[11px] text-[rgba(255,255,255,0.7)] hover:text-white transition-colors"
                           >
                             {portalLoading ? "Loading..." : "Manage subscription"}
                           </button>
                           <button
                             onClick={() => setShowCancelModal(true)}
-                            className="text-[10px] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
+                            className="text-[11px] text-[rgba(255,255,255,0.55)] hover:text-white transition-colors"
                           >
                             Cancel subscription
                           </button>
@@ -1835,15 +1835,15 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 return (
                   <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4">
                     <div className="flex items-center gap-2 mb-3">
-                      <Coins className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
-                      <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">AI Credits</p>
+                      <Coins className="w-3.5 h-3.5 text-[rgba(255,255,255,0.7)]" />
+                      <p className="text-[11px] text-white uppercase tracking-wider font-heading font-semibold">AI Credits</p>
                     </div>
 
                     <div className="mb-4">
                       <p className="text-2xl font-heading font-bold text-white mb-0.5">
-                        ${creditBalance.toFixed(2)} <span className="text-[10px] font-normal text-[rgba(255,255,255,0.5)]">remaining</span>
+                        ${creditBalance.toFixed(2)} <span className="text-[10px] font-normal text-[rgba(255,255,255,0.6)]">remaining</span>
                       </p>
-                      <p className="text-[10px] text-[rgba(255,255,255,0.45)]">
+                      <p className="text-[10px] text-[rgba(255,255,255,0.6)]">
                         Approximately {Math.floor(creditBalance / 0.03)} messages remaining
                       </p>
                     </div>
@@ -1863,20 +1863,20 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               <>
                                 <div className="text-left">
                                   <p className="text-sm font-heading font-bold text-white">${amount}</p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.45)]">Add credits</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.6)]">Add credits</p>
                                 </div>
-                                <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
+                                <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
                               </>
                             )}
                           </button>
                         ))}
-                        <p className="text-[9px] text-[rgba(255,255,255,0.4)] pt-1">
+                        <p className="text-[9px] text-[rgba(255,255,255,0.55)] pt-1">
                           Each message costs ~$0.01–0.05 depending on complexity. Credits never expire.
                         </p>
                       </div>
                     ) : (
                       <div className="mb-4 p-3 rounded-xl bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)]">
-                        <p className="text-[10px] text-[rgba(255,255,255,0.5)] mb-2">
+                        <p className="text-[10px] text-[rgba(255,255,255,0.65)] mb-2">
                           Upgrade to <span className="font-medium text-white">Max</span> to purchase AI credits.
                         </p>
                         <button
@@ -1893,7 +1893,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                     <div className="border-t border-[rgba(255,255,255,0.06)] pt-3">
                       <button
                         onClick={() => setShowUsageHistory(!showUsageHistory)}
-                        className="flex items-center gap-1.5 text-[10px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+                        className="flex items-center gap-1.5 text-[11px] text-[rgba(255,255,255,0.7)] hover:text-white transition-colors"
                       >
                         {showUsageHistory ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                         Usage History
@@ -1901,13 +1901,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                       {showUsageHistory && (
                         <div className="mt-2.5 space-y-1.5 max-h-48 overflow-y-auto">
                           {creditTransactions.length === 0 ? (
-                            <p className="text-[10px] text-[rgba(255,255,255,0.4)]">No transactions yet</p>
+                            <p className="text-[10px] text-[rgba(255,255,255,0.6)]">No transactions yet</p>
                           ) : (
                             creditTransactions.map((tx) => (
                               <div key={tx.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-[rgba(255,255,255,0.02)]">
                                 <div>
                                   <p className="text-[10px] text-white">{tx.description || tx.type}</p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.4)]">
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.5)]">
                                     {new Date(tx.created_at).toLocaleDateString()} {new Date(tx.created_at).toLocaleTimeString()}
                                   </p>
                                 </div>
@@ -1937,7 +1937,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setShowCancelModal(false)}>
           <div className="w-full max-w-sm bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
             <h3 className="text-[13px] font-heading font-semibold text-white mb-1">Before you go</h3>
-            <p className="text-[11px] text-[rgba(255,255,255,0.5)] mb-4">What&apos;s the main reason?</p>
+            <p className="text-[11px] text-[rgba(255,255,255,0.65)] mb-4">What&apos;s the main reason?</p>
             <div className="space-y-1.5 mb-4">
               {["Too expensive", "Not using it enough", "Missing features", "Switching to another tool", "Other"].map((reason) => (
                 <button
