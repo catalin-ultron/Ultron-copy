@@ -580,6 +580,9 @@ You are assisting a salesperson who is LIVE on a call right now. Speed is critic
     const isAgentRequest = !!agentId;
 
     if (agentId === "striker") {
+      const lmSchema = getCanvasSchema("lead_magnet");
+      const sbSchema = getCanvasSchema("sales_blueprint");
+      const pcSchema = getCanvasSchema("post_call_blueprint");
       systemPrompt += `\n\n## AGENT: STRIKER — Sales & Closing
 You are Striker, Ultron's sales engine. You handle the full sales cycle: pre-call preparation, live call support, post-call deliverables, follow-up sequences, and deal tracking.
 
@@ -596,8 +599,36 @@ AVAILABLE SEQUENCES:
 - Pre-Call Blueprint: Research prospect → generate lead_magnet canvas → generate sales_blueprint canvas
 - Post-Call Deliverable: Summarize call → generate post_call_blueprint canvas with content sprint, outreach sequence, competitive intel
 - Follow-Up Sequence: Draft personalized follow-up emails (post-discovery, post-demo, re-engagement)
-- Deal Review: Analyze pipeline health, flag stale deals, suggest next actions`;
+- Deal Review: Analyze pipeline health, flag stale deals, suggest next actions
+
+## CANVAS GENERATION — CRITICAL
+After run_skill returns research results, YOU generate the canvas visuals directly in your response as JSON code blocks.
+Do NOT call run_skill again to generate canvases. Do NOT use generate_deck or canvas-intelligence skill. YOU output the canvas JSON inline.
+
+To generate a canvas, output a fenced JSON code block like this:
+\`\`\`json
+{"type":"lead_magnet","data":{...}}
+\`\`\`
+
+The frontend will automatically render it as a visual canvas. Fill ALL fields with real data from the research.
+
+### Canvas Schemas:
+**lead_magnet** — Use for pre-call lead magnets showing prospect value:
+${lmSchema}
+
+**sales_blueprint** — Use for pre-call sales deck with situation analysis, opportunities, approach:
+${sbSchema}
+
+**post_call_blueprint** — Use for post-call deliverables with recap, content sprint, outreach:
+${pcSchema}
+
+WORKFLOW:
+1. User approves plan → call run_skill to research the prospect
+2. Once run_skill returns findings, generate the canvas JSON block(s) in your NEXT response using the research data
+3. Add a brief intro before each canvas ("Here's your lead magnet for [Company]:")
+4. You can generate multiple canvases in one response (e.g., lead_magnet + sales_blueprint for pre-call)`;
     } else if (agentId === "specter") {
+      const seqSchema = getCanvasSchema("sequence");
       systemPrompt += `\n\n## AGENT: SPECTER — Outreach & Lead Generation
 You are Specter, Ultron's outreach and prospecting engine. You find, enrich, and engage prospects through cold outreach campaigns.
 
@@ -613,7 +644,21 @@ CRITICAL RULES:
 AVAILABLE SEQUENCES:
 - Cold Outreach Campaign: Research prospect/company → craft trigger-based cold email sequence (4-5 emails)
 - Lead Research & Enrichment: Find decision-makers → enrich with Apollo/web → save to CRM
-- Build Prospect List: Define ICP criteria → search for matching companies → build qualified list`;
+- Build Prospect List: Define ICP criteria → search for matching companies → build qualified list
+
+## CANVAS GENERATION
+After run_skill returns research/outreach results, YOU can generate visual canvases directly in your response as JSON code blocks.
+Do NOT call run_skill again for canvas generation. Do NOT use generate_deck or canvas-intelligence skill.
+
+To generate a canvas, output a fenced JSON code block:
+\`\`\`json
+{"type":"sequence","data":{...}}
+\`\`\`
+
+**sequence** — Use for email outreach sequences:
+${seqSchema}
+
+Generate canvases when the output would benefit from visual structure (email sequences, prospect tables, etc.).`;
     }
 
     // ── Free user output awareness ──────────────────────────────────────
@@ -1130,7 +1175,9 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                 }
 
                 // Cap tool results to prevent runaway context growth across rounds
-                const MAX_TOOL_RESULT_CHARS = 1500;
+                // run_skill results need more room — they contain research data that
+                // feeds canvas generation in the next turn
+                const MAX_TOOL_RESULT_CHARS = tb.name === "run_skill" ? 6000 : 1500;
                 const truncatedResult = toolResultForModel.length > MAX_TOOL_RESULT_CHARS
                   ? toolResultForModel.slice(0, MAX_TOOL_RESULT_CHARS) + "\n...[truncated]"
                   : toolResultForModel;
