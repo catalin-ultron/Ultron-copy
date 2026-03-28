@@ -18,6 +18,7 @@ import { getMcpTools, isMcpTool, executeMcpTool, getMcpToolStatusLabel } from "@
 import type { ToolContext } from "@/lib/chat-tools";
 import type { SkillProgressCallback } from "@/lib/skills/engine";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
+import { parseSections, buildLeadMagnet, buildSalesBlueprint, buildPostCallBlueprint } from "@/lib/canvas-builders";
 import { profileToPromptContext } from "@/lib/profile-presets";
 
 export const runtime = "nodejs";
@@ -103,110 +104,6 @@ async function braveSearch(query: string, count = 8) {
     }));
   } catch {
     return [];
-  }
-}
-
-// ─── Dedicated canvas JSON generator ────────────────────────────────────────
-// Makes a focused, non-streaming API call that ONLY generates canvas JSON.
-// This bypasses the main chat loop entirely — no tools, no distractions,
-// just schema + research → valid JSON. Used after run_skill returns research.
-
-async function generateCanvasJSON(
-  anthropicKey: string,
-  canvasType: string,
-  researchData: string,
-  prospectContext: string,
-  userProfile: Record<string, unknown> | null,
-): Promise<string | null> {
-  const schema = getCanvasSchema(canvasType);
-  if (!schema) return null;
-
-  // Parse the schema to get a concrete example
-  let exampleData: Record<string, unknown>;
-  try {
-    exampleData = JSON.parse(schema);
-  } catch {
-    return null;
-  }
-
-  const sellerName = (userProfile?.full_name as string) || "Ultron User";
-  const today = new Date().toLocaleDateString("en-US", { month: "long", year: "numeric" });
-
-  const systemPrompt = `You are a JSON generator. You output ONLY a valid JSON object. No markdown, no code fences, no explanation — just raw JSON.
-
-Your task: generate a ${canvasType} canvas using the research data provided.
-
-EXACT SCHEMA (follow this structure precisely — every field must be present):
-${schema}
-
-CRITICAL RULES:
-1. Output ONLY the JSON object. No \`\`\`json, no text before or after. Just { ... }
-2. The "type" field MUST be "${canvasType}"
-3. Fill EVERY field with substantive content from the research. No empty strings. No placeholder text like "Title" or "Description".
-4. For numeric fields (impact, score, benchmark, currentValue, value): use realistic numbers based on the research.
-5. quickWins: each MUST have non-empty "title" (string), "description" (string), "metric" (string like "+30%"), "icon" (string), "impact" (number 0-100).
-6. opportunities: each MUST have "title", "insight", "projectedImpact" (string like "+40%"), "confidence" ("high"/"medium"/"low"), "dataPoints" (array of strings), "icon" (string).
-7. Strings must NOT contain apostrophes or special quotes. Use "do not" instead of "don't", "we have" instead of "we've".
-8. preparedBy should be "${sellerName}"
-9. date should be "${today}"
-10. Do NOT invent specific revenue figures or statistics not found in the research. Use qualitative estimates when exact data is unavailable.
-11. Icon values: use one of "zap", "target", "globe", "trending-up", "dollar-sign", "users", "shield", "messaging", "bar-chart", "layers", "award", "clock", "rocket", "search"`;
-
-  const userMessage = `Generate a ${canvasType} canvas for this prospect.
-
-PROSPECT CONTEXT:
-${prospectContext}
-
-RESEARCH DATA:
-${researchData}
-
-Remember: output ONLY the raw JSON object, no code fences or explanation.`;
-
-  try {
-    console.log(`[Canvas Generator] Generating ${canvasType} canvas (dedicated call)`);
-    const response = await fetch(ANTHROPIC_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": anthropicKey,
-        "anthropic-version": "2023-06-01",
-      },
-      body: JSON.stringify({
-        model: MODEL_SONNET,
-        max_tokens: 8192,
-        system: systemPrompt,
-        messages: [{ role: "user", content: userMessage }],
-      }),
-    });
-
-    if (!response.ok) {
-      console.error(`[Canvas Generator] API error: ${response.status}`);
-      return null;
-    }
-
-    const data = await response.json();
-    const rawText = data.content?.[0]?.text?.trim() || "";
-
-    // Strip any accidental code fences
-    let jsonText = rawText;
-    if (jsonText.startsWith("```")) {
-      jsonText = jsonText.replace(/^```(?:json)?\s*\n?/, "").replace(/\n?```\s*$/, "");
-    }
-
-    // Validate JSON
-    const parsed = JSON.parse(jsonText);
-    if (!parsed.type || !parsed.data) {
-      console.error("[Canvas Generator] Missing type or data in response");
-      return null;
-    }
-
-    // Ensure type matches what we requested
-    parsed.type = canvasType;
-
-    return JSON.stringify(parsed);
-  } catch (err) {
-    console.error("[Canvas Generator] Failed:", err);
-    return null;
   }
 }
 
@@ -1279,105 +1176,72 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                 content: toolResults,
               });
 
-              // ── Auto-generate canvases for Striker/Specter skills ────────
-              // When run_skill returns research for striker-pre-call, striker-post-call,
-              // or specter-cold-outreach, we make dedicated API calls to generate canvas
-              // JSON with strict schema enforcement. This bypasses the main model's
-              // unreliable inline generation.
+              // ── Auto-build canvases from Striker skill tagged output ──────
+              // Skills return structured tagged text ([SECTION] key = value).
+              // Builder functions parse this and construct exact canvas JSON.
+              // No LLM involved in structure — code handles it.
               if (isAgentRequest && (agentId === "striker" || agentId === "specter")) {
+                const sellerName = (profile?.full_name as string) || "Ultron";
+                const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
                 for (const { tb, result: skillResult } of execResults) {
                   if (tb.name !== "run_skill") continue;
                   const skillId = ((tb.input || {}) as Record<string, unknown>).skill_id as string || "";
 
                   if (skillId === "striker-pre-call") {
-                    // Extract prospect context from message
-                    const prospectCtx = message.replace(/^\/(striker|specter)\s*/i, "").trim();
+                    const sections = parseSections(skillResult);
+                    console.log(`[Canvas Builder] Parsed ${sections.length} sections from striker-pre-call`);
 
+                    // Build Lead Magnet
                     controller.enqueue(sse({ status: "Building Lead Magnet canvas..." }));
-                    controller.enqueue(sse({ tool: "canvas_generate", phase: "start", input: "Generating Lead Magnet", id: "canvas-lm" }));
+                    controller.enqueue(sse({ tool: "canvas_build", phase: "start", input: "Building Lead Magnet", id: "canvas-lm" }));
+                    const lmCanvas = buildLeadMagnet(sections, sellerName, today);
+                    const lmJson = JSON.stringify(lmCanvas);
+                    const lmText = "\n\n```json\n" + lmJson + "\n```\n\n";
+                    controller.enqueue(sse({ text: lmText }));
+                    fullResponse += lmText;
+                    controller.enqueue(sse({ tool: "canvas_build", phase: "end", result: "Lead Magnet ready", id: "canvas-lm" }));
 
-                    const lmJson = await generateCanvasJSON(anthropicKey, "lead_magnet", skillResult, prospectCtx, profile);
-                    if (lmJson) {
-                      const canvasText = `\n\nHere is your Lead Magnet:\n\n\`\`\`json\n${lmJson}\n\`\`\`\n\n`;
-                      controller.enqueue(sse({ text: canvasText }));
-                      fullResponse += canvasText;
-                      controller.enqueue(sse({ tool: "canvas_generate", phase: "end", result: "Lead Magnet generated", id: "canvas-lm" }));
+                    // Build Sales Blueprint
+                    controller.enqueue(sse({ status: "Building Sales Blueprint canvas..." }));
+                    controller.enqueue(sse({ tool: "canvas_build", phase: "start", input: "Building Sales Blueprint", id: "canvas-sb" }));
+                    const sbCanvas = buildSalesBlueprint(sections, sellerName, today);
+                    const sbJson = JSON.stringify(sbCanvas);
+                    const sbText = "\n\n```json\n" + sbJson + "\n```\n\n";
+                    controller.enqueue(sse({ text: sbText }));
+                    fullResponse += sbText;
+                    controller.enqueue(sse({ tool: "canvas_build", phase: "end", result: "Sales Blueprint ready", id: "canvas-sb" }));
 
-                      // Now generate the Sales Blueprint
-                      controller.enqueue(sse({ status: "Building Sales Blueprint canvas..." }));
-                      controller.enqueue(sse({ tool: "canvas_generate", phase: "start", input: "Generating Sales Blueprint", id: "canvas-sb" }));
-
-                      const sbJson = await generateCanvasJSON(anthropicKey, "sales_blueprint", skillResult, prospectCtx, profile);
-                      if (sbJson) {
-                        const sbText = `\n\nAnd here is your Sales Blueprint:\n\n\`\`\`json\n${sbJson}\n\`\`\`\n\n`;
-                        controller.enqueue(sse({ text: sbText }));
-                        fullResponse += sbText;
-                        controller.enqueue(sse({ tool: "canvas_generate", phase: "end", result: "Sales Blueprint generated", id: "canvas-sb" }));
-                      } else {
-                        controller.enqueue(sse({ tool: "canvas_generate", phase: "end", result: "Sales Blueprint generation failed", id: "canvas-sb" }));
-                      }
-                    } else {
-                      controller.enqueue(sse({ tool: "canvas_generate", phase: "end", result: "Lead Magnet generation failed", id: "canvas-lm" }));
-                    }
-
-                    // Tell the model canvases were already generated so it doesn't try again
+                    // Tell the model canvases are done
                     anthropicMessages.push({
                       role: "assistant",
-                      content: fullResponse || "I have generated the Lead Magnet and Sales Blueprint canvases from the research.",
+                      content: "I have built the Lead Magnet and Sales Blueprint canvases from the research data. Both are now displayed to the user.",
                     });
                     anthropicMessages.push({
                       role: "user",
-                      content: "The canvases have been generated and displayed. Provide a brief summary of what was created and ask if the user wants any adjustments. Do NOT generate any more canvas JSON blocks.",
+                      content: "The canvases have been generated and displayed. Provide a brief summary of what was created and ask if the user wants any adjustments. Do NOT generate any canvas JSON blocks yourself.",
                     });
 
                   } else if (skillId === "striker-post-call") {
-                    const prospectCtx = message.replace(/^\/(striker|specter)\s*/i, "").trim();
+                    const sections = parseSections(skillResult);
+                    console.log(`[Canvas Builder] Parsed ${sections.length} sections from striker-post-call`);
 
                     controller.enqueue(sse({ status: "Building Post-Call Blueprint canvas..." }));
-                    controller.enqueue(sse({ tool: "canvas_generate", phase: "start", input: "Generating Post-Call Blueprint", id: "canvas-pc" }));
-
-                    const pcJson = await generateCanvasJSON(anthropicKey, "post_call_blueprint", skillResult, prospectCtx, profile);
-                    if (pcJson) {
-                      const pcText = `\n\nHere is your Post-Call Blueprint:\n\n\`\`\`json\n${pcJson}\n\`\`\`\n\n`;
-                      controller.enqueue(sse({ text: pcText }));
-                      fullResponse += pcText;
-                      controller.enqueue(sse({ tool: "canvas_generate", phase: "end", result: "Post-Call Blueprint generated", id: "canvas-pc" }));
-                    } else {
-                      controller.enqueue(sse({ tool: "canvas_generate", phase: "end", result: "Post-Call Blueprint generation failed", id: "canvas-pc" }));
-                    }
+                    controller.enqueue(sse({ tool: "canvas_build", phase: "start", input: "Building Post-Call Blueprint", id: "canvas-pc" }));
+                    const pcCanvas = buildPostCallBlueprint(sections, sellerName, today);
+                    const pcJson = JSON.stringify(pcCanvas);
+                    const pcText = "\n\n```json\n" + pcJson + "\n```\n\n";
+                    controller.enqueue(sse({ text: pcText }));
+                    fullResponse += pcText;
+                    controller.enqueue(sse({ tool: "canvas_build", phase: "end", result: "Post-Call Blueprint ready", id: "canvas-pc" }));
 
                     anthropicMessages.push({
                       role: "assistant",
-                      content: fullResponse || "I have generated the Post-Call Blueprint canvas from the research.",
+                      content: "I have built the Post-Call Blueprint canvas from the research data. It is now displayed to the user.",
                     });
                     anthropicMessages.push({
                       role: "user",
-                      content: "The post-call canvas has been generated and displayed. Provide a brief summary of what was created and ask if the user wants any adjustments. Do NOT generate any more canvas JSON blocks.",
-                    });
-
-                  } else if (skillId === "specter-cold-outreach") {
-                    const prospectCtx = message.replace(/^\/(striker|specter)\s*/i, "").trim();
-
-                    controller.enqueue(sse({ status: "Building Email Sequence canvas..." }));
-                    controller.enqueue(sse({ tool: "canvas_generate", phase: "start", input: "Generating Email Sequence", id: "canvas-seq" }));
-
-                    const seqJson = await generateCanvasJSON(anthropicKey, "sequence", skillResult, prospectCtx, profile);
-                    if (seqJson) {
-                      const seqText = `\n\nHere is your Cold Outreach Sequence:\n\n\`\`\`json\n${seqJson}\n\`\`\`\n\n`;
-                      controller.enqueue(sse({ text: seqText }));
-                      fullResponse += seqText;
-                      controller.enqueue(sse({ tool: "canvas_generate", phase: "end", result: "Email Sequence generated", id: "canvas-seq" }));
-                    } else {
-                      controller.enqueue(sse({ tool: "canvas_generate", phase: "end", result: "Email Sequence generation failed", id: "canvas-seq" }));
-                    }
-
-                    anthropicMessages.push({
-                      role: "assistant",
-                      content: fullResponse || "I have generated the Cold Outreach Sequence canvas from the research.",
-                    });
-                    anthropicMessages.push({
-                      role: "user",
-                      content: "The email sequence canvas has been generated and displayed. Provide a brief summary of the sequence and ask if the user wants any adjustments. Do NOT generate any more canvas JSON blocks.",
+                      content: "The post-call canvas has been generated and displayed. Provide a brief summary of what was created and ask if the user wants any adjustments. Do NOT generate any canvas JSON blocks yourself.",
                     });
                   }
                 }
