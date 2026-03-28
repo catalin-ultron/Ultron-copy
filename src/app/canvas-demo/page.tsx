@@ -1992,20 +1992,36 @@ const leadMagnetAgencyData = {
       metric: "+40%",
       description: "A fast, mobile-optimized site with online reservations could increase bookings by 40% based on similar restaurants we've worked with.",
       icon: "globe",
+      impact: 90,
     },
     {
       title: "Google Business Optimization",
       metric: "3x",
       description: "Your Google Business profile is missing photos, hours, and menu link. Optimized profiles get 3x more direction requests.",
       icon: "target",
+      impact: 75,
     },
     {
       title: "Review Response System",
       metric: "68%",
       description: "68% of diners trust restaurants that respond to reviews. You have 23 unanswered reviews on Google. We'd set up auto-responses.",
       icon: "messaging",
+      impact: 60,
     },
   ],
+  impact: {
+    title: "Projected Weekly Reservations",
+    subtitle: "Based on results from 12 similar restaurant projects over the past 18 months.",
+    unit: "",
+    points: [
+      { label: "Now", current: 45, projected: 45 },
+      { label: "Month 1", current: 47, projected: 68 },
+      { label: "Month 2", current: 48, projected: 89 },
+      { label: "Month 3", current: 46, projected: 112 },
+      { label: "Month 4", current: 44, projected: 128 },
+      { label: "Month 6", current: 43, projected: 145 },
+    ],
+  },
   process: [
     {
       step: 1,
@@ -2063,20 +2079,36 @@ const leadMagnetSaasData = {
       metric: "5 emails",
       description: "You're sending 1 welcome email. Top converters send a 5-touch sequence over 14 days tied to activation milestones.",
       icon: "messaging",
+      impact: 85,
     },
     {
       title: "Activation Milestone Tracking",
       metric: "Day 3",
       description: "Users who don't create a project by Day 3 almost never convert. A triggered prompt at the 72-hour mark recovers 18% of them.",
       icon: "target",
+      impact: 70,
     },
     {
       title: "Exit-Intent Offer",
       metric: "+22%",
       description: "When trial users hit the cancel/expire page, a 'get 7 more days free' offer recovers 22% on average across our clients.",
       icon: "zap",
+      impact: 55,
     },
   ],
+  impact: {
+    title: "Revenue Impact Over 6 Months",
+    subtitle: "Projected MRR growth based on improving trial-to-paid from 3.1% to 11.8% — the category average for optimized funnels.",
+    unit: "$",
+    points: [
+      { label: "Now", current: 18600, projected: 18600 },
+      { label: "Month 1", current: 19200, projected: 32400 },
+      { label: "Month 2", current: 19800, projected: 48200 },
+      { label: "Month 3", current: 19500, projected: 67800 },
+      { label: "Month 4", current: 20100, projected: 82400 },
+      { label: "Month 6", current: 20400, projected: 104600 },
+    ],
+  },
   process: [
     {
       step: 1,

@@ -20,7 +20,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { brand, surface, text, tpl } from "./shared/tokens";
+import { brand, surface } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -29,7 +29,7 @@ import { brand, surface, text, tpl } from "./shared/tokens";
 interface HookData {
   metric: string;
   label: string;
-  benchmark: number; // 0-100 position on gauge
+  benchmark: number;
   benchmarkLabel: string;
   insight: string;
 }
@@ -39,6 +39,20 @@ interface QuickWin {
   metric?: string;
   description: string;
   icon?: string;
+  impact?: number; // 0-100 impact bar fill
+}
+
+interface ImpactPoint {
+  label: string;
+  current: number;
+  projected: number;
+}
+
+interface ImpactData {
+  title?: string;
+  subtitle?: string;
+  points: ImpactPoint[];
+  unit?: string;
 }
 
 interface ProcessStep {
@@ -68,6 +82,7 @@ export interface LeadMagnetProps {
   date?: string;
   hook: HookData;
   quickWins: QuickWin[];
+  impact?: ImpactData;
   process: ProcessStep[];
   proof?: ProofData;
   cta: CtaData;
@@ -103,7 +118,7 @@ function resolveIcon(name?: string): React.ElementType {
 }
 
 // ---------------------------------------------------------------------------
-// Horizontal Benchmark Gauge (SVG)
+// Horizontal Benchmark Gauge
 // ---------------------------------------------------------------------------
 
 function BenchmarkGauge({
@@ -113,103 +128,305 @@ function BenchmarkGauge({
   value: number;
   benchmarkLabel: string;
 }) {
-  const clampedValue = Math.max(0, Math.min(100, value));
-  // Color based on performance
+  const clamped = Math.max(0, Math.min(100, value));
   const color =
-    clampedValue >= 70 ? "#34d399" : clampedValue >= 40 ? "#fbbf24" : "#f87171";
+    clamped >= 70 ? "#34d399" : clamped >= 40 ? "#fbbf24" : "#f87171";
 
   return (
-    <div className="w-full space-y-2">
-      {/* Gauge track */}
-      <div className="relative w-full h-3 rounded-full bg-white/[0.04] overflow-hidden">
-        {/* Gradient fill */}
+    <div className="w-full space-y-2.5">
+      <div className="relative w-full h-3.5 rounded-full bg-white/[0.04] overflow-hidden">
         <motion.div
           className="absolute inset-y-0 left-0 rounded-full"
-          style={{
-            background: `linear-gradient(90deg, ${color}33, ${color})`,
-          }}
+          style={{ background: `linear-gradient(90deg, ${color}33, ${color})` }}
           initial={{ width: 0 }}
-          animate={{ width: `${clampedValue}%` }}
+          animate={{ width: `${clamped}%` }}
           transition={{ duration: 1.2, ease: "easeOut", delay: 0.4 }}
         />
-        {/* Marker line */}
         <motion.div
           className="absolute top-0 bottom-0 w-0.5 bg-white/60"
           initial={{ left: "0%" }}
-          animate={{ left: `${clampedValue}%` }}
+          animate={{ left: `${clamped}%` }}
           transition={{ duration: 1.2, ease: "easeOut", delay: 0.4 }}
         />
       </div>
-      {/* Labels */}
       <div className="flex items-center justify-between">
-        <span className="text-[10px] font-body text-white/40">0</span>
-        <span className="text-[10px] font-body text-white/50">{benchmarkLabel}</span>
-        <span className="text-[10px] font-body text-white/40">100</span>
+        <span className="text-[11px] font-body text-white/50">0</span>
+        <span className="text-[12px] font-heading font-medium text-white/60">{benchmarkLabel}</span>
+        <span className="text-[11px] font-body text-white/50">100</span>
       </div>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Donut Chart (SVG) — for the proof section
+// Impact Projection Chart (SVG area chart — the WOW section)
 // ---------------------------------------------------------------------------
 
-function DonutStat({
-  percentage,
-  label,
-  className,
-}: {
-  percentage: number;
-  label: string;
-  className?: string;
-}) {
-  const size = 64;
-  const strokeWidth = 5;
-  const radius = (size - strokeWidth) / 2;
-  const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (percentage / 100) * circumference;
+function ImpactProjection({ data }: { data: ImpactData }) {
+  const { points, unit = "" } = data;
+  if (!points || points.length === 0) return null;
+
+  // Chart dimensions
+  const width = 520;
+  const height = 200;
+  const padLeft = 10;
+  const padRight = 10;
+  const padTop = 20;
+  const padBottom = 32;
+  const chartW = width - padLeft - padRight;
+  const chartH = height - padTop - padBottom;
+
+  // Compute max value for scale
+  const allVals = points.flatMap((p) => [p.current, p.projected]);
+  const maxVal = Math.max(...allVals) * 1.15;
+
+  // Point positions
+  const xStep = chartW / Math.max(points.length - 1, 1);
+  const yScale = (v: number) => padTop + chartH - (v / maxVal) * chartH;
+  const xPos = (i: number) => padLeft + i * xStep;
+
+  // Build SVG paths
+  const currentPath = points.map((p, i) => `${i === 0 ? "M" : "L"}${xPos(i)},${yScale(p.current)}`).join(" ");
+  const projectedPath = points.map((p, i) => `${i === 0 ? "M" : "L"}${xPos(i)},${yScale(p.projected)}`).join(" ");
+
+  // Fill area between the two lines (the "gap" = opportunity)
+  const gapArea =
+    projectedPath +
+    " " +
+    points
+      .map((p, i) => `L${xPos(points.length - 1 - i)},${yScale(points[points.length - 1 - i].current)}`)
+      .join(" ") +
+    " Z";
+
+  // Projected area fill (from projected line down to bottom)
+  const projectedArea =
+    projectedPath +
+    ` L${xPos(points.length - 1)},${yScale(0)} L${xPos(0)},${yScale(0)} Z`;
 
   return (
-    <div className={cn("flex items-center gap-3", className)}>
-      <div className="relative flex-shrink-0">
-        <svg width={size} height={size} className="-rotate-90">
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke="rgba(255,255,255,0.04)"
-            strokeWidth={strokeWidth}
-          />
-          <motion.circle
-            cx={size / 2}
-            cy={size / 2}
-            r={radius}
-            fill="none"
-            stroke="#DA4E24"
-            strokeWidth={strokeWidth}
-            strokeLinecap="round"
-            strokeDasharray={circumference}
-            initial={{ strokeDashoffset: circumference }}
-            animate={{ strokeDashoffset: offset }}
-            transition={{ duration: 1, ease: "easeOut", delay: 0.6 }}
-          />
-        </svg>
-        <div className="absolute inset-0 flex items-center justify-center">
-          <span className="text-[11px] font-heading font-bold text-[#DA4E24] tabular-nums">
-            {percentage}%
-          </span>
+    <div className="space-y-4">
+      <div className="flex items-center gap-2.5">
+        <TrendingUp className="w-4 h-4 text-[#DA4E24]" />
+        <h3 className="text-[12px] font-heading font-bold uppercase tracking-wider text-white/70">
+          {data.title || "Impact Projection"}
+        </h3>
+      </div>
+      {data.subtitle && (
+        <p className="text-[13px] font-body text-white/60 leading-relaxed -mt-1">
+          {data.subtitle}
+        </p>
+      )}
+
+      <div className={cn("rounded-xl border p-5 overflow-hidden", surface.normal.border, surface.normal.bg)}>
+        {/* Legend */}
+        <div className="flex items-center gap-5 mb-4">
+          <div className="flex items-center gap-2">
+            <div className="w-3 h-[3px] rounded-full bg-white/30" />
+            <span className="text-[11px] font-heading font-medium text-white/50">Current path</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-3 h-[3px] rounded-full bg-[#DA4E24]" />
+            <span className="text-[11px] font-heading font-medium text-white/50">With optimization</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="w-3 h-3 rounded-sm bg-[#DA4E24]/10 border border-[#DA4E24]/20" />
+            <span className="text-[11px] font-heading font-medium text-white/50">Opportunity gap</span>
+          </div>
+        </div>
+
+        {/* SVG Chart */}
+        <div className="w-full overflow-x-auto">
+          <svg
+            viewBox={`0 0 ${width} ${height}`}
+            className="w-full"
+            style={{ minWidth: 320 }}
+            preserveAspectRatio="xMidYMid meet"
+          >
+            {/* Horizontal grid lines */}
+            {[0.25, 0.5, 0.75, 1].map((frac) => (
+              <line
+                key={frac}
+                x1={padLeft}
+                x2={width - padRight}
+                y1={padTop + chartH * (1 - frac)}
+                y2={padTop + chartH * (1 - frac)}
+                stroke="rgba(255,255,255,0.05)"
+                strokeWidth={1}
+              />
+            ))}
+
+            {/* Gap fill area */}
+            <motion.path
+              d={gapArea}
+              fill="rgba(218, 78, 36, 0.10)"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.8, delay: 0.6 }}
+            />
+
+            {/* Current line */}
+            <motion.path
+              d={currentPath}
+              fill="none"
+              stroke="rgba(255,255,255,0.25)"
+              strokeWidth={2}
+              strokeDasharray="6 4"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 1.2, ease: "easeOut", delay: 0.3 }}
+            />
+
+            {/* Projected line */}
+            <motion.path
+              d={projectedPath}
+              fill="none"
+              stroke="#DA4E24"
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: 1 }}
+              transition={{ duration: 1.2, ease: "easeOut", delay: 0.5 }}
+            />
+
+            {/* Data points on projected line */}
+            {points.map((p, i) => (
+              <motion.circle
+                key={`dot-${p.label}`}
+                cx={xPos(i)}
+                cy={yScale(p.projected)}
+                r={4}
+                fill="#DA4E24"
+                stroke="#0A0A0A"
+                strokeWidth={2}
+                initial={{ opacity: 0, scale: 0 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.8 + i * 0.1 }}
+              />
+            ))}
+
+            {/* X-axis labels */}
+            {points.map((p, i) => (
+              <text
+                key={`xlabel-${p.label}`}
+                x={xPos(i)}
+                y={height - 6}
+                textAnchor="middle"
+                className="fill-white/50"
+                style={{ fontSize: 11, fontFamily: "var(--font-heading, Outfit, sans-serif)" }}
+              >
+                {p.label}
+              </text>
+            ))}
+
+            {/* End values */}
+            {points.length > 0 && (
+              <>
+                {/* Projected end value */}
+                <text
+                  x={xPos(points.length - 1) + 8}
+                  y={yScale(points[points.length - 1].projected) + 4}
+                  className="fill-[#DA4E24]"
+                  style={{ fontSize: 13, fontWeight: 700, fontFamily: "var(--font-heading, Outfit, sans-serif)" }}
+                >
+                  {unit}{points[points.length - 1].projected.toLocaleString()}
+                </text>
+                {/* Current end value */}
+                <text
+                  x={xPos(points.length - 1) + 8}
+                  y={yScale(points[points.length - 1].current) + 4}
+                  className="fill-white/40"
+                  style={{ fontSize: 11, fontFamily: "var(--font-heading, Outfit, sans-serif)" }}
+                >
+                  {unit}{points[points.length - 1].current.toLocaleString()}
+                </text>
+              </>
+            )}
+          </svg>
         </div>
       </div>
-      <span className="text-[11px] font-body text-white/50 leading-snug">
-        {label}
-      </span>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// Process Flow (vertical connected nodes with SVG lines)
+// Quick Win Card (visual redesign — big metric, impact bar)
+// ---------------------------------------------------------------------------
+
+interface QuickWinCardProps {
+  win: QuickWin;
+  index: number;
+}
+
+function QuickWinCard({ win, index }: QuickWinCardProps) {
+  const Icon = resolveIcon(win.icon);
+  const impactFill = win.impact ?? 70;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.4 + index * 0.12, duration: 0.45 }}
+      className={cn(
+        "rounded-xl border p-5 space-y-4",
+        surface.normal.border,
+        surface.normal.bg,
+        "hover:border-white/[0.12] transition-colors",
+      )}
+    >
+      {/* Top row: icon + big metric */}
+      <div className="flex items-start justify-between">
+        <div
+          className="w-10 h-10 rounded-xl flex items-center justify-center bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)]"
+        >
+          <Icon className="w-4.5 h-4.5 text-[rgba(255,255,255,0.70)]" />
+        </div>
+        {win.metric && (
+          <motion.span
+            className="text-2xl font-heading font-bold text-[#DA4E24] tabular-nums"
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.6 + index * 0.12, duration: 0.35, type: "spring" }}
+          >
+            {win.metric}
+          </motion.span>
+        )}
+      </div>
+
+      {/* Title */}
+      <h4 className="text-[14px] font-heading font-semibold text-white leading-snug">
+        {win.title}
+      </h4>
+
+      {/* Description */}
+      <p className="text-[13px] font-body text-white/60 leading-relaxed">
+        {win.description}
+      </p>
+
+      {/* Impact bar */}
+      <div className="space-y-1.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[10px] font-heading font-bold uppercase tracking-wider text-white/40">
+            Impact
+          </span>
+          <span className="text-[10px] font-heading font-bold uppercase tracking-wider text-white/40">
+            {impactFill}%
+          </span>
+        </div>
+        <div className="w-full h-1.5 rounded-full bg-white/[0.04] overflow-hidden">
+          <motion.div
+            className="h-full rounded-full bg-[#DA4E24]"
+            initial={{ width: 0 }}
+            animate={{ width: `${impactFill}%` }}
+            transition={{ duration: 0.8, ease: "easeOut", delay: 0.7 + index * 0.1 }}
+          />
+        </div>
+      </div>
+    </motion.div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Process Flow (vertical connected nodes)
 // ---------------------------------------------------------------------------
 
 function ProcessFlow({ steps }: { steps: ProcessStep[] }) {
@@ -231,11 +448,11 @@ function ProcessFlow({ steps }: { steps: ProcessStep[] }) {
         labelColor: "text-[#DA4E24]/70",
       };
     return {
-      ring: "border-white/10",
+      ring: "border-white/15",
       icon: Circle,
-      iconColor: "text-white/30",
+      iconColor: "text-white/40",
       label: "Planned",
-      labelColor: "text-white/30",
+      labelColor: "text-white/40",
     };
   };
 
@@ -254,37 +471,35 @@ function ProcessFlow({ steps }: { steps: ProcessStep[] }) {
             transition={{ delay: 0.3 + i * 0.12, duration: 0.4 }}
             className="relative flex gap-4"
           >
-            {/* Left: Node + connector line */}
-            <div className="flex flex-col items-center flex-shrink-0 w-10">
-              {/* Node */}
+            {/* Left: Node + connector */}
+            <div className="flex flex-col items-center flex-shrink-0 w-11">
               <div
                 className={cn(
-                  "w-10 h-10 rounded-xl border-2 flex items-center justify-center bg-white/[0.02]",
+                  "w-11 h-11 rounded-xl border-2 flex items-center justify-center bg-white/[0.02]",
                   config.ring,
                 )}
               >
-                <StepIcon className={cn("w-4 h-4", config.iconColor)} />
+                <StepIcon className={cn("w-5 h-5", config.iconColor)} />
               </div>
-              {/* Vertical connector */}
               {!isLast && (
-                <div className="w-px flex-1 min-h-[24px] bg-gradient-to-b from-white/10 to-white/[0.03]" />
+                <div className="w-px flex-1 min-h-[28px] bg-gradient-to-b from-white/10 to-white/[0.03]" />
               )}
             </div>
 
             {/* Right: Content */}
-            <div className={cn("flex-1 pb-6", isLast && "pb-0")}>
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-[10px] font-heading font-bold text-white/30 uppercase tracking-wider">
+            <div className={cn("flex-1 pb-7", isLast && "pb-0")}>
+              <div className="flex items-center gap-2.5 mb-1.5">
+                <span className="text-[11px] font-heading font-bold text-white/40 uppercase tracking-wider">
                   Step {step.step}
                 </span>
-                <span className={cn("text-[9px] font-heading font-semibold uppercase tracking-wider", config.labelColor)}>
+                <span className={cn("text-[10px] font-heading font-semibold uppercase tracking-wider", config.labelColor)}>
                   {config.label}
                 </span>
               </div>
-              <h4 className="text-[13px] font-heading font-semibold text-white/90 mb-1">
+              <h4 className="text-[14px] font-heading font-semibold text-white mb-1.5">
                 {step.title}
               </h4>
-              <p className="text-[11px] font-body text-white/45 leading-relaxed">
+              <p className="text-[13px] font-body text-white/60 leading-relaxed">
                 {step.description}
               </p>
             </div>
@@ -307,6 +522,7 @@ export default function LeadMagnet({
   date,
   hook,
   quickWins = [],
+  impact,
   process = [],
   proof,
   cta,
@@ -315,189 +531,145 @@ export default function LeadMagnet({
     <div className="w-full space-y-8">
       {/* ── HERO ─────────────────────────────────────── */}
       <div className="space-y-4">
-        {/* Top bar: prepared for / by */}
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
+        {/* Top bar */}
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div className="flex items-center gap-2.5">
             <div className="w-2 h-2 rounded-full bg-[#DA4E24]" />
-            <span className="text-[11px] font-heading font-medium text-white/50">
+            <span className="text-[13px] font-heading font-medium text-white/60">
               Prepared for{" "}
-              <span className="text-white/90 font-semibold">{preparedFor}</span>
+              <span className="text-white font-semibold">{preparedFor}</span>
             </span>
           </div>
           <div className="flex items-center gap-3">
             {preparedBy && (
-              <span className="text-[10px] font-body text-white/35">
+              <span className="text-[12px] font-body text-white/45">
                 by {preparedBy}
               </span>
             )}
             {date && (
-              <span className="text-[10px] font-body text-white/25">{date}</span>
+              <span className="text-[11px] font-body text-white/35">{date}</span>
             )}
           </div>
         </div>
 
         {/* Headline */}
-        <div className="space-y-2">
-          <h1 className="text-xl font-heading font-bold text-white leading-tight">
+        <div className="space-y-3">
+          <h1 className="text-2xl font-heading font-bold text-white leading-snug">
             {headline}
           </h1>
           {subheadline && (
-            <p className="text-[13px] font-body text-white/50 leading-relaxed max-w-xl">
+            <p className="text-[14px] font-body text-white/60 leading-relaxed">
               {subheadline}
             </p>
           )}
         </div>
 
         {/* Accent line */}
-        <div className="h-px bg-gradient-to-r from-[#DA4E24]/40 via-[#DA4E24]/10 to-transparent" />
+        <div className="h-px bg-gradient-to-r from-[#DA4E24]/50 via-[#DA4E24]/10 to-transparent" />
       </div>
 
-      {/* ── THE HOOK — One big finding ────────────────── */}
-      <div className="space-y-4">
-        <div
-          className={cn(
-            "rounded-xl border overflow-hidden",
-            "border-[#DA4E24]/[0.15]",
-            "bg-gradient-to-b from-[#DA4E24]/[0.04] to-transparent",
-          )}
-        >
-          {/* Top gradient line */}
-          <div className="h-[2px] bg-gradient-to-r from-transparent via-[#DA4E24]/60 to-transparent" />
+      {/* ── THE HOOK ─────────────────────────────────── */}
+      <div
+        className={cn(
+          "rounded-xl border overflow-hidden",
+          "border-[#DA4E24]/[0.15]",
+          "bg-gradient-to-b from-[#DA4E24]/[0.04] to-transparent",
+        )}
+      >
+        <div className="h-[2px] bg-gradient-to-r from-transparent via-[#DA4E24]/60 to-transparent" />
+        <div className="p-6 space-y-5">
+          {/* Metric */}
+          <div className="flex items-end gap-3">
+            <motion.span
+              className="text-5xl font-heading font-bold text-white tabular-nums tracking-tight"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.2 }}
+            >
+              {hook.metric}
+            </motion.span>
+            <span className="text-[14px] font-heading font-medium text-white/60 pb-2">
+              {hook.label}
+            </span>
+          </div>
 
-          <div className="p-5 space-y-4">
-            {/* Metric + Label */}
-            <div className="flex items-end gap-3">
-              <motion.span
-                className="text-4xl font-heading font-bold text-white tabular-nums tracking-tight"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
-              >
-                {hook.metric}
-              </motion.span>
-              <span className="text-[12px] font-heading font-medium text-white/50 pb-1.5">
-                {hook.label}
-              </span>
-            </div>
+          {/* Gauge */}
+          <BenchmarkGauge value={hook.benchmark} benchmarkLabel={hook.benchmarkLabel} />
 
-            {/* Benchmark gauge */}
-            <BenchmarkGauge
-              value={hook.benchmark}
-              benchmarkLabel={hook.benchmarkLabel}
-            />
-
-            {/* Insight callout */}
-            <div className="flex items-start gap-3 pt-1">
-              <div className="w-1 h-full min-h-[20px] rounded-full bg-[#DA4E24]/40 flex-shrink-0 mt-0.5" />
-              <p className="text-[12px] font-body text-white/70 leading-relaxed">
-                {hook.insight}
-              </p>
-            </div>
+          {/* Insight */}
+          <div className="flex items-start gap-3 pt-1">
+            <div className="w-1 h-full min-h-[20px] rounded-full bg-[#DA4E24]/40 flex-shrink-0 mt-1" />
+            <p className="text-[14px] font-body text-white/70 leading-relaxed">
+              {hook.insight}
+            </p>
           </div>
         </div>
       </div>
 
-      {/* ── QUICK WINS — 3 cards grid ─────────────────── */}
+      {/* ── QUICK WINS ───────────────────────────────── */}
       {quickWins.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Zap className="w-3.5 h-3.5 text-[#DA4E24]" />
-            <h3 className="text-[11px] font-heading font-bold uppercase tracking-wider text-white/60">
+        <div className="space-y-4">
+          <div className="flex items-center gap-2.5">
+            <Zap className="w-4 h-4 text-[#DA4E24]" />
+            <h3 className="text-[12px] font-heading font-bold uppercase tracking-wider text-white/70">
               Quick Wins We Identified
             </h3>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {quickWins.map((win, i) => {
-              const Icon = resolveIcon(win.icon);
-              return (
-                <motion.div
-                  key={win.title}
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.4 + i * 0.1, duration: 0.4 }}
-                  className={cn(
-                    "rounded-xl border p-4 space-y-3",
-                    surface.normal.border,
-                    surface.normal.bg,
-                    "hover:border-white/[0.12] transition-colors",
-                  )}
-                >
-                  {/* Icon + metric */}
-                  <div className="flex items-center justify-between">
-                    <div
-                      className={cn(
-                        "w-9 h-9 rounded-xl flex items-center justify-center",
-                        "bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)]",
-                      )}
-                    >
-                      <Icon className="w-4 h-4 text-[rgba(255,255,255,0.7)]" />
-                    </div>
-                    {win.metric && (
-                      <span className="text-lg font-heading font-bold text-[#DA4E24] tabular-nums">
-                        {win.metric}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Title + Description */}
-                  <div>
-                    <h4 className="text-[12px] font-heading font-semibold text-white/90 mb-1">
-                      {win.title}
-                    </h4>
-                    <p className="text-[11px] font-body text-white/45 leading-relaxed">
-                      {win.description}
-                    </p>
-                  </div>
-                </motion.div>
-              );
-            })}
+            {quickWins.map((win, i) => (
+              <QuickWinCard key={win.title} win={win} index={i} />
+            ))}
           </div>
         </div>
       )}
 
-      {/* ── PROCESS FLOW ──────────────────────────────── */}
+      {/* ── IMPACT PROJECTION (WOW section) ──────────── */}
+      {impact && <ImpactProjection data={impact} />}
+
+      {/* ── PROCESS FLOW ─────────────────────────────── */}
       {process.length > 0 && (
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <ArrowRight className="w-3.5 h-3.5 text-[#DA4E24]" />
-            <h3 className="text-[11px] font-heading font-bold uppercase tracking-wider text-white/60">
+          <div className="flex items-center gap-2.5">
+            <ArrowRight className="w-4 h-4 text-[#DA4E24]" />
+            <h3 className="text-[12px] font-heading font-bold uppercase tracking-wider text-white/70">
               How We&apos;d Do It
             </h3>
           </div>
 
-          <div className={cn("rounded-xl border p-5", surface.normal.border, surface.normal.bg)}>
+          <div className={cn("rounded-xl border p-6", surface.normal.border, surface.normal.bg)}>
             <ProcessFlow steps={process} />
           </div>
         </div>
       )}
 
-      {/* ── SOCIAL PROOF ──────────────────────────────── */}
+      {/* ── SOCIAL PROOF ─────────────────────────────── */}
       {proof && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.8, duration: 0.5 }}
           className={cn(
-            "rounded-xl border p-5",
-            surface.subtle.border,
-            surface.subtle.bg,
+            "rounded-xl border p-6",
+            surface.normal.border,
+            surface.normal.bg,
           )}
         >
-          <div className="flex items-center gap-5">
-            {/* Big metric */}
-            <div className="flex-shrink-0">
-              <span className="text-3xl font-heading font-bold text-white tabular-nums">
-                {proof.metric}
-              </span>
-            </div>
-            {/* Context */}
+          <div className="flex items-center gap-6">
+            <motion.span
+              className="text-4xl font-heading font-bold text-white tabular-nums flex-shrink-0"
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 1, type: "spring" }}
+            >
+              {proof.metric}
+            </motion.span>
             <div className="flex-1 min-w-0">
-              <p className="text-[12px] font-heading font-medium text-white/70 leading-snug">
+              <p className="text-[14px] font-heading font-medium text-white/70 leading-snug">
                 {proof.context}
               </p>
               {proof.detail && (
-                <p className="text-[10px] font-body text-white/35 mt-1">
+                <p className="text-[12px] font-body text-white/45 mt-1.5">
                   {proof.detail}
                 </p>
               )}
@@ -506,7 +678,7 @@ export default function LeadMagnet({
         </motion.div>
       )}
 
-      {/* ── CTA ───────────────────────────────────────── */}
+      {/* ── CTA ──────────────────────────────────────── */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -516,16 +688,14 @@ export default function LeadMagnet({
           surface.normal.border,
         )}
       >
-        {/* Top accent */}
         <div className="h-[1px] bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-
-        <div className="p-5 flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h3 className="text-[13px] font-heading font-semibold text-white">
+        <div className="p-6 flex items-center justify-between gap-4 flex-wrap">
+          <div className="space-y-1.5">
+            <h3 className="text-[15px] font-heading font-semibold text-white">
               {cta.label}
             </h3>
             {cta.note && (
-              <p className="text-[11px] font-body text-white/40">
+              <p className="text-[13px] font-body text-white/50">
                 {cta.note}
               </p>
             )}
@@ -537,24 +707,24 @@ export default function LeadMagnet({
               target="_blank"
               rel="noopener noreferrer"
               className={cn(
-                "flex items-center gap-2 px-5 py-2.5 rounded-xl text-[12px] font-heading font-semibold",
+                "flex items-center gap-2 px-6 py-3 rounded-xl text-[13px] font-heading font-semibold",
                 "bg-[#DA4E24] text-white",
                 "hover:bg-[#E8622C] transition-colors",
                 "shadow-[0_0_20px_rgba(218,78,36,0.15)]",
               )}
             >
               Schedule Call
-              <ExternalLink className="w-3.5 h-3.5" />
+              <ExternalLink className="w-4 h-4" />
             </a>
           ) : (
             <div
               className={cn(
-                "flex items-center gap-2 px-5 py-2.5 rounded-xl text-[12px] font-heading font-semibold",
+                "flex items-center gap-2 px-6 py-3 rounded-xl text-[13px] font-heading font-semibold",
                 "bg-[#DA4E24] text-white",
               )}
             >
               Schedule Call
-              <Calendar className="w-3.5 h-3.5" />
+              <Calendar className="w-4 h-4" />
             </div>
           )}
         </div>
