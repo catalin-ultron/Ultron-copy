@@ -16,6 +16,7 @@ import ClaudeCodeMessage from "@/components/ClaudeCodeMessage";
 import type { ToolEvent } from "@/components/ClaudeCodeMessage";
 import TemplatePicker, { substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
 import GrowthAssessment from "@/components/GrowthAssessment";
+import SalesCopilot from "@/components/SalesCopilot";
 import { initializeTemplateRegistry, getTemplatesByCategory, type Template } from "@/lib/templates";
 
 type ChatMessage = {
@@ -1325,6 +1326,7 @@ export default function ChatInterface({
   const [editSessionValue, setEditSessionValue] = useState("");
   // Sessions modal state
   const [sessionsModalOpen, setSessionsModalOpen] = useState(false);
+  const [copilotOpen, setCopilotOpen] = useState(false);
   const [sessionsList, setSessionsList] = useState<{id: string; title: string | null; updated_at: string}[]>([]);
   // Session tabs state — max 4 open tabs
   const [openTabs, setOpenTabs] = useState<{id: string; title: string | null}[]>([]);
@@ -1345,6 +1347,7 @@ export default function ChatInterface({
   const dealsPanelRef = useRef<HTMLDivElement>(null);
   const sessionMenuRef = useRef<HTMLDivElement>(null);
   const sessionsModalRef = useRef<HTMLDivElement>(null);
+  const copilotRef = useRef<HTMLDivElement>(null);
   const sessionsButtonRef = useRef<HTMLDivElement>(null);
   const pendingToolEventsRef = useRef<ToolEvent[]>([]);
   // Track conversation ID across concurrent messages — the prop updates async,
@@ -1659,10 +1662,11 @@ export default function ChatInterface({
       if (sessionMenuOpen && !sessionMenuRef.current?.contains(e.target as Node)) setSessionMenuOpen(false);
       if (sessionsModalOpen && !sessionsModalRef.current?.contains(e.target as Node) && !sessionsButtonRef.current?.contains(e.target as Node)) setSessionsModalOpen(false);
       if (showAssessment && !assessmentRef.current?.contains(e.target as Node)) setShowAssessment(false);
+      if (copilotOpen && !copilotRef.current?.contains(e.target as Node)) setCopilotOpen(false);
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
-  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, contentPanelOpen, dealsPanelOpen, sessionMenuOpen, sessionsModalOpen, showAssessment]);
+  }, [modelOpen, integrationsOpen, plusMenuOpen, canvasOpen, memoryPanelOpen, leadsPanelOpen, contentPanelOpen, dealsPanelOpen, sessionMenuOpen, sessionsModalOpen, showAssessment, copilotOpen]);
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const toggleModel = useCallback((id: string) => {
@@ -3014,18 +3018,43 @@ export default function ChatInterface({
                     <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{STRATEGIES.find(p => p.id === profileData?.strategy)?.sub || "Select your strategy"}</span>
                   </div>
                 </div>
-                {/* Platforms row */}
-                {profileData?.platforms && profileData.platforms.length > 0 && (
-                  <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
-                    <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                    <span className="text-sm text-[rgba(255,255,255,0.5)]">Publishing channels:</span>
-                    <div className="flex items-center gap-1.5">
-                      {Array.from(new Set(profileData.platforms.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()))).map(p => (
-                        <span key={p} className="text-sm px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-white font-medium">{p}</span>
-                      ))}
+                {/* Platforms row + Sales Copilot toggle */}
+                <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)] flex-wrap">
+                  {profileData?.platforms && profileData.platforms.length > 0 && (
+                    <>
+                      <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                      <span className="text-sm text-[rgba(255,255,255,0.5)]">Publishing channels:</span>
+                      <div className="flex items-center gap-1.5">
+                        {Array.from(new Set(profileData.platforms.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()))).map(p => (
+                          <span key={p} className="text-sm px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-white font-medium">{p}</span>
+                        ))}
+                      </div>
+                      <div className="w-px h-4 bg-[rgba(255,255,255,0.08)]" />
+                    </>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => { setCopilotOpen(!copilotOpen); setCanvasOpen(false); setSessionsModalOpen(false); }}
+                    className={cn(
+                      "flex items-center gap-1.5 text-sm px-2 py-0.5 rounded-md transition-colors",
+                      copilotOpen
+                        ? "bg-[#DA4E24]/[0.10] border border-[#DA4E24]/20 text-[#DA4E24] font-medium"
+                        : "text-[rgba(255,255,255,0.5)] hover:text-white"
+                    )}
+                  >
+                    <Target className="w-3.5 h-3.5" />
+                    <span>Sales Copilot</span>
+                    <div className={cn(
+                      "w-6 h-3.5 rounded-full relative transition-colors",
+                      copilotOpen ? "bg-[#DA4E24]" : "bg-[rgba(255,255,255,0.15)]"
+                    )}>
+                      <div className={cn(
+                        "absolute top-0.5 w-2.5 h-2.5 rounded-full bg-white transition-all",
+                        copilotOpen ? "left-3" : "left-0.5"
+                      )} />
                     </div>
-                  </div>
-                )}
+                  </button>
+                </div>
               </div>
             )}
             <form onSubmit={handleSubmit}>
@@ -3398,6 +3427,15 @@ export default function ChatInterface({
                   </div>
                 </div>
               )}
+
+              {/* Sales Copilot panel */}
+              <SalesCopilot
+                ref={copilotRef}
+                isOpen={copilotOpen}
+                prospectName={profileData?.companyName || "Prospect"}
+                onSendToChat={(msg) => { setCopilotOpen(false); sendMessage(msg); }}
+                onClose={() => setCopilotOpen(false)}
+              />
 
               {/* Memory attachment panel */}
               {memoryPanelOpen && (

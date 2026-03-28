@@ -2150,6 +2150,124 @@ const leadMagnetSaasData = {
   },
 };
 
+// ─── SALES BLUEPRINT (Stage 2 — During the Call) ──────────────
+
+const salesBlueprintData = {
+  prospectName: "FlowBoard",
+  preparedBy: "Alex Rivera",
+  date: "Mar 28, 2026",
+  situation: {
+    metric: "3.1%",
+    label: "Trial-to-Paid Conversion",
+    benchmark: 25,
+    benchmarkLabel: "Category avg: 12.4%",
+    summary: "Your conversion rate is 4x below the project management SaaS average. Based on your trial volume of 2,400/mo and $65 avg deal size, that gap represents roughly $86K in monthly revenue left on the table.",
+  },
+  opportunities: [
+    {
+      title: "Onboarding Email Sequence",
+      insight: "You send 1 welcome email. Top converters in your category send a 5-touch behavioral sequence over 14 days tied to activation milestones.",
+      projectedImpact: "+42%",
+      confidence: "high" as const,
+      icon: "messaging",
+      dataPoints: [
+        "Only 1 email in your current flow",
+        "Top quartile sends 5 emails in 14 days",
+        "Behavioral triggers outperform time-based 3:1",
+      ],
+    },
+    {
+      title: "Activation Milestone Tracking",
+      insight: "Users who don't create a project by Day 3 almost never convert. A triggered prompt at the 72-hour mark recovers 18% of them on average.",
+      projectedImpact: "+18%",
+      confidence: "medium" as const,
+      icon: "target",
+      dataPoints: [
+        "Day 3 is the critical activation window",
+        "No in-app prompts currently exist",
+        "Similar tools see 18% recovery rate",
+      ],
+    },
+    {
+      title: "Exit-Intent Offer",
+      insight: "When trial users hit the cancel/expire page, a 'get 7 more days free' offer recovers 22% on average across our client base.",
+      projectedImpact: "+22%",
+      confidence: "medium" as const,
+      icon: "zap",
+      dataPoints: [
+        "No exit-intent mechanism today",
+        "Extended trials convert at 2x normal rate",
+      ],
+    },
+  ],
+  landscape: {
+    title: "Your MRR vs. Category Benchmarks",
+    subtitle: "Monthly recurring revenue at your trial volume, based on conversion rate benchmarks from OpenView and ProfitWell.",
+    unit: "$",
+    currentValue: 18600,
+    currentLabel: "You today",
+    positions: [
+      { label: "Median", title: "Avg. PM SaaS", value: 42000 },
+      { label: "Top 25%", title: "Optimized funnel", value: 71000 },
+      { label: "Top 10%", title: "Best-in-class", value: 105000 },
+    ],
+    milestoneValue: 45000,
+    milestoneLabel: "Category average",
+  },
+  demo: {
+    mode: "screenshare" as const,
+    title: "Live Walkthrough",
+    items: [
+      "Your current onboarding flow vs. a top-performing PM tool",
+      "Where users drop off in your trial experience",
+      "Quick prototype of the 5-email activation sequence",
+    ],
+  },
+  approach: [
+    {
+      step: 1,
+      title: "Funnel Audit",
+      description: "Map every drop-off point from signup to conversion.",
+      duration: "Week 1",
+    },
+    {
+      step: 2,
+      title: "Email Sequence",
+      description: "Build the 5-touch behavioral nurture flow.",
+      duration: "Week 2-3",
+    },
+    {
+      step: 3,
+      title: "Activation Prompts",
+      description: "In-app triggers at critical milestones.",
+      duration: "Week 3-4",
+    },
+    {
+      step: 4,
+      title: "Measure & Iterate",
+      description: "Track conversion lift and optimize.",
+      duration: "Ongoing",
+    },
+  ],
+  evidence: {
+    company: "TaskPilot",
+    metric: "+214%",
+    story: "Conversion went from 4.2% to 11.8% in 8 weeks after implementing behavioral email sequences and activation tracking. Similar B2B SaaS, 2,800 trials/mo.",
+    similarity: "Similar size, same category, comparable trial volume",
+  },
+  nextSteps: {
+    headline: "After this call, here's what you'll receive:",
+    deliverables: [
+      "Full funnel audit with annotated drop-off analysis",
+      "Custom 5-email activation sequence (copy-ready)",
+      "ROI projection with your actual numbers",
+      "Implementation timeline with milestones",
+    ],
+    timeline: "Within 48 hours of this call",
+    note: "No commitment needed. The blueprint is yours to keep regardless of whether we work together.",
+  },
+};
+
 // ─── PROSPECT AUDIT (Sales Blueprint - Phase 1) ──────────────
 
 const prospectAuditData = {
@@ -2359,6 +2477,8 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   // ── LEAD MAGNETS ──
   { title: "Lead Magnet -Web Agency → Restaurant", type: "lead_magnet", data: leadMagnetAgencyData },
   { title: "Lead Magnet -SaaS Founder → Prospect", type: "lead_magnet", data: leadMagnetSaasData },
+  // ── SALES BLUEPRINT (During the Call) ──
+  { title: "Sales Blueprint -FlowBoard Strategy Session", type: "sales_blueprint", data: salesBlueprintData },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────

@@ -68,6 +68,7 @@ const registry: Record<string, React.ComponentType<any>> = {
   mermaid: dynamic(() => import("./MermaidDiagram"), { ssr: false }),
   prospect_audit: dynamic(() => import("./ProspectAudit"), { ssr: false }),
   lead_magnet: dynamic(() => import("./LeadMagnet"), { ssr: false }),
+  sales_blueprint: dynamic(() => import("./SalesBlueprint"), { ssr: false }),
 };
 
 // ---------------------------------------------------------------------------
