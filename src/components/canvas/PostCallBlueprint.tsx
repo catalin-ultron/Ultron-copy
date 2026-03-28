@@ -114,7 +114,7 @@ export interface PostCallBlueprintProps {
   // Quick wins
   quickWins?: QuickWin[];
   // CTA
-  cta?: { label: string; sublabel?: string };
+  cta?: { label: string; sublabel?: string; href?: string };
 }
 
 // ---------------------------------------------------------------------------
@@ -649,18 +649,23 @@ function QuickWins({ wins }: { wins: QuickWin[] }) {
 // 11. CTA — single clear next step
 // ---------------------------------------------------------------------------
 
-function CtaSection({ cta }: { cta: { label: string; sublabel?: string } }) {
+function CtaSection({ cta }: { cta: { label: string; sublabel?: string; href?: string } }) {
+  const Wrapper = cta.href ? "a" : "div";
+  const linkProps = cta.href ? { href: cta.href, target: "_blank", rel: "noopener noreferrer" } : {};
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 1, duration: 0.5 }}
     >
-      <div
+      <Wrapper
+        {...linkProps}
         className={cn(
-          "rounded-xl border overflow-hidden",
+          "rounded-xl border overflow-hidden block",
           "border-[#DA4E24]/[0.20]",
           "bg-gradient-to-b from-[#DA4E24]/[0.06] to-transparent",
+          cta.href && "cursor-pointer hover:border-[#DA4E24]/40 transition-colors",
         )}
       >
         <div className="h-[2px] bg-gradient-to-r from-transparent via-[#DA4E24]/60 to-transparent" />
@@ -676,10 +681,10 @@ function CtaSection({ cta }: { cta: { label: string; sublabel?: string } }) {
             )}
           </div>
           <div className="w-10 h-10 rounded-full flex items-center justify-center bg-[#DA4E24] flex-shrink-0">
-            <ArrowRight className="w-5 h-5 text-white" />
+            {cta.href ? <ExternalLink className="w-5 h-5 text-white" /> : <ArrowRight className="w-5 h-5 text-white" />}
           </div>
         </div>
-      </div>
+      </Wrapper>
     </motion.div>
   );
 }

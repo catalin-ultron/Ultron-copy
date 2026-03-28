@@ -2330,8 +2330,9 @@ const postCallBlueprintData = {
     { title: "Turn on exit-intent", description: "When trial users hit the expiry page, offer 7 more days free. Recovers 22% of churning trials on average.", effort: "1 hour" as const },
   ],
   cta: {
-    label: "Ready to start? Let's book the kickoff.",
-    sublabel: "Everything above is ready to deploy — we just need the green light.",
+    label: "See pricing & get started",
+    sublabel: "Everything above is ready to deploy. Pick a plan and we'll launch within 48 hours.",
+    href: "https://example.com/pricing",
   },
 };
 

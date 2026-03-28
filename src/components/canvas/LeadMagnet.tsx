@@ -158,7 +158,7 @@ function BenchmarkGauge({
 }
 
 // ---------------------------------------------------------------------------
-// Impact Insight — Ladder chart: stepped columns rising left-to-right
+// Impact Insight — Horizontal bar comparison (same pattern as SalesBlueprint)
 // ---------------------------------------------------------------------------
 
 function formatVal(value: number, unit?: string): string {
@@ -173,23 +173,15 @@ function ImpactProjection({ data }: { data: ImpactData }) {
     phases: stages,
     currentValue,
     unit = "",
-    milestoneValue,
-    milestoneLabel,
     currentLabel = "You today",
   } = data;
   if (!stages || stages.length === 0) return null;
 
-  // All columns: "you" + each stage
-  const allCols = [
-    { value: currentValue, label: currentLabel, title: "" },
-    ...stages,
+  const allRows = [
+    { value: currentValue, label: currentLabel, title: "", isCurrent: true },
+    ...stages.map((s) => ({ ...s, isCurrent: false })),
   ];
-  const n = allCols.length;
-  const maxVal = Math.max(...allCols.map((c) => c.value)) * 1.15;
-
-  // Layout — using HTML/CSS for clean text rendering with our fonts
-  const chartH = 220;
-  const hPct = (v: number) => Math.max(4, (v / maxVal) * 100);
+  const maxVal = Math.max(...allRows.map((r) => r.value));
 
   return (
     <div className="space-y-4">
@@ -212,126 +204,63 @@ function ImpactProjection({ data }: { data: ImpactData }) {
           surface.normal.bg,
         )}
       >
-        <div className="p-6 pb-4">
-          {/* Y-axis + chart area */}
-          <div className="flex gap-3">
-            {/* Y-axis labels */}
-            <div
-              className="flex flex-col justify-between flex-shrink-0 w-12 py-1"
-              style={{ height: chartH }}
-            >
-              {[1, 0.75, 0.5, 0.25, 0].map((f) => (
-                <span
-                  key={f}
-                  className="text-[10px] font-heading font-medium text-white/40 tabular-nums text-right leading-none"
-                >
-                  {formatVal(Math.round(maxVal * f), unit)}
-                </span>
-              ))}
-            </div>
+        <div className="p-6 space-y-4">
+          {allRows.map((row, i) => {
+            const pct = Math.max(6, (row.value / maxVal) * 100);
+            const barColor = row.isCurrent
+              ? "rgba(255,255,255,0.06)"
+              : `rgba(218, 78, 36, ${0.15 + (i / (allRows.length - 1)) * 0.55})`;
+            const borderColor = row.isCurrent
+              ? "rgba(255,255,255,0.10)"
+              : `rgba(218, 78, 36, ${0.20 + (i / (allRows.length - 1)) * 0.40})`;
 
-            {/* Chart area */}
-            <div className="flex-1 relative" style={{ height: chartH }}>
-              {/* Grid lines */}
-              {[0.25, 0.5, 0.75, 1].map((f) => (
-                <div
-                  key={f}
-                  className="absolute left-0 right-0 border-t border-dashed border-white/[0.05]"
-                  style={{ bottom: `${f * 100}%` }}
-                />
-              ))}
-
-              {/* Milestone line */}
-              {milestoneValue != null && (
-                <div
-                  className="absolute left-0 right-0 z-10"
-                  style={{ bottom: `${hPct(milestoneValue)}%` }}
-                >
-                  <div className="border-t-[1.5px] border-dashed border-[#DA4E24]/30 w-full" />
-                  {milestoneLabel && (
-                    <span className="absolute right-0 -top-[18px] text-[9px] font-heading font-bold text-[#DA4E24]/60 uppercase tracking-wider">
-                      {milestoneLabel}
+            return (
+              <div key={row.label} className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={cn(
+                        "text-sm font-heading font-semibold",
+                        row.isCurrent ? "text-white/80" : "text-[#DA4E24]",
+                      )}
+                    >
+                      {row.label}
                     </span>
-                  )}
-                </div>
-              )}
-
-              {/* Columns — ladder style, NO text inside */}
-              <div className="absolute inset-0 flex items-end gap-[3px]">
-                {allCols.map((col, i) => {
-                  const isFirst = i === 0;
-                  const height = `${hPct(col.value)}%`;
-                  const opacity = isFirst
-                    ? 1
-                    : 0.06 + (i / (n - 1)) * 0.16;
-
-                  return (
-                    <div key={col.label} className="flex-1 relative flex flex-col items-end justify-end">
-                      {/* Value label — ABOVE column */}
-                      <div className="w-full text-center mb-2">
-                        <span
-                          className={cn(
-                            "text-sm font-heading font-bold tabular-nums",
-                            isFirst ? "text-white/90" : "text-[#DA4E24]",
-                          )}
-                        >
-                          {formatVal(col.value, unit)}
-                        </span>
-                      </div>
-
-                      {/* Column bar */}
-                      <motion.div
-                        className="w-full rounded-t-lg"
-                        style={{
-                          backgroundColor: isFirst
-                            ? "rgba(255,255,255,0.04)"
-                            : `rgba(218, 78, 36, ${opacity})`,
-                          border: isFirst
-                            ? "1px solid rgba(255,255,255,0.06)"
-                            : `1px solid rgba(218, 78, 36, ${opacity + 0.06})`,
-                          borderBottom: "none",
-                        }}
-                        initial={{ height: 0 }}
-                        animate={{ height }}
-                        transition={{
-                          duration: 0.6,
-                          ease: "easeOut",
-                          delay: 0.2 + i * 0.1,
-                        }}
-                      />
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Bottom axis */}
-              <div className="absolute bottom-0 left-0 right-0 h-px bg-white/[0.08]" />
-            </div>
-          </div>
-
-          {/* X-axis labels — BELOW the chart, outside columns */}
-          <div className="flex gap-[3px] mt-3" style={{ marginLeft: 60 }}>
-            {allCols.map((col, i) => {
-              const isFirst = i === 0;
-              return (
-                <div key={`label-${col.label}`} className="flex-1 text-center space-y-0.5">
-                  <p
+                    {row.title && (
+                      <span className="text-xs font-body text-white/50">
+                        {row.title}
+                      </span>
+                    )}
+                  </div>
+                  <span
                     className={cn(
-                      "text-xs font-heading font-bold leading-tight",
-                      isFirst ? "text-white/80" : "text-[#DA4E24]",
+                      "text-base font-heading font-bold tabular-nums",
+                      row.isCurrent ? "text-white/90" : "text-[#DA4E24]",
                     )}
                   >
-                    {col.label}
-                  </p>
-                  {col.title && (
-                    <p className="text-[10px] font-heading font-medium text-white/50 leading-tight">
-                      {col.title}
-                    </p>
-                  )}
+                    {formatVal(row.value, unit)}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+
+                <div className="w-full h-8 rounded-lg bg-white/[0.02] overflow-hidden">
+                  <motion.div
+                    className="h-full rounded-lg"
+                    style={{
+                      backgroundColor: barColor,
+                      borderRight: `2px solid ${borderColor}`,
+                    }}
+                    initial={{ width: 0 }}
+                    animate={{ width: `${pct}%` }}
+                    transition={{
+                      duration: 0.7,
+                      ease: "easeOut",
+                      delay: 0.2 + i * 0.1,
+                    }}
+                  />
+                </div>
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
