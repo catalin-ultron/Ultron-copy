@@ -1971,6 +1971,149 @@ const growthAssessmentPieBreakdown = {
   ],
 };
 
+// ─── LEAD MAGNET (Phase 1 - Before the Call) ────────────────
+
+const leadMagnetAgencyData = {
+  headline: "Your restaurant is invisible to 73% of nearby diners",
+  subheadline: "I analyzed Mario's Bistro online presence and found 3 quick wins that could drive 40+ new reservations per week — without spending a dollar on ads.",
+  preparedFor: "Mario's Bistro",
+  preparedBy: "Sarah Chen, BrightWeb Agency",
+  date: "Mar 28, 2026",
+  hook: {
+    metric: "8.2s",
+    label: "Mobile Load Time",
+    benchmark: 18,
+    benchmarkLabel: "Industry avg: 2.4s",
+    insight: "Your site takes 3.4x longer than the average restaurant site to load on mobile. Google data shows 53% of visitors abandon sites that take over 3 seconds. You're losing potential diners before they even see your menu.",
+  },
+  quickWins: [
+    {
+      title: "Mobile-First Redesign",
+      metric: "+40%",
+      description: "A fast, mobile-optimized site with online reservations could increase bookings by 40% based on similar restaurants we've worked with.",
+      icon: "globe",
+    },
+    {
+      title: "Google Business Optimization",
+      metric: "3x",
+      description: "Your Google Business profile is missing photos, hours, and menu link. Optimized profiles get 3x more direction requests.",
+      icon: "target",
+    },
+    {
+      title: "Review Response System",
+      metric: "68%",
+      description: "68% of diners trust restaurants that respond to reviews. You have 23 unanswered reviews on Google. We'd set up auto-responses.",
+      icon: "messaging",
+    },
+  ],
+  process: [
+    {
+      step: 1,
+      title: "Site Audit & Competitive Teardown",
+      description: "Full analysis of your site vs. top 3 restaurants in your area. Identify exactly where you're losing customers.",
+      status: "ready" as const,
+    },
+    {
+      step: 2,
+      title: "Mobile-First Redesign with Online Ordering",
+      description: "New site built for speed and conversions. Menu, reservations, and ordering all in one place. Under 2s load time.",
+      status: "in-progress" as const,
+    },
+    {
+      step: 3,
+      title: "Local SEO & Google Business Setup",
+      description: "Optimize your Google presence so you show up when nearby diners search 'Italian restaurant near me.'",
+      status: "planned" as const,
+    },
+    {
+      step: 4,
+      title: "Review Management Automation",
+      description: "Auto-respond to reviews, request reviews from happy diners, and monitor sentiment — all on autopilot.",
+      status: "planned" as const,
+    },
+  ],
+  proof: {
+    metric: "+127%",
+    context: "Increase in online reservations for Trattoria Luna after our redesign",
+    detail: "Similar local restaurant, 3 months after launch. From 45 to 102 weekly online bookings.",
+  },
+  cta: {
+    label: "Want to see what your new site would look like?",
+    url: "https://cal.com/sarahchen/15min",
+    note: "15 min, no pitch — I'll walk you through the mockup I already started.",
+  },
+};
+
+const leadMagnetSaasData = {
+  headline: "You have 2,400 trial signups/mo but only 3.1% convert to paid",
+  subheadline: "I looked at your onboarding flow and found the exact drop-off point. Here's what's happening and how to fix it in 2 weeks.",
+  preparedFor: "FlowBoard",
+  preparedBy: "Alex Rivera",
+  date: "Mar 28, 2026",
+  hook: {
+    metric: "3.1%",
+    label: "Trial-to-Paid Conversion",
+    benchmark: 25,
+    benchmarkLabel: "Category avg: 12.4%",
+    insight: "Your conversion rate is 4x below the project management SaaS average. The gap represents roughly $86K in monthly revenue you're leaving on the table based on your current trial volume and average deal size.",
+  },
+  quickWins: [
+    {
+      title: "Onboarding Email Sequence",
+      metric: "5 emails",
+      description: "You're sending 1 welcome email. Top converters send a 5-touch sequence over 14 days tied to activation milestones.",
+      icon: "messaging",
+    },
+    {
+      title: "Activation Milestone Tracking",
+      metric: "Day 3",
+      description: "Users who don't create a project by Day 3 almost never convert. A triggered prompt at the 72-hour mark recovers 18% of them.",
+      icon: "target",
+    },
+    {
+      title: "Exit-Intent Offer",
+      metric: "+22%",
+      description: "When trial users hit the cancel/expire page, a 'get 7 more days free' offer recovers 22% on average across our clients.",
+      icon: "zap",
+    },
+  ],
+  process: [
+    {
+      step: 1,
+      title: "Map Your Current Funnel Drop-offs",
+      description: "Identify exactly where trial users disengage — signup, activation, first value moment, or conversion page.",
+      status: "ready" as const,
+    },
+    {
+      step: 2,
+      title: "Build the 14-Day Nurture Sequence",
+      description: "5 emails triggered by behavior, not time. Each one pushes toward the next activation milestone.",
+      status: "ready" as const,
+    },
+    {
+      step: 3,
+      title: "Implement In-App Triggers",
+      description: "Day 3 project prompt, Day 7 team invite nudge, Day 12 conversion CTA. All automated via your existing stack.",
+      status: "planned" as const,
+    },
+    {
+      step: 4,
+      title: "Measure & Iterate",
+      description: "Track conversion lift weekly. A/B test subject lines, trigger timing, and offer positioning for continuous improvement.",
+      status: "planned" as const,
+    },
+  ],
+  proof: {
+    metric: "$214K",
+    context: "Additional ARR generated for TaskPilot after optimizing their trial-to-paid flow",
+    detail: "Similar B2B SaaS, 2,800 trials/mo. Conversion went from 4.2% to 11.8% in 8 weeks.",
+  },
+  cta: {
+    label: "I already mapped your first 3 email triggers — want to see them?",
+    note: "Quick call, no strings. I'll share the full sequence even if we don't work together.",
+  },
+};
+
 // ─── PROSPECT AUDIT (Sales Blueprint - Phase 1) ──────────────
 
 const prospectAuditData = {
@@ -2177,6 +2320,9 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Growth Assessment -Score Distribution", type: "chart", data: growthAssessmentPieBreakdown },
   // ── SALES BLUEPRINT ──
   { title: "Prospect Audit -Acme SaaS GTM Review", type: "prospect_audit", data: prospectAuditData },
+  // ── LEAD MAGNETS ──
+  { title: "Lead Magnet -Web Agency → Restaurant", type: "lead_magnet", data: leadMagnetAgencyData },
+  { title: "Lead Magnet -SaaS Founder → Prospect", type: "lead_magnet", data: leadMagnetSaasData },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────
@@ -2193,7 +2339,7 @@ export default function CanvasDemoPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">Ultron Canvas</h1>
-              <p className="text-xs text-white/30 mt-0.5">24 visual components &middot; 50 templates &middot; 7 categories</p>
+              <p className="text-xs text-white/30 mt-0.5">25 visual components &middot; 52 templates &middot; 8 categories</p>
             </div>
           </div>
           <p className="text-sm text-white/40 max-w-xl leading-relaxed">
