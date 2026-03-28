@@ -107,6 +107,23 @@ export async function refreshGoogleToken(userId: string): Promise<string | null>
   if (!tokenResponse.ok) {
     const errText = await tokenResponse.text();
     console.error("[Google Refresh] Token refresh failed:", tokenResponse.status, errText);
+
+    // If refresh token is invalid/revoked, mark all Google integrations as stale
+    // so the UI doesn't show "Connected" for a dead token
+    if (tokenResponse.status === 400 || tokenResponse.status === 401) {
+      console.warn("[Google Refresh] Token appears revoked — marking Google integrations as stale");
+      const googleProviders = ["gmail", "google_calendar", "google_drive", "google_contacts"];
+      for (const provider of googleProviders) {
+        await db
+          .from("integrations")
+          .update({ status: "revoked", updated_at: new Date().toISOString() })
+          .eq("user_id", userId)
+          .eq("provider", provider);
+      }
+      // Delete the unusable token row
+      await db.from("google_tokens").delete().eq("user_id", userId);
+    }
+
     return null;
   }
 

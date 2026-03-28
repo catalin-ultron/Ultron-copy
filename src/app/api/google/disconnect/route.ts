@@ -34,6 +34,47 @@ async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User }
   return null;
 }
 
+import { decrypt } from "@/lib/encryption";
+
+/** Revoke Google token at Google's endpoint, then delete the DB row */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function revokeAndDeleteGoogleToken(adminDb: any, userId: string) {
+  // Try to revoke the token with Google before deleting
+  const { data: tokenRows } = await adminDb
+    .from("google_tokens")
+    .select("access_token, refresh_token")
+    .eq("user_id", userId)
+    .limit(1);
+
+  const tokenRow = tokenRows?.[0] as { access_token?: string; refresh_token?: string } | undefined;
+
+  if (tokenRow) {
+    // Prefer revoking the refresh token (revokes all access), fall back to access token
+    let tokenToRevoke: string | null = null;
+    try {
+      tokenToRevoke = tokenRow.refresh_token ? decrypt(tokenRow.refresh_token) : decrypt(tokenRow.access_token || "");
+    } catch {
+      tokenToRevoke = tokenRow.refresh_token || tokenRow.access_token || null;
+    }
+
+    if (tokenToRevoke) {
+      try {
+        await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(tokenToRevoke)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        });
+        console.log("[Google Disconnect] Token revoked at Google");
+      } catch (revokeErr) {
+        // Non-fatal — token may already be expired/revoked
+        console.warn("[Google Disconnect] Token revocation failed (non-fatal):", revokeErr);
+      }
+    }
+  }
+
+  const { error: delTokenErr } = await adminDb.from("google_tokens").delete().eq("user_id", userId);
+  if (delTokenErr) console.error("[Google Disconnect] Error deleting google_tokens:", delTokenErr.message);
+}
+
 export async function POST(req: Request) {
   try {
     const auth = await getAuth(req);
@@ -48,16 +89,30 @@ export async function POST(req: Request) {
     let body: { service?: string } = {};
     try { body = await req.json(); } catch { /* no body = disconnect all */ }
 
+    const GOOGLE_PROVIDERS = ["gmail", "google_calendar", "google_drive", "google_contacts"];
+
     if (body.service) {
-      // Disconnect a specific Google service (keep tokens for other services)
+      // Disconnect a specific Google service
       const { error: delErr } = await adminDb.from("integrations").delete().eq("user_id", user.id).eq("provider", body.service);
       if (delErr) console.error("[Google Disconnect] Error deleting integration:", delErr.message);
-    } else {
-      // Disconnect everything — delete tokens + all Google integrations
-      const { error: delTokenErr } = await adminDb.from("google_tokens").delete().eq("user_id", user.id);
-      if (delTokenErr) console.error("[Google Disconnect] Error deleting google_tokens:", delTokenErr.message);
 
-      for (const provider of ["gmail", "google_calendar", "google_drive", "google_contacts"]) {
+      // Check if any Google services remain active — if not, clean up tokens too
+      const { data: remaining } = await adminDb
+        .from("integrations")
+        .select("provider")
+        .eq("user_id", user.id)
+        .eq("status", "active")
+        .in("provider", GOOGLE_PROVIDERS);
+
+      if (!remaining || remaining.length === 0) {
+        // No Google services left — revoke token and delete row
+        await revokeAndDeleteGoogleToken(adminDb, user.id);
+      }
+    } else {
+      // Disconnect everything — revoke + delete tokens + all Google integrations
+      await revokeAndDeleteGoogleToken(adminDb, user.id);
+
+      for (const provider of GOOGLE_PROVIDERS) {
         await adminDb.from("integrations").delete().eq("user_id", user.id).eq("provider", provider);
       }
     }

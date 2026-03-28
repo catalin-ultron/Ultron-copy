@@ -2936,6 +2936,21 @@ async function getIntegrationKey(
   }
 }
 
+/** Check if a Google-backed integration (gmail, google_calendar) is active in the DB */
+async function isGoogleIntegrationActive(
+  ctx: ToolContext,
+  provider: string
+): Promise<boolean> {
+  const { data } = await ctx.supabase
+    .from("integrations")
+    .select("status")
+    .eq("user_id", ctx.userId)
+    .eq("provider", provider)
+    .eq("status", "active")
+    .limit(1);
+  return !!(data && data.length > 0);
+}
+
 // ─── External Tool Executors ─────────────────────────────────────────────────
 
 // ── Apollo: Enrich Lead ──
@@ -5078,8 +5093,12 @@ async function gmailTool(
   action: string,
   args: Record<string, unknown>
 ): Promise<string> {
+  // Verify Gmail integration is active in DB (not just that a Google token exists)
+  const active = await isGoogleIntegrationActive(ctx, "gmail");
+  if (!active) return "Gmail is not connected. Ask the user to connect Gmail from the Tools menu.";
+
   const token = await refreshGoogleToken(ctx.userId);
-  if (!token) return "Gmail is not connected. Ask the user to connect Gmail from the Tools menu.";
+  if (!token) return "Gmail token has expired or been revoked. Ask the user to reconnect Gmail from the Tools menu.";
 
   try {
     if (action === "send") {
@@ -5170,8 +5189,12 @@ async function gcalTool(
   action: string,
   args: Record<string, unknown>
 ): Promise<string> {
+  // Verify Google Calendar integration is active in DB
+  const active = await isGoogleIntegrationActive(ctx, "google_calendar");
+  if (!active) return "Google Calendar is not connected. Ask the user to connect it from the Tools menu.";
+
   const token = await refreshGoogleToken(ctx.userId);
-  if (!token) return "Google Calendar is not connected. Ask the user to connect it from the Tools menu.";
+  if (!token) return "Google Calendar token has expired or been revoked. Ask the user to reconnect from the Tools menu.";
 
   const BASE = "https://www.googleapis.com/calendar/v3";
 
