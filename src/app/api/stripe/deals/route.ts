@@ -31,6 +31,36 @@ function getSupabase() {
   );
 }
 
+// ─── Amount validation ─────────────────────────────────────────────────────
+const MAX_AMOUNT = 50000; // $50,000 per transaction
+const MIN_AMOUNT = 0.5;   // $0.50 minimum (Stripe minimum)
+
+function validateAmount(amount: unknown): { valid: boolean; value?: number; error?: string } {
+  if (amount === undefined || amount === null) return { valid: false, error: "amount is required" };
+  const n = Number(amount);
+  if (isNaN(n) || !isFinite(n)) return { valid: false, error: "amount must be a valid number" };
+  if (n < MIN_AMOUNT) return { valid: false, error: `amount must be at least $${MIN_AMOUNT}` };
+  if (n > MAX_AMOUNT) return { valid: false, error: `amount cannot exceed $${MAX_AMOUNT}. Contact support for larger amounts.` };
+  return { valid: true, value: n };
+}
+
+// ─── Simple in-memory rate limiter (per user, per action) ──────────────────
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_WINDOW = 60_000; // 1 minute
+const RATE_LIMIT_MAX = 10; // 10 requests per minute per user
+
+function checkRateLimit(userId: string): boolean {
+  const now = Date.now();
+  const key = `stripe:${userId}`;
+  const entry = rateLimitMap.get(key);
+  if (!entry || now > entry.resetAt) {
+    rateLimitMap.set(key, { count: 1, resetAt: now + RATE_LIMIT_WINDOW });
+    return true;
+  }
+  entry.count++;
+  return entry.count <= RATE_LIMIT_MAX;
+}
+
 /**
  * POST /api/stripe/deals — Perform Stripe operations on deals
  * Actions: payment_link, invoice, send_invoice, subscribe, cancel_subscription
@@ -40,6 +70,10 @@ export async function POST(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
+  if (!checkRateLimit(user.id)) {
+    return NextResponse.json({ error: "Too many requests. Please wait a moment." }, { status: 429 });
+  }
+
   const body = await req.json();
   const { action, deal_id } = body;
 
@@ -47,15 +81,23 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "action is required" }, { status: 400 });
   }
 
+  // Validate deal ownership if deal_id provided
+  if (deal_id) {
+    const { data: deal } = await supabase.from("deals").select("id").eq("id", deal_id).eq("user_id", user.id).single();
+    if (!deal) return NextResponse.json({ error: "Deal not found or access denied" }, { status: 403 });
+  }
+
   try {
     switch (action) {
       case "payment_link": {
         const { amount, company, description } = body;
-        if (!amount || !company) {
-          return NextResponse.json({ error: "amount and company required" }, { status: 400 });
+        const amountCheck = validateAmount(amount);
+        if (!amountCheck.valid) return NextResponse.json({ error: amountCheck.error }, { status: 400 });
+        if (!company) {
+          return NextResponse.json({ error: "company is required" }, { status: 400 });
         }
         const result = await createPaymentLink({
-          amount,
+          amount: amountCheck.value!,
           dealId: deal_id || "manual",
           company,
           description,
@@ -75,6 +117,11 @@ export async function POST(req: NextRequest) {
         const { email, name, items, days_until_due } = body;
         if (!email || !items?.length) {
           return NextResponse.json({ error: "email and items[] required" }, { status: 400 });
+        }
+        // Validate each line item amount
+        for (const item of items) {
+          const itemCheck = validateAmount(item.amount || item.unit_amount);
+          if (!itemCheck.valid) return NextResponse.json({ error: `Invoice item: ${itemCheck.error}` }, { status: 400 });
         }
 
         const customer = await getOrCreateCustomer(email, name, {
@@ -125,8 +172,13 @@ export async function POST(req: NextRequest) {
 
       case "subscribe": {
         const { email, name, amount, interval, product_name, trial_days } = body;
-        if (!email || !amount || !interval) {
-          return NextResponse.json({ error: "email, amount, and interval required" }, { status: 400 });
+        const subAmountCheck = validateAmount(amount);
+        if (!subAmountCheck.valid) return NextResponse.json({ error: subAmountCheck.error }, { status: 400 });
+        if (!email || !interval) {
+          return NextResponse.json({ error: "email and interval required" }, { status: 400 });
+        }
+        if (!["month", "year", "week", "day"].includes(interval)) {
+          return NextResponse.json({ error: "interval must be one of: month, year, week, day" }, { status: 400 });
         }
 
         const customer = await getOrCreateCustomer(email, name, {
@@ -137,7 +189,7 @@ export async function POST(req: NextRequest) {
         const subscription = await createSubscription({
           customerId: customer.id,
           dealId: deal_id || "manual",
-          amount,
+          amount: subAmountCheck.value!,
           interval,
           productName: product_name,
           trialDays: trial_days,

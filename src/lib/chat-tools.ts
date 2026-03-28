@@ -1030,6 +1030,46 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Notion ──
+  {
+    type: "function" as const,
+    function: {
+      name: "notion_action",
+      description:
+        "Interact with the user's Notion workspace. Search pages/databases, read content, create/update pages, insert blocks, and query databases. Requires Notion integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          action: {
+            type: "string",
+            enum: ["search", "get_page", "get_page_content", "create_page", "update_page", "append_blocks", "query_database", "get_database"],
+            description:
+              "search: find pages/databases by keyword. get_page: fetch page properties. get_page_content: read blocks/content of a page. create_page: create a new page in a database or as child of page. update_page: update page properties. append_blocks: add content blocks to a page. query_database: filter/sort database entries. get_database: get database schema.",
+          },
+          page_id: { type: "string", description: "Page or block ID (for get_page, get_page_content, update_page, append_blocks)." },
+          database_id: { type: "string", description: "Database ID (for query_database, get_database)." },
+          query: { type: "string", description: "Search query (for search action)." },
+          filter_type: { type: "string", enum: ["page", "database"], description: "Filter search to pages or databases only." },
+          parent: {
+            type: "object",
+            description: "Parent for create_page. Use {database_id: '...'} to add row to DB or {page_id: '...'} for sub-page.",
+          },
+          properties: {
+            type: "object",
+            description: "Page properties (for create_page, update_page). Format depends on parent database schema.",
+          },
+          children: {
+            type: "array",
+            description: "Block children for create_page or append_blocks. Notion block objects.",
+          },
+          filter: { type: "object", description: "Notion filter object (for query_database)." },
+          sorts: { type: "array", description: "Sort criteria (for query_database)." },
+          page_size: { type: "number", description: "Number of results (default 10 for search, 100 for queries)." },
+        },
+        required: ["action"],
+      },
+    },
+  },
   // ── Google Calendar ──
   {
     type: "function" as const,
@@ -1813,6 +1853,16 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `${(args.action as string || "Managing")} domain${args.domain ? `: ${args.domain}` : ""}`;
     case "brevo_dns_setup":
       return `${args.action === "auto_setup" ? "Setting up" : "Checking"} DNS for ${(args.domain as string || "").slice(0, 30)}`;
+    // Notion
+    case "notion_action": {
+      const a = args.action as string;
+      if (a === "search") return `Searching Notion: "${(args.query as string || "").slice(0, 40)}"`;
+      if (a === "create_page") return "Creating Notion page";
+      if (a === "update_page") return "Updating Notion page";
+      if (a === "append_blocks") return "Adding content to Notion page";
+      if (a === "query_database") return "Querying Notion database";
+      return `Notion: ${a}`;
+    }
     // Google Calendar
     case "gcal_list_events":
       return "Checking calendar events";
@@ -2898,6 +2948,11 @@ async function _executeTool(
     case "brevo_dns_setup": {
       if (!ctx) return "Internal error: no database context.";
       return brevoDnsTool(ctx, args);
+    }
+    // ── Notion ──
+    case "notion_action": {
+      if (!ctx) return "Internal error: no database context.";
+      return notionTool(ctx, args);
     }
     // ── Google Calendar ──
     case "gcal_list_events": {
@@ -5455,6 +5510,50 @@ async function brevoDnsTool(
   }
 
   return `Unknown action: ${action}. Valid: check_zone, auto_setup`;
+}
+
+// ─── Notion Tool Helper ─────────────────────────────────────────────────────
+
+async function notionTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const action = args.action as string;
+  if (!action) return "action is required.";
+
+  try {
+    const webhookSecret = process.env.WEBHOOK_SECRET;
+    const { data: profile } = await ctx.supabase
+      .from("profiles")
+      .select("workspace_code")
+      .eq("id", ctx.userId)
+      .single();
+
+    const res = await fetch(
+      `${process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com"}/api/integrations/credentials`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-webhook-secret": webhookSecret || "",
+        },
+        body: JSON.stringify({
+          workspace_code: profile?.workspace_code,
+          provider: "notion",
+          action,
+          params: args,
+        }),
+      }
+    );
+
+    const data = await res.json();
+    if (data.not_connected) return "Notion is not connected. Ask the user to connect it in Settings → Integrations.";
+    if (!data.ok) return `Notion error: ${data.error}`;
+
+    return JSON.stringify(data.data, null, 2);
+  } catch (err) {
+    return `Notion API error: ${err instanceof Error ? err.message : "Unknown error"}`;
+  }
 }
 
 // ─── Google Calendar Tool Helper ─────────────────────────────────────────────

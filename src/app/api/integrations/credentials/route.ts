@@ -557,6 +557,139 @@ async function executeCalendly(
   }
 }
 
+// ─── Notion ─────────────────────────────────────────────────────────────────
+
+async function executeNotion(
+  accessToken: string,
+  action: string,
+  params: Record<string, unknown>
+): Promise<ActionResult> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json",
+    "Notion-Version": "2022-06-28",
+  };
+
+  switch (action) {
+    case "search": {
+      const res = await fetch("https://api.notion.com/v1/search", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          query: (params.query as string) || "",
+          filter: params.filter_type
+            ? { value: params.filter_type as string, property: "object" }
+            : undefined,
+          page_size: Math.min(Number(params.page_size) || 10, 100),
+          start_cursor: (params.start_cursor as string) || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.message || `Notion returned ${res.status}` };
+      return { ok: true, data: { results: data.results, has_more: data.has_more, next_cursor: data.next_cursor } };
+    }
+
+    case "get_page": {
+      const pageId = params.page_id as string;
+      if (!pageId) return { ok: false, error: "page_id is required" };
+      const res = await fetch(`https://api.notion.com/v1/pages/${pageId}`, { headers });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.message || `Notion returned ${res.status}` };
+      return { ok: true, data };
+    }
+
+    case "get_page_content": {
+      const pageId = params.page_id as string;
+      if (!pageId) return { ok: false, error: "page_id is required" };
+      const res = await fetch(
+        `https://api.notion.com/v1/blocks/${pageId}/children?page_size=${Math.min(Number(params.page_size) || 100, 100)}`,
+        { headers }
+      );
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.message || `Notion returned ${res.status}` };
+      return { ok: true, data: { blocks: data.results, has_more: data.has_more, next_cursor: data.next_cursor } };
+    }
+
+    case "create_page": {
+      const parent = params.parent as Record<string, unknown>;
+      if (!parent) return { ok: false, error: "parent is required (e.g. {database_id: '...'} or {page_id: '...'})" };
+      const res = await fetch("https://api.notion.com/v1/pages", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          parent,
+          properties: params.properties || {},
+          children: params.children || [],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.message || `Notion returned ${res.status}` };
+      return { ok: true, data };
+    }
+
+    case "update_page": {
+      const pageId = params.page_id as string;
+      if (!pageId) return { ok: false, error: "page_id is required" };
+      const res = await fetch(`https://api.notion.com/v1/pages/${pageId}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          properties: params.properties || {},
+          archived: params.archived ?? undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.message || `Notion returned ${res.status}` };
+      return { ok: true, data };
+    }
+
+    case "append_blocks": {
+      const blockId = params.block_id as string || params.page_id as string;
+      if (!blockId) return { ok: false, error: "block_id or page_id is required" };
+      const children = params.children as unknown[];
+      if (!children?.length) return { ok: false, error: "children array is required" };
+      const res = await fetch(`https://api.notion.com/v1/blocks/${blockId}/children`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ children }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.message || `Notion returned ${res.status}` };
+      return { ok: true, data };
+    }
+
+    case "query_database": {
+      const dbId = params.database_id as string;
+      if (!dbId) return { ok: false, error: "database_id is required" };
+      const res = await fetch(`https://api.notion.com/v1/databases/${dbId}/query`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          filter: params.filter || undefined,
+          sorts: params.sorts || undefined,
+          page_size: Math.min(Number(params.page_size) || 100, 100),
+          start_cursor: (params.start_cursor as string) || undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.message || `Notion returned ${res.status}` };
+      return { ok: true, data: { results: data.results, has_more: data.has_more, next_cursor: data.next_cursor } };
+    }
+
+    case "get_database": {
+      const dbId = params.database_id as string;
+      if (!dbId) return { ok: false, error: "database_id is required" };
+      const res = await fetch(`https://api.notion.com/v1/databases/${dbId}`, { headers });
+      const data = await res.json();
+      if (!res.ok) return { ok: false, error: data.message || `Notion returned ${res.status}` };
+      return { ok: true, data };
+    }
+
+    default:
+      return { ok: false, error: `Unknown Notion action: ${action}. Available: search, get_page, get_page_content, create_page, update_page, append_blocks, query_database, get_database` };
+  }
+}
+
 // ─── Dispatcher ─────────────────────────────────────────────────────────────
 
 const executors: Record<
@@ -570,6 +703,7 @@ const executors: Record<
   mailchimp: executeMailchimp,
   n8n: executeN8n,
   calendly: executeCalendly,
+  notion: executeNotion,
 };
 
 // ─── Route handler ──────────────────────────────────────────────────────────

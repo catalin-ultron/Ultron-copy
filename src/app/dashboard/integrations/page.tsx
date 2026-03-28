@@ -78,8 +78,8 @@ const apiKeyIntegrations: IntegrationDef[] = [
   },
 ];
 
-// Placeholder "coming soon" integrations
-const placeholderIntegrations: IntegrationDef[] = [
+// OAuth integrations (not API key based)
+const oauthIntegrations: IntegrationDef[] = [
   {
     provider: "notion",
     name: "Notion",
@@ -87,6 +87,10 @@ const placeholderIntegrations: IntegrationDef[] = [
     icon: <FileText className="w-5 h-5 text-white" />,
     category: "Storage",
   },
+];
+
+// Placeholder "coming soon" integrations
+const placeholderIntegrations: IntegrationDef[] = [
   {
     provider: "salesforce",
     name: "Salesforce",
@@ -279,10 +283,31 @@ export default function IntegrationsPage() {
     }
   }
 
+  async function handleOAuthConnect(provider: string) {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      const token = session?.access_token || accessToken;
+      if (!token) return;
+      const res = await fetch(`/api/integrations/oauth?provider=${provider}&token=${token}`);
+      if (res.redirected) {
+        // Open in popup
+        const w = 600, h = 700;
+        const left = window.screenX + (window.innerWidth - w) / 2;
+        const top = window.screenY + (window.innerHeight - h) / 2;
+        window.open(res.url, `${provider}_oauth`, `width=${w},height=${h},left=${left},top=${top}`);
+      }
+    } catch (err) {
+      console.error(`[Integrations] ${provider} OAuth error:`, err);
+    }
+  }
+
   // Category filtering
   const googleCategory = "Communication";
   const showGoogle = activeCategory === "All" || activeCategory === googleCategory;
   const filteredApiKey = apiKeyIntegrations.filter(
+    (def) => activeCategory === "All" || def.category === activeCategory
+  );
+  const filteredOAuth = oauthIntegrations.filter(
     (def) => activeCategory === "All" || def.category === activeCategory
   );
   const filteredPlaceholders = placeholderIntegrations.filter(
@@ -420,6 +445,28 @@ export default function IntegrationsPage() {
               secondInputPlaceholder={def.secondInputPlaceholder}
               onConnect={(key, metadata) => handleConnect(def.provider, key, metadata)}
               onDisconnect={() => handleDisconnect(def.provider)}
+            />
+          );
+        })}
+
+        {/* OAuth integrations (Notion, etc.) */}
+        {filteredOAuth.map((def) => {
+          const connected = isConnected(def.provider);
+          const meta = connectedProviders.find((p) => p.provider === def.provider)?.metadata;
+          return (
+            <IntegrationCard
+              key={def.provider}
+              accessToken={accessToken}
+              provider={def.provider}
+              name={def.name}
+              description={def.description}
+              icon={def.icon}
+              connected={connected}
+              isOAuth={true}
+              statusLabel={connected && meta ? (meta as Record<string, string>).workspace_name || "Connected" : undefined}
+              onConnect={async () => {}}
+              onDisconnect={() => handleDisconnect(def.provider)}
+              onOAuthConnect={() => handleOAuthConnect(def.provider)}
             />
           );
         })}

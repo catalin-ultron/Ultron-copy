@@ -5,7 +5,23 @@ import { runOpsHeartbeat } from "@/lib/opsKernel";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+function isAuthorized(req: Request): boolean {
+  const auth = req.headers.get("authorization");
+  const token = auth?.replace("Bearer ", "");
+  const cronSecret = process.env.CRON_SECRET;
+  const webhookSecret = process.env.WEBHOOK_SECRET;
+  const vercelCron = req.headers.get("x-vercel-cron");
+  return !!(
+    (token && cronSecret && token === cronSecret) ||
+    (token && webhookSecret && token === webhookSecret) ||
+    vercelCron
+  );
+}
+
+export async function GET(req: Request) {
+  if (!isAuthorized(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   if (!hasSupabaseServiceEnv()) {
     return NextResponse.json({
       ok: false,
@@ -23,8 +39,10 @@ export async function GET() {
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export async function POST(_request: Request) {
+export async function POST(req: Request) {
+  if (!isAuthorized(req)) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
   if (!hasSupabaseServiceEnv()) {
     return NextResponse.json({
       ok: false,

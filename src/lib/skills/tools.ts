@@ -562,6 +562,30 @@ const TOOL_DEFINITIONS: Record<ToolName, ToolDefinition> = {
       required: ["to", "subject", "html"],
     },
   },
+  notion_action: {
+    name: "notion_action",
+    description: "Interact with the user's Notion workspace. Search pages/databases, read content, create/update pages, and query databases.",
+    input_schema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          enum: ["search", "get_page", "get_page_content", "create_page", "update_page", "append_blocks", "query_database", "get_database"],
+          description: "The Notion action to perform.",
+        },
+        page_id: { type: "string", description: "Page or block ID." },
+        database_id: { type: "string", description: "Database ID." },
+        query: { type: "string", description: "Search query." },
+        filter_type: { type: "string", enum: ["page", "database"], description: "Filter search results." },
+        parent: { type: "object", description: "Parent for create_page." },
+        properties: { type: "object", description: "Page properties." },
+        children: { type: "array", description: "Block children." },
+        filter: { type: "object", description: "Database query filter." },
+        sorts: { type: "array", description: "Database query sorts." },
+      },
+      required: ["action"],
+    },
+  },
   create_event: {
     name: "create_event",
     description: "Create a calendar event via Google Calendar integration.",
@@ -883,6 +907,15 @@ const TOOL_EXECUTORS: Record<
         attachments: input.attachments,
         tags: input.tags,
       },
+    }, ctx.workspaceCode);
+  },
+
+  notion_action: async (input, ctx) => {
+    return internalPost("/api/integrations/credentials", {
+      workspace_code: ctx.workspaceCode,
+      provider: "notion",
+      action: input.action,
+      params: input,
     }, ctx.workspaceCode);
   },
 

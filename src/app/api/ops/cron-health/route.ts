@@ -10,18 +10,30 @@ import {
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+function isAuthorized(req: Request): boolean {
+  const auth = req.headers.get("authorization");
+  const token = auth?.replace("Bearer ", "");
+  const cronSecret = process.env.CRON_SECRET;
+  const webhookSecret = process.env.WEBHOOK_SECRET;
+  // Accept Vercel cron header as well
+  const vercelCron = req.headers.get("x-vercel-cron");
+  return !!(
+    (token && cronSecret && token === cronSecret) ||
+    (token && webhookSecret && token === webhookSecret) ||
+    vercelCron
+  );
+}
+
 /**
  * GET /api/ops/cron-health
  *
  * Self-healing cron health check — called by Vercel cron every 5 minutes.
- *
- * 1. Lists all cron jobs from the bridge
- * 2. Checks which of the 5 global archetype jobs are missing
- * 3. Recreates any missing jobs automatically
- *
- * This eliminates the need to manually SSH into Hetzner after gateway restarts.
+ * Auth: CRON_SECRET or WEBHOOK_SECRET bearer token, or Vercel cron header.
  */
-export async function GET() {
+export async function GET(req: Request) {
+  if (!isAuthorized(req)) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
   const startMs = Date.now();
 
   try {

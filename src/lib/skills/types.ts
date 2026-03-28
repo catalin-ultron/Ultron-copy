@@ -86,6 +86,8 @@ export type ToolName =
   // Social / community tools
   | "search_reddit"
   | "get_subreddit_posts"
+  // Notion tools
+  | "notion_action"
   // Content generation tools
   | "render_slides"
   // System tools (auto-injected for every skill)
