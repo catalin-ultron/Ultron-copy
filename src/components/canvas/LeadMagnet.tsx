@@ -158,7 +158,7 @@ function BenchmarkGauge({
 }
 
 // ---------------------------------------------------------------------------
-// Impact Insight — Smooth area chart showing where they stand vs benchmarks
+// Impact Insight — Ladder chart: stepped columns rising left-to-right
 // ---------------------------------------------------------------------------
 
 function formatVal(value: number, unit?: string): string {
@@ -166,24 +166,6 @@ function formatVal(value: number, unit?: string): string {
   if (unit === "$") return `$${value}`;
   if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k`;
   return String(value);
-}
-
-/** Catmull-Rom → cubic bezier path through data points */
-function smoothLine(pts: { x: number; y: number }[]): string {
-  if (pts.length < 2) return "";
-  let d = `M ${pts[0].x},${pts[0].y}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)];
-    const p1 = pts[i];
-    const p2 = pts[i + 1];
-    const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const cp1x = p1.x + (p2.x - p0.x) / 6;
-    const cp1y = p1.y + (p2.y - p0.y) / 6;
-    const cp2x = p2.x - (p3.x - p1.x) / 6;
-    const cp2y = p2.y - (p3.y - p1.y) / 6;
-    d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
-  }
-  return d;
 }
 
 function ImpactProjection({ data }: { data: ImpactData }) {
@@ -197,32 +179,17 @@ function ImpactProjection({ data }: { data: ImpactData }) {
   } = data;
   if (!stages || stages.length === 0) return null;
 
-  // Data points: current + each stage
-  const allPoints = [
+  // All columns: "you" + each stage
+  const allCols = [
     { value: currentValue, label: currentLabel, title: "" },
     ...stages,
   ];
-  const n = allPoints.length;
-  const maxVal = Math.max(...allPoints.map((p) => p.value)) * 1.18;
+  const n = allCols.length;
+  const maxVal = Math.max(...allCols.map((c) => c.value)) * 1.15;
 
-  // SVG layout
-  const W = 620;
-  const H = 300;
-  const m = { top: 28, right: 28, bottom: 64, left: 54 };
-  const pw = W - m.left - m.right;
-  const ph = H - m.top - m.bottom;
-
-  const xOf = (i: number) => m.left + (i / (n - 1)) * pw;
-  const yOf = (v: number) => m.top + ph * (1 - v / maxVal);
-  const baseY = m.top + ph;
-
-  // Build curve
-  const pts = allPoints.map((p, i) => ({ x: xOf(i), y: yOf(p.value) }));
-  const linePath = smoothLine(pts);
-  const areaPath = `${linePath} L ${pts[n - 1].x},${baseY} L ${pts[0].x},${baseY} Z`;
-
-  // Y-axis ticks (5 values)
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(maxVal * f));
+  // Layout — using HTML/CSS for clean text rendering with our fonts
+  const chartH = 260;
+  const hPct = (v: number) => Math.max(4, (v / maxVal) * 100);
 
   return (
     <div className="space-y-4">
@@ -245,203 +212,118 @@ function ImpactProjection({ data }: { data: ImpactData }) {
           surface.normal.bg,
         )}
       >
-        <svg
-          viewBox={`0 0 ${W} ${H}`}
-          className="w-full h-auto"
-          preserveAspectRatio="xMidYMid meet"
-        >
-          <defs>
-            <linearGradient id="insightArea" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#DA4E24" stopOpacity="0.18" />
-              <stop offset="100%" stopColor="#DA4E24" stopOpacity="0.02" />
-            </linearGradient>
-          </defs>
-
-          {/* Horizontal grid lines */}
-          {yTicks.slice(1).map((tick) => (
-            <line
-              key={tick}
-              x1={m.left}
-              x2={m.left + pw}
-              y1={yOf(tick)}
-              y2={yOf(tick)}
-              stroke="rgba(255,255,255,0.05)"
-              strokeDasharray="3 4"
-            />
-          ))}
-
-          {/* Milestone reference line */}
-          {milestoneValue != null && (
-            <>
-              <line
-                x1={m.left}
-                x2={m.left + pw}
-                y1={yOf(milestoneValue)}
-                y2={yOf(milestoneValue)}
-                stroke="rgba(218,78,36,0.30)"
-                strokeWidth="1.5"
-                strokeDasharray="6 4"
-              />
-              {milestoneLabel && (
-                <text
-                  x={m.left + pw - 4}
-                  y={yOf(milestoneValue) - 7}
-                  textAnchor="end"
-                  fill="rgba(218,78,36,0.65)"
-                  fontSize="9"
-                  fontWeight="700"
-                  fontFamily="Outfit, sans-serif"
-                  letterSpacing="0.06em"
+        <div className="p-6">
+          {/* Y-axis + chart area */}
+          <div className="flex gap-3">
+            {/* Y-axis labels */}
+            <div
+              className="flex flex-col justify-between flex-shrink-0 w-12 py-1"
+              style={{ height: chartH }}
+            >
+              {[1, 0.75, 0.5, 0.25, 0].map((f) => (
+                <span
+                  key={f}
+                  className="text-[10px] font-heading font-medium text-white/40 tabular-nums text-right leading-none"
                 >
-                  {milestoneLabel.toUpperCase()}
-                </text>
+                  {formatVal(Math.round(maxVal * f), unit)}
+                </span>
+              ))}
+            </div>
+
+            {/* Chart area */}
+            <div className="flex-1 relative" style={{ height: chartH }}>
+              {/* Grid lines */}
+              {[0.25, 0.5, 0.75, 1].map((f) => (
+                <div
+                  key={f}
+                  className="absolute left-0 right-0 border-t border-dashed border-white/[0.05]"
+                  style={{ bottom: `${f * 100}%` }}
+                />
+              ))}
+
+              {/* Milestone line */}
+              {milestoneValue != null && (
+                <div
+                  className="absolute left-0 right-0 z-10"
+                  style={{ bottom: `${hPct(milestoneValue)}%` }}
+                >
+                  <div className="border-t-[1.5px] border-dashed border-[#DA4E24]/30 w-full" />
+                  {milestoneLabel && (
+                    <span className="absolute right-0 -top-[18px] text-[9px] font-heading font-bold text-[#DA4E24]/60 uppercase tracking-wider">
+                      {milestoneLabel}
+                    </span>
+                  )}
+                </div>
               )}
-            </>
-          )}
 
-          {/* Area fill */}
-          <motion.path
-            d={areaPath}
-            fill="url(#insightArea)"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8, delay: 0.3 }}
-          />
+              {/* Columns — ladder style */}
+              <div className="absolute inset-0 flex items-end gap-[3px]">
+                {allCols.map((col, i) => {
+                  const isFirst = i === 0;
+                  const height = `${hPct(col.value)}%`;
+                  const opacity = isFirst
+                    ? 1
+                    : 0.06 + (i / (n - 1)) * 0.16;
 
-          {/* Curve line */}
-          <motion.path
-            d={linePath}
-            fill="none"
-            stroke="#DA4E24"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity: 1 }}
-            transition={{ duration: 1.2, ease: "easeOut", delay: 0.2 }}
-          />
+                  return (
+                    <motion.div
+                      key={col.label}
+                      className="flex-1 rounded-t-lg relative flex flex-col items-center justify-end overflow-hidden"
+                      style={{
+                        backgroundColor: isFirst
+                          ? "rgba(255,255,255,0.04)"
+                          : `rgba(218, 78, 36, ${opacity})`,
+                        border: isFirst
+                          ? "1px solid rgba(255,255,255,0.06)"
+                          : `1px solid rgba(218, 78, 36, ${opacity + 0.06})`,
+                        borderBottom: "none",
+                      }}
+                      initial={{ height: 0 }}
+                      animate={{ height }}
+                      transition={{
+                        duration: 0.6,
+                        ease: "easeOut",
+                        delay: 0.2 + i * 0.1,
+                      }}
+                    >
+                      {/* Value — inside column near top */}
+                      <div className="absolute top-3 left-0 right-0 text-center">
+                        <span
+                          className={cn(
+                            "text-base font-heading font-bold tabular-nums",
+                            isFirst ? "text-white/80" : "text-[#DA4E24]",
+                          )}
+                        >
+                          {formatVal(col.value, unit)}
+                        </span>
+                      </div>
 
-          {/* Data points + value labels */}
-          {pts.map((p, i) => {
-            const isFirst = i === 0;
-            return (
-              <motion.g
-                key={allPoints[i].label || i}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.4 + i * 0.12, duration: 0.4 }}
-              >
-                {/* Outer glow ring */}
-                <circle
-                  cx={p.x}
-                  cy={p.y}
-                  r={isFirst ? 8 : 6}
-                  fill="none"
-                  stroke={isFirst ? "rgba(255,255,255,0.08)" : "rgba(218,78,36,0.10)"}
-                  strokeWidth="1"
-                />
-                {/* Dot */}
-                <circle
-                  cx={p.x}
-                  cy={p.y}
-                  r={isFirst ? 5 : 4}
-                  fill={isFirst ? "rgba(255,255,255,0.85)" : "#DA4E24"}
-                  stroke={isFirst ? "rgba(255,255,255,0.20)" : "rgba(218,78,36,0.35)"}
-                  strokeWidth="2"
-                />
-                {/* Value label above */}
-                <text
-                  x={p.x}
-                  y={p.y - 14}
-                  textAnchor="middle"
-                  fill={isFirst ? "rgba(255,255,255,0.85)" : "rgba(218,78,36,0.90)"}
-                  fontSize="12"
-                  fontWeight="700"
-                  fontFamily="Outfit, sans-serif"
-                >
-                  {formatVal(allPoints[i].value, unit)}
-                </text>
-              </motion.g>
-            );
-          })}
+                      {/* Label + title — inside column near bottom */}
+                      <div className="px-2 pb-3 text-center space-y-0.5 w-full">
+                        <p
+                          className={cn(
+                            "text-[11px] font-heading font-bold leading-tight",
+                            isFirst ? "text-white/70" : "text-[#DA4E24]/90",
+                          )}
+                        >
+                          {col.label}
+                        </p>
+                        {col.title && (
+                          <p className="text-[10px] font-heading font-medium text-white/50 leading-tight">
+                            {col.title}
+                          </p>
+                        )}
+                      </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
 
-          {/* Bottom axis line */}
-          <line
-            x1={m.left}
-            x2={m.left + pw}
-            y1={baseY}
-            y2={baseY}
-            stroke="rgba(255,255,255,0.08)"
-          />
-
-          {/* Y-axis labels */}
-          {yTicks.map((tick) => (
-            <text
-              key={`y-${tick}`}
-              x={m.left - 10}
-              y={yOf(tick) + 4}
-              textAnchor="end"
-              fill="rgba(255,255,255,0.40)"
-              fontSize="10"
-              fontWeight="500"
-              fontFamily="Outfit, sans-serif"
-            >
-              {formatVal(tick, unit)}
-            </text>
-          ))}
-
-          {/* X-axis labels */}
-          {allPoints.map((p, i) => {
-            const isFirst = i === 0;
-            return (
-              <g key={`x-${p.label}`}>
-                {/* Label */}
-                <text
-                  x={xOf(i)}
-                  y={baseY + 22}
-                  textAnchor="middle"
-                  fill={isFirst ? "rgba(255,255,255,0.70)" : "rgba(218,78,36,0.85)"}
-                  fontSize="11"
-                  fontWeight="700"
-                  fontFamily="Outfit, sans-serif"
-                >
-                  {p.label}
-                </text>
-                {/* Sub-label (title) for stages */}
-                {p.title && (
-                  <text
-                    x={xOf(i)}
-                    y={baseY + 38}
-                    textAnchor="middle"
-                    fill="rgba(255,255,255,0.50)"
-                    fontSize="10"
-                    fontWeight="500"
-                    fontFamily="Outfit, sans-serif"
-                  >
-                    {p.title}
-                  </text>
-                )}
-              </g>
-            );
-          })}
-
-          {/* Y-axis label (rotated) */}
-          {data.yAxisLabel && (
-            <text
-              x={14}
-              y={m.top + ph / 2}
-              textAnchor="middle"
-              fill="rgba(255,255,255,0.30)"
-              fontSize="9"
-              fontWeight="600"
-              fontFamily="Outfit, sans-serif"
-              letterSpacing="0.06em"
-              transform={`rotate(-90, 14, ${m.top + ph / 2})`}
-            >
-              {data.yAxisLabel.toUpperCase()}
-            </text>
-          )}
-        </svg>
+              {/* Bottom axis */}
+              <div className="absolute bottom-0 left-0 right-0 h-px bg-white/[0.08]" />
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );
