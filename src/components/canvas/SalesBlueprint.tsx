@@ -4,12 +4,11 @@ import React from "react";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
-  Award,
   BarChart3,
   CheckCircle2,
   Clock,
   Eye,
-  FileText,
+  Globe,
   Layers,
   MessageSquare,
   Sparkles,
@@ -17,11 +16,16 @@ import {
   TrendingUp,
   Users,
   Zap,
-  Globe,
   Calendar,
+  AlertTriangle,
+  Quote,
+  ArrowUpRight,
+  Package,
+  Shield,
+  LineChart,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { brand, surface, status, text, tpl } from "./shared/tokens";
+import { brand, surface, status, text as textTokens, tpl } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -75,11 +79,30 @@ interface ApproachStep {
   duration?: string;
 }
 
+interface OutcomeData {
+  icon?: string;
+  label: string;
+  value: string;
+  sub?: string;
+}
+
+interface TestimonialData {
+  company: string;
+  metric: string;
+  quote: string;
+  similarity?: string;
+}
+
 interface EvidenceData {
   company: string;
   metric: string;
   story: string;
   similarity?: string;
+}
+
+interface CostOfInactionData {
+  headline: string;
+  points: string[];
 }
 
 interface NextStepsData {
@@ -93,12 +116,25 @@ export interface SalesBlueprintProps {
   prospectName: string;
   preparedBy?: string;
   date?: string;
+  // Slide 2: Market shift
+  marketInsight?: string;
+  // Slide 3: The problem
   situation: SituationData;
+  // Slide 4-5: Status quo + opportunities
   opportunities: OpportunityData[];
+  // Slide 4: Where you stand
   landscape?: LandscapeData;
+  // Slide 6-7: What we'll cover + demo
   demo?: DemoData;
   approach?: ApproachStep[];
-  evidence?: EvidenceData;
+  // Slide 8: Expected outcomes
+  outcomes?: OutcomeData[];
+  // Slide 9: Social proof
+  testimonials?: TestimonialData[];
+  evidence?: EvidenceData; // backwards compat
+  // Slide 11: Why now
+  costOfInaction?: CostOfInactionData;
+  // Slide 13: Next steps
   nextSteps: NextStepsData;
 }
 
@@ -124,6 +160,10 @@ const ICON_MAP: Record<string, React.ElementType> = {
   messaging: MessageSquare,
   calendar: Calendar,
   sparkles: Sparkles,
+  shield: Shield,
+  "line-chart": LineChart,
+  package: Package,
+  "arrow-up-right": ArrowUpRight,
 };
 
 function resolveIcon(name?: string): React.ElementType {
@@ -154,10 +194,6 @@ function formatVal(value: number, unit?: string): string {
   return String(value);
 }
 
-// ---------------------------------------------------------------------------
-// Section Header
-// ---------------------------------------------------------------------------
-
 function SectionHeader({
   icon: Icon,
   label,
@@ -166,15 +202,17 @@ function SectionHeader({
   label: string;
 }) {
   return (
-    <div className="flex items-center gap-2.5">
-      <Icon className="w-4 h-4 text-[#DA4E24]" />
-      <h3 className={text.sectionLabel}>{label}</h3>
+    <div className="flex items-center gap-2.5 mb-5">
+      <Icon className="w-4.5 h-4.5 text-[#DA4E24]" />
+      <h3 className="text-xs font-semibold font-heading uppercase tracking-wider text-white/80">
+        {label}
+      </h3>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// 1. Context Bar
+// 1. Context Bar (Cover Slide)
 // ---------------------------------------------------------------------------
 
 function ContextBar({
@@ -193,18 +231,18 @@ function ContextBar({
           <h1 className="text-2xl font-heading font-bold text-white leading-snug">
             Growth Blueprint for {prospectName}
           </h1>
-          <p className="text-sm font-body text-white/60">
+          <p className="text-sm font-body text-white/70">
             A personalized strategy built from what we already know
           </p>
         </div>
         <div className="flex items-center gap-3 flex-shrink-0 pt-1">
           {preparedBy && (
-            <span className="text-xs font-heading text-white/50">
-              Prepared by {preparedBy}
+            <span className="text-sm font-heading font-medium text-white/70">
+              {preparedBy}
             </span>
           )}
           {date && (
-            <span className="text-xs font-heading text-white/50">{date}</span>
+            <span className="text-sm font-heading text-white/60">{date}</span>
           )}
         </div>
       </div>
@@ -214,7 +252,33 @@ function ContextBar({
 }
 
 // ---------------------------------------------------------------------------
-// 2. Situation Snapshot (with BenchmarkGauge)
+// 2. Market Insight (The Shift)
+// ---------------------------------------------------------------------------
+
+function MarketInsight({ insight }: { insight: string }) {
+  return (
+    <div>
+      <SectionHeader icon={TrendingUp} label="The Shift" />
+      <div
+        className={cn(
+          "rounded-xl border overflow-hidden",
+          "border-[#DA4E24]/[0.15]",
+          "bg-gradient-to-b from-[#DA4E24]/[0.04] to-transparent",
+        )}
+      >
+        <div className="h-[2px] bg-gradient-to-r from-transparent via-[#DA4E24]/60 to-transparent" />
+        <div className="p-6">
+          <p className="text-base font-heading font-medium text-white leading-relaxed">
+            {insight}
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 3. Situation Snapshot (The Problem)
 // ---------------------------------------------------------------------------
 
 function BenchmarkGauge({
@@ -243,7 +307,7 @@ function BenchmarkGauge({
       </div>
       <div className="flex items-center justify-between">
         <span className="text-xs font-heading text-white/60">0</span>
-        <span className="text-xs font-heading font-medium text-white/70">
+        <span className="text-xs font-heading font-medium text-white/80">
           {benchmarkLabel}
         </span>
         <span className="text-xs font-heading text-white/60">100</span>
@@ -254,8 +318,8 @@ function BenchmarkGauge({
 
 function SituationSnapshot({ data }: { data: SituationData }) {
   return (
-    <div className="space-y-4">
-      <SectionHeader icon={Eye} label="What We Already Identified" />
+    <div>
+      <SectionHeader icon={Eye} label="Where You Are Today" />
 
       <div
         className={cn(
@@ -275,7 +339,7 @@ function SituationSnapshot({ data }: { data: SituationData }) {
             >
               {data.metric}
             </motion.span>
-            <span className="text-base font-heading font-medium text-white/70 pb-2">
+            <span className="text-lg font-heading font-medium text-white/80 pb-1.5">
               {data.label}
             </span>
           </div>
@@ -287,7 +351,7 @@ function SituationSnapshot({ data }: { data: SituationData }) {
 
           <div className="flex items-start gap-3 pt-1">
             <div className="w-1 self-stretch rounded-full bg-[#DA4E24]/40 flex-shrink-0" />
-            <p className="text-sm font-body text-white/70 leading-relaxed">
+            <p className="text-sm font-body text-white/75 leading-relaxed">
               {data.summary}
             </p>
           </div>
@@ -298,104 +362,7 @@ function SituationSnapshot({ data }: { data: SituationData }) {
 }
 
 // ---------------------------------------------------------------------------
-// 3. Opportunity Breakdown
-// ---------------------------------------------------------------------------
-
-function OpportunityCard({
-  opp,
-  index,
-}: {
-  opp: OpportunityData;
-  index: number;
-}) {
-  const Icon = resolveIcon(opp.icon);
-  const conf = confidenceConfig[opp.confidence];
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: 0.4 + index * 0.12, duration: 0.45 }}
-      className={cn(
-        "rounded-xl border p-5 flex flex-col",
-        surface.normal.border,
-        surface.normal.bg,
-        "hover:border-white/[0.12] transition-colors",
-      )}
-    >
-      {/* Top: icon + confidence */}
-      <div className="flex items-start justify-between mb-3">
-        <div className="w-9 h-9 rounded-lg flex items-center justify-center bg-white/[0.06] border border-white/[0.10]">
-          <Icon className="w-4 h-4 text-white/70" />
-        </div>
-        <div
-          className={cn(
-            "flex items-center gap-1.5 rounded-full px-2 py-0.5 border",
-            conf.bg,
-            conf.border,
-          )}
-        >
-          <div className={cn("w-1.5 h-1.5 rounded-full", conf.dot)} />
-          <span
-            className={cn(
-              "text-[9px] font-heading font-bold uppercase tracking-wider",
-              conf.text,
-            )}
-          >
-            {conf.label}
-          </span>
-        </div>
-      </div>
-
-      {/* Title */}
-      <h4 className="text-sm font-heading font-semibold text-white mb-1.5">
-        {opp.title}
-      </h4>
-
-      {/* Insight — short */}
-      <p className="text-xs font-body text-white/60 leading-relaxed flex-1 mb-3">
-        {opp.insight}
-      </p>
-
-      {/* Projected impact — prominent */}
-      <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between">
-        <span className="text-[10px] font-heading font-semibold uppercase tracking-wider text-white/40">
-          Projected Impact
-        </span>
-        <motion.span
-          className="text-xl font-heading font-bold text-[#DA4E24] tabular-nums"
-          initial={{ opacity: 0, scale: 0.8 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{
-            delay: 0.6 + index * 0.12,
-            duration: 0.35,
-            type: "spring",
-          }}
-        >
-          {opp.projectedImpact}
-        </motion.span>
-      </div>
-    </motion.div>
-  );
-}
-
-function OpportunityBreakdown({ opps }: { opps: OpportunityData[] }) {
-  if (!opps || opps.length === 0) return null;
-
-  return (
-    <div className="space-y-4">
-      <SectionHeader icon={Target} label="Opportunity Breakdown" />
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        {opps.map((opp, i) => (
-          <OpportunityCard key={opp.title} opp={opp} index={i} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// 4. Landscape Position — Horizontal Bar Comparison
+// 4. Where You Stand — Horizontal Bars (Status Quo)
 // ---------------------------------------------------------------------------
 
 function LandscapeChart({ data }: { data: LandscapeData }) {
@@ -414,10 +381,10 @@ function LandscapeChart({ data }: { data: LandscapeData }) {
   const maxVal = Math.max(...allRows.map((r) => r.value));
 
   return (
-    <div className="space-y-4">
-      <SectionHeader icon={BarChart3} label={data.title || "Landscape Position"} />
+    <div>
+      <SectionHeader icon={BarChart3} label={data.title || "Where You Stand"} />
       {data.subtitle && (
-        <p className="text-xs font-body text-white/50 leading-relaxed">
+        <p className="text-sm font-body text-white/60 leading-relaxed -mt-3 mb-4">
           {data.subtitle}
         </p>
       )}
@@ -429,47 +396,45 @@ function LandscapeChart({ data }: { data: LandscapeData }) {
           surface.normal.bg,
         )}
       >
-        <div className="p-5 space-y-3">
+        <div className="p-6 space-y-4">
           {allRows.map((row, i) => {
             const pct = Math.max(6, (row.value / maxVal) * 100);
             const barColor = row.isCurrent
-              ? "rgba(255,255,255,0.08)"
+              ? "rgba(255,255,255,0.06)"
               : `rgba(218, 78, 36, ${0.15 + (i / (allRows.length - 1)) * 0.55})`;
             const borderColor = row.isCurrent
               ? "rgba(255,255,255,0.10)"
               : `rgba(218, 78, 36, ${0.20 + (i / (allRows.length - 1)) * 0.40})`;
 
             return (
-              <div key={row.label} className="space-y-1.5">
-                {/* Label row */}
+              <div key={row.label} className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <span
                       className={cn(
-                        "text-xs font-heading font-semibold",
-                        row.isCurrent ? "text-white/70" : "text-[#DA4E24]",
+                        "text-sm font-heading font-semibold",
+                        row.isCurrent ? "text-white/80" : "text-[#DA4E24]",
                       )}
                     >
                       {row.label}
                     </span>
                     {row.title && (
-                      <span className="text-[10px] font-body text-white/40">
+                      <span className="text-xs font-body text-white/50">
                         {row.title}
                       </span>
                     )}
                   </div>
                   <span
                     className={cn(
-                      "text-sm font-heading font-bold tabular-nums",
-                      row.isCurrent ? "text-white/80" : "text-[#DA4E24]",
+                      "text-base font-heading font-bold tabular-nums",
+                      row.isCurrent ? "text-white/90" : "text-[#DA4E24]",
                     )}
                   >
                     {formatVal(row.value, unit)}
                   </span>
                 </div>
 
-                {/* Bar */}
-                <div className="w-full h-7 rounded-lg bg-white/[0.02] overflow-hidden">
+                <div className="w-full h-8 rounded-lg bg-white/[0.02] overflow-hidden">
                   <motion.div
                     className="h-full rounded-lg"
                     style={{
@@ -495,7 +460,100 @@ function LandscapeChart({ data }: { data: LandscapeData }) {
 }
 
 // ---------------------------------------------------------------------------
-// 5. Session Agenda (replaces Live Walkthrough)
+// 5. Growth Levers (Opportunity Breakdown — cleaner)
+// ---------------------------------------------------------------------------
+
+function OpportunityCard({
+  opp,
+  index,
+}: {
+  opp: OpportunityData;
+  index: number;
+}) {
+  const Icon = resolveIcon(opp.icon);
+  const conf = confidenceConfig[opp.confidence];
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: 0.4 + index * 0.12, duration: 0.45 }}
+      className={cn(
+        "rounded-xl border p-5 flex flex-col",
+        surface.normal.border,
+        surface.normal.bg,
+        "hover:border-white/[0.12] transition-colors",
+      )}
+    >
+      <div className="flex items-start justify-between mb-3">
+        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-white/[0.06] border border-white/[0.08]">
+          <Icon className="w-5 h-5 text-white/70" />
+        </div>
+        <div
+          className={cn(
+            "flex items-center gap-1.5 rounded-full px-2.5 py-1 border",
+            conf.bg,
+            conf.border,
+          )}
+        >
+          <div className={cn("w-1.5 h-1.5 rounded-full", conf.dot)} />
+          <span
+            className={cn(
+              "text-[10px] font-heading font-bold uppercase tracking-wider",
+              conf.text,
+            )}
+          >
+            {conf.label}
+          </span>
+        </div>
+      </div>
+
+      <h4 className="text-sm font-heading font-bold text-white mb-2">
+        {opp.title}
+      </h4>
+
+      <p className="text-sm font-body text-white/65 leading-relaxed flex-1 mb-4">
+        {opp.insight}
+      </p>
+
+      <div className="pt-3 border-t border-white/[0.06] flex items-center justify-between">
+        <span className="text-[10px] font-heading font-bold uppercase tracking-wider text-white/45">
+          Projected Impact
+        </span>
+        <motion.span
+          className="text-2xl font-heading font-bold text-[#DA4E24] tabular-nums"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{
+            delay: 0.6 + index * 0.12,
+            duration: 0.35,
+            type: "spring",
+          }}
+        >
+          {opp.projectedImpact}
+        </motion.span>
+      </div>
+    </motion.div>
+  );
+}
+
+function OpportunityBreakdown({ opps }: { opps: OpportunityData[] }) {
+  if (!opps || opps.length === 0) return null;
+
+  return (
+    <div>
+      <SectionHeader icon={Target} label="Growth Levers" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        {opps.map((opp, i) => (
+          <OpportunityCard key={opp.title} opp={opp} index={i} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 6. Session Agenda (What We'll Cover)
 // ---------------------------------------------------------------------------
 
 function SessionAgenda({ data }: { data: DemoData }) {
@@ -503,7 +561,7 @@ function SessionAgenda({ data }: { data: DemoData }) {
 
   if (data.mode === "embedded") {
     return (
-      <div className="space-y-4">
+      <div>
         <SectionHeader icon={Globe} label={data.title || "Interactive Demo"} />
         <div
           className={cn(
@@ -521,7 +579,7 @@ function SessionAgenda({ data }: { data: DemoData }) {
             />
           ) : (
             <div className="w-full aspect-video flex items-center justify-center">
-              <span className="text-sm font-body text-white/50">
+              <span className="text-sm font-body text-white/60">
                 Demo content will appear here
               </span>
             </div>
@@ -531,15 +589,14 @@ function SessionAgenda({ data }: { data: DemoData }) {
     );
   }
 
-  // screenshare mode → visual agenda cards
   const items = data.items || [];
   if (items.length === 0) return null;
 
   return (
-    <div className="space-y-4">
+    <div>
       <SectionHeader icon={Layers} label="What We'll Cover" />
       <div className={cn(
-        "grid gap-2",
+        "grid gap-3",
         items.length <= 3 ? "grid-cols-1 sm:grid-cols-3" : "grid-cols-2 sm:grid-cols-4",
       )}>
         {items.map((item, i) => (
@@ -549,15 +606,15 @@ function SessionAgenda({ data }: { data: DemoData }) {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3 + i * 0.08, duration: 0.4 }}
             className={cn(
-              "rounded-xl border p-4 flex flex-col",
+              "rounded-xl border p-5 flex flex-col",
               surface.normal.border,
               surface.normal.bg,
             )}
           >
-            <span className="text-2xl font-heading font-bold text-[#DA4E24]/30 mb-2">
+            <span className="text-3xl font-heading font-bold text-[#DA4E24]/25 mb-3">
               {String(i + 1).padStart(2, "0")}
             </span>
-            <p className="text-xs font-heading font-medium text-white/80 leading-snug">
+            <p className="text-sm font-heading font-medium text-white leading-snug">
               {item}
             </p>
           </motion.div>
@@ -568,18 +625,18 @@ function SessionAgenda({ data }: { data: DemoData }) {
 }
 
 // ---------------------------------------------------------------------------
-// 6. Approach Overview (Horizontal Timeline)
+// 7. Our Approach (Timeline)
 // ---------------------------------------------------------------------------
 
 function ApproachTimeline({ steps }: { steps: ApproachStep[] }) {
   if (!steps || steps.length === 0) return null;
 
   return (
-    <div className="space-y-4">
+    <div>
       <SectionHeader icon={ArrowRight} label="Our Approach" />
       <div
         className={cn(
-          "rounded-xl border p-5 overflow-x-auto",
+          "rounded-xl border p-6 overflow-x-auto",
           surface.normal.border,
           surface.normal.bg,
         )}
@@ -597,25 +654,24 @@ function ApproachTimeline({ steps }: { steps: ApproachStep[] }) {
                 className="flex items-start flex-1 min-w-0"
               >
                 <div className="flex flex-col items-center text-center flex-1 min-w-0 px-2">
-                  {/* Circle node */}
-                  <div className="w-9 h-9 rounded-full border-2 border-[#DA4E24]/40 flex items-center justify-center bg-[#DA4E24]/[0.06] flex-shrink-0">
-                    <span className="text-xs font-heading font-bold text-[#DA4E24]">
+                  <div className="w-10 h-10 rounded-full border-2 border-[#DA4E24]/40 flex items-center justify-center bg-[#DA4E24]/[0.06] flex-shrink-0">
+                    <span className="text-sm font-heading font-bold text-[#DA4E24]">
                       {step.step}
                     </span>
                   </div>
 
-                  <h4 className="text-xs font-heading font-semibold text-white mt-2.5 leading-snug">
+                  <h4 className="text-sm font-heading font-semibold text-white mt-3 leading-snug">
                     {step.title}
                   </h4>
 
-                  <p className="text-[10px] font-body text-white/50 leading-relaxed mt-1 max-w-[130px]">
+                  <p className="text-xs font-body text-white/60 leading-relaxed mt-1.5 max-w-[140px]">
                     {step.description}
                   </p>
 
                   {step.duration && (
-                    <div className="flex items-center gap-1 mt-1.5">
-                      <Clock className="w-2.5 h-2.5 text-white/35" />
-                      <span className="text-[9px] font-heading font-medium text-white/45">
+                    <div className="flex items-center gap-1.5 mt-2">
+                      <Clock className="w-3 h-3 text-white/45" />
+                      <span className="text-[10px] font-heading font-medium text-white/55">
                         {step.duration}
                       </span>
                     </div>
@@ -623,8 +679,8 @@ function ApproachTimeline({ steps }: { steps: ApproachStep[] }) {
                 </div>
 
                 {!isLast && (
-                  <div className="flex items-center flex-shrink-0 pt-[16px]">
-                    <div className="w-6 h-px bg-gradient-to-r from-[#DA4E24]/30 to-[#DA4E24]/10" />
+                  <div className="flex items-center flex-shrink-0 pt-[18px]">
+                    <div className="w-8 h-px bg-gradient-to-r from-[#DA4E24]/30 to-[#DA4E24]/10" />
                   </div>
                 )}
               </motion.div>
@@ -637,56 +693,170 @@ function ApproachTimeline({ steps }: { steps: ApproachStep[] }) {
 }
 
 // ---------------------------------------------------------------------------
-// 7. Evidence
+// 8. Expected Outcomes — 2×2 stat cards (like deals dashboard)
 // ---------------------------------------------------------------------------
 
-function EvidenceCard({ data }: { data: EvidenceData }) {
+function ExpectedOutcomes({ outcomes }: { outcomes: OutcomeData[] }) {
+  if (!outcomes || outcomes.length === 0) return null;
+
   return (
-    <div className="space-y-4">
-      <SectionHeader icon={Award} label="Proof Point" />
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.8, duration: 0.5 }}
-        className={cn(
-          "rounded-xl border p-5",
-          surface.normal.border,
-          surface.normal.bg,
-        )}
-      >
-        <div className="flex items-start gap-5">
-          <motion.span
-            className="text-3xl font-heading font-bold text-white tabular-nums flex-shrink-0"
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 1, type: "spring" }}
-          >
-            {data.metric}
-          </motion.span>
-          <div className="flex-1 min-w-0">
-            <p className="text-sm font-heading font-semibold text-white/90 mb-1">
-              {data.company}
-            </p>
-            <p className="text-xs font-body text-white/55 leading-relaxed">
-              {data.story}
-            </p>
-            {data.similarity && (
-              <div className="flex items-center gap-2 mt-2.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-[#DA4E24]/60" />
-                <span className="text-[10px] font-heading font-medium text-[#DA4E24]/70 italic">
-                  {data.similarity}
+    <div>
+      <SectionHeader icon={ArrowUpRight} label="Expected Outcomes" />
+      <div className="grid grid-cols-2 gap-3">
+        {outcomes.map((o, i) => {
+          const Icon = resolveIcon(o.icon);
+          return (
+            <motion.div
+              key={o.label}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.4 + i * 0.1, duration: 0.4 }}
+              className={cn(
+                "rounded-xl border p-5",
+                surface.normal.border,
+                surface.normal.bg,
+              )}
+            >
+              <div className="flex items-center gap-3 mb-3">
+                <div className="w-9 h-9 rounded-lg flex items-center justify-center bg-white/[0.06] border border-white/[0.08]">
+                  <Icon className="w-4 h-4 text-white/60" />
+                </div>
+                <span className="text-xs font-heading font-semibold text-white/60 uppercase tracking-wider">
+                  {o.label}
                 </span>
               </div>
-            )}
-          </div>
-        </div>
-      </motion.div>
+              <p className="text-2xl font-heading font-bold text-white">
+                {o.value}
+              </p>
+              {o.sub && (
+                <p className="text-xs font-body text-white/50 mt-1">
+                  {o.sub}
+                </p>
+              )}
+            </motion.div>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
-// 8. What Happens Next
+// 9. What Others Achieved — Social Proof cards
+// ---------------------------------------------------------------------------
+
+function SocialProofSection({
+  testimonials,
+  evidence,
+}: {
+  testimonials?: TestimonialData[];
+  evidence?: EvidenceData;
+}) {
+  // Build cards from either testimonials or legacy evidence
+  const cards: TestimonialData[] = testimonials && testimonials.length > 0
+    ? testimonials
+    : evidence
+      ? [{ company: evidence.company, metric: evidence.metric, quote: evidence.story, similarity: evidence.similarity }]
+      : [];
+
+  if (cards.length === 0) return null;
+
+  return (
+    <div>
+      <SectionHeader icon={Quote} label="What Others Achieved" />
+      <div className={cn("grid gap-3", cards.length === 1 ? "grid-cols-1" : "grid-cols-1 sm:grid-cols-2")}>
+        {cards.map((t, i) => (
+          <motion.div
+            key={t.company}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.5 + i * 0.12, duration: 0.45 }}
+            className={cn(
+              "rounded-xl border p-5",
+              surface.normal.border,
+              surface.normal.bg,
+            )}
+          >
+            {/* Top: metric big + company */}
+            <div className="flex items-start justify-between mb-4">
+              <div>
+                <p className="text-sm font-heading font-bold text-white mb-0.5">
+                  {t.company}
+                </p>
+                {t.similarity && (
+                  <p className="text-xs font-body text-[#DA4E24]/70 italic">
+                    {t.similarity}
+                  </p>
+                )}
+              </div>
+              <motion.span
+                className="text-3xl font-heading font-bold text-[#DA4E24] tabular-nums"
+                initial={{ opacity: 0, scale: 0.8 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={{ delay: 0.7 + i * 0.12, type: "spring" }}
+              >
+                {t.metric}
+              </motion.span>
+            </div>
+
+            {/* Quote */}
+            <div className="flex items-start gap-3">
+              <div className="w-1 self-stretch rounded-full bg-white/[0.08] flex-shrink-0" />
+              <p className="text-sm font-body text-white/70 leading-relaxed">
+                {t.quote}
+              </p>
+            </div>
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 10. Why Now — Cost of Inaction
+// ---------------------------------------------------------------------------
+
+function CostOfInaction({ data }: { data: CostOfInactionData }) {
+  return (
+    <div>
+      <SectionHeader icon={AlertTriangle} label="Why Now" />
+      <div
+        className={cn(
+          "rounded-xl border overflow-hidden",
+          "border-amber-400/[0.12]",
+          "bg-gradient-to-b from-amber-400/[0.03] to-transparent",
+        )}
+      >
+        <div className="h-[2px] bg-gradient-to-r from-transparent via-amber-400/40 to-transparent" />
+        <div className="p-6">
+          <h4 className="text-base font-heading font-bold text-white mb-4">
+            {data.headline}
+          </h4>
+          <div className="space-y-3">
+            {data.points.map((point, i) => (
+              <motion.div
+                key={point}
+                initial={{ opacity: 0, x: -8 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ delay: 0.5 + i * 0.1, duration: 0.4 }}
+                className="flex items-start gap-3"
+              >
+                <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+                <p className="text-sm font-body text-white/75 leading-relaxed">
+                  {point}
+                </p>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 11. After This Call — Next Steps (full section)
 // ---------------------------------------------------------------------------
 
 function NextStepsSection({ data }: { data: NextStepsData }) {
@@ -695,53 +865,49 @@ function NextStepsSection({ data }: { data: NextStepsData }) {
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 1, duration: 0.5 }}
-      className="space-y-4"
     >
-      <SectionHeader icon={FileText} label="What Happens Next" />
+      <SectionHeader icon={CheckCircle2} label="After This Call" />
 
       <div
         className={cn(
           "rounded-xl border overflow-hidden",
-          surface.normal.border,
+          "border-[#DA4E24]/[0.15]",
+          "bg-gradient-to-b from-[#DA4E24]/[0.04] to-transparent",
         )}
       >
-        <div className="h-[1px] bg-gradient-to-r from-transparent via-white/10 to-transparent" />
-        <div className="p-5 space-y-4">
-          <h3 className="text-base font-heading font-semibold text-white">
+        <div className="h-[2px] bg-gradient-to-r from-transparent via-[#DA4E24]/60 to-transparent" />
+        <div className="p-6">
+          <h3 className="text-lg font-heading font-bold text-white mb-5">
             {data.headline}
           </h3>
 
-          <ul className="space-y-2.5">
-            {data.deliverables.map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <CheckCircle2 className="w-4 h-4 text-[#DA4E24] flex-shrink-0 mt-0.5" />
-                <span className="text-xs font-body text-white/70 leading-relaxed">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+            {data.deliverables.map((item, i) => (
+              <motion.div
+                key={item}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 1.1 + i * 0.08, duration: 0.35 }}
+                className={cn(
+                  "rounded-xl border p-4 flex items-start gap-3",
+                  surface.normal.border,
+                  surface.normal.bg,
+                )}
+              >
+                <CheckCircle2 className="w-5 h-5 text-[#DA4E24] flex-shrink-0 mt-0.5" />
+                <span className="text-sm font-heading font-medium text-white leading-snug">
                   {item}
                 </span>
-              </li>
+              </motion.div>
             ))}
-          </ul>
+          </div>
 
           {data.timeline && (
-            <div className="flex items-center gap-2 pt-1">
-              <Clock className="w-3.5 h-3.5 text-white/45" />
-              <span className="text-xs font-heading font-medium text-white/65">
+            <div className="flex items-center gap-2.5 pt-2 border-t border-white/[0.06]">
+              <Clock className="w-4 h-4 text-white/50" />
+              <span className="text-sm font-heading font-medium text-white/75">
                 {data.timeline}
               </span>
-            </div>
-          )}
-
-          {data.note && (
-            <div
-              className={cn(
-                "rounded-lg border-l-2 p-3",
-                brand.border,
-                brand.bg,
-              )}
-            >
-              <p className="text-xs font-body text-white/55 leading-relaxed">
-                {data.note}
-              </p>
             </div>
           )}
         </div>
@@ -758,42 +924,55 @@ export default function SalesBlueprint({
   prospectName,
   preparedBy,
   date,
+  marketInsight,
   situation,
   opportunities = [],
   landscape,
   demo,
   approach,
+  outcomes,
+  testimonials,
   evidence,
+  costOfInaction,
   nextSteps,
 }: SalesBlueprintProps) {
   return (
-    <div className="w-full space-y-8">
-      {/* 1. Context Bar */}
+    <div className="w-full space-y-10">
+      {/* 1. Cover */}
       <ContextBar
         prospectName={prospectName}
         preparedBy={preparedBy}
         date={date}
       />
 
-      {/* 2. Situation Snapshot */}
+      {/* 2. Market Insight */}
+      {marketInsight && <MarketInsight insight={marketInsight} />}
+
+      {/* 3. The Problem */}
       <SituationSnapshot data={situation} />
 
-      {/* 3. Opportunity Breakdown */}
-      <OpportunityBreakdown opps={opportunities} />
-
-      {/* 4. Landscape Position */}
+      {/* 4. Where You Stand */}
       {landscape && <LandscapeChart data={landscape} />}
 
-      {/* 5. Session Agenda / Demo */}
+      {/* 5. Growth Levers */}
+      <OpportunityBreakdown opps={opportunities} />
+
+      {/* 6. What We'll Cover */}
       {demo && <SessionAgenda data={demo} />}
 
-      {/* 6. Approach Overview */}
+      {/* 7. Our Approach */}
       {approach && <ApproachTimeline steps={approach} />}
 
-      {/* 7. Evidence */}
-      {evidence && <EvidenceCard data={evidence} />}
+      {/* 8. Expected Outcomes */}
+      {outcomes && <ExpectedOutcomes outcomes={outcomes} />}
 
-      {/* 8. What Happens Next */}
+      {/* 9. Social Proof */}
+      <SocialProofSection testimonials={testimonials} evidence={evidence} />
+
+      {/* 10. Why Now */}
+      {costOfInaction && <CostOfInaction data={costOfInaction} />}
+
+      {/* 11. After This Call */}
       <NextStepsSection data={nextSteps} />
     </div>
   );

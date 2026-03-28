@@ -2156,6 +2156,7 @@ const salesBlueprintData = {
   prospectName: "FlowBoard",
   preparedBy: "Alex Rivera",
   date: "Mar 28, 2026",
+  marketInsight: "Project management SaaS companies that optimize their trial-to-paid funnel are growing 3x faster than those focused on feature development. The winners aren't building more — they're converting better.",
   situation: {
     metric: "3.1%",
     label: "Trial-to-Paid Conversion",
@@ -2166,15 +2167,10 @@ const salesBlueprintData = {
   opportunities: [
     {
       title: "Onboarding Email Sequence",
-      insight: "You send 1 welcome email. Top converters in your category send a 5-touch behavioral sequence over 14 days tied to activation milestones.",
+      insight: "You send 1 welcome email. Top converters send a 5-touch behavioral sequence over 14 days tied to activation milestones.",
       projectedImpact: "+42%",
       confidence: "high" as const,
       icon: "messaging",
-      dataPoints: [
-        "Only 1 email in your current flow",
-        "Top quartile sends 5 emails in 14 days",
-        "Behavioral triggers outperform time-based 3:1",
-      ],
     },
     {
       title: "Activation Milestone Tracking",
@@ -2182,11 +2178,6 @@ const salesBlueprintData = {
       projectedImpact: "+18%",
       confidence: "medium" as const,
       icon: "target",
-      dataPoints: [
-        "Day 3 is the critical activation window",
-        "No in-app prompts currently exist",
-        "Similar tools see 18% recovery rate",
-      ],
     },
     {
       title: "Exit-Intent Offer",
@@ -2194,10 +2185,6 @@ const salesBlueprintData = {
       projectedImpact: "+22%",
       confidence: "medium" as const,
       icon: "zap",
-      dataPoints: [
-        "No exit-intent mechanism today",
-        "Extended trials convert at 2x normal rate",
-      ],
     },
   ],
   landscape: {
@@ -2211,8 +2198,6 @@ const salesBlueprintData = {
       { label: "Top 25%", title: "Optimized funnel", value: 71000 },
       { label: "Top 10%", title: "Best-in-class", value: 105000 },
     ],
-    milestoneValue: 45000,
-    milestoneLabel: "Category average",
   },
   demo: {
     mode: "screenshare" as const,
@@ -2249,14 +2234,36 @@ const salesBlueprintData = {
       duration: "Ongoing",
     },
   ],
-  evidence: {
-    company: "TaskPilot",
-    metric: "+214%",
-    story: "Conversion went from 4.2% to 11.8% in 8 weeks after implementing behavioral email sequences and activation tracking. Similar B2B SaaS, 2,800 trials/mo.",
-    similarity: "Similar size, same category, comparable trial volume",
+  outcomes: [
+    { icon: "trending-up", label: "Conversion Rate", value: "8-12%", sub: "Up from 3.1% within 8 weeks" },
+    { icon: "bar-chart", label: "Monthly Revenue", value: "+$67K", sub: "Additional MRR from existing trial volume" },
+    { icon: "users", label: "Activated Users", value: "3.2x", sub: "More users reaching core value moment" },
+    { icon: "zap", label: "Payback Period", value: "<30 days", sub: "ROI positive within the first month" },
+  ],
+  testimonials: [
+    {
+      company: "TaskPilot",
+      metric: "+214%",
+      quote: "Conversion went from 4.2% to 11.8% in 8 weeks after implementing behavioral email sequences and activation tracking. 2,800 trials/mo.",
+      similarity: "Similar size, same category",
+    },
+    {
+      company: "DeployStack",
+      metric: "+89%",
+      quote: "The activation prompts alone recovered 340 users/month that were dropping off at Day 2. We didn't change the product — just the experience around it.",
+      similarity: "B2B SaaS, comparable ACV",
+    },
+  ],
+  costOfInaction: {
+    headline: "Every month without optimization costs real revenue",
+    points: [
+      "At 2,400 trials/mo, you're losing ~2,100 potential customers every month to a broken funnel",
+      "Competitors in your space are already running behavioral sequences — the gap widens monthly",
+      "Your CAC stays the same, but you're converting a fraction of what you're paying for",
+    ],
   },
   nextSteps: {
-    headline: "After this call, here's what you'll receive:",
+    headline: "Here's what you'll receive:",
     deliverables: [
       "Full funnel audit with annotated drop-off analysis",
       "Custom 5-email activation sequence (copy-ready)",
@@ -2264,7 +2271,6 @@ const salesBlueprintData = {
       "Implementation timeline with milestones",
     ],
     timeline: "Within 48 hours of this call",
-    note: "No commitment needed. The blueprint is yours to keep regardless of whether we work together.",
   },
 };
 

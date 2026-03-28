@@ -11,7 +11,6 @@ import {
   Award,
   RefreshCw,
   PenLine,
-  Send,
 } from "lucide-react";
 
 // ---------------------------------------------------------------------------
@@ -361,14 +360,9 @@ const SalesCopilot = React.forwardRef<HTMLDivElement, SalesCopilotProps>(
                 placeholder="Quick notes during the call..."
                 className="w-full bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)] rounded-lg px-3 py-2 text-sm text-white placeholder-[rgba(255,255,255,0.3)] resize-none focus:outline-none focus:border-[rgba(255,255,255,0.15)]"
               />
-              {noteInput.trim() && (
-                <button
-                  onClick={handleAddNote}
-                  className="absolute right-2 bottom-2 text-[#DA4E24] hover:text-[#E8622C] transition-colors"
-                >
-                  <Send size={14} />
-                </button>
-              )}
+              <span className="absolute right-3 bottom-2.5 text-[10px] font-medium text-[rgba(255,255,255,0.25)] pointer-events-none select-none">
+                Enter
+              </span>
             </div>
             {notes.length > 0 && (
               <div className="mt-2 space-y-1">
