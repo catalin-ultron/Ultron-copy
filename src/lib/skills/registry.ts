@@ -165,25 +165,25 @@ export const SKILL_MANIFEST: SkillMeta[] = [
   },
   {
     id: "striker-pre-call",
-    name: "Striker Pre-Call Blueprint",
+    name: "Striker Pre-Call Research",
     category: "sales",
     description:
-      "Use when the user wants to prepare for a sales call — generate a lead magnet and sales blueprint. Triggered by '/striker' pre-call sequence or mentions of 'pre-call,' 'call prep,' 'sales deck,' 'lead magnet for a call.'",
-    tools: ["web_search", "web_search_multiple", "scrape_url", "lookup_leads", "search_memory", "get_company_profile", "save_content", "save_memory"],
+      "Use when the user wants to prepare for a sales call — research the prospect for lead magnet and sales blueprint canvases. Triggered by '/striker' pre-call sequence or mentions of 'pre-call,' 'call prep,' 'sales deck,' 'lead magnet for a call.'",
+    tools: ["web_search", "web_search_multiple", "scrape_url", "lookup_leads", "search_memory", "get_company_profile", "save_memory"],
     model: "sonnet",
     maxTurns: 12,
-    tags: ["striker", "pre-call", "blueprint", "lead-magnet", "sales-deck"],
+    tags: ["striker", "pre-call", "research"],
   },
   {
     id: "striker-post-call",
-    name: "Striker Post-Call Deliverable",
+    name: "Striker Post-Call Research",
     category: "sales",
     description:
-      "Use when the user wants to build a post-call deliverable — the 'we already started building for you' package. Triggered by '/striker' post-call sequence or mentions of 'post-call,' 'after the call,' 'call deliverable,' 'follow-up package.'",
-    tools: ["web_search", "web_search_multiple", "scrape_url", "lookup_leads", "search_memory", "get_company_profile", "save_content", "save_memory"],
+      "Use when the user wants to build a post-call deliverable — gather context for the 'we already started building for you' package. Triggered by '/striker' post-call sequence or mentions of 'post-call,' 'after the call,' 'call deliverable,' 'follow-up package.'",
+    tools: ["web_search", "web_search_multiple", "scrape_url", "lookup_leads", "search_memory", "get_company_profile", "save_memory"],
     model: "sonnet",
     maxTurns: 12,
-    tags: ["striker", "post-call", "deliverable", "blueprint"],
+    tags: ["striker", "post-call", "research"],
   },
   {
     id: "striker-follow-up",
