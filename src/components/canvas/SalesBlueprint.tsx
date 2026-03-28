@@ -471,7 +471,7 @@ function OpportunityCard({
   index: number;
 }) {
   const Icon = resolveIcon(opp.icon);
-  const conf = confidenceConfig[opp.confidence];
+  const conf = confidenceConfig[opp.confidence?.toLowerCase() as keyof typeof confidenceConfig] || confidenceConfig.medium;
 
   return (
     <motion.div
@@ -921,7 +921,7 @@ function NextStepsSection({ data }: { data: NextStepsData }) {
 // ---------------------------------------------------------------------------
 
 export default function SalesBlueprint({
-  prospectName,
+  prospectName = "Prospect",
   preparedBy,
   date,
   marketInsight,
@@ -935,7 +935,7 @@ export default function SalesBlueprint({
   evidence,
   costOfInaction,
   nextSteps,
-}: SalesBlueprintProps) {
+}: Partial<SalesBlueprintProps>) {
   return (
     <div className="w-full space-y-10">
       {/* 1. Cover */}
@@ -949,13 +949,13 @@ export default function SalesBlueprint({
       {marketInsight && <MarketInsight insight={marketInsight} />}
 
       {/* 3. The Problem */}
-      <SituationSnapshot data={situation} />
+      {situation && <SituationSnapshot data={situation} />}
 
       {/* 4. Where You Stand */}
       {landscape && <LandscapeChart data={landscape} />}
 
       {/* 5. Growth Levers */}
-      <OpportunityBreakdown opps={opportunities} />
+      {opportunities && opportunities.length > 0 && <OpportunityBreakdown opps={opportunities} />}
 
       {/* 6. What We'll Cover */}
       {demo && <SessionAgenda data={demo} />}
@@ -973,7 +973,7 @@ export default function SalesBlueprint({
       {costOfInaction && <CostOfInaction data={costOfInaction} />}
 
       {/* 11. After This Call */}
-      <NextStepsSection data={nextSteps} />
+      {nextSteps && <NextStepsSection data={nextSteps} />}
     </div>
   );
 }

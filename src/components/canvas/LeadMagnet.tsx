@@ -432,9 +432,9 @@ function ProcessFlow({ steps }: { steps: ProcessStep[] }) {
 // ---------------------------------------------------------------------------
 
 export default function LeadMagnet({
-  headline,
+  headline = "Lead Magnet",
   subheadline,
-  preparedFor,
+  preparedFor = "Prospect",
   preparedBy,
   date,
   hook,
@@ -443,7 +443,7 @@ export default function LeadMagnet({
   process = [],
   proof,
   cta,
-}: LeadMagnetProps) {
+}: Partial<LeadMagnetProps>) {
   return (
     <div className="w-full space-y-8">
       {/* ── HERO ─────────────────────────────────────── */}
@@ -486,6 +486,7 @@ export default function LeadMagnet({
       </div>
 
       {/* ── THE HOOK ─────────────────────────────────── */}
+      {hook && (
       <div
         className={cn(
           "rounded-xl border overflow-hidden",
@@ -511,7 +512,7 @@ export default function LeadMagnet({
           </div>
 
           {/* Gauge */}
-          <BenchmarkGauge value={hook.benchmark} benchmarkLabel={hook.benchmarkLabel} />
+          <BenchmarkGauge value={hook.benchmark ?? 0} benchmarkLabel={hook.benchmarkLabel ?? ""} />
 
           {/* Insight */}
           <div className="flex items-start gap-3 pt-1">
@@ -522,6 +523,7 @@ export default function LeadMagnet({
           </div>
         </div>
       </div>
+      )}
 
       {/* ── QUICK WINS ───────────────────────────────── */}
       {quickWins.length > 0 && (
@@ -592,7 +594,7 @@ export default function LeadMagnet({
       )}
 
       {/* ── CTA ──────────────────────────────────────── */}
-      <motion.div
+      {cta && <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 1, duration: 0.5 }}
@@ -638,7 +640,7 @@ export default function LeadMagnet({
             </div>
           )}
         </div>
-      </motion.div>
+      </motion.div>}
     </div>
   );
 }

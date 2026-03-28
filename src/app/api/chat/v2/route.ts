@@ -697,7 +697,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     });
     const selectedModel = pickModel(message, isFreeUser, canvasType);
     // Agent requests get more output budget (plans need room); copilot stays lean
-    const maxTokens = canvasType ? 8192 : copilotQuick ? 512 : (isAgentRequest && isFreeUser) ? 4096 : isFreeUser ? 2048 : 4096;
+    const maxTokens = canvasType ? 8192 : copilotQuick ? 512 : isAgentRequest ? 8192 : isFreeUser ? 2048 : 4096;
 
     // ── Build the response stream ───────────────────────────────────────
     const stream = new ReadableStream({
