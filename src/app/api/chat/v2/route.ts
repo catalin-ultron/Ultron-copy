@@ -799,7 +799,9 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
             // On middle tool-routing rounds (2 to MAX-2), use Haiku (3.75x cheaper).
             // First 2 rounds and last 2 rounds stay on Sonnet for quality.
             const isMiddleRound = toolRound >= 2 && toolRound <= MAX_TOOL_ROUNDS - 2;
-            const roundModel = (isMiddleRound && !canvasType) ? MODEL_HAIKU : selectedModel;
+            // Never downgrade to Haiku for canvas or agent requests — they need
+            // Sonnet for complex JSON generation (canvas blocks, structured plans).
+            const roundModel = (isMiddleRound && !canvasType && !isAgentRequest) ? MODEL_HAIKU : selectedModel;
             const roundMaxTokens = roundModel === MODEL_HAIKU ? Math.min(maxTokens, 1024) : maxTokens;
 
             const body: Record<string, unknown> = {
