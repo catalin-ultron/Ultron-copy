@@ -40,19 +40,38 @@ Save call insights and deliverable details with `save_memory`.
 
 ### Step 4: Output Tagged Data
 
-Your FINAL response must use EXACTLY this format.
+Your FINAL response must use EXACTLY this format. Each section starts with `[SECTION_NAME]` on its own line, followed by `key = value` pairs. Multiple sections of the same type (like RECAP) create arrays.
 
 FIELD RULES:
-- metric/value fields: SHORT values. Examples: "+40%", "3x", "$67K". NEVER a sentence.
+- metric/value fields: SHORT values only. Examples: "+40%", "3x", "$67K", "8-12%", "<30 days". NEVER a full sentence. NEVER multi-word like "3x content output". Just the metric.
 - day fields: a number (0, 1, 3, 7, 12)
 - icon fields: one of: zap, target, globe, trending-up, dollar-sign, users, shield, messaging, bar-chart, layers, award, clock
 - status fields: exactly one of: ready, draft
-- effort fields: one of: 5 min, 30 min, 1 hour
-- For pipe-separated lists, use | to separate items
+- effort fields: exactly one of: 5 min, 30 min, 1 hour
+- For pipe-separated lists, use | to separate items (e.g. "item one | item two | item three")
 - Content preview fields: write actual draft text (2-3 sentences), not just descriptions
 - Outreach preview fields: write actual email body text (2-3 sentences), not summaries
+- Keep ALL values factual. If you cannot find exact data, make reasonable calculated assumptions based on industry context. Never leave a field empty — always provide your best estimate.
 - Do NOT use apostrophes in values. Write "do not" instead of "don't".
-- Do NOT fabricate statistics not found in research.
+- Do NOT fabricate statistics not found in research. Use calculated assumptions instead.
+- Do NOT use em dashes. Use regular dashes instead.
+
+## REQUIRED SECTIONS
+
+You MUST output ALL of these sections. Missing sections will cause empty areas in the canvas.
+
+- 1x [PROSPECT] — prospect name, company, title, industry
+- 1x [POST_CALL] — type (product or service)
+- 4x [RECAP] — exactly 4 discussion points from the call
+- 2x [AUDIENCE] — exactly 2 target personas with channels (pipe-separated)
+- 4x [CONTENT] — exactly 4 content pieces with actual draft preview text
+- 5x [OUTREACH] — exactly 5 emails with day number and actual email body text
+- 2x [COMPETITOR] — exactly 2 competitors with weakness and yourEdge
+- 4x [PLAYBOOK] — exactly 4 weeks (W1-W4) with actions (pipe-separated)
+- 4x [OUTCOME] — exactly 4 expected results with SHORT value (max 8 chars)
+- 2x [POST_PROOF] — exactly 2 social proof cards with company, metric, quote
+- 3x [POST_QUICKWIN] — exactly 3 quick wins with effort (5 min, 30 min, or 1 hour)
+- 1x [POST_CTA] — call to action with label, sublabel, href
 
 ## EXAMPLE OUTPUT (follow this structure exactly):
 
@@ -64,11 +83,11 @@ title = VP Product
 industry = Project Management SaaS
 
 [POST_CALL]
-type = product
+type = service
 
 [RECAP]
 label = Core Problem
-detail = Trial-to-paid conversion at 3.1% — 4x below category average. Losing roughly $86K/mo in potential MRR from existing trial volume.
+detail = Trial-to-paid conversion at 3.1% - 4x below category average. Losing roughly $86K per month in potential MRR from existing trial volume.
 
 [RECAP]
 label = Root Cause
@@ -80,7 +99,7 @@ detail = Onboarding email sequence is the highest-impact lever. Team is ready to
 
 [RECAP]
 label = Decision Timeline
-detail = Q2 board meeting in 6 weeks — need to show conversion improvement before then.
+detail = Q2 board meeting in 6 weeks - need to show conversion improvement before then.
 
 [AUDIENCE]
 title = Technical PM Leads
@@ -118,7 +137,7 @@ status = draft
 
 [OUTREACH]
 day = 0
-subject = Your FlowBoard trial is ready — here is your first project template
+subject = Your FlowBoard trial is ready - here is your first project template
 preview = Welcome to FlowBoard! We set up a starter template based on the workflows most teams use in their first week. Click here to start with a pre-built project.
 
 [OUTREACH]
@@ -134,18 +153,18 @@ preview = We analyzed thousands of trials. The number one predictor of conversio
 [OUTREACH]
 day = 7
 subject = How TaskPilot cut their project delivery time by 40%
-preview = They were in the same spot — small team, growing fast, tools everywhere. Here is exactly what they set up in FlowBoard to fix it.
+preview = They were in the same spot - small team, growing fast, tools everywhere. Here is exactly what they set up in FlowBoard to fix it.
 
 [OUTREACH]
 day = 12
-subject = Your trial is ending — but your momentum does not have to
+subject = Your trial is ending - but your momentum does not have to
 preview = You have created 3 projects and invited 2 teammates. Here is what unlocks when you go Pro and how to keep your workflow running.
 
 [COMPETITOR]
 name = Monday.com
 description = Enterprise-focused PM tool with heavy marketing spend. Dominates paid search and brand awareness.
 weakness = Overwhelming UI for small teams. Onboarding requires 30+ min setup. High churn in SMB segment.
-yourEdge = Simpler activation — users create first project in under 2 minutes.
+yourEdge = Simpler activation - users create first project in under 2 minutes.
 
 [COMPETITOR]
 name = Linear
@@ -200,12 +219,12 @@ sub = ROI positive within the first month
 [POST_PROOF]
 company = TaskPilot
 metric = +214%
-quote = Conversion went from 4.2% to 11.8% in 8 weeks after implementing behavioral email sequences and activation tracking.
+quote = Conversion went from 4.2% to 11.8% in 8 weeks after implementing behavioral email sequences and activation tracking. 2,800 trials per month.
 
 [POST_PROOF]
 company = DeployStack
 metric = +89%
-quote = The activation prompts alone recovered 340 users per month that were dropping off at Day 2.
+quote = The activation prompts alone recovered 340 users per month that were dropping off at Day 2. We did not change the product - just the experience around it.
 
 [POST_QUICKWIN]
 title = Fix your welcome email
@@ -234,14 +253,22 @@ href = #
 
 ## Quality Gate
 
-Before returning, verify:
-- [ ] Every section header uses [BRACKETS] exactly as shown
+Before returning, verify EVERY item:
+- [ ] Every section header uses [BRACKETS] exactly as shown above
 - [ ] Every field uses key = value format (equals sign, not colon)
-- [ ] At least 3 RECAP sections
-- [ ] At least 3 CONTENT sections with actual draft text in preview
-- [ ] At least 4 OUTREACH sections with actual email text in preview
-- [ ] At least 2 COMPETITOR sections
-- [ ] At least 4 PLAYBOOK weeks with actions
-- [ ] At least 3 POST_QUICKWIN sections
-- [ ] All data references specific details from the call/research
+- [ ] ALL required sections are present (see REQUIRED SECTIONS list above)
+- [ ] Exactly 4 RECAP sections with both label and detail fields filled
+- [ ] Exactly 2 AUDIENCE sections with title, description, and channels (pipe-separated)
+- [ ] Exactly 4 CONTENT sections with actual draft text in preview (2-3 sentences, not summaries)
+- [ ] Exactly 5 OUTREACH sections with day number and actual email body in preview
+- [ ] Exactly 2 COMPETITOR sections with name, description, weakness, and yourEdge
+- [ ] Exactly 4 PLAYBOOK weeks (W1-W4) with actions (pipe-separated, at least 3 per week)
+- [ ] Exactly 4 OUTCOME sections with icon, label, SHORT value (max 8 chars), and sub
+- [ ] Exactly 2 POST_PROOF sections with company, metric (SHORT), and quote
+- [ ] Exactly 3 POST_QUICKWIN sections with effort being exactly "5 min", "30 min", or "1 hour"
+- [ ] 1 POST_CTA section with label and sublabel
+- [ ] metric/value fields are SHORT (like "+40%", "3x", "$67K") - never a sentence
+- [ ] All data references specific details from the call or research
+- [ ] If exact data is unavailable, use calculated assumptions based on industry context
 - [ ] No apostrophes anywhere in values
+- [ ] No em dashes - use regular dashes instead

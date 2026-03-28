@@ -702,17 +702,42 @@ export default function PostCallBlueprint(rawProps: Record<string, any>) {
   const preparedBy = rawProps.preparedBy || rawProps.prepared_by;
   const date = rawProps.date;
   const type = (rawProps.type || "service") as "product" | "service";
-  const recap = rawProps.recap || rawProps.callRecap || rawProps.call_recap || rawProps.whatWeDiscussed;
-  const audience = rawProps.audience || rawProps.targetAudience || rawProps.target_audience || rawProps.personas;
-  const content = rawProps.content || rawProps.contentSprint || rawProps.content_sprint;
-  const outreach = rawProps.outreach || rawProps.outreachSequence || rawProps.outreach_sequence || rawProps.emails;
-  const competitors = rawProps.competitors || rawProps.competitiveIntel || rawProps.competitive_intel;
-  const rawPlaybook = rawProps.playbook || rawProps.growthPlaybook || rawProps.growth_playbook;
-  const playbook = Array.isArray(rawPlaybook) ? rawPlaybook.slice(0, 4) : rawPlaybook;
-  const rawOutcomes = rawProps.outcomes || rawProps.expectedOutcomes || rawProps.expected_outcomes;
-  const outcomes = Array.isArray(rawOutcomes) ? rawOutcomes.slice(0, 4) : rawOutcomes;
-  const proof = rawProps.proof || rawProps.socialProof || rawProps.social_proof || rawProps.testimonials;
-  const quickWins = rawProps.quickWins || rawProps.quick_wins;
+
+  // Arrays: resolve, filter empties, cap lengths
+  const rawRecap = rawProps.recap || rawProps.callRecap || rawProps.call_recap || rawProps.whatWeDiscussed || [];
+  const recap = Array.isArray(rawRecap) ? rawRecap.filter((r: RecapPoint) => r.label && r.detail) : [];
+
+  const rawAudience = rawProps.audience || rawProps.targetAudience || rawProps.target_audience || rawProps.personas || [];
+  const audience = Array.isArray(rawAudience) ? rawAudience.filter((a: AudiencePersona) => a.title) : [];
+
+  const rawContent = rawProps.content || rawProps.contentSprint || rawProps.content_sprint || [];
+  const content = Array.isArray(rawContent) ? rawContent.filter((c: ContentPiece) => c.title && c.preview) : [];
+
+  const rawOutreach = rawProps.outreach || rawProps.outreachSequence || rawProps.outreach_sequence || rawProps.emails || [];
+  const outreach = Array.isArray(rawOutreach) ? rawOutreach.filter((o: OutreachEmail) => o.subject && o.preview) : [];
+
+  const rawCompetitors = rawProps.competitors || rawProps.competitiveIntel || rawProps.competitive_intel || [];
+  const competitors = Array.isArray(rawCompetitors) ? rawCompetitors.filter((c: CompetitorCard) => c.name) : [];
+
+  const rawPlaybook = rawProps.playbook || rawProps.growthPlaybook || rawProps.growth_playbook || [];
+  const playbook = Array.isArray(rawPlaybook)
+    ? rawPlaybook.slice(0, 4).map((w: PlaybookWeek) => ({
+        ...w,
+        actions: Array.isArray(w.actions) ? w.actions.filter(Boolean) : [],
+      }))
+    : [];
+
+  const rawOutcomes = rawProps.outcomes || rawProps.expectedOutcomes || rawProps.expected_outcomes || [];
+  const outcomes = Array.isArray(rawOutcomes)
+    ? rawOutcomes.slice(0, 4).filter((o: OutcomeCard) => o.label && o.value)
+    : [];
+
+  const rawProof = rawProps.proof || rawProps.socialProof || rawProps.social_proof || rawProps.testimonials || [];
+  const proof = Array.isArray(rawProof) ? rawProof.filter((p: ProofCard) => p.company && p.quote) : [];
+
+  const rawQuickWins = rawProps.quickWins || rawProps.quick_wins || [];
+  const quickWins = Array.isArray(rawQuickWins) ? rawQuickWins.slice(0, 3).filter((w: QuickWin) => w.title) : [];
+
   const cta = rawProps.cta;
   return (
     <div className="w-full space-y-10">
@@ -725,31 +750,31 @@ export default function PostCallBlueprint(rawProps: Record<string, any>) {
       />
 
       {/* 2. Context Recap */}
-      {recap && <ContextRecap points={recap} />}
+      {recap.length > 0 && <ContextRecap points={recap} />}
 
       {/* 3. Audience Map */}
-      {audience && <AudienceMap personas={audience} />}
+      {audience.length > 0 && <AudienceMap personas={audience} />}
 
       {/* 4. Content Sprint */}
-      {content && <ContentSprint pieces={content} />}
+      {content.length > 0 && <ContentSprint pieces={content} />}
 
       {/* 5. Outreach Sequence */}
-      {outreach && <OutreachSequence emails={outreach} />}
+      {outreach.length > 0 && <OutreachSequence emails={outreach} />}
 
       {/* 6. Competitive Intel */}
-      {competitors && <CompetitiveIntel competitors={competitors} />}
+      {competitors.length > 0 && <CompetitiveIntel competitors={competitors} />}
 
       {/* 7. Growth Playbook */}
-      {playbook && <GrowthPlaybook weeks={playbook} />}
+      {playbook.length > 0 && <GrowthPlaybook weeks={playbook} />}
 
       {/* 8. Expected Outcomes */}
-      {outcomes && <ExpectedOutcomes outcomes={outcomes} />}
+      {outcomes.length > 0 && <ExpectedOutcomes outcomes={outcomes} />}
 
       {/* 9. Social Proof */}
-      {proof && <SocialProof cards={proof} />}
+      {proof.length > 0 && <SocialProof cards={proof} />}
 
       {/* 10. Quick Wins */}
-      {quickWins && <QuickWins wins={quickWins} />}
+      {quickWins.length > 0 && <QuickWins wins={quickWins} />}
 
       {/* 11. CTA */}
       {cta && <CtaSection cta={cta} />}

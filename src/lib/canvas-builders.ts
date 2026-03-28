@@ -383,9 +383,19 @@ export function buildPostCallBlueprint(
   const outcomes = getSections(sections, "OUTCOME");
   const proofs = getSections(sections, "POST_PROOF");
   const quickWins = getSections(sections, "POST_QUICKWIN");
-  const cta = getSection(sections, "POST_CTA");
+  const rawCta = getSection(sections, "POST_CTA");
+
+  // Fallback: try CTA without POST_ prefix
+  const cta = Object.keys(rawCta).length > 0 ? rawCta : getSection(sections, "CTA");
 
   const companyName = str(extractCompanyName(sections), "Prospect");
+
+  // Debug logging for diagnosing empty fields
+  console.log(`[PostCallBlueprint Builder] Sections found: ${sections.map(s => s.type).join(", ")}`);
+  console.log(`[PostCallBlueprint Builder] RECAP: ${recaps.length}, AUDIENCE: ${audiences.length}, CONTENT: ${contents.length}`);
+  console.log(`[PostCallBlueprint Builder] OUTREACH: ${outreaches.length}, COMPETITOR: ${competitors.length}, PLAYBOOK: ${playbook.length}`);
+  console.log(`[PostCallBlueprint Builder] OUTCOME: ${outcomes.length}, POST_PROOF: ${proofs.length}, POST_QUICKWIN: ${quickWins.length}`);
+  console.log(`[PostCallBlueprint Builder] POST_CTA fields:`, Object.keys(cta));
 
   return {
     type: "post_call_blueprint",
@@ -395,36 +405,36 @@ export function buildPostCallBlueprint(
       date,
       type: (str(meta.type, "service")) as "product" | "service",
       recap: recaps.map(r => ({
-        label: tryStr(r.fields, "Discussion Point", "label", "title"),
-        detail: tryStr(r.fields, "", "detail", "description", "summary"),
+        label: tryStr(r.fields, "Discussion Point", "label", "title", "name"),
+        detail: tryStr(r.fields, "", "detail", "description", "summary", "insight"),
       })),
       audience: audiences.map(a => ({
-        title: str(a.fields.title, "Target Persona"),
-        description: str(a.fields.description, ""),
+        title: tryStr(a.fields, "Target Persona", "title", "name", "persona"),
+        description: tryStr(a.fields, "", "description", "detail", "summary"),
         channels: pipeList(a.fields.channels).length > 0
           ? pipeList(a.fields.channels)
           : [str(a.fields.channel, "LinkedIn")],
       })),
       content: contents.map(c => ({
-        title: str(c.fields.title, "Content Piece"),
-        platform: str(c.fields.platform, "LinkedIn"),
-        preview: tryStr(c.fields, "", "preview", "description", "body"),
+        title: tryStr(c.fields, "Content Piece", "title", "name", "headline"),
+        platform: tryStr(c.fields, "LinkedIn", "platform", "channel"),
+        preview: tryStr(c.fields, "", "preview", "description", "body", "text"),
         status: (str(c.fields.status, "ready")) as "ready" | "draft",
       })),
       outreach: outreaches.map(o => ({
         day: num(o.fields.day, 0),
-        subject: str(o.fields.subject, "Follow-up"),
-        preview: tryStr(o.fields, "", "preview", "body", "description"),
+        subject: tryStr(o.fields, "Follow-up", "subject", "title", "headline"),
+        preview: tryStr(o.fields, "", "preview", "body", "description", "text"),
       })),
       competitors: competitors.map(c => ({
-        name: str(c.fields.name, "Competitor"),
-        description: str(c.fields.description, ""),
-        weakness: str(c.fields.weakness, ""),
-        yourEdge: tryStr(c.fields, "", "yourEdge", "your_edge", "edge", "advantage"),
+        name: tryStr(c.fields, "Competitor", "name", "company", "title"),
+        description: tryStr(c.fields, "", "description", "detail", "summary"),
+        weakness: tryStr(c.fields, "", "weakness", "gap", "limitation"),
+        yourEdge: tryStr(c.fields, "", "yourEdge", "your_edge", "edge", "advantage", "strength"),
       })),
       playbook: playbook.slice(0, 4).map(pb => ({
         week: str(pb.fields.week, "W1"),
-        title: str(pb.fields.title, "Phase"),
+        title: tryStr(pb.fields, "Phase", "title", "name", "label"),
         actions: tryPipeList(pb.fields, "actions", "items", "tasks", "action"),
       })),
       outcomes: outcomes.slice(0, 4).map(o => ({
@@ -438,15 +448,15 @@ export function buildPostCallBlueprint(
         metric: shortMetric(pr.fields.metric) || shortMetric(pr.fields.value, ""),
         quote: tryStr(pr.fields, "", "quote", "testimonial", "text"),
       })),
-      quickWins: quickWins.map(qw => ({
-        title: str(qw.fields.title, "Quick Win"),
-        description: str(qw.fields.description, ""),
+      quickWins: quickWins.slice(0, 3).map(qw => ({
+        title: tryStr(qw.fields, "Quick Win", "title", "name"),
+        description: tryStr(qw.fields, "", "description", "detail", "summary"),
         effort: str(qw.fields.effort, "30 min"),
       })),
       cta: {
-        label: str(cta.label, "Get Started"),
-        sublabel: str(cta.sublabel, ""),
-        href: str(cta.href, "#"),
+        label: tryStr(cta, "Get Started", "label", "title", "text"),
+        sublabel: tryStr(cta, "", "sublabel", "subtitle", "description", "note"),
+        href: tryStr(cta, "#", "href", "url", "link"),
       },
     },
   };
