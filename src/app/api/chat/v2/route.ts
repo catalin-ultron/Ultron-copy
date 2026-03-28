@@ -20,6 +20,7 @@ import type { SkillProgressCallback } from "@/lib/skills/engine";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
 import { parseSections, buildLeadMagnet, buildSalesBlueprint, buildPostCallBlueprint } from "@/lib/canvas-builders";
 import { profileToPromptContext } from "@/lib/profile-presets";
+import { compressConversation } from "@/lib/skills/memory";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -473,24 +474,53 @@ export async function POST(req: Request) {
       last.content = message;
     }
 
-    // Trim to last 10 turns to control context size and cost.
-    // Keeps the most recent and relevant context without sending the entire history.
-    const MAX_HISTORY_TURNS = 10;
-    if (messages.length > MAX_HISTORY_TURNS) {
-      messages.splice(0, messages.length - MAX_HISTORY_TURNS);
-      // Ensure first message is a user message (Anthropic requires it)
-      if (messages[0]?.role === "assistant") {
-        messages.shift();
+    // ── Conversation Compression ────────────────────────────────────────
+    // Instead of hard-cutting old messages, compress them into a summary
+    // using Haiku. The model always sees:
+    //   1. Compressed context of everything old (key facts, decisions)
+    //   2. Full content of recent messages (last 10 turns)
+    // The user never sees this — it's internal to the API payload.
+    const COMPRESSION_THRESHOLD = 12; // Start compressing after 12 turns
+    const RECENT_MESSAGES_TO_KEEP = 10; // Keep last 10 turns verbatim
+    let compressedContext = "";
+
+    if (messages.length > COMPRESSION_THRESHOLD) {
+      try {
+        const { compressed, recentMessages } = await compressConversation(
+          messages as Array<{ role: "user" | "assistant" | "system"; content: string }>,
+          { maxRecentMessages: RECENT_MESSAGES_TO_KEEP }
+        );
+
+        if (compressed.compressedCount > 0) {
+          compressedContext = compressed.content;
+          // Replace messages array with only recent ones
+          messages.length = 0;
+          for (const m of recentMessages) {
+            if (m.role === "user" || m.role === "assistant") {
+              messages.push({ role: m.role, content: m.content });
+            }
+          }
+          console.log(`[Chat v2] Compressed ${compressed.compressedCount} old messages, keeping ${messages.length} recent`);
+        }
+      } catch (err) {
+        console.warn("[Chat v2] Compression failed, falling back to hard trim:", err);
+        // Fallback: hard trim like before
+        messages.splice(0, messages.length - RECENT_MESSAGES_TO_KEEP);
       }
     }
 
-    // Ensure messages start with user (Anthropic requirement)
+    // Ensure first message is a user message (Anthropic requires it)
     if (messages.length > 0 && messages[0].role !== "user") {
       messages.shift();
     }
 
     // ── Build system prompt ─────────────────────────────────────────────
     let systemPrompt = buildSystemPrompt(profile, integrationContext, isFreeUser, templateData, canvasType);
+
+    // Inject compressed conversation context (from older messages)
+    if (compressedContext) {
+      systemPrompt += `\n\n${compressedContext}`;
+    }
 
     // Canvas mode
     if (canvasType) {
@@ -1344,8 +1374,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                     await addMemory(
                       "ULTRON",
                       summaryText,
-                      ["session-summary", "auto"],
-                      { conversationId: convId, messageCount: msgCount },
+                      ["session-summary", "auto", "working"],
+                      { conversationId: convId, messageCount: msgCount, layer: "working" },
                       userId
                     );
                   }

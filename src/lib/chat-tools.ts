@@ -153,7 +153,7 @@ export const CHAT_TOOLS = [
     function: {
       name: "search_memories",
       description:
-        "Search the agent memory system for past insights, research, decisions, or context. Uses semantic (meaning-based) search. Good for finding what agents have learned previously about a topic.",
+        "Search the agent memory system for past insights, research, decisions, or context. Uses semantic (meaning-based) search. Memory layers: 'profile' = user/company identity & preferences, 'working' = active tasks/deals/sessions, 'knowledge' = research/insights/market intel.",
       parameters: {
         type: "object",
         properties: {
@@ -164,6 +164,11 @@ export const CHAT_TOOLS = [
           agent: {
             type: "string",
             description: "Filter by agent name (e.g. 'cortex', 'specter'). Omit to search all.",
+          },
+          layer: {
+            type: "string",
+            enum: ["profile", "working", "knowledge"],
+            description: "Filter by memory layer: 'profile' for user/company info, 'working' for active tasks, 'knowledge' for research. Omit to search all.",
           },
           limit: {
             type: "number",
@@ -1971,11 +1976,15 @@ async function searchMemoriesTool(
   const query = (args.query as string) || "";
   const limit = Math.min((args.limit as number) || 5, 15);
   const agent = (args.agent as string) || undefined;
+  const layer = (args.layer as string) || undefined;
+  // If a layer filter is specified, pass it as a tag filter
+  const tags = layer ? [layer] : undefined;
 
   try {
     const memories = await searchMemories(query, {
       limit,
       agent,
+      tags,
       userId: ctx.userId,
       threshold: 0.4,
     });

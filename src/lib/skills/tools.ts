@@ -266,7 +266,7 @@ const TOOL_DEFINITIONS: Record<ToolName, ToolDefinition> = {
   save_memory: {
     name: "save_memory",
     description:
-      "Save an important fact, decision, or insight to the user's memory for future reference.",
+      "Save an important fact, decision, or insight to the user's memory for future reference. Use layer to categorize: 'profile' for user/company identity, 'working' for active tasks/deals/sessions, 'knowledge' for research/insights/learnings.",
     input_schema: {
       type: "object",
       properties: {
@@ -276,6 +276,11 @@ const TOOL_DEFINITIONS: Record<ToolName, ToolDefinition> = {
           type: "array",
           items: { type: "string" },
           description: "Tags for categorization",
+        },
+        layer: {
+          type: "string",
+          enum: ["profile", "working", "knowledge"],
+          description: "Memory layer: 'profile' = user/company identity & preferences, 'working' = active tasks/deals/pipeline, 'knowledge' = research/insights/market intel. Default: 'knowledge'.",
         },
       },
       required: ["text", "agent"],
@@ -644,11 +649,17 @@ const TOOL_EXECUTORS: Record<
   },
 
   save_memory: async (input, ctx) => {
+    const tags = (input.tags as string[]) || [];
+    const layer = (input.layer as string) || "knowledge";
+    // Always include the memory layer as a tag for filtering
+    if (!tags.includes(layer)) {
+      tags.push(layer);
+    }
     return internalPost("/api/mc/memory", {
       action: "add",
       agent: (input.agent as string) || "skill",
       text: (input.text as string) || "",
-      tags: (input.tags as string[]) || [],
+      tags,
       userId: ctx.userId,
     }, ctx.workspaceCode);
   },
