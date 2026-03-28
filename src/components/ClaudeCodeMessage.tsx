@@ -555,10 +555,11 @@ function DocDownloadButton({ payload }: { payload: string }) {
     try {
       const res = await fetch("/api/generate-doc", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed),
       });
-      if (!res.ok) throw new Error("Generation failed");
+      if (!res.ok) throw new Error(`Generation failed (${res.status})`);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
@@ -627,6 +628,7 @@ function DeckCarousel({ payload }: { payload: string }) {
 
       const res = await fetch("/api/generate-doc", {
         method: "POST",
+        credentials: "include",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           type: "pdf",
@@ -634,7 +636,7 @@ function DeckCarousel({ payload }: { payload: string }) {
           content: { sections, slideImages: slides.map(s => s.image) },
         }),
       });
-      if (!res.ok) throw new Error("PDF generation failed");
+      if (!res.ok) throw new Error(`PDF generation failed (${res.status})`);
       const blob = await res.blob();
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");

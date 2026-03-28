@@ -134,14 +134,37 @@ function ExportToolbar({
   const capture = useCallback(async () => {
     const el = containerRef.current;
     if (!el) return null;
+
+    // Force all Framer Motion animations to their final state before capture.
+    // This prevents elements being captured mid-animation (opacity: 0, transform: translateY).
+    const animated = el.querySelectorAll("[style]");
+    const savedStyles: { el: HTMLElement; style: string }[] = [];
+    animated.forEach((node) => {
+      const htmlNode = node as HTMLElement;
+      const st = htmlNode.style;
+      // Save original inline style
+      savedStyles.push({ el: htmlNode, style: htmlNode.getAttribute("style") || "" });
+      // Force visibility: override opacity and transform
+      if (st.opacity && parseFloat(st.opacity) < 1) st.opacity = "1";
+      if (st.transform) st.transform = "none";
+    });
+
     const html2canvas = (await import("html2canvas")).default;
-    return html2canvas(el, {
+    const canvas = await html2canvas(el, {
       backgroundColor: "#0a0a0a",
       scale: 2,
       useCORS: true,
+      logging: false,
       // Ignore the toolbar itself so it doesn't appear in the export
       ignoreElements: (element: Element) => element.getAttribute("data-export-toolbar") === "true",
     });
+
+    // Restore original inline styles
+    savedStyles.forEach(({ el: node, style }) => {
+      node.setAttribute("style", style);
+    });
+
+    return canvas;
   }, [containerRef]);
 
   const exportPng = useCallback(async () => {
