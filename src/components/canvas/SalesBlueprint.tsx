@@ -918,15 +918,110 @@ function NextStepsSection({ data }: { data: NextStepsData }) {
 }
 
 // ---------------------------------------------------------------------------
+// Data normalizer — Claude generates varying structures
+// ---------------------------------------------------------------------------
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintProps> {
+  const prospectName = raw.prospectName || raw.prospect_name || raw.prospect?.name || raw.company || "Prospect";
+
+  // Situation: normalize field names
+  let situation: SituationData | undefined;
+  const rawSit = raw.situation || raw.current_state || raw.currentState;
+  if (rawSit) {
+    situation = {
+      metric: rawSit.metric || rawSit.stat || rawSit.value || "",
+      label: rawSit.label || rawSit.context || rawSit.description || "",
+      benchmark: typeof rawSit.benchmark === "number" ? rawSit.benchmark : parseInt(rawSit.benchmark) || 0,
+      benchmarkLabel: rawSit.benchmarkLabel || rawSit.benchmark_label || rawSit.benchmarkContext || "",
+      summary: rawSit.summary || rawSit.insight || rawSit.detail || "",
+    };
+  }
+
+  // Opportunities: normalize confidence + field names
+  const rawOpps: unknown[] = raw.opportunities || raw.growth_levers || raw.levers || [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const opportunities: OpportunityData[] = rawOpps.map((o: any) => ({
+    title: o.title || o.name || "",
+    insight: o.insight || o.description || o.detail || "",
+    projectedImpact: o.projectedImpact || o.projected_impact || o.impact || "",
+    confidence: (o.confidence || "medium").toLowerCase().replace("very ", "") as "high" | "medium" | "low",
+    dataPoints: o.dataPoints || o.data_points || o.evidence,
+    icon: o.icon,
+  }));
+
+  // Approach: might be "approach" or "processSteps" or "steps"
+  const rawApproach: unknown[] = raw.approach || raw.processSteps || raw.process_steps || raw.steps || [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const approach: ApproachStep[] = rawApproach.map((s: any, i: number) => ({
+    step: s.step || i + 1,
+    title: s.title || s.name || "",
+    description: s.description || s.detail || "",
+    duration: s.duration || s.timeline,
+  }));
+
+  // Outcomes
+  const rawOutcomes: unknown[] = raw.outcomes || raw.expected_outcomes || [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const outcomes: OutcomeData[] = rawOutcomes.map((o: any) => ({
+    icon: o.icon,
+    label: o.label || o.title || o.name || "",
+    value: o.value || o.metric || "",
+    sub: o.sub || o.subtitle || o.detail,
+  }));
+
+  // CostOfInaction
+  let costOfInaction: CostOfInactionData | undefined;
+  const rawCoi = raw.costOfInaction || raw.cost_of_inaction || raw.whyNow || raw.why_now;
+  if (rawCoi) {
+    costOfInaction = {
+      headline: rawCoi.headline || rawCoi.title || "Why Act Now",
+      points: rawCoi.points || rawCoi.items || rawCoi.reasons || [],
+    };
+  }
+
+  // NextSteps
+  let nextSteps: NextStepsData | undefined;
+  const rawNext = raw.nextSteps || raw.next_steps || raw.afterThisCall;
+  if (rawNext) {
+    nextSteps = {
+      headline: rawNext.headline || rawNext.title || "Next Steps",
+      deliverables: rawNext.deliverables || rawNext.items || rawNext.actions || [],
+      timeline: rawNext.timeline,
+      note: rawNext.note,
+    };
+  }
+
+  return {
+    prospectName: String(prospectName),
+    preparedBy: raw.preparedBy || raw.prepared_by,
+    date: raw.date,
+    marketInsight: raw.marketInsight || raw.market_insight || raw.theShift || raw.the_shift,
+    situation,
+    opportunities,
+    landscape: raw.landscape,
+    demo: raw.demo,
+    approach: approach.length > 0 ? approach : undefined,
+    outcomes: outcomes.length > 0 ? outcomes : undefined,
+    testimonials: raw.testimonials || raw.socialProof || raw.social_proof,
+    evidence: raw.evidence,
+    costOfInaction,
+    nextSteps,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Main Component
 // ---------------------------------------------------------------------------
 
-export default function SalesBlueprint({
-  prospectName = "Prospect",
-  preparedBy,
-  date,
-  marketInsight,
-  situation,
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default function SalesBlueprint(rawProps: Record<string, any>) {
+  const {
+    prospectName = "Prospect",
+    preparedBy,
+    date,
+    marketInsight,
+    situation,
   opportunities = [],
   landscape,
   demo,
@@ -936,7 +1031,7 @@ export default function SalesBlueprint({
   evidence,
   costOfInaction,
   nextSteps,
-}: Partial<SalesBlueprintProps>) {
+} = normalizeSalesProps(rawProps);
   return (
     <div className="w-full space-y-10">
       {/* 1. Cover */}

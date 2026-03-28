@@ -431,22 +431,97 @@ function ProcessFlow({ steps }: { steps: ProcessStep[] }) {
 }
 
 // ---------------------------------------------------------------------------
+// Data normalizer — Claude generates varying structures. This maps them
+// to the shape the component expects.
+// ---------------------------------------------------------------------------
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function normalizeProps(raw: Record<string, any>): Partial<LeadMagnetProps> {
+  // Headline: might be string or {text, subtext}
+  let headline = raw.headline ?? raw.title ?? "Lead Magnet";
+  let subheadline = raw.subheadline ?? raw.subtitle;
+  if (typeof headline === "object" && headline !== null) {
+    subheadline = subheadline || headline.subtext || headline.subtitle;
+    headline = headline.text || headline.title || "Lead Magnet";
+  }
+
+  // preparedFor: might be string or nested in prospect object
+  let preparedFor = raw.preparedFor ?? raw.prepared_for;
+  if (!preparedFor && raw.prospect) {
+    preparedFor = typeof raw.prospect === "string" ? raw.prospect : raw.prospect.name || raw.prospect.company;
+  }
+  preparedFor = preparedFor || "Prospect";
+
+  // Hook: normalize field names
+  let hook: HookData | undefined;
+  const rawHook = raw.hook;
+  if (rawHook) {
+    hook = {
+      metric: rawHook.metric || rawHook.stat || rawHook.value || "",
+      label: rawHook.label || rawHook.context || rawHook.description || "",
+      benchmark: typeof rawHook.benchmark === "number" ? rawHook.benchmark : parseInt(rawHook.benchmark) || 0,
+      benchmarkLabel: rawHook.benchmarkLabel || rawHook.benchmark_label || rawHook.benchmarkContext || "",
+      insight: rawHook.insight || rawHook.context || rawHook.detail || "",
+    };
+  }
+
+  // QuickWins: normalize impact from string to number
+  const rawWins: unknown[] = raw.quickWins || raw.quick_wins || raw.wins || [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const quickWins: QuickWin[] = rawWins.map((w: any) => ({
+    title: w.title || w.name || "",
+    metric: w.metric || w.value || "",
+    description: w.description || w.detail || w.summary || "",
+    icon: w.icon,
+    impact: typeof w.impact === "number" ? w.impact :
+            w.impact === "Very High" ? 95 : w.impact === "High" ? 85 :
+            w.impact === "Medium" ? 65 : w.impact === "Low" ? 40 : 70,
+  }));
+
+  // Impact: normalize structure
+  let impact: ImpactData | undefined;
+  const rawImpact = raw.impact;
+  if (rawImpact && rawImpact.currentValue !== undefined && rawImpact.phases) {
+    impact = rawImpact;
+  }
+
+  // Process: might be "process" or "processSteps"
+  const process: ProcessStep[] = raw.process || raw.processSteps || raw.process_steps || raw.steps || [];
+
+  return {
+    headline: String(headline),
+    subheadline: subheadline ? String(subheadline) : undefined,
+    preparedFor: String(preparedFor),
+    preparedBy: raw.preparedBy || raw.prepared_by,
+    date: raw.date,
+    hook,
+    quickWins,
+    impact,
+    process,
+    proof: raw.proof,
+    cta: raw.cta,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Main Component
 // ---------------------------------------------------------------------------
 
-export default function LeadMagnet({
-  headline = "Lead Magnet",
-  subheadline,
-  preparedFor = "Prospect",
-  preparedBy,
-  date,
-  hook,
-  quickWins = [],
-  impact,
-  process = [],
-  proof,
-  cta,
-}: Partial<LeadMagnetProps>) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default function LeadMagnet(rawProps: Record<string, any>) {
+  const {
+    headline = "Lead Magnet",
+    subheadline,
+    preparedFor = "Prospect",
+    preparedBy,
+    date,
+    hook,
+    quickWins = [],
+    impact,
+    process = [],
+    proof,
+    cta,
+  } = normalizeProps(rawProps);
   return (
     <div className="w-full space-y-8">
       {/* ── HERO ─────────────────────────────────────── */}

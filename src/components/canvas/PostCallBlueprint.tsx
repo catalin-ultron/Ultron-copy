@@ -693,22 +693,23 @@ function CtaSection({ cta }: { cta: { label: string; sublabel?: string; href?: s
 // Main Component
 // ---------------------------------------------------------------------------
 
-export default function PostCallBlueprint({
-  prospectName,
-  preparedBy,
-  date,
-  type = "service",
-  recap,
-  audience,
-  content,
-  outreach,
-  competitors,
-  playbook,
-  outcomes,
-  proof,
-  quickWins,
-  cta,
-}: PostCallBlueprintProps) {
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export default function PostCallBlueprint(rawProps: Record<string, any>) {
+  // Normalize snake_case and variant field names from Claude
+  const prospectName = rawProps.prospectName || rawProps.prospect_name || rawProps.prospect?.name || rawProps.company || "Prospect";
+  const preparedBy = rawProps.preparedBy || rawProps.prepared_by;
+  const date = rawProps.date;
+  const type = (rawProps.type || "service") as "product" | "service";
+  const recap = rawProps.recap || rawProps.callRecap || rawProps.call_recap || rawProps.whatWeDiscussed;
+  const audience = rawProps.audience || rawProps.targetAudience || rawProps.target_audience || rawProps.personas;
+  const content = rawProps.content || rawProps.contentSprint || rawProps.content_sprint;
+  const outreach = rawProps.outreach || rawProps.outreachSequence || rawProps.outreach_sequence || rawProps.emails;
+  const competitors = rawProps.competitors || rawProps.competitiveIntel || rawProps.competitive_intel;
+  const playbook = rawProps.playbook || rawProps.growthPlaybook || rawProps.growth_playbook;
+  const outcomes = rawProps.outcomes || rawProps.expectedOutcomes || rawProps.expected_outcomes;
+  const proof = rawProps.proof || rawProps.socialProof || rawProps.social_proof || rawProps.testimonials;
+  const quickWins = rawProps.quickWins || rawProps.quick_wins;
+  const cta = rawProps.cta;
   return (
     <div className="w-full space-y-10">
       {/* 1. Header */}
