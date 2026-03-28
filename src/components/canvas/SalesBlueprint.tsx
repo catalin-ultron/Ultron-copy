@@ -470,6 +470,7 @@ function OpportunityCard({
   opp: OpportunityData;
   index: number;
 }) {
+  if (!opp.title && !opp.insight) return null;
   const Icon = resolveIcon(opp.icon);
   const conf = confidenceConfig[opp.confidence?.toLowerCase() as keyof typeof confidenceConfig] || confidenceConfig.medium;
 

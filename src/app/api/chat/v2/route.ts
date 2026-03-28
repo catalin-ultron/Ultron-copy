@@ -1167,10 +1167,13 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   }
                 }
 
-                // Cap tool results to prevent runaway context growth across rounds
-                // run_skill results need more room — they contain research data that
-                // feeds canvas generation in the next turn
-                const MAX_TOOL_RESULT_CHARS = tb.name === "run_skill" ? 6000 : 1500;
+                // Cap tool results to prevent runaway context growth across rounds.
+                // run_skill results for agent requests need the full output —
+                // truncation causes downstream canvas generation to have empty fields.
+                const MAX_TOOL_RESULT_CHARS =
+                  tb.name === "run_skill" && isAgentRequest ? 16000 :
+                  tb.name === "run_skill" ? 8000 :
+                  1500;
                 const truncatedResult = toolResultForModel.length > MAX_TOOL_RESULT_CHARS
                   ? toolResultForModel.slice(0, MAX_TOOL_RESULT_CHARS) + "\n...[truncated]"
                   : toolResultForModel;

@@ -280,6 +280,9 @@ function QuickWinCard({ win, index }: QuickWinCardProps) {
   const Icon = resolveIcon(win.icon);
   const impactFill = win.impact ?? 70;
 
+  // Don't render empty cards — if title and description are both missing, skip
+  if (!win.title && !win.description) return null;
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 14 }}
