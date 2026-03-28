@@ -485,7 +485,7 @@ function GrowthPlaybook({ weeks }: { weeks: PlaybookWeek[] }) {
               </h4>
             </div>
             <ul className="space-y-1.5">
-              {w.actions.map((a) => (
+              {w.actions.filter(Boolean).map((a) => (
                 <li key={a} className="flex items-start gap-2">
                   <ArrowRight className="w-3 h-3 text-[#DA4E24]/50 flex-shrink-0 mt-0.5" />
                   <span className="text-xs font-body text-white/65 leading-relaxed">
@@ -506,13 +506,15 @@ function GrowthPlaybook({ weeks }: { weeks: PlaybookWeek[] }) {
 // ---------------------------------------------------------------------------
 
 function ExpectedOutcomes({ outcomes }: { outcomes: OutcomeCard[] }) {
-  if (!outcomes || outcomes.length === 0) return null;
+  // Filter out outcomes with empty label AND value
+  const filtered = (outcomes || []).filter(o => o.label && o.value);
+  if (filtered.length === 0) return null;
 
   return (
     <div>
       <SectionHeader icon={ArrowUpRight} label="Expected Outcomes" />
       <div className="grid grid-cols-2 gap-3">
-        {outcomes.map((o, i) => {
+        {filtered.map((o, i) => {
           const Icon = resolveIcon(o.icon);
           return (
             <motion.div
@@ -705,8 +707,10 @@ export default function PostCallBlueprint(rawProps: Record<string, any>) {
   const content = rawProps.content || rawProps.contentSprint || rawProps.content_sprint;
   const outreach = rawProps.outreach || rawProps.outreachSequence || rawProps.outreach_sequence || rawProps.emails;
   const competitors = rawProps.competitors || rawProps.competitiveIntel || rawProps.competitive_intel;
-  const playbook = rawProps.playbook || rawProps.growthPlaybook || rawProps.growth_playbook;
-  const outcomes = rawProps.outcomes || rawProps.expectedOutcomes || rawProps.expected_outcomes;
+  const rawPlaybook = rawProps.playbook || rawProps.growthPlaybook || rawProps.growth_playbook;
+  const playbook = Array.isArray(rawPlaybook) ? rawPlaybook.slice(0, 4) : rawPlaybook;
+  const rawOutcomes = rawProps.outcomes || rawProps.expectedOutcomes || rawProps.expected_outcomes;
+  const outcomes = Array.isArray(rawOutcomes) ? rawOutcomes.slice(0, 4) : rawOutcomes;
   const proof = rawProps.proof || rawProps.socialProof || rawProps.social_proof || rawProps.testimonials;
   const quickWins = rawProps.quickWins || rawProps.quick_wins;
   const cta = rawProps.cta;

@@ -460,14 +460,18 @@ function normalizeProps(raw: Record<string, any>): Partial<LeadMagnetProps> {
     hook = {
       metric: rawHook.metric || rawHook.stat || rawHook.value || "",
       label: rawHook.label || rawHook.context || rawHook.description || "",
-      benchmark: typeof rawHook.benchmark === "number" ? rawHook.benchmark : parseInt(rawHook.benchmark) || 0,
-      benchmarkLabel: rawHook.benchmarkLabel || rawHook.benchmark_label || rawHook.benchmarkContext || "",
+      benchmark: (() => {
+        const b = typeof rawHook.benchmark === "number" ? rawHook.benchmark : parseInt(rawHook.benchmark) || 0;
+        return b > 0 ? b : 25; // Default to 25 for visible gauge
+      })(),
+      benchmarkLabel: rawHook.benchmarkLabel || rawHook.benchmark_label || rawHook.benchmarkContext || "Industry Average",
       insight: rawHook.insight || rawHook.context || rawHook.detail || "",
     };
   }
 
-  // QuickWins: normalize impact from string to number
-  const rawWins: unknown[] = raw.quickWins || raw.quick_wins || raw.wins || [];
+  // QuickWins: normalize impact from string to number, cap at 3
+  const rawWinsAll: unknown[] = raw.quickWins || raw.quick_wins || raw.wins || [];
+  const rawWins: unknown[] = rawWinsAll.slice(0, 3);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const quickWins: QuickWin[] = rawWins.map((w: any) => ({
     title: w.title || w.name || "",
@@ -591,7 +595,7 @@ export default function LeadMagnet(rawProps: Record<string, any>) {
           </div>
 
           {/* Gauge */}
-          <BenchmarkGauge value={hook.benchmark ?? 0} benchmarkLabel={hook.benchmarkLabel ?? ""} />
+          <BenchmarkGauge value={hook.benchmark ?? 25} benchmarkLabel={hook.benchmarkLabel ?? "Industry Average"} />
 
           {/* Insight */}
           <div className="flex items-start gap-3 pt-1">
