@@ -77,6 +77,14 @@ const apiKeyIntegrations: IntegrationDef[] = [
     inputPlaceholder: "n8n instance URL (e.g. https://your-name.app.n8n.cloud)",
     secondInputPlaceholder: "API key (Settings > API in n8n)",
   },
+  {
+    provider: "stripe",
+    name: "Stripe",
+    description: "Track payments, invoices, and subscription revenue",
+    icon: <CreditCard className="w-5 h-5 text-white" />,
+    category: "Automation",
+    inputPlaceholder: "sk_live_... or sk_test_...",
+  },
 ];
 
 // OAuth integrations (not API key based)
@@ -105,13 +113,6 @@ const placeholderIntegrations: IntegrationDef[] = [
     description: "Connect your Salesforce CRM for deal and contact sync",
     icon: <Users className="w-5 h-5 text-white" />,
     category: "CRM",
-  },
-  {
-    provider: "stripe",
-    name: "Stripe",
-    description: "Track payments, invoices, and subscription data",
-    icon: <CreditCard className="w-5 h-5 text-white" />,
-    category: "Automation",
   },
 ];
 
