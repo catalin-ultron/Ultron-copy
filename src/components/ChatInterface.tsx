@@ -3023,21 +3023,16 @@ export default function ChatInterface({
                   </div>
                 </div>
                 {/* Sales Copilot + Publishing channels row */}
-                <div className="flex items-center gap-3 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)] flex-wrap">
+                <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)] flex-wrap">
                   <button
                     type="button"
                     onClick={() => { setCopilotOpen(!copilotOpen); setCanvasOpen(false); setSessionsModalOpen(false); }}
-                    className={cn(
-                      "flex items-center gap-1.5 text-sm px-2.5 py-1 rounded-md transition-colors",
-                      copilotOpen
-                        ? "bg-[#DA4E24]/[0.10] border border-[#DA4E24]/20 text-[#DA4E24] font-medium"
-                        : "text-[rgba(255,255,255,0.5)] hover:text-white"
-                    )}
+                    className="flex items-center gap-2 transition-colors"
                   >
-                    <Target className="w-3.5 h-3.5" />
-                    <span>Sales Copilot</span>
+                    <Target className={cn("w-3.5 h-3.5", copilotOpen ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.4)]")} />
+                    <span className={cn("text-sm font-medium", copilotOpen ? "text-white" : "text-[rgba(255,255,255,0.5)]")}>Sales Copilot</span>
                     <div className={cn(
-                      "w-7 h-4 rounded-full relative transition-colors ml-1",
+                      "w-7 h-4 rounded-full relative transition-colors",
                       copilotOpen ? "bg-[#DA4E24]" : "bg-[rgba(255,255,255,0.15)]"
                     )}>
                       <div className={cn(
@@ -3048,7 +3043,7 @@ export default function ChatInterface({
                   </button>
                   {profileData?.platforms && profileData.platforms.length > 0 && (
                     <>
-                      <div className="w-px h-4 bg-[rgba(255,255,255,0.08)]" />
+                      <div className="w-px h-4 bg-[rgba(255,255,255,0.08)] mx-1" />
                       <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
                       <span className="text-sm text-[rgba(255,255,255,0.5)]">Publishing channels:</span>
                       <div className="flex items-center gap-1.5">
