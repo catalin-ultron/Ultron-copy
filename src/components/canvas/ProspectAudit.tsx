@@ -457,11 +457,6 @@ export default function ProspectAudit({
   insights,
   recommendations,
 }: ProspectAuditProps) {
-  // Calculate dimension averages for the header stats
-  const _avgScore =
-    dimensions.length > 0
-      ? Math.round(dimensions.reduce((s, d) => s + d.score, 0) / dimensions.length)
-      : overallScore;
   const criticalCount = dimensions.filter((d) => d.score < 45).length;
   const strongCount = dimensions.filter((d) => d.score >= 70).length;
 
