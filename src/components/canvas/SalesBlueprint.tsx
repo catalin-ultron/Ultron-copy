@@ -23,6 +23,10 @@ import {
   Package,
   Shield,
   LineChart,
+  DollarSign,
+  Award,
+  Rocket,
+  Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { brand, surface, status, text as textTokens, tpl } from "./shared/tokens";
@@ -164,6 +168,11 @@ const ICON_MAP: Record<string, React.ElementType> = {
   "line-chart": LineChart,
   package: Package,
   "arrow-up-right": ArrowUpRight,
+  "dollar-sign": DollarSign,
+  award: Award,
+  rocket: Rocket,
+  search: Search,
+  clock: Clock,
 };
 
 function resolveIcon(name?: string): React.ElementType {
@@ -522,7 +531,8 @@ function OpportunityCard({
           Projected Impact
         </span>
         <motion.span
-          className="text-2xl font-heading font-bold text-[#DA4E24] tabular-nums"
+          className="text-2xl font-heading font-bold text-[#DA4E24] tabular-nums max-w-[140px] text-right truncate"
+          title={opp.projectedImpact}
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{
@@ -966,12 +976,14 @@ function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintPr
   const rawOutcomesInput = raw.outcomes || raw.expected_outcomes || [];
   const rawOutcomes: unknown[] = Array.isArray(rawOutcomesInput) ? rawOutcomesInput : [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const outcomes: OutcomeData[] = rawOutcomes.map((o: any) => ({
-    icon: o.icon,
-    label: o.label || o.title || o.name || "",
-    value: o.value || o.metric || "",
-    sub: o.sub || o.subtitle || o.detail,
-  }));
+  const outcomes: OutcomeData[] = rawOutcomes
+    .map((o: any) => ({
+      icon: o.icon,
+      label: o.label || o.title || o.name || "",
+      value: o.value || o.metric || o.result || "",
+      sub: o.sub || o.subtitle || o.detail || o.description || "",
+    }))
+    .filter((o: OutcomeData) => o.label || o.value);
 
   // CostOfInaction
   let costOfInaction: CostOfInactionData | undefined;
