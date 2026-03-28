@@ -331,16 +331,17 @@ const SalesCopilot = React.forwardRef<HTMLDivElement, SalesCopilotProps>(
                 Next Steps
               </button>
 
-              {/* Add Note */}
+              {/* Summary */}
               <button
-                onClick={() => {
-                  const input = document.getElementById("copilot-note-input");
-                  if (input) input.focus();
-                }}
+                onClick={() =>
+                  onSendToChat(
+                    `Summarize the key takeaways from my call with ${prospectName} so far. I need a concise summary I can use for follow-up.`
+                  )
+                }
                 className="flex items-center gap-2 px-3 py-2.5 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] transition-colors text-xs font-medium text-[rgba(255,255,255,0.7)]"
               >
                 <PenLine size={14} />
-                Add Note
+                Summary
               </button>
             </div>
           </div>
@@ -374,9 +375,15 @@ const SalesCopilot = React.forwardRef<HTMLDivElement, SalesCopilotProps>(
                 {notes.map((note, i) => (
                   <div
                     key={i}
-                    className="px-3 py-1.5 rounded-md bg-[rgba(255,255,255,0.03)] text-xs text-[rgba(255,255,255,0.6)] leading-relaxed"
+                    className="flex items-start justify-between gap-2 px-3 py-1.5 rounded-md bg-[rgba(255,255,255,0.03)] group"
                   >
-                    {note}
+                    <span className="text-xs text-[rgba(255,255,255,0.6)] leading-relaxed">{note}</span>
+                    <button
+                      onClick={() => setNotes((prev) => prev.filter((_, idx) => idx !== i))}
+                      className="shrink-0 mt-0.5 text-[rgba(255,255,255,0.2)] hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                    >
+                      <X size={12} />
+                    </button>
                   </div>
                 ))}
               </div>

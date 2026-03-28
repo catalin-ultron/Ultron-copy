@@ -3018,25 +3018,13 @@ export default function ChatInterface({
                     <span className="text-xs text-[rgba(255,255,255,0.5)] pl-[22px]">{STRATEGIES.find(p => p.id === profileData?.strategy)?.sub || "Select your strategy"}</span>
                   </div>
                 </div>
-                {/* Platforms row + Sales Copilot toggle */}
-                <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)] flex-wrap">
-                  {profileData?.platforms && profileData.platforms.length > 0 && (
-                    <>
-                      <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                      <span className="text-sm text-[rgba(255,255,255,0.5)]">Publishing channels:</span>
-                      <div className="flex items-center gap-1.5">
-                        {Array.from(new Set(profileData.platforms.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()))).map(p => (
-                          <span key={p} className="text-sm px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-white font-medium">{p}</span>
-                        ))}
-                      </div>
-                      <div className="w-px h-4 bg-[rgba(255,255,255,0.08)]" />
-                    </>
-                  )}
+                {/* Sales Copilot + Publishing channels row */}
+                <div className="flex items-center gap-3 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)] flex-wrap">
                   <button
                     type="button"
                     onClick={() => { setCopilotOpen(!copilotOpen); setCanvasOpen(false); setSessionsModalOpen(false); }}
                     className={cn(
-                      "flex items-center gap-1.5 text-sm px-2 py-0.5 rounded-md transition-colors",
+                      "flex items-center gap-1.5 text-sm px-2.5 py-1 rounded-md transition-colors",
                       copilotOpen
                         ? "bg-[#DA4E24]/[0.10] border border-[#DA4E24]/20 text-[#DA4E24] font-medium"
                         : "text-[rgba(255,255,255,0.5)] hover:text-white"
@@ -3045,15 +3033,27 @@ export default function ChatInterface({
                     <Target className="w-3.5 h-3.5" />
                     <span>Sales Copilot</span>
                     <div className={cn(
-                      "w-6 h-3.5 rounded-full relative transition-colors",
+                      "w-7 h-4 rounded-full relative transition-colors ml-1",
                       copilotOpen ? "bg-[#DA4E24]" : "bg-[rgba(255,255,255,0.15)]"
                     )}>
                       <div className={cn(
-                        "absolute top-0.5 w-2.5 h-2.5 rounded-full bg-white transition-all",
-                        copilotOpen ? "left-3" : "left-0.5"
+                        "absolute top-0.5 w-3 h-3 rounded-full bg-white transition-all",
+                        copilotOpen ? "left-[14px]" : "left-0.5"
                       )} />
                     </div>
                   </button>
+                  {profileData?.platforms && profileData.platforms.length > 0 && (
+                    <>
+                      <div className="w-px h-4 bg-[rgba(255,255,255,0.08)]" />
+                      <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                      <span className="text-sm text-[rgba(255,255,255,0.5)]">Publishing channels:</span>
+                      <div className="flex items-center gap-1.5">
+                        {Array.from(new Set(profileData.platforms.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()))).map(p => (
+                          <span key={p} className="text-sm px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-white font-medium">{p}</span>
+                        ))}
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}

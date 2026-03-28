@@ -188,7 +188,7 @@ function ImpactProjection({ data }: { data: ImpactData }) {
   const maxVal = Math.max(...allCols.map((c) => c.value)) * 1.15;
 
   // Layout — using HTML/CSS for clean text rendering with our fonts
-  const chartH = 260;
+  const chartH = 220;
   const hPct = (v: number) => Math.max(4, (v / maxVal) * 100);
 
   return (
@@ -212,7 +212,7 @@ function ImpactProjection({ data }: { data: ImpactData }) {
           surface.normal.bg,
         )}
       >
-        <div className="p-6">
+        <div className="p-6 pb-4">
           {/* Y-axis + chart area */}
           <div className="flex gap-3">
             {/* Y-axis labels */}
@@ -256,7 +256,7 @@ function ImpactProjection({ data }: { data: ImpactData }) {
                 </div>
               )}
 
-              {/* Columns — ladder style */}
+              {/* Columns — ladder style, NO text inside */}
               <div className="absolute inset-0 flex items-end gap-[3px]">
                 {allCols.map((col, i) => {
                   const isFirst = i === 0;
@@ -266,55 +266,40 @@ function ImpactProjection({ data }: { data: ImpactData }) {
                     : 0.06 + (i / (n - 1)) * 0.16;
 
                   return (
-                    <motion.div
-                      key={col.label}
-                      className="flex-1 rounded-t-lg relative flex flex-col items-center justify-end overflow-hidden"
-                      style={{
-                        backgroundColor: isFirst
-                          ? "rgba(255,255,255,0.04)"
-                          : `rgba(218, 78, 36, ${opacity})`,
-                        border: isFirst
-                          ? "1px solid rgba(255,255,255,0.06)"
-                          : `1px solid rgba(218, 78, 36, ${opacity + 0.06})`,
-                        borderBottom: "none",
-                      }}
-                      initial={{ height: 0 }}
-                      animate={{ height }}
-                      transition={{
-                        duration: 0.6,
-                        ease: "easeOut",
-                        delay: 0.2 + i * 0.1,
-                      }}
-                    >
-                      {/* Value — inside column near top */}
-                      <div className="absolute top-3 left-0 right-0 text-center">
+                    <div key={col.label} className="flex-1 relative flex flex-col items-end justify-end">
+                      {/* Value label — ABOVE column */}
+                      <div className="w-full text-center mb-2">
                         <span
                           className={cn(
-                            "text-base font-heading font-bold tabular-nums",
-                            isFirst ? "text-white/80" : "text-[#DA4E24]",
+                            "text-sm font-heading font-bold tabular-nums",
+                            isFirst ? "text-white/90" : "text-[#DA4E24]",
                           )}
                         >
                           {formatVal(col.value, unit)}
                         </span>
                       </div>
 
-                      {/* Label + title — inside column near bottom */}
-                      <div className="px-2 pb-3 text-center space-y-0.5 w-full">
-                        <p
-                          className={cn(
-                            "text-[11px] font-heading font-bold leading-tight",
-                            isFirst ? "text-white/70" : "text-[#DA4E24]/90",
-                          )}
-                        >
-                          {col.label}
-                        </p>
-                        {col.title && (
-                          <p className="text-[10px] font-heading font-medium text-white/50 leading-tight">
-                            {col.title}
-                          </p>
-                        )}
-                      </div>
-                    </motion.div>
+                      {/* Column bar */}
+                      <motion.div
+                        className="w-full rounded-t-lg"
+                        style={{
+                          backgroundColor: isFirst
+                            ? "rgba(255,255,255,0.04)"
+                            : `rgba(218, 78, 36, ${opacity})`,
+                          border: isFirst
+                            ? "1px solid rgba(255,255,255,0.06)"
+                            : `1px solid rgba(218, 78, 36, ${opacity + 0.06})`,
+                          borderBottom: "none",
+                        }}
+                        initial={{ height: 0 }}
+                        animate={{ height }}
+                        transition={{
+                          duration: 0.6,
+                          ease: "easeOut",
+                          delay: 0.2 + i * 0.1,
+                        }}
+                      />
+                    </div>
                   );
                 })}
               </div>
@@ -322,6 +307,30 @@ function ImpactProjection({ data }: { data: ImpactData }) {
               {/* Bottom axis */}
               <div className="absolute bottom-0 left-0 right-0 h-px bg-white/[0.08]" />
             </div>
+          </div>
+
+          {/* X-axis labels — BELOW the chart, outside columns */}
+          <div className="flex gap-[3px] mt-3" style={{ marginLeft: 60 }}>
+            {allCols.map((col, i) => {
+              const isFirst = i === 0;
+              return (
+                <div key={`label-${col.label}`} className="flex-1 text-center space-y-0.5">
+                  <p
+                    className={cn(
+                      "text-xs font-heading font-bold leading-tight",
+                      isFirst ? "text-white/80" : "text-[#DA4E24]",
+                    )}
+                  >
+                    {col.label}
+                  </p>
+                  {col.title && (
+                    <p className="text-[10px] font-heading font-medium text-white/50 leading-tight">
+                      {col.title}
+                    </p>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
