@@ -60,10 +60,10 @@ const INTEGRATIONS: {
   id: string;
   label: string;
   logo: string;
-  /** "none" = always available, "api_key" = paste key, "oauth" = redirect flow, "link" = external redirect */
-  authType: "none" | "api_key" | "oauth" | "link";
-  /** For "link" authType — external URL to redirect to */
-  linkUrl?: string;
+  /** "none" = always available, "api_key" = paste key, "oauth" = redirect flow */
+  authType: "none" | "api_key" | "oauth";
+  /** Placeholder text for API key input */
+  keyPlaceholder?: string;
 }[] = [
   { id: "brave", label: "Brave", logo: "/brave.png", authType: "none" },
   { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
@@ -71,11 +71,12 @@ const INTEGRATIONS: {
   { id: "apify", label: "Apify", logo: "/apify.png", authType: "none" },
   { id: "gmail", label: "Gmail", logo: "/gmail.png", authType: "oauth" },
   { id: "google_calendar", label: "Google Calendar", logo: "/meet.png", authType: "oauth" },
-  { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key" },
+  { id: "stripe", label: "Stripe", logo: "/hubspot.png", authType: "api_key", keyPlaceholder: "sk_live_... or sk_test_..." },
+  { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key", keyPlaceholder: "Instance URL + API key (JSON)" },
   { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
   { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
   { id: "notion", label: "Notion", logo: "/notion.png", authType: "oauth" },
-  { id: "slack", label: "Slack", logo: "/slack.png", authType: "oauth" },
+  { id: "slack", label: "Slack", logo: "/notion.png", authType: "oauth" },
 ];
 
 const CANVAS_TYPES: { id: string; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -1306,6 +1307,8 @@ export default function ChatInterface({
   const [connectApiKey, setConnectApiKey] = useState("");
   const [connectLoading, setConnectLoading] = useState(false);
   const [connectError, setConnectError] = useState("");
+  /** Tool context menu (right-click on connected tool) */
+  const [toolContextMenu, setToolContextMenu] = useState<string | null>(null);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
   const [activePill, setActivePill] = useState<string | null>(null);
   const [canvasOpen, setCanvasOpen] = useState(false);
@@ -1779,8 +1782,6 @@ export default function ChatInterface({
           // Clean up listener after 5 minutes
           setTimeout(() => window.removeEventListener("message", handler), 300000);
         })();
-      } else if (integ.authType === "link" && integ.linkUrl) {
-        window.open(integ.linkUrl, "_blank");
       }
       return;
     }
@@ -1835,6 +1836,21 @@ export default function ChatInterface({
       setConnectLoading(false);
     }
   }, [connectModal, connectApiKey, supabase]);
+
+  // Disconnect an integration
+  const handleDisconnectIntegration = useCallback(async (provider: string) => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      await fetch("/api/integrations/save", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+        body: JSON.stringify({ provider }),
+      });
+      setConnectedIntegrations(prev => { const n = new Set(prev); n.delete(provider); return n; });
+      setSelectedIntegrations(prev => { const n = new Set(prev); n.delete(provider); return n; });
+    } catch { /* silent */ }
+  }, []);
 
   // Fetch recent memories when panel opens
   const fetchMemories = useCallback(async () => {
@@ -3826,21 +3842,28 @@ export default function ChatInterface({
                             <div
                               className="absolute left-full bottom-0 pl-1 z-[60]"
                               onMouseEnter={() => setIntegrationsOpen(true)}
-                              onMouseLeave={() => setIntegrationsOpen(false)}
+                              onMouseLeave={() => { setIntegrationsOpen(false); setToolContextMenu(null); }}
                             >
-                              <div className="w-48 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] max-h-[320px] overflow-y-auto">
+                              <div className="w-56 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] max-h-[400px] overflow-y-auto">
                               {INTEGRATIONS.map((item, i) => {
                                 const isConnected = connectedIntegrations.has(item.id);
                                 const isSelected = selectedIntegrations.has(item.id);
                                 const needsAuth = item.authType !== "none" && !isConnected;
 
                                 return (
+                                <div key={item.id} className="relative">
                                 <button
-                                  key={item.id}
                                   type="button"
                                   onClick={(e) => { e.stopPropagation(); toggleIntegration(item.id); }}
+                                  onContextMenu={(e) => {
+                                    if (isConnected && item.authType !== "none") {
+                                      e.preventDefault();
+                                      e.stopPropagation();
+                                      setToolContextMenu(toolContextMenu === item.id ? null : item.id);
+                                    }
+                                  }}
                                   className={cn(
-                                    "w-full flex items-center gap-2.5 px-3.5 py-2 text-xs transition-colors hover:bg-[rgba(255,255,255,0.04)]",
+                                    "w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs transition-colors hover:bg-[rgba(255,255,255,0.04)]",
                                     isSelected ? "text-white" : needsAuth ? "text-[rgba(255,255,255,0.5)]" : "text-[rgba(255,255,255,0.85)]",
                                     i === 0 && "rounded-t-xl",
                                     i === INTEGRATIONS.length - 1 && "rounded-b-xl",
@@ -3849,8 +3872,23 @@ export default function ChatInterface({
                                 >
                                   <Image src={item.logo} alt="" width={32} height={32} unoptimized className={cn("rounded-sm flex-shrink-0 w-5 h-5", needsAuth && "opacity-50")} />
                                   <span className="flex-1 text-left">{item.label}</span>
+                                  {/* Status indicator */}
                                   {needsAuth ? (
-                                    <span className="w-3.5 h-3.5 rounded flex-shrink-0 flex items-center justify-center text-[rgba(255,255,255,0.4)] text-[10px] font-bold">+</span>
+                                    <span className="text-[10px] text-[rgba(255,255,255,0.3)] font-medium px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)]">Connect</span>
+                                  ) : isConnected && item.authType !== "none" ? (
+                                    <div className="flex items-center gap-1.5">
+                                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                                      <span className={cn(
+                                        "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
+                                        isSelected ? "bg-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.4)]" : "border-[rgba(255,255,255,0.15)] bg-transparent"
+                                      )}>
+                                        {isSelected && (
+                                          <svg width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+                                            <polyline points="20 6 9 17 4 12" />
+                                          </svg>
+                                        )}
+                                      </span>
+                                    </div>
                                   ) : (
                                     <span className={cn(
                                       "w-3.5 h-3.5 rounded flex-shrink-0 border flex items-center justify-center transition-colors",
@@ -3864,6 +3902,38 @@ export default function ChatInterface({
                                     </span>
                                   )}
                                 </button>
+                                {/* Context menu for connected integrations */}
+                                {toolContextMenu === item.id && isConnected && item.authType !== "none" && (
+                                  <div className="absolute right-0 top-full z-[70] w-36 bg-[#222] border border-[rgba(255,255,255,0.12)] rounded-lg shadow-[0_4px_16px_rgba(0,0,0,0.5)] py-1">
+                                    <button
+                                      type="button"
+                                      onClick={async (e) => {
+                                        e.stopPropagation();
+                                        setToolContextMenu(null);
+                                        // Reconnect: re-trigger the connect flow
+                                        toggleIntegration(item.id); // deselect first
+                                        setConnectedIntegrations(prev => { const n = new Set(prev); n.delete(item.id); return n; });
+                                        // Re-trigger connect after a tick
+                                        setTimeout(() => toggleIntegration(item.id), 100);
+                                      }}
+                                      className="w-full px-3 py-1.5 text-left text-[11px] text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.06)] flex items-center gap-2"
+                                    >
+                                      <Zap className="w-3 h-3" /> Reconnect
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={async (e) => {
+                                        e.stopPropagation();
+                                        setToolContextMenu(null);
+                                        await handleDisconnectIntegration(item.id);
+                                      }}
+                                      className="w-full px-3 py-1.5 text-left text-[11px] text-red-400/80 hover:bg-[rgba(255,255,255,0.06)] flex items-center gap-2"
+                                    >
+                                      <X className="w-3 h-3" /> Disconnect
+                                    </button>
+                                  </div>
+                                )}
+                                </div>
                                 );
                               })}
                               </div>
@@ -4042,19 +4112,32 @@ export default function ChatInterface({
 
 
       {/* API Key Connect Modal */}
-      {connectModal && (
+      {connectModal && (() => {
+        const integDef = INTEGRATIONS.find(i => i.id === connectModal.provider);
+        const placeholder = integDef?.keyPlaceholder || "Enter API key...";
+        const isStripe = connectModal.provider === "stripe";
+        return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setConnectModal(null)}>
           <div className="w-[400px] bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl p-6 shadow-2xl" onClick={e => e.stopPropagation()}>
             <h3 className="text-white text-sm font-semibold mb-1">Connect {connectModal.label}</h3>
-            <p className="text-[rgba(255,255,255,0.4)] text-xs mb-4">Paste your API key to enable {connectModal.label} tools.</p>
+            <p className="text-[rgba(255,255,255,0.4)] text-xs mb-4">
+              {isStripe
+                ? "Paste your Stripe secret key to sync revenue, subscriptions, and invoices."
+                : `Paste your API key to enable ${connectModal.label} tools.`}
+            </p>
+            {isStripe && (
+              <p className="text-[rgba(255,255,255,0.3)] text-[10px] mb-3 leading-relaxed">
+                Find your key at Stripe Dashboard → Developers → API keys. Use a restricted key with read permissions for maximum security.
+              </p>
+            )}
             <input
               type="password"
-              placeholder="Enter API key..."
+              placeholder={placeholder}
               value={connectApiKey}
               onChange={e => setConnectApiKey(e.target.value)}
               onKeyDown={e => e.key === "Enter" && handleConnectIntegration()}
               autoFocus
-              className="w-full bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] rounded-lg px-3 py-2.5 text-white text-sm placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.3)] mb-3"
+              className="w-full bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] rounded-lg px-3 py-2.5 text-white text-sm placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.3)] mb-3 font-mono"
             />
             {connectError && <p className="text-red-400 text-xs mb-3">{connectError}</p>}
             <div className="flex gap-2 justify-end">
@@ -4065,12 +4148,13 @@ export default function ChatInterface({
                 disabled={connectLoading || !connectApiKey.trim()}
                 className="px-4 py-1.5 text-xs bg-white text-black rounded-lg font-medium hover:bg-[rgba(255,255,255,0.9)] disabled:opacity-40 transition-colors"
               >
-                {connectLoading ? "Connecting..." : "Connect"}
+                {connectLoading ? "Validating..." : "Connect"}
               </button>
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </div>
   );
 }

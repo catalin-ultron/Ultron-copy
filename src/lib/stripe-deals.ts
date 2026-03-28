@@ -10,6 +10,13 @@ export function getStripe(): Stripe {
   return _stripe;
 }
 
+/** Create a Stripe instance from a user-provided API key (from integrations table) */
+export function getStripeWithKey(apiKey: string): Stripe {
+  return new Stripe(apiKey, {
+    apiVersion: "2026-01-28.clover",
+  });
+}
+
 // ─── Create or retrieve a Stripe customer for a deal contact ──────────────────
 
 export async function getOrCreateCustomer(
@@ -169,8 +176,8 @@ export type RevenueMetrics = {
   }>;
 };
 
-export async function getRevenueMetrics(): Promise<RevenueMetrics> {
-  const stripe = getStripe();
+export async function getRevenueMetrics(stripeOverride?: Stripe): Promise<RevenueMetrics> {
+  const stripe = stripeOverride || getStripe();
 
   // Get active subscriptions for MRR
   const activeSubs = await stripe.subscriptions.list({ status: "active", limit: 100 });

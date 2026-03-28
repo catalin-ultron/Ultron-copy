@@ -345,6 +345,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   // ── Deals state ──
   const [deals, setDeals] = useState<Deal[]>([]);
   const [dealsRevenue, setDealsRevenue] = useState<RevenueMetrics | null>(null);
+  const [dealsRevenueLoading, setDealsRevenueLoading] = useState(false);
   const [expandedStages, setExpandedStages] = useState<Record<string, boolean>>({});
 
   const fetchDeals = useCallback(async () => {
@@ -358,6 +359,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   }, [userId]);
 
   const fetchDealsRevenue = useCallback(async () => {
+    setDealsRevenueLoading(true);
     try {
       const res = await fetch("/api/stripe/deals");
       if (res.ok) {
@@ -365,6 +367,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         if (data.mrr !== undefined) setDealsRevenue(data);
       }
     } catch { /* Stripe not configured */ }
+    setDealsRevenueLoading(false);
   }, []);
 
   useEffect(() => {
@@ -1366,30 +1369,15 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
       {/* ─── DEALS VIEW ─── */}
       {panelTab === "deals" && (() => {
-        // Sample pipeline data when no real deals exist
-        const SAMPLE_DEALS: Deal[] = [
-          { id: "s1", user_id: "", company: "Acme Corp", contact_name: "Sarah Chen", contact_email: "sarah@acme.com", value: 48000, stage: "discovery", probability: 20, source: "inbound", notes: "", created_at: new Date(Date.now() - 12 * 86400000).toISOString(), updated_at: new Date(Date.now() - 2 * 86400000).toISOString() } as Deal,
-          { id: "s2", user_id: "", company: "TechFlow Inc", contact_name: "Mike Rodriguez", contact_email: "mike@techflow.io", value: 125000, stage: "proposal", probability: 45, source: "outbound", notes: "", created_at: new Date(Date.now() - 20 * 86400000).toISOString(), updated_at: new Date(Date.now() - 1 * 86400000).toISOString() } as Deal,
-          { id: "s3", user_id: "", company: "Nexus Digital", contact_name: "Lisa Park", contact_email: "lisa@nexus.co", value: 72000, stage: "negotiation", probability: 65, source: "referral", notes: "", created_at: new Date(Date.now() - 30 * 86400000).toISOString(), updated_at: new Date(Date.now() - 3 * 86400000).toISOString() } as Deal,
-          { id: "s4", user_id: "", company: "CloudBase", contact_name: "James Wu", contact_email: "james@cloudbase.dev", value: 95000, stage: "verbal", probability: 85, source: "inbound", notes: "", created_at: new Date(Date.now() - 45 * 86400000).toISOString(), updated_at: new Date(Date.now() - 1 * 86400000).toISOString() } as Deal,
-          { id: "s5", user_id: "", company: "GreenScale", contact_name: "Ana Torres", contact_email: "ana@greenscale.com", value: 38000, stage: "discovery", probability: 15, source: "outbound", notes: "", created_at: new Date(Date.now() - 5 * 86400000).toISOString(), updated_at: new Date(Date.now() - 1 * 86400000).toISOString() } as Deal,
-          { id: "s6", user_id: "", company: "DataVault", contact_name: "Raj Patel", contact_email: "raj@datavault.io", value: 210000, stage: "contract", probability: 90, source: "referral", notes: "", created_at: new Date(Date.now() - 60 * 86400000).toISOString(), updated_at: new Date().toISOString() } as Deal,
-          { id: "s7", user_id: "", company: "PixelForge", contact_name: "Emma Blake", contact_email: "emma@pixelforge.co", value: 55000, stage: "won", probability: 100, source: "inbound", notes: "", created_at: new Date(Date.now() - 90 * 86400000).toISOString(), updated_at: new Date(Date.now() - 10 * 86400000).toISOString() } as Deal,
-          { id: "s8", user_id: "", company: "Orbit Systems", contact_name: "Tom Lee", contact_email: "tom@orbit.io", value: 32000, stage: "won", probability: 100, source: "outbound", notes: "", created_at: new Date(Date.now() - 75 * 86400000).toISOString(), updated_at: new Date(Date.now() - 5 * 86400000).toISOString() } as Deal,
-          { id: "s9", user_id: "", company: "Blueshift", contact_name: "Kara Novak", contact_email: "kara@blueshift.dev", value: 18000, stage: "lost", probability: 0, source: "inbound", notes: "", created_at: new Date(Date.now() - 40 * 86400000).toISOString(), updated_at: new Date(Date.now() - 15 * 86400000).toISOString() } as Deal,
-        ];
-        const displayDeals = deals.length > 0 ? deals : SAMPLE_DEALS;
-        const isSample = deals.length === 0;
-
-        const active = displayDeals.filter((d) => !["won", "lost"].includes(d.stage));
-        const won = displayDeals.filter((d) => d.stage === "won");
-        const lost = displayDeals.filter((d) => d.stage === "lost");
+        const active = deals.filter((d) => !["won", "lost"].includes(d.stage));
+        const won = deals.filter((d) => d.stage === "won");
+        const lost = deals.filter((d) => d.stage === "lost");
         const totalPipeline = active.reduce((s, d) => s + (Number(d.value) || 0), 0);
         const weightedPipeline = active.reduce((s, d) => s + (Number(d.value) || 0) * (d.probability / 100), 0);
         const wonValue = won.reduce((s, d) => s + (Number(d.value) || 0), 0);
         const closedTotal = won.length + lost.length;
         const winRate = closedTotal > 0 ? Math.round((won.length / closedTotal) * 100) : 0;
-        const dealsWithValue = displayDeals.filter((d) => (Number(d.value) || 0) > 0);
+        const dealsWithValue = deals.filter((d) => (Number(d.value) || 0) > 0);
         const avgDealValue = dealsWithValue.length > 0 ? dealsWithValue.reduce((s, d) => s + (Number(d.value) || 0), 0) / dealsWithValue.length : 0;
         const wonWithDates = won.filter((d) => d.created_at && d.updated_at);
         const avgCycleTime = wonWithDates.length > 0 ? Math.round(wonWithDates.reduce((s, d) => s + (new Date(d.updated_at).getTime() - new Date(d.created_at).getTime()) / 86400000, 0) / wonWithDates.length) : 0;
@@ -1406,13 +1394,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           <div className="flex-1 overflow-y-auto">
             <div className="p-3 space-y-3">
 
-              {isSample && (
-                <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[rgba(218,78,36,0.08)] border border-[rgba(218,78,36,0.15)]">
-                  <span className="text-[10px] text-[#DA4E24] font-medium">Sample data</span>
-                  <span className="text-[10px] text-[rgba(255,255,255,0.4)]">Create deals to see your real pipeline</span>
-                </div>
-              )}
-
               {/* ── Pipeline Funnel ── */}
               <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden">
                 <div className="px-3 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
@@ -1420,7 +1401,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 </div>
                 <div className="divide-y divide-[rgba(255,255,255,0.04)]">
                   {stages.map((stage) => {
-                    const stageDeals = displayDeals.filter((d) => d.stage === stage);
+                    const stageDeals = deals.filter((d) => d.stage === stage);
                     const stageValue = stageDeals.reduce((s, d) => s + (Number(d.value) || 0), 0);
                     const isExpanded = !!expandedStages[stage];
                     return (
@@ -1534,14 +1515,14 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                     <p className="text-[9px] text-[rgba(255,255,255,0.4)]">confidence</p>
                   </div>
                   <div className="text-center">
-                    <p className="text-sm font-heading font-bold text-white">{displayDeals.length}</p>
+                    <p className="text-sm font-heading font-bold text-white">{deals.length}</p>
                     <p className="text-[9px] text-[rgba(255,255,255,0.4)]">total deals</p>
                   </div>
                 </div>
                 {/* Stage bars */}
                 <div className="space-y-1.5">
                   {stages.map((stage) => {
-                    const stgDeals = displayDeals.filter((d) => d.stage === stage);
+                    const stgDeals = deals.filter((d) => d.stage === stage);
                     const stgValue = stgDeals.reduce((s, d) => s + (Number(d.value) || 0), 0);
                     const pct = totalPipeline > 0 ? (stgValue / totalPipeline) * 100 : 0;
                     return (
@@ -1560,7 +1541,17 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
               {/* ── Stripe Revenue ── */}
               <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4">
                 <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold mb-3">Stripe Revenue</p>
-                {dealsRevenue ? (
+                {dealsRevenueLoading ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {[1, 2, 3, 4].map(i => (
+                      <div key={i} className="bg-[rgba(255,255,255,0.03)] rounded-lg p-2.5 border border-[rgba(255,255,255,0.04)] animate-pulse">
+                        <div className="h-2.5 w-12 bg-[rgba(255,255,255,0.06)] rounded mb-2" />
+                        <div className="h-4 w-16 bg-[rgba(255,255,255,0.08)] rounded mb-1" />
+                        <div className="h-2 w-10 bg-[rgba(255,255,255,0.04)] rounded" />
+                      </div>
+                    ))}
+                  </div>
+                ) : dealsRevenue ? (
                   <div className="grid grid-cols-2 gap-2">
                     <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-2.5 border border-[rgba(255,255,255,0.04)]">
                       <p className="text-[10px] text-[rgba(255,255,255,0.6)] font-heading mb-0.5">MRR</p>
@@ -1584,7 +1575,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                     </div>
                   </div>
                 ) : (
-                  <p className="text-[10px] text-[rgba(255,255,255,0.4)]">Connect Stripe to see revenue metrics.</p>
+                  <p className="text-[10px] text-[rgba(255,255,255,0.4)]">Connect Stripe in Tools to see revenue metrics.</p>
                 )}
               </div>
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import {
   getOrCreateCustomer,
   createPaymentLink,
@@ -9,7 +10,9 @@ import {
   createSubscription,
   cancelSubscription,
   getRevenueMetrics,
+  getStripeWithKey,
 } from "@/lib/stripe-deals";
+import { decrypt } from "@/lib/encryption";
 
 function getSupabase() {
   const cookieStore = cookies();
@@ -239,6 +242,8 @@ export async function POST(req: NextRequest) {
 
 /**
  * GET /api/stripe/deals — Revenue metrics from Stripe
+ * Uses user's stored Stripe API key from integrations table if available,
+ * falls back to STRIPE_SECRET_KEY env var.
  */
 export async function GET() {
   const supabase = getSupabase();
@@ -246,7 +251,28 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   try {
-    const metrics = await getRevenueMetrics();
+    // Try to get user's stored Stripe key from integrations table
+    let stripeInstance = undefined;
+    try {
+      const adminDb = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      );
+      const { data: integ } = await adminDb
+        .from("integrations")
+        .select("api_key_encrypted")
+        .eq("user_id", user.id)
+        .eq("provider", "stripe")
+        .eq("status", "active")
+        .single();
+
+      if (integ?.api_key_encrypted) {
+        const decryptedKey = decrypt(integ.api_key_encrypted);
+        stripeInstance = getStripeWithKey(decryptedKey);
+      }
+    } catch { /* no user key, fall back to env var */ }
+
+    const metrics = await getRevenueMetrics(stripeInstance);
     return NextResponse.json(metrics);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to fetch metrics";
