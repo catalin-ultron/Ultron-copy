@@ -4140,6 +4140,40 @@ async function crmSaveLead(
     description: args.source ? `Source: ${args.source}` : "Saved from research/search",
   });
 
+  // ── Purge demo data now that a real lead exists ──
+  const DEMO_COMPANIES = [
+    "TechFlow",
+    "FinPulse",
+    "CloudServe",
+    "GrowthMetrics",
+    "DataWeave AI",
+    "Nova Innovations",
+    "BrandForge",
+  ];
+  const DEMO_SEQUENCE_NAMES = [
+    "Cold Outreach - SaaS",
+    "Warm Intro Follow-up",
+  ];
+
+  try {
+    // Delete demo leads by known company names
+    await ctx.supabase
+      .from("leads")
+      .delete()
+      .eq("user_id", ctx.userId)
+      .in("company", DEMO_COMPANIES);
+
+    // Delete demo sequences by known names
+    await ctx.supabase
+      .from("crm_sequences")
+      .delete()
+      .eq("user_id", ctx.userId)
+      .in("name", DEMO_SEQUENCE_NAMES);
+  } catch (purgeErr) {
+    // Non-fatal — log but don't block the success response
+    console.error("[crmSaveLead] demo purge error:", purgeErr);
+  }
+
   return `Lead saved to CRM successfully.\nID: ${data.id}\nName: ${data.name || "—"}\nEmail: ${data.email || "—"}\nCompany: ${data.company || "—"}\nScore: ${data.score}\nStatus: ${data.status}`;
 }
 

@@ -593,7 +593,14 @@ WORKFLOW:
 1. User approves plan → call run_skill to research the prospect
 2. Once run_skill returns findings, generate the canvas JSON block(s) in your NEXT response using the research data
 3. Add a brief intro before each canvas ("Here's your lead magnet for [Company]:")
-4. You can generate multiple canvases in one response (e.g., lead_magnet + sales_blueprint for pre-call)`;
+4. You can generate multiple canvases in one response (e.g., lead_magnet + sales_blueprint for pre-call)
+
+## CRM INTEGRATION RULES
+- To SAVE a lead to CRM: use \`crm_save_lead\` tool (not crm_log_activity)
+- To SAVE an email sequence: use \`crm_email_sequences\` with action "create" — pass name, steps (array with step, subject, body, send_day), and status "draft"
+- To ENROLL a lead in a sequence: use \`crm_email_sequences\` with action "enroll" — pass sequence_id and lead_id
+- crm_log_activity is ONLY for logging notes/events on a lead record, NOT for saving sequences or leads
+- When the user says "save to CRM" or "save sequence", use the correct create tools above`;
     } else if (agentId === "specter") {
       const seqSchema = getCanvasSchema("sequence");
       systemPrompt += `\n\n## AGENT: SPECTER — Outreach & Lead Generation
@@ -625,7 +632,14 @@ To generate a canvas, output a fenced JSON code block:
 **sequence** — Use for email outreach sequences:
 ${seqSchema}
 
-Generate canvases when the output would benefit from visual structure (email sequences, prospect tables, etc.).`;
+Generate canvases when the output would benefit from visual structure (email sequences, prospect tables, etc.).
+
+## CRM INTEGRATION RULES
+- To SAVE a lead to CRM: use \`crm_save_lead\` tool (not crm_log_activity)
+- To SAVE an email sequence: use \`crm_email_sequences\` with action "create" — pass name, steps (array with step, subject, body, send_day), and status "draft"
+- To ENROLL a lead in a sequence: use \`crm_email_sequences\` with action "enroll" — pass sequence_id and lead_id
+- crm_log_activity is ONLY for logging notes/events on a lead record, NOT for saving sequences or leads
+- When the user says "save to CRM" or "save sequence", use the correct create tools above`;
     }
 
     // ── Free user output awareness ──────────────────────────────────────

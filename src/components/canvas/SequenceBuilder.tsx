@@ -1,12 +1,13 @@
 "use client";
 
-import React from "react";
-import { motion } from "framer-motion";
+import React, { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { cn } from "@/lib/utils";
 import {
   Mail,
   Clock,
   ChevronRight,
+  ChevronDown,
   Send,
   FileEdit,
   Zap,
@@ -22,6 +23,7 @@ interface SequenceStep {
   step: number;
   subject: string;
   preview: string;
+  body?: string;
   send_day: number;
   status?: "draft" | "active" | "sent";
 }
@@ -71,9 +73,22 @@ export default function SequenceBuilder({
   insights,
   recommendations,
 }: SequenceBuilderProps) {
+  const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
   const totalDays = steps.length > 0 ? steps[steps.length - 1].send_day : 0;
   const sentCount = steps.filter((s) => s.status === "sent").length;
   const activeCount = steps.filter((s) => s.status === "active").length;
+
+  const toggleStep = (stepNum: number) => {
+    setExpandedSteps((prev) => {
+      const next = new Set(prev);
+      if (next.has(stepNum)) {
+        next.delete(stepNum);
+      } else {
+        next.add(stepNum);
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="w-full space-y-5">
@@ -141,8 +156,10 @@ export default function SequenceBuilder({
                   "bg-gradient-to-br",
                   st.bg,
                   "hover:border-white/[0.12] hover:shadow-xl hover:shadow-black/20 transition-all duration-200 group",
+                  step.body && "cursor-pointer",
                 )}
                 style={{ borderTopWidth: 3, borderTopColor: st.color }}
+                onClick={() => step.body && toggleStep(step.step)}
               >
                 {/* Status header */}
                 <div
@@ -187,9 +204,55 @@ export default function SequenceBuilder({
                   <p className="text-[12px] font-semibold text-white leading-snug group-hover:text-white transition-colors">
                     {step.subject}
                   </p>
-                  <p className="text-[11px] text-white/70 leading-relaxed line-clamp-3 group-hover:text-white/80 transition-colors">
+                  <p
+                    className={cn(
+                      "text-[11px] text-white/70 leading-relaxed group-hover:text-white/80 transition-colors",
+                      !expandedSteps.has(step.step) && "line-clamp-3",
+                    )}
+                  >
                     {step.preview}
                   </p>
+
+                  {/* Expanded body */}
+                  <AnimatePresence initial={false}>
+                    {expandedSteps.has(step.step) && step.body && (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.2, ease: "easeOut" }}
+                        className="overflow-hidden"
+                      >
+                        <div
+                          className={cn(
+                            "mt-2 pt-2 border-t",
+                            surface.subtle.border,
+                          )}
+                        >
+                          <p className="text-[11px] text-white/60 leading-relaxed whitespace-pre-line">
+                            {step.body}
+                          </p>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+
+                  {/* Expand/collapse toggle */}
+                  {step.body && (
+                    <div className="flex items-center gap-1 pt-1">
+                      <ChevronDown
+                        className={cn(
+                          "w-3 h-3 text-white/40 transition-transform duration-200",
+                          expandedSteps.has(step.step) && "rotate-180",
+                        )}
+                      />
+                      <span className="text-[10px] text-white/40">
+                        {expandedSteps.has(step.step)
+                          ? "Collapse"
+                          : "Show full email"}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </motion.div>
 
