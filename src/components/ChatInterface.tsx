@@ -7,7 +7,7 @@ import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLA
 import { cn, formatCurrency } from "@/lib/utils";
 import { DEMO_DEALS } from "@/lib/demo-data";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, Sparkles, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
