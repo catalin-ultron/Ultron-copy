@@ -3,15 +3,6 @@
 import React from "react";
 import { motion } from "framer-motion";
 import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts";
-import {
   ArrowRight,
   Sparkles,
   TrendingUp,
@@ -51,17 +42,22 @@ interface QuickWin {
   impact?: number;
 }
 
-interface ImpactPoint {
+interface ImpactPhase {
   label: string;
-  current: number;
-  projected: number;
+  title: string;
+  value: number;
 }
 
 interface ImpactData {
   title?: string;
   subtitle?: string;
-  points: ImpactPoint[];
+  currentValue: number;
+  currentLabel?: string;
+  phases: ImpactPhase[];
   unit?: string;
+  yAxisLabel?: string;
+  milestoneValue?: number;
+  milestoneLabel?: string;
 }
 
 interface ProcessStep {
@@ -162,44 +158,35 @@ function BenchmarkGauge({
 }
 
 // ---------------------------------------------------------------------------
-// Impact Projection Chart (Recharts AreaChart)
+// Impact Projection — Staged column chart with growth story
 // ---------------------------------------------------------------------------
 
-const chartTooltipStyle = {
-  contentStyle: {
-    background: "#16161b",
-    border: "1px solid rgba(255,255,255,0.10)",
-    borderRadius: 10,
-    fontSize: 12,
-    fontFamily: "var(--font-heading, Outfit, sans-serif)",
-    color: "rgba(255,255,255,0.95)",
-    boxShadow: "0 8px 32px rgba(0,0,0,0.5)",
-    padding: "10px 14px",
-  },
-  itemStyle: { color: "rgba(255,255,255,0.90)", padding: "2px 0" },
-  cursor: { stroke: "rgba(255,255,255,0.08)" },
-};
-
-function formatAxisValue(value: number, unit?: string): string {
-  if (!unit && value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k`;
+function formatVal(value: number, unit?: string): string {
   if (unit === "$" && value >= 1000) return `$${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k`;
   if (unit === "$") return `$${value}`;
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k`;
   return String(value);
 }
 
 function ImpactProjection({ data }: { data: ImpactData }) {
-  const { points, unit = "" } = data;
-  if (!points || points.length === 0) return null;
+  const { phases, currentValue, unit = "", yAxisLabel, milestoneValue, milestoneLabel, currentLabel = "Now" } = data;
+  if (!phases || phases.length === 0) return null;
 
-  const chartData = points.map((p) => ({
-    name: p.label,
-    current: p.current,
-    projected: p.projected,
-  }));
+  // All values: current + each phase
+  const allValues = [currentValue, ...phases.map((p) => p.value)];
+  const maxVal = Math.max(...allValues);
+  const yMax = maxVal * 1.2;
 
-  // Compute max for Y domain
-  const maxVal = Math.max(...points.map((p) => Math.max(p.current, p.projected)));
-  const yDomainMax = Math.ceil(maxVal * 1.15);
+  // Chart layout
+  const totalCols = phases.length + 1; // +1 for "Now" column
+  // Opacity ramp for columns: increasing intensity
+  const opacities = phases.map((_, i) => 0.06 + (i / (phases.length - 1)) * 0.14);
+
+  // Y-axis tick values (4 ticks)
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(yMax * f));
+
+  // Height percentage for a value
+  const hPct = (v: number) => (v / yMax) * 100;
 
   return (
     <div className="space-y-4">
@@ -216,101 +203,123 @@ function ImpactProjection({ data }: { data: ImpactData }) {
       )}
 
       <div className={cn("rounded-xl border overflow-hidden", surface.normal.border, surface.normal.bg)}>
-        {/* Legend */}
-        <div className="flex items-center gap-6 px-6 pt-5 pb-2">
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-[2px] rounded-full bg-white/30" style={{ borderTop: "2px dashed rgba(255,255,255,0.30)" }} />
-            <span className="text-xs font-heading font-medium text-white/60">Current path</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-4 h-[3px] rounded-full bg-[#DA4E24]" />
-            <span className="text-xs font-heading font-medium text-white/60">With optimization</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <div className="w-3.5 h-3.5 rounded bg-[#DA4E24]/10 border border-[#DA4E24]/20" />
-            <span className="text-xs font-heading font-medium text-white/60">Opportunity gap</span>
-          </div>
-        </div>
+        <div className="p-6">
+          {/* Chart container */}
+          <div className="flex">
+            {/* Y-axis */}
+            <div className="flex flex-col justify-between pr-3 flex-shrink-0 w-14" style={{ height: 240 }}>
+              {yAxisLabel && (
+                <span className="text-[10px] font-heading font-semibold text-white/40 uppercase tracking-wider mb-1">
+                  {yAxisLabel}
+                </span>
+              )}
+              {[...yTicks].reverse().map((tick) => (
+                <span
+                  key={tick}
+                  className="text-xs font-heading font-medium text-white/50 tabular-nums text-right leading-none"
+                >
+                  {formatVal(tick, unit)}
+                </span>
+              ))}
+            </div>
 
-        {/* Chart */}
-        <div className="px-2 pb-2" style={{ height: 280 }}>
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData} margin={{ top: 16, right: 40, left: 10, bottom: 8 }}>
-              <defs>
-                <linearGradient id="projectedGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#DA4E24" stopOpacity={0.20} />
-                  <stop offset="100%" stopColor="#DA4E24" stopOpacity={0.02} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid
-                strokeDasharray="3 3"
-                stroke="rgba(255,255,255,0.05)"
-                vertical={false}
-              />
-              <XAxis
-                dataKey="name"
-                tick={{ fontSize: 13, fill: "rgba(255,255,255,0.65)", fontFamily: "var(--font-heading, Outfit, sans-serif)" }}
-                axisLine={{ stroke: "rgba(255,255,255,0.08)" }}
-                tickLine={false}
-                dy={8}
-              />
-              <YAxis
-                tick={{ fontSize: 11, fill: "rgba(255,255,255,0.50)", fontFamily: "var(--font-heading, Outfit, sans-serif)" }}
-                axisLine={false}
-                tickLine={false}
-                domain={[0, yDomainMax]}
-                tickFormatter={(v: number) => formatAxisValue(v, unit)}
-                width={48}
-              />
-              <Tooltip
-                contentStyle={chartTooltipStyle.contentStyle}
-                itemStyle={chartTooltipStyle.itemStyle}
-                cursor={chartTooltipStyle.cursor}
-                formatter={(value: number) => [
-                  unit === "$" ? `$${value.toLocaleString()}` : value.toLocaleString(),
-                ]}
-              />
-              {/* Projected area fill */}
-              <Area
-                type="monotone"
-                dataKey="projected"
-                stroke="#DA4E24"
-                strokeWidth={2.5}
-                fill="url(#projectedGrad)"
-                dot={{ r: 5, fill: "#DA4E24", stroke: "#0A0A0A", strokeWidth: 2 }}
-                activeDot={{ r: 7, fill: "#DA4E24", stroke: "#0A0A0A", strokeWidth: 2 }}
-                name="With optimization"
-              />
-              {/* Current line (no fill) */}
-              <Area
-                type="monotone"
-                dataKey="current"
-                stroke="rgba(255,255,255,0.30)"
-                strokeWidth={1.5}
-                strokeDasharray="6 4"
-                fill="none"
-                dot={{ r: 3, fill: "rgba(255,255,255,0.30)", stroke: "#0A0A0A", strokeWidth: 2 }}
-                activeDot={{ r: 5, fill: "rgba(255,255,255,0.50)", stroke: "#0A0A0A", strokeWidth: 2 }}
-                name="Current path"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
+            {/* Chart area */}
+            <div className="flex-1 relative" style={{ height: 240 }}>
+              {/* Horizontal grid lines */}
+              {yTicks.map((tick) => (
+                <div
+                  key={`grid-${tick}`}
+                  className="absolute left-0 right-0 border-t border-dashed border-white/[0.06]"
+                  style={{ bottom: `${hPct(tick)}%` }}
+                />
+              ))}
 
-        {/* Bottom summary: start → end values */}
-        <div className="flex items-center justify-between px-6 pb-5 pt-1 border-t border-white/[0.06]">
-          <div>
-            <span className="text-xs font-heading text-white/50">Starting at </span>
-            <span className="text-sm font-heading font-bold text-white">
-              {unit}{points[0].projected.toLocaleString()}
-            </span>
+              {/* Milestone line */}
+              {milestoneValue && (
+                <div
+                  className="absolute left-0 right-0 border-t-2 border-dashed border-[#DA4E24]/25 z-10"
+                  style={{ bottom: `${hPct(milestoneValue)}%` }}
+                >
+                  {milestoneLabel && (
+                    <span className="absolute right-0 -top-5 text-[10px] font-heading font-bold text-[#DA4E24]/60 uppercase tracking-wider">
+                      {milestoneLabel}
+                    </span>
+                  )}
+                </div>
+              )}
+
+              {/* Columns */}
+              <div className="absolute inset-0 flex">
+                {/* "Now" column */}
+                <div className="flex-1 relative flex flex-col justify-end items-center px-1">
+                  <motion.div
+                    className="w-full rounded-t-lg relative"
+                    style={{ backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderBottom: "none" }}
+                    initial={{ height: 0 }}
+                    animate={{ height: `${hPct(currentValue)}%` }}
+                    transition={{ duration: 0.6, ease: "easeOut", delay: 0.3 }}
+                  >
+                    {/* Value label at top of column */}
+                    <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs font-heading font-bold text-white/70 tabular-nums whitespace-nowrap">
+                      {formatVal(currentValue, unit)}
+                    </span>
+                  </motion.div>
+                </div>
+
+                {/* Phase columns */}
+                {phases.map((phase, i) => (
+                  <div key={phase.label} className="flex-1 relative flex flex-col justify-end items-center px-1">
+                    <motion.div
+                      className="w-full rounded-t-lg relative overflow-hidden"
+                      style={{
+                        backgroundColor: `rgba(218, 78, 36, ${opacities[i]})`,
+                        border: `1px solid rgba(218, 78, 36, ${opacities[i] + 0.08})`,
+                        borderBottom: "none",
+                      }}
+                      initial={{ height: 0 }}
+                      animate={{ height: `${hPct(phase.value)}%` }}
+                      transition={{ duration: 0.7, ease: "easeOut", delay: 0.4 + i * 0.12 }}
+                    >
+                      {/* Value label at top */}
+                      <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs font-heading font-bold text-[#DA4E24] tabular-nums whitespace-nowrap">
+                        {formatVal(phase.value, unit)}
+                      </span>
+                    </motion.div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Bottom axis line */}
+              <div className="absolute bottom-0 left-0 right-0 h-px bg-white/[0.10]" />
+            </div>
           </div>
-          <ArrowRight className="w-4 h-4 text-[#DA4E24]/60" />
-          <div>
-            <span className="text-xs font-heading text-white/50">Projected </span>
-            <span className="text-sm font-heading font-bold text-[#DA4E24]">
-              {unit}{points[points.length - 1].projected.toLocaleString()}
-            </span>
+
+          {/* X-axis labels (below chart) */}
+          <div className="flex mt-3" style={{ paddingLeft: 56 }}>
+            {/* "Now" label */}
+            <div className="flex-1 text-center px-1">
+              <span className="inline-block px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.08] text-[11px] font-heading font-bold text-white/70">
+                {currentLabel}
+              </span>
+            </div>
+            {/* Phase labels */}
+            {phases.map((phase, i) => (
+              <div key={phase.label} className="flex-1 text-center px-1 space-y-1.5">
+                <span
+                  className="inline-block px-2.5 py-1 rounded-md text-[11px] font-heading font-bold"
+                  style={{
+                    backgroundColor: `rgba(218, 78, 36, ${0.08 + i * 0.04})`,
+                    border: `1px solid rgba(218, 78, 36, ${0.15 + i * 0.05})`,
+                    color: "#DA4E24",
+                  }}
+                >
+                  {phase.label}
+                </span>
+                <p className="text-[11px] font-heading font-medium text-white/60 leading-tight">
+                  {phase.title}
+                </p>
+              </div>
+            ))}
           </div>
         </div>
       </div>

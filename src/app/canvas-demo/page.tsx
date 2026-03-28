@@ -2013,14 +2013,16 @@ const leadMagnetAgencyData = {
     title: "Projected Weekly Reservations",
     subtitle: "Based on results from 12 similar restaurant projects over the past 18 months.",
     unit: "",
-    points: [
-      { label: "Now", current: 45, projected: 45 },
-      { label: "Month 1", current: 47, projected: 68 },
-      { label: "Month 2", current: 48, projected: 89 },
-      { label: "Month 3", current: 46, projected: 112 },
-      { label: "Month 4", current: 44, projected: 128 },
-      { label: "Month 6", current: 43, projected: 145 },
+    currentValue: 45,
+    currentLabel: "Now",
+    phases: [
+      { label: "Phase 1", title: "Site Redesign", value: 68 },
+      { label: "Phase 2", title: "Google Business", value: 89 },
+      { label: "Phase 3", title: "Review System", value: 112 },
+      { label: "Phase 4", title: "Local SEO", value: 145 },
     ],
+    milestoneValue: 100,
+    milestoneLabel: "2× current",
   },
   process: [
     {
@@ -2100,14 +2102,16 @@ const leadMagnetSaasData = {
     title: "Revenue Impact Over 6 Months",
     subtitle: "Projected MRR growth based on improving trial-to-paid from 3.1% to 11.8% — the category average for optimized funnels.",
     unit: "$",
-    points: [
-      { label: "Now", current: 18600, projected: 18600 },
-      { label: "Month 1", current: 19200, projected: 32400 },
-      { label: "Month 2", current: 19800, projected: 48200 },
-      { label: "Month 3", current: 19500, projected: 67800 },
-      { label: "Month 4", current: 20100, projected: 82400 },
-      { label: "Month 6", current: 20400, projected: 104600 },
+    currentValue: 18600,
+    currentLabel: "Now",
+    phases: [
+      { label: "Phase 1", title: "Email Sequence", value: 32400 },
+      { label: "Phase 2", title: "Activation Tracking", value: 48200 },
+      { label: "Phase 3", title: "Exit-Intent Offer", value: 67800 },
+      { label: "Phase 4", title: "Full Optimization", value: 104600 },
     ],
+    milestoneValue: 50000,
+    milestoneLabel: "Break-even goal",
   },
   process: [
     {
