@@ -702,7 +702,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
             panelTab === "activity"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
+              : "text-[rgba(255,255,255,0.65)] hover:text-white"
           }`}
         >
           {panelTab === "activity" && (
@@ -715,7 +715,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
             panelTab === "canvas"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
+              : "text-[rgba(255,255,255,0.65)] hover:text-white"
           }`}
         >
           {panelTab === "canvas" && (
@@ -733,7 +733,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
             panelTab === "deals"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
+              : "text-[rgba(255,255,255,0.65)] hover:text-white"
           }`}
         >
           {panelTab === "deals" && (
@@ -741,7 +741,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           )}
           Deals
           {deals.length > 0 && panelTab !== "deals" && (
-            <span className="text-[10px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums">
+            <span className="text-[10px] font-medium text-[rgba(255,255,255,0.5)] tabular-nums">
               {deals.length}
             </span>
           )}
@@ -751,7 +751,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
             panelTab === "scheduled"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
+              : "text-[rgba(255,255,255,0.65)] hover:text-white"
           }`}
         >
           {panelTab === "scheduled" && (
@@ -759,7 +759,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           )}
           Schedule
           {scheduledTasks.filter(t => t.enabled).length > 0 && panelTab !== "scheduled" && (
-            <span className="text-[10px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums">
+            <span className="text-[10px] font-medium text-[rgba(255,255,255,0.5)] tabular-nums">
               {scheduledTasks.filter(t => t.enabled).length}
             </span>
           )}
@@ -1261,25 +1261,25 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           ) : (
             <div className="p-4 space-y-6">
               {/* Toolbar: count + fullscreen + export */}
-              <div className="flex items-center justify-between">
-                <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
+              <div className="flex items-center justify-between pb-1">
+                <span className="text-xs text-[rgba(255,255,255,0.5)] font-medium">
                   {deliverables.length} canvas{deliverables.length !== 1 ? "es" : ""}
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-3">
                   <button
                     onClick={() => setCanvasFullscreen(true)}
-                    className="flex items-center gap-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+                    className="flex items-center gap-1.5 text-xs text-[rgba(255,255,255,0.7)] hover:text-white transition-colors font-medium"
                     title="Fullscreen"
                   >
-                    <Maximize2 className="w-3 h-3" />
+                    <Maximize2 className="w-3.5 h-3.5" />
                     Fullscreen
                   </button>
                   {deliverables.length > 1 && (
                     <button
                       onClick={downloadAll}
-                      className="flex items-center gap-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors"
+                      className="flex items-center gap-1.5 text-xs text-[rgba(255,255,255,0.7)] hover:text-white transition-colors font-medium"
                     >
-                      <Download className="w-3 h-3" />
+                      <Download className="w-3.5 h-3.5" />
                       Export
                     </button>
                   )}
