@@ -908,7 +908,7 @@ export const CHAT_TOOLS = [
     type: "function" as const,
     function: {
       name: "gmail_send_email",
-      description: "Send an email from the user's connected Gmail account. Use when the user asks to send, compose, or write an email. Requires Gmail integration.",
+      description: "Send an email from the user's connected Gmail account. Use for personal 1:1 emails. Supports attachments. For bulk/campaign emails, use brevo_send_email instead. Requires Gmail integration.",
       parameters: {
         type: "object" as const,
         properties: {
@@ -917,6 +917,19 @@ export const CHAT_TOOLS = [
           body: { type: "string", description: "Email body (plain text or HTML)." },
           cc: { type: "string", description: "CC recipients (comma-separated, optional)." },
           bcc: { type: "string", description: "BCC recipients (comma-separated, optional)." },
+          attachments: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                content: { type: "string", description: "Base64-encoded file content" },
+                name: { type: "string", description: "Filename (e.g. 'report.pdf')" },
+                contentType: { type: "string", description: "MIME type (e.g. 'application/pdf', 'image/png')" },
+              },
+              required: ["content", "name", "contentType"],
+            },
+            description: "File attachments (base64-encoded). Optional.",
+          },
         },
         required: ["to", "subject", "body"],
       },
@@ -934,6 +947,86 @@ export const CHAT_TOOLS = [
           max_results: { type: "number", description: "Number of emails to return (default 10, max 20)." },
         },
         required: [],
+      },
+    },
+  },
+  // ── Brevo (Campaign / Transactional Email) ──
+  {
+    type: "function" as const,
+    function: {
+      name: "brevo_send_email",
+      description:
+        "Send an email via Brevo (transactional/campaign). Supports attachments (base64). Use for outreach emails, sending deliverables (lead magnets, blueprints as PDF/PNG), campaign emails, or any email that needs attachments. The user's domain must be verified in Brevo.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          to: { type: "string", description: "Recipient email address (or comma-separated for multiple)." },
+          subject: { type: "string", description: "Email subject line." },
+          html: { type: "string", description: "Email body as HTML." },
+          from: { type: "string", description: "Sender email (must be from a verified domain). Optional — defaults to noreply@51ultron.com." },
+          reply_to: { type: "string", description: "Reply-to address. Optional." },
+          cc: { type: "string", description: "CC recipients (comma-separated). Optional." },
+          bcc: { type: "string", description: "BCC recipients (comma-separated). Optional." },
+          attachments: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                content: { type: "string", description: "Base64-encoded file content" },
+                name: { type: "string", description: "Filename (e.g. 'report.pdf')" },
+                contentType: { type: "string", description: "MIME type (e.g. 'application/pdf', 'image/png')" },
+              },
+              required: ["content", "name", "contentType"],
+            },
+            description: "File attachments (base64-encoded). Optional.",
+          },
+          tags: {
+            type: "array",
+            items: { type: "string" },
+            description: "Tags for tracking (e.g. ['outreach', 'lead-magnet']). Optional.",
+          },
+        },
+        required: ["to", "subject", "html"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "brevo_manage_domain",
+      description:
+        "Manage email sending domains in Brevo. Add a domain, list domains, verify DNS, or remove a domain. Users must verify their domain before sending from it.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          action: {
+            type: "string",
+            enum: ["add", "list", "verify", "remove"],
+            description: "add: register new domain, list: show all domains, verify: check DNS verification status, remove: delete domain",
+          },
+          domain: { type: "string", description: "Domain name (e.g. 'acme.com'). Required for add/verify/remove." },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "brevo_dns_setup",
+      description:
+        "Automatically set up DNS records for Brevo domain verification via Cloudflare. Only works for domains on Cloudflare. Use check_zone first to verify.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          action: {
+            type: "string",
+            enum: ["check_zone", "auto_setup"],
+            description: "check_zone: check if domain is on Cloudflare, auto_setup: create DNS records automatically",
+          },
+          domain: { type: "string", description: "Domain name to set up." },
+        },
+        required: ["action", "domain"],
       },
     },
   },
@@ -1699,6 +1792,13 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Sending email to ${(args.to as string || "").slice(0, 30)}`;
     case "gmail_read_emails":
       return args.query ? `Searching Gmail: "${(args.query as string).slice(0, 40)}"` : "Reading recent emails";
+    // Brevo
+    case "brevo_send_email":
+      return `Sending email via Brevo to ${(args.to as string || "").slice(0, 30)}`;
+    case "brevo_manage_domain":
+      return `${(args.action as string || "Managing")} domain${args.domain ? `: ${args.domain}` : ""}`;
+    case "brevo_dns_setup":
+      return `${args.action === "auto_setup" ? "Setting up" : "Checking"} DNS for ${(args.domain as string || "").slice(0, 30)}`;
     // Google Calendar
     case "gcal_list_events":
       return "Checking calendar events";
@@ -2771,6 +2871,19 @@ async function _executeTool(
     case "gmail_read_emails": {
       if (!ctx) return "Internal error: no database context.";
       return gmailTool(ctx, "read", args);
+    }
+    // ── Brevo ──
+    case "brevo_send_email": {
+      if (!ctx) return "Internal error: no database context.";
+      return brevoSendTool(ctx, args);
+    }
+    case "brevo_manage_domain": {
+      if (!ctx) return "Internal error: no database context.";
+      return brevoDomainTool(ctx, args);
+    }
+    case "brevo_dns_setup": {
+      if (!ctx) return "Internal error: no database context.";
+      return brevoDnsTool(ctx, args);
     }
     // ── Google Calendar ──
     case "gcal_list_events": {
@@ -5092,38 +5205,39 @@ async function gmailTool(
 
   try {
     if (action === "send") {
+      const { sendViaGmail } = await import("@/lib/email/provider");
+
       const to = args.to as string;
       const subject = args.subject as string;
       const body = args.body as string;
       const cc = args.cc as string | undefined;
       const bcc = args.bcc as string | undefined;
+      const attachments = args.attachments as Array<{ content: string; name: string; contentType: string }> | undefined;
 
-      // Build RFC 2822 email
-      const headers = [
-        `To: ${to}`,
-        `Subject: ${subject}`,
-        `Content-Type: text/html; charset=utf-8`,
-      ];
-      if (cc) headers.push(`Cc: ${cc}`);
-      if (bcc) headers.push(`Bcc: ${bcc}`);
-      const rawEmail = headers.join("\r\n") + "\r\n\r\n" + body;
-      const encoded = Buffer.from(rawEmail).toString("base64url");
-
-      const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({ raw: encoded }),
+      const result = await sendViaGmail(token, {
+        to,
+        subject,
+        html: body,
+        cc,
+        bcc,
+        attachments,
       });
 
-      if (!res.ok) {
-        const err = await res.json();
-        return `Failed to send email: ${err.error?.message || res.statusText}`;
-      }
+      if (!result.ok) return `Failed to send email: ${result.error}`;
 
-      return `Email sent successfully to ${to}.`;
+      // Log in email_sends
+      try {
+        await ctx.supabase.from("email_sends").insert({
+          user_id: ctx.userId,
+          provider: "gmail",
+          to_address: to,
+          subject,
+          message_id: result.messageId,
+          status: "sent",
+        });
+      } catch { /* don't fail the send */ }
+
+      return `Email sent successfully to ${to}.${attachments?.length ? ` (${attachments.length} attachment${attachments.length > 1 ? "s" : ""})` : ""}`;
     }
 
     if (action === "read") {
@@ -5170,6 +5284,163 @@ async function gmailTool(
     console.error("[gmailTool]", err);
     return "Gmail request failed. The token may have expired — ask the user to reconnect Gmail.";
   }
+}
+
+// ─── Brevo Tool Helpers ─────────────────────────────────────────────────────
+
+async function brevoSendTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const { sendViaBrevo } = await import("@/lib/email/provider");
+
+  const to = args.to as string;
+  const subject = args.subject as string;
+  const html = args.html as string;
+  if (!to || !subject || !html) return "to, subject, and html are required.";
+
+  const toList = to.includes(",") ? to.split(",").map((e) => e.trim()) : [to];
+
+  const result = await sendViaBrevo({
+    to: toList,
+    subject,
+    html,
+    from: args.from as string | undefined,
+    replyTo: args.reply_to as string | undefined,
+    cc: args.cc ? (args.cc as string).split(",").map((e) => e.trim()) : undefined,
+    bcc: args.bcc ? (args.bcc as string).split(",").map((e) => e.trim()) : undefined,
+    attachments: args.attachments as Array<{ content: string; name: string; contentType: string }> | undefined,
+    tags: args.tags as string[] | undefined,
+  });
+
+  if (!result.ok) return `Failed to send email via Brevo: ${result.error}`;
+
+  // Log in email_sends
+  try {
+    await ctx.supabase.from("email_sends").insert({
+      user_id: ctx.userId,
+      provider: "brevo",
+      to_address: toList.join(", "),
+      subject,
+      message_id: result.messageId,
+      status: "sent",
+      tags: args.tags || [],
+    });
+  } catch { /* don't fail the send */ }
+
+  return `Email sent successfully via Brevo to ${toList.join(", ")}. Message ID: ${result.messageId || "n/a"}`;
+}
+
+async function brevoDomainTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const { createBrevoDomain, listBrevoDomains, verifyBrevoDomain } = await import("@/lib/email/provider");
+  const action = args.action as string;
+  const domain = (args.domain as string)?.toLowerCase().trim();
+
+  if (action === "list") {
+    const domains = await listBrevoDomains();
+    if (domains.length === 0) return "No sending domains configured. Use action 'add' to register one.";
+    return `Sending domains:\n${domains.map((d) => `- ${d.domain_name}: ${d.authenticated ? "Verified" : "Pending"}`).join("\n")}`;
+  }
+
+  if (!domain) return "domain is required for this action.";
+
+  if (action === "add") {
+    const result = await createBrevoDomain(domain);
+    if (!result.ok) return `Failed to add domain: ${result.error}`;
+
+    // Store in brevo_domains table
+    await ctx.supabase.from("brevo_domains").upsert({
+      user_id: ctx.userId,
+      domain,
+      brevo_domain_id: result.domain?.id || null,
+      status: "pending",
+      dns_records: result.dns_records || [],
+    }, { onConflict: "user_id,domain" });
+
+    const dnsInfo = result.dns_records?.map((r) =>
+      `  ${r.type} ${r.host_name} → ${r.value}`
+    ).join("\n") || "No DNS records returned";
+
+    return `Domain ${domain} registered in Brevo. Add these DNS records:\n${dnsInfo}\n\nThen use action 'verify' to confirm. Or use brevo_dns_setup with action 'auto_setup' if the domain is on Cloudflare.`;
+  }
+
+  if (action === "verify") {
+    const result = await verifyBrevoDomain(domain);
+    if (!result.ok) return `Verification failed: ${result.error}`;
+
+    if (result.authenticated) {
+      await ctx.supabase.from("brevo_domains")
+        .update({ status: "verified", verified_at: new Date().toISOString() })
+        .eq("user_id", ctx.userId)
+        .eq("domain", domain);
+      return `Domain ${domain} is verified and ready to send emails from.`;
+    }
+    return `Domain ${domain} is not yet verified. DNS records may still be propagating (can take up to 48 hours).`;
+  }
+
+  if (action === "remove") {
+    await ctx.supabase.from("brevo_domains")
+      .delete()
+      .eq("user_id", ctx.userId)
+      .eq("domain", domain);
+    return `Domain ${domain} removed from your account.`;
+  }
+
+  return `Unknown action: ${action}. Valid: add, list, verify, remove`;
+}
+
+async function brevoDnsTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const { findCloudflareZone, addCloudflareDnsRecords } = await import("@/lib/email/provider");
+  const action = args.action as string;
+  const domain = (args.domain as string)?.toLowerCase().trim();
+  if (!domain) return "domain is required.";
+
+  if (action === "check_zone") {
+    const zoneId = await findCloudflareZone(domain);
+    if (zoneId) return `Domain ${domain} is on Cloudflare (zone: ${zoneId}). You can use auto_setup to create DNS records automatically.`;
+    return `Domain ${domain} is NOT on Cloudflare. DNS records must be added manually.`;
+  }
+
+  if (action === "auto_setup") {
+    // Get stored DNS records for this domain
+    const { data: domainRow } = await ctx.supabase
+      .from("brevo_domains")
+      .select("dns_records")
+      .eq("user_id", ctx.userId)
+      .eq("domain", domain)
+      .single();
+
+    if (!domainRow) return `Domain ${domain} not found. Register it first with brevo_manage_domain action 'add'.`;
+
+    const dnsRecords = domainRow.dns_records as Array<{ type: string; host_name: string; value: string }>;
+    if (!dnsRecords?.length) return "No DNS records found for this domain. Re-register it in Brevo.";
+
+    const zoneId = await findCloudflareZone(domain);
+    if (!zoneId) return `Domain ${domain} is not on Cloudflare. Add DNS records manually.`;
+
+    const cfRecords = dnsRecords.map((r) => ({
+      type: r.type,
+      name: r.host_name,
+      content: r.value,
+      ttl: 3600,
+      proxied: false,
+    }));
+
+    const result = await addCloudflareDnsRecords(zoneId, cfRecords);
+
+    if (result.ok) {
+      return `DNS records created successfully for ${domain} (${result.created}/${cfRecords.length} records). Run brevo_manage_domain with action 'verify' to confirm.`;
+    }
+    return `Partial DNS setup for ${domain}: ${result.created}/${cfRecords.length} created. Errors: ${result.errors.join(", ")}`;
+  }
+
+  return `Unknown action: ${action}. Valid: check_zone, auto_setup`;
 }
 
 // ─── Google Calendar Tool Helper ─────────────────────────────────────────────

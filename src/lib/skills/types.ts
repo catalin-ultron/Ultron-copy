@@ -81,6 +81,7 @@ export type ToolName =
   | "update_task"
   // Communication tools (external APIs)
   | "send_email"
+  | "send_brevo_email"
   | "create_event"
   // Social / community tools
   | "search_reddit"

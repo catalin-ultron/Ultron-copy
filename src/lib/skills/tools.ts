@@ -518,7 +518,7 @@ const TOOL_DEFINITIONS: Record<ToolName, ToolDefinition> = {
   },
   send_email: {
     name: "send_email",
-    description: "Send an email via Gmail integration.",
+    description: "Send an email via Gmail integration (personal 1:1 emails).",
     input_schema: {
       type: "object",
       properties: {
@@ -529,6 +529,37 @@ const TOOL_DEFINITIONS: Record<ToolName, ToolDefinition> = {
         bcc: { type: "string", description: "BCC recipients (comma-separated)" },
       },
       required: ["to", "subject", "body"],
+    },
+  },
+  send_brevo_email: {
+    name: "send_brevo_email",
+    description: "Send an email via Brevo (campaigns, transactional, with attachments). Use for outreach, delivering materials (lead magnets, blueprints as PDF/PNG), or bulk emails.",
+    input_schema: {
+      type: "object",
+      properties: {
+        to: { type: "string", description: "Recipient email (or comma-separated for multiple)" },
+        subject: { type: "string", description: "Email subject line" },
+        html: { type: "string", description: "Email body as HTML" },
+        from: { type: "string", description: "Sender email (must be from verified domain). Defaults to noreply@51ultron.com" },
+        reply_to: { type: "string", description: "Reply-to address" },
+        attachments: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              content: { type: "string", description: "Base64-encoded file content" },
+              name: { type: "string", description: "Filename" },
+            },
+          },
+          description: "File attachments (base64)",
+        },
+        tags: {
+          type: "array",
+          items: { type: "string" },
+          description: "Tags for tracking",
+        },
+      },
+      required: ["to", "subject", "html"],
     },
   },
   create_event: {
@@ -827,13 +858,31 @@ const TOOL_EXECUTORS: Record<
 
   send_email: async (input, ctx) => {
     return internalPost("/api/mc/gmail", {
+      workspace_code: ctx.workspaceCode,
       action: "send",
-      to: input.to,
-      subject: input.subject,
-      body: input.body,
-      cc: input.cc,
-      bcc: input.bcc,
-      userId: ctx.userId,
+      params: {
+        to: input.to,
+        subject: input.subject,
+        body: input.body,
+        cc: input.cc,
+        bcc: input.bcc,
+      },
+    }, ctx.workspaceCode);
+  },
+
+  send_brevo_email: async (input, ctx) => {
+    return internalPost("/api/mc/brevo", {
+      workspace_code: ctx.workspaceCode,
+      action: "send",
+      params: {
+        to: input.to,
+        subject: input.subject,
+        html: input.html,
+        from: input.from,
+        replyTo: input.reply_to,
+        attachments: input.attachments,
+        tags: input.tags,
+      },
     }, ctx.workspaceCode);
   },
 
