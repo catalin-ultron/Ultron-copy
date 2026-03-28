@@ -104,7 +104,7 @@ export async function POST(req: Request) {
     }
 
     // Group by sequence_id to batch-fetch sequences
-    const sequenceIds = [...new Set(enrollments.map((e) => e.sequence_id))];
+    const sequenceIds = Array.from(new Set(enrollments.map((e) => e.sequence_id)));
     const { data: sequences } = await db
       .from("crm_sequences")
       .select("id, steps, status")
@@ -113,7 +113,7 @@ export async function POST(req: Request) {
     const seqMap = new Map((sequences || []).map((s) => [s.id, s]));
 
     // Fetch all lead data
-    const leadIds = [...new Set(enrollments.map((e) => e.lead_id))];
+    const leadIds = Array.from(new Set(enrollments.map((e) => e.lead_id)));
     const { data: leads } = await db
       .from("leads")
       .select("id, name, email, company, title, industry")
