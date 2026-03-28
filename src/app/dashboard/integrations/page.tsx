@@ -14,6 +14,7 @@ import {
   Database,
   AlertCircle,
   Mail,
+  Calendar,
   Workflow,
 } from "lucide-react";
 
@@ -115,7 +116,6 @@ export default function IntegrationsPage() {
   const searchParams = useSearchParams();
   const [connectedProviders, setConnectedProviders] = useState<ConnectedProvider[]>([]);
   const [loading, setLoading] = useState(true);
-  const [googleConnected, setGoogleConnected] = useState(false);
   const [googleEmail, setGoogleEmail] = useState<string | null>(null);
   const [showGoogleSuccess, setShowGoogleSuccess] = useState(false);
   const [showGoogleError, setShowGoogleError] = useState(false);
@@ -134,7 +134,6 @@ export default function IntegrationsPage() {
       });
       if (res.ok) {
         const data = await res.json();
-        setGoogleConnected(data.google_connected || false);
         setGoogleEmail(data.google_email || null);
         // Use the API response as single source of truth for all providers
         setConnectedProviders(data.integrations || []);
@@ -148,9 +147,11 @@ export default function IntegrationsPage() {
 
   // Handle Google OAuth redirect query params
   useEffect(() => {
-    if (searchParams.get("google") === "connected") {
+    const connected = searchParams.get("connected");
+    if (connected) {
       setShowGoogleSuccess(true);
-      setGoogleConnected(true); // Optimistic: set immediately from URL signal
+      // Re-fetch to get updated integration list
+      fetchIntegrations();
       window.history.replaceState({}, "", "/dashboard/integrations");
       setTimeout(() => setShowGoogleSuccess(false), 5000);
     }
@@ -159,7 +160,7 @@ export default function IntegrationsPage() {
       window.history.replaceState({}, "", "/dashboard/integrations");
       setTimeout(() => setShowGoogleError(false), 5000);
     }
-  }, [searchParams]);
+  }, [searchParams, fetchIntegrations]);
 
   // Fetch on mount + listen for auth state changes (session may initialize async after redirect)
   useEffect(() => {
@@ -248,9 +249,8 @@ export default function IntegrationsPage() {
     );
   }
 
-  async function handleGoogleConnect() {
+  async function handleGoogleConnect(service?: string) {
     try {
-      // Always get a fresh session token for the auth request
       const { data: { session } } = await supabase.auth.getSession();
       const token = session?.access_token || accessToken;
 
@@ -260,7 +260,8 @@ export default function IntegrationsPage() {
         return;
       }
 
-      const res = await fetch("/api/google/auth", {
+      const qs = service ? `?service=${service}` : "";
+      const res = await fetch(`/api/google/auth${qs}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json();
@@ -275,29 +276,6 @@ export default function IntegrationsPage() {
       console.error("Google auth error:", err);
       setShowGoogleError(true);
       setTimeout(() => setShowGoogleError(false), 5000);
-    }
-  }
-
-  async function handleGoogleDisconnect() {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const token = session?.access_token || accessToken;
-
-      await fetch("/api/google/disconnect", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-      });
-      setGoogleConnected(false);
-      setGoogleEmail(null);
-      // Remove gmail from local state
-      setConnectedProviders((prev) =>
-        prev.filter((p) => p.provider !== "gmail")
-      );
-    } catch (err) {
-      console.error("Google disconnect error:", err);
     }
   }
 
@@ -350,7 +328,7 @@ export default function IntegrationsPage() {
       {showGoogleSuccess && (
         <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[rgba(255,255,255,0.08)] border border-[rgba(255,255,255,0.12)]">
           <Check className="w-5 h-5 text-white flex-shrink-0" />
-          <p className="text-sm font-medium text-white">Google Workspace connected successfully.</p>
+          <p className="text-sm font-medium text-white">Google service connected successfully.</p>
         </div>
       )}
 
@@ -380,27 +358,49 @@ export default function IntegrationsPage() {
 
       {/* Unified integration cards grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Google Workspace card */}
+        {/* Google services — incremental consent (each requests only its scopes) */}
         {showGoogle && (
           <IntegrationCard
             accessToken={accessToken}
-            provider="google_workspace"
-            name="Google Workspace"
-            description="Gmail, Calendar, Drive, Docs, Sheets & Contacts in one connection"
-            icon={
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
-                <path fill="white" fillOpacity="0.9" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" />
-                <path fill="white" fillOpacity="0.7" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                <path fill="white" fillOpacity="0.5" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                <path fill="white" fillOpacity="0.6" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-              </svg>
-            }
-            connected={googleConnected}
+            provider="gmail"
+            name="Gmail"
+            description="Send and read emails through your Google account"
+            icon={<Mail className="w-5 h-5 text-white" />}
+            connected={isConnected("gmail")}
             isOAuth={true}
-            statusLabel={googleConnected && googleEmail ? googleEmail : undefined}
+            statusLabel={isConnected("gmail") && googleEmail ? googleEmail : undefined}
             onConnect={async () => {}}
-            onDisconnect={handleGoogleDisconnect}
-            onOAuthConnect={handleGoogleConnect}
+            onDisconnect={async () => {
+              await fetch("/api/google/disconnect", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+                body: JSON.stringify({ service: "gmail" }),
+              });
+              setConnectedProviders((prev) => prev.filter((p) => p.provider !== "gmail"));
+            }}
+            onOAuthConnect={() => handleGoogleConnect("gmail")}
+          />
+        )}
+        {showGoogle && (
+          <IntegrationCard
+            accessToken={accessToken}
+            provider="google_calendar"
+            name="Google Calendar"
+            description="Manage events and check availability"
+            icon={<Calendar className="w-5 h-5 text-white" />}
+            connected={isConnected("google_calendar")}
+            isOAuth={true}
+            statusLabel={isConnected("google_calendar") && googleEmail ? googleEmail : undefined}
+            onConnect={async () => {}}
+            onDisconnect={async () => {
+              await fetch("/api/google/disconnect", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },
+                body: JSON.stringify({ service: "google_calendar" }),
+              });
+              setConnectedProviders((prev) => prev.filter((p) => p.provider !== "google_calendar"));
+            }}
+            onOAuthConnect={() => handleGoogleConnect("calendar")}
           />
         )}
 

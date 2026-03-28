@@ -67,6 +67,8 @@ const INTEGRATIONS: {
   { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
   { id: "apollo", label: "Apollo", logo: "/apollo.png", authType: "none" },
   { id: "apify", label: "Apify", logo: "/apify.png", authType: "none" },
+  { id: "gmail", label: "Gmail", logo: "/gmail.png", authType: "oauth" },
+  { id: "google_calendar", label: "Google Calendar", logo: "/meet.png", authType: "oauth" },
   { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key" },
   { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
   { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
@@ -1687,7 +1689,24 @@ export default function ChatInterface({
         setConnectApiKey("");
         setConnectError("");
       } else if (integ.authType === "oauth") {
-        // Open OAuth popup
+        // Google services use a full-page redirect through /api/google/auth
+        if (id === "gmail" || id === "google_calendar") {
+          (async () => {
+            const { data: { session } } = await supabase.auth.getSession();
+            if (!session?.access_token) return;
+            const service = id === "gmail" ? "gmail" : "calendar";
+            const returnTo = encodeURIComponent(window.location.pathname);
+            const res = await fetch(`/api/google/auth?service=${service}&returnTo=${returnTo}`, {
+              headers: { Authorization: `Bearer ${session.access_token}` },
+            });
+            const data = await res.json();
+            if (data.url) {
+              window.location.href = data.url;
+            }
+          })();
+          return;
+        }
+        // Open OAuth popup for other providers
         (async () => {
           const { data: { session } } = await supabase.auth.getSession();
           if (!session?.access_token) return;

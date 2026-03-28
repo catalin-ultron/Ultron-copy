@@ -14,6 +14,7 @@ import { listCronJobs, runCronJobs } from "@/lib/openclaw";
 import { runSkillMission } from "@/lib/skills/engine";
 import type { SkillProgressCallback } from "@/lib/skills/engine";
 import { getSkillRoutes } from "@/lib/skills/registry";
+import { refreshGoogleToken } from "@/lib/google";
 // Content rendering uses dynamic import: @/lib/content-renderer
 
 // ─── Context passed to tool executors ────────────────────────────────────────
@@ -950,6 +951,92 @@ RULES: Use specific numbers. Start with action verbs or concrete facts. Never wr
       },
     },
   },
+  // ── Gmail ──
+  {
+    type: "function" as const,
+    function: {
+      name: "gmail_send_email",
+      description: "Send an email from the user's connected Gmail account. Use when the user asks to send, compose, or write an email. Requires Gmail integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          to: { type: "string", description: "Recipient email address." },
+          subject: { type: "string", description: "Email subject line." },
+          body: { type: "string", description: "Email body (plain text or HTML)." },
+          cc: { type: "string", description: "CC recipients (comma-separated, optional)." },
+          bcc: { type: "string", description: "BCC recipients (comma-separated, optional)." },
+        },
+        required: ["to", "subject", "body"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "gmail_read_emails",
+      description: "Read recent emails from the user's Gmail inbox. Use when the user asks to check email, see recent messages, or search for specific emails. Requires Gmail integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          query: { type: "string", description: "Gmail search query (e.g. 'from:john@example.com', 'subject:invoice', 'is:unread'). Omit for recent inbox." },
+          max_results: { type: "number", description: "Number of emails to return (default 10, max 20)." },
+        },
+        required: [],
+      },
+    },
+  },
+  // ── Google Calendar ──
+  {
+    type: "function" as const,
+    function: {
+      name: "gcal_list_events",
+      description: "List upcoming events from the user's Google Calendar. Use when the user asks about their schedule, availability, or upcoming meetings. Requires Google Calendar integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          max_results: { type: "number", description: "Max events to return (default 10, max 50)." },
+          time_min: { type: "string", description: "Start of time range (ISO 8601). Defaults to now." },
+          time_max: { type: "string", description: "End of time range (ISO 8601). Optional." },
+          query: { type: "string", description: "Free text search for events." },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "gcal_create_event",
+      description: "Create a new event on the user's Google Calendar. Use when the user asks to schedule, book, or add a meeting/event. Requires Google Calendar integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          summary: { type: "string", description: "Event title." },
+          start: { type: "string", description: "Start time (ISO 8601, e.g. '2025-03-28T14:00:00-05:00')." },
+          end: { type: "string", description: "End time (ISO 8601). If omitted, defaults to 1 hour after start." },
+          description: { type: "string", description: "Event description/notes." },
+          location: { type: "string", description: "Event location." },
+          attendees: { type: "string", description: "Comma-separated email addresses of attendees." },
+        },
+        required: ["summary", "start"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "gcal_delete_event",
+      description: "Delete/cancel an event from the user's Google Calendar. Use when the user asks to cancel or remove a calendar event. Requires Google Calendar integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          event_id: { type: "string", description: "The event ID to delete. Get from gcal_list_events." },
+          send_updates: { type: "string", enum: ["all", "externalOnly", "none"], description: "Whether to send cancellation notifications (default 'all')." },
+        },
+        required: ["event_id"],
+      },
+    },
+  },
   // ── Reddit Research ──
   {
     type: "function" as const,
@@ -1655,6 +1742,18 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return "Creating Calendly scheduling link";
     case "calendly_cancel_event":
       return "Cancelling Calendly event";
+    // Gmail
+    case "gmail_send_email":
+      return `Sending email to ${(args.to as string || "").slice(0, 30)}`;
+    case "gmail_read_emails":
+      return args.query ? `Searching Gmail: "${(args.query as string).slice(0, 40)}"` : "Reading recent emails";
+    // Google Calendar
+    case "gcal_list_events":
+      return "Checking calendar events";
+    case "gcal_create_event":
+      return `Creating event: ${(args.summary as string || "").slice(0, 40)}`;
+    case "gcal_delete_event":
+      return "Deleting calendar event";
     case "search_reddit":
       return `Searching Reddit: "${(args.query as string || "").slice(0, 50)}"`;
     case "get_subreddit_posts":
@@ -2707,6 +2806,28 @@ async function _executeTool(
     case "calendly_cancel_event": {
       if (!ctx) return "Internal error: no database context.";
       return calendlyTool(ctx, "cancel_event", args);
+    }
+    // ── Gmail ──
+    case "gmail_send_email": {
+      if (!ctx) return "Internal error: no database context.";
+      return gmailTool(ctx, "send", args);
+    }
+    case "gmail_read_emails": {
+      if (!ctx) return "Internal error: no database context.";
+      return gmailTool(ctx, "read", args);
+    }
+    // ── Google Calendar ──
+    case "gcal_list_events": {
+      if (!ctx) return "Internal error: no database context.";
+      return gcalTool(ctx, "list", args);
+    }
+    case "gcal_create_event": {
+      if (!ctx) return "Internal error: no database context.";
+      return gcalTool(ctx, "create", args);
+    }
+    case "gcal_delete_event": {
+      if (!ctx) return "Internal error: no database context.";
+      return gcalTool(ctx, "delete", args);
     }
     // ── Content Hub ──
     case "content_create_post": {
@@ -4947,5 +5068,205 @@ async function calendlyTool(
   } catch (err) {
     console.error("[calendlyTool]", err);
     return "Calendly request failed. The token may have expired — ask the user to reconnect.";
+  }
+}
+
+// ─── Gmail Tool Helper ───────────────────────────────────────────────────────
+
+async function gmailTool(
+  ctx: ToolContext,
+  action: string,
+  args: Record<string, unknown>
+): Promise<string> {
+  const token = await refreshGoogleToken(ctx.userId);
+  if (!token) return "Gmail is not connected. Ask the user to connect Gmail from the Tools menu.";
+
+  try {
+    if (action === "send") {
+      const to = args.to as string;
+      const subject = args.subject as string;
+      const body = args.body as string;
+      const cc = args.cc as string | undefined;
+      const bcc = args.bcc as string | undefined;
+
+      // Build RFC 2822 email
+      const headers = [
+        `To: ${to}`,
+        `Subject: ${subject}`,
+        `Content-Type: text/html; charset=utf-8`,
+      ];
+      if (cc) headers.push(`Cc: ${cc}`);
+      if (bcc) headers.push(`Bcc: ${bcc}`);
+      const rawEmail = headers.join("\r\n") + "\r\n\r\n" + body;
+      const encoded = Buffer.from(rawEmail).toString("base64url");
+
+      const res = await fetch("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ raw: encoded }),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        return `Failed to send email: ${err.error?.message || res.statusText}`;
+      }
+
+      return `Email sent successfully to ${to}.`;
+    }
+
+    if (action === "read") {
+      const query = (args.query as string) || "in:inbox";
+      const maxResults = Math.min((args.max_results as number) || 10, 20);
+
+      // List message IDs
+      const listRes = await fetch(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages?q=${encodeURIComponent(query)}&maxResults=${maxResults}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!listRes.ok) {
+        const err = await listRes.json();
+        return `Gmail error: ${err.error?.message || listRes.statusText}`;
+      }
+      const listData = await listRes.json();
+      const messages = listData.messages || [];
+
+      if (messages.length === 0) return "No emails found matching your search.";
+
+      // Fetch each message's metadata
+      const results: string[] = [];
+      for (const msg of messages.slice(0, maxResults)) {
+        const msgRes = await fetch(
+          `https://gmail.googleapis.com/gmail/v1/users/me/messages/${msg.id}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!msgRes.ok) continue;
+        const msgData = await msgRes.json();
+        const headers: Record<string, string> = {};
+        for (const h of msgData.payload?.headers || []) {
+          headers[h.name] = h.value;
+        }
+        results.push(
+          `- **${headers["Subject"] || "(no subject)"}**\n  From: ${headers["From"] || "?"} | Date: ${headers["Date"] || "?"}\n  Snippet: ${msgData.snippet || ""}`
+        );
+      }
+
+      return `Found ${messages.length} email(s)${messages.length > maxResults ? ` (showing ${maxResults})` : ""}:\n\n${results.join("\n\n")}`;
+    }
+
+    return `Unknown Gmail action: ${action}`;
+  } catch (err) {
+    console.error("[gmailTool]", err);
+    return "Gmail request failed. The token may have expired — ask the user to reconnect Gmail.";
+  }
+}
+
+// ─── Google Calendar Tool Helper ─────────────────────────────────────────────
+
+async function gcalTool(
+  ctx: ToolContext,
+  action: string,
+  args: Record<string, unknown>
+): Promise<string> {
+  const token = await refreshGoogleToken(ctx.userId);
+  if (!token) return "Google Calendar is not connected. Ask the user to connect it from the Tools menu.";
+
+  const BASE = "https://www.googleapis.com/calendar/v3";
+
+  try {
+    if (action === "list") {
+      const maxResults = Math.min((args.max_results as number) || 10, 50);
+      const timeMin = (args.time_min as string) || new Date().toISOString();
+      const params = new URLSearchParams({
+        maxResults: String(maxResults),
+        timeMin,
+        orderBy: "startTime",
+        singleEvents: "true",
+      });
+      if (args.time_max) params.set("timeMax", args.time_max as string);
+      if (args.query) params.set("q", args.query as string);
+
+      const res = await fetch(`${BASE}/calendars/primary/events?${params}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        return `Calendar error: ${err.error?.message || res.statusText}`;
+      }
+      const data = await res.json();
+      const events = data.items || [];
+
+      if (events.length === 0) return "No upcoming events found.";
+
+      const lines = events.map((ev: Record<string, unknown>) => {
+        const start = (ev.start as Record<string, string>)?.dateTime || (ev.start as Record<string, string>)?.date || "?";
+        const end = (ev.end as Record<string, string>)?.dateTime || (ev.end as Record<string, string>)?.date || "";
+        const attendees = (ev.attendees as Array<Record<string, string>>) || [];
+        const attendeeStr = attendees.length > 0
+          ? `\n  Attendees: ${attendees.map(a => a.email).join(", ")}`
+          : "";
+        return `- **${ev.summary || "(no title)"}** (ID: ${ev.id})\n  ${start}${end ? ` → ${end}` : ""}${ev.location ? `\n  Location: ${ev.location}` : ""}${attendeeStr}`;
+      });
+
+      return `Found ${events.length} event(s):\n\n${lines.join("\n\n")}`;
+    }
+
+    if (action === "create") {
+      const summary = args.summary as string;
+      const start = args.start as string;
+      const end = (args.end as string) || new Date(new Date(start).getTime() + 60 * 60 * 1000).toISOString();
+
+      const event: Record<string, unknown> = {
+        summary,
+        start: { dateTime: start },
+        end: { dateTime: end },
+      };
+      if (args.description) event.description = args.description as string;
+      if (args.location) event.location = args.location as string;
+      if (args.attendees) {
+        event.attendees = (args.attendees as string).split(",").map(e => ({ email: e.trim() }));
+      }
+
+      const res = await fetch(`${BASE}/calendars/primary/events?sendUpdates=all`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(event),
+      });
+
+      if (!res.ok) {
+        const err = await res.json();
+        return `Failed to create event: ${err.error?.message || res.statusText}`;
+      }
+
+      const created = await res.json();
+      return `Event created: **${created.summary}** on ${created.start?.dateTime || created.start?.date}\nLink: ${created.htmlLink || ""}`;
+    }
+
+    if (action === "delete") {
+      const eventId = args.event_id as string;
+      const sendUpdates = (args.send_updates as string) || "all";
+
+      const res = await fetch(`${BASE}/calendars/primary/events/${eventId}?sendUpdates=${sendUpdates}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (!res.ok && res.status !== 204) {
+        const err = await res.json().catch(() => ({}));
+        return `Failed to delete event: ${(err as Record<string, Record<string, string>>).error?.message || res.statusText}`;
+      }
+
+      return "Event deleted successfully.";
+    }
+
+    return `Unknown Calendar action: ${action}`;
+  } catch (err) {
+    console.error("[gcalTool]", err);
+    return "Google Calendar request failed. The token may have expired — ask the user to reconnect.";
   }
 }

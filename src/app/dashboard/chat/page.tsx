@@ -48,6 +48,11 @@ function ChatPageInner() {
         loadConversations(session.user.id, true);
       }
     });
+
+    // Clean up Google OAuth redirect params
+    if (searchParams.get("connected") || searchParams.get("google")) {
+      window.history.replaceState({}, "", "/dashboard/chat");
+    }
   }, [loadConversations, searchParams]);
 
   function handleConversationCreated(id: string) {

@@ -44,13 +44,23 @@ export async function POST(req: Request) {
     // Use service role to bypass RLS - these rows were written server-side
     const adminDb = createClient(supabaseUrl, supabaseServiceKey);
 
-    // Delete google tokens
-    const { error: delTokenErr } = await adminDb.from("google_tokens").delete().eq("user_id", user.id);
-    if (delTokenErr) console.error("[Google Disconnect] Error deleting google_tokens:", delTokenErr.message);
+    // Check if disconnecting a specific service or all
+    let body: { service?: string } = {};
+    try { body = await req.json(); } catch { /* no body = disconnect all */ }
 
-    // Delete gmail integration (matches the service created by callback)
-    const { error: delErr } = await adminDb.from("integrations").delete().eq("user_id", user.id).eq("provider", "gmail");
-    if (delErr) console.error("[Google Disconnect] Error deleting gmail integration:", delErr.message);
+    if (body.service) {
+      // Disconnect a specific Google service (keep tokens for other services)
+      const { error: delErr } = await adminDb.from("integrations").delete().eq("user_id", user.id).eq("provider", body.service);
+      if (delErr) console.error("[Google Disconnect] Error deleting integration:", delErr.message);
+    } else {
+      // Disconnect everything — delete tokens + all Google integrations
+      const { error: delTokenErr } = await adminDb.from("google_tokens").delete().eq("user_id", user.id);
+      if (delTokenErr) console.error("[Google Disconnect] Error deleting google_tokens:", delTokenErr.message);
+
+      for (const provider of ["gmail", "google_calendar", "google_drive", "google_contacts"]) {
+        await adminDb.from("integrations").delete().eq("user_id", user.id).eq("provider", provider);
+      }
+    }
 
     return Response.json({ success: true });
   } catch (err) {

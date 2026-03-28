@@ -44,70 +44,76 @@ async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User }
   return null;
 }
 
-// Sensitive scopes temporarily disabled — Google verification pending.
-// Uncomment when verification is approved:
-// "https://www.googleapis.com/auth/gmail.send",
-// "https://www.googleapis.com/auth/gmail.readonly",
-// "https://www.googleapis.com/auth/calendar",
-// "https://www.googleapis.com/auth/calendar.events",
-const SCOPES = [
-  "openid",
-  "email",
-  "profile",
-].join(" ");
+// ─── Per-service scopes (incremental consent) ────────────────────────────────
+// Login only grants openid+email+profile. Each service adds its own scopes
+// via include_granted_scopes=true so Google merges them.
+
+const SERVICE_SCOPES: Record<string, string[]> = {
+  gmail: [
+    "https://www.googleapis.com/auth/gmail.send",
+    "https://www.googleapis.com/auth/gmail.readonly",
+  ],
+  calendar: [
+    "https://www.googleapis.com/auth/calendar",
+    "https://www.googleapis.com/auth/calendar.events",
+  ],
+  drive: [
+    "https://www.googleapis.com/auth/drive.readonly",
+  ],
+  contacts: [
+    "https://www.googleapis.com/auth/contacts.readonly",
+  ],
+};
+
+// Base scopes always included
+const BASE_SCOPES = ["openid", "email", "profile"];
 
 export async function GET(req: Request) {
   try {
-    console.log("[Google Auth] === Starting OAuth flow ===");
-    console.log("[Google Auth] Request URL:", req.url);
-
-    // Log env var presence (never values)
-    const clientIdSource = process.env.GOOGLE_WORKSPACE_CLIENT_ID ? "GOOGLE_WORKSPACE_CLIENT_ID" : process.env.GOOGLE_CLIENT_ID ? "GOOGLE_CLIENT_ID" : "MISSING";
-    const clientSecretSource = process.env.GOOGLE_WORKSPACE_CLIENT_SECRET ? "GOOGLE_WORKSPACE_CLIENT_SECRET" : process.env.GOOGLE_CLIENT_SECRET ? "GOOGLE_CLIENT_SECRET" : "MISSING";
-    console.log("[Google Auth] Client ID source:", clientIdSource);
-    console.log("[Google Auth] Client Secret source:", clientSecretSource);
-    console.log("[Google Auth] ENCRYPTION_SECRET set:", !!process.env.ENCRYPTION_SECRET);
-    console.log("[Google Auth] Auth header present:", !!req.headers.get("authorization"));
-
     const auth = await getAuth(req);
     if (!auth) {
-      console.error("[Google Auth] FAILED: No authenticated user. Auth header present:", !!req.headers.get("authorization"));
       return Response.json({ error: "Unauthorized — no valid session found. Make sure you're logged in." }, { status: 401 });
     }
 
-    console.log("[Google Auth] Authenticated user:", auth.user.id, "email:", auth.user.email);
-
     const clientId = process.env.GOOGLE_WORKSPACE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
     if (!clientId) {
-      console.error("[Google Auth] FAILED: Neither GOOGLE_WORKSPACE_CLIENT_ID nor GOOGLE_CLIENT_ID is set");
       return Response.json({ error: "Google client not configured" }, { status: 503 });
     }
 
+    // Determine which service scopes to request
+    const url = new URL(req.url);
+    const service = url.searchParams.get("service"); // gmail | calendar | drive | contacts | null
+    const returnTo = url.searchParams.get("returnTo"); // optional: redirect back after OAuth
+    const extraScopes = service && SERVICE_SCOPES[service] ? SERVICE_SCOPES[service] : [];
+    const allScopes = [...BASE_SCOPES, ...extraScopes].join(" ");
+
     const redirectUri = "https://app.51ultron.com/api/google/callback";
-    console.log("[Google Auth] Redirect URI:", redirectUri);
-    console.log("[Google Auth] Client ID (first 10 chars):", clientId.substring(0, 10) + "...");
+
+    // Encode service + returnTo in state so callback knows what was requested
+    const stateObj: Record<string, string> = { userId: auth.user.id, service: service || "base" };
+    if (returnTo) stateObj.returnTo = returnTo;
+    const state = JSON.stringify(stateObj);
+    const encodedState = Buffer.from(state).toString("base64url");
 
     const params = new URLSearchParams({
       client_id: clientId,
       redirect_uri: redirectUri,
       response_type: "code",
-      scope: SCOPES,
+      scope: allScopes,
       access_type: "offline",
       prompt: "consent",
-      state: auth.user.id,
+      state: encodedState,
+      include_granted_scopes: "true",
     });
 
-    const url = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
+    const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 
-    console.log("[Google Auth] SUCCESS: Generated auth URL, redirecting user");
-    console.log("[Google Auth] Scopes requested:", SCOPES);
+    console.log("[Google Auth] Service:", service || "base", "Scopes:", allScopes, "User:", auth.user.id.substring(0, 8));
 
-    return Response.json({ url });
+    return Response.json({ url: authUrl });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    const stack = err instanceof Error ? err.stack : undefined;
     console.error("[Google Auth] EXCEPTION:", msg);
-    if (stack) console.error("[Google Auth] Stack:", stack);
     return Response.json({ error: msg }, { status: 500 });
   }
 }

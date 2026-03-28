@@ -8,33 +8,44 @@ import { encrypt } from "@/lib/encryption";
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-// Sensitive scopes temporarily disabled — Google verification pending.
-// Uncomment when verification is approved:
-// const GOOGLE_SERVICES = [
-//   "gmail",
-//   "google_calendar",
-// ];
-const GOOGLE_SERVICES: string[] = [];
+// Map Google scopes to integration providers
+const SCOPE_TO_PROVIDER: Record<string, string> = {
+  "https://www.googleapis.com/auth/gmail.send": "gmail",
+  "https://www.googleapis.com/auth/gmail.readonly": "gmail",
+  "https://www.googleapis.com/auth/calendar": "google_calendar",
+  "https://www.googleapis.com/auth/calendar.events": "google_calendar",
+  "https://www.googleapis.com/auth/drive.readonly": "google_drive",
+  "https://www.googleapis.com/auth/contacts.readonly": "google_contacts",
+};
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
-  const userId = requestUrl.searchParams.get("state");
+  const stateParam = requestUrl.searchParams.get("state");
   const errorParam = requestUrl.searchParams.get("error");
 
-  console.log("[Google Callback] === Callback received ===");
-  console.log("[Google Callback] Has code:", !!code);
-  console.log("[Google Callback] Has state (userId):", !!userId, userId ? `(${userId.substring(0, 8)}...)` : "");
-  console.log("[Google Callback] Error param:", errorParam || "none");
-
-  // Google may return an error param if user denied consent or something went wrong
   if (errorParam) {
     console.error("[Google Callback] Google returned error:", errorParam);
     return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error&reason=" + encodeURIComponent(errorParam));
   }
 
+  // Decode state — supports both new JSON format and legacy plain userId
+  let userId: string | null = null;
+  let service: string = "base";
+  let returnTo: string = "/dashboard/integrations";
+  if (stateParam) {
+    try {
+      const decoded = JSON.parse(Buffer.from(stateParam, "base64url").toString());
+      userId = decoded.userId;
+      service = decoded.service || "base";
+      if (decoded.returnTo) returnTo = decoded.returnTo;
+    } catch {
+      // Legacy: state is just the userId
+      userId = stateParam;
+    }
+  }
+
   if (!code || !userId) {
-    console.error("[Google Callback] Missing code or state. code:", !!code, "state:", !!userId);
     return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error&reason=missing_params");
   }
 
@@ -42,25 +53,12 @@ export async function GET(request: Request) {
     const clientId = process.env.GOOGLE_WORKSPACE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID!;
     const clientSecret = process.env.GOOGLE_WORKSPACE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET!;
 
-    // Log env var presence (never values)
-    const clientIdSource = process.env.GOOGLE_WORKSPACE_CLIENT_ID ? "GOOGLE_WORKSPACE_CLIENT_ID" : process.env.GOOGLE_CLIENT_ID ? "GOOGLE_CLIENT_ID" : "MISSING";
-    const clientSecretSource = process.env.GOOGLE_WORKSPACE_CLIENT_SECRET ? "GOOGLE_WORKSPACE_CLIENT_SECRET" : process.env.GOOGLE_CLIENT_SECRET ? "GOOGLE_CLIENT_SECRET" : "MISSING";
-    console.log("[Google Callback] Client ID source:", clientIdSource);
-    console.log("[Google Callback] Client Secret source:", clientSecretSource);
-    console.log("[Google Callback] Client ID (first 10 chars):", clientId?.substring(0, 10) + "...");
-    console.log("[Google Callback] ENCRYPTION_SECRET set:", !!process.env.ENCRYPTION_SECRET);
-    console.log("[Google Callback] SUPABASE_SERVICE_ROLE_KEY set:", !!supabaseServiceKey);
-
     if (!clientId || !clientSecret) {
-      console.error("[Google Callback] FAILED: Missing credentials. clientId:", !!clientId, "clientSecret:", !!clientSecret);
       return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error&reason=missing_credentials");
     }
 
     // Exchange code for tokens
     const redirectUri = "https://app.51ultron.com/api/google/callback";
-    console.log("[Google Callback] Exchanging code for tokens...");
-    console.log("[Google Callback] Redirect URI:", redirectUri);
-
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -75,18 +73,8 @@ export async function GET(request: Request) {
 
     const tokens = await tokenResponse.json();
 
-    console.log("[Google Callback] Token exchange HTTP status:", tokenResponse.status);
-    console.log("[Google Callback] Has access_token:", !!tokens.access_token);
-    console.log("[Google Callback] Has refresh_token:", !!tokens.refresh_token);
-    console.log("[Google Callback] Token type:", tokens.token_type || "none");
-    console.log("[Google Callback] Expires in:", tokens.expires_in || "none");
-    console.log("[Google Callback] Scope:", tokens.scope || "none");
-
     if (!tokens.access_token) {
-      console.error("[Google Callback] FAILED: No access_token.");
-      console.error("[Google Callback] Error:", tokens.error || "unknown");
-      console.error("[Google Callback] Error description:", tokens.error_description || "none");
-      console.error("[Google Callback] Full response keys:", Object.keys(tokens).join(", "));
+      console.error("[Google Callback] No access_token:", tokens.error_description || tokens.error);
       return NextResponse.redirect(
         "https://app.51ultron.com/dashboard/integrations?google=error&reason=" +
           encodeURIComponent(tokens.error_description || tokens.error || "no_access_token")
@@ -96,47 +84,31 @@ export async function GET(request: Request) {
     // Get the user's Google email
     let googleEmail: string | null = null;
     try {
-      console.log("[Google Callback] Fetching userinfo...");
       const userinfoRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
         headers: { Authorization: `Bearer ${tokens.access_token}` },
       });
-      console.log("[Google Callback] Userinfo HTTP status:", userinfoRes.status);
       if (userinfoRes.ok) {
         const userinfo = await userinfoRes.json();
         googleEmail = userinfo.email || null;
-        console.log("[Google Callback] Google email:", googleEmail);
-      } else {
-        console.error("[Google Callback] Userinfo failed:", userinfoRes.status, await userinfoRes.text().catch(() => ""));
       }
-    } catch (e) {
-      console.error("[Google Callback] Userinfo exception:", e instanceof Error ? e.message : String(e));
-    }
+    } catch { /* ignore */ }
 
-    // Use service role to bypass RLS - this is a server-side callback with no user session
     const db = createClient(supabaseUrl, supabaseServiceKey);
 
     // Encrypt tokens
     let encryptedAccessToken: string;
     let encryptedRefreshToken: string | null = null;
     try {
-      console.log("[Google Callback] Encrypting tokens...");
       encryptedAccessToken = encrypt(tokens.access_token);
       encryptedRefreshToken = tokens.refresh_token ? encrypt(tokens.refresh_token) : null;
-      console.log("[Google Callback] Encryption successful");
-    } catch (encErr) {
-      const encMsg = encErr instanceof Error ? encErr.message : String(encErr);
-      console.error("[Google Callback] ENCRYPTION FAILED:", encMsg);
-      console.error("[Google Callback] Check that ENCRYPTION_SECRET is set correctly on Vercel");
+    } catch {
       return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error&reason=encryption_failed");
     }
 
     const tokenExpiry = new Date(Date.now() + (tokens.expires_in || 3600) * 1000).toISOString();
-
-    // Google returns scope as a space-separated string; DB column is text[]
     const scopeArray = (tokens.scope || "").split(" ").filter(Boolean);
 
-    // Upsert into google_tokens (proper conflict handling)
-    console.log("[Google Callback] Upserting google_tokens...");
+    // Upsert into google_tokens
     const tokenData: Record<string, unknown> = {
       user_id: userId,
       access_token: encryptedAccessToken,
@@ -154,12 +126,10 @@ export async function GET(request: Request) {
       .upsert(tokenData, { onConflict: "user_id" });
 
     if (upsertErr) {
-      console.error("[Google Callback] google_tokens upsert error:", upsertErr.message, "code:", upsertErr.code);
-    } else {
-      console.log("[Google Callback] google_tokens upserted OK");
+      console.error("[Google Callback] google_tokens upsert error:", upsertErr.message);
     }
 
-    // Clean up any legacy duplicate rows
+    // Clean up duplicate rows
     const { data: allRows } = await db
       .from("google_tokens")
       .select("id, updated_at")
@@ -167,34 +137,47 @@ export async function GET(request: Request) {
       .order("updated_at", { ascending: false });
     if (allRows && allRows.length > 1) {
       const idsToDelete = allRows.slice(1).map((r: { id: string }) => r.id);
-      console.log(`[Google Callback] Cleaning up ${idsToDelete.length} duplicate token rows`);
       await db.from("google_tokens").delete().in("id", idsToDelete);
     }
 
-    // Upsert integrations for each Google service (proper conflict handling)
-    console.log("[Google Callback] Upserting", GOOGLE_SERVICES.length, "integration rows...");
-    const integrationRows = GOOGLE_SERVICES.map((provider) => ({
-      user_id: userId,
-      provider,
-      status: "active",
-      updated_at: new Date().toISOString(),
-    }));
-    const { error: intErr } = await db
-      .from("integrations")
-      .upsert(integrationRows, { onConflict: "user_id,provider" });
-
-    if (intErr) {
-      console.error("[Google Callback] integrations upsert error:", intErr.message);
+    // ── Detect granted scopes and register integrations ─────────────────────
+    const grantedProviders = new Set<string>();
+    for (const scope of scopeArray) {
+      const provider = SCOPE_TO_PROVIDER[scope];
+      if (provider) grantedProviders.add(provider);
     }
 
-    console.log("[Google Callback] === SUCCESS === user:", userId.substring(0, 8) + "...", "email:", googleEmail);
+    if (grantedProviders.size > 0) {
+      const integrationRows = Array.from(grantedProviders).map((provider) => ({
+        user_id: userId,
+        provider,
+        status: "active",
+        metadata: { connected_via: "google_oauth", google_email: googleEmail },
+        updated_at: new Date().toISOString(),
+      }));
+      const { error: intErr } = await db
+        .from("integrations")
+        .upsert(integrationRows, { onConflict: "user_id,provider" });
 
-    return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?connected=google");
+      if (intErr) {
+        console.error("[Google Callback] integrations upsert error:", intErr.message);
+      }
+      console.log("[Google Callback] Registered integrations:", Array.from(grantedProviders).join(", "));
+    }
+
+    console.log("[Google Callback] SUCCESS — service:", service, "scopes:", scopeArray.length, "integrations:", grantedProviders.size);
+
+    // Redirect with the service that was connected
+    const connectedParam = grantedProviders.size > 0
+      ? `connected=${Array.from(grantedProviders).join(",")}`
+      : "connected=google";
+
+    const separator = returnTo.includes("?") ? "&" : "?";
+    return NextResponse.redirect(`https://app.51ultron.com${returnTo}${separator}${connectedParam}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    const stack = err instanceof Error ? err.stack : undefined;
     console.error("[Google Callback] EXCEPTION:", msg);
-    if (stack) console.error("[Google Callback] Stack:", stack);
-    return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error&reason=" + encodeURIComponent(msg));
+    const separator = returnTo.includes("?") ? "&" : "?";
+    return NextResponse.redirect(`https://app.51ultron.com${returnTo}${separator}google=error&reason=` + encodeURIComponent(msg));
   }
 }
