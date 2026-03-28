@@ -24,6 +24,7 @@ type IntegrationDef = {
   icon: React.ReactNode;
   category: string;
   inputPlaceholder?: string;
+  secondInputPlaceholder?: string;
 };
 
 // API key integrations — validated on save
@@ -68,10 +69,11 @@ const apiKeyIntegrations: IntegrationDef[] = [
   {
     provider: "n8n",
     name: "n8n",
-    description: "Connect your n8n workflows via webhook",
+    description: "List, trigger, and monitor your n8n workflows",
     icon: <Workflow className="w-5 h-5 text-white" />,
     category: "Automation",
-    inputPlaceholder: "Enter webhook URL",
+    inputPlaceholder: "n8n instance URL (e.g. https://your-name.app.n8n.cloud)",
+    secondInputPlaceholder: "API key (Settings > API in n8n)",
   },
 ];
 
@@ -415,6 +417,7 @@ export default function IntegrationsPage() {
               icon={def.icon}
               connected={connected}
               inputPlaceholder={def.inputPlaceholder}
+              secondInputPlaceholder={def.secondInputPlaceholder}
               onConnect={(key, metadata) => handleConnect(def.provider, key, metadata)}
               onDisconnect={() => handleDisconnect(def.provider)}
             />

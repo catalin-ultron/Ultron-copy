@@ -815,6 +815,141 @@ RULES: Use specific numbers. Start with action verbs or concrete facts. Never wr
       },
     },
   },
+  // ── n8n Workflow Automation ──
+  {
+    type: "function" as const,
+    function: {
+      name: "n8n_list_workflows",
+      description: "List all n8n workflows with their name, ID, and active/inactive status. Use to discover available automations. Requires n8n integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          limit: { type: "number", description: "Max results (default 50, max 100)." },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "n8n_trigger_workflow",
+      description: "Trigger an n8n workflow by sending a payload to its webhook URL. Use when the user wants to run an automation with specific data. Requires n8n integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          webhook_url: { type: "string", description: "The webhook URL of the workflow to trigger." },
+          payload: {
+            type: "object",
+            description: "JSON payload to send to the workflow.",
+          },
+        },
+        required: ["webhook_url"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "n8n_manage_workflow",
+      description: "Activate or deactivate an n8n workflow. Use to enable/disable automations. Requires n8n integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          workflow_id: { type: "string", description: "The workflow ID." },
+          active: { type: "boolean", description: "true to activate, false to deactivate." },
+        },
+        required: ["workflow_id", "active"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "n8n_get_executions",
+      description: "Get recent execution history for an n8n workflow. Shows run status (success/error/running), timing, and errors. Use to check if automations ran successfully. Requires n8n integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          workflow_id: { type: "string", description: "Filter by workflow ID (optional)." },
+          limit: { type: "number", description: "Max results (default 10, max 50)." },
+        },
+        required: [],
+      },
+    },
+  },
+  // ── Calendly Scheduling ──
+  {
+    type: "function" as const,
+    function: {
+      name: "calendly_list_event_types",
+      description: "List all Calendly event types (meeting templates) with name, duration, URL, and active status. Use to see what meetings the user offers. Requires Calendly integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {},
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "calendly_list_events",
+      description: "List upcoming or past Calendly events (scheduled meetings). Shows who booked, when, and status. Use to check the user's calendar. Requires Calendly integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          status: { type: "string", enum: ["active", "canceled"], description: "Filter by event status (default 'active')." },
+          count: { type: "number", description: "Max results (default 20, max 50)." },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "calendly_get_event_details",
+      description: "Get details about a specific Calendly event including invitees, time, and status. Use to look up a particular meeting. Requires Calendly integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          event_uuid: { type: "string", description: "The UUID of the event to look up." },
+        },
+        required: ["event_uuid"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "calendly_create_link",
+      description: "Create a single-use scheduling link for a specific event type. Use to generate a booking link to share with a lead or client. Requires Calendly integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          event_type_uri: { type: "string", description: "The event type URI to create a link for. Get from calendly_list_event_types." },
+          max_event_count: { type: "number", description: "Max bookings allowed (default 1)." },
+        },
+        required: ["event_type_uri"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "calendly_cancel_event",
+      description: "Cancel a scheduled Calendly event. Use when a meeting needs to be cancelled. Requires Calendly integration.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          event_uuid: { type: "string", description: "The UUID of the event to cancel." },
+          reason: { type: "string", description: "Cancellation reason (optional)." },
+        },
+        required: ["event_uuid"],
+      },
+    },
+  },
   // ── Reddit Research ──
   {
     type: "function" as const,
@@ -1500,6 +1635,26 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return "Fetching HubSpot deals";
     case "hubspot_create_contact":
       return `Creating HubSpot contact: ${(args.email as string || "").slice(0, 40)}`;
+    // n8n
+    case "n8n_list_workflows":
+      return "Listing n8n workflows";
+    case "n8n_trigger_workflow":
+      return "Triggering n8n workflow";
+    case "n8n_manage_workflow":
+      return `${args.active ? "Activating" : "Deactivating"} n8n workflow`;
+    case "n8n_get_executions":
+      return "Fetching n8n executions";
+    // Calendly
+    case "calendly_list_event_types":
+      return "Listing Calendly event types";
+    case "calendly_list_events":
+      return "Fetching Calendly events";
+    case "calendly_get_event_details":
+      return "Getting Calendly event details";
+    case "calendly_create_link":
+      return "Creating Calendly scheduling link";
+    case "calendly_cancel_event":
+      return "Cancelling Calendly event";
     case "search_reddit":
       return `Searching Reddit: "${(args.query as string || "").slice(0, 50)}"`;
     case "get_subreddit_posts":
@@ -2514,6 +2669,44 @@ async function _executeTool(
     case "hubspot_create_contact": {
       if (!ctx) return "Internal error: no database context.";
       return hubspotCreateContact(ctx, args);
+    }
+    // ── n8n ──
+    case "n8n_list_workflows": {
+      if (!ctx) return "Internal error: no database context.";
+      return n8nTool(ctx, "list_workflows", args);
+    }
+    case "n8n_trigger_workflow": {
+      if (!ctx) return "Internal error: no database context.";
+      return n8nTool(ctx, "trigger", args);
+    }
+    case "n8n_manage_workflow": {
+      if (!ctx) return "Internal error: no database context.";
+      return n8nTool(ctx, args.active ? "activate_workflow" : "deactivate_workflow", args);
+    }
+    case "n8n_get_executions": {
+      if (!ctx) return "Internal error: no database context.";
+      return n8nTool(ctx, "list_executions", args);
+    }
+    // ── Calendly ──
+    case "calendly_list_event_types": {
+      if (!ctx) return "Internal error: no database context.";
+      return calendlyTool(ctx, "list_event_types", args);
+    }
+    case "calendly_list_events": {
+      if (!ctx) return "Internal error: no database context.";
+      return calendlyTool(ctx, "list_events", args);
+    }
+    case "calendly_get_event_details": {
+      if (!ctx) return "Internal error: no database context.";
+      return calendlyTool(ctx, "get_event_details", args);
+    }
+    case "calendly_create_link": {
+      if (!ctx) return "Internal error: no database context.";
+      return calendlyTool(ctx, "create_scheduling_link", args);
+    }
+    case "calendly_cancel_event": {
+      if (!ctx) return "Internal error: no database context.";
+      return calendlyTool(ctx, "cancel_event", args);
     }
     // ── Content Hub ──
     case "content_create_post": {
@@ -4502,4 +4695,257 @@ async function crmManageDeals(ctx: ToolContext, args: Record<string, unknown>): 
   }
 
   return `Unknown action: ${action}. Use list, create, update, or convert_lead.`;
+}
+
+// ─── n8n Tool Helper ──────────────────────────────────────────────────────────
+
+function parseN8nConfig(stored: string): { baseUrl: string; apiKey: string } | null {
+  try {
+    const parsed = JSON.parse(stored);
+    if (parsed.base_url && parsed.api_key) {
+      return { baseUrl: parsed.base_url.replace(/\/+$/, ""), apiKey: parsed.api_key };
+    }
+  } catch { /* legacy webhook URL — not supported for API actions */ }
+  return null;
+}
+
+async function n8nTool(
+  ctx: ToolContext,
+  action: string,
+  args: Record<string, unknown>
+): Promise<string> {
+  const stored = await getIntegrationKey(ctx, "n8n");
+  if (!stored) {
+    return "n8n integration is not connected. The user needs to connect it in Settings > Integrations with their n8n instance URL and API key.";
+  }
+
+  // Webhook trigger can work with legacy format
+  if (action === "trigger") {
+    const webhookUrl = args.webhook_url as string;
+    if (!webhookUrl) return "Error: webhook_url is required to trigger an n8n workflow.";
+    try {
+      const res = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(args.payload || {}),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!res.ok) return `n8n webhook returned ${res.status}. Make sure the workflow is active.`;
+      let data;
+      try { data = await res.json(); } catch { data = { status: "triggered" }; }
+      return `Workflow triggered successfully.\nResponse: ${JSON.stringify(data).slice(0, 500)}`;
+    } catch (err) {
+      return `n8n trigger failed: ${err instanceof Error ? err.message : "Unknown error"}`;
+    }
+  }
+
+  const config = parseN8nConfig(stored);
+  if (!config) {
+    return "n8n is connected via webhook URL only. To use this action, reconnect with your instance URL + API key in Settings > Integrations.";
+  }
+
+  const { baseUrl, apiKey } = config;
+  const headers = { "X-N8N-API-KEY": apiKey, "Content-Type": "application/json", Accept: "application/json" };
+
+  try {
+    if (action === "list_workflows") {
+      const limit = Math.min(Number(args.limit) || 50, 100);
+      const res = await fetch(`${baseUrl}/api/v1/workflows?limit=${limit}`, { headers, signal: AbortSignal.timeout(10000) });
+      if (!res.ok) return `n8n returned ${res.status}. Check your connection.`;
+      const json = await res.json();
+      const workflows = json.data || json || [];
+      if (!Array.isArray(workflows) || workflows.length === 0) return "No workflows found in your n8n instance.";
+      return `Found ${workflows.length} workflow${workflows.length !== 1 ? "s" : ""}:\n\n` +
+        workflows.map((w: Record<string, unknown>, i: number) => {
+          const nodes = Array.isArray(w.nodes) ? w.nodes : [];
+          const hasWebhook = nodes.some((n: Record<string, unknown>) => (n.type as string || "").toLowerCase().includes("webhook"));
+          return [
+            `${i + 1}. ${w.name || "Untitled"}`,
+            `   ID: ${w.id}`,
+            `   Active: ${w.active ? "Yes" : "No"}`,
+            `   Nodes: ${nodes.length}`,
+            hasWebhook ? `   Has webhook trigger` : null,
+            w.updatedAt ? `   Updated: ${new Date(w.updatedAt as string).toLocaleDateString()}` : null,
+          ].filter(Boolean).join("\n");
+        }).join("\n\n");
+    }
+
+    if (action === "activate_workflow" || action === "deactivate_workflow") {
+      const id = args.workflow_id as string;
+      if (!id) return "Error: workflow_id is required.";
+      const active = action === "activate_workflow";
+      const res = await fetch(`${baseUrl}/api/v1/workflows/${id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ active }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!res.ok) return `n8n returned ${res.status}. Check workflow ID.`;
+      return `Workflow ${id} ${active ? "activated" : "deactivated"} successfully.`;
+    }
+
+    if (action === "list_executions") {
+      const wfId = args.workflow_id as string;
+      const limit = Math.min(Number(args.limit) || 10, 50);
+      const qs = wfId ? `workflowId=${wfId}&limit=${limit}` : `limit=${limit}`;
+      const res = await fetch(`${baseUrl}/api/v1/executions?${qs}`, { headers, signal: AbortSignal.timeout(10000) });
+      if (!res.ok) return `n8n returned ${res.status}.`;
+      const json = await res.json();
+      const execs = json.data || json || [];
+      if (!Array.isArray(execs) || execs.length === 0) return "No recent executions found.";
+      return `Found ${execs.length} execution${execs.length !== 1 ? "s" : ""}:\n\n` +
+        execs.map((e: Record<string, unknown>, i: number) => {
+          const status = e.status || (e.finished ? "success" : "running");
+          const startedAt = e.startedAt ? new Date(e.startedAt as string).toLocaleString() : "N/A";
+          return [
+            `${i + 1}. Execution ${e.id}`,
+            `   Status: ${status}`,
+            `   Started: ${startedAt}`,
+            e.stoppedAt ? `   Ended: ${new Date(e.stoppedAt as string).toLocaleString()}` : `   Still running`,
+            e.workflowId ? `   Workflow: ${e.workflowId}` : null,
+          ].filter(Boolean).join("\n");
+        }).join("\n\n");
+    }
+
+    return `Unknown n8n action: ${action}`;
+  } catch (err) {
+    console.error("[n8nTool]", err);
+    return "n8n request failed. Check that the integration is connected properly.";
+  }
+}
+
+// ─── Calendly Tool Helper ─────────────────────────────────────────────────────
+
+async function calendlyTool(
+  ctx: ToolContext,
+  action: string,
+  args: Record<string, unknown>
+): Promise<string> {
+  const token = await getIntegrationKey(ctx, "calendly");
+  if (!token) {
+    return "Calendly integration is not connected. The user needs to connect it via OAuth in the Tools panel (+).";
+  }
+
+  const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
+
+  try {
+    // Resolve current user URI (needed for most endpoints)
+    const getUserUri = async (): Promise<string | null> => {
+      const res = await fetch("https://api.calendly.com/users/me", { headers, signal: AbortSignal.timeout(10000) });
+      if (!res.ok) return null;
+      const data = await res.json();
+      return data.resource?.uri || null;
+    }
+
+    if (action === "list_event_types") {
+      const userUri = await getUserUri();
+      if (!userUri) return "Could not authenticate with Calendly. Ask the user to reconnect.";
+      const res = await fetch(`https://api.calendly.com/event_types?user=${encodeURIComponent(userUri)}&count=20`, { headers });
+      if (!res.ok) return `Calendly returned ${res.status}`;
+      const data = await res.json();
+      const types = data.collection || [];
+      if (types.length === 0) return "No event types found. Create one in Calendly dashboard.";
+      return `Found ${types.length} event type${types.length !== 1 ? "s" : ""}:\n\n` +
+        types.map((t: Record<string, unknown>, i: number) => [
+          `${i + 1}. ${t.name || "Untitled"}`,
+          `   Duration: ${t.duration || "?"} min`,
+          `   Active: ${t.active ? "Yes" : "No"}`,
+          `   Booking URL: ${t.scheduling_url || "N/A"}`,
+          `   URI: ${t.uri || "N/A"}`,
+          t.description_plain ? `   Description: ${(t.description_plain as string).slice(0, 100)}` : null,
+        ].filter(Boolean).join("\n")).join("\n\n");
+    }
+
+    if (action === "list_events") {
+      const userUri = await getUserUri();
+      if (!userUri) return "Could not authenticate with Calendly. Ask the user to reconnect.";
+      const count = Math.min(Number(args.count) || 20, 50);
+      const status = (args.status as string) || "active";
+      const minTime = new Date().toISOString();
+      const qs = `user=${encodeURIComponent(userUri)}&count=${count}&status=${status}&min_start_time=${encodeURIComponent(minTime)}&sort=start_time:asc`;
+      const res = await fetch(`https://api.calendly.com/scheduled_events?${qs}`, { headers });
+      if (!res.ok) return `Calendly returned ${res.status}`;
+      const data = await res.json();
+      const events = data.collection || [];
+      if (events.length === 0) return "No upcoming events found.";
+      return `Found ${events.length} event${events.length !== 1 ? "s" : ""}:\n\n` +
+        events.map((e: Record<string, unknown>, i: number) => {
+          const start = e.start_time ? new Date(e.start_time as string).toLocaleString() : "N/A";
+          const end = e.end_time ? new Date(e.end_time as string).toLocaleString() : "N/A";
+          const uri = (e.uri as string) || "";
+          const uuid = uri.split("/").pop() || "";
+          return [
+            `${i + 1}. ${e.name || "Meeting"}`,
+            `   Start: ${start}`,
+            `   End: ${end}`,
+            `   Status: ${e.status || "active"}`,
+            `   UUID: ${uuid}`,
+          ].filter(Boolean).join("\n");
+        }).join("\n\n");
+    }
+
+    if (action === "get_event_details") {
+      const eventUuid = args.event_uuid as string;
+      if (!eventUuid) return "Error: event_uuid is required.";
+      const res = await fetch(`https://api.calendly.com/scheduled_events/${eventUuid}`, { headers });
+      if (!res.ok) return `Calendly returned ${res.status}`;
+      const e = (await res.json()).resource || {};
+      const start = e.start_time ? new Date(e.start_time as string).toLocaleString() : "N/A";
+      const end = e.end_time ? new Date(e.end_time as string).toLocaleString() : "N/A";
+      // Fetch invitees
+      let inviteeInfo = "";
+      try {
+        const invRes = await fetch(`https://api.calendly.com/scheduled_events/${eventUuid}/invitees?count=50`, { headers });
+        if (invRes.ok) {
+          const invData = await invRes.json();
+          const invitees = invData.collection || [];
+          inviteeInfo = invitees.map((inv: Record<string, unknown>) =>
+            `  - ${inv.name || "Unknown"} (${inv.email || "no email"}) — ${inv.status || "active"}`
+          ).join("\n");
+        }
+      } catch { /* ignore */ }
+      return [
+        `Event: ${e.name || "Meeting"}`,
+        `Start: ${start}`,
+        `End: ${end}`,
+        `Status: ${e.status || "active"}`,
+        e.location ? `Location: ${JSON.stringify(e.location).slice(0, 200)}` : null,
+        inviteeInfo ? `\nInvitees:\n${inviteeInfo}` : null,
+      ].filter(Boolean).join("\n");
+    }
+
+    if (action === "create_scheduling_link") {
+      const eventTypeUri = args.event_type_uri as string;
+      if (!eventTypeUri) return "Error: event_type_uri is required. Get it from calendly_list_event_types.";
+      const res = await fetch("https://api.calendly.com/scheduling_links", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          max_event_count: Number(args.max_event_count) || 1,
+          owner: eventTypeUri,
+          owner_type: "EventType",
+        }),
+      });
+      if (!res.ok) return `Calendly returned ${res.status}`;
+      const link = (await res.json()).resource || {};
+      return `Scheduling link created:\nURL: ${link.booking_url || "N/A"}`;
+    }
+
+    if (action === "cancel_event") {
+      const eventUuid = args.event_uuid as string;
+      if (!eventUuid) return "Error: event_uuid is required.";
+      const res = await fetch(`https://api.calendly.com/scheduled_events/${eventUuid}/cancellation`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ reason: (args.reason as string) || "Cancelled via Ultron" }),
+      });
+      if (!res.ok) return `Calendly returned ${res.status}`;
+      return "Event cancelled successfully.";
+    }
+
+    return `Unknown Calendly action: ${action}`;
+  } catch (err) {
+    console.error("[calendlyTool]", err);
+    return "Calendly request failed. The token may have expired — ask the user to reconnect.";
+  }
 }

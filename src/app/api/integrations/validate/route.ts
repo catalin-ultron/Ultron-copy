@@ -191,32 +191,65 @@ async function validateMailchimp(apiKey: string): Promise<ValidationResult> {
   }
 }
 
-async function validateN8n(webhookUrl: string): Promise<ValidationResult> {
+async function validateN8n(input: string): Promise<ValidationResult> {
   try {
-    // Validate URL format
-    const url = new URL(webhookUrl);
-    if (!url.protocol.startsWith("http")) {
-      return { valid: false, error: "URL must start with http:// or https://" };
+    // Support JSON config (base_url + api_key) or legacy webhook URL
+    let baseUrl: string;
+    let apiKey: string;
+
+    try {
+      const parsed = JSON.parse(input);
+      baseUrl = parsed.base_url;
+      apiKey = parsed.api_key;
+    } catch {
+      // Legacy: plain webhook URL
+      const url = new URL(input);
+      if (!url.protocol.startsWith("http")) {
+        return { valid: false, error: "URL must start with http:// or https://" };
+      }
+      const res = await fetch(input, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ test: true, source: "ultron" }),
+      });
+      if (res.ok) {
+        return { valid: true, details: { url: input, provider: "n8n", mode: "webhook" } };
+      }
+      return { valid: false, error: `Webhook returned ${res.status}. Make sure the workflow is active.` };
     }
 
-    const res = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ test: true, source: "ultron" }),
+    if (!baseUrl || !apiKey) {
+      return { valid: false, error: "Both instance URL and API key are required." };
+    }
+
+    // Validate base URL format
+    const url = new URL(baseUrl);
+    if (!url.protocol.startsWith("http")) {
+      return { valid: false, error: "Instance URL must start with http:// or https://" };
+    }
+
+    // Test connection by listing workflows
+    const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/api/v1/workflows?limit=1`, {
+      headers: { "X-N8N-API-KEY": apiKey, Accept: "application/json" },
     });
 
-    // Accept any 2xx response
-    if (res.ok) {
-      return { valid: true, details: { url: webhookUrl, provider: "n8n" } };
+    if (res.status === 401 || res.status === 403) {
+      return { valid: false, error: "Invalid API key. Check Settings > API in your n8n instance." };
     }
+    if (!res.ok) {
+      return { valid: false, error: `n8n returned ${res.status}. Check your instance URL.` };
+    }
+
+    const data = await res.json();
+    const workflowCount = data.data?.length ?? data.totalResults ?? 0;
     return {
-      valid: false,
-      error: `Webhook returned ${res.status}. Make sure the workflow is active.`,
+      valid: true,
+      details: { provider: "n8n", mode: "api", workflows: workflowCount },
     };
   } catch (err) {
     return {
       valid: false,
-      error: err instanceof Error ? err.message : "Could not reach webhook URL",
+      error: err instanceof Error ? err.message : "Could not reach n8n instance",
     };
   }
 }

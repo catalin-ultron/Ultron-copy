@@ -341,13 +341,87 @@ async function executeMailchimp(
   }
 }
 
+function parseN8nConfig(stored: string): { baseUrl: string; apiKey: string } | { webhookUrl: string } {
+  try {
+    const parsed = JSON.parse(stored);
+    if (parsed.base_url && parsed.api_key) {
+      return { baseUrl: parsed.base_url.replace(/\/+$/, ""), apiKey: parsed.api_key };
+    }
+  } catch { /* legacy webhook URL */ }
+  return { webhookUrl: stored };
+}
+
 async function executeN8n(
-  webhookUrl: string,
+  stored: string,
   action: string,
   params: Record<string, unknown>
 ): Promise<ActionResult> {
+  const config = parseN8nConfig(stored);
+
+  // Legacy webhook trigger
+  if ("webhookUrl" in config) {
+    if (action !== "trigger") {
+      return { ok: false, error: "n8n is connected via webhook URL only. Reconnect with instance URL + API key to use this action." };
+    }
+    const res = await fetch(config.webhookUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params.payload || {}),
+    });
+    if (!res.ok) return { ok: false, error: `n8n webhook returned ${res.status}` };
+    let data;
+    try { data = await res.json(); } catch { data = { status: "triggered" }; }
+    return { ok: true, data };
+  }
+
+  const { baseUrl, apiKey } = config;
+  const headers: Record<string, string> = { "X-N8N-API-KEY": apiKey, "Content-Type": "application/json", Accept: "application/json" };
+
   switch (action) {
+    case "list_workflows": {
+      const limit = Math.min(Number(params.limit) || 50, 100);
+      const res = await fetch(`${baseUrl}/api/v1/workflows?limit=${limit}`, { headers });
+      if (!res.ok) return { ok: false, error: `n8n returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.data || data };
+    }
+
+    case "get_workflow": {
+      const id = params.workflow_id as string;
+      if (!id) return { ok: false, error: "workflow_id is required" };
+      const res = await fetch(`${baseUrl}/api/v1/workflows/${id}`, { headers });
+      if (!res.ok) return { ok: false, error: `n8n returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data };
+    }
+
+    case "activate_workflow": {
+      const id = params.workflow_id as string;
+      if (!id) return { ok: false, error: "workflow_id is required" };
+      const res = await fetch(`${baseUrl}/api/v1/workflows/${id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ active: true }),
+      });
+      if (!res.ok) return { ok: false, error: `n8n returned ${res.status}` };
+      return { ok: true, data: { activated: true, workflow_id: id } };
+    }
+
+    case "deactivate_workflow": {
+      const id = params.workflow_id as string;
+      if (!id) return { ok: false, error: "workflow_id is required" };
+      const res = await fetch(`${baseUrl}/api/v1/workflows/${id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ active: false }),
+      });
+      if (!res.ok) return { ok: false, error: `n8n returned ${res.status}` };
+      return { ok: true, data: { activated: false, workflow_id: id } };
+    }
+
     case "trigger": {
+      const webhookUrl = params.webhook_url as string;
+      if (!webhookUrl) return { ok: false, error: "webhook_url is required for trigger action" };
       const res = await fetch(webhookUrl, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -355,16 +429,131 @@ async function executeN8n(
       });
       if (!res.ok) return { ok: false, error: `n8n webhook returned ${res.status}` };
       let data;
-      try {
-        data = await res.json();
-      } catch {
-        data = { status: "triggered" };
-      }
+      try { data = await res.json(); } catch { data = { status: "triggered" }; }
+      return { ok: true, data };
+    }
+
+    case "list_executions": {
+      const wfId = params.workflow_id as string;
+      const limit = Math.min(Number(params.limit) || 10, 50);
+      const qs = wfId ? `workflowId=${wfId}&limit=${limit}` : `limit=${limit}`;
+      const res = await fetch(`${baseUrl}/api/v1/executions?${qs}`, { headers });
+      if (!res.ok) return { ok: false, error: `n8n returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.data || data };
+    }
+
+    case "get_execution": {
+      const execId = params.execution_id as string;
+      if (!execId) return { ok: false, error: "execution_id is required" };
+      const res = await fetch(`${baseUrl}/api/v1/executions/${execId}`, { headers });
+      if (!res.ok) return { ok: false, error: `n8n returned ${res.status}` };
+      const data = await res.json();
       return { ok: true, data };
     }
 
     default:
       return { ok: false, error: `Unknown n8n action: ${action}` };
+  }
+}
+
+async function executeCalendly(
+  accessToken: string,
+  action: string,
+  params: Record<string, unknown>
+): Promise<ActionResult> {
+  const headers = {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json",
+  };
+
+  // Get current user URI (needed for most endpoints)
+  async function getUserUri(): Promise<string | null> {
+    const res = await fetch("https://api.calendly.com/users/me", { headers });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data.resource?.uri || null;
+  }
+
+  switch (action) {
+    case "get_user": {
+      const res = await fetch("https://api.calendly.com/users/me", { headers });
+      if (!res.ok) return { ok: false, error: `Calendly returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.resource };
+    }
+
+    case "list_event_types": {
+      const userUri = await getUserUri();
+      if (!userUri) return { ok: false, error: "Could not resolve Calendly user" };
+      const res = await fetch(`https://api.calendly.com/event_types?user=${encodeURIComponent(userUri)}&count=20`, { headers });
+      if (!res.ok) return { ok: false, error: `Calendly returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.collection || [] };
+    }
+
+    case "list_events": {
+      const userUri = await getUserUri();
+      if (!userUri) return { ok: false, error: "Could not resolve Calendly user" };
+      const count = Math.min(Number(params.count) || 20, 50);
+      const status = (params.status as string) || "active";
+      const minTime = (params.min_start_time as string) || new Date().toISOString();
+      const qs = `user=${encodeURIComponent(userUri)}&count=${count}&status=${status}&min_start_time=${encodeURIComponent(minTime)}&sort=start_time:asc`;
+      const res = await fetch(`https://api.calendly.com/scheduled_events?${qs}`, { headers });
+      if (!res.ok) return { ok: false, error: `Calendly returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.collection || [] };
+    }
+
+    case "get_event": {
+      const eventUuid = params.event_uuid as string;
+      if (!eventUuid) return { ok: false, error: "event_uuid is required" };
+      const res = await fetch(`https://api.calendly.com/scheduled_events/${eventUuid}`, { headers });
+      if (!res.ok) return { ok: false, error: `Calendly returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.resource };
+    }
+
+    case "list_invitees": {
+      const eventUuid = params.event_uuid as string;
+      if (!eventUuid) return { ok: false, error: "event_uuid is required" };
+      const res = await fetch(`https://api.calendly.com/scheduled_events/${eventUuid}/invitees?count=50`, { headers });
+      if (!res.ok) return { ok: false, error: `Calendly returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.collection || [] };
+    }
+
+    case "cancel_event": {
+      const eventUuid = params.event_uuid as string;
+      if (!eventUuid) return { ok: false, error: "event_uuid is required" };
+      const res = await fetch(`https://api.calendly.com/scheduled_events/${eventUuid}/cancellation`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ reason: (params.reason as string) || "Cancelled via Ultron" }),
+      });
+      if (!res.ok) return { ok: false, error: `Calendly returned ${res.status}` };
+      return { ok: true, data: { cancelled: true, event_uuid: eventUuid } };
+    }
+
+    case "create_scheduling_link": {
+      const eventTypeUri = params.event_type_uri as string;
+      if (!eventTypeUri) return { ok: false, error: "event_type_uri is required" };
+      const res = await fetch("https://api.calendly.com/scheduling_links", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          max_event_count: Number(params.max_event_count) || 1,
+          owner: eventTypeUri,
+          owner_type: "EventType",
+        }),
+      });
+      if (!res.ok) return { ok: false, error: `Calendly returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.resource };
+    }
+
+    default:
+      return { ok: false, error: `Unknown Calendly action: ${action}` };
   }
 }
 
@@ -380,6 +569,7 @@ const executors: Record<
   hubspot: executeHubspot,
   mailchimp: executeMailchimp,
   n8n: executeN8n,
+  calendly: executeCalendly,
 };
 
 // ─── Route handler ──────────────────────────────────────────────────────────
