@@ -652,7 +652,7 @@ function ApproachTimeline({ steps }: { steps: ApproachStep[] }) {
           surface.normal.bg,
         )}
       >
-        <div className="flex items-start min-w-0">
+        <div className="flex items-stretch min-w-0">
           {steps.map((step, i) => {
             const isLast = i === steps.length - 1;
 
@@ -664,7 +664,7 @@ function ApproachTimeline({ steps }: { steps: ApproachStep[] }) {
                 transition={{ delay: 0.3 + i * 0.1, duration: 0.4 }}
                 className="flex items-start flex-1 min-w-0"
               >
-                <div className="flex flex-col items-center text-center flex-1 min-w-0 px-2">
+                <div className="flex flex-col items-center text-center flex-1 min-w-0 px-2 h-full">
                   <div className="w-10 h-10 rounded-full border-2 border-[#DA4E24]/40 flex items-center justify-center bg-[#DA4E24]/[0.06] flex-shrink-0">
                     <span className="text-sm font-heading font-bold text-[#DA4E24]">
                       {step.step}
@@ -675,12 +675,12 @@ function ApproachTimeline({ steps }: { steps: ApproachStep[] }) {
                     {step.title}
                   </h4>
 
-                  <p className="text-xs font-body text-white/60 leading-relaxed mt-1.5 max-w-[140px]">
+                  <p className="text-xs font-body text-white/60 leading-relaxed mt-1.5 max-w-[160px] flex-1">
                     {step.description}
                   </p>
 
                   {step.duration && (
-                    <div className="flex items-center gap-1.5 mt-2">
+                    <div className="flex items-center gap-1.5 mt-3">
                       <Clock className="w-3 h-3 text-white/45" />
                       <span className="text-[10px] font-heading font-medium text-white/55">
                         {step.duration}
@@ -789,8 +789,8 @@ function SocialProofSection({
             )}
           >
             {/* Top: metric big + company */}
-            <div className="flex items-start justify-between mb-4">
-              <div>
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <div className="flex-1 min-w-0">
                 <p className="text-sm font-heading font-bold text-white mb-0.5">
                   {t.company}
                 </p>
@@ -801,12 +801,16 @@ function SocialProofSection({
                 )}
               </div>
               <motion.span
-                className="text-3xl font-heading font-bold text-[#DA4E24] tabular-nums"
+                className="text-3xl font-heading font-bold text-[#DA4E24] tabular-nums whitespace-nowrap flex-shrink-0"
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 transition={{ delay: 0.7 + i * 0.12, type: "spring" }}
               >
-                {t.metric}
+                {(() => {
+                  const raw = t.metric || "";
+                  const m = raw.match(/^([<>]?\$?[+-]?\d[\d.,]*[%xXkKmMbB]?)/);
+                  return m ? m[1] : raw.split(/\s+/)[0] || raw;
+                })()}
               </motion.span>
             </div>
 
@@ -956,7 +960,12 @@ function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintPr
   const opportunities: OpportunityData[] = rawOpps.slice(0, 3).map((o: any) => ({
     title: o.title || o.name || "Opportunity",
     insight: o.insight || o.description || o.detail || "",
-    projectedImpact: o.projectedImpact || o.projected_impact || o.impact || "+20%",
+    projectedImpact: (() => {
+      const raw = o.projectedImpact || o.projected_impact || o.impact || "+20%";
+      // Strip trailing words: "+65% Enterprise" → "+65%", "+3x Content" → "+3x"
+      const m = String(raw).match(/^([<>]?\$?[+-]?\d[\d.,]*[%xX]?(?:\s*-\s*\d[\d.,]*[%xX]?)?)/);
+      return m ? m[1] : String(raw).split(/\s+/)[0] || raw;
+    })(),
     confidence: (o.confidence || "medium").toLowerCase().replace("very ", "") as "high" | "medium" | "low",
     dataPoints: Array.isArray(o.dataPoints || o.data_points || o.evidence) ? (o.dataPoints || o.data_points || o.evidence) : [],
     icon: o.icon,
