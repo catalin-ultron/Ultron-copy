@@ -3594,7 +3594,7 @@ export default function ChatInterface({
               <SalesCopilot
                 ref={copilotRef}
                 isOpen={copilotOpen}
-                prospectName={profileData?.companyName || "Prospect"}
+                prospectName={profileData?.business_name || "Prospect"}
                 onSendToChat={(msg) => { setCopilotOpen(false); copilotQuickRef.current = true; sendMessage(msg); }}
                 onClose={() => setCopilotOpen(false)}
               />
