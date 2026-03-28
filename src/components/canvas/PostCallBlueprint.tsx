@@ -703,40 +703,93 @@ export default function PostCallBlueprint(rawProps: Record<string, any>) {
   const date = rawProps.date;
   const type = (rawProps.type || "service") as "product" | "service";
 
-  // Arrays: resolve, filter empties, cap lengths
-  const rawRecap = rawProps.recap || rawProps.callRecap || rawProps.call_recap || rawProps.whatWeDiscussed || [];
-  const recap = Array.isArray(rawRecap) ? rawRecap.filter((r: RecapPoint) => r.label && r.detail) : [];
+  // ── Item-level field normalizers ──
+  // The LLM sometimes bypasses the builder and generates JSON with wrong field names.
+  // These normalizers remap variant field names to what the component expects.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const normRecap = (r: any): RecapPoint => ({
+    label: r.label || r.title || r.topic || r.name || "",
+    detail: r.detail || r.description || r.summary || r.content || r.body || "",
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const normAudience = (a: any): AudiencePersona => ({
+    title: a.title || a.name || a.persona || "",
+    description: a.description || a.detail || a.summary || "",
+    channels: Array.isArray(a.channels) ? a.channels : (a.channel ? [a.channel] : ["LinkedIn"]),
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const normContent = (c: any): ContentPiece => ({
+    title: c.title || c.name || c.headline || "",
+    platform: c.platform || c.channel || "LinkedIn",
+    preview: c.preview || c.description || c.body || c.text || c.content || "",
+    status: c.status || "ready",
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const normOutreach = (o: any): OutreachEmail => ({
+    day: typeof o.day === "number" ? o.day : parseInt(o.day || "0") || 0,
+    subject: o.subject || o.title || o.headline || "",
+    preview: o.preview || o.body || o.description || o.text || o.content || "",
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const normCompetitor = (c: any): CompetitorCard => ({
+    name: c.name || c.company || c.title || "",
+    description: c.description || c.detail || c.summary || "",
+    weakness: c.weakness || c.gap || c.limitation || c.con || "",
+    yourEdge: c.yourEdge || c.your_edge || c.edge || c.advantage || c.strength || c.pro || "",
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const normPlaybook = (w: any): PlaybookWeek => ({
+    week: w.week || w.label || "W1",
+    title: w.title || w.name || w.phase || "",
+    actions: Array.isArray(w.actions) ? w.actions.filter(Boolean) : (Array.isArray(w.items) ? w.items.filter(Boolean) : (Array.isArray(w.tasks) ? w.tasks.filter(Boolean) : [])),
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const normOutcome = (o: any): OutcomeCard => ({
+    icon: o.icon || "trending-up",
+    label: o.label || o.title || o.name || o.metric_label || "",
+    value: o.value || o.metric || o.result || "",
+    sub: o.sub || o.subtitle || o.detail || o.description || o.timeline || "",
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const normProof = (p: any): ProofCard => ({
+    company: p.company || p.name || p.client || "",
+    metric: p.metric || p.value || p.result || "",
+    quote: p.quote || p.testimonial || p.text || p.description || "",
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const normQuickWin = (w: any): QuickWin => ({
+    title: w.title || w.name || "",
+    description: w.description || w.detail || w.summary || "",
+    effort: w.effort || w.time || "30 min",
+  });
 
-  const rawAudience = rawProps.audience || rawProps.targetAudience || rawProps.target_audience || rawProps.personas || [];
-  const audience = Array.isArray(rawAudience) ? rawAudience.filter((a: AudiencePersona) => a.title) : [];
+  // ── Resolve, normalize, filter, cap ──
+  const rawRecap = rawProps.recap || rawProps.callRecap || rawProps.call_recap || rawProps.whatWeDiscussed || rawProps.discussion || rawProps.context || [];
+  const recap = Array.isArray(rawRecap) ? rawRecap.map(normRecap).filter(r => r.label && r.detail) : [];
 
-  const rawContent = rawProps.content || rawProps.contentSprint || rawProps.content_sprint || [];
-  const content = Array.isArray(rawContent) ? rawContent.filter((c: ContentPiece) => c.title && c.preview) : [];
+  const rawAudience = rawProps.audience || rawProps.targetAudience || rawProps.target_audience || rawProps.personas || rawProps.targets || [];
+  const audience = Array.isArray(rawAudience) ? rawAudience.map(normAudience).filter(a => a.title) : [];
 
-  const rawOutreach = rawProps.outreach || rawProps.outreachSequence || rawProps.outreach_sequence || rawProps.emails || [];
-  const outreach = Array.isArray(rawOutreach) ? rawOutreach.filter((o: OutreachEmail) => o.subject && o.preview) : [];
+  const rawContent = rawProps.content || rawProps.contentSprint || rawProps.content_sprint || rawProps.contentPieces || rawProps.posts || [];
+  const content = Array.isArray(rawContent) ? rawContent.map(normContent).filter(c => c.title && c.preview) : [];
 
-  const rawCompetitors = rawProps.competitors || rawProps.competitiveIntel || rawProps.competitive_intel || [];
-  const competitors = Array.isArray(rawCompetitors) ? rawCompetitors.filter((c: CompetitorCard) => c.name) : [];
+  const rawOutreach = rawProps.outreach || rawProps.outreachSequence || rawProps.outreach_sequence || rawProps.emails || rawProps.emailSequence || rawProps.email_sequence || rawProps.sequence || [];
+  const outreach = Array.isArray(rawOutreach) ? rawOutreach.map(normOutreach).filter(o => o.subject && o.preview) : [];
 
-  const rawPlaybook = rawProps.playbook || rawProps.growthPlaybook || rawProps.growth_playbook || [];
-  const playbook = Array.isArray(rawPlaybook)
-    ? rawPlaybook.slice(0, 4).map((w: PlaybookWeek) => ({
-        ...w,
-        actions: Array.isArray(w.actions) ? w.actions.filter(Boolean) : [],
-      }))
-    : [];
+  const rawCompetitors = rawProps.competitors || rawProps.competitiveIntel || rawProps.competitive_intel || rawProps.competition || [];
+  const competitors = Array.isArray(rawCompetitors) ? rawCompetitors.map(normCompetitor).filter(c => c.name) : [];
 
-  const rawOutcomes = rawProps.outcomes || rawProps.expectedOutcomes || rawProps.expected_outcomes || [];
-  const outcomes = Array.isArray(rawOutcomes)
-    ? rawOutcomes.slice(0, 4).filter((o: OutcomeCard) => o.label && o.value)
-    : [];
+  const rawPlaybook = rawProps.playbook || rawProps.growthPlaybook || rawProps.growth_playbook || rawProps.phases || rawProps.plan || [];
+  const playbook = Array.isArray(rawPlaybook) ? rawPlaybook.slice(0, 4).map(normPlaybook) : [];
 
-  const rawProof = rawProps.proof || rawProps.socialProof || rawProps.social_proof || rawProps.testimonials || [];
-  const proof = Array.isArray(rawProof) ? rawProof.filter((p: ProofCard) => p.company && p.quote) : [];
+  const rawOutcomes = rawProps.outcomes || rawProps.expectedOutcomes || rawProps.expected_outcomes || rawProps.results || rawProps.metrics || [];
+  const outcomes = Array.isArray(rawOutcomes) ? rawOutcomes.slice(0, 4).map(normOutcome).filter(o => o.label && o.value) : [];
 
-  const rawQuickWins = rawProps.quickWins || rawProps.quick_wins || [];
-  const quickWins = Array.isArray(rawQuickWins) ? rawQuickWins.slice(0, 3).filter((w: QuickWin) => w.title) : [];
+  const rawProof = rawProps.proof || rawProps.socialProof || rawProps.social_proof || rawProps.testimonials || rawProps.references || [];
+  const proof = Array.isArray(rawProof) ? rawProof.map(normProof).filter(p => p.company && p.quote) : [];
+
+  const rawQuickWins = rawProps.quickWins || rawProps.quick_wins || rawProps.quickActions || rawProps.quick_actions || [];
+  const quickWins = Array.isArray(rawQuickWins) ? rawQuickWins.slice(0, 3).map(normQuickWin).filter(w => w.title) : [];
 
   const cta = rawProps.cta;
   return (
