@@ -500,6 +500,9 @@ const CANVAS_TYPE_LABELS: Record<string, string> = {
   infographic: "Infographic",
   roi_calculator: "ROI Calculator",
   mermaid: "Diagram",
+  lead_magnet: "Lead Magnet",
+  sales_blueprint: "Sales Blueprint",
+  post_call_blueprint: "Post-Call Blueprint",
 };
 
 function CanvasRefCard({ block }: { block: CanvasBlockData }) {

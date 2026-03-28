@@ -480,70 +480,17 @@ export const CHAT_TOOLS = [
     },
   },
   // ── Visual Deck / Carousel / Infographic Generation ──
-  {
-    type: "function" as const,
-    function: {
-      name: "generate_deck",
-      description:
-        "Generate a visual presentation deck, LinkedIn carousel, or infographic. Use this when the user asks for: presentation decks, pitch decks, carousels, slide decks, visual summaries, social media carousels, infographics, or any multi-slide visual content.",
-      parameters: {
-        type: "object",
-        properties: {
-          title: {
-            type: "string",
-            description: "Deck title (used as filename and project name).",
-          },
-          style: {
-            type: "string",
-            description: "Visual style. E.g. 'dark theme, modern SaaS, accent #DA4E24' or 'light, corporate, accent #3B82F6'.",
-          },
-          slides: {
-            type: "array",
-            description: "Array of slide definitions. Write ACTUAL CONTENT (real text, real numbers) — NOT design instructions. The renderer handles layout automatically.",
-            items: {
-              type: "object",
-              properties: {
-                heading: {
-                  type: "string",
-                  description: "Short, punchy slide heading (max 8 words). E.g. '5 AI Automations That Replace Your Marketing Team' or 'Content Repurposing Engine'",
-                },
-                subtitle: {
-                  type: "string",
-                  description: "Optional subtitle or tagline. Used on title slides and for additional context. E.g. 'A founder-led growth playbook by NXT Enterprises'",
-                },
-                bullets: {
-                  type: "array",
-                  items: { type: "string" },
-                  description: `3-5 bullet points with REAL content. Each bullet should be a concrete fact, stat, or action.
-Examples:
-- Stat bullets: "300% pipeline increase in 90 days", "47% reduction in CAC", "$2.1M influenced pipeline"
-- Content bullets: "One founder post becomes 12 platform-native pieces", "AI matches your voice from 3 writing samples", "Saves 15+ hours per week on content creation"
-RULES: Use specific numbers. Start with action verbs or concrete facts. Never write vague placeholder text.`,
-                },
-                type: {
-                  type: "string",
-                  enum: ["title", "content", "stats"],
-                  description: "Slide type. 'title' for first/last slides (heading + subtitle, no bullets needed). 'stats' when bullets contain numbers/metrics. 'content' for everything else (default).",
-                },
-              },
-              required: ["heading", "bullets"],
-            },
-          },
-          format: {
-            type: "string",
-            enum: ["deck", "carousel", "infographic"],
-            description: "Content format: 'deck' (1920x1080 slides), 'carousel' (1080x1080 social media), 'infographic' (1080x1920 tall). Default: deck.",
-          },
-          output: {
-            type: "string",
-            enum: ["carousel", "pdf", "both"],
-            description: "Output format: 'carousel' shows slides inline, 'pdf' generates downloadable PDF, 'both'. Default: both.",
-          },
-        },
-        required: ["title", "slides"],
-      },
-    },
-  },
+  // DISABLED: generate_deck is replaced by inline canvas JSON blocks.
+  // Canvas types (lead_magnet, sales_blueprint, infographic, etc.) render
+  // directly in the frontend without needing Browserbase/Playwright.
+  // Keeping the handler code intact for potential future carousel/PDF use.
+  // {
+  //   type: "function" as const,
+  //   function: {
+  //     name: "generate_deck",
+  //     ...
+  //   },
+  // },
   // ── Slack Integration ──
   {
     type: "function" as const,
