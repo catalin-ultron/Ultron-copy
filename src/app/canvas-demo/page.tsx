@@ -1971,6 +1971,149 @@ const growthAssessmentPieBreakdown = {
   ],
 };
 
+// ─── PROSPECT AUDIT (Sales Blueprint - Phase 1) ──────────────
+
+const prospectAuditData = {
+  company: {
+    name: "Acme SaaS",
+    url: "acmesaas.com",
+    industry: "B2B SaaS",
+    tagline: "Project management platform for mid-market teams. Currently targeting multiple segments with generic messaging.",
+  },
+  overallScore: 41,
+  auditDate: "Mar 28, 2026",
+  flow: [
+    { label: "ICP Definition", status: "weak" as const, metric: "48/100" },
+    { label: "Positioning", status: "critical" as const, metric: "32/100" },
+    { label: "Website Messaging", status: "critical" as const, metric: "28/100" },
+    { label: "Content Engine", status: "weak" as const, metric: "45/100" },
+    { label: "Sales Process", status: "weak" as const, metric: "52/100" },
+    { label: "Outbound", status: "critical" as const, metric: "35/100" },
+  ],
+  dimensions: [
+    {
+      area: "ICP & Targeting",
+      icon: "target",
+      score: 48,
+      current: {
+        label: "ICP exists in a doc, not enforced",
+        detail: "Targeting 4 segments simultaneously. No mandatory ICP fields in CRM. Outbound lists are broad with <2% reply rate.",
+      },
+      recommended: {
+        label: "Single ICP enforced across all GTM",
+        detail: "Pick one segment, enforce ICP fields in CRM, define anti-ICPs, and review pipeline by segment monthly.",
+      },
+      findings: [
+        "Homepage speaks to multiple segments without clear prioritization",
+        "CRM has no mandatory ICP qualification fields",
+        "Cannot articulate who they do NOT serve",
+      ],
+    },
+    {
+      area: "Positioning",
+      icon: "layers",
+      score: 32,
+      current: {
+        label: "Buyers don't know what to compare against",
+        detail: "Homepage says \"AI-powered project management.\" Prospects ask \"Is this like Asana?\" No clear category anchor or status quo named.",
+      },
+      recommended: {
+        label: "Clear category + differentiation defined",
+        detail: "Choose use-case or category positioning. Name the status quo you replace. Articulate 2-3 sharp talking points vs. competitor clusters.",
+      },
+      findings: [
+        "No primary anchor — category positioning undefined",
+        "Differentiation sounds generic (\"faster, smarter, better\")",
+        "No alternatives/comparison pages on website",
+      ],
+    },
+    {
+      area: "Website Messaging",
+      icon: "messaging",
+      score: 28,
+      current: {
+        label: "Vague homepage, no clear value prop",
+        detail: "Hero copy: \"Powering the future of work.\" No mention of ICP, specific problem solved, or status quo replaced.",
+      },
+      recommended: {
+        label: "ICP-specific hero with clear outcome",
+        detail: "\"We help [ICP] do [use case] without [pain point].\" Call out who it's for, what it replaces, and the measurable outcome.",
+      },
+      findings: [
+        "Hero section has no ICP callout or specific use case",
+        "Features page is a generic list, not mapped to pain points",
+        "No social proof visible above the fold",
+      ],
+    },
+    {
+      area: "Content Strategy",
+      icon: "content",
+      score: 45,
+      current: {
+        label: "Generic content, no ICP focus",
+        detail: "Blog posts are top-of-funnel only: \"Best project management tips in 2026.\" Zero bottom-of-funnel comparison or case study content.",
+      },
+      recommended: {
+        label: "ICP-specific content tied to pain points",
+        detail: "Prioritize BOFU: alternatives pages, comparison guides, case studies. Transform real sales objections into content. Measure by meetings influenced.",
+      },
+      findings: [
+        "No comparison or alternatives pages exist",
+        "Content topics don't map to ICP pain points",
+        "Zero lead magnets targeting in-market buyers",
+      ],
+    },
+    {
+      area: "Sales Process",
+      icon: "bar-chart",
+      score: 52,
+      current: {
+        label: "Demos are product tours, not conversations",
+        detail: "Same demo script for every prospect. No structured discovery. Pricing discussed reactively. 60% post-demo ghost rate.",
+      },
+      recommended: {
+        label: "Structured demo with tailored discovery",
+        detail: "10-step flow: Intro → Discovery → Buy-in → Tailored demo → Pricing → Next steps. Segment demos by ICP. Get reconfirmation before pricing.",
+      },
+      findings: [
+        "No discovery phase — jumps straight to feature walkthrough",
+        "Same demo regardless of persona or use case",
+        "No mutual action plan or defined next steps",
+      ],
+    },
+    {
+      area: "Outbound & Outreach",
+      icon: "outreach",
+      score: 35,
+      current: {
+        label: "High volume, low relevance",
+        detail: "Sending 500+ emails/week with generic templates. 1.8% reply rate. No personalization beyond {first_name}. No multi-channel sequences.",
+      },
+      recommended: {
+        label: "Targeted sequences with custom pain points",
+        detail: "Reduce volume, increase relevance. Lead with specific insight about their business. Multi-channel: email → LinkedIn → email. Personalize around ICP pain.",
+      },
+      findings: [
+        "Email templates have zero company-specific personalization",
+        "No LinkedIn touchpoints in outreach sequences",
+        "No follow-up after initial non-response",
+      ],
+    },
+  ],
+  insights: [
+    "Overall GTM score of 41/100 indicates foundational gaps — ICP and positioning must be fixed before scaling outbound.",
+    "Website messaging (28) is the weakest link. Every prospect that visits the site gets a generic experience that doesn't convert.",
+    "Sales process (52) is the strongest area — with proper discovery and ICP-tailored demos, close rate could double.",
+    "Outbound at 35 is burning budget. Reducing volume by 60% and increasing personalization would yield better results.",
+  ],
+  recommendations: [
+    "Fix positioning first — define category anchor and name the status quo you replace",
+    "Rewrite homepage hero with ICP-specific messaging",
+    "Add 3 bottom-of-funnel content pieces: alternatives page, comparison guide, case study",
+    "Restructure sales demo with 10-step discovery-first flow",
+  ],
+};
+
 // ─── SECTIONS ───────────────────────────────────────────────
 
 const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknown> }> = [
@@ -2032,6 +2175,8 @@ const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknow
   { title: "Growth Assessment -8 Dimensions (Radar)", type: "radar_chart", data: growthAssessmentRadar },
   { title: "Growth Assessment -Overall Health", type: "score_card", data: growthAssessmentScoreCard },
   { title: "Growth Assessment -Score Distribution", type: "chart", data: growthAssessmentPieBreakdown },
+  // ── SALES BLUEPRINT ──
+  { title: "Prospect Audit -Acme SaaS GTM Review", type: "prospect_audit", data: prospectAuditData },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────
@@ -2048,7 +2193,7 @@ export default function CanvasDemoPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">Ultron Canvas</h1>
-              <p className="text-xs text-white/30 mt-0.5">23 visual components &middot; 49 templates &middot; 6 categories</p>
+              <p className="text-xs text-white/30 mt-0.5">24 visual components &middot; 50 templates &middot; 7 categories</p>
             </div>
           </div>
           <p className="text-sm text-white/40 max-w-xl leading-relaxed">

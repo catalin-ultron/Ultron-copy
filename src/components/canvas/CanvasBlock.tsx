@@ -66,6 +66,7 @@ const registry: Record<string, React.ComponentType<any>> = {
   infographic: dynamic(() => import("./Infographic"), { ssr: false }),
   roi_calculator: dynamic(() => import("./RoiCalculator"), { ssr: false }),
   mermaid: dynamic(() => import("./MermaidDiagram"), { ssr: false }),
+  prospect_audit: dynamic(() => import("./ProspectAudit"), { ssr: false }),
 };
 
 // ---------------------------------------------------------------------------
