@@ -2671,6 +2671,8 @@ async function contentListAutomations(
 /** Side-channel data returned alongside tool results */
 export interface ToolSideChannel {
   builderContent?: { title: string; code: string };
+  /** Token usage from skill engine calls (for billing) */
+  skillTokenUsage?: { inputTokens: number; outputTokens: number; model: string };
 }
 
 /** Full result from executeTool — includes side-channel for parallel-safe execution */
@@ -2784,7 +2786,7 @@ async function _executeTool(
     }
     // ── Skill execution (sub-agent) ──
     case "run_skill": {
-      return runSkillTool(args, ctx, _onSkillProgress);
+      return runSkillTool(args, ctx, _onSkillProgress, _sideChannel);
     }
     // ── Mission orchestration (legacy) ──
     case "run_mission": {
@@ -3399,7 +3401,8 @@ async function browserActionTool(
 async function runSkillTool(
   args: Record<string, unknown>,
   ctx?: ToolContext,
-  onProgress?: SkillProgressCallback
+  onProgress?: SkillProgressCallback,
+  sideChannel?: ToolSideChannel
 ): Promise<string> {
   const skillId = (args.skill_id as string) || "";
   const objective = (args.objective as string) || "";
@@ -3432,6 +3435,16 @@ async function runSkillTool(
       conversationContext,
       onProgress,
     });
+
+    // Pass token usage back through sideChannel for billing
+    if (sideChannel && result.tokenUsage) {
+      const prev = sideChannel.skillTokenUsage;
+      sideChannel.skillTokenUsage = {
+        inputTokens: (prev?.inputTokens || 0) + result.tokenUsage.inputTokens,
+        outputTokens: (prev?.outputTokens || 0) + result.tokenUsage.outputTokens,
+        model: result.tokenUsage.model,
+      };
+    }
 
     const parts = [
       `Skill "${skillId}" completed.`,

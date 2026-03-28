@@ -681,42 +681,126 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     const mcpTools = useTools ? await getMcpTools() : [];
     const allTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
 
-    // Filter tools based on user's enabled integrations (if specified)
-    // Tools not mapped to any integration are "core" and always included.
-    const integrationToolNames = new Set<string>();
+    // ── Smart tool filtering (A+C approach) ────────────────────────────
+    // Core tools always sent. Integration & specialty tools only when relevant.
+    // SAFETY: If filtering would drop to < 5 tools, fall back to sending ALL.
+
+    // Core tools — always included regardless of context
+    const CORE_TOOLS = new Set([
+      "web_search", "web_search_multiple", "search_memories", "run_skill",
+      "run_mission", "lookup_leads", "get_company_profile", "get_tasks",
+      "get_pipeline_stats", "calculate", "scrape_website", "browser_action",
+      "verify_email", "generate_document",
+    ]);
+
+    // Category → tool names mapping for context-based inclusion
+    const TOOL_CATEGORIES: Record<string, string[]> = {
+      email: ["gmail_send_email", "gmail_read_emails", "brevo_send_email", "brevo_manage_domain", "brevo_dns_setup"],
+      crm: ["crm_save_lead", "crm_log_activity", "crm_manage_tasks", "crm_email_sequences", "crm_segments", "crm_workflows", "crm_deduplicate", "crm_pipeline_velocity", "crm_manage_deals", "enrich_lead", "search_people", "search_companies"],
+      social: ["content_create_post", "content_list_posts", "content_update_post", "content_delete_post", "content_get_analytics", "content_get_calendar", "content_list_accounts", "content_create_automation", "content_list_automations", "search_reddit", "get_subreddit_posts", "get_reddit_comments"],
+      stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
+      slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
+      hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
+      n8n: ["n8n_list_workflows", "n8n_trigger_workflow", "n8n_manage_workflow", "n8n_get_executions"],
+      calendar: ["calendly_list_event_types", "calendly_list_events", "calendly_get_event_details", "calendly_create_link", "calendly_cancel_event", "gcal_list_events", "gcal_create_event", "gcal_delete_event"],
+      notion: ["notion_action"],
+    };
+
+    // Category trigger keywords — if message contains any, include that category
+    const CATEGORY_TRIGGERS: Record<string, RegExp> = {
+      email: /email|gmail|send.*message|outreach|cold.*email|newsletter|brevo|inbox|compose/i,
+      crm: /crm|lead|pipeline|deal|contact|prospect|enrich|segment|sequence|deduplic/i,
+      social: /post|content|social|linkedin|twitter|instagram|reddit|blog|calendar.*content|schedul.*post|automat/i,
+      stripe: /stripe|payment|invoice|subscription|revenue|billing|customer.*charge|mrr/i,
+      slack: /slack|channel|workspace.*message/i,
+      hubspot: /hubspot|hub.*spot/i,
+      n8n: /n8n|workflow|automat(?!.*content)|trigger.*workflow/i,
+      calendar: /calendly|calendar|event|meeting|schedule(?!.*post)|booking|gcal|google.*cal/i,
+      notion: /notion|wiki|page.*note|database.*notion/i,
+    };
+
+    // Integration-level gate: only include integration tools if that integration is enabled
     const INTEGRATION_TOOL_MAP: Record<string, string[]> = {
       apollo: ["enrich_lead", "search_people", "search_companies"],
       brave: ["web_search", "web_search_multiple"],
       reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments"],
       slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
-      stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions"],
+      stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
       hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
     };
-    // Build set of all tool names that belong to any integration
+    const integrationToolNames = new Set<string>();
     for (const tools of Object.values(INTEGRATION_TOOL_MAP)) {
       for (const t of tools) integrationToolNames.add(t);
     }
-    // MCP tools are integration tools by definition (prefixed with server name)
     for (const t of mcpTools) integrationToolNames.add(t.name);
-
     const enabledSet = enabledIntegrations ? new Set(enabledIntegrations as string[]) : null;
 
+    // Determine which categories are relevant based on the user message + recent context
+    const msgLower = message.toLowerCase();
+    // Also check last few messages for context continuity
+    const recentContext = messages.slice(-4).map(m => typeof m.content === "string" ? m.content : "").join(" ").toLowerCase();
+    const contextToCheck = msgLower + " " + recentContext;
+
+    const activeCategories = new Set<string>();
+    for (const [cat, pattern] of Object.entries(CATEGORY_TRIGGERS)) {
+      if (pattern.test(contextToCheck)) activeCategories.add(cat);
+    }
+
+    // Build the smart-filtered tool set
+    const smartToolNames = new Set<string>();
+    CORE_TOOLS.forEach(t => smartToolNames.add(t));
+    activeCategories.forEach(cat => {
+      const catTools = TOOL_CATEGORIES[cat] || [];
+      catTools.forEach(t => smartToolNames.add(t));
+    });
+
+    // Apply both smart filtering AND integration-level gating
     const anthropicTools = allTools.filter(tool => {
-      // Core tools (not mapped to any integration) — always available
+      // Integration gate: if tool belongs to a disabled integration, exclude it
+      if (integrationToolNames.has(tool.name)) {
+        if (!enabledSet) {
+          // No integrations specified — backwards compatible, let smart filter decide
+        } else {
+          let allowed = false;
+          for (const [integId, toolNames] of Object.entries(INTEGRATION_TOOL_MAP)) {
+            if (toolNames.includes(tool.name)) { allowed = enabledSet.has(integId); break; }
+          }
+          // MCP tools — check prefix
+          if (!allowed) {
+            const enabledArr = Array.from(enabledSet);
+            for (const eid of enabledArr) {
+              if (tool.name.startsWith(`${eid}_`)) { allowed = true; break; }
+            }
+          }
+          if (!allowed) return false;
+        }
+      }
+      // Smart filter: include if it's in the smart set
+      return smartToolNames.has(tool.name);
+    });
+
+    // SAFETY FALLBACK: if smart filtering was too aggressive, send everything
+    // This ensures the model can always call what it needs
+    const finalTools = anthropicTools.length >= 5 ? anthropicTools : allTools.filter(tool => {
       if (!integrationToolNames.has(tool.name)) return true;
-      // No integrations selected — include all tools (backwards compatible)
       if (!enabledSet) return true;
-      // Check if this tool's integration is enabled
       for (const [integId, toolNames] of Object.entries(INTEGRATION_TOOL_MAP)) {
         if (toolNames.includes(tool.name)) return enabledSet.has(integId);
       }
-      // MCP tools — check if the prefix matches an enabled integration
       const enabledArr = Array.from(enabledSet);
-      for (let i = 0; i < enabledArr.length; i++) {
-        if (tool.name.startsWith(`${enabledArr[i]}_`)) return true;
+      for (const eid of enabledArr) {
+        if (tool.name.startsWith(`${eid}_`)) return true;
       }
       return false;
     });
+
+    if (anthropicTools.length < 5) {
+      console.warn(`[Chat v2] Smart filter too aggressive (${anthropicTools.length} tools), falling back to all (${finalTools.length})`);
+    } else {
+      console.log(`[Chat v2] Smart filter: ${finalTools.length} tools (categories: ${Array.from(activeCategories).join(",") || "core-only"})`);
+    }
+
+    const anthropicToolsFinal = finalTools;
     const selectedModel = pickModel(message, isFreeUser, canvasType);
     // Agent requests get more output budget (plans need room); copilot stays lean
     const maxTokens = canvasType ? 8192 : copilotQuick ? 512 : isAgentRequest ? 8192 : isFreeUser ? 2048 : 4096;
@@ -757,7 +841,10 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
           // ── Anthropic tool-use loop ───────────────────────────────────
           const MAX_TOOL_ROUNDS = 8;
           let toolRound = 0;
-          // Accumulate actual token usage across all rounds for billing
+          // Accumulate actual dollar cost across all rounds for billing
+          // (each round may use a different model, so we compute cost per round)
+          let totalCostAccumulated = 0;
+          // Keep raw totals for logging
           let totalInputTokens = 0;
           let totalOutputTokens = 0;
           let totalCacheReadTokens = 0;
@@ -834,8 +921,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
               stream: true,
             };
 
-            if (useTools && !isLastRound && anthropicTools.length > 0) {
-              body.tools = anthropicTools;
+            if (useTools && !isLastRound && anthropicToolsFinal.length > 0) {
+              body.tools = anthropicToolsFinal;
             }
 
             // Retry with exponential backoff on 429/529
@@ -1024,6 +1111,14 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
             totalCacheReadTokens += roundCacheReadTokens;
             totalCacheCreationTokens += roundCacheCreationTokens;
 
+            // Compute per-round cost using the ACTUAL model for this round
+            const roundRates = PRICING[roundModel] || PRICING[MODEL_SONNET];
+            const roundUncachedInput = Math.max(0, roundInputTokens - roundCacheReadTokens - roundCacheCreationTokens);
+            totalCostAccumulated += (roundUncachedInput * roundRates.input)
+              + (roundCacheReadTokens * roundRates.cacheRead)
+              + (roundCacheCreationTokens * roundRates.cacheWrite)
+              + (roundOutputTokens * roundRates.output);
+
             // ── Check if model wants to call tools ──────────────────────
             if (stopReason === "tool_use" && toolUseBlocks.length > 0 && !isLastRound) {
               console.log(`[Chat v2] Tool round ${toolRound + 1}: ${toolUseBlocks.length} tool(s)`);
@@ -1159,6 +1254,14 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                     builder_title: sideChannel.builderContent.title,
                     builder_code: sideChannel.builderContent.code,
                   }));
+                }
+                // Accumulate skill engine token costs for billing
+                if (sideChannel.skillTokenUsage) {
+                  const stu = sideChannel.skillTokenUsage;
+                  const skillRates = PRICING[stu.model] || PRICING[MODEL_SONNET];
+                  totalCostAccumulated += (stu.inputTokens * skillRates.input) + (stu.outputTokens * skillRates.output);
+                  totalInputTokens += stu.inputTokens;
+                  totalOutputTokens += stu.outputTokens;
                 }
 
                 // Detect canvas JSON blocks in skill results and stream them
@@ -1379,6 +1482,23 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                       userId
                     );
                   }
+                  // Bill the auto-summary Haiku call
+                  if (!isFreeUser && userId && summaryData.usage) {
+                    try {
+                      const haikuRates = PRICING[MODEL_HAIKU];
+                      const sumCost = Math.max(
+                        (summaryData.usage.input_tokens || 0) * haikuRates.input +
+                        (summaryData.usage.output_tokens || 0) * haikuRates.output,
+                        0.0001
+                      );
+                      const creditAdmin2 = createClient(supabaseUrl, supabaseServiceKey);
+                      await creditAdmin2.rpc("decrement_credits", { p_user_id: userId, p_amount: sumCost });
+                      await creditAdmin2.from("credit_transactions").insert({
+                        user_id: userId, amount: -sumCost, type: "usage",
+                        description: "Auto-summary (Haiku)",
+                      });
+                    } catch { /* best-effort */ }
+                  }
                 }
               } catch (err) {
                 console.warn("[Chat v2] Auto-summary failed:", err);
@@ -1391,14 +1511,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
             const creditAdmin = createClient(supabaseUrl, supabaseServiceKey);
             (async () => {
               try {
-                // Use actual API token usage for accurate billing
-                const rates = PRICING[selectedModel] || PRICING[MODEL_SONNET];
-                const uncachedInput = Math.max(0, totalInputTokens - totalCacheReadTokens - totalCacheCreationTokens);
-                const inputCost = uncachedInput * rates.input;
-                const cacheReadCost = totalCacheReadTokens * rates.cacheRead;
-                const cacheWriteCost = totalCacheCreationTokens * rates.cacheWrite;
-                const outputCost = totalOutputTokens * rates.output;
-                const totalCost = Math.max(inputCost + cacheReadCost + cacheWriteCost + outputCost, 0.001);
+                // Use per-round accumulated cost (accounts for mixed Sonnet/Haiku rounds)
+                const totalCost = Math.max(totalCostAccumulated, 0.001);
 
                 console.log(`[Chat v2] Cost: $${totalCost.toFixed(4)} (model=${selectedModel} in=${totalInputTokens} out=${totalOutputTokens} cacheRead=${totalCacheReadTokens} cacheWrite=${totalCacheCreationTokens})`);
 

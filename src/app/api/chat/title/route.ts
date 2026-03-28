@@ -68,6 +68,30 @@ export async function POST(req: Request) {
         .eq("id", conversationId);
     }
 
+    // Bill the title generation call (Haiku — small but should be tracked)
+    if (result.usage && user.id) {
+      try {
+        const inputCost = (result.usage.input_tokens || 0) * (0.8 / 1_000_000);
+        const outputCost = (result.usage.output_tokens || 0) * (4 / 1_000_000);
+        const totalCost = Math.max(inputCost + outputCost, 0.0001);
+
+        // Check if user is on paid plan before deducting
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("plan, credit_balance")
+          .eq("id", user.id)
+          .single();
+
+        if (profile && profile.plan !== "free" && (profile.credit_balance || 0) > 0) {
+          await supabase.rpc("decrement_credits", { p_user_id: user.id, p_amount: totalCost });
+          await supabase.from("credit_transactions").insert({
+            user_id: user.id, amount: -totalCost, type: "usage",
+            description: "Title generation (Haiku)",
+          });
+        }
+      } catch { /* best-effort billing */ }
+    }
+
     return Response.json({ title });
   } catch (err) {
     console.error("[Title API] Error:", err);

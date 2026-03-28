@@ -41,6 +41,12 @@ export interface MissionResult {
   result: string;
   memorySaved: boolean;
   activitiesLogged: boolean;
+  /** Accumulated token usage across all turns for billing */
+  tokenUsage?: {
+    inputTokens: number;
+    outputTokens: number;
+    model: string;
+  };
 }
 
 /** Callback for streaming skill progress to the caller (e.g. chat SSE) */
@@ -296,6 +302,10 @@ async function _executeSkill(
 
   let finalResult = "";
 
+  // Track token usage across all turns for billing
+  let totalInputTokens = 0;
+  let totalOutputTokens = 0;
+
   for (let turn = 0; turn < maxTurns; turn++) {
     // Canvas-generating skills need more output budget for structured JSON
     const skillMaxTokens = skill.tags?.some(t => t === "blueprint" || t === "lead-magnet" || t === "deliverable") ? 8192 : 4096;
@@ -348,6 +358,12 @@ async function _executeSkill(
     const data = await res.json();
     const content: ContentBlock[] = data.content || [];
     const stopReason = data.stop_reason;
+
+    // Accumulate token usage for billing
+    if (data.usage) {
+      totalInputTokens += data.usage.input_tokens || 0;
+      totalOutputTokens += data.usage.output_tokens || 0;
+    }
 
     const textBlocks = content.filter((b) => b.type === "text");
     const toolUseBlocks = content.filter((b) => b.type === "tool_use");
@@ -504,5 +520,10 @@ async function _executeSkill(
     result: finalResult,
     memorySaved,
     activitiesLogged,
+    tokenUsage: {
+      inputTokens: totalInputTokens,
+      outputTokens: totalOutputTokens,
+      model: model,
+    },
   };
 }
