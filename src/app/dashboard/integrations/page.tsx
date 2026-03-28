@@ -16,6 +16,7 @@ import {
   Mail,
   Calendar,
   Workflow,
+  MessageSquare,
 } from "lucide-react";
 
 type IntegrationDef = {
@@ -86,6 +87,13 @@ const oauthIntegrations: IntegrationDef[] = [
     description: "Create and manage docs and databases in Notion",
     icon: <FileText className="w-5 h-5 text-white" />,
     category: "Storage",
+  },
+  {
+    provider: "slack",
+    name: "Slack",
+    description: "Send messages, search history, and manage channels",
+    icon: <MessageSquare className="w-5 h-5 text-white" />,
+    category: "Communication",
   },
 ];
 

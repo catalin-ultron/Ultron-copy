@@ -75,6 +75,7 @@ const INTEGRATIONS: {
   { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
   { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
   { id: "notion", label: "Notion", logo: "/notion.png", authType: "oauth" },
+  { id: "slack", label: "Slack", logo: "/slack.png", authType: "oauth" },
 ];
 
 const CANVAS_TYPES: { id: string; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [

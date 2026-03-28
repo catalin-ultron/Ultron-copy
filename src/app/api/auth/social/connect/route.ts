@@ -134,9 +134,20 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(`https://www.facebook.com/v21.0/dialog/oauth?${params}`);
     }
 
-    case "discord":
-    case "telegram":
     case "slack": {
+      const slackClientId = process.env.SLACK_CLIENT_ID;
+      if (!slackClientId) return NextResponse.json({ error: "Slack not configured" }, { status: 500 });
+      const slackParams = new URLSearchParams({
+        client_id: slackClientId,
+        scope: "channels:read,channels:history,chat:write,users:read,search:read,groups:read,im:read",
+        redirect_uri: `${APP_URL}/api/integrations/oauth/callback`,
+        state: JSON.stringify({ provider: "slack", userId: session.user.id }),
+      });
+      return NextResponse.redirect(`https://slack.com/oauth/v2/authorize?${slackParams}`);
+    }
+
+    case "discord":
+    case "telegram": {
       return NextResponse.json({ error: `${provider.charAt(0).toUpperCase() + provider.slice(1)} integration coming soon.` }, { status: 501 });
     }
 

@@ -40,7 +40,7 @@ function getProviderConfig(provider: string): OAuthConfig | null {
       return {
         authorizeUrl: "https://api.notion.com/v1/oauth/authorize",
         scopes: [],
-        extraParams: { owner: "user" },
+        extraParams: { owner: "user", response_type: "code" },
       };
     case "airtable":
       return {

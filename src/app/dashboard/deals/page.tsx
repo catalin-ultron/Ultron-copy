@@ -5,7 +5,7 @@ import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { Deal } from "@/lib/supabase";
 import DealPipeline from "@/components/DealPipeline";
-import { DEMO_DEALS } from "@/lib/demo-data";
+import { DEMO_DEALS, isDemoDismissed, dismissDemo } from "@/lib/demo-data";
 import { formatCurrency } from "@/lib/utils";
 import {
   DollarSign,
@@ -56,9 +56,12 @@ export default function DealsPage() {
     if (data && data.length > 0) {
       setDeals(data);
       setUsingDemo(false);
-    } else {
+    } else if (!isDemoDismissed("deals")) {
       setDeals(DEMO_DEALS);
       setUsingDemo(true);
+    } else {
+      setDeals([]);
+      setUsingDemo(false);
     }
     setLoading(false);
   }, [userId]);
@@ -198,12 +201,20 @@ export default function DealsPage() {
           <p className="text-sm text-[rgba(255,255,255,0.80)]">
             <span className="font-heading font-semibold text-[#DA4E24]">Demo data</span> — sample deals to help you explore. They disappear when you add your own.
           </p>
-          <Link
-            href="/dashboard/chat?department=sales"
-            className="shrink-0 ml-4 text-xs text-white bg-[#DA4E24] hover:bg-[#DA4E24]/80 rounded-lg px-3 py-1.5 transition-colors font-medium"
-          >
-            Start closing deals
-          </Link>
+          <div className="flex items-center gap-2 shrink-0 ml-4">
+            <Link
+              href="/dashboard/chat?department=sales"
+              className="text-xs text-white bg-[#DA4E24] hover:bg-[#DA4E24]/80 rounded-lg px-3 py-1.5 transition-colors font-medium"
+            >
+              Start closing deals
+            </Link>
+            <button
+              onClick={() => { dismissDemo("deals"); setUsingDemo(false); setDeals([]); }}
+              className="text-xs text-[rgba(255,255,255,0.4)] hover:text-white transition-colors px-2 py-1.5"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 

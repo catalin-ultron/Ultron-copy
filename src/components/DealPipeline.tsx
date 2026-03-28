@@ -287,12 +287,15 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
               )}
 
               {/* Stripe actions */}
-              {selectedDeal.stage !== "won" && selectedDeal.stage !== "lost" && (
-                <div className="mt-5 pt-4 border-t border-[rgba(255,255,255,0.06)]">
-                  <div className="flex items-center gap-2 mb-3">
-                    <DollarSign className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
-                    <h3 className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Billing</h3>
-                  </div>
+              <div className="mt-5 pt-4 border-t border-[rgba(255,255,255,0.06)]">
+                <div className="flex items-center gap-2 mb-3">
+                  <DollarSign className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
+                  <h3 className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Billing</h3>
+                  {selectedDeal.stage === "won" && (
+                    <span className="ml-auto text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">Paid</span>
+                  )}
+                </div>
+                {selectedDeal.stage !== "won" && selectedDeal.stage !== "lost" && (
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => handleStripeAction("payment_link", selectedDeal)}
@@ -319,32 +322,35 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                       Subscribe
                     </button>
                   </div>
+                )}
+                {selectedDeal.stage === "lost" && (
+                  <p className="text-xs text-[rgba(255,255,255,0.4)]">Deal closed — no billing actions available.</p>
+                )}
 
-                  {/* Result */}
-                  {stripeResult && (
-                    <div className={cn("mt-3 rounded-lg p-3 text-xs", stripeResult.error ? "bg-red-500/10 border border-red-500/20" : "bg-emerald-500/10 border border-emerald-500/20")}>
-                      {stripeResult.error ? (
-                        <p className="text-red-400">{stripeResult.error}</p>
-                      ) : (
-                        <div>
-                          <p className="text-emerald-400 font-medium">{stripeResult.message}</p>
-                          {stripeResult.url && (
-                            <a
-                              href={stripeResult.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-1 mt-1.5 text-[#DA4E24] hover:underline"
-                            >
-                              <ExternalLink className="w-3 h-3" />
-                              Open link
-                            </a>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+                {/* Result */}
+                {stripeResult && (
+                  <div className={cn("mt-3 rounded-lg p-3 text-xs", stripeResult.error ? "bg-red-500/10 border border-red-500/20" : "bg-emerald-500/10 border border-emerald-500/20")}>
+                    {stripeResult.error ? (
+                      <p className="text-red-400">{stripeResult.error}</p>
+                    ) : (
+                      <div>
+                        <p className="text-emerald-400 font-medium">{stripeResult.message}</p>
+                        {stripeResult.url && (
+                          <a
+                            href={stripeResult.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1 mt-1.5 text-[#DA4E24] hover:underline"
+                          >
+                            <ExternalLink className="w-3 h-3" />
+                            Open link
+                          </a>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
 
               {/* Stripe metadata (if deal has Stripe data) */}
               {!!(selectedDeal.metadata && (selectedDeal.metadata as Record<string, unknown>).stripe_payment_link) && (

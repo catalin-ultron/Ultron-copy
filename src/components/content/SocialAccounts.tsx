@@ -131,7 +131,7 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-2">
             {availablePlatforms.map((provider) => {
               const meta = getPlatformMeta(provider);
-              const comingSoon = ["discord", "telegram", "youtube"].includes(provider);
+              const comingSoon = ["discord", "telegram"].includes(provider);
               return (
                 <button
                   key={provider}

@@ -10,7 +10,7 @@ import EmailSequenceBuilder from "@/components/crm/EmailSequenceBuilder";
 import WorkflowBuilder from "@/components/crm/WorkflowBuilder";
 import DomainManager from "@/components/crm/DomainManager";
 import DeduplicatePanel from "@/components/crm/DeduplicatePanel";
-import { DEMO_LEADS, DEMO_SEGMENTS, DEMO_SEQUENCES, DEMO_WORKFLOWS } from "@/lib/demo-data";
+import { DEMO_LEADS, DEMO_SEGMENTS, DEMO_SEQUENCES, DEMO_WORKFLOWS, isDemoDismissed, dismissDemo } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
 import {
   Target,
@@ -93,9 +93,12 @@ export default function LeadsPage() {
       if (fetchedLeads.length > 0) {
         setLeads(fetchedLeads);
         setUsingDemo(false);
-      } else {
+      } else if (!isDemoDismissed("leads")) {
         setLeads(DEMO_LEADS);
         setUsingDemo(true);
+      } else {
+        setLeads([]);
+        setUsingDemo(false);
       }
       setLoading(false);
     }
@@ -427,12 +430,20 @@ export default function LeadsPage() {
           <p className="text-sm text-[rgba(255,255,255,0.80)]">
             <span className="font-heading font-semibold text-[#DA4E24]">Sample data</span> — explore the CRM with demo leads. Your real data will replace this automatically.
           </p>
-          <Link
-            href="/dashboard/chat?department=sales"
-            className="shrink-0 ml-4 text-xs text-[#DA4E24] hover:text-white border border-[#DA4E24]/30 rounded-lg px-3 py-1.5 hover:bg-[#DA4E24]/10 transition-colors font-medium"
-          >
-            Start finding leads
-          </Link>
+          <div className="flex items-center gap-2 shrink-0 ml-4">
+            <Link
+              href="/dashboard/chat?department=sales"
+              className="text-xs text-[#DA4E24] hover:text-white border border-[#DA4E24]/30 rounded-lg px-3 py-1.5 hover:bg-[#DA4E24]/10 transition-colors font-medium"
+            >
+              Start finding leads
+            </Link>
+            <button
+              onClick={() => { dismissDemo("leads"); setUsingDemo(false); setLeads([]); }}
+              className="text-xs text-[rgba(255,255,255,0.4)] hover:text-white transition-colors px-2 py-1.5"
+            >
+              Dismiss
+            </button>
+          </div>
         </div>
       )}
 
