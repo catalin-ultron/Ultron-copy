@@ -66,13 +66,36 @@ async function ensureBucket() {
 }
 
 export async function POST(req: NextRequest) {
+  console.log("[Media Upload] POST received — direct upload route");
+
   const supabase = getSupabase();
   const { data: { user }, error: authError } = await supabase.auth.getUser();
-  if (!user || authError) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user || authError) {
+    console.error("[Media Upload] Auth failed:", authError?.message || "No user");
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  console.log("[Media Upload] User:", user.id.slice(0, 8));
 
-  const formData = await req.formData();
+  let formData: FormData;
+  try {
+    formData = await req.formData();
+  } catch (parseErr) {
+    console.error("[Media Upload] FormData parse error:", parseErr instanceof Error ? parseErr.message : parseErr);
+    return NextResponse.json({ error: "Failed to parse form data" }, { status: 400 });
+  }
+
   const file = formData.get("file") as File | null;
-  if (!file) return NextResponse.json({ error: "No file provided" }, { status: 400 });
+  if (!file) {
+    console.error("[Media Upload] No file in form data. Keys:", Array.from(formData.keys()));
+    return NextResponse.json({ error: "No file provided" }, { status: 400 });
+  }
+
+  console.log("[Media Upload] File received:", {
+    name: file.name,
+    type: file.type,
+    size: file.size,
+    sizeHuman: `${(file.size / (1024 * 1024)).toFixed(2)}MB`,
+  });
 
   // Validate file type
   const allowedTypes = [
@@ -81,31 +104,43 @@ export async function POST(req: NextRequest) {
     "application/pdf",
   ];
   if (!allowedTypes.includes(file.type)) {
+    console.error("[Media Upload] Blocked file type:", file.type, "Allowed:", allowedTypes);
     return NextResponse.json({ error: `File type not allowed: ${file.type}` }, { status: 400 });
   }
 
   // Max 50MB
   if (file.size > 50 * 1024 * 1024) {
+    console.error("[Media Upload] File too large:", file.size);
     return NextResponse.json({ error: "File too large (max 50MB)" }, { status: 400 });
   }
 
   // Ensure bucket exists before uploading
   try {
     await ensureBucket();
+    console.log("[Media Upload] Bucket ready:", BUCKET);
   } catch (err) {
-    console.error("[Media] Bucket init failed:", err);
+    console.error("[Media Upload] Bucket init failed:", err instanceof Error ? err.message : err);
     return NextResponse.json({ error: err instanceof Error ? err.message : "Storage init failed" }, { status: 500 });
   }
 
   const ext = file.name.split(".").pop() || "bin";
   const filePath = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  console.log("[Media Upload] Upload path:", filePath);
 
-  const arrayBuffer = await file.arrayBuffer();
-  const buffer = Buffer.from(arrayBuffer);
+  let buffer: Buffer;
+  try {
+    const arrayBuffer = await file.arrayBuffer();
+    buffer = Buffer.from(arrayBuffer);
+    console.log("[Media Upload] Buffer created, size:", buffer.length);
+  } catch (bufErr) {
+    console.error("[Media Upload] Buffer creation failed:", bufErr instanceof Error ? bufErr.message : bufErr);
+    return NextResponse.json({ error: "Failed to read file data" }, { status: 500 });
+  }
 
   // Use admin client for upload to bypass RLS on storage
   const admin = getAdminSupabase();
 
+  console.log("[Media Upload] Uploading to Supabase Storage...");
   const { error: uploadError } = await admin.storage
     .from(BUCKET)
     .upload(filePath, buffer, {
@@ -114,11 +149,12 @@ export async function POST(req: NextRequest) {
     });
 
   if (uploadError) {
-    console.error("[Media] Upload error:", uploadError.message);
+    console.error("[Media Upload] Supabase Storage upload error:", uploadError.message, JSON.stringify(uploadError));
     return NextResponse.json({ error: uploadError.message }, { status: 500 });
   }
 
   const { data: urlData } = admin.storage.from(BUCKET).getPublicUrl(filePath);
+  console.log("[Media Upload] Upload success. Public URL:", urlData.publicUrl?.slice(0, 80));
 
   // Determine file type category
   let fileType: "image" | "video" | "gif" | "document" = "document";
@@ -127,6 +163,7 @@ export async function POST(req: NextRequest) {
   else if (file.type.startsWith("video/")) fileType = "video";
 
   // Insert into media_library table (use admin to bypass potential RLS)
+  console.log("[Media Upload] Inserting into media_library:", { fileType, mimeType: file.type });
   const { data: mediaItem, error: dbError } = await admin
     .from("media_library")
     .insert({
@@ -142,7 +179,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (dbError) {
-    console.error("[Media] DB insert error:", dbError.message);
+    console.error("[Media Upload] DB insert error:", dbError.message, dbError.code, dbError.details);
     // If DB insert fails, still return the URL — the file is uploaded
     return NextResponse.json({
       media: {
@@ -153,6 +190,7 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  console.log("[Media Upload] Complete. Media ID:", mediaItem.id);
   return NextResponse.json({ media: mediaItem });
 }
 

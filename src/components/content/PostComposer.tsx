@@ -80,22 +80,30 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
     e.target.value = "";
     setUploading(true);
     setUploadError(null);
+    console.log(`[PostComposer] File select: ${files.length} ${type}(s)`);
     try {
       for (const file of Array.from(files)) {
-        // Step 1: Get a signed upload URL from our API (tiny JSON request, no body limit)
+        console.log(`[PostComposer] Uploading: ${file.name} (${file.type}, ${(file.size / 1024 / 1024).toFixed(2)}MB)`);
+
+        // Step 1: Get a signed upload URL from our API
         const signRes = await fetch("/api/content/media/sign", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ fileName: file.name, contentType: file.type }),
         });
+        console.log(`[PostComposer] Sign response: ${signRes.status} ${signRes.statusText}`);
         if (!signRes.ok) {
           const err = await signRes.json().catch(() => ({ error: `Sign failed (${signRes.status})` }));
+          console.error("[PostComposer] Sign error:", err);
           setUploadError(err.error || `Sign failed (${signRes.status})`);
           break;
         }
-        const { signedUrl, publicUrl } = await signRes.json();
+        const signData = await signRes.json();
+        const { signedUrl, publicUrl } = signData;
+        console.log(`[PostComposer] Got signed URL (length: ${signedUrl?.length}), publicUrl: ${publicUrl?.slice(0, 60)}`);
 
         // Step 2: Upload file directly to Supabase Storage using the signed URL
+        console.log(`[PostComposer] Uploading to Supabase Storage...`);
         const uploadRes = await fetch(signedUrl, {
           method: "PUT",
           headers: {
@@ -104,16 +112,20 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
           },
           body: file,
         });
+        console.log(`[PostComposer] Storage upload response: ${uploadRes.status} ${uploadRes.statusText}`);
 
         if (!uploadRes.ok) {
           const errText = await uploadRes.text().catch(() => `Upload failed (${uploadRes.status})`);
+          console.error("[PostComposer] Storage upload error:", errText);
           setUploadError(errText || `Upload failed (${uploadRes.status})`);
           break;
         }
 
+        console.log(`[PostComposer] Upload success: ${file.name} -> ${publicUrl?.slice(0, 60)}`);
         setMediaFiles((prev) => [...prev, { name: file.name, type, url: publicUrl }]);
       }
     } catch (err) {
+      console.error("[PostComposer] Upload exception:", err);
       setUploadError(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploading(false);
