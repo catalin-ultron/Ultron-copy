@@ -88,7 +88,9 @@ export type Lead = {
   linkedin_url: string | null;
   company_size: string | null;
   industry: string | null;
+  phone: string | null;
   location: string | null;
+  source: string | null;
   score: number;
   status: string;
   research_summary: string | null;
