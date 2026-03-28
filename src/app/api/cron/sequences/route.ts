@@ -205,8 +205,8 @@ export async function POST(req: Request) {
         if (sendOk) {
           sent++;
 
-          // Log in email_sends
-          await db.from("email_sends").insert({
+          // Log in email_sends (ignore errors — best effort)
+          const { error: insertErr } = await db.from("email_sends").insert({
             user_id: enrollment.user_id,
             provider,
             to_address: leadEmail,
@@ -215,14 +215,15 @@ export async function POST(req: Request) {
             status: "sent",
             lead_id: enrollment.lead_id,
             tags: ["sequence"],
-          }).catch(() => {});
+          });
+          if (insertErr) console.warn("[Sequence Cron] email_sends insert failed:", insertErr.message);
 
-          // Update lead outreach history
-          await db.from("leads").update({
-            outreach_history: db.rpc ? undefined : undefined, // jsonb append handled below
-            status: lead.status === "new" ? "contacted" : undefined,
+          // Update lead outreach history (best effort)
+          const { error: updateErr } = await db.from("leads").update({
+            status: "contacted",
             updated_at: now,
-          }).eq("id", enrollment.lead_id).catch(() => {});
+          }).eq("id", enrollment.lead_id);
+          if (updateErr) console.warn("[Sequence Cron] lead update failed:", updateErr.message);
         } else {
           errors++;
         }
