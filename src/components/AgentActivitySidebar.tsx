@@ -1750,61 +1750,81 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                       <CreditCard className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
                       <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Plan</p>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      {/* Starter card */}
+                    <div className="space-y-2.5">
+                      {/* Starter card — full width */}
                       <div className={cn(
-                        "rounded-lg p-3 border transition-all",
+                        "rounded-xl p-4 border transition-all",
                         isFree ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]" : "border-[rgba(255,255,255,0.06)]"
                       )}>
-                        <div className="flex items-center gap-1.5 mb-1.5">
-                          <Zap className={cn("w-3 h-3", isFree ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
-                          <span className="text-[11px] font-heading font-semibold text-white">Starter</span>
+                        <div className="flex items-center gap-2 mb-2">
+                          <Zap className={cn("w-4 h-4", isFree ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+                          <span className="text-[12px] font-heading font-semibold text-white">Starter (Free)</span>
                         </div>
-                        <p className="text-lg font-heading font-bold text-white mb-1">$0</p>
-                        {isFree && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(218,78,36,0.15)] text-[#DA4E24] font-medium">Current</span>}
+                        <p className="text-xl font-heading font-bold text-white mb-3">$0</p>
+                        <div className="space-y-1.5 mb-3">
+                          {["10 conversations per day", "Planning & Evaluation", "Command Center", "Tools & Integrations"].map((f) => (
+                            <div key={f} className="flex items-center gap-2">
+                              <Check className="w-3 h-3 text-[rgba(255,255,255,0.5)] shrink-0" />
+                              <span className="text-[11px] text-[rgba(255,255,255,0.5)]">{f}</span>
+                            </div>
+                          ))}
+                        </div>
+                        {isFree && <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(218,78,36,0.15)] text-[#DA4E24] font-medium">Current plan</span>}
                       </div>
 
-                      {/* Max card */}
+                      {/* Max card — full width */}
                       <div className={cn(
-                        "rounded-lg p-3 border transition-all",
-                        isMax ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]" : "border-[rgba(255,255,255,0.06)]"
+                        "rounded-xl p-4 border transition-all",
+                        isMax ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]" : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.1)]"
                       )}>
-                        <div className="flex items-center gap-1.5 mb-1.5">
-                          <Crown className={cn("w-3 h-3", isMax ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
-                          <span className="text-[11px] font-heading font-semibold text-white">Max</span>
+                        <div className="flex items-center gap-2 mb-2">
+                          <Crown className={cn("w-4 h-4", isMax ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+                          <span className="text-[12px] font-heading font-semibold text-white">Max</span>
+                          {isMax && (
+                            <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)]">Active</span>
+                          )}
                         </div>
-                        <p className="text-lg font-heading font-bold text-white mb-1">$19<span className="text-[9px] font-normal text-[rgba(255,255,255,0.4)]">/mo</span></p>
+                        <p className="text-xl font-heading font-bold text-white mb-3">$19<span className="text-[11px] font-normal text-[rgba(255,255,255,0.4)]"> /mo per user</span></p>
+                        <div className="space-y-1.5 mb-3">
+                          {["Everything in Free", "Execution & deployment", "Access to Agent Squad", "Unlimited conversations"].map((f) => (
+                            <div key={f} className="flex items-center gap-2">
+                              <Check className="w-3 h-3 text-[rgba(255,255,255,0.5)] shrink-0" />
+                              <span className="text-[11px] text-[rgba(255,255,255,0.5)]">{f}</span>
+                            </div>
+                          ))}
+                        </div>
                         {isMax ? (
-                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(218,78,36,0.15)] text-[#DA4E24] font-medium">Current</span>
+                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(218,78,36,0.15)] text-[#DA4E24] font-medium">Current plan</span>
                         ) : (
                           <button
                             onClick={handleSettingsUpgrade}
                             disabled={upgradeLoading}
-                            className="text-[10px] px-2 py-1 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium disabled:opacity-40"
+                            className="w-full text-[11px] py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium flex items-center justify-center gap-2 disabled:opacity-40"
                           >
-                            {upgradeLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : "Upgrade"}
+                            {upgradeLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Upgrade"}
                           </button>
                         )}
                       </div>
-                    </div>
 
-                    {isMax && (
-                      <div className="mt-2.5 pt-2.5 border-t border-[rgba(255,255,255,0.06)] flex items-center gap-3">
-                        <button
-                          onClick={handleSettingsManageSub}
-                          disabled={portalLoading}
-                          className="text-[10px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
-                        >
-                          {portalLoading ? "Loading..." : "Manage subscription"}
-                        </button>
-                        <button
-                          onClick={() => setShowCancelModal(true)}
-                          className="text-[10px] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    )}
+                      {/* Cancel subscription */}
+                      {isMax && (
+                        <div className="pt-1 flex items-center gap-3">
+                          <button
+                            onClick={handleSettingsManageSub}
+                            disabled={portalLoading}
+                            className="text-[10px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+                          >
+                            {portalLoading ? "Loading..." : "Manage subscription"}
+                          </button>
+                          <button
+                            onClick={() => setShowCancelModal(true)}
+                            className="text-[10px] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
+                          >
+                            Cancel subscription
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 );
               })()}
@@ -1819,45 +1839,58 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                       <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">AI Credits</p>
                     </div>
 
-                    <div className="mb-3">
-                      <p className="text-xl font-heading font-bold text-white">
+                    <div className="mb-4">
+                      <p className="text-2xl font-heading font-bold text-white mb-0.5">
                         ${creditBalance.toFixed(2)} <span className="text-[10px] font-normal text-[rgba(255,255,255,0.5)]">remaining</span>
                       </p>
                       <p className="text-[10px] text-[rgba(255,255,255,0.45)]">
-                        ~{Math.floor(creditBalance / 0.03)} messages
+                        Approximately {Math.floor(creditBalance / 0.03)} messages remaining
                       </p>
                     </div>
 
                     {isMax ? (
-                      <div className="grid grid-cols-3 gap-2 mb-3">
+                      <div className="space-y-2 mb-4">
                         {[10, 25, 50].map((amount) => (
                           <button
                             key={amount}
                             onClick={() => handleSettingsBuyCredits(amount)}
                             disabled={creditLoading !== null}
-                            className="py-2 px-2 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)] transition-all text-center disabled:opacity-40"
+                            className="w-full flex items-center justify-between py-3 px-4 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)] transition-all disabled:opacity-40"
                           >
                             {creditLoading === amount ? (
-                              <Loader2 className="w-3 h-3 animate-spin mx-auto" />
+                              <Loader2 className="w-4 h-4 animate-spin mx-auto" />
                             ) : (
                               <>
-                                <p className="text-sm font-heading font-bold text-white">${amount}</p>
-                                <p className="text-[9px] text-[rgba(255,255,255,0.45)]">Add</p>
+                                <div className="text-left">
+                                  <p className="text-sm font-heading font-bold text-white">${amount}</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.45)]">Add credits</p>
+                                </div>
+                                <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
                               </>
                             )}
                           </button>
                         ))}
+                        <p className="text-[9px] text-[rgba(255,255,255,0.4)] pt-1">
+                          Each message costs ~$0.01–0.05 depending on complexity. Credits never expire.
+                        </p>
                       </div>
                     ) : (
-                      <div className="mb-3 p-2.5 rounded-lg bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)]">
-                        <p className="text-[10px] text-[rgba(255,255,255,0.5)]">
-                          Upgrade to <span className="font-medium text-white">Max</span> to buy credits.
+                      <div className="mb-4 p-3 rounded-xl bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)]">
+                        <p className="text-[10px] text-[rgba(255,255,255,0.5)] mb-2">
+                          Upgrade to <span className="font-medium text-white">Max</span> to purchase AI credits.
                         </p>
+                        <button
+                          onClick={handleSettingsUpgrade}
+                          disabled={upgradeLoading}
+                          className="text-[10px] px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium flex items-center gap-1.5 disabled:opacity-40"
+                        >
+                          {upgradeLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : "Upgrade to Max"}
+                        </button>
                       </div>
                     )}
 
                     {/* Usage History toggle */}
-                    <div className="border-t border-[rgba(255,255,255,0.06)] pt-2.5">
+                    <div className="border-t border-[rgba(255,255,255,0.06)] pt-3">
                       <button
                         onClick={() => setShowUsageHistory(!showUsageHistory)}
                         className="flex items-center gap-1.5 text-[10px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
@@ -1866,23 +1899,23 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                         Usage History
                       </button>
                       {showUsageHistory && (
-                        <div className="mt-2 space-y-1 max-h-40 overflow-y-auto">
+                        <div className="mt-2.5 space-y-1.5 max-h-48 overflow-y-auto">
                           {creditTransactions.length === 0 ? (
                             <p className="text-[10px] text-[rgba(255,255,255,0.4)]">No transactions yet</p>
                           ) : (
                             creditTransactions.map((tx) => (
-                              <div key={tx.id} className="flex items-center justify-between py-1.5 px-2 rounded-md bg-[rgba(255,255,255,0.02)]">
+                              <div key={tx.id} className="flex items-center justify-between py-2 px-3 rounded-lg bg-[rgba(255,255,255,0.02)]">
                                 <div>
                                   <p className="text-[10px] text-white">{tx.description || tx.type}</p>
                                   <p className="text-[9px] text-[rgba(255,255,255,0.4)]">
-                                    {new Date(tx.created_at).toLocaleDateString()}
+                                    {new Date(tx.created_at).toLocaleDateString()} {new Date(tx.created_at).toLocaleTimeString()}
                                   </p>
                                 </div>
                                 <span className={cn(
                                   "text-[11px] font-mono font-medium",
                                   tx.amount > 0 ? "text-white" : "text-[rgba(255,255,255,0.5)]"
                                 )}>
-                                  {tx.amount > 0 ? "+" : "-"}${Math.abs(tx.amount).toFixed(4)}
+                                  {tx.amount > 0 ? "+" : ""}{tx.amount < 0 ? "-" : ""}${Math.abs(tx.amount).toFixed(4)}
                                 </span>
                               </div>
                             ))
