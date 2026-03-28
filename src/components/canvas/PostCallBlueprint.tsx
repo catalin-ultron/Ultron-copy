@@ -738,10 +738,10 @@ export default function PostCallBlueprint(rawProps: Record<string, any>) {
     yourEdge: c.yourEdge || c.your_edge || c.edge || c.advantage || c.strength || c.pro || "",
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const normPlaybook = (w: any): PlaybookWeek => ({
-    week: w.week || w.label || "W1",
-    title: w.title || w.name || w.phase || "",
-    actions: Array.isArray(w.actions) ? w.actions.filter(Boolean) : (Array.isArray(w.items) ? w.items.filter(Boolean) : (Array.isArray(w.tasks) ? w.tasks.filter(Boolean) : [])),
+  const normPlaybook = (w: any, i: number): PlaybookWeek => ({
+    week: w.week || w.period || w.number || w.w || `W${i + 1}`,
+    title: w.title || w.name || w.phase || w.focus || w.goal || w.theme || w.heading || w.label || "",
+    actions: Array.isArray(w.actions) ? w.actions.filter(Boolean) : (Array.isArray(w.items) ? w.items.filter(Boolean) : (Array.isArray(w.tasks) ? w.tasks.filter(Boolean) : (Array.isArray(w.steps) ? w.steps.filter(Boolean) : (Array.isArray(w.activities) ? w.activities.filter(Boolean) : (Array.isArray(w.deliverables) ? w.deliverables.filter(Boolean) : []))))),
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const normOutcome = (o: any): OutcomeCard => ({
@@ -780,7 +780,7 @@ export default function PostCallBlueprint(rawProps: Record<string, any>) {
   const competitors = Array.isArray(rawCompetitors) ? rawCompetitors.map(normCompetitor).filter(c => c.name) : [];
 
   const rawPlaybook = rawProps.playbook || rawProps.growthPlaybook || rawProps.growth_playbook || rawProps.phases || rawProps.plan || [];
-  const playbook = Array.isArray(rawPlaybook) ? rawPlaybook.slice(0, 4).map(normPlaybook) : [];
+  const playbook = Array.isArray(rawPlaybook) ? rawPlaybook.slice(0, 4).map((w: any, i: number) => normPlaybook(w, i)) : [];
 
   const rawOutcomes = rawProps.outcomes || rawProps.expectedOutcomes || rawProps.expected_outcomes || rawProps.results || rawProps.metrics || [];
   const outcomes = Array.isArray(rawOutcomes) ? rawOutcomes.slice(0, 4).map(normOutcome).filter(o => o.label && o.value) : [];

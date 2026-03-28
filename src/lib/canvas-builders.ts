@@ -439,10 +439,10 @@ export function buildPostCallBlueprint(
         weakness: tryStr(c.fields, "", "weakness", "gap", "limitation"),
         yourEdge: tryStr(c.fields, "", "yourEdge", "your_edge", "edge", "advantage", "strength"),
       })),
-      playbook: playbook.slice(0, 4).map(pb => ({
-        week: str(pb.fields.week, "W1"),
-        title: tryStr(pb.fields, "Phase", "title", "name", "label"),
-        actions: tryPipeList(pb.fields, "actions", "items", "tasks", "action"),
+      playbook: playbook.slice(0, 4).map((pb, i) => ({
+        week: tryStr(pb.fields, `W${i + 1}`, "week", "period", "number", "phase", "w"),
+        title: tryStr(pb.fields, "Phase", "title", "name", "label", "focus", "goal", "theme", "heading", "phase"),
+        actions: tryPipeList(pb.fields, "actions", "items", "tasks", "action", "steps", "activities", "bullets", "deliverables"),
       })),
       outcomes: outcomes.slice(0, 4).map(o => ({
         icon: str(o.fields.icon, "trending-up"),
@@ -461,9 +461,9 @@ export function buildPostCallBlueprint(
         effort: str(qw.fields.effort, "30 min"),
       })),
       cta: {
-        label: tryStr(cta, "Get Started", "label", "title", "text"),
-        sublabel: tryStr(cta, "", "sublabel", "subtitle", "description", "note"),
-        href: tryStr(cta, "#", "href", "url", "link"),
+        label: tryStr(cta, "Get Started", "label", "title", "text", "heading", "button", "cta", "cta_label"),
+        sublabel: tryStr(cta, "", "sublabel", "subtitle", "description", "note", "detail", "subtext", "body"),
+        href: tryStr(cta, "#", "href", "url", "link", "action_url"),
       },
     },
   };
