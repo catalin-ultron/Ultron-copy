@@ -1354,38 +1354,43 @@ export default function ChatInterface({
   // Initialize template registry once on mount
   useEffect(() => { initializeTemplateRegistry(); }, []);
 
-  // Fetch connected integrations on mount
-  useEffect(() => {
-    (async () => {
-      try {
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session?.access_token) return;
-        const res = await fetch("/api/integrations/list", {
-          headers: { Authorization: `Bearer ${session.access_token}` },
-        });
-        if (!res.ok) return;
-        const json = await res.json();
-        const connected = new Set<string>();
-        // Always-available integrations (no auth needed)
+  // Re-fetch connected integrations (e.g. after user disconnects on integrations page)
+  const refreshIntegrations = useCallback(async () => {
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) return;
+      const res = await fetch("/api/integrations/list", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      const connected = new Set<string>();
+      // Always-available integrations (no auth needed)
+      for (const integ of INTEGRATIONS) {
+        if (integ.authType === "none") connected.add(integ.id);
+      }
+      // User-connected integrations from DB
+      for (const integ of json.integrations || []) {
+        if (integ.status === "active") connected.add(integ.provider);
+      }
+      setConnectedIntegrations(connected);
+      // Auto-select no-auth integrations
+      setSelectedIntegrations(prev => {
+        const next = new Set(prev);
         for (const integ of INTEGRATIONS) {
-          if (integ.authType === "none") connected.add(integ.id);
+          if (integ.authType === "none") next.add(integ.id);
         }
-        // User-connected integrations from DB
-        for (const integ of json.integrations || []) {
-          if (integ.status === "active") connected.add(integ.provider);
-        }
-        setConnectedIntegrations(connected);
-        // Auto-select no-auth integrations
-        setSelectedIntegrations(prev => {
-          const next = new Set(prev);
-          for (const integ of INTEGRATIONS) {
-            if (integ.authType === "none") next.add(integ.id);
-          }
-          return next;
-        });
-      } catch { /* silent */ }
-    })();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+        return next;
+      });
+    } catch { /* silent */ }
+  }, []);
+
+  // Fetch connected integrations on mount and re-fetch when window regains focus
+  useEffect(() => {
+    refreshIntegrations();
+    window.addEventListener("focus", refreshIntegrations);
+    return () => window.removeEventListener("focus", refreshIntegrations);
+  }, [refreshIntegrations]);
 
   // Listen for sessions data
   useEffect(() => {

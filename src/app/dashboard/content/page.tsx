@@ -247,10 +247,12 @@ export default function ContentPage() {
 
   // Account handlers — redirect to OAuth consent screen
   const handleConnectAccount = useCallback((provider: string) => {
-    const oauthProviders = ["x", "twitter", "tiktok", "linkedin", "youtube", "instagram"];
+    const oauthProviders = ["x", "twitter", "tiktok", "linkedin", "instagram"];
     const key = provider.toLowerCase() === "twitter" ? "x" : provider.toLowerCase();
     if (oauthProviders.includes(key)) {
       window.location.href = `/api/auth/social/connect?provider=${key}`;
+    } else if (key === "slack") {
+      window.location.href = `/api/auth/social/connect?provider=slack`;
     } else if (key === "telegram") {
       window.open("https://t.me/ultron_biz_bot", "_blank");
     } else {

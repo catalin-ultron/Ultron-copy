@@ -136,7 +136,7 @@ export default function ConnectAccountsWizard({ accounts, onConnect, onDisconnec
           {/* Available (not connected) platforms */}
           {availablePlatforms.map((provider) => {
             const meta = getPlatformMeta(provider);
-            const comingSoon = ["discord", "telegram", "slack"].includes(provider);
+            const comingSoon = ["discord", "telegram", "youtube"].includes(provider);
             return (
               <button
                 key={provider}

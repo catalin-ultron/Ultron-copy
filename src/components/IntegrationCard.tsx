@@ -16,6 +16,7 @@ type IntegrationCardProps = {
   comingSoon?: boolean;
   statusLabel?: string;
   inputPlaceholder?: string;
+  secondInputPlaceholder?: string;
   accessToken?: string | null;
 };
 
@@ -23,10 +24,11 @@ export default function IntegrationCard(props: IntegrationCardProps) {
   const {
     provider, name, description, icon, connected, isOAuth,
     onConnect, onDisconnect, onOAuthConnect,
-    comingSoon, statusLabel, inputPlaceholder, accessToken,
+    comingSoon, statusLabel, inputPlaceholder, secondInputPlaceholder, accessToken,
   } = props;
   const [showModal, setShowModal] = useState(false);
   const [apiKey, setApiKey] = useState("");
+  const [secondInput, setSecondInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
@@ -52,13 +54,20 @@ export default function IntegrationCard(props: IntegrationCardProps) {
   function closeModal() {
     setShowModal(false);
     setApiKey("");
+    setSecondInput("");
     setValidationError(null);
   }
 
   async function handleSave() {
     if (!apiKey.trim()) return;
+    if (secondInputPlaceholder && !secondInput.trim()) return;
     setLoading(true);
     setValidationError(null);
+
+    // For two-field providers, pack as JSON
+    const keyToSave = secondInputPlaceholder
+      ? JSON.stringify({ base_url: apiKey.trim().replace(/\/+$/, ""), api_key: secondInput.trim() })
+      : apiKey;
 
     try {
       // Validate the key first
@@ -67,7 +76,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
       const res = await fetch("/api/integrations/validate", {
         method: "POST",
         headers,
-        body: JSON.stringify({ provider, api_key: apiKey }),
+        body: JSON.stringify({ provider, api_key: keyToSave }),
       });
 
       const result = await res.json();
@@ -79,7 +88,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
       }
 
       // Key is valid — save it (parent handles encryption via /api/integrations/save)
-      await onConnect(apiKey, result.details || undefined);
+      await onConnect(keyToSave, result.details || undefined);
       closeModal();
     } catch {
       setValidationError("Validation failed. Try again.");
@@ -204,13 +213,24 @@ export default function IntegrationCard(props: IntegrationCardProps) {
             <div className="space-y-3">
               <input
                 ref={inputRef}
-                type="password"
+                type={secondInputPlaceholder ? "text" : "password"}
                 value={apiKey}
                 onChange={(e) => { setApiKey(e.target.value); setValidationError(null); }}
                 placeholder={inputPlaceholder || "Enter API key"}
                 className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-4 py-3 text-sm text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(218,78,36,0.4)] transition-colors"
-                onKeyDown={(e) => e.key === "Enter" && handleSave()}
+                onKeyDown={(e) => e.key === "Enter" && !secondInputPlaceholder && handleSave()}
               />
+
+              {secondInputPlaceholder && (
+                <input
+                  type="password"
+                  value={secondInput}
+                  onChange={(e) => { setSecondInput(e.target.value); setValidationError(null); }}
+                  placeholder={secondInputPlaceholder}
+                  className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-4 py-3 text-sm text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(218,78,36,0.4)] transition-colors"
+                  onKeyDown={(e) => e.key === "Enter" && handleSave()}
+                />
+              )}
 
               {validationError && (
                 <p className="text-xs text-[#FF453A]">{validationError}</p>
@@ -220,7 +240,7 @@ export default function IntegrationCard(props: IntegrationCardProps) {
               <div className="flex gap-3 pt-1">
                 <button
                   onClick={handleSave}
-                  disabled={loading || !apiKey.trim()}
+                  disabled={loading || !apiKey.trim() || (!!secondInputPlaceholder && !secondInput.trim())}
                   className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#DA4E24] text-white text-sm font-medium hover:bg-[#E8622C] transition-all disabled:opacity-50"
                 >
                   {loading ? (
