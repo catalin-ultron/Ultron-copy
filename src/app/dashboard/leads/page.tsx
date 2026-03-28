@@ -8,6 +8,7 @@ import LeadsTable from "@/components/LeadsTable";
 import SegmentBuilder from "@/components/crm/SegmentBuilder";
 import EmailSequenceBuilder from "@/components/crm/EmailSequenceBuilder";
 import WorkflowBuilder from "@/components/crm/WorkflowBuilder";
+import DomainManager from "@/components/crm/DomainManager";
 import DeduplicatePanel from "@/components/crm/DeduplicatePanel";
 import { DEMO_LEADS, DEMO_SEGMENTS, DEMO_SEQUENCES, DEMO_WORKFLOWS } from "@/lib/demo-data";
 import { cn } from "@/lib/utils";
@@ -26,15 +27,17 @@ import {
   Pencil,
   Play,
   Pause,
+  Globe,
 } from "lucide-react";
 
-type Tab = "leads" | "segments" | "sequences" | "workflows";
+type Tab = "leads" | "segments" | "sequences" | "workflows" | "domains";
 
 const TABS: { key: Tab; label: string; icon: typeof Users }[] = [
   { key: "leads", label: "Leads", icon: Users },
   { key: "segments", label: "Segments", icon: Filter },
   { key: "sequences", label: "Sequences", icon: Mail },
   { key: "workflows", label: "Workflows", icon: Zap },
+  { key: "domains", label: "Domains", icon: Globe },
 ];
 
 export default function LeadsPage() {
@@ -696,6 +699,9 @@ export default function LeadsPage() {
           )}
         </>
       )}
+
+      {/* ═══ DOMAINS TAB ═══ */}
+      {tab === "domains" && <DomainManager />}
 
       {/* Deduplicate slide-over */}
       {showDedup && (

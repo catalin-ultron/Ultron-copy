@@ -68,4 +68,29 @@ create policy "Users can view own email sends" on public.email_sends
 create policy "Service role full access email sends" on public.email_sends
   for all using (true) with check (true);
 
+-- ── Supabase Storage bucket for canvas exports ──
+-- Run this separately if storage buckets can't be created via SQL:
+--   Go to Supabase Dashboard → Storage → Create bucket "canvas-exports"
+--   Set it to private (not public)
+-- Or create via API:
+insert into storage.buckets (id, name, public)
+values ('canvas-exports', 'canvas-exports', false)
+on conflict (id) do nothing;
+
+-- Storage policy: users can upload to their own folder
+create policy "Users can upload own canvas exports" on storage.objects
+  for insert with check (
+    bucket_id = 'canvas-exports'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+create policy "Users can read own canvas exports" on storage.objects
+  for select using (
+    bucket_id = 'canvas-exports'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
+
+create policy "Service role full access canvas exports" on storage.objects
+  for all using (bucket_id = 'canvas-exports') with check (bucket_id = 'canvas-exports');
+
 notify pgrst, 'reload schema';

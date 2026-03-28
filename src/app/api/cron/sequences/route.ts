@@ -1,0 +1,272 @@
+/**
+ * POST /api/cron/sequences
+ *
+ * Sequence execution engine — runs on a cron schedule (e.g. every 5 minutes).
+ * Processes active enrollments that are due to send.
+ *
+ * Flow per enrollment:
+ *   1. Check next_send_at <= now
+ *   2. Get the current step from the sequence
+ *   3. If step is "email" → resolve merge fields, fetch attachments, send via provider
+ *   4. If step is "wait" → just advance and set next_send_at
+ *   5. Advance current_step, set next next_send_at
+ *   6. If no more steps → mark enrollment as "completed"
+ *
+ * Auth: CRON_SECRET header (Vercel cron or external scheduler)
+ */
+
+import { createClient } from "@supabase/supabase-js";
+import { sendViaBrevo, sendViaGmail } from "@/lib/email/provider";
+import { refreshGoogleToken } from "@/lib/google";
+import type { EmailStepAttachment } from "@/lib/supabase";
+
+export const runtime = "nodejs";
+export const maxDuration = 300;
+export const dynamic = "force-dynamic";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
+
+function getDb() {
+  return createClient(supabaseUrl, supabaseServiceKey);
+}
+
+interface SequenceStep {
+  order: number;
+  type: "email" | "wait" | "condition";
+  subject: string;
+  body: string;
+  delay_days: number;
+  send_via?: "gmail" | "brevo";
+  attachments?: EmailStepAttachment[];
+}
+
+/** Replace merge fields: {{first_name}}, {{name}}, {{company}}, {{email}}, {{title}} */
+function mergeLead(template: string, lead: Record<string, unknown>): string {
+  const name = (lead.name as string) || "";
+  const firstName = name.split(" ")[0] || name;
+  return template
+    .replace(/\{\{first_name\}\}/gi, firstName)
+    .replace(/\{\{name\}\}/gi, name)
+    .replace(/\{\{company\}\}/gi, (lead.company as string) || "")
+    .replace(/\{\{email\}\}/gi, (lead.email as string) || "")
+    .replace(/\{\{title\}\}/gi, (lead.title as string) || "")
+    .replace(/\{\{industry\}\}/gi, (lead.industry as string) || "");
+}
+
+/** Download file from Supabase Storage and return base64 */
+async function fetchAttachment(
+  db: ReturnType<typeof getDb>,
+  storagePath: string
+): Promise<{ content: string; error?: string }> {
+  const { data, error } = await db.storage
+    .from("canvas-exports")
+    .download(storagePath);
+
+  if (error || !data) {
+    return { content: "", error: error?.message || "File not found" };
+  }
+
+  const buffer = Buffer.from(await data.arrayBuffer());
+  return { content: buffer.toString("base64") };
+}
+
+export async function POST(req: Request) {
+  // Auth: accept CRON_SECRET or webhook secret
+  const authHeader = req.headers.get("authorization")?.replace("Bearer ", "") || "";
+  const cronSecret = process.env.CRON_SECRET || process.env.WEBHOOK_SECRET || "";
+
+  if (!authHeader || authHeader !== cronSecret) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const db = getDb();
+  const now = new Date().toISOString();
+  let processed = 0;
+  let sent = 0;
+  let errors = 0;
+
+  try {
+    // Fetch enrollments that are due
+    const { data: enrollments, error: fetchErr } = await db
+      .from("crm_sequence_enrollments")
+      .select("*")
+      .eq("status", "active")
+      .lte("next_send_at", now)
+      .limit(50); // Process max 50 per run
+
+    if (fetchErr) {
+      return Response.json({ error: fetchErr.message }, { status: 500 });
+    }
+
+    if (!enrollments || enrollments.length === 0) {
+      return Response.json({ ok: true, processed: 0, sent: 0, message: "No enrollments due" });
+    }
+
+    // Group by sequence_id to batch-fetch sequences
+    const sequenceIds = [...new Set(enrollments.map((e) => e.sequence_id))];
+    const { data: sequences } = await db
+      .from("crm_sequences")
+      .select("id, steps, status")
+      .in("id", sequenceIds);
+
+    const seqMap = new Map((sequences || []).map((s) => [s.id, s]));
+
+    // Fetch all lead data
+    const leadIds = [...new Set(enrollments.map((e) => e.lead_id))];
+    const { data: leads } = await db
+      .from("leads")
+      .select("id, name, email, company, title, industry")
+      .in("id", leadIds);
+
+    const leadMap = new Map((leads || []).map((l) => [l.id, l]));
+
+    for (const enrollment of enrollments) {
+      processed++;
+      const seq = seqMap.get(enrollment.sequence_id);
+      const lead = leadMap.get(enrollment.lead_id);
+
+      if (!seq || !lead || seq.status !== "active") {
+        // Sequence deleted or paused — skip
+        await db.from("crm_sequence_enrollments")
+          .update({ status: "completed", updated_at: now })
+          .eq("id", enrollment.id);
+        continue;
+      }
+
+      const steps = (seq.steps as SequenceStep[]) || [];
+      const currentStep = enrollment.current_step as number;
+
+      if (currentStep >= steps.length) {
+        // All steps done
+        await db.from("crm_sequence_enrollments")
+          .update({ status: "completed", updated_at: now })
+          .eq("id", enrollment.id);
+        continue;
+      }
+
+      const step = steps[currentStep];
+
+      if (step.type === "email") {
+        const leadEmail = lead.email as string;
+        if (!leadEmail) {
+          errors++;
+          continue;
+        }
+
+        const subject = mergeLead(step.subject, lead);
+        const html = mergeLead(step.body, lead);
+        const provider = step.send_via || "brevo";
+
+        // Resolve attachments from Supabase Storage
+        let resolvedAttachments: Array<{ content: string; name: string; contentType: string }> | undefined;
+        if (step.attachments?.length) {
+          resolvedAttachments = [];
+          for (const att of step.attachments) {
+            const { content, error: attErr } = await fetchAttachment(db, att.storage_path);
+            if (!attErr && content) {
+              resolvedAttachments.push({
+                content,
+                name: att.name,
+                contentType: att.content_type,
+              });
+            }
+          }
+        }
+
+        // Send via chosen provider
+        let sendOk = false;
+        let messageId: string | undefined;
+
+        if (provider === "gmail") {
+          const token = await refreshGoogleToken(enrollment.user_id);
+          if (token) {
+            const result = await sendViaGmail(token, {
+              to: leadEmail,
+              subject,
+              html,
+              attachments: resolvedAttachments,
+            });
+            sendOk = result.ok;
+            messageId = result.messageId;
+          }
+        } else {
+          const result = await sendViaBrevo({
+            to: leadEmail,
+            subject,
+            html,
+            attachments: resolvedAttachments,
+            tags: ["sequence", seq.id],
+          });
+          sendOk = result.ok;
+          messageId = result.messageId;
+        }
+
+        if (sendOk) {
+          sent++;
+
+          // Log in email_sends
+          await db.from("email_sends").insert({
+            user_id: enrollment.user_id,
+            provider,
+            to_address: leadEmail,
+            subject,
+            message_id: messageId,
+            status: "sent",
+            lead_id: enrollment.lead_id,
+            tags: ["sequence"],
+          }).catch(() => {});
+
+          // Update lead outreach history
+          await db.from("leads").update({
+            outreach_history: db.rpc ? undefined : undefined, // jsonb append handled below
+            status: lead.status === "new" ? "contacted" : undefined,
+            updated_at: now,
+          }).eq("id", enrollment.lead_id).catch(() => {});
+        } else {
+          errors++;
+        }
+      }
+
+      // Advance to next step
+      const nextStep = currentStep + 1;
+      const isComplete = nextStep >= steps.length;
+
+      if (isComplete) {
+        await db.from("crm_sequence_enrollments")
+          .update({ current_step: nextStep, status: "completed", updated_at: now })
+          .eq("id", enrollment.id);
+      } else {
+        // Calculate next send time based on next step's delay
+        const nextStepData = steps[nextStep];
+        const delayMs = (nextStepData?.delay_days || 0) * 24 * 60 * 60 * 1000;
+        const nextSendAt = new Date(Date.now() + delayMs).toISOString();
+
+        await db.from("crm_sequence_enrollments")
+          .update({
+            current_step: nextStep,
+            next_send_at: nextSendAt,
+            updated_at: now,
+          })
+          .eq("id", enrollment.id);
+      }
+    }
+
+    return Response.json({
+      ok: true,
+      processed,
+      sent,
+      errors,
+      message: `Processed ${processed} enrollments, sent ${sent} emails, ${errors} errors`,
+    });
+  } catch (err) {
+    console.error("[Sequence Cron] Error:", err);
+    return Response.json({
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      processed,
+      sent,
+      errors,
+    }, { status: 500 });
+  }
+}

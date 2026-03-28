@@ -1510,7 +1510,7 @@ export const CHAT_TOOLS = [
     function: {
       name: "crm_email_sequences",
       description:
-        "Manage email sequences — create sequences, list existing ones, enroll leads. Use for automated outreach campaigns.",
+        "Manage email sequences — create sequences with subject, body, timing, attachments, and provider choice. List existing ones, enroll leads. Use for automated outreach campaigns. Supports attaching canvas exports (lead magnets, blueprints) as PDF/PNG.",
       parameters: {
         type: "object",
         properties: {
@@ -1524,12 +1524,26 @@ export const CHAT_TOOLS = [
               properties: {
                 order: { type: "number" },
                 type: { type: "string", enum: ["email", "wait"] },
-                subject: { type: "string" },
-                body: { type: "string" },
-                delay_days: { type: "number" },
+                subject: { type: "string", description: "Email subject line. Use {{first_name}}, {{company}} for merge fields." },
+                body: { type: "string", description: "Email body (HTML). Use {{first_name}}, {{company}}, {{title}}, {{industry}} for merge fields." },
+                delay_days: { type: "number", description: "Days to wait before sending this step." },
+                send_via: { type: "string", enum: ["gmail", "brevo"], description: "Email provider. Default: brevo for campaigns, gmail for personal." },
+                attachments: {
+                  type: "array",
+                  items: {
+                    type: "object",
+                    properties: {
+                      storage_path: { type: "string", description: "Supabase Storage path (e.g. 'user-id/lead-magnet-123.pdf')" },
+                      name: { type: "string", description: "Display filename" },
+                      content_type: { type: "string", description: "MIME type (application/pdf, image/png)" },
+                    },
+                    required: ["storage_path", "name", "content_type"],
+                  },
+                  description: "Attachments from Supabase Storage (canvas exports, PDFs, images)",
+                },
               },
             },
-            description: "Sequence steps (for create)",
+            description: "Sequence steps (for create). Each email step has subject, body, delay, provider, and optional attachments.",
           },
           lead_ids: { type: "array", items: { type: "string" }, description: "Lead UUIDs to enroll (for enroll)" },
         },

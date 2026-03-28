@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import { EmailSequence, EmailSequenceStep } from "@/lib/supabase";
+import { useState, useCallback, useEffect } from "react";
+import { EmailSequence, EmailSequenceStep, EmailStepAttachment } from "@/lib/supabase";
 import {
   X,
   ChevronUp,
@@ -9,6 +9,9 @@ import {
   Mail,
   Clock,
   Save,
+  Paperclip,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 
 type Props = {
@@ -23,6 +26,8 @@ const emptyEmailStep = (order: number): EmailSequenceStep => ({
   subject: "",
   body: "",
   delay_days: 0,
+  send_via: "brevo",
+  attachments: [],
 });
 
 const emptyWaitStep = (order: number): EmailSequenceStep => ({
@@ -45,6 +50,18 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
     sequence?.steps?.length ? sequence.steps : [emptyEmailStep(0)],
   );
   const [saving, setSaving] = useState(false);
+  const [uploadingStep, setUploadingStep] = useState<number | null>(null);
+  const [savedFiles, setSavedFiles] = useState<EmailStepAttachment[]>([]);
+
+  // Fetch saved canvas exports from library
+  useEffect(() => {
+    fetch("/api/canvas-exports")
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.files) setSavedFiles(data.files);
+      })
+      .catch(() => {});
+  }, []);
 
   const reindex = (list: EmailSequenceStep[]) =>
     list.map((s, i) => ({ ...s, order: i }));
@@ -76,6 +93,58 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
 
   const addStep = useCallback((type: "email" | "wait") => {
     setSteps((prev) => [...prev, type === "email" ? emptyEmailStep(prev.length) : emptyWaitStep(prev.length)]);
+  }, []);
+
+  const handleFileUpload = useCallback(async (stepIndex: number, file: File) => {
+    setUploadingStep(stepIndex);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("type", "sequence-attachment");
+      formData.append("filename", file.name.replace(/\.[^.]+$/, ""));
+
+      const res = await fetch("/api/canvas-upload", { method: "POST", body: formData });
+      const data = await res.json();
+
+      if (data.ok) {
+        const attachment: EmailStepAttachment = {
+          storage_path: data.storage_path,
+          name: data.name,
+          content_type: data.content_type,
+          size: data.size,
+        };
+        setSteps((prev) => {
+          const next = [...prev];
+          const existing = next[stepIndex].attachments || [];
+          next[stepIndex] = { ...next[stepIndex], attachments: [...existing, attachment] };
+          return next;
+        });
+      }
+    } catch (err) {
+      console.error("[SequenceBuilder] Upload failed:", err);
+    }
+    setUploadingStep(null);
+  }, []);
+
+  const removeAttachment = useCallback((stepIndex: number, attIndex: number) => {
+    setSteps((prev) => {
+      const next = [...prev];
+      const atts = [...(next[stepIndex].attachments || [])];
+      atts.splice(attIndex, 1);
+      next[stepIndex] = { ...next[stepIndex], attachments: atts };
+      return next;
+    });
+  }, []);
+
+  const addSavedFile = useCallback((stepIndex: number, file: EmailStepAttachment) => {
+    setSteps((prev) => {
+      const next = [...prev];
+      const existing = next[stepIndex].attachments || [];
+      // Don't add duplicates
+      if (existing.some((a) => a.storage_path === file.storage_path)) return prev;
+      next[stepIndex] = { ...next[stepIndex], attachments: [...existing, file] };
+      return next;
+    });
   }, []);
 
   const handleSave = useCallback(async () => {
@@ -133,12 +202,10 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
               >
                 {/* Step header */}
                 <div className="flex items-center gap-3 px-4 py-3 border-b border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]">
-                  {/* Step badge */}
                   <span className="flex items-center justify-center w-6 h-6 rounded-full bg-[#DA4E24]/20 text-[#DA4E24] text-xs font-heading font-bold shrink-0">
                     {idx + 1}
                   </span>
 
-                  {/* Type selector */}
                   <select
                     value={step.type}
                     onChange={(e) => {
@@ -154,9 +221,20 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
                     <option value="wait">Wait</option>
                   </select>
 
+                  {/* Send via selector (email steps only) */}
+                  {step.type === "email" && (
+                    <select
+                      value={step.send_via || "brevo"}
+                      onChange={(e) => updateStep(idx, { send_via: e.target.value as "gmail" | "brevo" })}
+                      className="bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-2 py-1 text-[10px] text-[rgba(255,255,255,0.60)] font-body focus:outline-none focus:border-[#DA4E24]"
+                    >
+                      <option value="brevo">via Brevo</option>
+                      <option value="gmail">via Gmail</option>
+                    </select>
+                  )}
+
                   <div className="flex-1" />
 
-                  {/* Reorder buttons */}
                   <button
                     onClick={() => moveStep(idx, -1)}
                     disabled={idx === 0}
@@ -172,7 +250,6 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
                     <ChevronDown size={16} />
                   </button>
 
-                  {/* Remove */}
                   <button
                     onClick={() => removeStep(idx)}
                     disabled={steps.length === 1}
@@ -222,6 +299,77 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
                           }
                           className={`${inputClass} w-28`}
                         />
+                      </div>
+
+                      {/* Attachments */}
+                      <div className="space-y-2">
+                        <label className={labelClass}>Attachments</label>
+
+                        {/* Existing attachments */}
+                        {(step.attachments || []).length > 0 && (
+                          <div className="space-y-1">
+                            {(step.attachments || []).map((att, ai) => (
+                              <div key={ai} className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)]">
+                                <Paperclip className="w-3 h-3 text-[rgba(255,255,255,0.40)]" />
+                                <span className="text-xs text-[rgba(255,255,255,0.70)] font-body flex-1 truncate">
+                                  {att.name}
+                                </span>
+                                {att.size && (
+                                  <span className="text-[10px] text-[rgba(255,255,255,0.40)]">
+                                    {(att.size / 1024).toFixed(0)}KB
+                                  </span>
+                                )}
+                                <button
+                                  onClick={() => removeAttachment(idx, ai)}
+                                  className="p-0.5 rounded hover:bg-red-500/10 text-[rgba(255,255,255,0.40)] hover:text-red-400 transition-colors"
+                                >
+                                  <Trash2 className="w-3 h-3" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        <div className="flex items-center gap-2">
+                          {/* Upload file button */}
+                          <label className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-dashed border-[rgba(255,255,255,0.08)] hover:border-[#DA4E24]/50 hover:bg-[#DA4E24]/5 text-[rgba(255,255,255,0.50)] hover:text-[#DA4E24] text-xs font-body cursor-pointer transition-colors">
+                            {uploadingStep === idx ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Paperclip className="w-3 h-3" />
+                            )}
+                            Upload File
+                            <input
+                              type="file"
+                              accept=".png,.pdf,.jpg,.jpeg"
+                              className="hidden"
+                              onChange={(e) => {
+                                const f = e.target.files?.[0];
+                                if (f) handleFileUpload(idx, f);
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
+
+                          {/* Saved canvas exports dropdown */}
+                          {savedFiles.length > 0 && (
+                            <select
+                              value=""
+                              onChange={(e) => {
+                                const file = savedFiles.find((f) => f.storage_path === e.target.value);
+                                if (file) addSavedFile(idx, file);
+                              }}
+                              className="bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-2 py-1.5 text-xs text-[rgba(255,255,255,0.50)] font-body focus:outline-none focus:border-[#DA4E24]"
+                            >
+                              <option value="">Attach from Library...</option>
+                              {savedFiles.map((f) => (
+                                <option key={f.storage_path} value={f.storage_path}>
+                                  {f.name}
+                                </option>
+                              ))}
+                            </select>
+                          )}
+                        </div>
                       </div>
                     </>
                   ) : (

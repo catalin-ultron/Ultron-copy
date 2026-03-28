@@ -193,6 +193,21 @@ export type EmailSequenceStep = {
   body: string;
   delay_days: number;
   type: "email" | "wait" | "condition";
+  /** "gmail" or "brevo" — defaults to "brevo" for campaign sequences */
+  send_via?: "gmail" | "brevo";
+  /** File attachments stored in Supabase Storage (path references) */
+  attachments?: EmailStepAttachment[];
+};
+
+export type EmailStepAttachment = {
+  /** Storage path in Supabase (e.g. "canvas-exports/user-id/lead-magnet.pdf") */
+  storage_path: string;
+  /** Display filename */
+  name: string;
+  /** MIME type */
+  content_type: string;
+  /** Byte size */
+  size?: number;
 };
 
 export type EmailSequenceEnrollment = {

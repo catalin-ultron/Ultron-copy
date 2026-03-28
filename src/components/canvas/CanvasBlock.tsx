@@ -4,7 +4,7 @@ import React, { Suspense, useCallback, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
-import { Image as ImageIcon, FileText, Check } from "lucide-react";
+import { Image as ImageIcon, FileText, Check, Upload } from "lucide-react";
 
 // ---------------------------------------------------------------------------
 // Error boundary – catches render crashes in canvas components
@@ -126,8 +126,8 @@ function ExportToolbar({
   containerRef: React.RefObject<HTMLDivElement | null>;
   type: string;
 }) {
-  const [exporting, setExporting] = useState<"png" | "pdf" | null>(null);
-  const [done, setDone] = useState<"png" | "pdf" | null>(null);
+  const [exporting, setExporting] = useState<"png" | "pdf" | "save" | null>(null);
+  const [done, setDone] = useState<"png" | "pdf" | "save" | null>(null);
 
   const filename = type.replace(/_/g, "-");
 
@@ -219,6 +219,48 @@ function ExportToolbar({
     }
   }, [capture, filename]);
 
+  const saveToLibrary = useCallback(async () => {
+    setExporting("save");
+    try {
+      const canvas = await capture();
+      if (!canvas) return;
+
+      // Convert to PDF blob
+      const imgData = canvas.toDataURL("image/png");
+      const { jsPDF } = await import("jspdf");
+      const pdf = new jsPDF({
+        orientation: canvas.width > canvas.height ? "landscape" : "portrait",
+        unit: "px",
+        format: [canvas.width, canvas.height],
+      });
+      pdf.addImage(imgData, "PNG", 0, 0, canvas.width, canvas.height);
+      const pdfBlob = pdf.output("blob");
+
+      // Upload to Supabase Storage
+      const formData = new FormData();
+      formData.append("file", pdfBlob, `${filename}.pdf`);
+      formData.append("type", type);
+      formData.append("filename", filename);
+
+      const res = await fetch("/api/canvas-upload", {
+        method: "POST",
+        body: formData,
+      });
+
+      const data = await res.json();
+      if (data.ok) {
+        setDone("save");
+        setTimeout(() => setDone(null), 3000);
+      } else {
+        console.error("[CanvasBlock] Save to library failed:", data.error);
+      }
+    } catch (err) {
+      console.error("[CanvasBlock] Save to library failed:", err);
+    } finally {
+      setExporting(null);
+    }
+  }, [capture, filename, type]);
+
   return (
     <div
       data-export-toolbar="true"
@@ -241,6 +283,15 @@ function ExportToolbar({
       >
         {done === "pdf" ? <Check className="w-3 h-3 text-emerald-400" /> : <FileText className="w-3 h-3" />}
         PDF
+      </button>
+      <button
+        onClick={saveToLibrary}
+        disabled={!!exporting}
+        className="flex items-center gap-1 px-2 py-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white bg-[rgba(0,0,0,0.5)] hover:bg-[rgba(0,0,0,0.7)] backdrop-blur-sm rounded-md transition-colors disabled:opacity-40 border border-white/[0.06]"
+        title="Save to library (attach to emails)"
+      >
+        {done === "save" ? <Check className="w-3 h-3 text-emerald-400" /> : <Upload className="w-3 h-3" />}
+        {done === "save" ? "Saved" : "Save"}
       </button>
     </div>
   );
