@@ -698,7 +698,15 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
 
     const enabledSet = enabledIntegrations ? new Set(enabledIntegrations as string[]) : null;
 
+    // Striker/Specter agents generate canvases inline via JSON blocks —
+    // hide generate_deck so Claude doesn't fall back to the builder.
+    const agentBlockedTools = (agentId === "striker" || agentId === "specter")
+      ? new Set(["generate_deck"])
+      : new Set<string>();
+
     const anthropicTools = allTools.filter(tool => {
+      // Block tools that conflict with agent canvas generation
+      if (agentBlockedTools.has(tool.name)) return false;
       // Core tools (not mapped to any integration) — always available
       if (!integrationToolNames.has(tool.name)) return true;
       // No integrations selected — include all tools (backwards compatible)
