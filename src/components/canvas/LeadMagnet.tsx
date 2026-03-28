@@ -158,7 +158,7 @@ function BenchmarkGauge({
 }
 
 // ---------------------------------------------------------------------------
-// Impact Projection — Staged column chart with growth story
+// Impact Insight — Smooth area chart showing where they stand vs benchmarks
 // ---------------------------------------------------------------------------
 
 function formatVal(value: number, unit?: string): string {
@@ -168,32 +168,68 @@ function formatVal(value: number, unit?: string): string {
   return String(value);
 }
 
+/** Catmull-Rom → cubic bezier path through data points */
+function smoothLine(pts: { x: number; y: number }[]): string {
+  if (pts.length < 2) return "";
+  let d = `M ${pts[0].x},${pts[0].y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[Math.max(0, i - 1)];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[Math.min(pts.length - 1, i + 2)];
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    d += ` C ${cp1x},${cp1y} ${cp2x},${cp2y} ${p2.x},${p2.y}`;
+  }
+  return d;
+}
+
 function ImpactProjection({ data }: { data: ImpactData }) {
-  const { phases, currentValue, unit = "", yAxisLabel, milestoneValue, milestoneLabel, currentLabel = "Now" } = data;
-  if (!phases || phases.length === 0) return null;
+  const {
+    phases: stages,
+    currentValue,
+    unit = "",
+    milestoneValue,
+    milestoneLabel,
+    currentLabel = "You today",
+  } = data;
+  if (!stages || stages.length === 0) return null;
 
-  // All values: current + each phase
-  const allValues = [currentValue, ...phases.map((p) => p.value)];
-  const maxVal = Math.max(...allValues);
-  const yMax = maxVal * 1.2;
+  // Data points: current + each stage
+  const allPoints = [
+    { value: currentValue, label: currentLabel, title: "" },
+    ...stages,
+  ];
+  const n = allPoints.length;
+  const maxVal = Math.max(...allPoints.map((p) => p.value)) * 1.18;
 
-  // Chart layout
-  const totalCols = phases.length + 1; // +1 for "Now" column
-  // Opacity ramp for columns: increasing intensity
-  const opacities = phases.map((_, i) => 0.06 + (i / (phases.length - 1)) * 0.14);
+  // SVG layout
+  const W = 620;
+  const H = 300;
+  const m = { top: 28, right: 28, bottom: 64, left: 54 };
+  const pw = W - m.left - m.right;
+  const ph = H - m.top - m.bottom;
 
-  // Y-axis tick values (4 ticks)
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(yMax * f));
+  const xOf = (i: number) => m.left + (i / (n - 1)) * pw;
+  const yOf = (v: number) => m.top + ph * (1 - v / maxVal);
+  const baseY = m.top + ph;
 
-  // Height percentage for a value
-  const hPct = (v: number) => (v / yMax) * 100;
+  // Build curve
+  const pts = allPoints.map((p, i) => ({ x: xOf(i), y: yOf(p.value) }));
+  const linePath = smoothLine(pts);
+  const areaPath = `${linePath} L ${pts[n - 1].x},${baseY} L ${pts[0].x},${baseY} Z`;
+
+  // Y-axis ticks (5 values)
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(maxVal * f));
 
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-2.5">
-        <TrendingUp className="w-4 h-4 text-[#DA4E24]" />
+        <BarChart3 className="w-4 h-4 text-[#DA4E24]" />
         <h3 className="text-sm font-heading font-bold uppercase tracking-wider text-white/80">
-          {data.title || "Impact Projection"}
+          {data.title || "Growth Insight"}
         </h3>
       </div>
       {data.subtitle && (
@@ -202,126 +238,210 @@ function ImpactProjection({ data }: { data: ImpactData }) {
         </p>
       )}
 
-      <div className={cn("rounded-xl border overflow-hidden", surface.normal.border, surface.normal.bg)}>
-        <div className="p-6">
-          {/* Chart container */}
-          <div className="flex">
-            {/* Y-axis */}
-            <div className="flex flex-col justify-between pr-3 flex-shrink-0 w-14" style={{ height: 240 }}>
-              {yAxisLabel && (
-                <span className="text-[10px] font-heading font-semibold text-white/40 uppercase tracking-wider mb-1">
-                  {yAxisLabel}
-                </span>
-              )}
-              {[...yTicks].reverse().map((tick) => (
-                <span
-                  key={tick}
-                  className="text-xs font-heading font-medium text-white/50 tabular-nums text-right leading-none"
-                >
-                  {formatVal(tick, unit)}
-                </span>
-              ))}
-            </div>
+      <div
+        className={cn(
+          "rounded-xl border overflow-hidden",
+          surface.normal.border,
+          surface.normal.bg,
+        )}
+      >
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          className="w-full h-auto"
+          preserveAspectRatio="xMidYMid meet"
+        >
+          <defs>
+            <linearGradient id="insightArea" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#DA4E24" stopOpacity="0.18" />
+              <stop offset="100%" stopColor="#DA4E24" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
 
-            {/* Chart area */}
-            <div className="flex-1 relative" style={{ height: 240 }}>
-              {/* Horizontal grid lines */}
-              {yTicks.map((tick) => (
-                <div
-                  key={`grid-${tick}`}
-                  className="absolute left-0 right-0 border-t border-dashed border-white/[0.06]"
-                  style={{ bottom: `${hPct(tick)}%` }}
+          {/* Horizontal grid lines */}
+          {yTicks.slice(1).map((tick) => (
+            <line
+              key={tick}
+              x1={m.left}
+              x2={m.left + pw}
+              y1={yOf(tick)}
+              y2={yOf(tick)}
+              stroke="rgba(255,255,255,0.05)"
+              strokeDasharray="3 4"
+            />
+          ))}
+
+          {/* Milestone reference line */}
+          {milestoneValue != null && (
+            <>
+              <line
+                x1={m.left}
+                x2={m.left + pw}
+                y1={yOf(milestoneValue)}
+                y2={yOf(milestoneValue)}
+                stroke="rgba(218,78,36,0.30)"
+                strokeWidth="1.5"
+                strokeDasharray="6 4"
+              />
+              {milestoneLabel && (
+                <text
+                  x={m.left + pw - 4}
+                  y={yOf(milestoneValue) - 7}
+                  textAnchor="end"
+                  fill="rgba(218,78,36,0.65)"
+                  fontSize="9"
+                  fontWeight="700"
+                  fontFamily="Outfit, sans-serif"
+                  letterSpacing="0.06em"
+                >
+                  {milestoneLabel.toUpperCase()}
+                </text>
+              )}
+            </>
+          )}
+
+          {/* Area fill */}
+          <motion.path
+            d={areaPath}
+            fill="url(#insightArea)"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.8, delay: 0.3 }}
+          />
+
+          {/* Curve line */}
+          <motion.path
+            d={linePath}
+            fill="none"
+            stroke="#DA4E24"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            initial={{ pathLength: 0, opacity: 0 }}
+            animate={{ pathLength: 1, opacity: 1 }}
+            transition={{ duration: 1.2, ease: "easeOut", delay: 0.2 }}
+          />
+
+          {/* Data points + value labels */}
+          {pts.map((p, i) => {
+            const isFirst = i === 0;
+            return (
+              <motion.g
+                key={allPoints[i].label || i}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.4 + i * 0.12, duration: 0.4 }}
+              >
+                {/* Outer glow ring */}
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={isFirst ? 8 : 6}
+                  fill="none"
+                  stroke={isFirst ? "rgba(255,255,255,0.08)" : "rgba(218,78,36,0.10)"}
+                  strokeWidth="1"
                 />
-              ))}
-
-              {/* Milestone line */}
-              {milestoneValue && (
-                <div
-                  className="absolute left-0 right-0 border-t-2 border-dashed border-[#DA4E24]/25 z-10"
-                  style={{ bottom: `${hPct(milestoneValue)}%` }}
+                {/* Dot */}
+                <circle
+                  cx={p.x}
+                  cy={p.y}
+                  r={isFirst ? 5 : 4}
+                  fill={isFirst ? "rgba(255,255,255,0.85)" : "#DA4E24"}
+                  stroke={isFirst ? "rgba(255,255,255,0.20)" : "rgba(218,78,36,0.35)"}
+                  strokeWidth="2"
+                />
+                {/* Value label above */}
+                <text
+                  x={p.x}
+                  y={p.y - 14}
+                  textAnchor="middle"
+                  fill={isFirst ? "rgba(255,255,255,0.85)" : "rgba(218,78,36,0.90)"}
+                  fontSize="12"
+                  fontWeight="700"
+                  fontFamily="Outfit, sans-serif"
                 >
-                  {milestoneLabel && (
-                    <span className="absolute right-0 -top-5 text-[10px] font-heading font-bold text-[#DA4E24]/60 uppercase tracking-wider">
-                      {milestoneLabel}
-                    </span>
-                  )}
-                </div>
-              )}
+                  {formatVal(allPoints[i].value, unit)}
+                </text>
+              </motion.g>
+            );
+          })}
 
-              {/* Columns */}
-              <div className="absolute inset-0 flex">
-                {/* "Now" column */}
-                <div className="flex-1 relative flex flex-col justify-end items-center px-1">
-                  <motion.div
-                    className="w-full rounded-t-lg relative"
-                    style={{ backgroundColor: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.06)", borderBottom: "none" }}
-                    initial={{ height: 0 }}
-                    animate={{ height: `${hPct(currentValue)}%` }}
-                    transition={{ duration: 0.6, ease: "easeOut", delay: 0.3 }}
+          {/* Bottom axis line */}
+          <line
+            x1={m.left}
+            x2={m.left + pw}
+            y1={baseY}
+            y2={baseY}
+            stroke="rgba(255,255,255,0.08)"
+          />
+
+          {/* Y-axis labels */}
+          {yTicks.map((tick) => (
+            <text
+              key={`y-${tick}`}
+              x={m.left - 10}
+              y={yOf(tick) + 4}
+              textAnchor="end"
+              fill="rgba(255,255,255,0.40)"
+              fontSize="10"
+              fontWeight="500"
+              fontFamily="Outfit, sans-serif"
+            >
+              {formatVal(tick, unit)}
+            </text>
+          ))}
+
+          {/* X-axis labels */}
+          {allPoints.map((p, i) => {
+            const isFirst = i === 0;
+            return (
+              <g key={`x-${p.label}`}>
+                {/* Label */}
+                <text
+                  x={xOf(i)}
+                  y={baseY + 22}
+                  textAnchor="middle"
+                  fill={isFirst ? "rgba(255,255,255,0.70)" : "rgba(218,78,36,0.85)"}
+                  fontSize="11"
+                  fontWeight="700"
+                  fontFamily="Outfit, sans-serif"
+                >
+                  {p.label}
+                </text>
+                {/* Sub-label (title) for stages */}
+                {p.title && (
+                  <text
+                    x={xOf(i)}
+                    y={baseY + 38}
+                    textAnchor="middle"
+                    fill="rgba(255,255,255,0.50)"
+                    fontSize="10"
+                    fontWeight="500"
+                    fontFamily="Outfit, sans-serif"
                   >
-                    {/* Value label at top of column */}
-                    <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs font-heading font-bold text-white/70 tabular-nums whitespace-nowrap">
-                      {formatVal(currentValue, unit)}
-                    </span>
-                  </motion.div>
-                </div>
+                    {p.title}
+                  </text>
+                )}
+              </g>
+            );
+          })}
 
-                {/* Phase columns */}
-                {phases.map((phase, i) => (
-                  <div key={phase.label} className="flex-1 relative flex flex-col justify-end items-center px-1">
-                    <motion.div
-                      className="w-full rounded-t-lg relative overflow-hidden"
-                      style={{
-                        backgroundColor: `rgba(218, 78, 36, ${opacities[i]})`,
-                        border: `1px solid rgba(218, 78, 36, ${opacities[i] + 0.08})`,
-                        borderBottom: "none",
-                      }}
-                      initial={{ height: 0 }}
-                      animate={{ height: `${hPct(phase.value)}%` }}
-                      transition={{ duration: 0.7, ease: "easeOut", delay: 0.4 + i * 0.12 }}
-                    >
-                      {/* Value label at top */}
-                      <span className="absolute -top-6 left-1/2 -translate-x-1/2 text-xs font-heading font-bold text-[#DA4E24] tabular-nums whitespace-nowrap">
-                        {formatVal(phase.value, unit)}
-                      </span>
-                    </motion.div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Bottom axis line */}
-              <div className="absolute bottom-0 left-0 right-0 h-px bg-white/[0.10]" />
-            </div>
-          </div>
-
-          {/* X-axis labels (below chart) */}
-          <div className="flex mt-3" style={{ paddingLeft: 56 }}>
-            {/* "Now" label */}
-            <div className="flex-1 text-center px-1">
-              <span className="inline-block px-2.5 py-1 rounded-md bg-white/[0.06] border border-white/[0.08] text-[11px] font-heading font-bold text-white/70">
-                {currentLabel}
-              </span>
-            </div>
-            {/* Phase labels */}
-            {phases.map((phase, i) => (
-              <div key={phase.label} className="flex-1 text-center px-1 space-y-1.5">
-                <span
-                  className="inline-block px-2.5 py-1 rounded-md text-[11px] font-heading font-bold"
-                  style={{
-                    backgroundColor: `rgba(218, 78, 36, ${0.08 + i * 0.04})`,
-                    border: `1px solid rgba(218, 78, 36, ${0.15 + i * 0.05})`,
-                    color: "#DA4E24",
-                  }}
-                >
-                  {phase.label}
-                </span>
-                <p className="text-[11px] font-heading font-medium text-white/60 leading-tight">
-                  {phase.title}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
+          {/* Y-axis label (rotated) */}
+          {data.yAxisLabel && (
+            <text
+              x={14}
+              y={m.top + ph / 2}
+              textAnchor="middle"
+              fill="rgba(255,255,255,0.30)"
+              fontSize="9"
+              fontWeight="600"
+              fontFamily="Outfit, sans-serif"
+              letterSpacing="0.06em"
+              transform={`rotate(-90, 14, ${m.top + ph / 2})`}
+            >
+              {data.yAxisLabel.toUpperCase()}
+            </text>
+          )}
+        </svg>
       </div>
     </div>
   );
