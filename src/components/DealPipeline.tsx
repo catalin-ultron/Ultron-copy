@@ -269,10 +269,10 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                   </div>
                   <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.06)]">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-white">{linkedLead.name as string || "—"}</span>
-                      {(linkedLead.score as number) > 0 && (
-                        <span className={cn("text-xs font-medium", (linkedLead.score as number) >= 80 ? "text-emerald-400" : (linkedLead.score as number) >= 50 ? "text-amber-400" : "text-[rgba(255,255,255,0.4)]")}>
-                          Score: {linkedLead.score as number}
+                      <span className="text-sm font-medium text-white">{String(linkedLead.name || "—")}</span>
+                      {Number(linkedLead.score || 0) > 0 && (
+                        <span className={cn("text-xs font-medium", Number(linkedLead.score) >= 80 ? "text-emerald-400" : Number(linkedLead.score) >= 50 ? "text-amber-400" : "text-[rgba(255,255,255,0.4)]")}>
+                          Score: {Number(linkedLead.score)}
                         </span>
                       )}
                     </div>
@@ -281,7 +281,7 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                       {!!linkedLead.title && !!linkedLead.company && <span className="text-[rgba(255,255,255,0.15)]">·</span>}
                       {!!linkedLead.company && <span className="text-xs text-[rgba(255,255,255,0.45)]">{String(linkedLead.company)}</span>}
                     </div>
-                    <span className="inline-block mt-1.5 text-[10px] text-[rgba(255,255,255,0.4)] uppercase tracking-wider capitalize">{linkedLead.status as string}</span>
+                    <span className="inline-block mt-1.5 text-[10px] text-[rgba(255,255,255,0.4)] uppercase tracking-wider capitalize">{String(linkedLead.status)}</span>
                   </div>
                 </div>
               )}
