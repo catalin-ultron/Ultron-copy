@@ -347,7 +347,7 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
               )}
 
               {/* Stripe metadata (if deal has Stripe data) */}
-              {selectedDeal.metadata && (selectedDeal.metadata as Record<string, unknown>).stripe_payment_link && (
+              {!!(selectedDeal.metadata && (selectedDeal.metadata as Record<string, unknown>).stripe_payment_link) && (
                 <div className="mt-3 pt-3 border-t border-[rgba(255,255,255,0.04)]">
                   <a
                     href={(selectedDeal.metadata as Record<string, string>).stripe_payment_link}
