@@ -7,7 +7,8 @@ const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
 const CanvasBlock = lazy(() => import("@/components/canvas/CanvasBlock"));
 import MarkdownContent from "@/components/MarkdownContent";
 import { formatRelativeTime, formatCurrency } from "@/lib/utils";
-import { Deal } from "@/lib/supabase";
+import { Deal, Profile, CreditTransaction } from "@/lib/supabase";
+import { cn } from "@/lib/utils";
 import {
   Shield, Brain, Eye, Zap, Activity, Bookmark, Trash2,
   Search, Mail, Globe, BarChart3, Save, HeartPulse,
@@ -16,6 +17,7 @@ import {
   Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar,
   FileText, Download, ChevronRight, ChevronDown,
   Plus, Play, Pause, MoreHorizontal, Pencil, Maximize2, X,
+  Settings, Loader2, Check, Crown, Coins, ChevronUp, User,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -295,7 +297,7 @@ interface AgentActivitySidebarProps {
 
 // ── Top-level panel tabs ──────────────────────────────────────────────────
 
-type PanelTab = "activity" | "canvas" | "builder" | "scheduled" | "deals";
+type PanelTab = "activity" | "canvas" | "builder" | "scheduled" | "deals" | "settings";
 
 type RevenueMetrics = {
   mrr: number;
@@ -455,6 +457,102 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     } catch { /* ignore */ }
     setRunningTaskId(null);
   }, [fetchScheduledTasks]);
+
+  // ── Settings state ──
+  const [settingsProfile, setSettingsProfile] = useState<Partial<Profile>>({});
+  const [settingsEmail, setSettingsEmail] = useState("");
+  const [settingsAccessToken, setSettingsAccessToken] = useState<string | null>(null);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [settingsSaved, setSettingsSaved] = useState(false);
+  const [settingsLoading, setSettingsLoading] = useState(false);
+  const [creditBalance, setCreditBalance] = useState(0);
+  const [creditLoading, setCreditLoading] = useState<number | null>(null);
+  const [creditTransactions, setCreditTransactions] = useState<CreditTransaction[]>([]);
+  const [showUsageHistory, setShowUsageHistory] = useState(false);
+  const [upgradeLoading, setUpgradeLoading] = useState(false);
+  const [portalLoading, setPortalLoading] = useState(false);
+  const [showCancelModal, setShowCancelModal] = useState(false);
+  const [cancelReason, setCancelReason] = useState<string | null>(null);
+  const [cancelSubmitting, setCancelSubmitting] = useState(false);
+
+  const fetchSettings = useCallback(async () => {
+    setSettingsLoading(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) return;
+      setSettingsEmail(session.user.email || "");
+      setSettingsAccessToken(session.access_token);
+
+      const [profileRes, creditsRes, txRes] = await Promise.all([
+        fetch("/api/profile", { headers: { Authorization: `Bearer ${session.access_token}` } }).then(r => r.ok ? r.json() : { profile: null }),
+        fetch(`/api/credits/balance?t=${Date.now()}`, { headers: { Authorization: `Bearer ${session.access_token}` }, cache: "no-store" }).then(async r => { try { return await r.json(); } catch { return { balance: 0 }; } }),
+        supabase.from("credit_transactions").select("*").eq("user_id", session.user.id).order("created_at", { ascending: false }).limit(20),
+      ]);
+      if (profileRes.profile) setSettingsProfile(profileRes.profile);
+      setCreditBalance(creditsRes.balance ?? 0);
+      if (txRes.data) setCreditTransactions(txRes.data);
+    } catch { /* ignore */ }
+    setSettingsLoading(false);
+  }, []);
+
+  useEffect(() => {
+    if (panelTab === "settings") fetchSettings();
+  }, [panelTab, fetchSettings]);
+
+  const handleSettingsSave = useCallback(async () => {
+    setSettingsSaving(true);
+    if (!settingsAccessToken) { setSettingsSaving(false); return; }
+    const res = await fetch("/api/profile", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${settingsAccessToken}` },
+      body: JSON.stringify({ full_name: settingsProfile.full_name || null, updated_at: new Date().toISOString() }),
+    });
+    if (res.ok) { const { profile: updated } = await res.json(); if (updated) setSettingsProfile(updated); }
+    setSettingsSaving(false);
+    setSettingsSaved(true);
+    setTimeout(() => setSettingsSaved(false), 2000);
+  }, [settingsAccessToken, settingsProfile.full_name]);
+
+  const handleSettingsUpgrade = useCallback(async () => {
+    setUpgradeLoading(true);
+    try {
+      const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json", ...(settingsAccessToken ? { Authorization: `Bearer ${settingsAccessToken}` } : {}) } });
+      const data = await res.json();
+      if (data.url) window.location.href = data.url;
+      else setUpgradeLoading(false);
+    } catch { setUpgradeLoading(false); }
+  }, [settingsAccessToken]);
+
+  const handleSettingsManageSub = useCallback(async () => {
+    setPortalLoading(true);
+    try {
+      const res = await fetch("/api/stripe/portal", { method: "POST", headers: { "Content-Type": "application/json", ...(settingsAccessToken ? { Authorization: `Bearer ${settingsAccessToken}` } : {}) } });
+      const data = await res.json();
+      if (data.url) window.location.href = data.url;
+      else setPortalLoading(false);
+    } catch { setPortalLoading(false); }
+  }, [settingsAccessToken]);
+
+  const handleSettingsBuyCredits = useCallback(async (amount: number) => {
+    setCreditLoading(amount);
+    try {
+      const res = await fetch("/api/credits/buy", { method: "POST", headers: { "Content-Type": "application/json", ...(settingsAccessToken ? { Authorization: `Bearer ${settingsAccessToken}` } : {}) }, body: JSON.stringify({ amount }) });
+      const data = await res.json();
+      if (data.url) window.location.href = data.url;
+      else setCreditLoading(null);
+    } catch { setCreditLoading(null); }
+  }, [settingsAccessToken]);
+
+  const handleSettingsCancel = useCallback(async () => {
+    if (!cancelReason) return;
+    setCancelSubmitting(true);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session) await supabase.from("cancellation_reasons").insert({ user_id: session.user.id, reason: cancelReason });
+      setShowCancelModal(false);
+      await handleSettingsManageSub();
+    } catch { setCancelSubmitting(false); }
+  }, [cancelReason, handleSettingsManageSub]);
 
   // (Chat tool events removed — no longer shown in Activity tab)
 
@@ -777,6 +875,17 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           </button>
         )}
         <div className="flex-1" />
+        <button
+          onClick={() => setPanelTab("settings")}
+          className={`flex items-center justify-center p-1.5 rounded-lg transition-all ${
+            panelTab === "settings"
+              ? "text-white bg-[rgba(255,255,255,0.08)]"
+              : "text-[rgba(255,255,255,0.45)] hover:text-white"
+          }`}
+          title="Settings"
+        >
+          <Settings className="w-3.5 h-3.5" />
+        </button>
       </div>
 
       {/* ─── ACTIVITY VIEW ─── */}
@@ -1583,6 +1692,253 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           </div>
         );
       })()}
+
+      {/* ─── SETTINGS VIEW ─── */}
+      {panelTab === "settings" && (
+        <div className="flex-1 overflow-y-auto">
+          {settingsLoading ? (
+            <div className="flex items-center justify-center py-12">
+              <div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" />
+            </div>
+          ) : (
+            <div className="p-3 space-y-3">
+
+              {/* ── Profile ── */}
+              <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <User className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
+                  <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Profile</p>
+                </div>
+                <div className="space-y-2.5">
+                  <div>
+                    <label className="text-[10px] text-[rgba(255,255,255,0.5)] block mb-1">Full Name</label>
+                    <input
+                      type="text"
+                      value={settingsProfile.full_name || ""}
+                      onChange={(e) => setSettingsProfile(p => ({ ...p, full_name: e.target.value }))}
+                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.15)]"
+                      placeholder="Your full name"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] text-[rgba(255,255,255,0.5)] block mb-1">Email</label>
+                    <input
+                      type="email"
+                      value={settingsEmail}
+                      disabled
+                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-[rgba(255,255,255,0.4)] opacity-60"
+                    />
+                  </div>
+                  <button
+                    onClick={handleSettingsSave}
+                    disabled={settingsSaving}
+                    className="flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-medium text-white bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] rounded-lg border border-[rgba(255,255,255,0.1)] transition-all disabled:opacity-40"
+                  >
+                    {settingsSaving ? <Loader2 className="w-3 h-3 animate-spin" /> : settingsSaved ? <Check className="w-3 h-3" /> : <Save className="w-3 h-3" />}
+                    {settingsSaved ? "Saved" : "Save"}
+                  </button>
+                </div>
+              </div>
+
+              {/* ── Plan ── */}
+              {(() => {
+                const isMax = settingsProfile.plan === "max";
+                const isFree = settingsProfile.plan === "free" || !settingsProfile.plan;
+                return (
+                  <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <CreditCard className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
+                      <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Plan</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      {/* Starter card */}
+                      <div className={cn(
+                        "rounded-lg p-3 border transition-all",
+                        isFree ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]" : "border-[rgba(255,255,255,0.06)]"
+                      )}>
+                        <div className="flex items-center gap-1.5 mb-1.5">
+                          <Zap className={cn("w-3 h-3", isFree ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+                          <span className="text-[11px] font-heading font-semibold text-white">Starter</span>
+                        </div>
+                        <p className="text-lg font-heading font-bold text-white mb-1">$0</p>
+                        {isFree && <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(218,78,36,0.15)] text-[#DA4E24] font-medium">Current</span>}
+                      </div>
+
+                      {/* Max card */}
+                      <div className={cn(
+                        "rounded-lg p-3 border transition-all",
+                        isMax ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]" : "border-[rgba(255,255,255,0.06)]"
+                      )}>
+                        <div className="flex items-center gap-1.5 mb-1.5">
+                          <Crown className={cn("w-3 h-3", isMax ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+                          <span className="text-[11px] font-heading font-semibold text-white">Max</span>
+                        </div>
+                        <p className="text-lg font-heading font-bold text-white mb-1">$19<span className="text-[9px] font-normal text-[rgba(255,255,255,0.4)]">/mo</span></p>
+                        {isMax ? (
+                          <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(218,78,36,0.15)] text-[#DA4E24] font-medium">Current</span>
+                        ) : (
+                          <button
+                            onClick={handleSettingsUpgrade}
+                            disabled={upgradeLoading}
+                            className="text-[10px] px-2 py-1 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium disabled:opacity-40"
+                          >
+                            {upgradeLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : "Upgrade"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isMax && (
+                      <div className="mt-2.5 pt-2.5 border-t border-[rgba(255,255,255,0.06)] flex items-center gap-3">
+                        <button
+                          onClick={handleSettingsManageSub}
+                          disabled={portalLoading}
+                          className="text-[10px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+                        >
+                          {portalLoading ? "Loading..." : "Manage subscription"}
+                        </button>
+                        <button
+                          onClick={() => setShowCancelModal(true)}
+                          className="text-[10px] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* ── AI Credits ── */}
+              {(() => {
+                const isMax = settingsProfile.plan === "max";
+                return (
+                  <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4">
+                    <div className="flex items-center gap-2 mb-3">
+                      <Coins className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
+                      <p className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">AI Credits</p>
+                    </div>
+
+                    <div className="mb-3">
+                      <p className="text-xl font-heading font-bold text-white">
+                        ${creditBalance.toFixed(2)} <span className="text-[10px] font-normal text-[rgba(255,255,255,0.5)]">remaining</span>
+                      </p>
+                      <p className="text-[10px] text-[rgba(255,255,255,0.45)]">
+                        ~{Math.floor(creditBalance / 0.03)} messages
+                      </p>
+                    </div>
+
+                    {isMax ? (
+                      <div className="grid grid-cols-3 gap-2 mb-3">
+                        {[10, 25, 50].map((amount) => (
+                          <button
+                            key={amount}
+                            onClick={() => handleSettingsBuyCredits(amount)}
+                            disabled={creditLoading !== null}
+                            className="py-2 px-2 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.15)] transition-all text-center disabled:opacity-40"
+                          >
+                            {creditLoading === amount ? (
+                              <Loader2 className="w-3 h-3 animate-spin mx-auto" />
+                            ) : (
+                              <>
+                                <p className="text-sm font-heading font-bold text-white">${amount}</p>
+                                <p className="text-[9px] text-[rgba(255,255,255,0.45)]">Add</p>
+                              </>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="mb-3 p-2.5 rounded-lg bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.06)]">
+                        <p className="text-[10px] text-[rgba(255,255,255,0.5)]">
+                          Upgrade to <span className="font-medium text-white">Max</span> to buy credits.
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Usage History toggle */}
+                    <div className="border-t border-[rgba(255,255,255,0.06)] pt-2.5">
+                      <button
+                        onClick={() => setShowUsageHistory(!showUsageHistory)}
+                        className="flex items-center gap-1.5 text-[10px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+                      >
+                        {showUsageHistory ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+                        Usage History
+                      </button>
+                      {showUsageHistory && (
+                        <div className="mt-2 space-y-1 max-h-40 overflow-y-auto">
+                          {creditTransactions.length === 0 ? (
+                            <p className="text-[10px] text-[rgba(255,255,255,0.4)]">No transactions yet</p>
+                          ) : (
+                            creditTransactions.map((tx) => (
+                              <div key={tx.id} className="flex items-center justify-between py-1.5 px-2 rounded-md bg-[rgba(255,255,255,0.02)]">
+                                <div>
+                                  <p className="text-[10px] text-white">{tx.description || tx.type}</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.4)]">
+                                    {new Date(tx.created_at).toLocaleDateString()}
+                                  </p>
+                                </div>
+                                <span className={cn(
+                                  "text-[11px] font-mono font-medium",
+                                  tx.amount > 0 ? "text-white" : "text-[rgba(255,255,255,0.5)]"
+                                )}>
+                                  {tx.amount > 0 ? "+" : "-"}${Math.abs(tx.amount).toFixed(4)}
+                                </span>
+                              </div>
+                            ))
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })()}
+
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ─── CANCEL SUBSCRIPTION MODAL ─── */}
+      {showCancelModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setShowCancelModal(false)}>
+          <div className="w-full max-w-sm bg-[#0A0A0A] border border-[rgba(255,255,255,0.1)] rounded-2xl p-5" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-[13px] font-heading font-semibold text-white mb-1">Before you go</h3>
+            <p className="text-[11px] text-[rgba(255,255,255,0.5)] mb-4">What&apos;s the main reason?</p>
+            <div className="space-y-1.5 mb-4">
+              {["Too expensive", "Not using it enough", "Missing features", "Switching to another tool", "Other"].map((reason) => (
+                <button
+                  key={reason}
+                  onClick={() => setCancelReason(reason)}
+                  className={cn(
+                    "w-full text-left px-3 py-2 rounded-lg border text-[11px] transition-colors",
+                    cancelReason === reason
+                      ? "border-[rgba(218,78,36,0.4)] bg-[rgba(218,78,36,0.08)] text-white"
+                      : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.6)] hover:border-[rgba(255,255,255,0.15)] hover:text-white"
+                  )}
+                >
+                  {reason}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={handleSettingsCancel}
+                disabled={!cancelReason || cancelSubmitting}
+                className="px-3 py-1.5 rounded-lg text-[11px] font-medium text-white bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] transition-colors disabled:opacity-40"
+              >
+                {cancelSubmitting ? "Redirecting..." : "Continue to cancel"}
+              </button>
+              <button
+                onClick={() => { setShowCancelModal(false); setCancelReason(null); }}
+                className="px-3 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+              >
+                Never mind
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
