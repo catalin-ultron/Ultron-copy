@@ -116,6 +116,17 @@ function tryPipeList(fields: Record<string, string>, ...keys: string[]): string[
   return [];
 }
 
+/**
+ * Try multiple field names, return first non-empty value.
+ */
+function tryStr(fields: Record<string, string>, fallback: string, ...keys: string[]): string {
+  for (const key of keys) {
+    const val = str(fields[key]);
+    if (val) return val;
+  }
+  return fallback;
+}
+
 function getSections(sections: ParsedSection[], type: string): ParsedSection[] {
   return sections.filter(s => s.type === type);
 }
@@ -169,6 +180,9 @@ export function buildLeadMagnet(
 
   const companyName = str(extractCompanyName(sections), "Prospect");
 
+  // Benchmark: default to 25 (low position on gauge) if not provided
+  const benchmarkVal = num(h.benchmark, 25);
+
   return {
     type: "lead_magnet",
     data: {
@@ -180,8 +194,8 @@ export function buildLeadMagnet(
       hook: {
         metric: shortMetric(h.metric, "0%"),
         label: str(h.label, "Key Metric"),
-        benchmark: num(h.benchmark),
-        benchmarkLabel: str(h.benchmarkLabel, "Industry Average"),
+        benchmark: benchmarkVal,
+        benchmarkLabel: str(h.benchmarkLabel) || str(h.benchmark_label, "Industry Average"),
         insight: str(h.insight, ""),
       },
       quickWins: quickWins.length > 0
@@ -198,12 +212,12 @@ export function buildLeadMagnet(
       impact: phases.length > 0 ? {
         title: str(traj.title, "Growth Trajectory"),
         subtitle: str(traj.subtitle, ""),
-        currentValue: num(traj.currentValue, 30),
-        currentLabel: str(traj.currentLabel, "Today"),
+        currentValue: num(traj.currentValue) || num(traj.current_value, 30),
+        currentLabel: str(traj.currentLabel) || str(traj.current_label, "Today"),
         unit: str(traj.unit, "%"),
-        yAxisLabel: str(traj.yAxisLabel, ""),
-        milestoneValue: num(traj.milestoneValue, 85),
-        milestoneLabel: str(traj.milestoneLabel, "Target"),
+        yAxisLabel: str(traj.yAxisLabel) || str(traj.y_axis_label, ""),
+        milestoneValue: num(traj.milestoneValue) || num(traj.milestone_value, 85),
+        milestoneLabel: str(traj.milestoneLabel) || str(traj.milestone_label, "Target"),
         phases: phases.map(ph => ({
           label: str(ph.fields.label, ""),
           title: str(ph.fields.title, ""),
@@ -250,6 +264,7 @@ export function buildSalesBlueprint(
   const coi = getSection(sections, "COST_OF_INACTION");
   const next = getSection(sections, "NEXT_STEPS");
   const meta = getSection(sections, "SALES_BLUEPRINT");
+  const demo = getSection(sections, "DEMO");
 
   // Debug logging for diagnosing empty fields
   console.log(`[SalesBlueprint Builder] Sections found: ${sections.map(s => s.type).join(", ")}`);
@@ -257,8 +272,25 @@ export function buildSalesBlueprint(
   console.log(`[SalesBlueprint Builder] TESTIMONIAL sections: ${testimonials.length}, fields:`, testimonials.map(t => Object.keys(t.fields)));
   console.log(`[SalesBlueprint Builder] COST_OF_INACTION fields:`, Object.keys(coi));
   console.log(`[SalesBlueprint Builder] NEXT_STEPS fields:`, Object.keys(next));
+  console.log(`[SalesBlueprint Builder] APPROACH sections: ${approach.length}`);
+  console.log(`[SalesBlueprint Builder] LANDSCAPE_POSITION sections: ${positions.length}`);
 
   const companyName = str(extractCompanyName(sections), "Prospect");
+
+  // Benchmark: default to 25 (a low-but-visible gauge position) if not provided
+  const benchmarkVal = num(sit.benchmark, 25);
+
+  // Market insight: try multiple sources
+  const marketInsight = str(meta.marketInsight) || str(meta.market_insight)
+    || str(sit.marketInsight) || str(sit.market_insight, "");
+
+  // Build demo section if DEMO section exists OR items can be inferred
+  const demoItems = tryPipeList(demo, "items", "topics", "agenda");
+  const demoSection = (demo.mode || demo.title || demoItems.length > 0) ? {
+    mode: (str(demo.mode, "screenshare")) as "embedded" | "screenshare" | "none",
+    title: str(demo.title, "Live Walkthrough"),
+    items: demoItems,
+  } : undefined;
 
   return {
     type: "sales_blueprint",
@@ -266,18 +298,18 @@ export function buildSalesBlueprint(
       prospectName: companyName,
       preparedBy: sellerName,
       date,
-      marketInsight: str(meta.marketInsight) || str(sit.marketInsight, ""),
+      marketInsight,
       situation: {
-        metric: str(sit.metric, "0%"),
-        label: str(sit.label, "Key Metric"),
-        benchmark: num(sit.benchmark),
-        benchmarkLabel: str(sit.benchmarkLabel, "Industry Average"),
-        summary: str(sit.summary, ""),
+        metric: shortMetric(sit.metric) || str(sit.metric, "0%"),
+        label: tryStr(sit, "Key Metric", "label", "context", "description"),
+        benchmark: benchmarkVal,
+        benchmarkLabel: tryStr(sit, "Industry Average", "benchmarkLabel", "benchmark_label", "benchmarkContext"),
+        summary: tryStr(sit, "", "summary", "insight", "detail", "description"),
       },
       opportunities: opps.length > 0
         ? opps.slice(0, 3).map(o => ({
             title: str(o.fields.title, "Opportunity"),
-            insight: str(o.fields.insight) || str(o.fields.description, ""),
+            insight: tryStr(o.fields, "", "insight", "description", "detail"),
             projectedImpact: shortMetric(o.fields.projectedImpact) || shortMetric(o.fields.projected_impact) || shortMetric(o.fields.impact, "+20%"),
             confidence: (str(o.fields.confidence, "medium")) as "high" | "medium" | "low",
             dataPoints: tryPipeList(o.fields, "dataPoints", "data_points", "evidence", "sources", "data"),
@@ -285,38 +317,39 @@ export function buildSalesBlueprint(
           }))
         : [],
       landscape: positions.length > 0 ? {
-        title: str(land.title, "Where You Stand"),
-        subtitle: str(land.subtitle, ""),
-        currentValue: num(land.currentValue, 30),
-        currentLabel: str(land.currentLabel, "You today"),
+        title: tryStr(land, "Where You Stand", "title"),
+        subtitle: tryStr(land, "", "subtitle", "description"),
+        currentValue: num(land.currentValue) || num(land.current_value, 30),
+        currentLabel: tryStr(land, "You today", "currentLabel", "current_label"),
         unit: str(land.unit, "%"),
-        milestoneValue: num(land.milestoneValue, 90),
-        milestoneLabel: str(land.milestoneLabel, "Industry Best"),
-        positions: positions.map(pos => ({
+        milestoneValue: num(land.milestoneValue) || num(land.milestone_value, 90),
+        milestoneLabel: tryStr(land, "Industry Best", "milestoneLabel", "milestone_label"),
+        positions: positions.slice(0, 3).map(pos => ({
           label: str(pos.fields.label, ""),
           title: str(pos.fields.title, ""),
           value: num(pos.fields.value, 50),
         })),
       } : undefined,
+      demo: demoSection,
       approach: approach.length > 0
         ? approach.slice(0, 4).map((a, i) => ({
             step: num(a.fields.step, i + 1),
             title: str(a.fields.title, `Phase ${i + 1}`),
-            description: str(a.fields.description, ""),
-            duration: str(a.fields.duration, `Week ${i + 1}`),
+            description: tryStr(a.fields, "", "description", "detail"),
+            duration: tryStr(a.fields, `Week ${i + 1}`, "duration", "timeline"),
           }))
         : [],
-      outcomes: outcomes.map(o => ({
+      outcomes: outcomes.slice(0, 4).map(o => ({
         icon: str(o.fields.icon, "trending-up"),
-        label: str(o.fields.label) || str(o.fields.title) || str(o.fields.name, "Result"),
+        label: tryStr(o.fields, "Result", "label", "title", "name"),
         value: shortMetric(o.fields.value) || shortMetric(o.fields.metric) || shortMetric(o.fields.result, "+20%"),
-        sub: str(o.fields.sub) || str(o.fields.subtitle) || str(o.fields.detail) || str(o.fields.description, ""),
+        sub: tryStr(o.fields, "", "sub", "subtitle", "detail", "description"),
       })),
       testimonials: testimonials.map(t => ({
-        company: str(t.fields.company) || str(t.fields.name) || str(t.fields.client, "Reference"),
-        metric: str(t.fields.metric) || str(t.fields.value) || str(t.fields.result, ""),
-        quote: str(t.fields.quote) || str(t.fields.testimonial) || str(t.fields.text, ""),
-        similarity: str(t.fields.similarity) || str(t.fields.context) || str(t.fields.relevance, ""),
+        company: tryStr(t.fields, "Reference", "company", "name", "client"),
+        metric: shortMetric(t.fields.metric) || shortMetric(t.fields.value) || shortMetric(t.fields.result, ""),
+        quote: tryStr(t.fields, "", "quote", "testimonial", "text"),
+        similarity: tryStr(t.fields, "", "similarity", "context", "relevance"),
       })),
       costOfInaction: coi.headline ? {
         headline: str(coi.headline),
@@ -325,7 +358,7 @@ export function buildSalesBlueprint(
       nextSteps: next.headline ? {
         headline: str(next.headline, "Proposed Next Steps"),
         deliverables: tryPipeList(next, "deliverables", "items", "actions", "steps", "deliverable"),
-        timeline: str(next.timeline, "2 weeks"),
+        timeline: tryStr(next, "2 weeks", "timeline", "timing"),
         note: str(next.note, ""),
       } : undefined,
     },
@@ -362,8 +395,8 @@ export function buildPostCallBlueprint(
       date,
       type: (str(meta.type, "service")) as "product" | "service",
       recap: recaps.map(r => ({
-        label: str(r.fields.label, "Discussion Point"),
-        detail: str(r.fields.detail, ""),
+        label: tryStr(r.fields, "Discussion Point", "label", "title"),
+        detail: tryStr(r.fields, "", "detail", "description", "summary"),
       })),
       audience: audiences.map(a => ({
         title: str(a.fields.title, "Target Persona"),
@@ -375,19 +408,19 @@ export function buildPostCallBlueprint(
       content: contents.map(c => ({
         title: str(c.fields.title, "Content Piece"),
         platform: str(c.fields.platform, "LinkedIn"),
-        preview: str(c.fields.preview, ""),
+        preview: tryStr(c.fields, "", "preview", "description", "body"),
         status: (str(c.fields.status, "ready")) as "ready" | "draft",
       })),
       outreach: outreaches.map(o => ({
         day: num(o.fields.day, 0),
         subject: str(o.fields.subject, "Follow-up"),
-        preview: str(o.fields.preview, ""),
+        preview: tryStr(o.fields, "", "preview", "body", "description"),
       })),
       competitors: competitors.map(c => ({
         name: str(c.fields.name, "Competitor"),
         description: str(c.fields.description, ""),
         weakness: str(c.fields.weakness, ""),
-        yourEdge: str(c.fields.yourEdge) || str(c.fields.your_edge, ""),
+        yourEdge: tryStr(c.fields, "", "yourEdge", "your_edge", "edge", "advantage"),
       })),
       playbook: playbook.slice(0, 4).map(pb => ({
         week: str(pb.fields.week, "W1"),
@@ -396,14 +429,14 @@ export function buildPostCallBlueprint(
       })),
       outcomes: outcomes.slice(0, 4).map(o => ({
         icon: str(o.fields.icon, "trending-up"),
-        label: str(o.fields.label) || str(o.fields.title) || str(o.fields.name, "Result"),
+        label: tryStr(o.fields, "Result", "label", "title", "name"),
         value: shortMetric(o.fields.value) || shortMetric(o.fields.metric) || shortMetric(o.fields.result, "+20%"),
-        sub: str(o.fields.sub) || str(o.fields.subtitle) || str(o.fields.detail) || str(o.fields.description, ""),
+        sub: tryStr(o.fields, "", "sub", "subtitle", "detail", "description"),
       })),
       proof: proofs.map(pr => ({
-        company: str(pr.fields.company) || str(pr.fields.name) || str(pr.fields.client, "Reference"),
+        company: tryStr(pr.fields, "Reference", "company", "name", "client"),
         metric: shortMetric(pr.fields.metric) || shortMetric(pr.fields.value, ""),
-        quote: str(pr.fields.quote) || str(pr.fields.testimonial) || str(pr.fields.text, ""),
+        quote: tryStr(pr.fields, "", "quote", "testimonial", "text"),
       })),
       quickWins: quickWins.map(qw => ({
         title: str(qw.fields.title, "Quick Win"),

@@ -939,23 +939,24 @@ function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintPr
   let situation: SituationData | undefined;
   const rawSit = raw.situation || raw.current_state || raw.currentState;
   if (rawSit) {
+    const rawBenchmark = typeof rawSit.benchmark === "number" ? rawSit.benchmark : parseInt(rawSit.benchmark) || 0;
     situation = {
-      metric: rawSit.metric || rawSit.stat || rawSit.value || "",
-      label: rawSit.label || rawSit.context || rawSit.description || "",
-      benchmark: typeof rawSit.benchmark === "number" ? rawSit.benchmark : parseInt(rawSit.benchmark) || 0,
-      benchmarkLabel: rawSit.benchmarkLabel || rawSit.benchmark_label || rawSit.benchmarkContext || "",
+      metric: rawSit.metric || rawSit.stat || rawSit.value || "0%",
+      label: rawSit.label || rawSit.context || rawSit.description || "Key Metric",
+      benchmark: rawBenchmark > 0 ? rawBenchmark : 25, // Default to 25 for visible gauge
+      benchmarkLabel: rawSit.benchmarkLabel || rawSit.benchmark_label || rawSit.benchmarkContext || "Industry Average",
       summary: rawSit.summary || rawSit.insight || rawSit.detail || "",
     };
   }
 
-  // Opportunities: normalize confidence + field names
+  // Opportunities: normalize confidence + field names, cap at 3
   const rawOppsInput = raw.opportunities || raw.growth_levers || raw.levers || [];
   const rawOpps: unknown[] = Array.isArray(rawOppsInput) ? rawOppsInput : [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const opportunities: OpportunityData[] = rawOpps.map((o: any) => ({
-    title: o.title || o.name || "",
+  const opportunities: OpportunityData[] = rawOpps.slice(0, 3).map((o: any) => ({
+    title: o.title || o.name || "Opportunity",
     insight: o.insight || o.description || o.detail || "",
-    projectedImpact: o.projectedImpact || o.projected_impact || o.impact || "",
+    projectedImpact: o.projectedImpact || o.projected_impact || o.impact || "+20%",
     confidence: (o.confidence || "medium").toLowerCase().replace("very ", "") as "high" | "medium" | "low",
     dataPoints: Array.isArray(o.dataPoints || o.data_points || o.evidence) ? (o.dataPoints || o.data_points || o.evidence) : [],
     icon: o.icon,
@@ -972,39 +973,46 @@ function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintPr
     duration: s.duration || s.timeline,
   }));
 
-  // Outcomes
+  // Outcomes: cap at 4, filter empty, add defaults
   const rawOutcomesInput = raw.outcomes || raw.expected_outcomes || [];
   const rawOutcomes: unknown[] = Array.isArray(rawOutcomesInput) ? rawOutcomesInput : [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const outcomes: OutcomeData[] = rawOutcomes
+    .slice(0, 4)
     .map((o: any) => ({
-      icon: o.icon,
+      icon: o.icon || "trending-up",
       label: o.label || o.title || o.name || "",
       value: o.value || o.metric || o.result || "",
       sub: o.sub || o.subtitle || o.detail || o.description || "",
     }))
-    .filter((o: OutcomeData) => o.label || o.value);
+    .filter((o: OutcomeData) => o.label && o.value); // Both label AND value must be non-empty
 
-  // CostOfInaction
+  // CostOfInaction: only show if there are actual points
   let costOfInaction: CostOfInactionData | undefined;
-  const rawCoi = raw.costOfInaction || raw.cost_of_inaction || raw.whyNow || raw.why_now;
+  const rawCoi = raw.costOfInaction || raw.cost_of_inaction || raw.whyNow || raw.why_now || raw.urgency;
   if (rawCoi) {
-    costOfInaction = {
-      headline: rawCoi.headline || rawCoi.title || "Why Act Now",
-      points: rawCoi.points || rawCoi.items || rawCoi.reasons || [],
-    };
+    const coiPoints: string[] = (rawCoi.points || rawCoi.items || rawCoi.reasons || []).filter(Boolean);
+    if (coiPoints.length > 0) {
+      costOfInaction = {
+        headline: rawCoi.headline || rawCoi.title || "Why Act Now",
+        points: coiPoints,
+      };
+    }
   }
 
-  // NextSteps
+  // NextSteps: only show if there are actual deliverables
   let nextSteps: NextStepsData | undefined;
-  const rawNext = raw.nextSteps || raw.next_steps || raw.afterThisCall;
-  if (rawNext) {
-    nextSteps = {
-      headline: rawNext.headline || rawNext.title || "Next Steps",
-      deliverables: rawNext.deliverables || rawNext.items || rawNext.actions || [],
-      timeline: rawNext.timeline,
-      note: rawNext.note,
-    };
+  const rawNext = raw.nextSteps || raw.next_steps || raw.afterThisCall || raw.callToAction || raw.cta;
+  if (rawNext && typeof rawNext === "object" && !Array.isArray(rawNext)) {
+    const nextDeliverables: string[] = (rawNext.deliverables || rawNext.items || rawNext.actions || []).filter(Boolean);
+    if (nextDeliverables.length > 0) {
+      nextSteps = {
+        headline: rawNext.headline || rawNext.title || "Next Steps",
+        deliverables: nextDeliverables,
+        timeline: rawNext.timeline,
+        note: rawNext.note,
+      };
+    }
   }
 
   return {
@@ -1018,7 +1026,10 @@ function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintPr
     demo: raw.demo,
     approach: approach.length > 0 ? approach : undefined,
     outcomes: outcomes.length > 0 ? outcomes : undefined,
-    testimonials: Array.isArray(raw.testimonials || raw.socialProof || raw.social_proof) ? (raw.testimonials || raw.socialProof || raw.social_proof) : [],
+    testimonials: Array.isArray(raw.testimonials || raw.socialProof || raw.social_proof)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ? (raw.testimonials || raw.socialProof || raw.social_proof).filter((t: any) => t.company || t.quote || t.metric)
+      : [],
     evidence: raw.evidence,
     costOfInaction,
     nextSteps,
