@@ -302,7 +302,7 @@ export async function POST(req: Request) {
         return Response.json({ error: `Unsupported type: ${type}. Use docx, xlsx, or pdf.` }, { status: 400 });
     }
 
-    const filename = `${title.replace(/[^a-zA-Z0-9\s-]/g, "").replace(/\s+/g, "-").toLowerCase()}.${extension}`;
+    const filename = `${title.replace(/[\u2014\u2013\u2012]/g, "-").replace(/[^a-zA-Z0-9\s-]/g, "").replace(/\s+/g, "-").replace(/-+/g, "-").toLowerCase()}.${extension}`;
 
     return new Response(new Uint8Array(buffer), {
       headers: {
