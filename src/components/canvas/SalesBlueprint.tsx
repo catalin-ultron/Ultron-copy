@@ -29,7 +29,7 @@ import {
   Search,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { brand, surface, status, text as textTokens, tpl } from "./shared/tokens";
+import { surface, status } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -985,9 +985,9 @@ function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintPr
   // Outcomes: cap at 4, filter empty, add defaults
   const rawOutcomesInput = raw.outcomes || raw.expected_outcomes || [];
   const rawOutcomes: unknown[] = Array.isArray(rawOutcomesInput) ? rawOutcomesInput : [];
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const outcomes: OutcomeData[] = rawOutcomes
     .slice(0, 4)
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     .map((o: any) => ({
       icon: o.icon || "trending-up",
       label: o.label || o.title || o.name || "",

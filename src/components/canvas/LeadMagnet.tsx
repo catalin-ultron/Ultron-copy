@@ -20,7 +20,7 @@ import {
   ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { brand, surface } from "./shared/tokens";
+import { surface } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types

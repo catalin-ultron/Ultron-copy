@@ -23,11 +23,10 @@ import {
   Package,
   ArrowUpRight,
   Lightbulb,
-  Clock,
   ExternalLink,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { brand, surface, status, text as textTokens, tpl } from "./shared/tokens";
+import { surface } from "./shared/tokens";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -780,6 +779,7 @@ export default function PostCallBlueprint(rawProps: Record<string, any>) {
   const competitors = Array.isArray(rawCompetitors) ? rawCompetitors.map(normCompetitor).filter(c => c.name) : [];
 
   const rawPlaybook = rawProps.playbook || rawProps.growthPlaybook || rawProps.growth_playbook || rawProps.phases || rawProps.plan || [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const playbook = Array.isArray(rawPlaybook) ? rawPlaybook.slice(0, 4).map((w: any, i: number) => normPlaybook(w, i)) : [];
 
   const rawOutcomes = rawProps.outcomes || rawProps.expectedOutcomes || rawProps.expected_outcomes || rawProps.results || rawProps.metrics || [];

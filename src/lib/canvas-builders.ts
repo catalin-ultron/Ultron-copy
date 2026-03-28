@@ -177,7 +177,7 @@ export function buildLeadMagnet(
   sellerName: string,
   date: string,
 ): Record<string, unknown> {
-  const p = getSection(sections, "PROSPECT");
+  const _p = getSection(sections, "PROSPECT");
   const h = getSection(sections, "HOOK");
   const quickWins = getSections(sections, "QUICKWIN");
   const traj = getSection(sections, "GROWTH_TRAJECTORY");
@@ -262,7 +262,7 @@ export function buildSalesBlueprint(
   sellerName: string,
   date: string,
 ): Record<string, unknown> {
-  const p = getSection(sections, "PROSPECT");
+  const _p = getSection(sections, "PROSPECT");
   const sit = getSection(sections, "SITUATION");
   const opps = getSections(sections, "OPPORTUNITY");
   const land = getSection(sections, "LANDSCAPE");
@@ -382,7 +382,7 @@ export function buildPostCallBlueprint(
   date: string,
 ): Record<string, unknown> {
   // Section name fallbacks — model may use variant names
-  const p = getSection(sections, "PROSPECT", "CONTACT", "CLIENT");
+  const _p = getSection(sections, "PROSPECT", "CONTACT", "CLIENT");
   const meta = getSection(sections, "POST_CALL", "POSTCALL", "META", "CONFIG");
   const recaps = getSections(sections, "RECAP", "CALL_RECAP", "CONTEXT_RECAP", "DISCUSSION", "CONTEXT", "KEY_POINT", "CALL_POINT");
   const audiences = getSections(sections, "AUDIENCE", "TARGET_AUDIENCE", "PERSONA", "TARGET", "ICP");

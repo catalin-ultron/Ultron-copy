@@ -4,10 +4,8 @@ import React from "react";
 import { motion } from "framer-motion";
 import {
   Globe,
-  ArrowRight,
   X,
   Check,
-  AlertTriangle,
   Target,
   MessageSquare,
   BarChart3,
@@ -208,6 +206,7 @@ function MiniScoreRing({ score, size = 36 }: { score: number; size?: number }) {
 // Flow Arrow Connector (SVG)
 // ---------------------------------------------------------------------------
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function FlowArrow({ className }: { className?: string }) {
   return (
     <div className={cn("flex items-center justify-center py-1", className)}>
@@ -459,7 +458,7 @@ export default function ProspectAudit({
   recommendations,
 }: ProspectAuditProps) {
   // Calculate dimension averages for the header stats
-  const avgScore =
+  const _avgScore =
     dimensions.length > 0
       ? Math.round(dimensions.reduce((s, d) => s + d.score, 0) / dimensions.length)
       : overallScore;
