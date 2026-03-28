@@ -55,7 +55,13 @@ export function parseSections(text: string): ParsedSection[] {
 // ─── Helpers ───────────────────────────────────────────────────────────────
 
 function str(val: string | undefined, fallback = ""): string {
-  return val?.trim() || fallback;
+  let s = val?.trim() || fallback;
+  // Sanitize em dashes and smart quotes
+  s = s.replace(/\u2014/g, " - ").replace(/\u2013/g, " - ");
+  s = s.replace(/[\u201C\u201D]/g, '"').replace(/[\u2018\u2019]/g, "'");
+  // Also catch the ASCII em dash pattern " — "
+  s = s.replace(/ — /g, " - ");
+  return s;
 }
 
 function num(val: string | undefined, fallback = 0): number {
@@ -66,7 +72,7 @@ function num(val: string | undefined, fallback = 0): number {
 
 function pipeList(val: string | undefined): string[] {
   if (!val) return [];
-  return val.split("|").map(s => s.trim()).filter(Boolean);
+  return val.split("|").map(s => str(s)).filter(Boolean);
 }
 
 function getSections(sections: ParsedSection[], type: string): ParsedSection[] {
@@ -75,6 +81,32 @@ function getSections(sections: ParsedSection[], type: string): ParsedSection[] {
 
 function getSection(sections: ParsedSection[], type: string): Record<string, string> {
   return sections.find(s => s.type === type)?.fields || {};
+}
+
+/**
+ * Extract company name from sections — tries multiple section types and field names.
+ * Falls back to scanning all sections for any company-like field.
+ */
+function extractCompanyName(sections: ParsedSection[]): string {
+  const p = getSection(sections, "PROSPECT");
+
+  // Try common field names in PROSPECT section
+  const fromProspect = p.company || p.companyName || p.company_name || p.organization || p.org;
+  if (fromProspect) return fromProspect.trim();
+
+  // Try the prospect name (sometimes skill puts company name here)
+  if (p.name && !p.name.includes(" ")) return p.name.trim(); // single word = likely company
+
+  // Scan other sections for prospectName / company references
+  for (const section of sections) {
+    const val = section.fields.prospectName || section.fields.prospect_name || section.fields.companyName || section.fields.company_name;
+    if (val) return val.trim();
+  }
+
+  // Last resort: if PROSPECT has a name field with multiple words, use it
+  if (p.name) return p.name.trim();
+
+  return "Prospect";
 }
 
 // ─── Lead Magnet Builder ───────────────────────────────────────────────────
@@ -94,7 +126,7 @@ export function buildLeadMagnet(
   const cta = getSection(sections, "CTA");
   const meta = getSection(sections, "LEAD_MAGNET");
 
-  const companyName = str(p.company) || str(p.name, "Prospect");
+  const companyName = str(extractCompanyName(sections), "Prospect");
 
   return {
     type: "lead_magnet",
@@ -178,7 +210,7 @@ export function buildSalesBlueprint(
   const next = getSection(sections, "NEXT_STEPS");
   const meta = getSection(sections, "SALES_BLUEPRINT");
 
-  const companyName = str(p.company) || str(p.name, "Prospect");
+  const companyName = str(extractCompanyName(sections), "Prospect");
 
   return {
     type: "sales_blueprint",
@@ -272,7 +304,7 @@ export function buildPostCallBlueprint(
   const quickWins = getSections(sections, "POST_QUICKWIN");
   const cta = getSection(sections, "POST_CTA");
 
-  const companyName = str(p.company) || str(p.name, "Prospect");
+  const companyName = str(extractCompanyName(sections), "Prospect");
 
   return {
     type: "post_call_blueprint",

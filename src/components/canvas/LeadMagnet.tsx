@@ -302,7 +302,8 @@ function QuickWinCard({ win, index }: QuickWinCardProps) {
         </div>
         {win.metric && (
           <motion.span
-            className="text-2xl font-heading font-bold text-[#DA4E24] tabular-nums"
+            className="text-2xl font-heading font-bold text-[#DA4E24] tabular-nums max-w-[120px] text-right truncate"
+            title={win.metric}
             initial={{ opacity: 0, scale: 0.8 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.6 + index * 0.12, duration: 0.35, type: "spring" }}

@@ -939,19 +939,21 @@ function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintPr
   }
 
   // Opportunities: normalize confidence + field names
-  const rawOpps: unknown[] = raw.opportunities || raw.growth_levers || raw.levers || [];
+  const rawOppsInput = raw.opportunities || raw.growth_levers || raw.levers || [];
+  const rawOpps: unknown[] = Array.isArray(rawOppsInput) ? rawOppsInput : [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const opportunities: OpportunityData[] = rawOpps.map((o: any) => ({
     title: o.title || o.name || "",
     insight: o.insight || o.description || o.detail || "",
     projectedImpact: o.projectedImpact || o.projected_impact || o.impact || "",
     confidence: (o.confidence || "medium").toLowerCase().replace("very ", "") as "high" | "medium" | "low",
-    dataPoints: o.dataPoints || o.data_points || o.evidence,
+    dataPoints: Array.isArray(o.dataPoints || o.data_points || o.evidence) ? (o.dataPoints || o.data_points || o.evidence) : [],
     icon: o.icon,
   }));
 
   // Approach: might be "approach" or "processSteps" or "steps"
-  const rawApproach: unknown[] = raw.approach || raw.processSteps || raw.process_steps || raw.steps || [];
+  const rawApproachInput = raw.approach || raw.processSteps || raw.process_steps || raw.steps || [];
+  const rawApproach: unknown[] = Array.isArray(rawApproachInput) ? rawApproachInput : [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const approach: ApproachStep[] = rawApproach.map((s: any, i: number) => ({
     step: s.step || i + 1,
@@ -961,7 +963,8 @@ function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintPr
   }));
 
   // Outcomes
-  const rawOutcomes: unknown[] = raw.outcomes || raw.expected_outcomes || [];
+  const rawOutcomesInput = raw.outcomes || raw.expected_outcomes || [];
+  const rawOutcomes: unknown[] = Array.isArray(rawOutcomesInput) ? rawOutcomesInput : [];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const outcomes: OutcomeData[] = rawOutcomes.map((o: any) => ({
     icon: o.icon,
@@ -1003,7 +1006,7 @@ function normalizeSalesProps(raw: Record<string, any>): Partial<SalesBlueprintPr
     demo: raw.demo,
     approach: approach.length > 0 ? approach : undefined,
     outcomes: outcomes.length > 0 ? outcomes : undefined,
-    testimonials: raw.testimonials || raw.socialProof || raw.social_proof,
+    testimonials: Array.isArray(raw.testimonials || raw.socialProof || raw.social_proof) ? (raw.testimonials || raw.socialProof || raw.social_proof) : [],
     evidence: raw.evidence,
     costOfInaction,
     nextSteps,
