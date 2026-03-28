@@ -1348,6 +1348,7 @@ export default function ChatInterface({
   const sessionMenuRef = useRef<HTMLDivElement>(null);
   const sessionsModalRef = useRef<HTMLDivElement>(null);
   const copilotRef = useRef<HTMLDivElement>(null);
+  const copilotQuickRef = useRef(false);
   const sessionsButtonRef = useRef<HTMLDivElement>(null);
   const pendingToolEventsRef = useRef<ToolEvent[]>([]);
   // Track conversation ID across concurrent messages — the prop updates async,
@@ -2059,6 +2060,8 @@ export default function ChatInterface({
       // Use v2 API route (direct Anthropic, no dispatcher)
       // Use the ref so we pick up the conversation ID even if created mid-stream
       const activeConvId = effectiveConversationIdRef.current;
+      const isCopilotQuick = copilotQuickRef.current;
+      copilotQuickRef.current = false;
       const response = await fetch("/api/chat/v2", {
         method: "POST",
         headers,
@@ -2073,6 +2076,7 @@ export default function ChatInterface({
           attachedContent: currentContentPosts.length > 0 ? currentContentPosts : undefined,
           attachedFiles: currentFiles.length > 0 ? currentFiles : undefined,
           enabledIntegrations: selectedIntegrations.size > 0 ? Array.from(selectedIntegrations) : undefined,
+          copilotQuick: isCopilotQuick || undefined,
         }),
         signal: abortControllerRef.current.signal,
       });
@@ -3433,7 +3437,7 @@ export default function ChatInterface({
                 ref={copilotRef}
                 isOpen={copilotOpen}
                 prospectName={profileData?.companyName || "Prospect"}
-                onSendToChat={(msg) => { setCopilotOpen(false); sendMessage(msg); }}
+                onSendToChat={(msg) => { setCopilotOpen(false); copilotQuickRef.current = true; sendMessage(msg); }}
                 onClose={() => setCopilotOpen(false)}
               />
 

@@ -359,7 +359,7 @@ interface ContentBlock {
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedContent, attachedFiles, enabledIntegrations } = await req.json();
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedContent, attachedFiles, enabledIntegrations, copilotQuick } = await req.json();
 
     if (!message || !department) {
       return Response.json({ error: "Message and department are required" }, { status: 400 });
@@ -561,12 +561,22 @@ RULES:
       systemPrompt += `\n\nATTACHED CONTENT POSTS (user wants help with these):\n${contentCtx}`;
     }
 
+    // ── Copilot quick mode (no tools, fast direct response) ──────────
+    if (copilotQuick) {
+      systemPrompt += `\n\n## COPILOT QUICK MODE
+You are assisting a salesperson who is LIVE on a call right now. Speed is critical.
+- Respond immediately from your knowledge and the conversation history.
+- Keep your answer to 2-3 sentences max — concise, actionable, conversational.
+- Do NOT ask follow-up questions. Give a direct answer they can use on the call.
+- Use the prospect context from the conversation to personalize your response.`;
+    }
+
     // ── SSE helpers ─────────────────────────────────────────────────────
     const encoder = new TextEncoder();
     const sse = (data: Record<string, unknown>) => encoder.encode(`data: ${JSON.stringify(data)}\n\n`);
 
     // ── Prepare tools (Anthropic format + MCP dynamic tools) ───────────
-    const useTools = !canvasType;
+    const useTools = !canvasType && !copilotQuick;
     const mcpTools = useTools ? await getMcpTools() : [];
     const allTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
 
@@ -607,7 +617,7 @@ RULES:
       return false;
     });
     const selectedModel = pickModel(message, isFreeUser, canvasType);
-    const maxTokens = canvasType ? 8192 : 2048;
+    const maxTokens = canvasType ? 8192 : copilotQuick ? 512 : 2048;
 
     // ── Build the response stream ───────────────────────────────────────
     const stream = new ReadableStream({
