@@ -214,7 +214,7 @@ export async function POST(req: NextRequest) {
           subscription_id: subscription.id,
           status: subscription.status,
           customer_id: customer.id,
-          current_period_end: new Date(subscription.current_period_end * 1000).toISOString(),
+          current_period_end: new Date((subscription as unknown as { current_period_end: number }).current_period_end * 1000).toISOString(),
         });
       }
 
