@@ -590,6 +590,7 @@ CRITICAL RULES:
 4. Use run_skill for execution — never do the heavy work inline.
 5. For email sequences: ALWAYS show drafted emails for user review before sending. Never send without explicit approval.
 6. Keep plans concise — 3-5 steps max with clear expected outputs.
+7. IMPORTANT: Before planning any research step, CHECK THE CONVERSATION HISTORY. If research on this prospect/company has already been done in this conversation (by Specter, Cortex, or yourself), USE THAT DATA. Do not re-research what is already known. Skip the research step in your plan and reference the existing findings.
 
 AVAILABLE SEQUENCES:
 - Pre-Call Blueprint: Research prospect → generate lead_magnet canvas → generate sales_blueprint canvas
@@ -607,6 +608,7 @@ CRITICAL RULES:
 4. Use run_skill for execution — never do the heavy work inline.
 5. For outreach campaigns: ALWAYS show drafted emails for user review before sending. Never send without explicit approval.
 6. Keep plans concise — 3-5 steps max with clear expected outputs.
+7. IMPORTANT: Before planning any research step, CHECK THE CONVERSATION HISTORY. If research on this prospect/company has already been done in this conversation (by Striker, Cortex, or yourself), USE THAT DATA. Do not re-research what is already known. Skip the research step in your plan and reference the existing findings.
 
 AVAILABLE SEQUENCES:
 - Cold Outreach Campaign: Research prospect/company → craft trigger-based cold email sequence (4-5 emails)
@@ -1109,6 +1111,24 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   }));
                 }
 
+                // Detect canvas JSON blocks in skill results and stream them
+                // directly to the frontend so they render as visual canvases.
+                // Pattern: ```json\n{"type":"lead_magnet",...}\n``` or similar
+                const canvasJsonRegex = /```json\s*\n(\{[\s\S]*?"type"\s*:\s*"(?:lead_magnet|sales_blueprint|post_call_blueprint|comparison_table|kanban|score_card|funnel|chart|radar_chart|timeline|matrix|checklist|sequence|metrics_dashboard|positioning_map|infographic|roi_calculator)"[\s\S]*?\})\s*\n```/g;
+                let canvasMatch;
+                while ((canvasMatch = canvasJsonRegex.exec(toolResultForModel)) !== null) {
+                  try {
+                    // Validate it's valid JSON before forwarding
+                    JSON.parse(canvasMatch[1]);
+                    // Stream the canvas block as text so ClaudeCodeMessage/CanvasBlock renders it
+                    const canvasText = "\n\n```json\n" + canvasMatch[1] + "\n```\n\n";
+                    controller.enqueue(sse({ text: canvasText }));
+                    fullResponse += canvasText;
+                  } catch {
+                    // Invalid JSON — skip, don't forward broken canvas
+                  }
+                }
+
                 // Cap tool results to prevent runaway context growth across rounds
                 const MAX_TOOL_RESULT_CHARS = 1500;
                 const truncatedResult = toolResultForModel.length > MAX_TOOL_RESULT_CHARS
@@ -1136,6 +1156,13 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
               });
 
               controller.enqueue(sse({ status: "Analyzing results..." }));
+
+              // Insert newline boundary between tool rounds so text from
+              // consecutive rounds doesn't get mashed together into one blob.
+              if (fullResponse.length > 0 && !fullResponse.endsWith("\n\n")) {
+                fullResponse += "\n\n";
+                controller.enqueue(sse({ text: "\n\n" }));
+              }
 
               // Reset for next round
               assistantText = "";

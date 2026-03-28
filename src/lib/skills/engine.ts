@@ -20,7 +20,7 @@ import type { ToolName, SessionContext } from "./types";
 
 const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
 const MAX_CONCURRENT_SKILLS = 2;
-const ANTHROPIC_TIMEOUT_MS = 60000;
+const ANTHROPIC_TIMEOUT_MS = 180000; // 3 minutes — complex skills (multi-canvas, deep research) need time
 const MODEL_MAP: Record<string, string> = {
   haiku: "claude-haiku-4-5-20251001",
   sonnet: "claude-sonnet-4-6",
@@ -297,9 +297,12 @@ async function _executeSkill(
   let finalResult = "";
 
   for (let turn = 0; turn < maxTurns; turn++) {
+    // Canvas-generating skills need more output budget for structured JSON
+    const skillMaxTokens = skill.tags?.some(t => t === "blueprint" || t === "lead-magnet" || t === "deliverable") ? 8192 : 4096;
+
     const body: Record<string, unknown> = {
       model,
-      max_tokens: 4096,
+      max_tokens: skillMaxTokens,
       system: systemPrompt,
       messages,
     };
