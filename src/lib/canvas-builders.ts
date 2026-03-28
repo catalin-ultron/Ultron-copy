@@ -127,12 +127,21 @@ function tryStr(fields: Record<string, string>, fallback: string, ...keys: strin
   return fallback;
 }
 
-function getSections(sections: ParsedSection[], type: string): ParsedSection[] {
-  return sections.filter(s => s.type === type);
+/**
+ * Get all sections matching ANY of the given type names.
+ * Models sometimes use variant names like CALL_RECAP instead of RECAP.
+ */
+function getSections(sections: ParsedSection[], ...types: string[]): ParsedSection[] {
+  const typeSet = new Set(types.map(t => t.toUpperCase()));
+  return sections.filter(s => typeSet.has(s.type));
 }
 
-function getSection(sections: ParsedSection[], type: string): Record<string, string> {
-  return sections.find(s => s.type === type)?.fields || {};
+/**
+ * Get first section matching ANY of the given type names.
+ */
+function getSection(sections: ParsedSection[], ...types: string[]): Record<string, string> {
+  const typeSet = new Set(types.map(t => t.toUpperCase()));
+  return sections.find(s => typeSet.has(s.type))?.fields || {};
 }
 
 /**
@@ -372,21 +381,19 @@ export function buildPostCallBlueprint(
   sellerName: string,
   date: string,
 ): Record<string, unknown> {
-  const p = getSection(sections, "PROSPECT");
-  const meta = getSection(sections, "POST_CALL");
-  const recaps = getSections(sections, "RECAP");
-  const audiences = getSections(sections, "AUDIENCE");
-  const contents = getSections(sections, "CONTENT");
-  const outreaches = getSections(sections, "OUTREACH");
-  const competitors = getSections(sections, "COMPETITOR");
-  const playbook = getSections(sections, "PLAYBOOK");
-  const outcomes = getSections(sections, "OUTCOME");
-  const proofs = getSections(sections, "POST_PROOF");
-  const quickWins = getSections(sections, "POST_QUICKWIN");
-  const rawCta = getSection(sections, "POST_CTA");
-
-  // Fallback: try CTA without POST_ prefix
-  const cta = Object.keys(rawCta).length > 0 ? rawCta : getSection(sections, "CTA");
+  // Section name fallbacks — model may use variant names
+  const p = getSection(sections, "PROSPECT", "CONTACT", "CLIENT");
+  const meta = getSection(sections, "POST_CALL", "POSTCALL", "META", "CONFIG");
+  const recaps = getSections(sections, "RECAP", "CALL_RECAP", "CONTEXT_RECAP", "DISCUSSION", "CONTEXT", "KEY_POINT", "CALL_POINT");
+  const audiences = getSections(sections, "AUDIENCE", "TARGET_AUDIENCE", "PERSONA", "TARGET", "ICP");
+  const contents = getSections(sections, "CONTENT", "CONTENT_SPRINT", "CONTENT_PIECE", "POST", "ARTICLE");
+  const outreaches = getSections(sections, "OUTREACH", "EMAIL", "EMAIL_SEQUENCE", "OUTREACH_EMAIL", "SEQUENCE", "FOLLOW_UP");
+  const competitors = getSections(sections, "COMPETITOR", "COMPETITIVE", "COMPETITION", "COMPETITIVE_INTEL");
+  const playbook = getSections(sections, "PLAYBOOK", "GROWTH_PLAYBOOK", "PHASE", "WEEK", "TIMELINE");
+  const outcomes = getSections(sections, "OUTCOME", "EXPECTED_OUTCOME", "RESULT", "METRIC");
+  const proofs = getSections(sections, "POST_PROOF", "PROOF", "SOCIAL_PROOF", "TESTIMONIAL", "REFERENCE");
+  const quickWins = getSections(sections, "POST_QUICKWIN", "QUICKWIN", "QUICK_WIN", "ACTION");
+  const cta = getSection(sections, "POST_CTA", "CTA", "CALL_TO_ACTION", "NEXT_STEP");
 
   const companyName = str(extractCompanyName(sections), "Prospect");
 
