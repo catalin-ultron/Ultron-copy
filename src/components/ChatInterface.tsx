@@ -27,6 +27,7 @@ type ChatMessage = {
   created_at: string;
   toolActivity?: ToolEvent[];
   attachedFiles?: Array<{ name: string; type: string; preview?: string }>;
+  attachedMemories?: Array<{ id: string; text: string }>;
 };
 
 type ChatInterfaceProps = {
@@ -73,9 +74,7 @@ const INTEGRATIONS: {
   { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key" },
   { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
   { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
-  { id: "notion", label: "Notion", logo: "/notion.png", authType: "api_key" },
-  { id: "airtable", label: "Airtable", logo: "/airtable.png", authType: "api_key" },
-  { id: "clickup", label: "ClickUp", logo: "/clickup.png", authType: "api_key" },
+  { id: "notion", label: "Notion", logo: "/notion.png", authType: "oauth" },
 ];
 
 const CANVAS_TYPES: { id: string; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -2047,7 +2046,7 @@ export default function ChatInterface({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!input.trim() && attachedFiles.length === 0) return;
+    if (!input.trim() && attachedFiles.length === 0 && selectedMemories.length === 0) return;
     if (chatDisabled) return;
     // If streaming, abort current stream and send the new message
     if (streaming) {
@@ -2087,6 +2086,7 @@ export default function ChatInterface({
       content: userMessage,
       created_at: new Date().toISOString(),
       attachedFiles: currentFiles.length > 0 ? currentFiles.map(f => ({ name: f.name, type: f.type, preview: f.preview })) : undefined,
+      attachedMemories: currentMemories.length > 0 ? currentMemories.map(m => ({ id: m.id, text: m.text })) : undefined,
     };
     setMessages((prev) => [...prev, userMsg]);
 
@@ -2973,6 +2973,16 @@ export default function ChatInterface({
                                   <FileText className="w-3 h-3" />{f.name}
                                 </span>
                               )
+                            ))}
+                          </div>
+                        )}
+                        {msg.attachedMemories && msg.attachedMemories.length > 0 && (
+                          <div className="flex flex-wrap gap-1.5 mb-2">
+                            {msg.attachedMemories.map((m) => (
+                              <span key={m.id} className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[rgba(139,92,246,0.1)] border border-[rgba(139,92,246,0.2)] text-[10px] text-[#A78BFA] font-medium">
+                                <Brain className="w-3 h-3" />
+                                <span className="max-w-[200px] truncate">{m.text}</span>
+                              </span>
                             ))}
                           </div>
                         )}
@@ -3978,13 +3988,7 @@ export default function ChatInterface({
                           )}
                         </div>
 
-                        {/* 2. Agents */}
-                        <Link href="/dashboard/agents" onClick={() => setPlusMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
-                          <Sparkles className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
-                          Agents
-                        </Link>
-
-                        {/* 3. Memory — opens attachment panel */}
+                        {/* 2. Memory — opens attachment panel */}
                         <button type="button" onClick={openMemoryPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Memory
@@ -4009,12 +4013,18 @@ export default function ChatInterface({
                         </button>
 
                         {/* 6. Content — opens attachment panel */}
-                        <button type="button" onClick={openContentPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl">
+                        <button type="button" onClick={openContentPanel} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Newspaper className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Content
                           {selectedContentPosts.length > 0 && (
                             <span className="ml-auto text-[10px] text-white font-medium">{selectedContentPosts.length}</span>
                           )}
+                        </button>
+
+                        {/* 7. Add photos or files */}
+                        <button type="button" onClick={() => { fileInputRef.current?.click(); setPlusMenuOpen(false); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl">
+                          <FolderOpen className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
+                          Add photos or files
                         </button>
                       </div>
                     )}

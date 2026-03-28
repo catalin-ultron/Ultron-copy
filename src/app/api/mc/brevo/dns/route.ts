@@ -24,16 +24,19 @@ const webhookSecret = process.env.WEBHOOK_SECRET!;
 const corsHeaders = {
   "Access-Control-Allow-Origin": process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret",
+  "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret, Authorization",
 };
+
+function getDb() {
+  return createClient(supabaseUrl, supabaseServiceKey);
+}
 
 export async function OPTIONS() {
   return new Response(null, { status: 204, headers: corsHeaders });
 }
 
 async function resolveUserId(workspaceCode: string): Promise<string | null> {
-  const db = createClient(supabaseUrl, supabaseServiceKey);
-  const { data } = await db
+  const { data } = await getDb()
     .from("profiles")
     .select("id")
     .eq("workspace_code", workspaceCode)
@@ -41,31 +44,38 @@ async function resolveUserId(workspaceCode: string): Promise<string | null> {
   return data?.id ?? null;
 }
 
+async function resolveUserFromBearer(req: Request): Promise<string | null> {
+  const auth = req.headers.get("authorization");
+  if (!auth?.startsWith("Bearer ")) return null;
+  const { data } = await getDb().auth.getUser(auth.slice(7));
+  return data.user?.id ?? null;
+}
+
 export async function POST(req: Request) {
   try {
-    if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
-      return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
-    }
-
     const body = await req.json();
     const { workspace_code, action, params } = body as {
-      workspace_code: string;
+      workspace_code?: string;
       action: string;
       params?: Record<string, unknown>;
     };
 
-    if (!workspace_code || !action) {
-      return Response.json(
-        { error: "workspace_code and action are required" },
-        { status: 400, headers: corsHeaders }
-      );
+    // Auth: Bearer token (dashboard) OR webhook secret (agents)
+    let userId: string | null = null;
+    if (req.headers.get("authorization")) {
+      userId = await resolveUserFromBearer(req);
+    } else if (safeCompare(req.headers.get("x-webhook-secret"), webhookSecret) && workspace_code) {
+      userId = await resolveUserId(workspace_code);
     }
 
-    const userId = await resolveUserId(workspace_code);
     if (!userId) {
+      return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
+    }
+
+    if (!action) {
       return Response.json(
-        { ok: false, error: "Invalid workspace_code" },
-        { status: 401, headers: corsHeaders }
+        { error: "action is required" },
+        { status: 400, headers: corsHeaders }
       );
     }
 

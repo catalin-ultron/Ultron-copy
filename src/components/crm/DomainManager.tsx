@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
 import {
   Globe,
   CheckCircle2,
@@ -28,26 +29,30 @@ const labelClass =
 const inputClass =
   "w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm placeholder:text-[rgba(255,255,255,0.30)] focus:outline-none focus:border-[#DA4E24] focus:ring-1 focus:ring-[#DA4E24]/40 transition-colors";
 
+async function getAuthHeaders(): Promise<Record<string, string>> {
+  const { data: { session } } = await supabase.auth.getSession();
+  return {
+    "Content-Type": "application/json",
+    ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+  };
+}
+
 async function domainAction(action: string, params: Record<string, unknown> = {}) {
+  const headers = await getAuthHeaders();
   const res = await fetch("/api/mc/brevo/domain", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-webhook-secret": "", // Will use cookie auth fallback
-    },
-    body: JSON.stringify({ workspace_code: "__self__", action, params }),
+    headers,
+    body: JSON.stringify({ action, params }),
   });
   return res.json();
 }
 
 async function dnsAction(action: string, domain: string) {
+  const headers = await getAuthHeaders();
   const res = await fetch("/api/mc/brevo/dns", {
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-webhook-secret": "",
-    },
-    body: JSON.stringify({ workspace_code: "__self__", action, params: { domain } }),
+    headers,
+    body: JSON.stringify({ action, params: { domain } }),
   });
   return res.json();
 }

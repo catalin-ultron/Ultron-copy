@@ -30,7 +30,7 @@ const webhookSecret = process.env.WEBHOOK_SECRET!;
 const corsHeaders = {
   "Access-Control-Allow-Origin": process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret",
+  "Access-Control-Allow-Headers": "Content-Type, x-webhook-secret, Authorization",
 };
 
 export async function OPTIONS() {
@@ -198,35 +198,44 @@ async function removeDomain(
 
 // ─── Route handler ──────────────────────────────────────────────────────────
 
+async function resolveUserFromBearer(req: Request): Promise<string | null> {
+  const auth = req.headers.get("authorization");
+  if (!auth?.startsWith("Bearer ")) return null;
+  const token = auth.slice(7);
+  const db = getDb();
+  const { data } = await db.auth.getUser(token);
+  return data.user?.id ?? null;
+}
+
 export async function POST(req: Request) {
   try {
-    if (!safeCompare(req.headers.get("x-webhook-secret"), webhookSecret)) {
-      return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
-    }
-
     const body = await req.json();
     const { workspace_code, action, params } = body as {
-      workspace_code: string;
+      workspace_code?: string;
       action: string;
       params?: Record<string, unknown>;
     };
 
-    if (!workspace_code || !action) {
+    // Auth: Bearer token (dashboard) OR webhook secret (agents)
+    let userId: string | null = null;
+    if (req.headers.get("authorization")) {
+      userId = await resolveUserFromBearer(req);
+    } else if (safeCompare(req.headers.get("x-webhook-secret"), webhookSecret) && workspace_code) {
+      userId = await resolveUserId(workspace_code);
+    }
+
+    if (!userId) {
+      return Response.json({ error: "Unauthorized" }, { status: 401, headers: corsHeaders });
+    }
+
+    if (!action) {
       return Response.json(
-        { error: "workspace_code and action are required" },
+        { error: "action is required" },
         { status: 400, headers: corsHeaders }
       );
     }
 
-    const userId = await resolveUserId(workspace_code);
-    if (!userId) {
-      return Response.json(
-        { ok: false, error: "Invalid workspace_code" },
-        { status: 401, headers: corsHeaders }
-      );
-    }
-
-    console.log(`[MC Brevo Domain] ${action} for workspace ${workspace_code}`);
+    console.log(`[MC Brevo Domain] ${action} for user ${userId.slice(0, 8)}`);
 
     switch (action) {
       case "add":
