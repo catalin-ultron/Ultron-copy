@@ -106,6 +106,28 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     maxTurns: 10,
     tags: ["triggers", "signals", "timing"],
   },
+  {
+    id: "specter-cold-outreach",
+    name: "Specter Cold Outreach Campaign",
+    category: "lead-gen",
+    description:
+      "Use when the user wants to run a cold outreach campaign — research prospects and craft personalized cold email sequences. Triggered by '/specter' cold outreach sequence.",
+    tools: ["web_search", "web_search_multiple", "scrape_url", "search_people", "search_companies", "enrich_lead", "lookup_leads", "search_memory", "get_company_profile", "save_lead", "save_content", "save_memory"],
+    model: "sonnet",
+    maxTurns: 12,
+    tags: ["specter", "cold-outreach", "campaign", "email"],
+  },
+  {
+    id: "specter-lead-research",
+    name: "Specter Lead Research & Enrichment",
+    category: "lead-gen",
+    description:
+      "Use when the user wants to find and enrich decision-makers at target companies, or build a qualified prospect list. Triggered by '/specter' lead research sequence.",
+    tools: ["web_search", "web_search_multiple", "scrape_url", "search_people", "search_companies", "enrich_lead", "lookup_leads", "search_memory", "get_company_profile", "save_lead", "save_memory"],
+    model: "sonnet",
+    maxTurns: 10,
+    tags: ["specter", "lead-research", "enrichment", "prospecting"],
+  },
 
   // ── Sales ──────────────────────────────────────────────────────────────────
   {
@@ -140,6 +162,39 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     model: "sonnet",
     maxTurns: 6,
     tags: ["objections", "negotiation", "sales"],
+  },
+  {
+    id: "striker-pre-call",
+    name: "Striker Pre-Call Blueprint",
+    category: "sales",
+    description:
+      "Use when the user wants to prepare for a sales call — generate a lead magnet and sales blueprint. Triggered by '/striker' pre-call sequence or mentions of 'pre-call,' 'call prep,' 'sales deck,' 'lead magnet for a call.'",
+    tools: ["web_search", "web_search_multiple", "scrape_url", "lookup_leads", "search_memory", "get_company_profile", "save_content", "save_memory"],
+    model: "sonnet",
+    maxTurns: 12,
+    tags: ["striker", "pre-call", "blueprint", "lead-magnet", "sales-deck"],
+  },
+  {
+    id: "striker-post-call",
+    name: "Striker Post-Call Deliverable",
+    category: "sales",
+    description:
+      "Use when the user wants to build a post-call deliverable — the 'we already started building for you' package. Triggered by '/striker' post-call sequence or mentions of 'post-call,' 'after the call,' 'call deliverable,' 'follow-up package.'",
+    tools: ["web_search", "web_search_multiple", "scrape_url", "lookup_leads", "search_memory", "get_company_profile", "save_content", "save_memory"],
+    model: "sonnet",
+    maxTurns: 12,
+    tags: ["striker", "post-call", "deliverable", "blueprint"],
+  },
+  {
+    id: "striker-follow-up",
+    name: "Striker Follow-Up Sequence",
+    category: "sales",
+    description:
+      "Use when the user wants to draft follow-up emails after a sales call — post-discovery, post-demo, re-engagement sequences. Triggered by '/striker' follow-up sequence.",
+    tools: ["web_search", "lookup_leads", "search_memory", "get_company_profile", "save_content"],
+    model: "sonnet",
+    maxTurns: 8,
+    tags: ["striker", "follow-up", "email", "sequence"],
   },
 
   // ── Content ────────────────────────────────────────────────────────────────

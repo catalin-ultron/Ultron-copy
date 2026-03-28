@@ -7,7 +7,7 @@ import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLA
 import { cn, formatCurrency } from "@/lib/utils";
 import { DEMO_DEALS } from "@/lib/demo-data";
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, Sparkles, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Settings, Briefcase, Megaphone, Building2, UserCheck, Cloud, Sparkles, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -820,10 +820,43 @@ function UpgradeModal({ open, onClose }: {
 }
 
 // ── Agent definitions for "/" slash commands ─────────────────────────────────
-const AGENTS = [
+const AGENTS: {
+  id: string;
+  label: string;
+  description: string;
+  icon: LucideIcon;
+  color: string;
+  examples: string[];
+  sequences?: { id: string; label: string; description: string; prompt: string }[];
+}[] = [
   { id: "cortex", label: "Cortex", description: "Research & intelligence", icon: Brain, color: "#A78BFA", examples: ["Research my competitors", "Analyze market trends", "Deep dive into industry"] },
-  { id: "specter", label: "Specter", description: "Outreach & lead generation", icon: Crosshair, color: "#60A5FA", examples: ["Find 10 SaaS leads in Austin", "Build a prospect list", "Enrich my contacts"] },
-  { id: "striker", label: "Striker", description: "Sales & deal tracking", icon: Swords, color: "#F59E0B", examples: ["Draft a cold email sequence", "Follow up on stale deals", "Create a pitch deck"] },
+  {
+    id: "specter",
+    label: "Specter",
+    description: "Outreach & lead generation",
+    icon: Crosshair,
+    color: "#60A5FA",
+    examples: ["Find 10 SaaS leads in Austin", "Build a prospect list", "Enrich my contacts"],
+    sequences: [
+      { id: "cold_outreach", label: "Cold Outreach Campaign", description: "Research prospects and craft personalized cold email sequence", prompt: "/specter Research the prospect and craft a personalized cold outreach sequence for " },
+      { id: "lead_research", label: "Lead Research & Enrichment", description: "Find and enrich decision-makers at target companies", prompt: "/specter Find and enrich decision-makers at " },
+      { id: "list_building", label: "Build Prospect List", description: "Build a qualified lead list matching your ICP", prompt: "/specter Build a qualified prospect list of companies matching my ICP in " },
+    ],
+  },
+  {
+    id: "striker",
+    label: "Striker",
+    description: "Sales & closing",
+    icon: Swords,
+    color: "#F59E0B",
+    examples: ["Prepare for a sales call", "Build a post-call deliverable", "Follow up after demo"],
+    sequences: [
+      { id: "pre_call", label: "Pre-Call Blueprint", description: "Generate lead magnet + sales blueprint for an upcoming call", prompt: "/striker Prepare a full pre-call package (lead magnet + sales blueprint) for my call with " },
+      { id: "post_call", label: "Post-Call Deliverable", description: "Build the \"we already started\" package after a call", prompt: "/striker Build a post-call deliverable package for my call with " },
+      { id: "follow_up", label: "Follow-Up Sequence", description: "Re-engage after a demo or discovery call", prompt: "/striker Draft a follow-up email sequence after my call with " },
+      { id: "deal_review", label: "Deal Review & Pipeline", description: "Review deal health and pipeline progress", prompt: "/striker Review my pipeline and flag deals that need attention" },
+    ],
+  },
   { id: "pulse", label: "Pulse", description: "Content & social media", icon: Activity, color: "#34D399", examples: ["Write a LinkedIn post", "Plan a content calendar", "Draft a newsletter"] },
   { id: "sentinel", label: "Sentinel", description: "Infrastructure & monitoring", icon: Shield, color: "#F87171", examples: ["Audit my website", "Check SSL certificates", "Monitor uptime"] },
 ];
@@ -963,11 +996,15 @@ function ExecutionPlanSteps({
   isStreaming,
   showElaborate,
   onElaborate,
+  userPlan,
+  onApprove,
 }: {
   content: string;
   isStreaming?: boolean;
   showElaborate: boolean;
   onElaborate?: () => void;
+  userPlan?: "free" | "max";
+  onApprove?: () => void;
 }) {
   const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
   const { intro, steps, expectedOutput } = parseAgentSteps(content);
@@ -1049,12 +1086,21 @@ function ExecutionPlanSteps({
       {!isStreaming && (
         <>
           <div className="flex items-center gap-4 mb-2">
-            <Link
-              href="/dashboard/settings"
-              className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors inline-flex items-center gap-1"
-            >
-              Upgrade to Max <ArrowRight className="w-3 h-3" />
-            </Link>
+            {userPlan === "max" && onApprove ? (
+              <button
+                onClick={onApprove}
+                className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors inline-flex items-center gap-1 font-medium"
+              >
+                Approve & Run <ArrowRight className="w-3 h-3" />
+              </button>
+            ) : (
+              <Link
+                href="/dashboard/settings"
+                className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors inline-flex items-center gap-1"
+              >
+                Upgrade to Max <ArrowRight className="w-3 h-3" />
+              </Link>
+            )}
             {showElaborate && onElaborate && (
               <button
                 onClick={onElaborate}
@@ -1084,11 +1130,15 @@ function ExecutionPlanMessage({
   isStreaming,
   planLevel,
   onElaborate,
+  userPlan,
+  onApprove,
 }: {
   content: string;
   isStreaming?: boolean;
   planLevel: number;
   onElaborate: () => void;
+  userPlan?: "free" | "max";
+  onApprove?: () => void;
 }) {
   // Level 1 = first plan, show elaborate button. Level 2+ = no elaborate button.
   const showElaborate = planLevel <= 1;
@@ -1099,6 +1149,8 @@ function ExecutionPlanMessage({
       isStreaming={isStreaming}
       showElaborate={showElaborate}
       onElaborate={onElaborate}
+      userPlan={userPlan}
+      onApprove={onApprove}
     />
   );
 }
@@ -1318,6 +1370,7 @@ export default function ChatInterface({
   const [slashOpen, setSlashOpen] = useState(false);
   const [slashFilter, setSlashFilter] = useState("");
   const [slashSelectedIdx, setSlashSelectedIdx] = useState(0);
+  const [slashSubMenu, setSlashSubMenu] = useState<string | null>(null);
   // Session header state
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [sessionTitle, setSessionTitle] = useState<string | null>(null);
@@ -2338,6 +2391,36 @@ export default function ChatInterface({
   function handleKeyDown(e: React.KeyboardEvent) {
     // Slash command navigation
     if (slashOpen) {
+      // Sub-menu navigation (Striker/Specter sequences)
+      if (slashSubMenu) {
+        const agent = AGENTS.find(a => a.id === slashSubMenu);
+        const seqs = agent?.sequences || [];
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          setSlashSelectedIdx(prev => Math.min(prev + 1, seqs.length - 1));
+          return;
+        }
+        if (e.key === "ArrowUp") {
+          e.preventDefault();
+          setSlashSelectedIdx(prev => Math.max(prev - 1, 0));
+          return;
+        }
+        if (e.key === "Enter" || e.key === "Tab") {
+          e.preventDefault();
+          if (seqs[slashSelectedIdx]) {
+            selectSlashSequence(seqs[slashSelectedIdx].prompt);
+          }
+          return;
+        }
+        if (e.key === "Escape") {
+          e.preventDefault();
+          setSlashSubMenu(null);
+          setSlashSelectedIdx(0);
+          return;
+        }
+        return;
+      }
+
       const filtered = AGENTS.filter(a =>
         !slashFilter || a.label.toLowerCase().includes(slashFilter.toLowerCase()) || a.description.toLowerCase().includes(slashFilter.toLowerCase())
       );
@@ -2371,11 +2454,27 @@ export default function ChatInterface({
     }
   }
 
-  function selectSlashAgent(agent: typeof AGENTS[0]) {
+  function selectSlashAgent(agent: typeof AGENTS[number]) {
+    // If agent has sequences, show sub-menu instead of closing
+    if (agent.sequences && agent.sequences.length > 0) {
+      setSlashSubMenu(agent.id);
+      setSlashSelectedIdx(0);
+      return;
+    }
     setSlashOpen(false);
+    setSlashSubMenu(null);
     setSlashFilter("");
     setSlashSelectedIdx(0);
     setInput(`/${agent.id} `);
+    setTimeout(() => textareaRef.current?.focus(), 0);
+  }
+
+  function selectSlashSequence(prompt: string) {
+    setSlashOpen(false);
+    setSlashSubMenu(null);
+    setSlashFilter("");
+    setSlashSelectedIdx(0);
+    setInput(prompt);
     setTimeout(() => textareaRef.current?.focus(), 0);
   }
 
@@ -2765,12 +2864,14 @@ export default function ChatInterface({
                   {msg.content ? (
                     msg.role === "assistant" ? (
                       <>
-                        {userPlan === "free" && isExecutionPlan(msg.content) ? (
+                        {isExecutionPlan(msg.content) ? (
                           <ExecutionPlanMessage
                             content={msg.content}
                             isStreaming={isMsgStreaming}
                             planLevel={getPlanLevel(msg.id)}
                             onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
+                            userPlan={userPlan}
+                            onApprove={() => sendMessage("Approved. Execute this plan.")}
                           />
                         ) : (
                           <ClaudeCodeMessage
@@ -3103,6 +3204,7 @@ export default function ChatInterface({
                     } else if (slashOpen && !val.startsWith("/")) {
                       setSlashOpen(false);
                       setSlashFilter("");
+                      setSlashSubMenu(null);
                     }
                   }}
                   onKeyDown={handleKeyDown}
@@ -3178,6 +3280,54 @@ export default function ChatInterface({
 
               {/* Slash command agent selector */}
               {slashOpen && (() => {
+                // Sub-menu mode — show sequences for the selected agent
+                if (slashSubMenu) {
+                  const agent = AGENTS.find(a => a.id === slashSubMenu);
+                  if (!agent?.sequences) return null;
+                  const AgentIcon = agent.icon;
+                  return (
+                    <div className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+                      <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.08)] flex items-center gap-2.5">
+                        <div className="w-6 h-6 rounded-lg bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center flex-shrink-0">
+                          <AgentIcon className="w-3 h-3 text-[rgba(255,255,255,0.7)]" />
+                        </div>
+                        <span className="text-sm font-semibold text-white">{agent.label}</span>
+                        <span className="text-xs text-[rgba(255,255,255,0.3)]">— {agent.description}</span>
+                      </div>
+                      {agent.sequences.map((seq, i) => (
+                        <button
+                          key={seq.id}
+                          type="button"
+                          onClick={() => selectSlashSequence(seq.prompt)}
+                          className={cn(
+                            "w-full flex items-start gap-3 px-4 py-3 text-left transition-colors",
+                            i === slashSelectedIdx ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]",
+                          )}
+                          onMouseEnter={() => setSlashSelectedIdx(i)}
+                        >
+                          <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)] mt-0.5 flex-shrink-0" />
+                          <div className="flex-1 min-w-0">
+                            <span className="text-sm font-medium text-white block">{seq.label}</span>
+                            <span className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5 block">{seq.description}</span>
+                          </div>
+                          {i === slashSelectedIdx && (
+                            <span className="text-[10px] text-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.12)] rounded-md px-2 py-0.5 flex-shrink-0 font-medium mt-0.5">Enter</span>
+                          )}
+                        </button>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={() => { setSlashSubMenu(null); setSlashSelectedIdx(0); }}
+                        className="w-full flex items-center gap-2 px-4 py-2.5 text-left border-t border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.03)] transition-colors"
+                      >
+                        <ArrowLeft className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                        <span className="text-xs text-[rgba(255,255,255,0.35)]">Back to agents</span>
+                      </button>
+                    </div>
+                  );
+                }
+
+                // Main agent list
                 const filtered = AGENTS.filter(a => !slashFilter || a.label.toLowerCase().includes(slashFilter.toLowerCase()) || a.description.toLowerCase().includes(slashFilter.toLowerCase()) || a.id.includes(slashFilter.toLowerCase()));
                 return (
                 <div className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
@@ -3207,7 +3357,10 @@ export default function ChatInterface({
                             </div>
                             <span className="text-xs text-[rgba(255,255,255,0.45)] mt-0.5 block">{agent.description}</span>
                           </div>
-                          {i === slashSelectedIdx && (
+                          {agent.sequences && (
+                            <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.2)] flex-shrink-0" />
+                          )}
+                          {!agent.sequences && i === slashSelectedIdx && (
                             <span className="text-[10px] text-[rgba(255,255,255,0.3)] border border-[rgba(255,255,255,0.12)] rounded-md px-2 py-0.5 flex-shrink-0 font-medium">Enter</span>
                           )}
                         </button>

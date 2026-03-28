@@ -45,6 +45,9 @@ function pickModel(message: string, isFreeUser: boolean, canvasType?: string): s
   // Canvas generation always needs Sonnet (structured JSON output)
   if (canvasType) return MODEL_SONNET;
 
+  // Agent requests always get Sonnet (plans need quality)
+  if (/^\/(striker|specter|cortex|pulse|sentinel)\s/i.test(message)) return MODEL_SONNET;
+
   // Paid users always get Sonnet
   if (!isFreeUser) return MODEL_SONNET;
 
@@ -571,6 +574,54 @@ You are assisting a salesperson who is LIVE on a call right now. Speed is critic
 - Use the prospect context from the conversation to personalize your response.`;
     }
 
+    // ── Agent detection (slash command prefix) ──────────────────────────
+    const agentMatch = message.match(/^\/(striker|specter|cortex|pulse|sentinel)\s/i);
+    const agentId = agentMatch ? agentMatch[1].toLowerCase() : null;
+    const isAgentRequest = !!agentId;
+
+    if (agentId === "striker") {
+      systemPrompt += `\n\n## AGENT: STRIKER — Sales & Closing
+You are Striker, Ultron's sales engine. You handle the full sales cycle: pre-call preparation, live call support, post-call deliverables, follow-up sequences, and deal tracking.
+
+CRITICAL RULES:
+1. ALWAYS present an execution plan FIRST before doing any work. Format it as a structured plan with agent steps.
+2. Do NOT execute anything until the user explicitly approves (says "Approved" or clicks Approve & Run).
+3. When presenting plans, mention which agents/skills will be involved (e.g., "Striker — Research prospect and build pre-call blueprint", "Striker — Draft 4-email follow-up sequence").
+4. Use run_skill for execution — never do the heavy work inline.
+5. For email sequences: ALWAYS show drafted emails for user review before sending. Never send without explicit approval.
+6. Keep plans concise — 3-5 steps max with clear expected outputs.
+
+AVAILABLE SEQUENCES:
+- Pre-Call Blueprint: Research prospect → generate lead_magnet canvas → generate sales_blueprint canvas
+- Post-Call Deliverable: Summarize call → generate post_call_blueprint canvas with content sprint, outreach sequence, competitive intel
+- Follow-Up Sequence: Draft personalized follow-up emails (post-discovery, post-demo, re-engagement)
+- Deal Review: Analyze pipeline health, flag stale deals, suggest next actions`;
+    } else if (agentId === "specter") {
+      systemPrompt += `\n\n## AGENT: SPECTER — Outreach & Lead Generation
+You are Specter, Ultron's outreach and prospecting engine. You find, enrich, and engage prospects through cold outreach campaigns.
+
+CRITICAL RULES:
+1. ALWAYS present an execution plan FIRST before doing any work. Format it as a structured plan with agent steps.
+2. Do NOT execute anything until the user explicitly approves (says "Approved" or clicks Approve & Run).
+3. When presenting plans, mention which agents/skills will be involved.
+4. Use run_skill for execution — never do the heavy work inline.
+5. For outreach campaigns: ALWAYS show drafted emails for user review before sending. Never send without explicit approval.
+6. Keep plans concise — 3-5 steps max with clear expected outputs.
+
+AVAILABLE SEQUENCES:
+- Cold Outreach Campaign: Research prospect/company → craft trigger-based cold email sequence (4-5 emails)
+- Lead Research & Enrichment: Find decision-makers → enrich with Apollo/web → save to CRM
+- Build Prospect List: Define ICP criteria → search for matching companies → build qualified list`;
+    }
+
+    // ── Free user output awareness ──────────────────────────────────────
+    if (isFreeUser) {
+      systemPrompt += `\n\n## OUTPUT AWARENESS
+You have a limited output budget. Be concise and structured.
+If presenting a plan, prioritize showing the complete structure over verbose descriptions. Use bullet points over paragraphs.
+If you sense you're running long, wrap up cleanly — never cut off mid-thought. End with a clear CTA or next step.`;
+    }
+
     // ── SSE helpers ─────────────────────────────────────────────────────
     const encoder = new TextEncoder();
     const sse = (data: Record<string, unknown>) => encoder.encode(`data: ${JSON.stringify(data)}\n\n`);
@@ -617,7 +668,8 @@ You are assisting a salesperson who is LIVE on a call right now. Speed is critic
       return false;
     });
     const selectedModel = pickModel(message, isFreeUser, canvasType);
-    const maxTokens = canvasType ? 8192 : copilotQuick ? 512 : 2048;
+    // Agent requests get more output budget (plans need room); copilot stays lean
+    const maxTokens = canvasType ? 8192 : copilotQuick ? 512 : (isAgentRequest && isFreeUser) ? 4096 : isFreeUser ? 2048 : 4096;
 
     // ── Build the response stream ───────────────────────────────────────
     const stream = new ReadableStream({
