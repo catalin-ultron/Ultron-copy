@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 
 const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
 const CanvasBlock = lazy(() => import("@/components/canvas/CanvasBlock"));
+const BrainGraph = lazy(() => import("@/components/BrainGraph"));
 import MarkdownContent from "@/components/MarkdownContent";
 import { formatRelativeTime, formatCurrency } from "@/lib/utils";
 import { Deal, Profile, CreditTransaction } from "@/lib/supabase";
@@ -297,7 +298,7 @@ interface AgentActivitySidebarProps {
 
 // ── Top-level panel tabs ──────────────────────────────────────────────────
 
-type PanelTab = "activity" | "canvas" | "builder" | "scheduled" | "deals" | "settings";
+type PanelTab = "activity" | "canvas" | "builder" | "scheduled" | "deals" | "settings" | "brain";
 
 type RevenueMetrics = {
   mrr: number;
@@ -705,9 +706,9 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     };
   }, []);
 
-  // Notify parent when canvas or builder tab is active (for layout expansion)
+  // Notify parent when canvas, builder, or brain tab is active (for layout expansion)
   useEffect(() => {
-    onBuilderActiveChange?.(panelTab === "canvas" || panelTab === "builder");
+    onBuilderActiveChange?.(panelTab === "canvas" || panelTab === "builder" || panelTab === "brain");
   }, [panelTab, onBuilderActiveChange]);
 
   // Auto-switch to canvas tab when first deliverable arrives (once only)
@@ -887,21 +888,31 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           )}
         </button>
         <button
-          onClick={() => setPanelTab("scheduled")}
+          onClick={() => setPanelTab("brain")}
           className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
-            panelTab === "scheduled"
+            panelTab === "brain"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
               : "text-[rgba(255,255,255,0.65)] hover:text-white"
           }`}
         >
-          {panelTab === "scheduled" && (
-            <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
+          {panelTab === "brain" && (
+            <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse" />
           )}
-          Schedule
+          Brain
+        </button>
+        <div className="flex-1" />
+        <button
+          onClick={() => setPanelTab("scheduled")}
+          className={`relative flex items-center justify-center p-1.5 rounded-lg transition-all ${
+            panelTab === "scheduled"
+              ? "text-white bg-[rgba(255,255,255,0.08)]"
+              : "text-[rgba(255,255,255,0.45)] hover:text-white"
+          }`}
+          title="Schedule"
+        >
+          <Clock className="w-3.5 h-3.5" />
           {scheduledTasks.filter(t => t.enabled).length > 0 && panelTab !== "scheduled" && (
-            <span className="text-[10px] font-medium text-[rgba(255,255,255,0.5)] tabular-nums">
-              {scheduledTasks.filter(t => t.enabled).length}
-            </span>
+            <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-blue-500" />
           )}
         </button>
         {builderContent && (
@@ -916,7 +927,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             Builder
           </button>
         )}
-        <div className="flex-1" />
         <button
           onClick={() => setPanelTab("settings")}
           className={`flex items-center justify-center p-1.5 rounded-lg transition-all ${
@@ -1734,6 +1744,17 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           </div>
         );
       })()}
+
+      {/* ─── BRAIN VIEW ─── */}
+      {panelTab === "brain" && (
+        <Suspense fallback={
+          <div className="flex-1 flex items-center justify-center">
+            <div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-purple-500 rounded-full animate-spin" />
+          </div>
+        }>
+          <BrainGraph />
+        </Suspense>
+      )}
 
       {/* ─── SETTINGS VIEW ─── */}
       {panelTab === "settings" && (
