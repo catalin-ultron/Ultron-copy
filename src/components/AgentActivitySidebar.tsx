@@ -390,6 +390,34 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     return () => { supabase.removeChannel(channel); };
   }, [userId, fetchDeals]);
 
+  // ── Realtime subscription for scheduled tasks ──
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel("scheduled-tasks-realtime")
+      .on(
+        "postgres_changes" as never,
+        { event: "*", schema: "public", table: "scheduled_tasks", filter: `user_id=eq.${userId}` },
+        () => { fetchScheduledTasks(); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [userId, fetchScheduledTasks]);
+
+  // ── Realtime subscription for credit transactions ──
+  useEffect(() => {
+    if (!userId) return;
+    const channel = supabase
+      .channel("credits-realtime")
+      .on(
+        "postgres_changes" as never,
+        { event: "INSERT", schema: "public", table: "credit_transactions", filter: `user_id=eq.${userId}` },
+        () => { if (panelTab === "settings") fetchSettings(); }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [userId, panelTab, fetchSettings]);
+
   // ── Scheduled tasks state ──
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
   const [scheduledLoading, setScheduledLoading] = useState(false);
