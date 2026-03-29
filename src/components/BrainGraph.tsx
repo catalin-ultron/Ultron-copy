@@ -762,7 +762,7 @@ export default function BrainGraph() {
         <div className="relative flex items-center">
           <button
             onClick={() => { setViewMode("graph"); setUltronDropdownOpen(false); }}
-            className={`flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-l-lg text-[11px] transition-all ${
+            className={`flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 h-[30px] rounded-l-lg text-[11px] transition-all ${
               viewMode === "graph"
                 ? "bg-[rgba(255,255,255,0.08)] text-white"
                 : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
@@ -773,7 +773,7 @@ export default function BrainGraph() {
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); setUltronDropdownOpen(!ultronDropdownOpen); }}
-            className={`flex items-center px-1.5 py-1.5 rounded-r-lg text-[11px] transition-all ${
+            className={`flex items-center px-1.5 py-1.5 h-[30px] rounded-r-lg text-[11px] transition-all ${
               viewMode === "graph"
                 ? "bg-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.12)]"
                 : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"

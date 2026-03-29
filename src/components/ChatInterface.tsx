@@ -7,7 +7,7 @@ import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLA
 import { cn } from "@/lib/utils";
 // Demo data removed — deals now shown in sidebar Deals tab
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Briefcase, Megaphone, Building2, UserCheck, Cloud, PlusCircle, User, Terminal, Boxes, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Briefcase, Megaphone, Building2, UserCheck, Cloud, PlusCircle, User, Terminal, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -548,21 +548,6 @@ function OnboardingWizard({ open, onClose, firstName, onOpenProfile, onOpenTempl
       helperLine: "Best for: deeper research, multi-step tasks, prospecting, and agent workflows",
       buttonLabel: "Learn Agent Commands",
       action: () => { onClose(); onOpenSlash(); },
-    },
-    {
-      icon: Boxes,
-      title: "Build and deliver agent systems",
-      subtitle: "Create blueprints, deploy agents, and deliver work to clients",
-      description: "If you want to build and deliver agent systems:",
-      bullets: [
-        "Go to the Agents tab",
-        "Create a blueprint based on your client needs",
-        "Use the Request for Proposal builder to gather requirements",
-        "Finalize the spec and deploy the system",
-      ],
-      footer: "Once deployed, I can help spawn specialized subagents that run on demand. You can generate deliverables, share them through the client portal, and manage work from one place. This is how you turn Ultron into your operating layer for the businesses you serve.",
-      buttonLabel: "Go to Agents",
-      action: () => { onClose(); router.push("/dashboard/agents"); },
     },
     {
       icon: Newspaper,
