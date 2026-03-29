@@ -743,9 +743,9 @@ export default function BrainGraph() {
   return (
     <div className="flex flex-col h-full bg-[#0d0d0d]">
       {/* ── Horizontal top bar ── */}
-      <div className="flex items-center gap-1 px-3 py-2 border-b border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] shrink-0">
+      <div className="flex items-center gap-1 px-2 sm:px-3 py-2 border-b border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] shrink-0 overflow-x-auto">
         {/* Search */}
-        <div className="relative w-48">
+        <div className="relative min-w-[120px] flex-1 max-w-[200px]">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
           <input
             type="text"
@@ -756,20 +756,20 @@ export default function BrainGraph() {
           />
         </div>
 
-        <div className="w-px h-5 bg-[rgba(255,255,255,0.06)] mx-1" />
+        <div className="w-px h-5 bg-[rgba(255,255,255,0.06)] mx-0.5 sm:mx-1 shrink-0" />
 
         {/* Ultron's Brain — tab button separate from dropdown chevron */}
-        <div className="relative flex items-center">
+        <div className="relative flex items-center shrink-0">
           <button
             onClick={() => { setViewMode("graph"); setUltronDropdownOpen(false); }}
-            className={`flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 h-[30px] rounded-l-lg text-[11px] transition-all ${
+            className={`flex items-center gap-1 sm:gap-1.5 pl-2 sm:pl-3 pr-1 sm:pr-1.5 py-1.5 h-[30px] rounded-l-lg text-[11px] transition-all whitespace-nowrap ${
               viewMode === "graph"
                 ? "bg-[rgba(255,255,255,0.08)] text-white"
                 : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
             }`}
           >
-            <Brain className="w-3.5 h-3.5" />
-            Ultron&apos;s Brain
+            <Brain className="w-3.5 h-3.5 shrink-0" />
+            <span className="hidden sm:inline">Ultron&apos;s Brain</span>
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); setUltronDropdownOpen(!ultronDropdownOpen); }}
@@ -822,28 +822,28 @@ export default function BrainGraph() {
         {/* Your Memories button */}
         <button
           onClick={() => { setViewMode("memories"); setUltronDropdownOpen(false); }}
-          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] transition-all ${
+          className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] transition-all shrink-0 whitespace-nowrap ${
             viewMode === "memories"
               ? "bg-[rgba(255,255,255,0.08)] text-white"
               : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
           }`}
         >
-          <HardDrive className="w-3.5 h-3.5" />
-          Your Memories
+          <HardDrive className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden sm:inline">Your Memories</span>
           {memories.length > 0 && (
             <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">{memories.length}</span>
           )}
         </button>
 
-        <div className="flex-1" />
+        <div className="flex-1 min-w-0" />
 
         {/* Add Note */}
         <button
           onClick={() => setAddNoteOpen(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
+          className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all shrink-0 whitespace-nowrap"
         >
-          <Plus className="w-3.5 h-3.5" />
-          Add Note
+          <Plus className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden sm:inline">Add Note</span>
         </button>
       </div>
 
