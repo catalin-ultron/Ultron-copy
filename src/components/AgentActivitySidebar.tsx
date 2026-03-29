@@ -1759,7 +1759,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             <div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-purple-500 rounded-full animate-spin" />
           </div>
         }>
-          <BrainGraph isWorking={justDispatched} />
+          <BrainGraph />
         </Suspense>
       )}
 
