@@ -3615,9 +3615,15 @@ export default function ChatInterface({
                   <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
                     <span className="text-sm font-semibold text-white">Attach Memory</span>
                     <div className="flex-1" />
-                    <Link href="/dashboard/memory" className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium">
+                    <button
+                      onClick={() => {
+                        setMemoryPanelOpen(false);
+                        window.dispatchEvent(new CustomEvent("ultron:switch-brain-memories"));
+                      }}
+                      className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium"
+                    >
                       Go to Memory
-                    </Link>
+                    </button>
                   </div>
                   <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
                     <input

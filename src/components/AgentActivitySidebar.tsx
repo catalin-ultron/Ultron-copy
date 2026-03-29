@@ -711,6 +711,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     onBuilderActiveChange?.(panelTab === "canvas" || panelTab === "builder" || panelTab === "brain");
   }, [panelTab, onBuilderActiveChange]);
 
+  // Listen for "Go to Memory" event from ChatInterface
+  useEffect(() => {
+    const handler = () => setPanelTab("brain");
+    window.addEventListener("ultron:switch-brain-memories", handler);
+    return () => window.removeEventListener("ultron:switch-brain-memories", handler);
+  }, []);
+
   // Auto-switch to canvas tab when first deliverable arrives (once only)
   const hasAutoSwitchedRef = useRef(false);
   useEffect(() => {

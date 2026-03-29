@@ -311,6 +311,13 @@ export default function BrainGraph() {
     setGraphData(generateMockBrainData());
   }, []);
 
+  // Listen for "Go to Memory" from ChatInterface — switch to memories view
+  useEffect(() => {
+    const handler = () => setViewMode("memories");
+    window.addEventListener("ultron:switch-brain-memories", handler);
+    return () => window.removeEventListener("ultron:switch-brain-memories", handler);
+  }, []);
+
   // Keep simulation alive — gentle continuous movement like Obsidian
   useEffect(() => {
     const interval = setInterval(() => {
