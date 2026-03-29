@@ -817,7 +817,14 @@ const AGENTS: {
   examples: string[];
   sequences?: { id: string; label: string; description: string; prompt: string }[];
 }[] = [
-  { id: "cortex", label: "Cortex", description: "Research & intelligence", icon: Brain, color: "#A78BFA", examples: ["Research my competitors", "Analyze market trends", "Deep dive into industry"] },
+  { id: "cortex", label: "Cortex", description: "Research & intelligence", icon: Brain, color: "#A78BFA", examples: ["Research my competitors", "Analyze market trends", "Deep dive into industry"],
+    sequences: [
+      { id: "competitor_analysis", label: "Competitor Deep Dive", description: "Full competitive analysis with positioning, pricing, and weaknesses", prompt: "/cortex Run a deep competitive analysis on " },
+      { id: "market_research", label: "Market Intelligence Report", description: "Analyze market trends, opportunities, and threats in your space", prompt: "/cortex Research the market landscape and emerging trends for " },
+      { id: "company_research", label: "Company Research & Intel", description: "Research a company's tech stack, funding, team, and pain points", prompt: "/cortex Deep research on this company before outreach: " },
+      { id: "icp_analysis", label: "ICP & Buyer Persona Analysis", description: "Analyze your ideal customer profile and buying patterns", prompt: "/cortex Analyze and refine my ideal customer profile based on " },
+    ],
+  },
   {
     id: "specter",
     label: "Specter",
@@ -845,8 +852,22 @@ const AGENTS: {
       { id: "deal_review", label: "Deal Review & Pipeline", description: "Review deal health and pipeline progress", prompt: "/striker Review my pipeline and flag deals that need attention" },
     ],
   },
-  { id: "pulse", label: "Pulse", description: "Content & social media", icon: Activity, color: "#34D399", examples: ["Write a LinkedIn post", "Plan a content calendar", "Draft a newsletter"] },
-  { id: "sentinel", label: "Sentinel", description: "Infrastructure & monitoring", icon: Shield, color: "#F87171", examples: ["Audit my website", "Check SSL certificates", "Monitor uptime"] },
+  { id: "pulse", label: "Pulse", description: "Content & social media", icon: Activity, color: "#34D399", examples: ["Write a LinkedIn post", "Plan a content calendar", "Draft a newsletter"],
+    sequences: [
+      { id: "linkedin_post", label: "LinkedIn Post", description: "Write a scroll-stopping LinkedIn post on a topic", prompt: "/pulse Write a LinkedIn post about " },
+      { id: "content_calendar", label: "Content Calendar", description: "Plan a week or month of content across channels", prompt: "/pulse Create a content calendar for " },
+      { id: "newsletter", label: "Newsletter Draft", description: "Draft an engaging newsletter for your audience", prompt: "/pulse Draft a newsletter about " },
+      { id: "social_campaign", label: "Social Media Campaign", description: "Plan a multi-platform social campaign", prompt: "/pulse Plan a social media campaign for " },
+    ],
+  },
+  { id: "sentinel", label: "Sentinel", description: "Infrastructure & monitoring", icon: Shield, color: "#F87171", examples: ["Audit my website", "Check SSL certificates", "Monitor uptime"],
+    sequences: [
+      { id: "site_audit", label: "Website Audit", description: "Run a full audit on performance, SEO, and security", prompt: "/sentinel Run a full website audit on " },
+      { id: "infra_check", label: "Infrastructure Health Check", description: "Check DNS, SSL, uptime, and server configuration", prompt: "/sentinel Run an infrastructure health check for " },
+      { id: "security_scan", label: "Security Assessment", description: "Identify vulnerabilities and security gaps", prompt: "/sentinel Run a security assessment on " },
+      { id: "monitoring_setup", label: "Monitoring Setup", description: "Design a monitoring and alerting strategy", prompt: "/sentinel Design a monitoring setup for " },
+    ],
+  },
 ];
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
