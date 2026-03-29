@@ -80,7 +80,12 @@ function generateMockBrainData(): GraphData {
       "trial-closes", "negotiation-plays", "pipeline-management", "lead-scoring",
       "deal-velocity", "forecasting", "crm-best-practices", "social-selling",
       "referral-strategies", "account-mapping", "value-propositions", "demo-techniques",
-      "proposal-writing", "contract-negotiation",
+      "proposal-writing", "contract-negotiation", "territory-planning", "quota-management",
+      "sales-enablement", "buyer-personas", "champion-building", "multi-threading",
+      "enterprise-sales-cycles", "proof-of-concept", "roi-calculators", "case-studies",
+      "win-loss-analysis", "sales-methodology", "spin-selling", "challenger-sale",
+      "sandler-method", "gap-selling", "command-of-message", "mutual-action-plans",
+      "sales-compensation", "sdr-playbook", "ae-playbook", "renewals-strategy",
     ],
     marketing: [
       "content-strategy", "copywriting-frameworks", "aida-model", "pas-framework",
@@ -90,6 +95,12 @@ function generateMockBrainData(): GraphData {
       "drip-campaigns", "ab-testing", "conversion-optimization", "landing-pages",
       "brand-positioning", "competitor-analysis", "market-research", "influencer-marketing",
       "paid-advertising", "google-ads", "meta-ads", "retargeting",
+      "content-distribution", "thought-leadership", "podcast-marketing", "webinar-funnels",
+      "community-building", "viral-loops", "referral-programs", "product-led-growth",
+      "demand-generation", "account-based-marketing", "intent-data", "lead-magnets",
+      "marketing-attribution", "funnel-analytics", "cohort-analysis", "customer-acquisition-cost",
+      "lifetime-value", "brand-storytelling", "visual-content", "video-marketing",
+      "ugc-strategy", "affiliate-marketing", "press-releases", "media-outreach",
     ],
     operations: [
       "project-management", "agile-methodology", "scrum-framework", "kanban-systems",
@@ -97,37 +108,71 @@ function generateMockBrainData(): GraphData {
       "team-productivity", "meeting-frameworks", "async-communication", "documentation",
       "sop-creation", "quality-assurance", "vendor-management", "supply-chain",
       "inventory-management", "logistics", "resource-allocation", "capacity-planning",
+      "incident-management", "post-mortems", "runbook-creation", "service-level-agreements",
+      "change-management-ops", "compliance-frameworks", "risk-assessment", "business-continuity",
+      "data-governance", "security-protocols", "access-management", "audit-trails",
+      "performance-monitoring", "cost-optimization", "infrastructure-planning", "scaling-operations",
+      "customer-support-ops", "ticket-management", "knowledge-base-design", "onboarding-systems",
     ],
     finance: [
       "financial-modeling", "unit-economics", "pricing-strategies", "revenue-models",
       "cash-flow-management", "budgeting", "financial-forecasting", "tax-planning",
       "expense-optimization", "payment-processing", "invoicing", "accounts-receivable",
       "profit-margins", "break-even-analysis", "valuation-methods", "cap-table",
+      "financial-reporting", "balance-sheet-analysis", "income-statement", "cash-flow-statement",
+      "working-capital", "debt-management", "equity-financing", "convertible-notes",
+      "safe-agreements", "revenue-recognition", "deferred-revenue", "mrr-calculation",
+      "arr-tracking", "churn-rate-analysis", "expansion-revenue", "net-dollar-retention",
+      "payroll-management", "benefits-administration", "stock-options", "409a-valuation",
+      "transfer-pricing", "international-taxation", "audit-preparation", "financial-compliance",
     ],
     fundraising: [
       "pitch-deck-structure", "investor-outreach", "term-sheets", "due-diligence",
       "pre-seed-strategy", "seed-round", "series-a-prep", "venture-capital",
       "angel-investors", "crowdfunding", "revenue-based-financing", "grants",
       "investor-relations", "board-management", "exit-strategies", "ipo-readiness",
+      "fundraising-timeline", "warm-introductions", "cold-investor-emails", "data-room-setup",
+      "financial-projections", "market-sizing", "tam-sam-som", "competitive-landscape",
+      "founder-story", "traction-metrics", "unit-economics-pitch", "cap-table-management",
+      "post-money-valuation", "pre-money-valuation", "dilution-modeling", "pro-rata-rights",
+      "bridge-rounds", "extension-rounds", "secondary-sales", "spv-structure",
+      "venture-debt", "strategic-investors", "corporate-vc", "accelerator-programs",
     ],
     automation: [
       "workflow-automation", "zapier-integrations", "n8n-workflows", "api-integrations",
       "chatbot-design", "ai-agents", "data-pipelines", "etl-processes",
       "scheduling-automation", "email-automation", "crm-automation", "reporting-automation",
       "no-code-tools", "low-code-platforms", "webhook-design", "event-driven-architecture",
+      "robotic-process-automation", "document-processing", "ocr-automation", "form-automation",
+      "notification-systems", "alert-pipelines", "monitoring-automation", "log-analysis",
+      "ci-cd-pipelines", "deployment-automation", "infrastructure-as-code", "terraform",
+      "docker-orchestration", "kubernetes-basics", "serverless-functions", "edge-computing",
+      "ai-workflow-orchestration", "prompt-engineering", "llm-fine-tuning", "rag-systems",
+      "vector-databases", "embedding-pipelines", "model-evaluation", "ai-safety-guardrails",
     ],
     "product-design": [
       "user-research", "persona-creation", "journey-mapping", "wireframing",
       "prototyping", "usability-testing", "design-systems", "component-libraries",
       "color-theory", "typography", "layout-principles", "responsive-design",
       "accessibility", "micro-interactions", "onboarding-flows", "feature-prioritization",
+      "design-sprints", "design-thinking", "jobs-to-be-done", "outcome-driven-innovation",
+      "information-architecture", "navigation-patterns", "search-ux", "filter-ux",
+      "mobile-first-design", "progressive-disclosure", "empty-states", "error-handling-ux",
+      "loading-states", "skeleton-screens", "animation-principles", "motion-design",
+      "dark-mode-design", "theming-systems", "icon-design", "illustration-style",
+      "data-visualization", "dashboard-design", "table-design", "chart-best-practices",
     ],
     leadership: [
       "team-building", "hiring-frameworks", "interview-techniques", "onboarding-programs",
       "performance-reviews", "feedback-culture", "conflict-resolution", "delegation",
       "decision-making", "strategic-planning", "vision-setting", "culture-building",
       "remote-team-management", "cross-functional-leadership", "executive-communication",
-      "change-management",
+      "change-management", "coaching-skills", "mentorship-programs", "succession-planning",
+      "diversity-inclusion", "psychological-safety", "team-motivation", "recognition-systems",
+      "goal-alignment", "one-on-ones", "skip-levels", "all-hands-meetings",
+      "crisis-leadership", "stakeholder-management", "board-communication", "investor-updates",
+      "founder-mental-health", "work-life-balance", "time-management", "energy-management",
+      "public-speaking", "thought-leadership-building", "personal-branding", "networking-strategy",
     ],
   };
 
@@ -164,10 +209,10 @@ function generateMockBrainData(): GraphData {
       // Link to hub
       links.push({ source: hubId, target: nodeId, strength: 0.6 + Math.random() * 0.4 });
 
-      // Random cross-links within same category (30% chance)
+      // Random cross-links within same category
       const sameCatNodes = nodes.filter(n => n.category === category && n.id !== nodeId && n.id !== hubId);
       for (const other of sameCatNodes) {
-        if (Math.random() < 0.15) {
+        if (Math.random() < 0.2) {
           links.push({ source: nodeId, target: other.id, strength: 0.2 + Math.random() * 0.3 });
         }
       }
@@ -175,28 +220,21 @@ function generateMockBrainData(): GraphData {
   }
 
   // Cross-category links (semantic relationships)
-  const crossLinks: [string, string][] = [
-    ["sales", "marketing"],
-    ["sales", "finance"],
-    ["marketing", "product-design"],
-    ["operations", "automation"],
-    ["finance", "fundraising"],
-    ["leadership", "operations"],
-    ["automation", "marketing"],
-    ["fundraising", "finance"],
-    ["leadership", "sales"],
-    ["product-design", "operations"],
-  ];
-
-  for (const [catA, catB] of crossLinks) {
-    const nodesA = nodes.filter(n => n.category === catA && n.id.startsWith("l1-") && !n.id.includes("hub"));
-    const nodesB = nodes.filter(n => n.category === catB && n.id.startsWith("l1-") && !n.id.includes("hub"));
-    // Create 3-6 cross-links between each pair
-    const numLinks = 3 + Math.floor(Math.random() * 4);
-    for (let i = 0; i < numLinks && nodesA.length > 0 && nodesB.length > 0; i++) {
-      const a = nodesA[Math.floor(Math.random() * nodesA.length)];
-      const b = nodesB[Math.floor(Math.random() * nodesB.length)];
-      links.push({ source: a.id, target: b.id, strength: 0.1 + Math.random() * 0.2 });
+  // Cross-category links — every pair gets some connections
+  const allCats = Object.keys(subcategories);
+  for (let i = 0; i < allCats.length; i++) {
+    for (let j = i + 1; j < allCats.length; j++) {
+      const catA = allCats[i];
+      const catB = allCats[j];
+      const nodesA = nodes.filter(n => n.category === catA && n.id.startsWith("l1-") && !n.id.includes("hub"));
+      const nodesB = nodes.filter(n => n.category === catB && n.id.startsWith("l1-") && !n.id.includes("hub"));
+      // 4-10 cross-links per category pair
+      const numLinks = 4 + Math.floor(Math.random() * 7);
+      for (let k = 0; k < numLinks && nodesA.length > 0 && nodesB.length > 0; k++) {
+        const a = nodesA[Math.floor(Math.random() * nodesA.length)];
+        const b = nodesB[Math.floor(Math.random() * nodesB.length)];
+        links.push({ source: a.id, target: b.id, strength: 0.08 + Math.random() * 0.15 });
+      }
     }
   }
 
@@ -208,12 +246,23 @@ function generateMockBrainData(): GraphData {
     "Team standup notes", "Partnership exploration", "Content calendar planning",
     "Sales pipeline review", "Competitive intelligence", "Feature prioritization",
     "Board deck preparation", "User feedback synthesis", "Growth experiments",
+    "Customer onboarding optimization", "Retention strategy brainstorm", "Quarterly OKR review",
+    "Competitor teardown session", "Brand voice workshop", "Pricing A/B test results",
+    "Engineering sprint planning", "Design review feedback", "GTM strategy discussion",
+    "Channel partner evaluation", "International expansion plan", "Compliance audit prep",
+    "Tech stack migration plan", "API integration roadmap", "Support ticket analysis",
+    "NPS survey deep dive", "Churn prediction modeling", "Revenue forecast update",
+    "Investor Q&A preparation", "Advisory board meeting", "Product demo feedback",
   ];
 
   const l2Notes = [
     "My sales playbook", "Competitor pricing notes", "Meeting with Alex Estner",
     "Industry trends 2026", "Customer interviews summary", "Campaign ideas",
     "Revenue targets", "Tech stack decisions", "Hiring criteria",
+    "Onboarding checklist", "KPI dashboard requirements", "Culture manifesto draft",
+    "Partnership framework", "Pricing tiers breakdown", "Customer segmentation model",
+    "Email sequence templates", "Landing page wireframes", "Investor deck notes",
+    "Market sizing research", "Product-market fit metrics", "Growth model assumptions",
   ];
 
   for (let i = 0; i < l2Conversations.length; i++) {
@@ -429,10 +478,10 @@ export default function BrainGraph() {
     ctx.moveTo(sx, sy);
     ctx.lineTo(tx, ty);
     ctx.strokeStyle = isHighlighted
-      ? "rgba(255,255,255,0.25)"
+      ? "rgba(255,255,255,0.35)"
       : hoveredNode
-        ? "rgba(255,255,255,0.02)"
-        : "rgba(255,255,255,0.06)";
+        ? "rgba(255,255,255,0.03)"
+        : "rgba(255,255,255,0.12)";
     ctx.lineWidth = isHighlighted ? 0.8 : 0.3;
     ctx.stroke();
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -463,7 +512,7 @@ export default function BrainGraph() {
       {/* Legend */}
       <div className="absolute bottom-3 right-3 z-10 flex items-center gap-3 text-[9px] text-[rgba(255,255,255,0.4)]">
         <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-[rgba(255,255,255,0.5)]" />L1 Brain
+          <span className="w-2 h-2 rounded-full bg-[rgba(255,255,255,0.5)]" />Ultron
         </span>
         <span className="flex items-center gap-1">
           <span className="w-2 h-2 rounded-full bg-[#60A5FA]" />Conversations
@@ -491,10 +540,11 @@ export default function BrainGraph() {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           onNodeClick={(node: any) => setSelectedNode(node as BrainNode)}
           onBackgroundClick={() => setSelectedNode(null)}
-          d3AlphaDecay={0.02}
-          d3VelocityDecay={0.3}
-          warmupTicks={100}
-          cooldownTicks={200}
+          d3AlphaDecay={0.01}
+          d3VelocityDecay={0.4}
+          warmupTicks={200}
+          cooldownTicks={300}
+          cooldownTime={5000}
         />
       )}
 
@@ -505,7 +555,7 @@ export default function BrainGraph() {
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full" style={{ backgroundColor: selectedNode.color }} />
               <span className="text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.5)] font-heading">
-                {selectedNode.layer === "l1" ? "Brain Knowledge" : selectedNode.type}
+                {selectedNode.layer === "l1" ? "Ultron Knowledge" : selectedNode.type}
               </span>
             </div>
             <button
@@ -525,7 +575,7 @@ export default function BrainGraph() {
           </div>
           <p className="text-[11px] text-[rgba(255,255,255,0.4)] leading-relaxed">
             {selectedNode.layer === "l1"
-              ? "Part of Ultron's shared knowledge base. This knowledge is available to all users."
+              ? "Part of Ultron\u2019s core knowledge. Shared across all users."
               : "Your personal memory. Generated from your interactions with Ultron."}
           </p>
           <div className="mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)] text-[10px] text-[rgba(255,255,255,0.3)]">
@@ -568,7 +618,7 @@ export default function BrainGraph() {
             }`}
           >
             <Brain className="w-3 h-3" />
-            L1 Brain
+            Ultron
           </button>
           <button
             onClick={() => setShowL2(!showL2)}
