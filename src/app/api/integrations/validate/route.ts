@@ -14,6 +14,8 @@ async function getAuth(
   const authHeader = req.headers.get("authorization");
   const accessToken = authHeader?.replace("Bearer ", "");
 
+  console.log("[Integration Validate] Auth check — header present:", !!authHeader, "token length:", accessToken?.length ?? 0);
+
   if (accessToken) {
     const client = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: `Bearer ${accessToken}` } },
@@ -23,6 +25,9 @@ async function getAuth(
       error,
     } = await client.auth.getUser(accessToken);
     if (user && !error) return { db: client, user };
+    if (error) {
+      console.error("[Integration Validate] Bearer token auth failed:", error.message);
+    }
   }
 
   const cookieStore = await cookies();
@@ -39,6 +44,9 @@ async function getAuth(
     error,
   } = await client.auth.getUser();
   if (user && !error) return { db: client, user };
+  if (error) {
+    console.error("[Integration Validate] Cookie auth failed:", error.message);
+  }
   return null;
 }
 
@@ -49,11 +57,14 @@ type ValidationResult = {
 };
 
 async function validateApollo(apiKey: string): Promise<ValidationResult> {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Validate] Apollo — calling health endpoint, key length:", apiKey.length, "key prefix:", apiKey.substring(0, 8));
     const res = await fetch(
       `https://api.apollo.io/api/v1/auth/health?api_key=${encodeURIComponent(apiKey)}`,
       { method: "GET" }
     );
+    console.log("[Integration Validate] Apollo health response — status:", res.status, "duration:", Date.now() - startTime, "ms");
     if (res.ok) {
       return { valid: true, details: { provider: "apollo" } };
     }
@@ -62,6 +73,8 @@ async function validateApollo(apiKey: string): Promise<ValidationResult> {
       return { valid: false, error: "Invalid API key" };
     }
     // Try alternative endpoint
+    console.log("[Integration Validate] Apollo — trying fallback search endpoint");
+    const fallbackStart = Date.now();
     const res2 = await fetch("https://api.apollo.io/v1/mixed_people/search", {
       method: "POST",
       headers: {
@@ -74,11 +87,13 @@ async function validateApollo(apiKey: string): Promise<ValidationResult> {
         per_page: 1,
       }),
     });
+    console.log("[Integration Validate] Apollo fallback response — status:", res2.status, "duration:", Date.now() - fallbackStart, "ms");
     if (res2.ok || res2.status === 200) {
       return { valid: true, details: { provider: "apollo" } };
     }
     return { valid: false, error: "Invalid Apollo API key" };
   } catch (err) {
+    console.error("[Integration Validate] Apollo validation EXCEPTION:", err instanceof Error ? err.message : String(err), "duration:", Date.now() - startTime, "ms");
     return {
       valid: false,
       error: err instanceof Error ? err.message : "Connection failed",
@@ -87,12 +102,16 @@ async function validateApollo(apiKey: string): Promise<ValidationResult> {
 }
 
 async function validateApify(apiKey: string): Promise<ValidationResult> {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Validate] Apify — calling users/me, key length:", apiKey.length, "key prefix:", apiKey.substring(0, 8));
     const res = await fetch(
       `https://api.apify.com/v2/users/me?token=${encodeURIComponent(apiKey)}`
     );
+    console.log("[Integration Validate] Apify response — status:", res.status, "duration:", Date.now() - startTime, "ms");
     if (res.ok) {
       const data = await res.json();
+      console.log("[Integration Validate] Apify valid — username:", data.username);
       return {
         valid: true,
         details: { username: data.username, provider: "apify" },
@@ -100,6 +119,7 @@ async function validateApify(apiKey: string): Promise<ValidationResult> {
     }
     return { valid: false, error: "Invalid Apify API token" };
   } catch (err) {
+    console.error("[Integration Validate] Apify validation EXCEPTION:", err instanceof Error ? err.message : String(err), "duration:", Date.now() - startTime, "ms");
     return {
       valid: false,
       error: err instanceof Error ? err.message : "Connection failed",

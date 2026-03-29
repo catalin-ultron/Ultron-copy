@@ -12,14 +12,22 @@ function getSupabase() {
 }
 
 export async function GET(req: NextRequest) {
+  const start = Date.now();
+  console.log("[Content Posts] GET request received");
+
   const supabase = getSupabase();
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session) {
+    console.log("[Content Posts] GET auth failed — no session, duration:", Date.now() - start, "ms");
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  console.log("[Content Posts] GET user:", session.user.id.slice(0, 8));
 
   const { searchParams } = new URL(req.url);
   const status = searchParams.get("status");
   const platform = searchParams.get("platform");
   const limit = parseInt(searchParams.get("limit") || "100");
+  console.log("[Content Posts] GET filters:", { status, platform, limit });
 
   let query = supabase
     .from("social_posts")
@@ -32,16 +40,46 @@ export async function GET(req: NextRequest) {
   if (platform) query = query.contains("platforms", [platform]);
 
   const { data, error } = await query;
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("[Content Posts] GET query error:", error.message, "code:", error.code, "details:", error.details, "duration:", Date.now() - start, "ms");
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  console.log("[Content Posts] GET success — returned", data?.length ?? 0, "posts, duration:", Date.now() - start, "ms");
   return NextResponse.json({ posts: data });
 }
 
 export async function POST(req: NextRequest) {
+  const start = Date.now();
+  console.log("[Content Posts] POST request received");
+
   const supabase = getSupabase();
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session) {
+    console.log("[Content Posts] POST auth failed — no session, duration:", Date.now() - start, "ms");
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  console.log("[Content Posts] POST user:", session.user.id.slice(0, 8));
 
-  const body = await req.json();
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch (parseErr) {
+    console.error("[Content Posts] POST JSON parse error:", parseErr instanceof Error ? parseErr.message : parseErr, "duration:", Date.now() - start, "ms");
+    return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  console.log("[Content Posts] POST creating post:", {
+    title: body.title ? String(body.title).slice(0, 50) : null,
+    platforms: body.platforms,
+    status: body.status || "draft",
+    hasBody: !!body.body,
+    mediaUrlCount: Array.isArray(body.media_urls) ? body.media_urls.length : 0,
+    tags: body.tags,
+    hasScheduledAt: !!body.scheduled_at,
+    hasSetId: !!body.set_id,
+    hasRepeatRule: !!body.repeat_rule,
+  });
+
   const { data, error } = await supabase.from("social_posts").insert({
     user_id: session.user.id,
     title: body.title || null,
@@ -58,6 +96,10 @@ export async function POST(req: NextRequest) {
     metadata: body.metadata || {},
   }).select().single();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("[Content Posts] POST insert error:", error.message, "code:", error.code, "details:", error.details, "duration:", Date.now() - start, "ms");
+    return NextResponse.json({ error: error.message }, { status: 500 });
+  }
+  console.log("[Content Posts] POST success — created post:", data.id, "status:", data.status, "duration:", Date.now() - start, "ms");
   return NextResponse.json({ post: data });
 }

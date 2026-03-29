@@ -86,41 +86,60 @@ async function getUser(req: Request): Promise<string | null> {
   const url = new URL(req.url);
   const authHeader = req.headers.get("authorization");
   const token = authHeader?.replace("Bearer ", "") || url.searchParams.get("token");
+
+  console.log("[OAuth Init] Auth check — header present:", !!authHeader, "query token present:", !!url.searchParams.get("token"), "token length:", token?.length ?? 0);
+
   if (!token) return null;
 
   const supabase = createClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
-  const { data } = await supabase.auth.getUser(token);
+  const { data, error } = await supabase.auth.getUser(token);
+
+  if (error) {
+    console.error("[OAuth Init] Auth getUser error:", error.message);
+  }
+
   return data.user?.id || null;
 }
 
 // ── GET handler ──────────────────────────────────────────────────────────────
 
 export async function GET(req: Request) {
+  const startTime = Date.now();
   const url = new URL(req.url);
   const provider = url.searchParams.get("provider");
 
+  console.log("[OAuth Init] GET request — provider:", provider);
+
   if (!provider) {
+    console.warn("[OAuth Init] Missing provider parameter");
     return Response.json({ error: "provider is required" }, { status: 400 });
   }
 
   const config = getProviderConfig(provider);
   if (!config) {
+    console.warn("[OAuth Init] Unsupported provider:", provider);
     return Response.json({ error: `Unsupported OAuth provider: ${provider}` }, { status: 400 });
   }
 
   const clientId = getClientId(provider);
+  console.log("[OAuth Init] Env check — CLIENT_ID present:", !!clientId, "SUPABASE_URL present:", !!process.env.NEXT_PUBLIC_SUPABASE_URL, "SERVICE_ROLE_KEY present:", !!process.env.SUPABASE_SERVICE_ROLE_KEY);
+
   if (!clientId) {
+    console.error("[OAuth Init] Missing CLIENT_ID for provider:", provider);
     return Response.json({ error: `${provider} OAuth not configured. Set ${provider.toUpperCase()}_CLIENT_ID env var.` }, { status: 503 });
   }
 
   // Get user ID to encode in state
   const userId = await getUser(req);
   if (!userId) {
+    console.warn("[OAuth Init] Authentication failed — no valid user found for provider:", provider);
     return Response.json({ error: "Not authenticated" }, { status: 401 });
   }
+
+  console.log("[OAuth Init] Authenticated user:", userId.substring(0, 8), "provider:", provider);
 
   // Build callback URL
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${url.protocol}//${url.host}`;
@@ -128,6 +147,8 @@ export async function GET(req: Request) {
 
   // Encode state with provider + user ID (will validate on callback)
   const state = Buffer.from(JSON.stringify({ provider, userId })).toString("base64url");
+
+  console.log("[OAuth Init] OAuth URL construction — redirect_uri:", redirectUri, "scopes:", config.scopes.join(",") || "(none)", "state provider:", provider, "state user:", userId.substring(0, 8));
 
   // Build authorize URL
   const params = new URLSearchParams({
@@ -152,9 +173,11 @@ export async function GET(req: Request) {
   if (provider === "clickup") {
     // ClickUp uses a different OAuth URL pattern
     const clickupUrl = `https://app.clickup.com/api?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`;
+    console.log("[OAuth Init] Redirecting to ClickUp OAuth — duration:", Date.now() - startTime, "ms");
     return Response.redirect(clickupUrl);
   }
 
   const authorizeUrl = `${config.authorizeUrl}?${params.toString()}`;
+  console.log("[OAuth Init] Redirecting to", provider, "OAuth — authorize URL host:", new URL(config.authorizeUrl).host, "duration:", Date.now() - startTime, "ms");
   return Response.redirect(authorizeUrl);
 }
