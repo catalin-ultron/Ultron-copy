@@ -28,7 +28,7 @@ export async function GET(req: NextRequest) {
   const oauthCookie = cookieStore.get("oauth_state");
   if (!oauthCookie) return NextResponse.redirect(`${APP_URL}/dashboard/content?error=expired`);
   const saved = JSON.parse(oauthCookie.value);
-  if (saved.state !== state || saved.provider !== "twitter") {
+  if (saved.state !== state || (saved.provider !== "twitter" && saved.provider !== "x")) {
     return NextResponse.redirect(`${APP_URL}/dashboard/content?error=state_mismatch`);
   }
   cookieStore.delete("oauth_state");
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
       body: new URLSearchParams({
         code,
         grant_type: "authorization_code",
-        redirect_uri: `${APP_URL}/api/auth/social/callback/twitter`,
+        redirect_uri: `${APP_URL}/api/auth/callback/twitter`,
         code_verifier: saved.codeVerifier,
       }),
     });
