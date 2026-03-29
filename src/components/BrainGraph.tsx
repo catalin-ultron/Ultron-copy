@@ -345,7 +345,7 @@ type ViewMode = "graph" | "memories";
 
 // ── Component ──────────────────────────────────────────────────────────────
 
-export default function BrainGraph() {
+export default function BrainGraph({ isWorking = false }: { isWorking?: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
   const [graphData, setGraphData] = useState<GraphData>({ nodes: [], links: [] });
@@ -376,27 +376,39 @@ export default function BrainGraph() {
   }, []);
 
   // Keep simulation alive with gentle continuous drift like Obsidian
-  // Instead of jarring reheat, we directly nudge the d3 simulation alpha
+  // When isWorking=true, nodes orbit and swirl smoothly (brain is "thinking")
+  const isWorkingRef = useRef(isWorking);
+  isWorkingRef.current = isWorking;
+  const tickRef = useRef(0);
+
   useEffect(() => {
     const interval = setInterval(() => {
-      if (graphRef.current) {
-        // Access the underlying d3 simulation and gently bump alpha
-        // This creates smooth, organic floating without sudden kicks
-        const sim = graphRef.current.d3Force?.("charge");
-        if (sim) {
-          // Tiny random perturbation on each node for organic drift
-          const nodes = graphRef.current.graphData?.()?.nodes;
-          if (nodes) {
-            for (const node of nodes) {
-              if (node.vx !== undefined) {
-                node.vx += (Math.random() - 0.5) * 0.15;
-                node.vy += (Math.random() - 0.5) * 0.15;
-              }
-            }
-          }
+      if (!graphRef.current) return;
+      const nodes = graphRef.current.graphData?.()?.nodes;
+      if (!nodes) return;
+
+      tickRef.current += 1;
+      const t = tickRef.current;
+      const working = isWorkingRef.current;
+
+      for (let i = 0; i < nodes.length; i++) {
+        const node = nodes[i];
+        if (node.vx === undefined) continue;
+
+        if (working) {
+          // Smooth orbital motion — each node gets a unique phase
+          // Creates a gentle swirling/mixing effect like thoughts churning
+          const phase = (i * 2.399) + t * 0.03; // golden angle offset per node
+          const radius = 0.4 + (i % 5) * 0.08;
+          node.vx += Math.cos(phase) * radius;
+          node.vy += Math.sin(phase) * radius;
+        } else {
+          // Idle: tiny random drift for organic floating
+          node.vx += (Math.random() - 0.5) * 0.15;
+          node.vy += (Math.random() - 0.5) * 0.15;
         }
       }
-    }, 50); // frequent but tiny nudges = smooth float
+    }, 50);
     return () => clearInterval(interval);
   }, []);
 
