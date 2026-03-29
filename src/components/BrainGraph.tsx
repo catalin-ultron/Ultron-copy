@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
+import { formatRelativeTime } from "@/lib/utils";
 import {
-  Search, Plus, Upload, ChevronRight, ChevronDown,
-  Brain, Sparkles, FileText, MessageSquare, X, Maximize2, Minimize2,
+  Search, Plus, ChevronDown,
+  Brain, Sparkles, X, Maximize2, Minimize2,
+  Database, Bookmark, Loader2, Clock,
 } from "lucide-react";
 
 // Dynamic import to avoid SSR issues with canvas
@@ -47,10 +49,6 @@ const CATEGORY_COLORS: Record<string, string> = {
   automation: "#1ABC9C",     // teal
   "product-design": "#E67E22", // orange
   leadership: "#EC407A",     // pink
-  // L2 user types
-  conversation: "#60A5FA",   // light blue
-  note: "#34D399",           // emerald
-  file: "#FBBF24",           // yellow
 };
 
 const CATEGORIES = [
@@ -272,81 +270,21 @@ function generateMockBrainData(): GraphData {
     }
   }
 
-  // Generate L2 nodes (user's personal memories)
-  const l2Conversations = [
-    "Acme Corp deal strategy", "Q1 revenue planning", "Cold outreach campaign results",
-    "Product roadmap discussion", "Hiring plan for Q2", "Investor update call",
-    "Marketing budget review", "Customer churn analysis", "Pricing model iteration",
-    "Team standup notes", "Partnership exploration", "Content calendar planning",
-    "Sales pipeline review", "Competitive intelligence", "Feature prioritization",
-    "Board deck preparation", "User feedback synthesis", "Growth experiments",
-    "Customer onboarding optimization", "Retention strategy brainstorm", "Quarterly OKR review",
-    "Competitor teardown session", "Brand voice workshop", "Pricing A/B test results",
-    "Engineering sprint planning", "Design review feedback", "GTM strategy discussion",
-    "Channel partner evaluation", "International expansion plan", "Compliance audit prep",
-    "Tech stack migration plan", "API integration roadmap", "Support ticket analysis",
-    "NPS survey deep dive", "Churn prediction modeling", "Revenue forecast update",
-    "Investor Q&A preparation", "Advisory board meeting", "Product demo feedback",
-  ];
-
-  const l2Notes = [
-    "My sales playbook", "Competitor pricing notes", "Meeting with Alex Estner",
-    "Industry trends 2026", "Customer interviews summary", "Campaign ideas",
-    "Revenue targets", "Tech stack decisions", "Hiring criteria",
-    "Onboarding checklist", "KPI dashboard requirements", "Culture manifesto draft",
-    "Partnership framework", "Pricing tiers breakdown", "Customer segmentation model",
-    "Email sequence templates", "Landing page wireframes", "Investor deck notes",
-    "Market sizing research", "Product-market fit metrics", "Growth model assumptions",
-  ];
-
-  for (let i = 0; i < l2Conversations.length; i++) {
-    const nodeId = `l2-conv-${i}`;
-    nodes.push({
-      id: nodeId,
-      label: l2Conversations[i],
-      category: "conversation",
-      layer: "l2",
-      type: "conversation",
-      tags: ["conversation"],
-      size: 1.5 + Math.random() * 2,
-      color: CATEGORY_COLORS.conversation,
-    });
-
-    // Link to 1-3 random L1 nodes (semantic connections)
-    const l1Nodes = nodes.filter(n => n.layer === "l1" && !n.id.includes("hub"));
-    for (let j = 0; j < 1 + Math.floor(Math.random() * 3); j++) {
-      const target = l1Nodes[Math.floor(Math.random() * l1Nodes.length)];
-      if (target) {
-        links.push({ source: nodeId, target: target.id, strength: 0.15 + Math.random() * 0.2 });
-      }
-    }
-  }
-
-  for (let i = 0; i < l2Notes.length; i++) {
-    const nodeId = `l2-note-${i}`;
-    nodes.push({
-      id: nodeId,
-      label: l2Notes[i],
-      category: "note",
-      layer: "l2",
-      type: "note",
-      tags: ["note"],
-      size: 1.5 + Math.random() * 1.5,
-      color: CATEGORY_COLORS.note,
-    });
-
-    // Link to 1-2 random L1 nodes
-    const l1Nodes = nodes.filter(n => n.layer === "l1" && !n.id.includes("hub"));
-    for (let j = 0; j < 1 + Math.floor(Math.random() * 2); j++) {
-      const target = l1Nodes[Math.floor(Math.random() * l1Nodes.length)];
-      if (target) {
-        links.push({ source: nodeId, target: target.id, strength: 0.1 + Math.random() * 0.15 });
-      }
-    }
-  }
-
   return { nodes, links };
 }
+
+// ── Memory type (from /api/memory/browse) ─────────────────────────────────
+
+interface Memory {
+  id: string;
+  agent: string;
+  text: string;
+  tags: string[];
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+type ViewMode = "graph" | "memories";
 
 // ── Component ──────────────────────────────────────────────────────────────
 
@@ -357,10 +295,12 @@ export default function BrainGraph() {
   const [hoveredNode, setHoveredNode] = useState<BrainNode | null>(null);
   const [selectedNode, setSelectedNode] = useState<BrainNode | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
-  const [showL1, setShowL1] = useState(true);
-  const [showL2, setShowL2] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>("graph");
+  const [ultronDropdownOpen, setUltronDropdownOpen] = useState(false);
+  const [memories, setMemories] = useState<Memory[]>([]);
+  const [memoriesLoading, setMemoriesLoading] = useState(false);
+  const [expandedMemoryId, setExpandedMemoryId] = useState<string | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const graphRef = useRef<any>(null);
 
@@ -423,82 +363,61 @@ export default function BrainGraph() {
     return () => observer.disconnect();
   }, [isFullscreen]);
 
-  // Determine which nodes are visible (but keep all nodes in graph to prevent remount/reset)
+  // Fetch user memories when switching to memories view
+  useEffect(() => {
+    if (viewMode !== "memories" || memories.length > 0) return;
+    setMemoriesLoading(true);
+    fetch("/api/memory/browse", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "recent", days: 90, limit: 100 }),
+    })
+      .then(r => r.ok ? r.json() : { memories: [] })
+      .then(data => setMemories(data.memories || []))
+      .catch(() => {})
+      .finally(() => setMemoriesLoading(false));
+  }, [viewMode, memories.length]);
+
+  // Search filter for graph nodes
   const visibleNodeIds = useMemo(() => {
+    if (!searchQuery) return null; // null = show all
+    const q = searchQuery.toLowerCase();
     const ids = new Set<string>();
     for (const node of graphData.nodes) {
-      if (!showL1 && node.layer === "l1") continue;
-      if (!showL2 && node.layer === "l2") continue;
-      if (searchQuery) {
-        const q = searchQuery.toLowerCase();
-        if (
-          !node.label.toLowerCase().includes(q) &&
-          !node.category.toLowerCase().includes(q) &&
-          !node.tags.some(t => t.toLowerCase().includes(q))
-        ) continue;
-      }
-      ids.add(node.id);
+      if (
+        node.label.toLowerCase().includes(q) ||
+        node.category.toLowerCase().includes(q) ||
+        node.tags.some(t => t.toLowerCase().includes(q))
+      ) ids.add(node.id);
     }
     return ids;
-  }, [graphData, showL1, showL2, searchQuery]);
+  }, [graphData, searchQuery]);
 
-  // We pass the FULL graph data always — visibility is handled in paint callbacks
-  // This prevents ForceGraph from remounting when toggles change
-  const stableGraphData = useMemo(() => ({
-    nodes: graphData.nodes,
-    links: graphData.links,
-  }), [graphData]);
+  // Filtered memories for search
+  const filteredMemories = useMemo(() => {
+    if (!searchQuery) return memories;
+    const q = searchQuery.toLowerCase();
+    return memories.filter(m =>
+      m.text.toLowerCase().includes(q) ||
+      m.agent.toLowerCase().includes(q) ||
+      m.tags?.some(t => t.toLowerCase().includes(q))
+    );
+  }, [memories, searchQuery]);
 
-  // For the stats display, count visible nodes/links
-  const visibleCounts = useMemo(() => {
-    const nodeCount = visibleNodeIds.size;
-    const linkCount = graphData.links.filter(l => {
-      const srcId = typeof l.source === "string" ? l.source : (l.source as unknown as BrainNode)?.id;
-      const tgtId = typeof l.target === "string" ? l.target : (l.target as unknown as BrainNode)?.id;
-      return visibleNodeIds.has(srcId) && visibleNodeIds.has(tgtId);
-    }).length;
-    return { nodeCount, linkCount };
-  }, [graphData.links, visibleNodeIds]);
-
-  // Node counts by category
+  // Category counts for dropdown
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     for (const node of graphData.nodes) {
-      if (node.layer === "l1") {
-        counts[node.category] = (counts[node.category] || 0) + 1;
-      }
+      counts[node.category] = (counts[node.category] || 0) + 1;
     }
     return counts;
   }, [graphData]);
 
-  const l2Counts = useMemo(() => {
-    let conversations = 0;
-    let notes = 0;
-    let files = 0;
-    for (const node of graphData.nodes) {
-      if (node.layer === "l2") {
-        if (node.type === "conversation") conversations++;
-        else if (node.type === "note") notes++;
-        else if (node.type === "file") files++;
-      }
-    }
-    return { conversations, notes, files };
-  }, [graphData]);
-
-  const toggleCategory = useCallback((cat: string) => {
-    setExpandedCategories(prev => {
-      const next = new Set(prev);
-      if (next.has(cat)) next.delete(cat);
-      else next.add(cat);
-      return next;
-    });
-  }, []);
-
   // Custom node rendering for Obsidian-style look
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const paintNode = useCallback((node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {
-    // Hide nodes that are filtered out (but keep in simulation for stability)
-    if (!visibleNodeIds.has(node.id)) return;
+    // Hide nodes that don't match search (null = show all)
+    if (visibleNodeIds && !visibleNodeIds.has(node.id)) return;
 
     const isHovered = hoveredNode?.id === node.id;
     const isSelected = selectedNode?.id === node.id;
@@ -512,7 +431,7 @@ export default function BrainGraph() {
     const x = node.x || 0;
     const y = node.y || 0;
     const r = node.size * (isHovered || isSelected ? 1.5 : 1);
-    const alpha = hoveredNode ? (isHovered || isNeighbor ? 1 : 0.15) : (node.layer === "l1" ? 0.7 : 0.9);
+    const alpha = hoveredNode ? (isHovered || isNeighbor ? 1 : 0.15) : 0.7;
 
     // Glow effect for hovered/selected
     if (isHovered || isSelected) {
@@ -527,13 +446,6 @@ export default function BrainGraph() {
     ctx.arc(x, y, r, 0, 2 * Math.PI);
     ctx.fillStyle = node.color + Math.round(alpha * 255).toString(16).padStart(2, "0");
     ctx.fill();
-
-    // Border for L2 nodes
-    if (node.layer === "l2") {
-      ctx.strokeStyle = node.color + "60";
-      ctx.lineWidth = 0.3;
-      ctx.stroke();
-    }
 
     // Labels only at zoom levels > 2.5 or for hovered/hub nodes
     if (globalScale > 2.5 || isHovered || isSelected || node.size > 4) {
@@ -554,8 +466,8 @@ export default function BrainGraph() {
   const paintLink = useCallback((link: any, ctx: CanvasRenderingContext2D) => {
     const srcId = (link.source as unknown as BrainNode)?.id || link.source;
     const tgtId = (link.target as unknown as BrainNode)?.id || link.target;
-    // Hide links to/from hidden nodes
-    if (!visibleNodeIds.has(srcId) || !visibleNodeIds.has(tgtId)) return;
+    // Hide links to/from hidden nodes (when searching)
+    if (visibleNodeIds && (!visibleNodeIds.has(srcId) || !visibleNodeIds.has(tgtId))) return;
 
     const isHighlighted = hoveredNode && (srcId === hoveredNode.id || tgtId === hoveredNode.id);
 
@@ -594,28 +506,25 @@ export default function BrainGraph() {
 
       {/* Node count badge */}
       <div className="absolute bottom-3 left-3 z-10 flex items-center gap-2 text-[10px] text-[rgba(255,255,255,0.35)]">
-        <span>{visibleCounts.nodeCount} nodes</span>
+        <span>{graphData.nodes.length} nodes</span>
         <span>·</span>
-        <span>{visibleCounts.linkCount} edges</span>
+        <span>{graphData.links.length} edges</span>
       </div>
 
       {/* Legend */}
-      <div className="absolute bottom-3 right-3 z-10 flex items-center gap-3 text-[9px] text-[rgba(255,255,255,0.4)]">
-        <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-[rgba(255,255,255,0.5)]" />Ultron
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-[#60A5FA]" />Conversations
-        </span>
-        <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-full bg-[#34D399]" />Notes
-        </span>
+      <div className="absolute bottom-3 right-3 z-10 flex flex-wrap items-center gap-2 text-[9px] text-[rgba(255,255,255,0.4)]">
+        {CATEGORIES.map(cat => (
+          <span key={cat.id} className="flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[cat.id] }} />
+            {cat.label}
+          </span>
+        ))}
       </div>
 
       {dimensions.width > 0 && dimensions.height > 0 && (
         <ForceGraph2D
           ref={graphRef}
-          graphData={stableGraphData}
+          graphData={graphData}
           width={dimensions.width}
           height={dimensions.height}
           backgroundColor="#0d0d0d"
@@ -627,12 +536,12 @@ export default function BrainGraph() {
           enablePanInteraction={true}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           onNodeHover={(node: any) => {
-            if (node && !visibleNodeIds.has(node.id)) return;
+            if (node && visibleNodeIds && !visibleNodeIds.has(node.id)) return;
             setHoveredNode(node as BrainNode | null);
           }}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
           onNodeClick={(node: any) => {
-            if (node && !visibleNodeIds.has(node.id)) return;
+            if (node && visibleNodeIds && !visibleNodeIds.has(node.id)) return;
             setSelectedNode(node as BrainNode);
           }}
           onBackgroundClick={() => setSelectedNode(null)}
@@ -651,7 +560,7 @@ export default function BrainGraph() {
             <div className="flex items-center gap-2">
               <div className="w-3 h-3 rounded-full" style={{ backgroundColor: selectedNode.color }} />
               <span className="text-[10px] uppercase tracking-wider text-[rgba(255,255,255,0.5)] font-heading">
-                {selectedNode.layer === "l1" ? "Ultron Knowledge" : selectedNode.type}
+                Ultron Knowledge
               </span>
             </div>
             <button
@@ -670,9 +579,7 @@ export default function BrainGraph() {
             ))}
           </div>
           <p className="text-[11px] text-[rgba(255,255,255,0.4)] leading-relaxed">
-            {selectedNode.layer === "l1"
-              ? "Part of Ultron\u2019s core knowledge. Shared across all users."
-              : "Your personal memory. Generated from your interactions with Ultron."}
+            Part of Ultron\u2019s core knowledge. Shared across all users.
           </p>
           <div className="mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)] text-[10px] text-[rgba(255,255,255,0.3)]">
             {graphData.links.filter(l =>
@@ -687,142 +594,165 @@ export default function BrainGraph() {
   );
 
   return (
-    <div className="flex flex-row h-full bg-[#1a1a1a]">
-      {/* ── Left sidebar controls ── */}
-      <div className="w-[220px] shrink-0 flex flex-col border-r border-[rgba(255,255,255,0.06)] h-full">
-      <div className="p-3 border-b border-[rgba(255,255,255,0.06)] space-y-3">
+    <div className="flex flex-col h-full bg-[#0d0d0d]">
+      {/* ── Horizontal top bar ── */}
+      <div className="flex items-center gap-1 px-3 py-2 border-b border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] shrink-0">
         {/* Search */}
-        <div className="relative">
+        <div className="relative w-48">
           <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[rgba(255,255,255,0.3)]" />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search brain..."
-            className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg pl-8 pr-3 py-2 text-[11px] text-white placeholder:text-[rgba(255,255,255,0.3)] focus:outline-none focus:border-[rgba(255,255,255,0.15)]"
+            className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg pl-8 pr-3 py-1.5 text-[11px] text-white placeholder:text-[rgba(255,255,255,0.3)] focus:outline-none focus:border-[rgba(255,255,255,0.15)]"
           />
         </div>
 
-        {/* Layer toggles */}
-        <div className="flex items-center gap-2">
+        <div className="w-px h-5 bg-[rgba(255,255,255,0.06)] mx-1" />
+
+        {/* Ultron's Brain button with dropdown */}
+        <div className="relative">
           <button
-            onClick={() => setShowL1(!showL1)}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] transition-all ${
-              showL1
+            onClick={() => { setViewMode("graph"); setUltronDropdownOpen(!ultronDropdownOpen); }}
+            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] transition-all ${
+              viewMode === "graph"
                 ? "bg-[rgba(255,255,255,0.08)] text-white"
-                : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.6)]"
+                : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
             }`}
           >
-            <Brain className="w-3 h-3" />
-            Ultron
+            <Brain className="w-3.5 h-3.5" />
+            Ultron&apos;s Brain
+            <ChevronDown className={`w-3 h-3 transition-transform ${ultronDropdownOpen && viewMode === "graph" ? "rotate-180" : ""}`} />
           </button>
-          <button
-            onClick={() => setShowL2(!showL2)}
-            className={`flex items-center gap-1.5 px-2 py-1 rounded-md text-[10px] transition-all ${
-              showL2
-                ? "bg-[rgba(255,255,255,0.08)] text-white"
-                : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.6)]"
-            }`}
-          >
-            <Sparkles className="w-3 h-3" />
-            My Memory
-          </button>
+
+          {/* Category dropdown */}
+          {ultronDropdownOpen && viewMode === "graph" && (
+            <>
+              <div className="fixed inset-0 z-20" onClick={() => setUltronDropdownOpen(false)} />
+              <div className="absolute top-full left-0 mt-1 w-56 bg-[#1e1e1e] border border-[rgba(255,255,255,0.08)] rounded-xl shadow-2xl z-30 py-2">
+                <p className="px-3 pb-1.5 text-[9px] uppercase tracking-widest text-[rgba(255,255,255,0.25)] font-heading">
+                  Knowledge Base
+                </p>
+                {CATEGORIES.map(cat => (
+                  <button
+                    key={cat.id}
+                    onClick={() => {
+                      setSearchQuery(cat.id === searchQuery ? "" : cat.id);
+                      setUltronDropdownOpen(false);
+                    }}
+                    className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-[rgba(255,255,255,0.65)] hover:text-white hover:bg-[rgba(255,255,255,0.05)] transition-all"
+                  >
+                    <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[cat.id] }} />
+                    <span className="flex-1 text-left">{cat.label}</span>
+                    <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">
+                      {categoryCounts[cat.id] || 0}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
-      </div>
 
-      {/* ── Category tree ── */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="p-3 space-y-0.5">
-          {/* L1 Categories */}
-          <p className="text-[9px] uppercase tracking-widest text-[rgba(255,255,255,0.25)] font-heading mb-2 px-1">
-            Knowledge Base
-          </p>
-          {CATEGORIES.map(cat => (
-            <div key={cat.id}>
-              <button
-                onClick={() => toggleCategory(cat.id)}
-                className="w-full flex items-center gap-2 px-2 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.65)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
-              >
-                {expandedCategories.has(cat.id)
-                  ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                  : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />}
-                <span className="w-2 h-2 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[cat.id] }} />
-                <span className="flex-1 text-left">{cat.label}</span>
-                <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">
-                  {categoryCounts[cat.id] || 0}
-                </span>
-              </button>
-              {expandedCategories.has(cat.id) && (
-                <div className="ml-7 space-y-0.5 mb-1">
-                  {graphData.nodes
-                    .filter(n => n.category === cat.id && n.layer === "l1" && !n.id.includes("hub"))
-                    .slice(0, 8)
-                    .map(node => (
-                      <button
-                        key={node.id}
-                        onClick={() => {
-                          setSelectedNode(node);
-                          if (graphRef.current && node.x && node.y) {
-                            graphRef.current.centerAt(node.x, node.y, 500);
-                            graphRef.current.zoom(4, 500);
-                          }
-                        }}
-                        className="w-full text-left px-2 py-1 rounded text-[10px] text-[rgba(255,255,255,0.45)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all truncate"
-                      >
-                        {node.label}
-                      </button>
-                    ))}
-                  {(categoryCounts[cat.id] || 0) > 8 && (
-                    <p className="px-2 text-[9px] text-[rgba(255,255,255,0.25)]">
-                      +{(categoryCounts[cat.id] || 0) - 8} more
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
-          ))}
+        {/* Your Memories button */}
+        <button
+          onClick={() => { setViewMode("memories"); setUltronDropdownOpen(false); }}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] transition-all ${
+            viewMode === "memories"
+              ? "bg-[rgba(255,255,255,0.08)] text-white"
+              : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
+          }`}
+        >
+          <Sparkles className="w-3.5 h-3.5" />
+          Your Memories
+          {memories.length > 0 && (
+            <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">{memories.length}</span>
+          )}
+        </button>
 
-          {/* L2 User Memories */}
-          <div className="mt-4 pt-3 border-t border-[rgba(255,255,255,0.06)]">
-            <p className="text-[9px] uppercase tracking-widest text-[rgba(255,255,255,0.25)] font-heading mb-2 px-1">
-              Your Memories
-            </p>
-            <div className="space-y-0.5">
-              <div className="flex items-center gap-2 px-2 py-1.5 text-[11px] text-[rgba(255,255,255,0.55)]">
-                <MessageSquare className="w-3 h-3" />
-                <span className="flex-1">Conversations</span>
-                <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">{l2Counts.conversations}</span>
-              </div>
-              <div className="flex items-center gap-2 px-2 py-1.5 text-[11px] text-[rgba(255,255,255,0.55)]">
-                <FileText className="w-3 h-3" />
-                <span className="flex-1">Notes</span>
-                <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">{l2Counts.notes}</span>
-              </div>
-              <div className="flex items-center gap-2 px-2 py-1.5 text-[11px] text-[rgba(255,255,255,0.55)]">
-                <Upload className="w-3 h-3" />
-                <span className="flex-1">Files</span>
-                <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">{l2Counts.files}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <div className="flex-1" />
 
-      {/* ── Action buttons ── */}
-      <div className="p-3 border-t border-[rgba(255,255,255,0.06)] space-y-2">
-        <button className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.1)] border border-[rgba(255,255,255,0.08)] rounded-lg text-[11px] text-[rgba(255,255,255,0.7)] hover:text-white transition-all">
+        {/* Add Note */}
+        <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all">
           <Plus className="w-3.5 h-3.5" />
           Add Note
         </button>
-        <button className="w-full flex items-center justify-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] rounded-lg text-[11px] text-[rgba(255,255,255,0.45)] hover:text-white transition-all">
-          <Upload className="w-3.5 h-3.5" />
-          Upload File
-        </button>
-      </div>
       </div>
 
-      {/* ── Graph canvas (fills remaining space) ── */}
-      {graphContent}
+      {/* ── Content area ── */}
+      {viewMode === "graph" ? (
+        graphContent
+      ) : (
+        /* ── Your Memories — Claude artifacts-style cards ── */
+        <div className="flex-1 overflow-y-auto p-4">
+          {memoriesLoading ? (
+            <div className="flex items-center justify-center h-40">
+              <Loader2 className="w-5 h-5 text-[rgba(255,255,255,0.3)] animate-spin" />
+            </div>
+          ) : filteredMemories.length === 0 ? (
+            <div className="flex flex-col items-center justify-center h-40 gap-2 text-[rgba(255,255,255,0.3)]">
+              <Database className="w-6 h-6" />
+              <p className="text-[12px]">
+                {memories.length === 0 ? "No memories yet. Chat with Ultron to build your memory." : "No memories match your search."}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-w-[1200px] mx-auto">
+              {filteredMemories.map(memory => {
+                const isPinned = (memory.tags || []).includes("pinned");
+                const isExpanded = expandedMemoryId === memory.id;
+                const plainText = memory.text.replace(/[#*_~`>|[\]-]/g, "").replace(/\n{2,}/g, " ");
+
+                return (
+                  <button
+                    key={memory.id}
+                    onClick={() => setExpandedMemoryId(isExpanded ? null : memory.id)}
+                    className="group text-left bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.1)] transition-all"
+                  >
+                    {/* Agent + time header */}
+                    <div className="flex items-center gap-2 mb-2">
+                      {isPinned ? (
+                        <Bookmark className="w-3 h-3 text-[#DA4E24] fill-current shrink-0" />
+                      ) : (
+                        <Database className="w-3 h-3 text-[rgba(255,255,255,0.2)] shrink-0" />
+                      )}
+                      <span className="text-[10px] font-heading text-[#DA4E24] uppercase tracking-wide">
+                        {memory.agent}
+                      </span>
+                      <span className="text-[10px] text-[rgba(255,255,255,0.25)] flex items-center gap-1">
+                        <Clock className="w-2.5 h-2.5" />
+                        {formatRelativeTime(memory.created_at)}
+                      </span>
+                    </div>
+
+                    {/* Content preview */}
+                    <p className={`text-[12px] text-[rgba(255,255,255,0.55)] leading-relaxed ${
+                      isExpanded ? "" : "line-clamp-4"
+                    }`}>
+                      {isExpanded ? memory.text : plainText.slice(0, 300)}
+                    </p>
+
+                    {/* Tags */}
+                    {(memory.tags || []).length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-3">
+                        {memory.tags.map(tag => (
+                          <span
+                            key={tag}
+                            className="text-[9px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.35)]"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
