@@ -322,16 +322,21 @@ async function validateStripe(key: string): Promise<ValidationResult> {
 }
 
 async function validateSlack(token: string): Promise<ValidationResult> {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Validate] Slack — calling auth.test, token length:", token.length, "token prefix:", token.substring(0, 8));
     const res = await fetch("https://slack.com/api/auth.test", {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json();
+    console.log("[Integration Validate] Slack response — status:", res.status, "ok:", data.ok, "error:", data.error || "(none)", "duration:", Date.now() - startTime, "ms");
     if (data.ok) {
+      console.log("[Integration Validate] Slack valid — team:", data.team, "user:", data.user);
       return { valid: true, details: { team: data.team, user: data.user } };
     }
     return { valid: false, error: data.error || "Invalid token" };
   } catch (err) {
+    console.error("[Integration Validate] Slack validation EXCEPTION:", err instanceof Error ? err.message : String(err), "duration:", Date.now() - startTime, "ms");
     return { valid: false, error: err instanceof Error ? err.message : "Cannot reach Slack" };
   }
 }
@@ -351,14 +356,26 @@ const validators: Record<
 };
 
 export async function POST(req: Request) {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Validate] POST request received");
+    console.log("[Integration Validate] Env check — SUPABASE_URL present:", !!supabaseUrl, "ANON_KEY present:", !!supabaseAnonKey);
+
     const auth = await getAuth(req);
-    if (!auth)
+    if (!auth) {
+      console.warn("[Integration Validate] Authentication failed — no valid session");
       return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const userId = auth.user.id;
+    console.log("[Integration Validate] Authenticated user:", userId.substring(0, 8));
 
     const { provider, api_key } = await req.json();
 
+    console.log("[Integration Validate] Request — provider:", provider, "api_key present:", !!api_key, "api_key length:", api_key?.length ?? 0);
+
     if (!provider || !api_key) {
+      console.warn("[Integration Validate] Missing required fields — provider:", !!provider, "api_key:", !!api_key);
       return Response.json(
         { error: "provider and api_key are required" },
         { status: 400 }
@@ -367,17 +384,20 @@ export async function POST(req: Request) {
 
     const validator = validators[provider];
     if (!validator) {
+      console.warn("[Integration Validate] No validator for provider:", provider);
       return Response.json(
         { error: `No validator for provider: ${provider}` },
         { status: 400 }
       );
     }
 
+    console.log("[Integration Validate] Starting validation for provider:", provider, "user:", userId.substring(0, 8));
     const result = await validator(api_key);
+    console.log("[Integration Validate] Result — provider:", provider, "valid:", result.valid, "error:", result.error || "(none)", "duration:", Date.now() - startTime, "ms");
     return Response.json(result);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("[Validate Integration]", msg);
+    console.error("[Integration Validate] EXCEPTION:", msg, "duration:", Date.now() - startTime, "ms");
     return Response.json({ error: msg }, { status: 500 });
   }
 }
