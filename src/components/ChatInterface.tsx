@@ -64,19 +64,25 @@ const INTEGRATIONS: {
   authType: "none" | "api_key" | "oauth";
   /** Placeholder text for API key input */
   keyPlaceholder?: string;
+  /** Custom connect button label */
+  connectLabel?: string;
 }[] = [
+  { id: "claude", label: "Claude", logo: "/logo-claude.png", authType: "none" },
+  { id: "openclaw", label: "OpenClaw", logo: "/openclaw.png", authType: "none" },
   { id: "brave", label: "Brave", logo: "/brave.png", authType: "none" },
-  { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
+  { id: "reddit", label: "Reddit", logo: "/reddit.png", authType: "none" },
   { id: "apollo", label: "Apollo", logo: "/apollo.png", authType: "none" },
+  { id: "maps", label: "Maps", logo: "/maps.png", authType: "none" },
   { id: "apify", label: "Apify", logo: "/apify.png", authType: "none" },
   { id: "gmail", label: "Gmail", logo: "/gmail.png", authType: "oauth" },
-  { id: "google_calendar", label: "Google Calendar", logo: "/meet.png", authType: "oauth" },
-  { id: "stripe", label: "Stripe", logo: "/hubspot.png", authType: "api_key", keyPlaceholder: "sk_live_... or sk_test_..." },
+  { id: "google_calendar", label: "Google Calendar", logo: "/g-calendar.png", authType: "oauth" },
+  { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
+  { id: "stripe", label: "Stripe", logo: "/stripe.png", authType: "api_key", keyPlaceholder: "sk_live_... or sk_test_..." },
+  { id: "slack", label: "Slack", logo: "/slack.png", authType: "oauth" },
   { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key", keyPlaceholder: "Instance URL + API key (JSON)" },
   { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
-  { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
+  { id: "brevo", label: "Brevo", logo: "/brevo.png", authType: "api_key", keyPlaceholder: "xkeysib-...", connectLabel: "Add domain" },
   { id: "notion", label: "Notion", logo: "/notion.png", authType: "oauth" },
-  { id: "slack", label: "Slack", logo: "/notion.png", authType: "oauth" },
 ];
 
 const CANVAS_TYPES: { id: string; label: string; description: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -3878,11 +3884,11 @@ export default function ChatInterface({
                                     i < INTEGRATIONS.length - 1 && "border-b border-[rgba(255,255,255,0.03)]"
                                   )}
                                 >
-                                  <Image src={item.logo} alt="" width={32} height={32} unoptimized className={cn("rounded-sm flex-shrink-0 w-5 h-5", needsAuth && "opacity-50")} />
+                                  <Image src={item.logo} alt="" width={64} height={64} unoptimized className={cn("rounded-sm flex-shrink-0 w-5 h-5 object-contain", needsAuth && "opacity-50")} />
                                   <span className="flex-1 text-left">{item.label}</span>
                                   {/* Status indicator */}
                                   {needsAuth ? (
-                                    <span className="text-[10px] text-[rgba(255,255,255,0.3)] font-medium px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)]">Connect</span>
+                                    <span className="text-[10px] text-[rgba(255,255,255,0.3)] font-medium px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)]">{item.connectLabel || "Connect"}</span>
                                   ) : isConnected && item.authType !== "none" ? (
                                     <div className="flex items-center gap-1.5">
                                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
