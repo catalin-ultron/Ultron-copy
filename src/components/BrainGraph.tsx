@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { formatRelativeTime } from "@/lib/utils";
 import {
   Search, Plus, ChevronDown,
-  Brain, Sparkles, X, Maximize2, Minimize2,
+  Brain, HardDrive, X, Maximize2, Minimize2,
   Database, Bookmark, Loader2, Clock,
 } from "lucide-react";
 
@@ -300,7 +300,9 @@ export default function BrainGraph() {
   const [ultronDropdownOpen, setUltronDropdownOpen] = useState(false);
   const [memories, setMemories] = useState<Memory[]>([]);
   const [memoriesLoading, setMemoriesLoading] = useState(false);
-  const [expandedMemoryId, setExpandedMemoryId] = useState<string | null>(null);
+  const [modalMemory, setModalMemory] = useState<Memory | null>(null);
+  const [addNoteOpen, setAddNoteOpen] = useState(false);
+  const [noteText, setNoteText] = useState("");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const graphRef = useRef<any>(null);
 
@@ -511,15 +513,18 @@ export default function BrainGraph() {
         <span>{graphData.links.length} edges</span>
       </div>
 
-      {/* Legend */}
-      <div className="absolute bottom-3 right-3 z-10 flex flex-wrap items-center gap-2 text-[9px] text-[rgba(255,255,255,0.4)]">
-        {CATEGORIES.map(cat => (
-          <span key={cat.id} className="flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: CATEGORY_COLORS[cat.id] }} />
-            {cat.label}
-          </span>
-        ))}
-      </div>
+      {/* Loading state before graph renders */}
+      {(dimensions.width === 0 || dimensions.height === 0 || graphData.nodes.length === 0) && (
+        <div className="absolute inset-0 flex items-center justify-center z-10">
+          <div className="flex flex-col items-center gap-3">
+            <div className="relative">
+              <Brain className="w-8 h-8 text-[rgba(255,255,255,0.15)]" />
+              <Loader2 className="w-4 h-4 text-[rgba(255,255,255,0.4)] animate-spin absolute -bottom-1 -right-1" />
+            </div>
+            <p className="text-[11px] text-[rgba(255,255,255,0.25)]">Loading brain...</p>
+          </div>
+        </div>
+      )}
 
       {dimensions.width > 0 && dimensions.height > 0 && (
         <ForceGraph2D
@@ -664,7 +669,7 @@ export default function BrainGraph() {
               : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
           }`}
         >
-          <Sparkles className="w-3.5 h-3.5" />
+          <HardDrive className="w-3.5 h-3.5" />
           Your Memories
           {memories.length > 0 && (
             <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">{memories.length}</span>
@@ -674,7 +679,10 @@ export default function BrainGraph() {
         <div className="flex-1" />
 
         {/* Add Note */}
-        <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all">
+        <button
+          onClick={() => setAddNoteOpen(true)}
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
+        >
           <Plus className="w-3.5 h-3.5" />
           Add Note
         </button>
@@ -701,13 +709,12 @@ export default function BrainGraph() {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-w-[1200px] mx-auto">
               {filteredMemories.map(memory => {
                 const isPinned = (memory.tags || []).includes("pinned");
-                const isExpanded = expandedMemoryId === memory.id;
                 const plainText = memory.text.replace(/[#*_~`>|[\]-]/g, "").replace(/\n{2,}/g, " ");
 
                 return (
                   <button
                     key={memory.id}
-                    onClick={() => setExpandedMemoryId(isExpanded ? null : memory.id)}
+                    onClick={() => setModalMemory(memory)}
                     className="group text-left bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.1)] transition-all"
                   >
                     {/* Agent + time header */}
@@ -726,11 +733,9 @@ export default function BrainGraph() {
                       </span>
                     </div>
 
-                    {/* Content preview */}
-                    <p className={`text-[12px] text-[rgba(255,255,255,0.55)] leading-relaxed ${
-                      isExpanded ? "" : "line-clamp-4"
-                    }`}>
-                      {isExpanded ? memory.text : plainText.slice(0, 300)}
+                    {/* Content preview — always clamped, click opens modal */}
+                    <p className="text-[12px] text-[rgba(255,255,255,0.55)] leading-relaxed line-clamp-4">
+                      {plainText.slice(0, 300)}
                     </p>
 
                     {/* Tags */}
@@ -751,6 +756,116 @@ export default function BrainGraph() {
               })}
             </div>
           )}
+        </div>
+      )}
+
+      {/* ── Memory detail modal ── */}
+      {modalMemory && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setModalMemory(null)}>
+          <div className="w-full max-w-lg mx-4 max-h-[80vh] bg-[#1a1a1a] border border-[rgba(255,255,255,0.08)] rounded-2xl shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
+            {/* Modal header */}
+            <div className="flex items-center gap-2 px-5 py-4 border-b border-[rgba(255,255,255,0.06)]">
+              {(modalMemory.tags || []).includes("pinned") ? (
+                <Bookmark className="w-3.5 h-3.5 text-[#DA4E24] fill-current shrink-0" />
+              ) : (
+                <Database className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] shrink-0" />
+              )}
+              <span className="text-[11px] font-heading text-[#DA4E24] uppercase tracking-wide">
+                {modalMemory.agent}
+              </span>
+              <span className="text-[10px] text-[rgba(255,255,255,0.3)] flex items-center gap-1">
+                <Clock className="w-2.5 h-2.5" />
+                {formatRelativeTime(modalMemory.created_at)}
+              </span>
+              <div className="flex-1" />
+              <button onClick={() => setModalMemory(null)} className="p-1 rounded-lg hover:bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Modal body */}
+            <div className="flex-1 overflow-y-auto px-5 py-4">
+              <p className="text-[13px] text-[rgba(255,255,255,0.65)] leading-relaxed whitespace-pre-wrap">
+                {modalMemory.text}
+              </p>
+            </div>
+
+            {/* Modal footer — tags */}
+            {(modalMemory.tags || []).length > 0 && (
+              <div className="px-5 py-3 border-t border-[rgba(255,255,255,0.06)] flex flex-wrap gap-1.5">
+                {modalMemory.tags.map(tag => (
+                  <span key={tag} className="text-[9px] px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)]">
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ── Add Note modal ── */}
+      {addNoteOpen && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => { setAddNoteOpen(false); setNoteText(""); }}>
+          <div className="w-full max-w-md mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.08)] rounded-2xl shadow-2xl" onClick={e => e.stopPropagation()}>
+            {/* Header */}
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[rgba(255,255,255,0.06)]">
+              <h3 className="text-[13px] text-white font-medium">Add Note</h3>
+              <button onClick={() => { setAddNoteOpen(false); setNoteText(""); }} className="p-1 rounded-lg hover:bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Body */}
+            <div className="px-5 py-4">
+              <textarea
+                value={noteText}
+                onChange={e => setNoteText(e.target.value)}
+                placeholder="Write your note..."
+                rows={6}
+                className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-3 text-[13px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.15)] resize-none leading-relaxed"
+                autoFocus
+              />
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-[rgba(255,255,255,0.06)]">
+              <button
+                onClick={() => { setAddNoteOpen(false); setNoteText(""); }}
+                className="px-4 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  if (!noteText.trim()) return;
+                  try {
+                    await fetch("/api/memory/browse", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "add", text: noteText.trim(), agent: "ULTRON", tags: ["note", "user-added"] }),
+                    });
+                    setAddNoteOpen(false);
+                    setNoteText("");
+                    // Reload memories
+                    const res = await fetch("/api/memory/browse", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "recent", days: 90, limit: 100 }),
+                    });
+                    if (res.ok) {
+                      const data = await res.json();
+                      setMemories(data.memories || []);
+                    }
+                  } catch { /* silent */ }
+                }}
+                disabled={!noteText.trim()}
+                className="px-4 py-1.5 rounded-lg text-[11px] bg-white text-black font-medium hover:bg-[rgba(255,255,255,0.9)] transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                Save
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
