@@ -276,8 +276,8 @@ function generateMockBrainData(): GraphData {
     "Principles", "Methods", "Approaches", "Tactics", "Systems",
   ];
   for (const subNode of allSubNodes) {
-    // Each subcategory gets 1-3 tiny detail nodes for good density
-    const numDetails = 1 + Math.floor(Math.random() * 3);
+    // Each subcategory gets 0-2 detail nodes — enough density without killing performance
+    const numDetails = Math.floor(Math.random() * 3);
     for (let d = 0; d < numDetails; d++) {
       const detailId = `l1-detail-${nodeIndex++}`;
       const usePrefix = Math.random() > 0.5;
@@ -375,38 +375,48 @@ export default function BrainGraph() {
     return () => window.removeEventListener("ultron:switch-brain-memories", handler);
   }, []);
 
-  // Keep simulation alive — gentle continuous movement like Obsidian
+  // Keep simulation alive with gentle continuous drift like Obsidian
+  // Instead of jarring reheat, we directly nudge the d3 simulation alpha
   useEffect(() => {
     const interval = setInterval(() => {
       if (graphRef.current) {
-        const engine = graphRef.current;
-        // Gently reheat the simulation so nodes keep floating
-        if (engine.d3ReheatSimulation) {
-          engine.d3ReheatSimulation();
+        // Access the underlying d3 simulation and gently bump alpha
+        // This creates smooth, organic floating without sudden kicks
+        const sim = graphRef.current.d3Force?.("charge");
+        if (sim) {
+          // Tiny random perturbation on each node for organic drift
+          const nodes = graphRef.current.graphData?.()?.nodes;
+          if (nodes) {
+            for (const node of nodes) {
+              if (node.vx !== undefined) {
+                node.vx += (Math.random() - 0.5) * 0.15;
+                node.vy += (Math.random() - 0.5) * 0.15;
+              }
+            }
+          }
         }
       }
-    }, 3000); // reheat every 3s for smooth perpetual drift
+    }, 50); // frequent but tiny nudges = smooth float
     return () => clearInterval(interval);
   }, []);
 
-  // Tune d3-force after mount for better clustering
+  // Tune d3-force after mount for Obsidian-like feel
   useEffect(() => {
     const t = setTimeout(() => {
       if (graphRef.current) {
         const fg = graphRef.current;
-        // Stronger charge keeps nodes apart while clusters stay tight
-        fg.d3Force?.("charge")?.strength?.(-18)?.distanceMax?.(200);
-        // Tighter link distance for clustering
+        // Moderate repulsion — not too spread, not too packed
+        fg.d3Force?.("charge")?.strength?.(-25)?.distanceMax?.(180);
+        // Link distances: tight clusters, loose cross-links
         fg.d3Force?.("link")?.distance?.((link: BrainLink) => {
-          if (typeof link.source === "string" || typeof link.target === "string") return 30;
+          if (typeof link.source === "string" || typeof link.target === "string") return 25;
           const src = link.source as unknown as BrainNode;
           const tgt = link.target as unknown as BrainNode;
-          // Same category = close, cross-category = far
-          if (src.category === tgt.category) return 15 + (1 - link.strength) * 20;
-          return 60 + (1 - link.strength) * 80;
-        });
-        // Weaker center force so clusters spread out more
-        fg.d3Force?.("center")?.strength?.(0.03);
+          if (src.category === tgt.category) return 12 + (1 - link.strength) * 18;
+          return 50 + (1 - link.strength) * 70;
+        })?.strength?.((link: BrainLink) => link.strength * 0.8);
+        // Gentle center pull
+        fg.d3Force?.("center")?.strength?.(0.02);
         fg.d3ReheatSimulation?.();
       }
     }, 500);
@@ -499,30 +509,34 @@ export default function BrainGraph() {
     const r = node.size * (isHovered || isSelected ? 1.5 : 1);
     const alpha = hoveredNode ? (isHovered || isNeighbor ? 1 : 0.15) : 0.7;
 
-    // Glow effect for hovered/selected
-    if (isHovered || isSelected) {
-      ctx.beginPath();
-      ctx.arc(x, y, r * 2.5, 0, 2 * Math.PI);
-      ctx.fillStyle = node.color + "20";
-      ctx.fill();
-    }
-
-    // Main circle
+    // Soft radial glow — gives nodes the Obsidian "orb" look
+    const glowR = r * (isHovered || isSelected ? 3 : 1.8);
+    const grad = ctx.createRadialGradient(x, y, r * 0.2, x, y, glowR);
+    const alphaHex = Math.round(alpha * 255).toString(16).padStart(2, "0");
+    grad.addColorStop(0, node.color + alphaHex);
+    grad.addColorStop(0.4, node.color + Math.round(alpha * 140).toString(16).padStart(2, "0"));
+    grad.addColorStop(1, node.color + "00");
     ctx.beginPath();
-    ctx.arc(x, y, r, 0, 2 * Math.PI);
-    ctx.fillStyle = node.color + Math.round(alpha * 255).toString(16).padStart(2, "0");
+    ctx.arc(x, y, glowR, 0, 2 * Math.PI);
+    ctx.fillStyle = grad;
     ctx.fill();
 
-    // Labels only at zoom levels > 2.5 or for hovered/hub nodes
-    if (globalScale > 2.5 || isHovered || isSelected || node.size > 4) {
-      const labelAlpha = isHovered || isSelected ? 1 : Math.min(1, (globalScale - 2) / 3);
-      if (labelAlpha > 0.1) {
-        const fontSize = Math.max(2, 10 / globalScale);
+    // Core dot — solid, crisp center
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.7, 0, 2 * Math.PI);
+    ctx.fillStyle = node.color + alphaHex;
+    ctx.fill();
+
+    // Labels — appear smoothly on zoom, always for hubs
+    if (globalScale > 2 || isHovered || isSelected || node.size > 4) {
+      const labelAlpha = isHovered || isSelected ? 0.95 : Math.min(0.7, (globalScale - 1.5) / 4);
+      if (labelAlpha > 0.05) {
+        const fontSize = Math.max(2.5, 11 / globalScale);
         ctx.font = `${fontSize}px Inter, system-ui, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "top";
-        ctx.fillStyle = `rgba(255,255,255,${labelAlpha * 0.85})`;
-        ctx.fillText(node.label, x, y + r + 1.5);
+        ctx.fillStyle = `rgba(255,255,255,${labelAlpha})`;
+        ctx.fillText(node.label, x, y + r + 2);
       }
     }
   }, [hoveredNode, selectedNode, graphData.links, visibleNodeIds]);
@@ -546,11 +560,11 @@ export default function BrainGraph() {
     ctx.moveTo(sx, sy);
     ctx.lineTo(tx, ty);
     ctx.strokeStyle = isHighlighted
-      ? "rgba(255,255,255,0.35)"
+      ? "rgba(255,255,255,0.3)"
       : hoveredNode
-        ? "rgba(255,255,255,0.03)"
-        : "rgba(255,255,255,0.12)";
-    ctx.lineWidth = isHighlighted ? 0.8 : 0.3;
+        ? "rgba(255,255,255,0.02)"
+        : "rgba(255,255,255,0.06)";
+    ctx.lineWidth = isHighlighted ? 0.6 : 0.2;
     ctx.stroke();
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hoveredNode, visibleNodeIds]);
@@ -614,10 +628,10 @@ export default function BrainGraph() {
             setSelectedNode(node as BrainNode);
           }}
           onBackgroundClick={() => setSelectedNode(null)}
-          d3AlphaDecay={0.005}
-          d3VelocityDecay={0.3}
-          warmupTicks={200}
-          cooldownTicks={0}
+          d3AlphaDecay={0.02}
+          d3VelocityDecay={0.55}
+          warmupTicks={150}
+          cooldownTicks={Infinity}
           cooldownTime={Infinity}
         />
       )}
