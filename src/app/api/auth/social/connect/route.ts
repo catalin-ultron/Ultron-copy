@@ -57,18 +57,27 @@ export async function GET(req: NextRequest) {
     codeVerifierLength: codeVerifier.length,
   });
 
-  // Store state + verifier in a short-lived cookie
-  const cookieStore = cookies();
-  cookieStore.set("oauth_state", JSON.stringify({ state, codeVerifier, provider }), {
+  // Prepare cookie value — will be set on the redirect response below
+  const oauthCookieValue = JSON.stringify({ state, codeVerifier, provider });
+  const oauthCookieOptions = {
     httpOnly: true,
-    secure: true,
-    sameSite: "lax",
+    secure: APP_URL.startsWith("https"),
+    sameSite: "lax" as const,
     maxAge: 600, // 10 minutes
     path: "/",
-  });
-  console.log(`${LOG} Set oauth_state cookie`, { provider, maxAge: 600 });
+  };
+  console.log(`${LOG} Prepared oauth_state cookie`, { provider, maxAge: 600, secure: oauthCookieOptions.secure });
 
-  const callbackUrl = `${APP_URL}/api/auth/callback/${provider}`;
+  // Helper: create redirect response with the oauth_state cookie attached directly
+  function redirectWithCookie(url: string): NextResponse {
+    const response = NextResponse.redirect(url);
+    response.cookies.set("oauth_state", oauthCookieValue, oauthCookieOptions);
+    return response;
+  }
+
+  // Always use "twitter" in callback path — there is no /api/auth/callback/x route
+  const callbackProvider = provider === "x" ? "twitter" : provider;
+  const callbackUrl = `${APP_URL}/api/auth/callback/${callbackProvider}`;
 
   switch (provider) {
     case "twitter":
@@ -101,7 +110,7 @@ export async function GET(req: NextRequest) {
         scope: "tweet.read tweet.write users.read offline.access",
         elapsed: Date.now() - startTime,
       });
-      return NextResponse.redirect(authUrl);
+      return redirectWithCookie(authUrl);
     }
 
     case "tiktok": {
@@ -128,7 +137,7 @@ export async function GET(req: NextRequest) {
         scope: "user.info.basic,video.publish,video.list",
         elapsed: Date.now() - startTime,
       });
-      return NextResponse.redirect(authUrl);
+      return redirectWithCookie(authUrl);
     }
 
     case "linkedin": {
@@ -155,7 +164,7 @@ export async function GET(req: NextRequest) {
         scope: "openid profile email w_member_social",
         elapsed: Date.now() - startTime,
       });
-      return NextResponse.redirect(authUrl);
+      return redirectWithCookie(authUrl);
     }
 
     case "youtube":
@@ -190,7 +199,7 @@ export async function GET(req: NextRequest) {
         scope: "pages_manage_posts,pages_read_engagement,pages_read_user_content,pages_show_list",
         elapsed: Date.now() - startTime,
       });
-      return NextResponse.redirect(authUrl);
+      return redirectWithCookie(authUrl);
     }
 
     case "instagram": {
@@ -219,7 +228,7 @@ export async function GET(req: NextRequest) {
         scope: "instagram_basic,instagram_content_publish,instagram_manage_comments,pages_show_list,pages_read_engagement",
         elapsed: Date.now() - startTime,
       });
-      return NextResponse.redirect(authUrl);
+      return redirectWithCookie(authUrl);
     }
 
     case "slack": {
@@ -243,7 +252,7 @@ export async function GET(req: NextRequest) {
         redirectUri: `${APP_URL}/api/integrations/oauth/callback`,
         elapsed: Date.now() - startTime,
       });
-      return NextResponse.redirect(authUrl);
+      return redirectWithCookie(authUrl);
     }
 
     default:

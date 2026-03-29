@@ -168,6 +168,15 @@ export async function GET(req: NextRequest) {
       elapsed: profileElapsed,
     });
 
+    if (!userRes.ok || !user?.id) {
+      console.error(`${LOG} Profile fetch FAILED`, {
+        status: userRes.status,
+        body: JSON.stringify(userData),
+        elapsed: profileElapsed,
+      });
+      return NextResponse.redirect(`${APP_URL}/dashboard/content?error=token_failed`);
+    }
+
     // Save to social_accounts
     console.log(`${LOG} Upserting social account`, {
       userId: session.user.id.slice(0, 8),
