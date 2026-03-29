@@ -219,6 +219,40 @@ function generateMockBrainData(): GraphData {
     }
   }
 
+  // Add detail/chunk nodes for density — small satellite nodes orbiting subcategories
+  const allSubNodes = nodes.filter(n => n.layer === "l1" && !n.id.includes("hub"));
+  const detailSuffixes = [
+    "tip", "insight", "tactic", "example", "template", "metric", "framework",
+    "checklist", "guide", "playbook", "strategy", "benchmark", "case study",
+    "best practice", "workflow", "process", "model", "analysis",
+  ];
+  for (const subNode of allSubNodes) {
+    // Each subcategory gets 1-3 tiny detail nodes for good density
+    const numDetails = 1 + Math.floor(Math.random() * 3);
+    for (let d = 0; d < numDetails; d++) {
+      const detailId = `l1-detail-${nodeIndex++}`;
+      nodes.push({
+        id: detailId,
+        label: `${subNode.label} ${detailSuffixes[Math.floor(Math.random() * detailSuffixes.length)]}`,
+        category: subNode.category,
+        layer: "l1",
+        type: "knowledge",
+        tags: subNode.tags,
+        size: 0.6 + Math.random() * 1.0,
+        color: subNode.color,
+      });
+      links.push({ source: subNode.id, target: detailId, strength: 0.4 + Math.random() * 0.4 });
+      // Some detail nodes link to other nearby detail nodes
+      if (Math.random() < 0.3) {
+        const nearbyDetails = nodes.filter(n => n.id.startsWith("l1-detail-") && n.category === subNode.category && n.id !== detailId);
+        if (nearbyDetails.length > 0) {
+          const target = nearbyDetails[Math.floor(Math.random() * nearbyDetails.length)];
+          links.push({ source: detailId, target: target.id, strength: 0.15 + Math.random() * 0.2 });
+        }
+      }
+    }
+  }
+
   // Cross-category links (semantic relationships)
   // Cross-category links — every pair gets some connections
   const allCats = Object.keys(subcategories);
@@ -228,8 +262,8 @@ function generateMockBrainData(): GraphData {
       const catB = allCats[j];
       const nodesA = nodes.filter(n => n.category === catA && n.id.startsWith("l1-") && !n.id.includes("hub"));
       const nodesB = nodes.filter(n => n.category === catB && n.id.startsWith("l1-") && !n.id.includes("hub"));
-      // 4-10 cross-links per category pair
-      const numLinks = 4 + Math.floor(Math.random() * 7);
+      // 6-14 cross-links per category pair for dense web effect
+      const numLinks = 6 + Math.floor(Math.random() * 9);
       for (let k = 0; k < numLinks && nodesA.length > 0 && nodesB.length > 0; k++) {
         const a = nodesA[Math.floor(Math.random() * nodesA.length)];
         const b = nodesB[Math.floor(Math.random() * nodesB.length)];
@@ -335,6 +369,44 @@ export default function BrainGraph() {
     setGraphData(generateMockBrainData());
   }, []);
 
+  // Keep simulation alive — gentle continuous movement like Obsidian
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (graphRef.current) {
+        const engine = graphRef.current;
+        // Gently reheat the simulation so nodes keep floating
+        if (engine.d3ReheatSimulation) {
+          engine.d3ReheatSimulation();
+        }
+      }
+    }, 3000); // reheat every 3s for smooth perpetual drift
+    return () => clearInterval(interval);
+  }, []);
+
+  // Tune d3-force after mount for better clustering
+  useEffect(() => {
+    const t = setTimeout(() => {
+      if (graphRef.current) {
+        const fg = graphRef.current;
+        // Stronger charge keeps nodes apart while clusters stay tight
+        fg.d3Force?.("charge")?.strength?.(-18)?.distanceMax?.(200);
+        // Tighter link distance for clustering
+        fg.d3Force?.("link")?.distance?.((link: BrainLink) => {
+          if (typeof link.source === "string" || typeof link.target === "string") return 30;
+          const src = link.source as unknown as BrainNode;
+          const tgt = link.target as unknown as BrainNode;
+          // Same category = close, cross-category = far
+          if (src.category === tgt.category) return 15 + (1 - link.strength) * 20;
+          return 60 + (1 - link.strength) * 80;
+        });
+        // Weaker center force so clusters spread out more
+        fg.d3Force?.("center")?.strength?.(0.03);
+        fg.d3ReheatSimulation?.();
+      }
+    }, 500);
+    return () => clearTimeout(t);
+  }, []);
+
   // Resize observer
   useEffect(() => {
     const el = containerRef.current;
@@ -351,29 +423,42 @@ export default function BrainGraph() {
     return () => observer.disconnect();
   }, [isFullscreen]);
 
-  // Filter graph data based on toggles and search
-  const filteredData = useMemo(() => {
-    let filteredNodes = graphData.nodes;
-
-    if (!showL1) filteredNodes = filteredNodes.filter(n => n.layer !== "l1");
-    if (!showL2) filteredNodes = filteredNodes.filter(n => n.layer !== "l2");
-
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      filteredNodes = filteredNodes.filter(n =>
-        n.label.toLowerCase().includes(q) ||
-        n.category.toLowerCase().includes(q) ||
-        n.tags.some(t => t.toLowerCase().includes(q))
-      );
+  // Determine which nodes are visible (but keep all nodes in graph to prevent remount/reset)
+  const visibleNodeIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const node of graphData.nodes) {
+      if (!showL1 && node.layer === "l1") continue;
+      if (!showL2 && node.layer === "l2") continue;
+      if (searchQuery) {
+        const q = searchQuery.toLowerCase();
+        if (
+          !node.label.toLowerCase().includes(q) &&
+          !node.category.toLowerCase().includes(q) &&
+          !node.tags.some(t => t.toLowerCase().includes(q))
+        ) continue;
+      }
+      ids.add(node.id);
     }
-
-    const nodeIds = new Set(filteredNodes.map(n => n.id));
-    const filteredLinks = graphData.links.filter(
-      l => nodeIds.has(l.source as string) && nodeIds.has(l.target as string)
-    );
-
-    return { nodes: filteredNodes, links: filteredLinks };
+    return ids;
   }, [graphData, showL1, showL2, searchQuery]);
+
+  // We pass the FULL graph data always — visibility is handled in paint callbacks
+  // This prevents ForceGraph from remounting when toggles change
+  const stableGraphData = useMemo(() => ({
+    nodes: graphData.nodes,
+    links: graphData.links,
+  }), [graphData]);
+
+  // For the stats display, count visible nodes/links
+  const visibleCounts = useMemo(() => {
+    const nodeCount = visibleNodeIds.size;
+    const linkCount = graphData.links.filter(l => {
+      const srcId = typeof l.source === "string" ? l.source : (l.source as unknown as BrainNode)?.id;
+      const tgtId = typeof l.target === "string" ? l.target : (l.target as unknown as BrainNode)?.id;
+      return visibleNodeIds.has(srcId) && visibleNodeIds.has(tgtId);
+    }).length;
+    return { nodeCount, linkCount };
+  }, [graphData.links, visibleNodeIds]);
 
   // Node counts by category
   const categoryCounts = useMemo(() => {
@@ -412,6 +497,9 @@ export default function BrainGraph() {
   // Custom node rendering for Obsidian-style look
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const paintNode = useCallback((node: any, ctx: CanvasRenderingContext2D, globalScale: number) => {
+    // Hide nodes that are filtered out (but keep in simulation for stability)
+    if (!visibleNodeIds.has(node.id)) return;
+
     const isHovered = hoveredNode?.id === node.id;
     const isSelected = selectedNode?.id === node.id;
     const isNeighbor = hoveredNode && graphData.links.some(
@@ -459,15 +547,17 @@ export default function BrainGraph() {
         ctx.fillText(node.label, x, y + r + 1.5);
       }
     }
-  }, [hoveredNode, selectedNode, graphData.links]);
+  }, [hoveredNode, selectedNode, graphData.links, visibleNodeIds]);
 
   // Custom link rendering
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const paintLink = useCallback((link: any, ctx: CanvasRenderingContext2D) => {
-    const isHighlighted = hoveredNode && (
-      (link.source as unknown as BrainNode)?.id === hoveredNode.id ||
-      (link.target as unknown as BrainNode)?.id === hoveredNode.id
-    );
+    const srcId = (link.source as unknown as BrainNode)?.id || link.source;
+    const tgtId = (link.target as unknown as BrainNode)?.id || link.target;
+    // Hide links to/from hidden nodes
+    if (!visibleNodeIds.has(srcId) || !visibleNodeIds.has(tgtId)) return;
+
+    const isHighlighted = hoveredNode && (srcId === hoveredNode.id || tgtId === hoveredNode.id);
 
     const sx = (link.source as unknown as BrainNode)?.x || 0;
     const sy = (link.source as unknown as BrainNode)?.y || 0;
@@ -485,7 +575,7 @@ export default function BrainGraph() {
     ctx.lineWidth = isHighlighted ? 0.8 : 0.3;
     ctx.stroke();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hoveredNode]);
+  }, [hoveredNode, visibleNodeIds]);
 
   const graphContent = (
     <div
@@ -504,9 +594,9 @@ export default function BrainGraph() {
 
       {/* Node count badge */}
       <div className="absolute bottom-3 left-3 z-10 flex items-center gap-2 text-[10px] text-[rgba(255,255,255,0.35)]">
-        <span>{filteredData.nodes.length} nodes</span>
+        <span>{visibleCounts.nodeCount} nodes</span>
         <span>·</span>
-        <span>{filteredData.links.length} edges</span>
+        <span>{visibleCounts.linkCount} edges</span>
       </div>
 
       {/* Legend */}
@@ -525,7 +615,7 @@ export default function BrainGraph() {
       {dimensions.width > 0 && dimensions.height > 0 && (
         <ForceGraph2D
           ref={graphRef}
-          graphData={filteredData}
+          graphData={stableGraphData}
           width={dimensions.width}
           height={dimensions.height}
           backgroundColor="#0d0d0d"
@@ -536,15 +626,21 @@ export default function BrainGraph() {
           enableZoomInteraction={true}
           enablePanInteraction={true}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          onNodeHover={(node: any) => setHoveredNode(node as BrainNode | null)}
+          onNodeHover={(node: any) => {
+            if (node && !visibleNodeIds.has(node.id)) return;
+            setHoveredNode(node as BrainNode | null);
+          }}
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          onNodeClick={(node: any) => setSelectedNode(node as BrainNode)}
+          onNodeClick={(node: any) => {
+            if (node && !visibleNodeIds.has(node.id)) return;
+            setSelectedNode(node as BrainNode);
+          }}
           onBackgroundClick={() => setSelectedNode(null)}
-          d3AlphaDecay={0.01}
-          d3VelocityDecay={0.4}
+          d3AlphaDecay={0.005}
+          d3VelocityDecay={0.3}
           warmupTicks={200}
-          cooldownTicks={300}
-          cooldownTime={5000}
+          cooldownTicks={0}
+          cooldownTime={Infinity}
         />
       )}
 
