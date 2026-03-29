@@ -1461,8 +1461,8 @@ export default function ChatInterface({
 
   // scrollLockedRef = true means "user has scrolled up, do NOT auto-scroll"
   // It gets set when the user scrolls up during streaming, and only clears when:
-  //  - streaming ends, OR
-  //  - user manually scrolls back near the bottom
+  //  - user manually scrolls back near the bottom, OR
+  //  - user sends a new message
   const scrollLockedRef = useRef(false);
   const isAutoScrollingRef = useRef(false);
 
@@ -1483,12 +1483,12 @@ export default function ChatInterface({
     scrollToBottom();
   }, [messages, scrollToBottom]);
 
-  // When streaming ends, unlock scroll so next message auto-scrolls
-  useEffect(() => {
-    if (!streaming) {
-      scrollLockedRef.current = false;
-    }
-  }, [streaming]);
+  // NOTE: We intentionally do NOT reset scrollLockedRef when streaming ends.
+  // The lock is only cleared when:
+  //  1) The user scrolls back near the bottom (handled in the scroll listener below)
+  //  2) The user sends a new message (handled in sendMessage)
+  // This prevents the chat from jumping to the bottom after streaming finishes
+  // when the user had deliberately scrolled up to read earlier content.
 
   // Detect user scrolling up — lock auto-scroll; unlock when near bottom
   useEffect(() => {
@@ -1516,6 +1516,26 @@ export default function ChatInterface({
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => el.removeEventListener("scroll", onScroll);
   }, []);
+
+  // Prevent browser from freezing the SSE connection when tab is hidden.
+  // We use a Web Lock to signal the browser that we have important work running.
+  // This prevents Chrome from freezing the page in the background.
+  useEffect(() => {
+    if (!streaming) return;
+    // navigator.locks is available in all modern browsers
+    if (!navigator.locks) return;
+    const ac = new AbortController();
+    // Acquiring a lock tells the browser "don't freeze this tab"
+    navigator.locks.request(
+      `ultron-streaming-${Date.now()}`,
+      { signal: ac.signal },
+      () => new Promise<void>((resolve) => {
+        // Hold the lock until streaming ends (cleanup runs)
+        ac.signal.addEventListener("abort", () => resolve());
+      })
+    ).catch(() => { /* lock request aborted — expected on cleanup */ });
+    return () => ac.abort();
+  }, [streaming]);
 
   // Load profile on mount
   useEffect(() => {

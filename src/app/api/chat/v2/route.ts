@@ -810,6 +810,14 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       async start(controller) {
         let fullResponse = "";
 
+        // Heartbeat: send an SSE comment every 15s to keep the connection alive
+        // when the browser tab is in the background or during long tool executions.
+        const heartbeatInterval = setInterval(() => {
+          try {
+            controller.enqueue(encoder.encode(": heartbeat\n\n"));
+          } catch { /* stream already closed */ }
+        }, 15_000);
+
         try {
           // Canvas pre-research with granular tool events
           if (canvasType) {
@@ -976,6 +984,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                 });
               }
               controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              clearInterval(heartbeatInterval);
               controller.close();
               return;
             }
@@ -983,6 +992,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
             if (!response!.body) {
               controller.enqueue(sse({ text: "No response received." }));
               controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+              clearInterval(heartbeatInterval);
               controller.close();
               return;
             }
@@ -1444,6 +1454,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
           }
 
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          clearInterval(heartbeatInterval);
           controller.close();
 
           // ── Auto-summary to memory (fire-and-forget) ───────────────
@@ -1548,6 +1559,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
           }
           controller.enqueue(sse({ error: msg }));
           controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          clearInterval(heartbeatInterval);
           controller.close();
         }
       },

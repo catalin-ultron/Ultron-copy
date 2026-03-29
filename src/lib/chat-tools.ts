@@ -4562,7 +4562,24 @@ async function crmEmailSequences(
     return `Enrolled ${(data || []).length} leads in sequence ${sequenceId}.`;
   }
 
-  return `Unknown action: ${action}. Use list, create, update, or enroll.`;
+  if (action === "activate" || action === "pause") {
+    const sequenceId = args.sequence_id as string;
+    if (!sequenceId) return "Error: sequence_id is required.";
+
+    const newStatus = action === "activate" ? "active" : "paused";
+    const { data, error } = await ctx.supabase
+      .from("crm_sequences")
+      .update({ status: newStatus })
+      .eq("id", sequenceId)
+      .eq("user_id", ctx.userId)
+      .select()
+      .single();
+
+    if (error) return `Error: ${error.message}`;
+    return `Sequence "${data.name}" is now ${newStatus.toUpperCase()}.`;
+  }
+
+  return `Unknown action: ${action}. Use list, create, update, enroll, activate, or pause.`;
 }
 
 async function crmSegments(
@@ -4716,7 +4733,24 @@ async function crmWorkflows(
     return `Workflow created: "${data.name}"\nID: ${data.id}\nTrigger: ${trigger.type}\nActions: ${(actions as unknown[]).length}\nStatus: ${data.status}`;
   }
 
-  return `Unknown action: ${action}. Use list, create, or update.`;
+  if (action === "activate" || action === "pause") {
+    const workflowId = args.workflow_id as string;
+    if (!workflowId) return "Error: workflow_id is required.";
+
+    const newStatus = action === "activate" ? "active" : "paused";
+    const { data, error } = await ctx.supabase
+      .from("crm_workflows")
+      .update({ status: newStatus })
+      .eq("id", workflowId)
+      .eq("user_id", ctx.userId)
+      .select()
+      .single();
+
+    if (error) return `Error: ${error.message}`;
+    return `Workflow "${data.name}" is now ${newStatus.toUpperCase()}.`;
+  }
+
+  return `Unknown action: ${action}. Use list, create, update, activate, or pause.`;
 }
 
 async function crmDeduplicate(
