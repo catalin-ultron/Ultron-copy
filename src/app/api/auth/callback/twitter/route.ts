@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
     hasCodeVerifier: !!saved.codeVerifier,
     codeVerifierLength: saved.codeVerifier?.length,
   });
-  if (saved.state !== state || saved.provider !== "twitter") {
+  if (saved.state !== state || (saved.provider !== "twitter" && saved.provider !== "x")) {
     console.log(`${LOG} REDIRECT: state_mismatch`);
     return NextResponse.redirect(`${APP_URL}/dashboard/content?error=state_mismatch`);
   }
