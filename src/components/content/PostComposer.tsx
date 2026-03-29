@@ -77,12 +77,14 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
   const handleFileSelect = async (e: React.ChangeEvent<HTMLInputElement>, type: "image" | "video") => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
+    // Copy files before clearing input (clearing can empty the live FileList)
+    const fileArray = Array.from(files);
     e.target.value = "";
     setUploading(true);
     setUploadError(null);
-    console.log(`[PostComposer] File select: ${files.length} ${type}(s)`);
+    console.log(`[PostComposer] File select: ${fileArray.length} ${type}(s)`);
     try {
-      for (const file of Array.from(files)) {
+      for (const file of fileArray) {
         console.log(`[PostComposer] Uploading: ${file.name} (${file.type}, ${(file.size / 1024 / 1024).toFixed(2)}MB)`);
 
         // Step 1: Get a signed upload URL from our API
