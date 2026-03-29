@@ -228,7 +228,9 @@ async function validateMailchimp(apiKey: string): Promise<ValidationResult> {
 }
 
 async function validateN8n(input: string): Promise<ValidationResult> {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Validate] n8n — input length:", input.length, "input prefix:", input.substring(0, 20));
     // Support JSON config (base_url + api_key) or legacy webhook URL
     let baseUrl: string;
     let apiKey: string;
@@ -237,17 +239,21 @@ async function validateN8n(input: string): Promise<ValidationResult> {
       const parsed = JSON.parse(input);
       baseUrl = parsed.base_url;
       apiKey = parsed.api_key;
+      console.log("[Integration Validate] n8n — parsed JSON config, base_url present:", !!baseUrl, "api_key present:", !!apiKey);
     } catch {
       // Legacy: plain webhook URL
+      console.log("[Integration Validate] n8n — legacy webhook URL mode");
       const url = new URL(input);
       if (!url.protocol.startsWith("http")) {
         return { valid: false, error: "URL must start with http:// or https://" };
       }
+      const webhookStart = Date.now();
       const res = await fetch(input, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ test: true, source: "ultron" }),
       });
+      console.log("[Integration Validate] n8n webhook response — status:", res.status, "duration:", Date.now() - webhookStart, "ms");
       if (res.ok) {
         return { valid: true, details: { url: input, provider: "n8n", mode: "webhook" } };
       }
@@ -255,6 +261,7 @@ async function validateN8n(input: string): Promise<ValidationResult> {
     }
 
     if (!baseUrl || !apiKey) {
+      console.warn("[Integration Validate] n8n — missing base_url or api_key");
       return { valid: false, error: "Both instance URL and API key are required." };
     }
 
@@ -265,9 +272,12 @@ async function validateN8n(input: string): Promise<ValidationResult> {
     }
 
     // Test connection by listing workflows
+    console.log("[Integration Validate] n8n — calling workflows endpoint at:", baseUrl.substring(0, 30));
+    const apiStart = Date.now();
     const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/api/v1/workflows?limit=1`, {
       headers: { "X-N8N-API-KEY": apiKey, Accept: "application/json" },
     });
+    console.log("[Integration Validate] n8n API response — status:", res.status, "duration:", Date.now() - apiStart, "ms");
 
     if (res.status === 401 || res.status === 403) {
       return { valid: false, error: "Invalid API key. Check Settings > API in your n8n instance." };
@@ -278,11 +288,13 @@ async function validateN8n(input: string): Promise<ValidationResult> {
 
     const data = await res.json();
     const workflowCount = data.data?.length ?? data.totalResults ?? 0;
+    console.log("[Integration Validate] n8n valid — workflows found:", workflowCount, "total duration:", Date.now() - startTime, "ms");
     return {
       valid: true,
       details: { provider: "n8n", mode: "api", workflows: workflowCount },
     };
   } catch (err) {
+    console.error("[Integration Validate] n8n validation EXCEPTION:", err instanceof Error ? err.message : String(err), "duration:", Date.now() - startTime, "ms");
     return {
       valid: false,
       error: err instanceof Error ? err.message : "Could not reach n8n instance",
@@ -291,16 +303,20 @@ async function validateN8n(input: string): Promise<ValidationResult> {
 }
 
 async function validateStripe(key: string): Promise<ValidationResult> {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Validate] Stripe — calling balance endpoint, key length:", key.length, "key prefix:", key.substring(0, 8));
     const res = await fetch("https://api.stripe.com/v1/balance", {
       headers: { Authorization: `Bearer ${key}` },
     });
+    console.log("[Integration Validate] Stripe response — status:", res.status, "duration:", Date.now() - startTime, "ms");
     if (res.ok) {
       return { valid: true, details: { provider: "stripe" } };
     }
     const data = await res.json().catch(() => ({}));
     return { valid: false, error: (data as { error?: { message?: string } }).error?.message || `HTTP ${res.status}` };
   } catch (err) {
+    console.error("[Integration Validate] Stripe validation EXCEPTION:", err instanceof Error ? err.message : String(err), "duration:", Date.now() - startTime, "ms");
     return { valid: false, error: err instanceof Error ? err.message : "Cannot reach Stripe" };
   }
 }
