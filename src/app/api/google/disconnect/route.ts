@@ -54,7 +54,9 @@ async function revokeAndDeleteGoogleToken(adminDb: any, userId: string) {
     try {
       tokenToRevoke = tokenRow.refresh_token ? decrypt(tokenRow.refresh_token) : decrypt(tokenRow.access_token || "");
     } catch {
-      tokenToRevoke = tokenRow.refresh_token || tokenRow.access_token || null;
+      // If decryption fails, skip revocation — don't send encrypted tokens to Google
+      console.warn("[Google Disconnect] Could not decrypt token for revocation, skipping");
+      tokenToRevoke = null;
     }
 
     if (tokenToRevoke) {

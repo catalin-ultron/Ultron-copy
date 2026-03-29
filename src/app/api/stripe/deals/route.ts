@@ -252,7 +252,7 @@ export async function GET() {
 
   try {
     // Try to get user's stored Stripe key from integrations table
-    let stripeInstance = undefined;
+    let stripeInstance: ReturnType<typeof getStripeWithKey> | undefined = undefined;
     try {
       const adminDb = createClient(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -270,7 +270,16 @@ export async function GET() {
         const decryptedKey = decrypt(integ.api_key_encrypted);
         stripeInstance = getStripeWithKey(decryptedKey);
       }
-    } catch { /* no user key, fall back to env var */ }
+    } catch { /* no user key */ }
+
+    // If user has no Stripe connected, return zeroed metrics
+    if (!stripeInstance) {
+      return NextResponse.json({
+        mrr: 0, arr: 0, totalCollected: 0, outstanding: 0,
+        activeSubscriptions: 0, pastDueSubscriptions: 0,
+        avgDealValue: 0, recentPayments: [],
+      });
+    }
 
     const metrics = await getRevenueMetrics(stripeInstance);
     return NextResponse.json(metrics);

@@ -161,6 +161,7 @@ export async function DELETE(req: Request) {
       .update({
         api_key_encrypted: null,
         status: "invalid",
+        metadata: null,
         updated_at: now,
       })
       .eq("user_id", auth.user.id)

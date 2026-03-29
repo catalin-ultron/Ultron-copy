@@ -87,7 +87,8 @@ export async function GET(req: Request) {
     const extraScopes = service && SERVICE_SCOPES[service] ? SERVICE_SCOPES[service] : [];
     const allScopes = [...BASE_SCOPES, ...extraScopes].join(" ");
 
-    const redirectUri = "https://app.51ultron.com/api/google/callback";
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${new URL(req.url).protocol}//${new URL(req.url).host}`;
+    const redirectUri = `${baseUrl}/api/google/callback`;
 
     // Encode service + returnTo in state so callback knows what was requested
     const stateObj: Record<string, string> = { userId: auth.user.id, service: service || "base" };

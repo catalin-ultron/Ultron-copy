@@ -20,13 +20,14 @@ const SCOPE_TO_PROVIDER: Record<string, string> = {
 
 export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${requestUrl.protocol}//${requestUrl.host}`;
   const code = requestUrl.searchParams.get("code");
   const stateParam = requestUrl.searchParams.get("state");
   const errorParam = requestUrl.searchParams.get("error");
 
   if (errorParam) {
     console.error("[Google Callback] Google returned error:", errorParam);
-    return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error&reason=" + encodeURIComponent(errorParam));
+    return NextResponse.redirect(`${baseUrl}/dashboard/integrations?google=error&reason=${encodeURIComponent(errorParam)}`);
   }
 
   // Decode state — supports both new JSON format and legacy plain userId
@@ -46,7 +47,7 @@ export async function GET(request: Request) {
   }
 
   if (!code || !userId) {
-    return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error&reason=missing_params");
+    return NextResponse.redirect(`${baseUrl}/dashboard/integrations?google=error&reason=missing_params`);
   }
 
   try {
@@ -54,11 +55,11 @@ export async function GET(request: Request) {
     const clientSecret = process.env.GOOGLE_WORKSPACE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET!;
 
     if (!clientId || !clientSecret) {
-      return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error&reason=missing_credentials");
+      return NextResponse.redirect(`${baseUrl}/dashboard/integrations?google=error&reason=missing_credentials`);
     }
 
     // Exchange code for tokens
-    const redirectUri = "https://app.51ultron.com/api/google/callback";
+    const redirectUri = `${baseUrl}/api/google/callback`;
     const tokenResponse = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -76,8 +77,7 @@ export async function GET(request: Request) {
     if (!tokens.access_token) {
       console.error("[Google Callback] No access_token:", tokens.error_description || tokens.error);
       return NextResponse.redirect(
-        "https://app.51ultron.com/dashboard/integrations?google=error&reason=" +
-          encodeURIComponent(tokens.error_description || tokens.error || "no_access_token")
+        `${baseUrl}/dashboard/integrations?google=error&reason=${encodeURIComponent(tokens.error_description || tokens.error || "no_access_token")}`
       );
     }
 
@@ -102,7 +102,7 @@ export async function GET(request: Request) {
       encryptedAccessToken = encrypt(tokens.access_token);
       encryptedRefreshToken = tokens.refresh_token ? encrypt(tokens.refresh_token) : null;
     } catch {
-      return NextResponse.redirect("https://app.51ultron.com/dashboard/integrations?google=error&reason=encryption_failed");
+      return NextResponse.redirect(`${baseUrl}/dashboard/integrations?google=error&reason=encryption_failed`);
     }
 
     const tokenExpiry = new Date(Date.now() + (tokens.expires_in || 3600) * 1000).toISOString();
@@ -173,11 +173,11 @@ export async function GET(request: Request) {
       : "connected=google";
 
     const separator = returnTo.includes("?") ? "&" : "?";
-    return NextResponse.redirect(`https://app.51ultron.com${returnTo}${separator}${connectedParam}`);
+    return NextResponse.redirect(`${baseUrl}${returnTo}${separator}${connectedParam}`);
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error("[Google Callback] EXCEPTION:", msg);
     const separator = returnTo.includes("?") ? "&" : "?";
-    return NextResponse.redirect(`https://app.51ultron.com${returnTo}${separator}google=error&reason=` + encodeURIComponent(msg));
+    return NextResponse.redirect(`${baseUrl}${returnTo}${separator}google=error&reason=` + encodeURIComponent(msg));
   }
 }
