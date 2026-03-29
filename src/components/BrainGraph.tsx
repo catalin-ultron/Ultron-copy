@@ -62,6 +62,52 @@ const CATEGORIES = [
   { id: "leadership", label: "Leadership", icon: "👑" },
 ];
 
+// ── Helpers ───────────────────────────────────────────────────────────────
+
+/** Convert "cold-outreach" → "Cold Outreach" */
+function titleCase(slug: string): string {
+  return slug
+    .replace(/-/g, " ")
+    .replace(/\b\w/g, c => c.toUpperCase())
+    .replace(/\bVs\b/g, "vs")
+    .replace(/\bAb\b/g, "A/B")
+    .replace(/\bOkr\b/g, "OKR")
+    .replace(/\bKpi\b/g, "KPI")
+    .replace(/\bSeo\b/g, "SEO")
+    .replace(/\bRoi\b/g, "ROI")
+    .replace(/\bApi\b/g, "API")
+    .replace(/\bSop\b/g, "SOP")
+    .replace(/\bCrm\b/g, "CRM")
+    .replace(/\bSdr\b/g, "SDR")
+    .replace(/\bAe\b/g, "AE")
+    .replace(/\bIpo\b/g, "IPO")
+    .replace(/\bMrr\b/g, "MRR")
+    .replace(/\bArr\b/g, "ARR")
+    .replace(/\bEtl\b/g, "ETL")
+    .replace(/\bCi\b/g, "CI")
+    .replace(/\bCd\b/g, "CD")
+    .replace(/\bLlm\b/g, "LLM")
+    .replace(/\bRag\b/g, "RAG")
+    .replace(/\bUx\b/g, "UX")
+    .replace(/\bUgc\b/g, "UGC")
+    .replace(/\bNps\b/g, "NPS")
+    .replace(/\bTam\b/g, "TAM")
+    .replace(/\bSam\b/g, "SAM")
+    .replace(/\bSom\b/g, "SOM")
+    .replace(/\bSpv\b/g, "SPV")
+    .replace(/\bGtm\b/g, "GTM")
+    .replace(/\bOcr\b/g, "OCR")
+    .replace(/\bSafe\b/g, "SAFE")
+    .replace(/\b409a\b/g, "409A")
+    .replace(/\bAida\b/g, "AIDA")
+    .replace(/\bPas\b/g, "PAS")
+    .replace(/\bBant\b/g, "BANT")
+    .replace(/\bMeddic\b/g, "MEDDIC")
+    .replace(/\bSpin\b/g, "SPIN")
+    .replace(/\bN8n\b/g, "n8n")
+    .replace(/\bAi\b/g, "AI");
+}
+
 // ── Mock Data Generator ────────────────────────────────────────────────────
 
 function generateMockBrainData(): GraphData {
@@ -181,7 +227,7 @@ function generateMockBrainData(): GraphData {
     const hubId = `l1-hub-${category}`;
     nodes.push({
       id: hubId,
-      label: category.replace("-", " "),
+      label: titleCase(category),
       category,
       layer: "l1",
       type: "knowledge",
@@ -195,7 +241,7 @@ function generateMockBrainData(): GraphData {
       const nodeId = `l1-${category}-${nodeIndex++}`;
       nodes.push({
         id: nodeId,
-        label: sub.replace(/-/g, " "),
+        label: titleCase(sub),
         category,
         layer: "l1",
         type: "knowledge",
@@ -219,19 +265,30 @@ function generateMockBrainData(): GraphData {
 
   // Add detail/chunk nodes for density — small satellite nodes orbiting subcategories
   const allSubNodes = nodes.filter(n => n.layer === "l1" && !n.id.includes("hub"));
+  const detailPrefixes = [
+    "How to", "Best", "Top", "Key", "Advanced", "Core", "Essential", "Modern",
+    "Proven", "Effective", "Strategic", "Critical", "Optimized", "Scalable",
+  ];
   const detailSuffixes = [
-    "tip", "insight", "tactic", "example", "template", "metric", "framework",
-    "checklist", "guide", "playbook", "strategy", "benchmark", "case study",
-    "best practice", "workflow", "process", "model", "analysis",
+    "Strategies", "Techniques", "Frameworks", "Insights", "Templates",
+    "Metrics", "Benchmarks", "Playbook", "Guide", "Checklist",
+    "Best Practices", "Case Studies", "Workflows", "Analysis", "Patterns",
+    "Principles", "Methods", "Approaches", "Tactics", "Systems",
   ];
   for (const subNode of allSubNodes) {
     // Each subcategory gets 1-3 tiny detail nodes for good density
     const numDetails = 1 + Math.floor(Math.random() * 3);
     for (let d = 0; d < numDetails; d++) {
       const detailId = `l1-detail-${nodeIndex++}`;
+      const usePrefix = Math.random() > 0.5;
+      const prefix = detailPrefixes[Math.floor(Math.random() * detailPrefixes.length)];
+      const suffix = detailSuffixes[Math.floor(Math.random() * detailSuffixes.length)];
+      const detailLabel = usePrefix
+        ? `${prefix} ${subNode.label} ${suffix}`
+        : `${subNode.label} ${suffix}`;
       nodes.push({
         id: detailId,
-        label: `${subNode.label} ${detailSuffixes[Math.floor(Math.random() * detailSuffixes.length)]}`,
+        label: detailLabel,
         category: subNode.category,
         layer: "l1",
         type: "knowledge",
@@ -501,7 +558,7 @@ export default function BrainGraph() {
   const graphContent = (
     <div
       ref={containerRef}
-      className={`relative bg-[#0d0d0d] ${isFullscreen ? "fixed inset-0 z-[100]" : "flex-1"}`}
+      className={`relative bg-[#0d0d0d] ${isFullscreen ? "fixed inset-0 z-[100]" : "w-full h-full"}`}
       style={{ minHeight: isFullscreen ? "100vh" : 0 }}
     >
       {/* Fullscreen toggle */}
@@ -695,12 +752,21 @@ export default function BrainGraph() {
         </button>
       </div>
 
-      {/* ── Content area ── */}
-      {viewMode === "graph" ? (
-        graphContent
-      ) : (
-        /* ── Your Memories — Claude artifacts-style cards ── */
-        <div className="flex-1 overflow-y-auto p-4">
+      {/* ── Content area with fade transitions ── */}
+      <div className="flex-1 relative overflow-hidden">
+        {/* Graph view */}
+        <div
+          className="absolute inset-0 transition-opacity duration-300 ease-in-out"
+          style={{ opacity: viewMode === "graph" ? 1 : 0, pointerEvents: viewMode === "graph" ? "auto" : "none" }}
+        >
+          {graphContent}
+        </div>
+
+        {/* Memories view */}
+        <div
+          className={`absolute inset-0 overflow-y-auto p-4 transition-opacity duration-300 ease-in-out`}
+          style={{ opacity: viewMode === "memories" ? 1 : 0, pointerEvents: viewMode === "memories" ? "auto" : "none" }}
+        >
           {memoriesLoading ? (
             <div className="flex items-center justify-center h-40">
               <Loader2 className="w-5 h-5 text-[rgba(255,255,255,0.3)] animate-spin" />
@@ -764,7 +830,7 @@ export default function BrainGraph() {
             </div>
           )}
         </div>
-      )}
+      </div>
 
       {/* ── Memory detail modal ── */}
       {modalMemory && (
