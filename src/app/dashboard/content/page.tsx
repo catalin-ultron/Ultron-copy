@@ -114,7 +114,7 @@ export default function ContentPage() {
   const setAccounts = setRealAccounts;
   const setAutomationRules = setRealAutomationRules;
 
-  const [loading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [showComposer, setShowComposer] = useState(false);
   const [composerDate, setComposerDate] = useState<Date | null>(null);
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
@@ -153,6 +153,7 @@ export default function ContentPage() {
         setDemoMode(true); // Show demo on error
       }
       setDataLoaded(true);
+      setLoading(false);
     }
     load();
   }, []);
@@ -251,7 +252,7 @@ export default function ContentPage() {
 
   // Account handlers — redirect to OAuth consent screen
   const handleConnectAccount = useCallback((provider: string) => {
-    const oauthProviders = ["x", "twitter", "tiktok", "linkedin", "instagram", "facebook", "slack"];
+    const oauthProviders = ["x", "twitter", "tiktok", "linkedin", "instagram", "facebook"];
     const key = provider.toLowerCase() === "twitter" ? "x" : provider.toLowerCase();
     if (oauthProviders.includes(key)) {
       window.location.href = `/api/auth/social/connect?provider=${key}`;

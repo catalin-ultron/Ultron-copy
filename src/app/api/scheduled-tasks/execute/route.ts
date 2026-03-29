@@ -28,8 +28,17 @@ export async function POST(req: NextRequest) {
   // Auth: either cron secret or user session cookie
   const cronSecret = process.env.CRON_SECRET;
   const authHeader = req.headers.get("authorization");
-  const isCron = cron_secret && cronSecret && cron_secret === cronSecret;
+  const isCron = !!(cron_secret && cronSecret && cron_secret === cronSecret);
   const isBearer = authHeader?.startsWith("Bearer ");
+
+  console.log("[Task Execute] Auth check", {
+    task_id: task_id?.slice(0, 8),
+    hasCronSecretInBody: !!cron_secret,
+    hasCronSecretEnv: !!cronSecret,
+    cronSecretMatch: isCron,
+    hasAuthHeader: !!authHeader,
+    isBearer,
+  });
 
   const admin = getAdmin();
 
@@ -41,6 +50,7 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (taskErr || !task) {
+    console.error("[Task Execute] Task not found:", task_id?.slice(0, 8), taskErr?.message);
     return NextResponse.json({ error: "Task not found" }, { status: 404 });
   }
 
@@ -48,7 +58,12 @@ export async function POST(req: NextRequest) {
   if (!isCron) {
     // Need to authenticate user from cookie
     const cookieHeader = req.headers.get("cookie");
+    console.log("[Task Execute] Not cron — checking user auth", {
+      hasCookie: !!cookieHeader,
+      isBearer,
+    });
     if (!cookieHeader && !isBearer) {
+      console.error("[Task Execute] Unauthorized — no cookie and no bearer token");
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 

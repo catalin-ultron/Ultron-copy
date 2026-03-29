@@ -79,9 +79,9 @@ const INTEGRATIONS: {
   { id: "calendly", label: "Calendly", logo: "/calendly.png", authType: "oauth" },
   { id: "stripe", label: "Stripe", logo: "/stripe.png", authType: "api_key", keyPlaceholder: "sk_live_... or sk_test_..." },
   { id: "slack", label: "Slack", logo: "/slack.png", authType: "oauth" },
-  { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key", keyPlaceholder: "Instance URL + API key (JSON)" },
+  { id: "n8n", label: "n8n", logo: "/n8n.png", authType: "api_key", keyPlaceholder: '{"base_url":"https://your.n8n.cloud","api_key":"your-api-key"}' },
   { id: "hubspot", label: "HubSpot", logo: "/hubspot.png", authType: "oauth" },
-  { id: "brevo", label: "Brevo", logo: "/brevo.png", authType: "api_key", keyPlaceholder: "xkeysib-...", connectLabel: "Add domain" },
+  { id: "brevo", label: "Brevo", logo: "/brevo.png", authType: "none" },
   { id: "notion", label: "Notion", logo: "/notion.png", authType: "oauth" },
 ];
 

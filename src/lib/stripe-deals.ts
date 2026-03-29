@@ -179,12 +179,15 @@ export type RevenueMetrics = {
 export async function getRevenueMetrics(stripeOverride?: Stripe): Promise<RevenueMetrics> {
   const stripe = stripeOverride || getStripe();
 
-  // Get active subscriptions for MRR
+  // Get active subscriptions for MRR (exclude scheduled cancellations)
   const activeSubs = await stripe.subscriptions.list({ status: "active", limit: 100 });
   const pastDueSubs = await stripe.subscriptions.list({ status: "past_due", limit: 100 });
 
+  // Filter out subs that are active but scheduled to cancel at period end
+  const trulyActiveSubs = activeSubs.data.filter(s => !s.cancel_at_period_end);
+
   let mrr = 0;
-  for (const sub of activeSubs.data) {
+  for (const sub of trulyActiveSubs) {
     for (const item of sub.items.data) {
       const price = item.price;
       const amount = (price.unit_amount || 0) / 100;
@@ -235,7 +238,7 @@ export async function getRevenueMetrics(stripeOverride?: Stripe): Promise<Revenu
     arr: mrr * 12,
     totalCollected,
     outstanding,
-    activeSubscriptions: activeSubs.data.length,
+    activeSubscriptions: trulyActiveSubs.length,
     pastDueSubscriptions: pastDueSubs.data.length,
     avgDealValue,
     recentPayments,

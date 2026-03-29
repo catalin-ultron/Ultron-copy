@@ -82,8 +82,8 @@ export async function POST(req: Request) {
       customer: customerId,
       billing_address_collection: "required",
       line_items: [{ price: priceId, quantity: 1 }],
-      success_url: "https://app.51ultron.com/dashboard/settings?upgraded=true",
-      cancel_url: "https://app.51ultron.com/dashboard/settings",
+      success_url: `${process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com"}/dashboard?upgraded=true`,
+      cancel_url: `${process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com"}/dashboard`,
       metadata: { user_id: user.id },
     });
 

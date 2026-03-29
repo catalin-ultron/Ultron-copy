@@ -112,7 +112,6 @@ export async function GET(req: Request) {
       response_type: "code",
       scope: allScopes,
       access_type: "offline",
-      prompt: "consent",
       state: encodedState,
       include_granted_scopes: "true",
     });
