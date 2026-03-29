@@ -40,30 +40,40 @@ async function resolveUserId(
   body: Record<string, unknown>,
   req: Request
 ): Promise<string | null> {
+  const hasWebhookSecret = req.headers.get("x-webhook-secret") === webhookSecret;
+  console.log("[Integration Credentials] Resolving user — webhook_secret_match:", hasWebhookSecret, "workspace_code present:", !!body.workspace_code, "user_id present:", !!body.user_id);
+
   // Agent auth: webhook secret + workspace_code
-  if (req.headers.get("x-webhook-secret") === webhookSecret && body.workspace_code) {
+  if (hasWebhookSecret && body.workspace_code) {
     const db = createClient(supabaseUrl, supabaseServiceKey);
-    const { data } = await db
+    const { data, error } = await db
       .from("profiles")
       .select("id")
       .eq("workspace_code", body.workspace_code as string)
       .single();
+    if (error) {
+      console.error("[Integration Credentials] Profile lookup failed — workspace_code:", body.workspace_code, "error:", error.message);
+    }
+    console.log("[Integration Credentials] Resolved via webhook — user found:", !!data?.id, "user:", data?.id?.substring(0, 8) || "(none)");
     return data?.id ?? null;
   }
 
   // Internal auth: Bearer token
   if (body.user_id && typeof body.user_id === "string") {
+    console.log("[Integration Credentials] Resolved via user_id — user:", (body.user_id as string).substring(0, 8));
     return body.user_id;
   }
 
+  console.warn("[Integration Credentials] Could not resolve user — no valid auth method");
   return null;
 }
 
 // ─── Decrypt the stored key for a provider ──────────────────────────────────
 
 async function getDecryptedKey(userId: string, provider: string): Promise<string | null> {
+  console.log("[Integration Credentials] Fetching encrypted key — user:", userId.substring(0, 8), "provider:", provider);
   const db = createClient(supabaseUrl, supabaseServiceKey);
-  const { data } = await db
+  const { data, error } = await db
     .from("integrations")
     .select("api_key_encrypted")
     .eq("user_id", userId)
@@ -71,12 +81,23 @@ async function getDecryptedKey(userId: string, provider: string): Promise<string
     .eq("status", "active")
     .single();
 
-  if (!data?.api_key_encrypted) return null;
+  if (error) {
+    console.error("[Integration Credentials] DB lookup failed — provider:", provider, "user:", userId.substring(0, 8), "error:", error.message, "code:", error.code);
+  }
+
+  if (!data?.api_key_encrypted) {
+    console.warn("[Integration Credentials] No active key found — provider:", provider, "user:", userId.substring(0, 8), "row exists:", !!data);
+    return null;
+  }
+
+  console.log("[Integration Credentials] Encrypted key found — provider:", provider, "encrypted length:", data.api_key_encrypted.length);
 
   try {
-    return decrypt(data.api_key_encrypted);
+    const decrypted = decrypt(data.api_key_encrypted);
+    console.log("[Integration Credentials] Decryption success — provider:", provider, "decrypted length:", decrypted.length);
+    return decrypted;
   } catch (err) {
-    console.error(`[Credentials] Failed to decrypt key for ${provider}:`, err);
+    console.error("[Integration Credentials] Decryption FAILED — provider:", provider, "user:", userId.substring(0, 8), "error:", err instanceof Error ? err.message : String(err));
     return null;
   }
 }
@@ -719,7 +740,11 @@ export async function OPTIONS() {
 }
 
 export async function POST(req: Request) {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Credentials] POST request received");
+    console.log("[Integration Credentials] Env check — SUPABASE_URL present:", !!supabaseUrl, "SERVICE_KEY present:", !!supabaseServiceKey, "WEBHOOK_SECRET present:", !!webhookSecret);
+
     const body = await req.json();
     const { provider, action, params } = body as {
       provider: string;
@@ -727,9 +752,12 @@ export async function POST(req: Request) {
       params?: Record<string, unknown>;
     };
 
+    console.log("[Integration Credentials] Request — provider:", provider, "action:", action, "params keys:", params ? Object.keys(params).join(",") : "(none)");
+
     // ── Auth ──────────────────────────────────────────────────────────────
     const userId = await resolveUserId(body, req);
     if (!userId) {
+      console.warn("[Integration Credentials] Authentication failed — no valid user resolved");
       return Response.json(
         { error: "Unauthorized — provide webhook secret + workspace_code or user_id" },
         { status: 401, headers: corsHeaders }
@@ -738,6 +766,7 @@ export async function POST(req: Request) {
 
     // ── Validate ──────────────────────────────────────────────────────────
     if (!provider || !action) {
+      console.warn("[Integration Credentials] Missing required fields — provider:", !!provider, "action:", !!action);
       return Response.json(
         { error: "provider and action are required" },
         { status: 400, headers: corsHeaders }
@@ -746,6 +775,7 @@ export async function POST(req: Request) {
 
     const executor = executors[provider];
     if (!executor) {
+      console.warn("[Integration Credentials] Unsupported provider:", provider, "available:", Object.keys(executors).join(","));
       return Response.json(
         { error: `Unsupported provider: ${provider}` },
         { status: 400, headers: corsHeaders }
@@ -753,8 +783,11 @@ export async function POST(req: Request) {
     }
 
     // ── Decrypt key ───────────────────────────────────────────────────────
+    const decryptStart = Date.now();
     const key = await getDecryptedKey(userId, provider);
+    console.log("[Integration Credentials] Key retrieval — provider:", provider, "found:", !!key, "duration:", Date.now() - decryptStart, "ms");
     if (!key) {
+      console.warn("[Integration Credentials] No active key — provider:", provider, "user:", userId.substring(0, 8));
       return Response.json(
         {
           ok: false,
@@ -767,13 +800,15 @@ export async function POST(req: Request) {
     }
 
     // ── Execute ───────────────────────────────────────────────────────────
-    console.log(`[Credentials] Executing ${provider}.${action} for user ${userId}`);
+    console.log("[Integration Credentials] Executing", provider + "." + action, "— user:", userId.substring(0, 8), "key length:", key.length);
+    const executeStart = Date.now();
     const result = await executor(key, action, params || {});
+    console.log("[Integration Credentials] Execution complete —", provider + "." + action, "ok:", result.ok, "error:", result.error || "(none)", "duration:", Date.now() - executeStart, "ms", "total:", Date.now() - startTime, "ms");
 
     return Response.json(result, { headers: corsHeaders });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("[Credentials] Error:", msg);
+    console.error("[Integration Credentials] EXCEPTION:", msg, "duration:", Date.now() - startTime, "ms");
     return Response.json({ ok: false, error: "Server error" }, { status: 500, headers: corsHeaders });
   }
 }

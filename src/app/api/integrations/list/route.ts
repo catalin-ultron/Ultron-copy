@@ -14,12 +14,17 @@ async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User }
   const authHeader = req.headers.get("authorization");
   const accessToken = authHeader?.replace("Bearer ", "");
 
+  console.log("[Integration List] Auth check — header present:", !!authHeader, "token length:", accessToken?.length ?? 0);
+
   if (accessToken) {
     const client = createClient(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: `Bearer ${accessToken}` } },
     });
     const { data: { user }, error } = await client.auth.getUser(accessToken);
     if (user && !error) return { db: client, user };
+    if (error) {
+      console.error("[Integration List] Bearer token auth failed:", error.message);
+    }
   }
 
   const cookieStore = await cookies();
@@ -31,44 +36,61 @@ async function getAuth(req: Request): Promise<{ db: SupabaseClient; user: User }
   });
   const { data: { user }, error } = await client.auth.getUser();
   if (user && !error) return { db: client, user };
+  if (error) {
+    console.error("[Integration List] Cookie auth failed:", error.message);
+  }
   return null;
 }
 
 export async function GET(req: Request) {
+  const startTime = Date.now();
   try {
+    console.log("[Integration List] GET request received");
+    console.log("[Integration List] Env check — SUPABASE_URL present:", !!supabaseUrl, "ANON_KEY present:", !!supabaseAnonKey, "SERVICE_KEY present:", !!supabaseServiceKey);
+
     const auth = await getAuth(req);
-    if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
+    if (!auth) {
+      console.warn("[Integration List] Authentication failed — no valid session");
+      return Response.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     const { user } = auth;
+    console.log("[Integration List] Authenticated user:", user.id.substring(0, 8));
 
     // Use service role to bypass RLS - google_tokens and google integration rows
     // were written server-side by the OAuth callback
     const adminDb = createClient(supabaseUrl, supabaseServiceKey);
 
+    console.log("[Integration List] Fetching integrations for user:", user.id.substring(0, 8));
+    const intQueryStart = Date.now();
     const { data: integrations, error: intErr } = await adminDb
       .from("integrations")
       .select("provider, status, metadata")
       .eq("user_id", user.id);
 
-    if (intErr) console.error("[Integrations List] Error fetching integrations:", intErr.message);
+    console.log("[Integration List] Integrations query — count:", integrations?.length ?? 0, "error:", intErr?.message || "(none)", "duration:", Date.now() - intQueryStart, "ms");
+    if (intErr) console.error("[Integration List] Error fetching integrations:", intErr.message, "code:", intErr.code);
 
     // Check if google is connected by looking for google_tokens
     // Use .limit(1) instead of .single() to avoid PGRST116 with duplicate rows
+    const gtQueryStart = Date.now();
     const { data: googleTokenRows, error: gtErr } = await adminDb
       .from("google_tokens")
       .select("google_email")
       .eq("user_id", user.id)
       .limit(1);
 
+    console.log("[Integration List] Google tokens query — rows:", googleTokenRows?.length ?? 0, "error:", gtErr?.message || "(none)", "duration:", Date.now() - gtQueryStart, "ms");
     if (gtErr) {
-      console.error("[Integrations List] Error fetching google_tokens:", gtErr.message);
+      console.error("[Integration List] Error fetching google_tokens:", gtErr.message, "code:", gtErr.code);
     }
 
     const googleToken = googleTokenRows?.[0] ?? null;
     const googleConnected = !!googleToken;
     const googleEmail = googleToken?.google_email || null;
 
-    console.log("[Integrations List] user:", user.id, "google_connected:", googleConnected, "google_email:", googleEmail, "integrations:", integrations?.length || 0);
+    const providers = (integrations || []).map((i) => i.provider);
+    console.log("[Integration List] user:", user.id.substring(0, 8), "google_connected:", googleConnected, "google_email:", googleEmail, "integrations:", integrations?.length || 0, "providers:", providers.join(","), "duration:", Date.now() - startTime, "ms");
 
     const result = (integrations || []).map((i) => ({
       provider: i.provider,
@@ -86,7 +108,7 @@ export async function GET(req: Request) {
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("[Integrations List] Error:", msg);
+    console.error("[Integration List] EXCEPTION:", msg, "duration:", Date.now() - startTime, "ms");
     return Response.json({ error: msg }, { status: 500 });
   }
 }

@@ -69,14 +69,22 @@ const SERVICE_SCOPES: Record<string, string[]> = {
 const BASE_SCOPES = ["openid", "email", "profile"];
 
 export async function GET(req: Request) {
+  const startTime = Date.now();
   try {
+    console.log("[Google Auth] GET request received");
+    console.log("[Google Auth] Env check — SUPABASE_URL present:", !!supabaseUrl, "ANON_KEY present:", !!supabaseAnonKey, "GOOGLE_WORKSPACE_CLIENT_ID present:", !!process.env.GOOGLE_WORKSPACE_CLIENT_ID, "GOOGLE_CLIENT_ID present:", !!process.env.GOOGLE_CLIENT_ID);
+
     const auth = await getAuth(req);
     if (!auth) {
+      console.warn("[Google Auth] Authentication failed — no valid session");
       return Response.json({ error: "Unauthorized — no valid session found. Make sure you're logged in." }, { status: 401 });
     }
 
+    console.log("[Google Auth] Authenticated user:", auth.user.id.substring(0, 8));
+
     const clientId = process.env.GOOGLE_WORKSPACE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
     if (!clientId) {
+      console.error("[Google Auth] Missing Google client ID — GOOGLE_WORKSPACE_CLIENT_ID and GOOGLE_CLIENT_ID both absent");
       return Response.json({ error: "Google client not configured" }, { status: 503 });
     }
 
@@ -86,6 +94,8 @@ export async function GET(req: Request) {
     const returnTo = url.searchParams.get("returnTo"); // optional: redirect back after OAuth
     const extraScopes = service && SERVICE_SCOPES[service] ? SERVICE_SCOPES[service] : [];
     const allScopes = [...BASE_SCOPES, ...extraScopes].join(" ");
+
+    console.log("[Google Auth] Service:", service || "base", "extra scopes:", extraScopes.length, "total scopes:", allScopes.split(" ").length, "returnTo:", returnTo || "(none)");
 
     const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${new URL(req.url).protocol}//${new URL(req.url).host}`;
     const redirectUri = `${baseUrl}/api/google/callback`;
@@ -109,12 +119,12 @@ export async function GET(req: Request) {
 
     const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
 
-    console.log("[Google Auth] Service:", service || "base", "Scopes:", allScopes, "User:", auth.user.id.substring(0, 8));
+    console.log("[Google Auth] OAuth URL constructed — redirect_uri:", redirectUri, "scopes:", allScopes, "state service:", service || "base", "state user:", auth.user.id.substring(0, 8), "client_id length:", clientId.length, "duration:", Date.now() - startTime, "ms");
 
     return Response.json({ url: authUrl });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    console.error("[Google Auth] EXCEPTION:", msg);
+    console.error("[Google Auth] EXCEPTION:", msg, "duration:", Date.now() - startTime, "ms");
     return Response.json({ error: msg }, { status: 500 });
   }
 }
