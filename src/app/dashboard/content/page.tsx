@@ -88,7 +88,8 @@ type Tab = "overview" | "creative-bank" | "calendar" | "analytics" | "automation
 
 export default function ContentPage() {
   const [tab, setTab] = useState<Tab>("overview");
-  const [demoMode, setDemoMode] = useState(true);
+  const [demoMode, setDemoMode] = useState(false);
+  const [dataLoaded, setDataLoaded] = useState(false);
 
   // Real data (from API)
   const [realPosts, setRealPosts] = useState<SocialPost[]>([]);
@@ -100,12 +101,13 @@ export default function ContentPage() {
   // Track whether user has real content (to hide demo toggle)
   const hasRealContent = realPosts.length > 0;
 
-  // Derived: show demo or real data based on toggle
-  const posts = demoMode && !hasRealContent ? DUMMY_POSTS : realPosts;
-  const accounts = demoMode && !hasRealContent ? DUMMY_ACCOUNTS : realAccounts;
-  const postAnalytics = demoMode && !hasRealContent ? DUMMY_POST_ANALYTICS : realPostAnalytics;
-  const accountAnalytics = demoMode && !hasRealContent ? DUMMY_ACCOUNT_ANALYTICS : realAccountAnalytics;
-  const automationRules = demoMode && !hasRealContent ? DUMMY_AUTOMATIONS : realAutomationRules;
+  // Derived: show demo or real data based on toggle (only after data loaded)
+  const showDemo = dataLoaded && demoMode && !hasRealContent;
+  const posts = showDemo ? DUMMY_POSTS : realPosts;
+  const accounts = showDemo ? DUMMY_ACCOUNTS : realAccounts;
+  const postAnalytics = showDemo ? DUMMY_POST_ANALYTICS : realPostAnalytics;
+  const accountAnalytics = showDemo ? DUMMY_ACCOUNT_ANALYTICS : realAccountAnalytics;
+  const automationRules = showDemo ? DUMMY_AUTOMATIONS : realAutomationRules;
 
   // Setters that work on real data (used by CRUD operations)
   const setPosts = setRealPosts;
@@ -141,14 +143,16 @@ export default function ContentPage() {
           fetch("/api/content/automations", { headers }).then((r) => r.json()).catch(() => ({})),
         ]);
 
-        if (postsRes.posts?.length) { setRealPosts(postsRes.posts); setDemoMode(false); }
+        if (postsRes.posts?.length) { setRealPosts(postsRes.posts); }
+        else { setDemoMode(true); } // Only show demo if user has no real posts
         if (accountsRes.accounts?.length) setRealAccounts(accountsRes.accounts);
         if (analyticsRes.postAnalytics?.length) setRealPostAnalytics(analyticsRes.postAnalytics);
         if (analyticsRes.accountAnalytics?.length) setRealAccountAnalytics(analyticsRes.accountAnalytics);
         if (automationsRes.rules?.length) setRealAutomationRules(automationsRes.rules);
       } catch {
-        // Keep demo mode on error
+        setDemoMode(true); // Show demo on error
       }
+      setDataLoaded(true);
     }
     load();
   }, []);
@@ -247,7 +251,7 @@ export default function ContentPage() {
 
   // Account handlers — redirect to OAuth consent screen
   const handleConnectAccount = useCallback((provider: string) => {
-    const oauthProviders = ["x", "twitter", "tiktok", "linkedin", "instagram", "facebook", "youtube", "slack"];
+    const oauthProviders = ["x", "twitter", "tiktok", "linkedin", "instagram", "facebook", "slack"];
     const key = provider.toLowerCase() === "twitter" ? "x" : provider.toLowerCase();
     if (oauthProviders.includes(key)) {
       window.location.href = `/api/auth/social/connect?provider=${key}`;

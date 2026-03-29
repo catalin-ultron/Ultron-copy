@@ -25,7 +25,7 @@ function getProviderConfig(provider: string): OAuthConfig | null {
         authorizeUrl: "https://slack.com/oauth/v2/authorize",
         scopes: [
           "channels:read", "channels:history", "chat:write",
-          "users:read", "search:read", "groups:read", "im:read",
+          "users:read", "groups:read", "im:read",
         ],
       };
     case "hubspot":

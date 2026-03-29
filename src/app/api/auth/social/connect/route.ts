@@ -158,33 +158,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.redirect(authUrl);
     }
 
-    case "youtube": {
-      const clientId = process.env.YOUTUBE_CLIENT_ID;
-      console.log(`${LOG} YouTube config check`, {
-        hasClientId: !!clientId,
-        clientIdLength: clientId?.length,
-      });
-      if (!clientId) {
-        console.error(`${LOG} YouTube not configured — YOUTUBE_CLIENT_ID missing`);
-        return NextResponse.json({ error: "YouTube not configured" }, { status: 500 });
-      }
-      const params = new URLSearchParams({
-        client_id: clientId,
-        redirect_uri: callbackUrl,
-        response_type: "code",
-        scope: "https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly",
-        access_type: "offline",
-        prompt: "consent",
-        state,
-      });
-      const authUrl = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
-      console.log(`${LOG} Redirecting to YouTube/Google`, {
-        authUrl: authUrl.replace(/client_id=[^&]+/, "client_id=***"),
-        redirectUri: callbackUrl,
-        scope: "youtube.upload youtube.readonly",
-        elapsed: Date.now() - startTime,
-      });
-      return NextResponse.redirect(authUrl);
+    case "youtube":
+    case "discord":
+    case "telegram": {
+      console.log(`${LOG} Provider not available`, { provider, elapsed: Date.now() - startTime });
+      return NextResponse.json({ error: `${provider} integration is not available` }, { status: 501 });
     }
 
     case "facebook": {
@@ -256,7 +234,7 @@ export async function GET(req: NextRequest) {
       }
       const slackParams = new URLSearchParams({
         client_id: slackClientId,
-        scope: "channels:read,channels:history,chat:write,users:read,search:read,groups:read,im:read",
+        scope: "channels:read,channels:history,chat:write,users:read,groups:read,im:read",
         redirect_uri: `${APP_URL}/api/integrations/oauth/callback`,
         state: JSON.stringify({ provider: "slack", userId: session.user.id }),
       });
@@ -266,12 +244,6 @@ export async function GET(req: NextRequest) {
         elapsed: Date.now() - startTime,
       });
       return NextResponse.redirect(authUrl);
-    }
-
-    case "discord":
-    case "telegram": {
-      console.log(`${LOG} Provider not yet supported`, { provider, elapsed: Date.now() - startTime });
-      return NextResponse.json({ error: `${provider.charAt(0).toUpperCase() + provider.slice(1)} integration coming soon.` }, { status: 501 });
     }
 
     default:

@@ -96,13 +96,13 @@ export async function upsertSocialAccount(params: {
     provider: params.provider,
     userId: params.userId.slice(0, 8),
     providerAccountId: params.providerAccountId,
-    onConflict: "user_id,provider",
+    onConflict: "user_id,provider,provider_account_id",
   });
 
   const dbStart = Date.now();
   const { data, error } = await admin
     .from("social_accounts")
-    .upsert(upsertPayload, { onConflict: "user_id,provider" })
+    .upsert(upsertPayload, { onConflict: "user_id,provider,provider_account_id" })
     .select()
     .single();
   const dbElapsed = Date.now() - dbStart;

@@ -253,22 +253,28 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
     e.target.value = "";
     setUploading(true);
     setUploadError(null);
+    console.log(`[PostDetailPanel] Upload started: ${files.length} file(s)`);
 
     const newUrls = [...post.media_urls];
     for (const file of Array.from(files)) {
+      console.log(`[PostDetailPanel] Uploading: ${file.name} (${file.type}, ${(file.size / 1024 / 1024).toFixed(2)}MB)`);
       try {
         // Step 1: Get signed upload URL (tiny JSON request)
+        console.log("[PostDetailPanel] Requesting signed URL...");
         const signRes = await fetch("/api/content/media/sign", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ fileName: file.name, contentType: file.type }),
         });
+        console.log(`[PostDetailPanel] Sign response: ${signRes.status}`);
         if (!signRes.ok) {
           const err = await signRes.json().catch(() => ({ error: `Sign failed (${signRes.status})` }));
+          console.error("[PostDetailPanel] Sign error:", err);
           setUploadError(err.error || `Sign failed (${signRes.status})`);
           break;
         }
         const { signedUrl, publicUrl } = await signRes.json();
+        console.log(`[PostDetailPanel] Got signed URL, uploading to storage...`);
 
         // Step 2: Upload directly to Supabase Storage
         const uploadRes = await fetch(signedUrl, {
@@ -276,20 +282,25 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
           headers: { "Content-Type": file.type, "x-upsert": "false" },
           body: file,
         });
+        console.log(`[PostDetailPanel] Storage upload response: ${uploadRes.status}`);
 
         if (!uploadRes.ok) {
           const errText = await uploadRes.text().catch(() => `Upload failed (${uploadRes.status})`);
+          console.error("[PostDetailPanel] Storage upload error:", errText);
           setUploadError(errText || `Upload failed (${uploadRes.status})`);
           break;
         }
 
+        console.log(`[PostDetailPanel] Upload success: ${publicUrl?.slice(0, 60)}`);
         newUrls.push(publicUrl);
       } catch (err) {
+        console.error("[PostDetailPanel] Upload exception:", err);
         setUploadError(err instanceof Error ? err.message : "Upload failed — check connection");
       }
     }
 
     if (newUrls.length > post.media_urls.length) {
+      console.log(`[PostDetailPanel] Updating post with ${newUrls.length} media URLs`);
       await onUpdate(post.id, { media_urls: newUrls });
     }
     setUploading(false);

@@ -242,13 +242,18 @@ export async function POST(req: NextRequest) {
 
 /**
  * GET /api/stripe/deals — Revenue metrics from Stripe
- * Uses user's stored Stripe API key from integrations table if available,
- * falls back to STRIPE_SECRET_KEY env var.
+ * Uses user's stored Stripe API key from integrations table.
  */
 export async function GET() {
+  const startTime = Date.now();
+  console.log("[Stripe Deals] GET request received");
   const supabase = getSupabase();
   const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!user) {
+    console.log("[Stripe Deals] Unauthorized — no user session");
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  console.log("[Stripe Deals] Authenticated user:", user.id.slice(0, 8));
 
   try {
     // Try to get user's stored Stripe key from integrations table
@@ -258,7 +263,7 @@ export async function GET() {
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.SUPABASE_SERVICE_ROLE_KEY!,
       );
-      const { data: integ } = await adminDb
+      const { data: integ, error: integErr } = await adminDb
         .from("integrations")
         .select("api_key_encrypted")
         .eq("user_id", user.id)
@@ -266,14 +271,30 @@ export async function GET() {
         .eq("status", "active")
         .single();
 
+      console.log("[Stripe Deals] Integration lookup", {
+        userId: user.id.slice(0, 8),
+        found: !!integ,
+        hasEncryptedKey: !!integ?.api_key_encrypted,
+        error: integErr?.message || null,
+      });
+
       if (integ?.api_key_encrypted) {
         const decryptedKey = decrypt(integ.api_key_encrypted);
+        console.log("[Stripe Deals] Decrypted key", {
+          prefix: decryptedKey.slice(0, 10) + "...",
+          length: decryptedKey.length,
+        });
         stripeInstance = getStripeWithKey(decryptedKey);
       }
-    } catch { /* no user key */ }
+    } catch (e) {
+      console.error("[Stripe Deals] Key lookup failed:", e instanceof Error ? e.message : e);
+    }
 
     // If user has no Stripe connected, return zeroed metrics
     if (!stripeInstance) {
+      console.log("[Stripe Deals] No Stripe instance — returning zeros", {
+        elapsed: Date.now() - startTime,
+      });
       return NextResponse.json({
         mrr: 0, arr: 0, totalCollected: 0, outstanding: 0,
         activeSubscriptions: 0, pastDueSubscriptions: 0,
@@ -282,10 +303,18 @@ export async function GET() {
     }
 
     const metrics = await getRevenueMetrics(stripeInstance);
+    console.log("[Stripe Deals] Metrics fetched", {
+      mrr: metrics.mrr,
+      arr: metrics.arr,
+      totalCollected: metrics.totalCollected,
+      outstanding: metrics.outstanding,
+      activeSubscriptions: metrics.activeSubscriptions,
+      elapsed: Date.now() - startTime,
+    });
     return NextResponse.json(metrics);
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Failed to fetch metrics";
-    console.error("[Stripe Deals] metrics error:", msg);
+    console.error("[Stripe Deals] metrics error:", msg, { elapsed: Date.now() - startTime });
     return NextResponse.json({ error: msg }, { status: 500 });
   }
 }

@@ -1433,12 +1433,10 @@ export default function ChatInterface({
         if (integ.status === "active") connected.add(integ.provider);
       }
       setConnectedIntegrations(connected);
-      // Auto-select no-auth integrations
+      // Auto-select all connected integrations (no-auth + active OAuth/API key)
       setSelectedIntegrations(prev => {
         const next = new Set(prev);
-        for (const integ of INTEGRATIONS) {
-          if (integ.authType === "none") next.add(integ.id);
-        }
+        connected.forEach(id => next.add(id));
         return next;
       });
     } catch { /* silent */ }
