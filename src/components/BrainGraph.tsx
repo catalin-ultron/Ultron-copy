@@ -114,109 +114,183 @@ function generateMockBrainData(): GraphData {
   const nodes: BrainNode[] = [];
   const links: BrainLink[] = [];
 
-  // Subcategories for dense clustering
+  // Subcategories — advanced, intentional topics (not surface-level basics)
   const subcategories: Record<string, string[]> = {
     sales: [
-      "cold-outreach", "email-templates", "linkedin-outreach", "follow-up-sequences",
-      "personalization", "objection-handling", "price-objections", "timing-objections",
-      "competitor-objections", "authority-objections", "discovery-calls", "qualification",
-      "bant-vs-meddic", "pain-point-mapping", "closing-techniques", "urgency-tactics",
-      "trial-closes", "negotiation-plays", "pipeline-management", "lead-scoring",
-      "deal-velocity", "forecasting", "crm-best-practices", "social-selling",
-      "referral-strategies", "account-mapping", "value-propositions", "demo-techniques",
-      "proposal-writing", "contract-negotiation", "territory-planning", "quota-management",
-      "sales-enablement", "buyer-personas", "champion-building", "multi-threading",
-      "enterprise-sales-cycles", "proof-of-concept", "roi-calculators", "case-studies",
-      "win-loss-analysis", "sales-methodology", "spin-selling", "challenger-sale",
-      "sandler-method", "gap-selling", "command-of-message", "mutual-action-plans",
-      "sales-compensation", "sdr-playbook", "ae-playbook", "renewals-strategy",
+      "multi-threaded-enterprise-deal-orchestration", "executive-champion-mapping-strategy",
+      "signal-based-outbound-sequencing", "intent-data-driven-prospecting",
+      "competitive-displacement-playbook", "reverse-demo-qualification-framework",
+      "mutual-action-plan-enforcement", "multi-stakeholder-consensus-building",
+      "economic-buyer-alignment-tactics", "value-gap-quantification-engine",
+      "pipeline-velocity-optimization", "deal-risk-scoring-algorithms",
+      "revenue-expansion-trigger-mapping", "cross-sell-propensity-modeling",
+      "account-penetration-depth-analysis", "sales-process-compression-techniques",
+      "dynamic-pricing-negotiation-matrix", "procurement-bypass-strategies",
+      "champion-loss-recovery-protocols", "late-stage-deal-rescue-framework",
+      "territory-density-optimization", "whitespace-revenue-mapping",
+      "stakeholder-influence-network-analysis", "buying-committee-power-dynamics",
+      "proof-of-value-acceleration", "technical-validation-orchestration",
+      "contract-structure-optimization", "net-retention-expansion-engine",
+      "renewal-risk-early-warning-system", "customer-health-score-integration",
+      "predictive-churn-intervention", "revenue-attribution-modeling",
+      "quota-attainment-forecasting", "rep-ramp-acceleration-framework",
+      "win-rate-decomposition-analysis", "lost-deal-pattern-recognition",
+      "outbound-response-rate-optimization", "cold-email-deliverability-engineering",
+      "linkedin-signal-harvesting", "warm-introduction-automation",
     ],
     marketing: [
-      "content-strategy", "copywriting-frameworks", "aida-model", "pas-framework",
-      "headline-formulas", "social-media-playbooks", "instagram-growth", "linkedin-strategy",
-      "twitter-engagement", "tiktok-marketing", "seo-fundamentals", "keyword-research",
-      "on-page-seo", "link-building", "email-marketing", "newsletter-growth",
-      "drip-campaigns", "ab-testing", "conversion-optimization", "landing-pages",
-      "brand-positioning", "competitor-analysis", "market-research", "influencer-marketing",
-      "paid-advertising", "google-ads", "meta-ads", "retargeting",
-      "content-distribution", "thought-leadership", "podcast-marketing", "webinar-funnels",
-      "community-building", "viral-loops", "referral-programs", "product-led-growth",
-      "demand-generation", "account-based-marketing", "intent-data", "lead-magnets",
-      "marketing-attribution", "funnel-analytics", "cohort-analysis", "customer-acquisition-cost",
-      "lifetime-value", "brand-storytelling", "visual-content", "video-marketing",
-      "ugc-strategy", "affiliate-marketing", "press-releases", "media-outreach",
+      "content-compounding-growth-engine", "semantic-seo-cluster-architecture",
+      "programmatic-content-distribution", "multi-channel-attribution-modeling",
+      "zero-click-search-optimization", "thought-leadership-amplification-system",
+      "viral-coefficient-engineering", "network-effect-activation-playbook",
+      "community-led-growth-flywheel", "product-led-acquisition-funnel",
+      "demand-capture-vs-demand-creation", "dark-funnel-influence-tracking",
+      "intent-signal-scoring-framework", "predictive-lead-routing-engine",
+      "account-based-experience-orchestration", "hyper-personalization-at-scale",
+      "conversion-rate-optimization-systems", "landing-page-multivariate-testing",
+      "email-deliverability-reputation-management", "behavioral-segmentation-engine",
+      "cohort-retention-curve-analysis", "customer-acquisition-cost-optimization",
+      "lifetime-value-prediction-model", "brand-equity-measurement-framework",
+      "competitive-positioning-matrix", "category-creation-strategy",
+      "narrative-architecture-design", "messaging-hierarchy-framework",
+      "influencer-roi-attribution", "creator-partnership-scaling",
+      "paid-media-bid-optimization", "retargeting-sequence-architecture",
+      "cross-platform-audience-syndication", "first-party-data-enrichment",
+      "privacy-compliant-targeting", "ga4-event-architecture-design",
+      "marketing-mix-modeling", "incrementality-testing-framework",
+      "brand-lift-measurement", "content-velocity-scaling-system",
     ],
     operations: [
-      "project-management", "agile-methodology", "scrum-framework", "kanban-systems",
-      "okr-framework", "kpi-tracking", "process-automation", "workflow-design",
-      "team-productivity", "meeting-frameworks", "async-communication", "documentation",
-      "sop-creation", "quality-assurance", "vendor-management", "supply-chain",
-      "inventory-management", "logistics", "resource-allocation", "capacity-planning",
-      "incident-management", "post-mortems", "runbook-creation", "service-level-agreements",
-      "change-management-ops", "compliance-frameworks", "risk-assessment", "business-continuity",
-      "data-governance", "security-protocols", "access-management", "audit-trails",
-      "performance-monitoring", "cost-optimization", "infrastructure-planning", "scaling-operations",
-      "customer-support-ops", "ticket-management", "knowledge-base-design", "onboarding-systems",
+      "cross-functional-dependency-mapping", "organizational-bottleneck-analysis",
+      "process-mining-and-optimization", "operational-excellence-scoring",
+      "incident-response-escalation-matrix", "runbook-automation-framework",
+      "sla-compliance-monitoring-engine", "capacity-planning-prediction-model",
+      "vendor-performance-scorecarding", "multi-vendor-orchestration-protocol",
+      "change-management-impact-analysis", "organizational-readiness-assessment",
+      "knowledge-graph-driven-documentation", "institutional-memory-preservation",
+      "async-first-communication-protocol", "meeting-cost-analysis-framework",
+      "decision-rights-clarity-matrix", "raci-enforcement-automation",
+      "okr-cascade-alignment-engine", "lagging-vs-leading-indicator-design",
+      "operational-risk-heat-mapping", "business-continuity-simulation",
+      "compliance-audit-automation", "regulatory-change-impact-tracker",
+      "data-governance-lineage-mapping", "access-control-policy-engine",
+      "infrastructure-cost-attribution", "cloud-spend-optimization-analysis",
+      "observability-stack-architecture", "distributed-tracing-correlation",
+      "deployment-rollback-decision-tree", "feature-flag-lifecycle-management",
+      "customer-support-deflection-analysis", "ticket-routing-intelligence",
+      "onboarding-time-to-productivity-optimization", "employee-experience-measurement",
+      "resource-utilization-forecasting", "headcount-planning-framework",
+      "tech-debt-quantification-model", "system-reliability-budget-management",
     ],
     finance: [
-      "financial-modeling", "unit-economics", "pricing-strategies", "revenue-models",
-      "cash-flow-management", "budgeting", "financial-forecasting", "tax-planning",
-      "expense-optimization", "payment-processing", "invoicing", "accounts-receivable",
-      "profit-margins", "break-even-analysis", "valuation-methods", "cap-table",
-      "financial-reporting", "balance-sheet-analysis", "income-statement", "cash-flow-statement",
-      "working-capital", "debt-management", "equity-financing", "convertible-notes",
-      "safe-agreements", "revenue-recognition", "deferred-revenue", "mrr-calculation",
-      "arr-tracking", "churn-rate-analysis", "expansion-revenue", "net-dollar-retention",
-      "payroll-management", "benefits-administration", "stock-options", "409a-valuation",
-      "transfer-pricing", "international-taxation", "audit-preparation", "financial-compliance",
+      "three-statement-financial-model-architecture", "scenario-based-stress-testing",
+      "unit-economics-sensitivity-analysis", "cohort-based-revenue-forecasting",
+      "cash-runway-extension-strategy", "working-capital-optimization-framework",
+      "revenue-recognition-asc-606-compliance", "deferred-revenue-waterfall-modeling",
+      "arr-vs-trr-reconciliation", "net-dollar-retention-decomposition",
+      "gross-margin-expansion-playbook", "cost-structure-benchmarking",
+      "pricing-elasticity-modeling", "value-metric-pricing-architecture",
+      "usage-based-billing-infrastructure", "contract-term-optimization",
+      "cap-table-scenario-modeling", "dilution-impact-simulation",
+      "409a-valuation-methodology", "stock-option-pool-planning",
+      "convertible-note-waterfall-analysis", "safe-conversion-mechanics",
+      "transfer-pricing-optimization", "r-and-d-tax-credit-qualification",
+      "multi-entity-consolidation", "intercompany-reconciliation-automation",
+      "variance-analysis-framework", "budget-vs-actual-deviation-tracking",
+      "financial-close-acceleration", "audit-readiness-checklist-automation",
+      "investor-reporting-dashboard-design", "board-financial-package-structure",
+      "treasury-management-optimization", "fx-hedging-strategy",
+      "burn-multiple-optimization", "rule-of-40-tracking",
+      "payback-period-calculation-engine", "customer-profitability-analysis",
+      "revenue-per-employee-benchmarking", "operating-leverage-modeling",
     ],
     fundraising: [
-      "pitch-deck-structure", "investor-outreach", "term-sheets", "due-diligence",
-      "pre-seed-strategy", "seed-round", "series-a-prep", "venture-capital",
-      "angel-investors", "crowdfunding", "revenue-based-financing", "grants",
-      "investor-relations", "board-management", "exit-strategies", "ipo-readiness",
-      "fundraising-timeline", "warm-introductions", "cold-investor-emails", "data-room-setup",
-      "financial-projections", "market-sizing", "tam-sam-som", "competitive-landscape",
-      "founder-story", "traction-metrics", "unit-economics-pitch", "cap-table-management",
-      "post-money-valuation", "pre-money-valuation", "dilution-modeling", "pro-rata-rights",
-      "bridge-rounds", "extension-rounds", "secondary-sales", "spv-structure",
-      "venture-debt", "strategic-investors", "corporate-vc", "accelerator-programs",
+      "institutional-investor-signal-mapping", "venture-partner-relationship-scoring",
+      "data-room-architecture-and-indexing", "due-diligence-anticipation-framework",
+      "pitch-narrative-arc-construction", "traction-slide-data-architecture",
+      "tam-sam-som-bottoms-up-validation", "competitive-moat-articulation",
+      "founder-market-fit-storytelling", "product-vision-roadmap-presentation",
+      "term-sheet-negotiation-playbook", "pro-rata-rights-analysis",
+      "liquidation-preference-waterfall", "anti-dilution-protection-modeling",
+      "bridge-round-structuring", "extension-round-signaling-strategy",
+      "strategic-vs-financial-investor-evaluation", "corporate-vc-alignment-analysis",
+      "secondary-transaction-structuring", "spv-formation-and-allocation",
+      "investor-update-cadence-framework", "board-meeting-preparation-protocol",
+      "post-money-vs-pre-money-cap-table-impact", "option-pool-shuffle-analysis",
+      "venture-debt-covenant-structuring", "revenue-based-financing-terms",
+      "down-round-protection-strategies", "pay-to-play-provision-analysis",
+      "exit-scenario-modeling", "ipo-readiness-assessment",
+      "acquisition-valuation-multiples", "earnout-structure-negotiation",
+      "investor-intro-warm-path-mapping", "fundraising-crm-pipeline-management",
+      "closing-timeline-acceleration", "round-momentum-signaling",
+      "follow-on-funding-probability-model", "cross-border-fundraising-compliance",
+      "convertible-instrument-comparison-matrix", "valuation-cap-negotiation-dynamics",
     ],
     automation: [
-      "workflow-automation", "zapier-integrations", "n8n-workflows", "api-integrations",
-      "chatbot-design", "ai-agents", "data-pipelines", "etl-processes",
-      "scheduling-automation", "email-automation", "crm-automation", "reporting-automation",
-      "no-code-tools", "low-code-platforms", "webhook-design", "event-driven-architecture",
-      "robotic-process-automation", "document-processing", "ocr-automation", "form-automation",
-      "notification-systems", "alert-pipelines", "monitoring-automation", "log-analysis",
-      "ci-cd-pipelines", "deployment-automation", "infrastructure-as-code", "terraform",
-      "docker-orchestration", "kubernetes-basics", "serverless-functions", "edge-computing",
-      "ai-workflow-orchestration", "prompt-engineering", "llm-fine-tuning", "rag-systems",
-      "vector-databases", "embedding-pipelines", "model-evaluation", "ai-safety-guardrails",
+      "multi-agent-parallel-execution-engine", "agent-task-decomposition-orchestrator",
+      "claude-code-skill-chaining", "anthropic-tool-use-optimization",
+      "autonomous-agent-decision-trees", "agent-memory-context-management",
+      "real-time-agent-collaboration-protocol", "agent-output-synthesis-pipeline",
+      "n8n-webhook-event-routing", "complex-workflow-branching-logic",
+      "api-rate-limit-aware-scheduling", "retry-backoff-circuit-breaker-patterns",
+      "browser-automation-multi-step-flows", "headless-extraction-pipeline",
+      "rag-retrieval-augmented-execution", "vector-embedding-similarity-routing",
+      "llm-response-validation-guardrails", "prompt-injection-defense-layers",
+      "structured-output-schema-enforcement", "json-mode-parsing-pipeline",
+      "cron-triggered-autonomous-workflows", "event-driven-agent-activation",
+      "cross-service-data-synchronization", "bi-directional-crm-sync-engine",
+      "email-parsing-and-auto-routing", "natural-language-to-api-translation",
+      "document-intelligence-extraction", "pdf-to-structured-data-pipeline",
+      "multi-model-inference-orchestration", "fallback-model-routing-strategy",
+      "streaming-response-aggregation", "parallel-tool-execution-batching",
+      "webhook-payload-transformation", "idempotent-execution-guarantees",
+      "autonomous-error-recovery-protocols", "self-healing-workflow-patterns",
+      "agent-performance-telemetry", "execution-cost-attribution-tracking",
+      "human-in-the-loop-escalation-design", "confidence-threshold-routing",
     ],
     "product-design": [
-      "user-research", "persona-creation", "journey-mapping", "wireframing",
-      "prototyping", "usability-testing", "design-systems", "component-libraries",
-      "color-theory", "typography", "layout-principles", "responsive-design",
-      "accessibility", "micro-interactions", "onboarding-flows", "feature-prioritization",
-      "design-sprints", "design-thinking", "jobs-to-be-done", "outcome-driven-innovation",
-      "information-architecture", "navigation-patterns", "search-ux", "filter-ux",
-      "mobile-first-design", "progressive-disclosure", "empty-states", "error-handling-ux",
-      "loading-states", "skeleton-screens", "animation-principles", "motion-design",
-      "dark-mode-design", "theming-systems", "icon-design", "illustration-style",
-      "data-visualization", "dashboard-design", "table-design", "chart-best-practices",
+      "jobs-to-be-done-outcome-mapping", "behavioral-analytics-driven-design",
+      "progressive-disclosure-architecture", "cognitive-load-optimization",
+      "design-system-token-architecture", "component-api-contract-design",
+      "micro-interaction-state-machine-design", "animation-easing-curve-library",
+      "accessibility-audit-automation", "wcag-2.2-compliance-testing",
+      "information-architecture-card-sorting", "tree-testing-validation",
+      "heuristic-evaluation-framework", "usability-benchmark-scoring",
+      "conversion-funnel-friction-analysis", "onboarding-activation-rate-optimization",
+      "feature-adoption-curve-tracking", "power-user-workflow-optimization",
+      "empty-state-engagement-design", "error-recovery-ux-patterns",
+      "real-time-collaboration-ux-patterns", "multiplayer-cursor-interaction-design",
+      "responsive-layout-breakpoint-strategy", "fluid-typography-scaling-system",
+      "dark-mode-color-system-architecture", "semantic-color-token-hierarchy",
+      "data-visualization-grammar-design", "dashboard-information-density-optimization",
+      "table-interaction-pattern-library", "infinite-scroll-vs-pagination-decision",
+      "skeleton-loading-choreography", "optimistic-ui-update-patterns",
+      "mobile-gesture-interaction-design", "haptic-feedback-integration",
+      "design-sprint-facilitation-framework", "rapid-prototype-testing-protocol",
+      "user-research-synthesis-framework", "insight-to-feature-traceability",
+      "design-qa-handoff-automation", "pixel-perfect-implementation-verification",
     ],
     leadership: [
-      "team-building", "hiring-frameworks", "interview-techniques", "onboarding-programs",
-      "performance-reviews", "feedback-culture", "conflict-resolution", "delegation",
-      "decision-making", "strategic-planning", "vision-setting", "culture-building",
-      "remote-team-management", "cross-functional-leadership", "executive-communication",
-      "change-management", "coaching-skills", "mentorship-programs", "succession-planning",
-      "diversity-inclusion", "psychological-safety", "team-motivation", "recognition-systems",
-      "goal-alignment", "one-on-ones", "skip-levels", "all-hands-meetings",
-      "crisis-leadership", "stakeholder-management", "board-communication", "investor-updates",
-      "founder-mental-health", "work-life-balance", "time-management", "energy-management",
-      "public-speaking", "thought-leadership-building", "personal-branding", "networking-strategy",
+      "founder-ceo-operating-cadence-design", "executive-decision-velocity-framework",
+      "organizational-design-for-scale", "team-topology-optimization",
+      "high-performance-hiring-signal-detection", "structured-interview-scorecard-design",
+      "90-day-onboarding-milestone-architecture", "role-clarity-accountability-mapping",
+      "radical-candor-feedback-implementation", "skip-level-insight-extraction",
+      "psychological-safety-measurement", "team-trust-velocity-tracking",
+      "strategic-narrative-alignment", "vision-cascade-communication",
+      "board-relationship-management-protocol", "investor-update-narrative-craft",
+      "crisis-communication-playbook", "stakeholder-alignment-under-pressure",
+      "cross-functional-program-governance", "tiger-team-formation-protocol",
+      "remote-team-presence-engineering", "async-decision-documentation",
+      "meeting-structure-roi-optimization", "all-hands-engagement-architecture",
+      "succession-planning-pipeline", "leadership-bench-strength-assessment",
+      "founder-mental-resilience-framework", "energy-management-operating-system",
+      "executive-coaching-roi-measurement", "peer-advisory-board-design",
+      "culture-code-operationalization", "values-driven-decision-framework",
+      "compensation-philosophy-architecture", "equity-distribution-fairness-model",
+      "performance-calibration-methodology", "growth-trajectory-career-mapping",
+      "change-management-adoption-curve", "organizational-transformation-roadmap",
+      "public-narrative-and-thought-leadership", "personal-brand-leverage-strategy",
     ],
   };
 
@@ -232,7 +306,7 @@ function generateMockBrainData(): GraphData {
       layer: "l1",
       type: "knowledge",
       tags: [category],
-      size: 6,
+      size: 7,
       color: CATEGORY_COLORS[category] || "#888",
     });
 
@@ -246,7 +320,8 @@ function generateMockBrainData(): GraphData {
         layer: "l1",
         type: "knowledge",
         tags: [category, sub],
-        size: 1.5 + Math.random() * 2.5,
+        // Every 5th node is bigger for visual hierarchy
+        size: nodeIndex % 5 === 0 ? 3 + Math.random() * 2 : 1.5 + Math.random() * 2,
         color: CATEGORY_COLORS[category] || "#888",
       });
 
@@ -455,19 +530,8 @@ export default function BrainGraph() {
   }, [viewMode, memories.length]);
 
   // Search filter for graph nodes
-  const visibleNodeIds = useMemo(() => {
-    if (!searchQuery) return null; // null = show all
-    const q = searchQuery.toLowerCase();
-    const ids = new Set<string>();
-    for (const node of graphData.nodes) {
-      if (
-        node.label.toLowerCase().includes(q) ||
-        node.category.toLowerCase().includes(q) ||
-        node.tags.some(t => t.toLowerCase().includes(q))
-      ) ids.add(node.id);
-    }
-    return ids;
-  }, [graphData, searchQuery]);
+  // All nodes always visible on graph — search only filters memories
+  const visibleNodeIds = null as Set<string> | null;
 
   // Filtered memories for search
   const filteredMemories = useMemo(() => {
@@ -687,18 +751,18 @@ export default function BrainGraph() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search brain..."
+            placeholder="Search memories..."
             className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg pl-8 pr-3 py-1.5 text-[11px] text-white placeholder:text-[rgba(255,255,255,0.3)] focus:outline-none focus:border-[rgba(255,255,255,0.15)]"
           />
         </div>
 
         <div className="w-px h-5 bg-[rgba(255,255,255,0.06)] mx-1" />
 
-        {/* Ultron's Brain button with dropdown */}
-        <div className="relative">
+        {/* Ultron's Brain — tab button separate from dropdown chevron */}
+        <div className="relative flex items-center">
           <button
-            onClick={() => { setViewMode("graph"); setUltronDropdownOpen(!ultronDropdownOpen); }}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] transition-all ${
+            onClick={() => { setViewMode("graph"); setUltronDropdownOpen(false); }}
+            className={`flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 rounded-l-lg text-[11px] transition-all ${
               viewMode === "graph"
                 ? "bg-[rgba(255,255,255,0.08)] text-white"
                 : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
@@ -706,11 +770,20 @@ export default function BrainGraph() {
           >
             <Brain className="w-3.5 h-3.5" />
             Ultron&apos;s Brain
-            <ChevronDown className={`w-3 h-3 transition-transform ${ultronDropdownOpen && viewMode === "graph" ? "rotate-180" : ""}`} />
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); setUltronDropdownOpen(!ultronDropdownOpen); }}
+            className={`flex items-center px-1.5 py-1.5 rounded-r-lg text-[11px] transition-all ${
+              viewMode === "graph"
+                ? "bg-[rgba(255,255,255,0.08)] text-white hover:bg-[rgba(255,255,255,0.12)]"
+                : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
+            }`}
+          >
+            <ChevronDown className={`w-3 h-3 transition-transform ${ultronDropdownOpen ? "rotate-180" : ""}`} />
           </button>
 
           {/* Category dropdown */}
-          {ultronDropdownOpen && viewMode === "graph" && (
+          {ultronDropdownOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setUltronDropdownOpen(false)} />
               <div className="absolute top-full left-0 mt-1 w-56 bg-[#1e1e1e] border border-[rgba(255,255,255,0.08)] rounded-xl shadow-2xl z-30 py-2">
@@ -721,7 +794,15 @@ export default function BrainGraph() {
                   <button
                     key={cat.id}
                     onClick={() => {
-                      setSearchQuery(cat.id === searchQuery ? "" : cat.id);
+                      // Zoom graph to that category's hub node
+                      if (graphRef.current) {
+                        const hub = graphData.nodes.find(n => n.id === `l1-hub-${cat.id}`);
+                        if (hub && hub.x && hub.y) {
+                          graphRef.current.centerAt(hub.x, hub.y, 800);
+                          graphRef.current.zoom(3, 800);
+                        }
+                      }
+                      setViewMode("graph");
                       setUltronDropdownOpen(false);
                     }}
                     className="w-full flex items-center gap-2 px-3 py-1.5 text-[11px] text-[rgba(255,255,255,0.65)] hover:text-white hover:bg-[rgba(255,255,255,0.05)] transition-all"
