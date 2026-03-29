@@ -128,13 +128,17 @@ async function validateApify(apiKey: string): Promise<ValidationResult> {
 }
 
 async function validateZeroBounce(apiKey: string): Promise<ValidationResult> {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Validate] ZeroBounce — calling getcredits, key length:", apiKey.length, "key prefix:", apiKey.substring(0, 8));
     const res = await fetch(
       `https://api.zerobounce.net/v2/getcredits?api_key=${encodeURIComponent(apiKey)}`
     );
+    console.log("[Integration Validate] ZeroBounce response — status:", res.status, "duration:", Date.now() - startTime, "ms");
     if (res.ok) {
       const data = await res.json();
       if (data.Credits !== undefined) {
+        console.log("[Integration Validate] ZeroBounce valid — credits:", data.Credits);
         return {
           valid: true,
           details: { credits: data.Credits, provider: "zerobounce" },
@@ -143,6 +147,7 @@ async function validateZeroBounce(apiKey: string): Promise<ValidationResult> {
     }
     return { valid: false, error: "Invalid ZeroBounce API key" };
   } catch (err) {
+    console.error("[Integration Validate] ZeroBounce validation EXCEPTION:", err instanceof Error ? err.message : String(err), "duration:", Date.now() - startTime, "ms");
     return {
       valid: false,
       error: err instanceof Error ? err.message : "Connection failed",
@@ -151,15 +156,19 @@ async function validateZeroBounce(apiKey: string): Promise<ValidationResult> {
 }
 
 async function validateHubspot(apiKey: string): Promise<ValidationResult> {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Validate] HubSpot — calling account-info, key length:", apiKey.length, "key prefix:", apiKey.substring(0, 8));
     const res = await fetch(
       "https://api.hubapi.com/account-info/v3/details",
       {
         headers: { Authorization: `Bearer ${apiKey}` },
       }
     );
+    console.log("[Integration Validate] HubSpot response — status:", res.status, "duration:", Date.now() - startTime, "ms");
     if (res.ok) {
       const data = await res.json();
+      console.log("[Integration Validate] HubSpot valid — portalId:", data.portalId, "accountName:", data.accountName);
       return {
         valid: true,
         details: {
@@ -174,6 +183,7 @@ async function validateHubspot(apiKey: string): Promise<ValidationResult> {
     }
     return { valid: false, error: "HubSpot validation failed" };
   } catch (err) {
+    console.error("[Integration Validate] HubSpot validation EXCEPTION:", err instanceof Error ? err.message : String(err), "duration:", Date.now() - startTime, "ms");
     return {
       valid: false,
       error: err instanceof Error ? err.message : "Connection failed",
@@ -182,10 +192,13 @@ async function validateHubspot(apiKey: string): Promise<ValidationResult> {
 }
 
 async function validateMailchimp(apiKey: string): Promise<ValidationResult> {
+  const startTime = Date.now();
   try {
+    console.log("[Integration Validate] Mailchimp — key length:", apiKey.length, "key prefix:", apiKey.substring(0, 8));
     // Mailchimp keys have format: {key}-{dc} e.g. abc123-us21
     const parts = apiKey.split("-");
     if (parts.length < 2) {
+      console.warn("[Integration Validate] Mailchimp — invalid key format, no datacenter suffix");
       return {
         valid: false,
         error:
@@ -193,17 +206,20 @@ async function validateMailchimp(apiKey: string): Promise<ValidationResult> {
       };
     }
     const dc = parts[parts.length - 1];
+    console.log("[Integration Validate] Mailchimp — datacenter:", dc, "calling ping endpoint");
 
     const res = await fetch(`https://${dc}.api.mailchimp.com/3.0/ping`, {
       headers: {
         Authorization: `Basic ${Buffer.from(`anystring:${apiKey}`).toString("base64")}`,
       },
     });
+    console.log("[Integration Validate] Mailchimp response — status:", res.status, "duration:", Date.now() - startTime, "ms");
     if (res.ok) {
       return { valid: true, details: { datacenter: dc, provider: "mailchimp" } };
     }
     return { valid: false, error: "Invalid Mailchimp API key" };
   } catch (err) {
+    console.error("[Integration Validate] Mailchimp validation EXCEPTION:", err instanceof Error ? err.message : String(err), "duration:", Date.now() - startTime, "ms");
     return {
       valid: false,
       error: err instanceof Error ? err.message : "Connection failed",
