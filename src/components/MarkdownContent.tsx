@@ -456,7 +456,7 @@ function withLogos<P extends { children?: ReactNode }>(
 
 export const mdComponents: Components = {
   p: withLogos(({ children }) => <p className="mb-3 last:mb-0">{children}</p>),
-  strong: withLogos(({ children }) => <strong className="font-semibold text-white">{children}</strong>),
+  strong: withLogos(({ children }) => <span className="text-white">{children}</span>),
   em: withLogos(({ children }) => <em className="text-[rgba(255,255,255,0.8)] italic">{children}</em>),
   ul: ({ children }) => <ul className="mb-3 last:mb-0 space-y-1.5 pl-1">{children}</ul>,
   ol: ({ children }) => <ol className="mb-3 last:mb-0 space-y-1.5 pl-1 list-none counter-reset-[li]">{children}</ol>,
@@ -495,23 +495,19 @@ function preprocessTaskLists(md: string): string {
     .replace(/^(\s*)- \[ \] /gm, "$1- ⬜ ");
 }
 
-/** Ensure spaces around complete bold/italic groups so words don't collapse.
- *  e.g. "targeting**Founder-Led**companies" → "targeting **Founder-Led** companies"
- *  Does NOT break valid markdown like "**Strengths:**" or "**bold**".
+/** Strip all bold markers (**) from content — they cause more rendering
+ *  problems than they solve and don't add to the premium feel.
+ *  Also ensure single newlines between content blocks become double newlines
+ *  so react-markdown creates proper paragraph breaks.
  */
-function fixInlineSpacing(md: string): string {
-  // Fix spaced bold markers the AI sometimes generates:
-  // ** text ** → **text**, **text ** → **text**, ** text** → **text**
-  let result = md
-    .replace(/\*\*\s+([^*]+?)\*\*/g, "**$1**")
-    .replace(/\*\*([^*]+?)\s+\*\*/g, "**$1**");
-  // Match complete bold groups: **content** — add space before if preceded by a word char
-  result = result.replace(/(\w)(\*\*[^*]+?\*\*)/g, "$1 $2");
-  // Add space after bold group if followed by a word char
-  result = result.replace(/(\*\*[^*]+?\*\*)(\w)/g, "$1 $2");
-  // Same for single italic: *content*
-  result = result.replace(/(\w)(\*[^*]+?\*)(\s|[.,;:!?)]|$)/g, "$1 $2$3");
-  result = result.replace(/(^|\s|\()(\*[^*]+?\*)(\w)/gm, "$1$2 $3");
+function cleanMarkdown(md: string): string {
+  // Strip all ** bold markers
+  let result = md.replace(/\*\*/g, "");
+
+  // Ensure proper paragraph breaks: if a line ends with text and next line
+  // starts with text (not a list, header, table, or blank), add extra newline
+  result = result.replace(/([^\n])\n(?=(?![#\-*|>\s\n\d+\.])[^\n])/g, "$1\n\n");
+
   return result;
 }
 
@@ -560,38 +556,27 @@ function splitTablesFromMarkdown(md: string): ContentSegment[] {
   return segments;
 }
 
-/** Render a cell's text content with inline markdown (bold/italic), emoji→icon, and brand logos */
+/** Render a cell's text content with emoji→icon and brand logos */
 function renderCellContent(text: string): ReactNode {
-  // Parse inline markdown: **bold** and *italic*
-  const parts: ReactNode[] = [];
-  const inlineRegex = /\*\*(.+?)\*\*|\*(.+?)\*/g;
-  let lastIdx = 0;
-  let match: RegExpExecArray | null;
-  let key = 0;
+  // Strip any remaining bold markers from table cells
+  const clean = text.replace(/\*\*/g, "");
+  return processChildren(clean);
+}
 
-  while ((match = inlineRegex.exec(text)) !== null) {
-    if (match.index > lastIdx) {
-      parts.push(<span key={`t-${key++}`}>{processChildren(text.slice(lastIdx, match.index))}</span>);
-    }
-    if (match[1]) {
-      // **bold**
-      parts.push(<strong key={`b-${key++}`} className="font-semibold text-white">{processChildren(match[1])}</strong>);
-    } else if (match[2]) {
-      // *italic*
-      parts.push(<em key={`i-${key++}`} className="text-[rgba(255,255,255,0.8)] italic">{processChildren(match[2])}</em>);
-    }
-    lastIdx = match.index + match[0].length;
-  }
-
-  if (parts.length === 0) return processChildren(text);
-  if (lastIdx < text.length) {
-    parts.push(<span key={`t-${key++}`}>{processChildren(text.slice(lastIdx))}</span>);
-  }
-  return <>{parts}</>;
+/** Strip emojis, bold markers, and markdown syntax for plain text previews (memories, etc.) */
+export function cleanTextForPreview(text: string): string {
+  return text
+    .replace(CATCHALL_EMOJI_REGEX, "")
+    .replace(EMOJI_REGEX, "")
+    .replace(/\*\*/g, "")
+    .replace(/[#_~`>|[\]-]/g, "")
+    .replace(/\n{2,}/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 const MarkdownContent = memo(function MarkdownContent({ content }: { content: string }) {
-  const segments = useMemo(() => splitTablesFromMarkdown(fixInlineSpacing(preprocessTaskLists(content))), [content]);
+  const segments = useMemo(() => splitTablesFromMarkdown(cleanMarkdown(preprocessTaskLists(content))), [content]);
 
   return (
     <>

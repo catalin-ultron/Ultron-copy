@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import type { Agent } from "@/lib/supabase";
 import { formatRelativeTime } from "@/lib/utils";
-import MarkdownContent from "@/components/MarkdownContent";
+import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
 import {
   Search,
   Trash2,
@@ -319,7 +319,7 @@ export default function MemoryPage() {
                     className="w-full text-left"
                   >
                     <p className="text-[12px] text-[rgba(255,255,255,0.6)] leading-relaxed line-clamp-3">
-                      {memory.text.replace(/[#*_~`>|[\]-]/g, "").replace(/\n{2,}/g, " ").slice(0, 300)}
+                      {cleanTextForPreview(memory.text).slice(0, 300)}
                     </p>
                   </button>
                 )}

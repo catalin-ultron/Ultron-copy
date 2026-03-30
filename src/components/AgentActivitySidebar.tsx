@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
 const CanvasBlock = lazy(() => import("@/components/canvas/CanvasBlock"));
 const BrainGraph = lazy(() => import("@/components/BrainGraph"));
-import MarkdownContent from "@/components/MarkdownContent";
+import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
 import { formatRelativeTime, formatCurrency } from "@/lib/utils";
 import { Deal, Profile, CreditTransaction } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
@@ -1015,7 +1015,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                                   </span>
                                 ) : (
                                   <p className="text-[11px] text-[rgba(255,255,255,0.6)] leading-relaxed line-clamp-2">
-                                    {mem.text.replace(/[#*_~`>|[\]-]/g, "").replace(/\n{2,}/g, " ").slice(0, 200)}
+                                    {cleanTextForPreview(mem.text).slice(0, 200)}
                                   </p>
                                 )}
                               </button>

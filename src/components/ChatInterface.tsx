@@ -11,7 +11,7 @@ import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, 
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import MarkdownContent from "@/components/MarkdownContent";
+import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
 import ClaudeCodeMessage from "@/components/ClaudeCodeMessage";
 import type { ToolEvent } from "@/components/ClaudeCodeMessage";
 import TemplatePicker, { substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
@@ -3674,7 +3674,7 @@ export default function ChatInterface({
                                 <Brain className={cn("w-4 h-4", isSelected ? "text-[#A78BFA]" : "text-[rgba(255,255,255,0.7)]")} />
                               </div>
                               <div className="flex-1 min-w-0">
-                                <p className={cn("text-sm font-medium line-clamp-1", isSelected ? "text-[#A78BFA]" : "text-white")}>{mem.text}</p>
+                                <p className={cn("text-sm font-medium line-clamp-1", isSelected ? "text-[#A78BFA]" : "text-white")}>{cleanTextForPreview(mem.text).slice(0, 150)}</p>
                                 <div className="flex items-center gap-2 mt-0.5">
                                   <span className="text-xs text-[rgba(255,255,255,0.45)]">{mem.agent}</span>
                                   {mem.tags.slice(0, 2).map(tag => (
