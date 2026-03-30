@@ -102,7 +102,7 @@ export default function LoginPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/50 outline-none"
+                className="flex-1 bg-transparent text-base sm:text-base text-white placeholder:text-white/50 outline-none"
                 placeholder="Email"
                 required
                 autoFocus
@@ -125,7 +125,7 @@ export default function LoginPage() {
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/50 outline-none"
+                className="flex-1 bg-transparent text-base sm:text-base text-white placeholder:text-white/50 outline-none"
                 placeholder="Password"
                 required
                 minLength={6}

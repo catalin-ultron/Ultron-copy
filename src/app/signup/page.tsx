@@ -156,7 +156,7 @@ export default function SignUpPage() {
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/50 outline-none"
+                    className="flex-1 bg-transparent text-base text-white placeholder:text-white/50 outline-none"
                     placeholder="Full name"
                     required
                     autoFocus
@@ -179,7 +179,7 @@ export default function SignUpPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/50 outline-none"
+                    className="flex-1 bg-transparent text-base text-white placeholder:text-white/50 outline-none"
                     placeholder="Email"
                     required
                     autoFocus
@@ -202,7 +202,7 @@ export default function SignUpPage() {
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/50 outline-none"
+                    className="flex-1 bg-transparent text-base text-white placeholder:text-white/50 outline-none"
                     placeholder="Password (min 8 characters)"
                     required
                     minLength={8}
