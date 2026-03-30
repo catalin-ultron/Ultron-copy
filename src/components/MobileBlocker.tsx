@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
-import { Monitor, Copy, Check } from "lucide-react";
+import { Copy, Check } from "lucide-react";
 
 const APP_URL = "app.51ultron.com";
 
@@ -29,67 +29,43 @@ export default function MobileBlocker() {
 
   return (
     <div className="fixed inset-0 z-[9999] bg-[#0A0A0A] flex flex-col items-center justify-center px-6 overflow-hidden">
-      {/* Background video */}
+      {/* Background — static image only since this is mobile */}
       <img
         src="/hero-background.png"
         alt=""
-        className="sm:hidden absolute inset-0 w-full h-full object-cover"
+        className="absolute inset-0 w-full h-full object-cover"
       />
-      <video
-        autoPlay
-        muted
-        loop
-        playsInline
-        controls={false}
-        disablePictureInPicture
-        preload="auto"
-        className="hidden sm:block absolute inset-0 w-full h-full object-cover pointer-events-none [&::-webkit-media-controls]:!hidden [&::-webkit-media-controls-enclosure]:!hidden [&::-webkit-media-controls-panel]:!hidden [&::-webkit-media-controls-start-playback-button]:!hidden"
-        style={{ WebkitAppearance: "none" } as React.CSSProperties}
-      >
-        <source src="/hero-background-video.mp4" type="video/mp4" />
-      </video>
-      <div className="absolute inset-0 bg-black/30" />
+      <div className="absolute inset-0 bg-black/50" />
 
-      <div className="relative z-10 w-full max-w-[400px] text-center flex flex-col items-center">
-        {/* Logo */}
-        <Image
-          src="/logo.png"
-          alt="Ultron"
-          width={56}
-          height={56}
-          className="rounded-2xl mb-6"
-        />
-
-        {/* Icon */}
-        <div className="w-14 h-14 rounded-xl bg-white/[0.06] border border-white/[0.08] flex items-center justify-center mb-8">
-          <Monitor className="w-7 h-7 text-white" />
+      <div className="relative z-10 w-full max-w-[400px] flex flex-col items-center">
+        {/* Header — same pattern as auth pages */}
+        <div className="flex items-center gap-3 mb-8">
+          <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl flex-shrink-0" />
+          <h1 className="text-white text-[1.65rem] font-semibold whitespace-nowrap" style={{ fontFamily: "Outfit, sans-serif" }}>
+            Built for serious work
+          </h1>
         </div>
 
-        {/* Message */}
-        <h1 className="text-2xl font-semibold text-white mb-3" style={{ fontFamily: "Outfit, sans-serif" }}>
-          Ultron is built for serious work
-        </h1>
-        <p className="text-sm text-white/50 leading-relaxed mb-8">
-          For the best experience, open Ultron on your desktop.
-          Your account is ready and waiting.
+        <p className="text-sm text-white/70 leading-relaxed text-center mb-8">
+          For the best experience, open Ultron on your desktop. Your account is ready and waiting.
         </p>
 
-        {/* Copy link */}
-        <div className="bg-[#0c0c0c] rounded-full border border-[#1a1a1a] px-5 py-3 flex items-center gap-3">
+        {/* Copy link — same input style as auth pages */}
+        <div className="bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-5 pr-3 py-2.5 flex items-center gap-3">
           <code className="text-sm font-mono text-white">{APP_URL}</code>
           <button
             onClick={handleCopy}
-            className="text-white/50 hover:text-white transition-colors"
+            className="w-8 h-8 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0"
           >
             {copied ? (
-              <Check className="w-4 h-4 text-white" />
+              <Check className="w-4 h-4 text-black" />
             ) : (
-              <Copy className="w-4 h-4" />
+              <Copy className="w-4 h-4 text-black" />
             )}
           </button>
         </div>
         {copied && (
-          <p className="text-xs text-white/60 mt-2">Link copied</p>
+          <p className="text-xs text-white/60 mt-3">Link copied</p>
         )}
       </div>
     </div>
