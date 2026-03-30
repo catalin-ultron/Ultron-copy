@@ -111,7 +111,7 @@ export default function SignUpPage() {
       </video>
       <div className="absolute inset-0 bg-black/30" />
 
-      <div className="relative z-10 w-full max-w-[440px] flex flex-col items-center">
+      <div className="relative z-10 w-full max-w-[440px] sm:max-w-[600px] flex flex-col items-center">
         {emailSent ? (
           <div className="text-center space-y-4">
             <div className="w-12 h-12 rounded-xl bg-white/[0.06] flex items-center justify-center mx-auto">
@@ -138,9 +138,10 @@ export default function SignUpPage() {
         ) : (
           <>
             {/* Header */}
-            <div className="flex items-center gap-3 sm:gap-3.5 mb-10">
-              <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl flex-shrink-0" />
-              <h1 className="text-white text-[1.65rem] sm:text-2xl font-semibold whitespace-nowrap" style={{ fontFamily: "Outfit, sans-serif" }}>
+            <div className="flex items-center gap-3 sm:gap-5 mb-10 sm:mb-14">
+              <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl flex-shrink-0 sm:hidden" />
+              <Image src="/logo.png" alt="Ultron" width={72} height={72} className="rounded-2xl flex-shrink-0 hidden sm:block" />
+              <h1 className="text-white text-[1.65rem] sm:text-5xl font-semibold whitespace-nowrap" style={{ fontFamily: "Outfit, sans-serif" }}>
                 Create your account
               </h1>
             </div>
@@ -166,19 +167,19 @@ export default function SignUpPage() {
             {/* Name step */}
             {step === "name" && (
               <form onSubmit={handleNameNext} className="w-full">
-                <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 pr-2 py-2 flex items-center gap-2">
+                <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 sm:pl-6 pr-2 sm:pr-3 py-2 sm:py-3 flex items-center gap-2">
                   <input
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none"
+                    className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/40 outline-none"
                     placeholder="Full name"
                     required
                     autoFocus
                   />
                   <button
                     type="submit"
-                    className="w-8 h-8 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0"
+                    className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0"
                   >
                     <ArrowUp className="w-4 h-4 text-black" />
                   </button>
@@ -189,19 +190,19 @@ export default function SignUpPage() {
             {/* Email step */}
             {step === "email" && (
               <form onSubmit={handleEmailNext} className="w-full">
-                <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 pr-2 py-2 flex items-center gap-2">
+                <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 sm:pl-6 pr-2 sm:pr-3 py-2 sm:py-3 flex items-center gap-2">
                   <input
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none"
+                    className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/40 outline-none"
                     placeholder="Email"
                     required
                     autoFocus
                   />
                   <button
                     type="submit"
-                    className="w-8 h-8 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0"
+                    className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0"
                   >
                     <ArrowUp className="w-4 h-4 text-black" />
                   </button>
@@ -212,12 +213,12 @@ export default function SignUpPage() {
             {/* Password step */}
             {step === "password" && (
               <form onSubmit={handleSubmit} className="w-full">
-                <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 pr-2 py-2 flex items-center gap-2">
+                <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 sm:pl-6 pr-2 sm:pr-3 py-2 sm:py-3 flex items-center gap-2">
                   <input
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none"
+                    className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/40 outline-none"
                     placeholder="Password (min 8 characters)"
                     required
                     minLength={8}
@@ -233,7 +234,7 @@ export default function SignUpPage() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-8 h-8 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0 disabled:opacity-40"
+                    className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0 disabled:opacity-40"
                   >
                     {loading ? (
                       <div className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
@@ -251,7 +252,7 @@ export default function SignUpPage() {
                 <div className="w-full border-t border-white/[0.08]" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="px-3 text-white/80 bg-[#0A0A0A]">or</span>
+                <span className="px-3 text-white/80 sm:text-sm bg-[#0A0A0A]">or</span>
               </div>
             </div>
 
@@ -259,7 +260,7 @@ export default function SignUpPage() {
             <button
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full sm:w-full max-w-[280px] sm:max-w-none mx-auto bg-[#0c0c0c] rounded-full border border-[#1a1a1a] py-2.5 text-sm font-medium text-white/90 flex items-center justify-center gap-2.5 disabled:opacity-40 hover:bg-[#111] hover:border-[#222] transition-colors"
+              className="max-w-[240px] sm:max-w-[320px] mx-auto bg-[#0c0c0c] rounded-full border border-[#1a1a1a] py-2.5 sm:py-3 px-6 text-sm sm:text-base font-medium text-white/90 flex items-center justify-center gap-2.5 disabled:opacity-40 hover:bg-[#111] hover:border-[#222] transition-colors"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="white" fillOpacity="0.9" />
@@ -270,7 +271,7 @@ export default function SignUpPage() {
               Continue with Google
             </button>
 
-            <p className="text-center text-sm text-white/70 mt-5">
+            <p className="text-center text-sm sm:text-base text-white/70 mt-5 sm:mt-6">
               Already have an account?{" "}
               <Link href="/login" className="text-white hover:text-white/80 transition-colors font-medium">
                 Sign in
