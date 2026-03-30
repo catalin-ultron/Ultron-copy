@@ -58,38 +58,45 @@ export default function LoginPage() {
     "block text-xs font-medium text-[rgba(255,255,255,0.5)] mb-2 tracking-wide uppercase";
 
   return (
-    <div className="min-h-screen bg-[#050505] flex flex-col items-center justify-center px-4 relative overflow-hidden">
+    <div className="min-h-screen bg-[#030308] flex flex-col items-center justify-center px-4 relative overflow-hidden">
       <ParticleBackground />
 
-      {/* ULTRON title — large, glowing, behind the card */}
-      <div className="relative z-10 mb-8 select-none pointer-events-none">
-        <h1
-          className="text-[clamp(4rem,12vw,9rem)] font-bold tracking-[0.15em] leading-none"
+      {/* ULTRON title — volumetric 3D text with light interaction */}
+      <div className="relative z-10 mb-10 select-none pointer-events-none">
+        {/* Glow layer behind text */}
+        <div
+          className="absolute inset-0 blur-[80px] opacity-30"
           style={{
+            background: "radial-gradient(ellipse at 60% 40%, rgba(140,170,255,0.4) 0%, transparent 70%)",
+          }}
+        />
+        <h1
+          className="relative text-[clamp(4.5rem,14vw,11rem)] font-semibold tracking-[0.2em] leading-none"
+          style={{
+            fontFamily: "'Inter', 'SF Pro Display', system-ui, sans-serif",
             background:
-              "linear-gradient(180deg, rgba(255,255,255,0.9) 0%, rgba(255,255,255,0.4) 50%, rgba(255,255,255,0.15) 100%)",
+              "linear-gradient(165deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.35) 20%, rgba(200,210,230,0.5) 35%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0.95) 55%, rgba(200,215,255,0.6) 70%, rgba(140,160,200,0.25) 85%, rgba(100,120,160,0.1) 100%)",
             WebkitBackgroundClip: "text",
             WebkitTextFillColor: "transparent",
             backgroundClip: "text",
-            textShadow: "none",
-            filter: "drop-shadow(0 0 60px rgba(140,160,255,0.15)) drop-shadow(0 0 120px rgba(100,120,255,0.08))",
+            filter: "drop-shadow(0 0 80px rgba(120,150,255,0.12)) drop-shadow(0 0 160px rgba(80,110,255,0.06))",
           }}
         >
           ULTRON
         </h1>
       </div>
 
-      {/* Auth card — glassmorphism */}
+      {/* Auth card — subtle glass */}
       <div className="relative z-10 w-full max-w-[400px]">
         <div
           className="rounded-2xl p-8"
           style={{
-            background: "rgba(255,255,255,0.03)",
-            backdropFilter: "blur(40px) saturate(120%)",
-            WebkitBackdropFilter: "blur(40px) saturate(120%)",
-            border: "1px solid rgba(255,255,255,0.06)",
+            background: "linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%)",
+            backdropFilter: "blur(60px) saturate(130%)",
+            WebkitBackdropFilter: "blur(60px) saturate(130%)",
+            border: "1px solid rgba(255,255,255,0.07)",
             boxShadow:
-              "0 32px 80px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.04)",
+              "0 40px 100px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05), inset 0 -1px 0 rgba(255,255,255,0.02)",
           }}
         >
           <h2 className="text-lg font-medium text-white mb-1 tracking-tight">
