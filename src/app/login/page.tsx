@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, ArrowUp, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -77,64 +77,61 @@ export default function LoginPage() {
       </video>
       <div className="absolute inset-0 bg-black/30" />
 
-      {/* Card */}
-      <div
-        className="relative z-10 w-full max-w-[400px] rounded-2xl p-6 sm:p-8"
-        style={{
-          background: "rgba(10,10,10,0.85)",
-          backdropFilter: "blur(40px) saturate(120%)",
-          WebkitBackdropFilter: "blur(40px) saturate(120%)",
-          border: "1px solid rgba(255,255,255,0.08)",
-        }}
-      >
+      <div className="relative z-10 w-full max-w-[440px] flex flex-col items-center">
         {/* Header */}
-        <div className="flex items-center gap-3 mb-8">
-          <Image src="/logo.png" alt="Ultron" width={32} height={32} className="rounded-lg" />
-          <h1 className="text-white text-lg font-medium" style={{ fontFamily: "Outfit, sans-serif" }}>
+        <div className="flex items-center gap-3.5 mb-10">
+          <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl" />
+          <h1 className="text-white text-2xl font-semibold" style={{ fontFamily: "Outfit, sans-serif" }}>
             Log into your account
           </h1>
         </div>
 
         {error && (
-          <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 mb-5">
+          <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 mb-5 w-full">
             <AlertCircle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
             <p className="text-xs text-red-300">{error}</p>
           </div>
         )}
 
-        {step === "email" ? (
-          <form onSubmit={handleEmailNext} className="space-y-4">
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full bg-white/[0.06] border border-white/[0.1] rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-white/[0.3] transition-colors"
-              placeholder="Email"
-              required
-              autoFocus
-            />
-            <button
-              type="submit"
-              className="w-full px-4 py-2 text-sm bg-white text-black rounded-lg font-medium hover:bg-white/90 transition-colors"
-            >
-              Next
-            </button>
+        {/* Email step */}
+        {step === "email" && (
+          <form onSubmit={handleEmailNext} className="w-full">
+            <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 pr-2 py-2 flex items-center gap-2">
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="flex-1 bg-transparent text-sm text-white placeholder:text-[#555] outline-none"
+                placeholder="Email"
+                required
+                autoFocus
+              />
+              <button
+                type="submit"
+                className="w-8 h-8 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0"
+              >
+                <ArrowUp className="w-4 h-4 text-black" />
+              </button>
+            </div>
           </form>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
+        )}
+
+        {/* Password step */}
+        {step === "password" && (
+          <form onSubmit={handleSubmit} className="w-full space-y-3">
             <button
               type="button"
               onClick={() => { setStep("email"); setError(null); }}
-              className="text-xs text-white/50 hover:text-white/80 transition-colors mb-1"
+              className="text-xs text-white/50 hover:text-white/80 transition-colors"
             >
               {email}
             </button>
-            <div className="relative">
+            <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 pr-2 py-2 flex items-center gap-2">
               <input
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full bg-white/[0.06] border border-white/[0.1] rounded-lg px-3 py-2.5 pr-10 text-sm text-white placeholder:text-white/25 focus:outline-none focus:border-white/[0.3] transition-colors"
+                className="flex-1 bg-transparent text-sm text-white placeholder:text-[#555] outline-none"
                 placeholder="Password"
                 required
                 minLength={6}
@@ -143,37 +140,37 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-white/25 hover:text-white/50 transition-colors"
+                className="text-white/25 hover:text-white/50 transition-colors flex-shrink-0"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
-            </div>
-            <div className="flex items-center justify-between">
-              <Link href="/forgot-password" className="text-xs text-white/35 hover:text-white/70 transition-colors">
-                Forgot password?
-              </Link>
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 py-2 text-sm bg-white text-black rounded-lg font-medium hover:bg-white/90 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                className="w-8 h-8 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0 disabled:opacity-40"
               >
                 {loading ? (
-                  <div className="w-4 h-4 border-2 border-black/30 border-t-black rounded-full animate-spin mx-auto" />
+                  <div className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
                 ) : (
-                  "Sign in"
+                  <ArrowUp className="w-4 h-4 text-black" />
                 )}
               </button>
+            </div>
+            <div className="flex justify-end px-2">
+              <Link href="/forgot-password" className="text-xs text-white/50 hover:text-white/80 transition-colors">
+                Forgot password?
+              </Link>
             </div>
           </form>
         )}
 
         {/* Divider */}
-        <div className="relative my-6">
+        <div className="relative my-6 w-full">
           <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-white/[0.06]" />
+            <div className="w-full border-t border-white/[0.08]" />
           </div>
           <div className="relative flex justify-center text-xs">
-            <span className="px-3 text-white/30" style={{ background: "rgba(10,10,10,0.85)" }}>or</span>
+            <span className="px-3 text-white/60 bg-[#0A0A0A]">or</span>
           </div>
         </div>
 
@@ -181,7 +178,7 @@ export default function LoginPage() {
         <button
           onClick={handleGoogleSignIn}
           disabled={loading}
-          className="w-full py-2.5 rounded-lg text-sm font-medium text-white/80 flex items-center justify-center gap-2.5 disabled:opacity-40 bg-white/[0.06] border border-white/[0.1] hover:bg-white/[0.1] hover:border-white/[0.2] transition-colors"
+          className="w-full bg-[#0c0c0c] rounded-full border border-[#1a1a1a] py-2.5 text-sm font-medium text-white/90 flex items-center justify-center gap-2.5 disabled:opacity-40 hover:bg-[#111] hover:border-[#222] transition-colors"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="white" fillOpacity="0.9" />
@@ -192,9 +189,9 @@ export default function LoginPage() {
           Continue with Google
         </button>
 
-        <p className="text-center text-sm text-white/35 mt-5">
+        <p className="text-center text-sm text-white/70 mt-5">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-white/80 hover:text-white transition-colors font-medium">
+          <Link href="/signup" className="text-white hover:text-white/80 transition-colors font-medium">
             Get started
           </Link>
         </p>
