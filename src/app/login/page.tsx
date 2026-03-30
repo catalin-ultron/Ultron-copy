@@ -4,12 +4,6 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowRight, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
-import dynamic from "next/dynamic";
-
-const ParticleBackground = dynamic(
-  () => import("@/components/ParticleBackground"),
-  { ssr: false }
-);
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -58,10 +52,30 @@ export default function LoginPage() {
     "block text-xs font-medium text-[rgba(255,255,255,0.5)] mb-2 tracking-wide uppercase";
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] flex flex-col items-end justify-end px-4 pb-[8vh] relative overflow-hidden">
-      <ParticleBackground />
+    <div className="min-h-screen bg-[#0A0A0A] flex flex-col items-center justify-center px-4 relative overflow-hidden">
+      {/* Hero background video — sits under the card */}
+      <img
+        src="/hero-background.png"
+        alt=""
+        className="sm:hidden absolute inset-0 w-full h-full object-cover"
+      />
+      <video
+        autoPlay
+        muted
+        loop
+        playsInline
+        controls={false}
+        disablePictureInPicture
+        preload="auto"
+        className="hidden sm:block absolute inset-0 w-full h-full object-cover pointer-events-none [&::-webkit-media-controls]:!hidden [&::-webkit-media-controls-enclosure]:!hidden [&::-webkit-media-controls-panel]:!hidden [&::-webkit-media-controls-start-playback-button]:!hidden"
+        style={{ WebkitAppearance: "none" } as React.CSSProperties}
+      >
+        <source src="/hero-background-video.mp4" type="video/mp4" />
+      </video>
+      {/* Dark overlay for readability */}
+      <div className="absolute inset-0 bg-black/60" />
 
-      {/* Auth card — positioned bottom center, glass */}
+      {/* Auth card */}
       <div className="relative z-10 w-full max-w-[420px] mx-auto">
         <div
           className="rounded-2xl p-8"
@@ -213,6 +227,7 @@ export default function LoginPage() {
             </Link>
           </p>
         </div>
+
       </div>
     </div>
   );

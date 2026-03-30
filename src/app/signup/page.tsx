@@ -75,8 +75,28 @@ export default function SignUpPage() {
   const labelCls = "block text-xs font-medium text-[rgba(255,255,255,0.6)] mb-2";
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center px-4 relative">
-      <div className="ambient-glow" />
+    <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center px-4 py-8 relative overflow-hidden">
+      {/* Hero background video — sits under the card */}
+      <img
+        src="/hero-background.png"
+        alt=""
+        className="sm:hidden absolute inset-0 w-full h-full object-cover"
+      />
+      <video
+        autoPlay
+        muted
+        loop
+        playsInline
+        controls={false}
+        disablePictureInPicture
+        preload="auto"
+        className="hidden sm:block absolute inset-0 w-full h-full object-cover pointer-events-none [&::-webkit-media-controls]:!hidden [&::-webkit-media-controls-enclosure]:!hidden [&::-webkit-media-controls-panel]:!hidden [&::-webkit-media-controls-start-playback-button]:!hidden"
+        style={{ WebkitAppearance: "none" } as React.CSSProperties}
+      >
+        <source src="/hero-background-video.mp4" type="video/mp4" />
+      </video>
+      {/* Dark overlay for readability */}
+      <div className="absolute inset-0 bg-black/60" />
 
       <div className="w-full max-w-[440px] relative z-10">
         {/* Logo */}
@@ -242,6 +262,7 @@ export default function SignUpPage() {
           </>
           )}
         </div>
+
       </div>
     </div>
   );
