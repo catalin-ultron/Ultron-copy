@@ -138,9 +138,9 @@ export default function SignUpPage() {
         ) : (
           <>
             {/* Header */}
-            <div className="flex items-center gap-3.5 mb-10">
-              <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl" />
-              <h1 className="text-white text-2xl font-semibold" style={{ fontFamily: "Outfit, sans-serif" }}>
+            <div className="flex items-center gap-3 sm:gap-3.5 mb-10">
+              <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl flex-shrink-0" />
+              <h1 className="text-white text-[1.65rem] sm:text-2xl font-semibold whitespace-nowrap" style={{ fontFamily: "Outfit, sans-serif" }}>
                 Create your account
               </h1>
             </div>
@@ -152,12 +152,12 @@ export default function SignUpPage() {
               </div>
             )}
 
-            {/* Breadcrumb */}
+            {/* Breadcrumb — desktop only */}
             {step !== "name" && (
               <button
                 type="button"
                 onClick={goBack}
-                className="text-xs text-white/50 hover:text-white/80 transition-colors mb-3 self-start"
+                className="hidden sm:block text-xs text-white/50 hover:text-white/80 transition-colors mb-3 self-start"
               >
                 {step === "password" ? `${fullName} — ${email}` : fullName}
               </button>
@@ -171,7 +171,7 @@ export default function SignUpPage() {
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="flex-1 bg-transparent text-sm text-white placeholder:text-[#555] outline-none"
+                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none"
                     placeholder="Full name"
                     required
                     autoFocus
@@ -194,7 +194,7 @@ export default function SignUpPage() {
                     type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="flex-1 bg-transparent text-sm text-white placeholder:text-[#555] outline-none"
+                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none"
                     placeholder="Email"
                     required
                     autoFocus
@@ -217,7 +217,7 @@ export default function SignUpPage() {
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="flex-1 bg-transparent text-sm text-white placeholder:text-[#555] outline-none"
+                    className="flex-1 bg-transparent text-sm text-white placeholder:text-white/40 outline-none"
                     placeholder="Password (min 8 characters)"
                     required
                     minLength={8}
@@ -251,7 +251,7 @@ export default function SignUpPage() {
                 <div className="w-full border-t border-white/[0.08]" />
               </div>
               <div className="relative flex justify-center text-xs">
-                <span className="px-3 text-white/60 bg-[#0A0A0A]">or</span>
+                <span className="px-3 text-white/80 bg-[#0A0A0A]">or</span>
               </div>
             </div>
 
@@ -259,7 +259,7 @@ export default function SignUpPage() {
             <button
               onClick={handleGoogleSignIn}
               disabled={loading}
-              className="w-full bg-[#0c0c0c] rounded-full border border-[#1a1a1a] py-2.5 text-sm font-medium text-white/90 flex items-center justify-center gap-2.5 disabled:opacity-40 hover:bg-[#111] hover:border-[#222] transition-colors"
+              className="w-full sm:w-full max-w-[280px] sm:max-w-none mx-auto bg-[#0c0c0c] rounded-full border border-[#1a1a1a] py-2.5 text-sm font-medium text-white/90 flex items-center justify-center gap-2.5 disabled:opacity-40 hover:bg-[#111] hover:border-[#222] transition-colors"
             >
               <svg className="w-4 h-4" viewBox="0 0 24 24">
                 <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="white" fillOpacity="0.9" />
