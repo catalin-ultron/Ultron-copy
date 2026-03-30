@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { X } from "lucide-react";
 
@@ -43,14 +42,14 @@ export default function ProfileWarningBanner() {
 
   return (
     <div className="relative flex items-center gap-3 px-4 py-2 border-b border-[rgba(255,255,255,0.06)]">
-      <p className="text-xs text-[rgba(255,255,255,0.45)] flex-1">
+      <p className="text-sm text-[rgba(255,255,255,0.6)] flex-1">
         Ultron works better when it knows your business.{" "}
-        <Link
-          href="/dashboard/settings"
+        <button
+          onClick={() => window.dispatchEvent(new CustomEvent("open-profile-modal"))}
           className="text-white hover:text-[rgba(255,255,255,0.7)] font-medium underline underline-offset-2"
         >
           Complete your profile
-        </Link>
+        </button>
       </p>
       <button
         onClick={() => setDismissed(true)}

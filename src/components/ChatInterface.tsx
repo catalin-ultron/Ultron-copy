@@ -1543,6 +1543,13 @@ export default function ChatInterface({
     return () => ac.abort();
   }, [streaming]);
 
+  // Listen for banner "Complete your profile" click
+  useEffect(() => {
+    const handler = () => setProfileModalOpen(true);
+    window.addEventListener("open-profile-modal", handler);
+    return () => window.removeEventListener("open-profile-modal", handler);
+  }, []);
+
   // Load profile on mount
   useEffect(() => {
     async function loadProfile() {
