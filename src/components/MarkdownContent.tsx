@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useMemo, ReactNode } from "react";
+import { memo, useMemo, useState, useCallback, ReactNode } from "react";
 import ReactMarkdown, { Components } from "react-markdown";
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 import { cn } from "@/lib/utils";
@@ -454,6 +454,53 @@ function withLogos<P extends { children?: ReactNode }>(
   return (props: P) => Component({ ...props, children: processChildren(props.children) });
 }
 
+/* ── Code block with copy button ──────────────────────────────────────────── */
+
+function CodeBlockWithCopy({ children, language }: { children: ReactNode; language?: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = useCallback(() => {
+    const text = extractText(children);
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  }, [children]);
+
+  return (
+    <div className="relative group/code">
+      {language && (
+        <span className="absolute top-2 left-3 text-[10px] font-mono text-[rgba(255,255,255,0.3)]">
+          {language}
+        </span>
+      )}
+      <button
+        onClick={handleCopy}
+        className="absolute top-2 right-2 p-1 rounded text-[rgba(255,255,255,0.25)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.06)] opacity-0 group-hover/code:opacity-100 transition-all"
+        title="Copy code"
+      >
+        {copied ? (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="20 6 9 17 4 12" /></svg>
+        ) : (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>
+        )}
+      </button>
+      <code className={`block bg-[rgba(255,255,255,0.04)] rounded-lg ${language ? "pt-7" : "pt-3"} pb-3 px-3 text-xs font-mono text-[rgba(255,255,255,0.88)] overflow-x-auto mb-3 last:mb-0`}>
+        {children}
+      </code>
+    </div>
+  );
+}
+
+/** Recursively extract plain text from React children (for copy) */
+function extractText(node: ReactNode): string {
+  if (node == null || typeof node === "boolean") return "";
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(extractText).join("");
+  if (typeof node === "object" && "props" in node) return extractText(node.props.children);
+  return "";
+}
+
 export const mdComponents: Components = {
   p: withLogos(({ children }) => <p className="mb-3 last:mb-0">{children}</p>),
   strong: withLogos(({ children }) => <span className="text-white">{children}</span>),
@@ -477,7 +524,8 @@ export const mdComponents: Components = {
   code: ({ children, className }) => {
     const isBlock = className?.includes("language-");
     if (isBlock) {
-      return <code className="block bg-[rgba(255,255,255,0.04)] rounded-lg p-3 text-xs font-mono text-[rgba(255,255,255,0.88)] overflow-x-auto mb-3 last:mb-0">{children}</code>;
+      const lang = className?.replace("language-", "") || undefined;
+      return <CodeBlockWithCopy language={lang}>{children}</CodeBlockWithCopy>;
     }
     return <code className="bg-[rgba(255,255,255,0.06)] rounded px-1.5 py-0.5 text-xs font-mono text-[rgba(255,255,255,0.7)]">{children}</code>;
   },

@@ -7,7 +7,7 @@ import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLA
 import { cn } from "@/lib/utils";
 // Demo data removed — deals now shown in sidebar Deals tab
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Briefcase, Megaphone, Building2, UserCheck, Cloud, PlusCircle, User, Terminal, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Briefcase, Megaphone, Building2, UserCheck, Cloud, PlusCircle, User, Terminal, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, Copy, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -1362,6 +1362,7 @@ export default function ChatInterface({
   const [chatCollapsed, setChatCollapsed] = useState(false);
   // Pinned messages (saved to memory)
   const [pinnedMessageIds, setPinnedMessageIds] = useState<Set<string>>(new Set());
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
   const [pinningId, setPinningId] = useState<string | null>(null);
 
   // Deals attachment panel (removed — now in sidebar Deals tab)
@@ -2965,9 +2966,21 @@ export default function ChatInterface({
                             </div>
                           );
                         })()}
-                        {/* Pin to memory button — visible on hover */}
+                        {/* Message actions — visible on hover */}
                         {!isMsgStreaming && msg.content.length > 20 && (
                           <div className="flex items-center gap-1 mt-1 opacity-0 group-hover/msg:opacity-100 transition-opacity">
+                            <button
+                              onClick={() => {
+                                navigator.clipboard.writeText(msg.content.replace(/<!--(?:quick-replies|multi-select):[\s\S]*?-->/g, "").trim());
+                                setCopiedMsgId(msg.id);
+                                setTimeout(() => setCopiedMsgId(null), 1500);
+                              }}
+                              className="flex items-center gap-1 px-2 py-1 rounded-md text-[10px] text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.05)] transition-all"
+                              title="Copy message"
+                            >
+                              {copiedMsgId === msg.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                              {copiedMsgId === msg.id ? "Copied" : "Copy"}
+                            </button>
                             <button
                               onClick={() => handlePinMessage(msg.id, msg.content)}
                               disabled={pinnedMessageIds.has(msg.id) || pinningId === msg.id}
