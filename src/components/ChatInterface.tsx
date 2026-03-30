@@ -794,13 +794,9 @@ function UpgradeModal({ open, onClose }: {
             Maybe later
           </button>
           <button
-            onClick={async () => {
+            onClick={() => {
               onClose();
-              try {
-                const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
-                const data = await res.json();
-                if (data.url) window.location.href = data.url;
-              } catch { /* ignore */ }
+              window.dispatchEvent(new CustomEvent("ultron:open-settings-tab"));
             }}
             className="px-5 py-2 rounded-lg text-sm bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)] transition-colors font-medium"
           >
@@ -1109,13 +1105,7 @@ function ExecutionPlanSteps({
               </button>
             ) : (
               <button
-                onClick={async () => {
-                  try {
-                    const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
-                    const data = await res.json();
-                    if (data.url) window.location.href = data.url;
-                  } catch { /* ignore */ }
-                }}
+                onClick={() => window.dispatchEvent(new CustomEvent("ultron:open-settings-tab"))}
                 className="text-xs text-white hover:text-[rgba(255,255,255,0.7)] transition-colors inline-flex items-center gap-1 font-medium"
               >
                 Upgrade to Max <ArrowRight className="w-3 h-3" />
@@ -2870,13 +2860,7 @@ export default function ChatInterface({
                     <span className="text-xs text-[rgba(255,255,255,0.7)]">
                       {dailyLimitText}{" · "}
                       <button
-                        onClick={async () => {
-                          try {
-                            const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
-                            const data = await res.json();
-                            if (data.url) window.location.href = data.url;
-                          } catch { /* ignore */ }
-                        }}
+                        onClick={() => window.dispatchEvent(new CustomEvent("ultron:open-settings-tab"))}
                         className="text-white hover:underline transition-colors font-medium"
                       >
                         Upgrade to Max
@@ -3074,13 +3058,7 @@ export default function ChatInterface({
             <div className="mb-2 flex items-center justify-between px-4 py-2 rounded-xl bg-[rgba(255,255,255,0.04)]">
               <span className="text-xs text-[rgba(255,255,255,0.5)]">
                 Daily limit reached{" · "}
-                <button onClick={async () => {
-                  try {
-                    const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
-                    const data = await res.json();
-                    if (data.url) window.location.href = data.url;
-                  } catch { /* ignore */ }
-                }} className="text-[rgba(255,255,255,0.7)] hover:text-white underline transition-colors">
+                <button onClick={() => window.dispatchEvent(new CustomEvent("ultron:open-settings-tab"))} className="text-[rgba(255,255,255,0.7)] hover:text-white underline transition-colors">
                   Upgrade to Max
                 </button>
               </span>

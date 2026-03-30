@@ -61,13 +61,7 @@ export default function FreePlanBanner() {
             <span className="font-medium text-white">{"You've used your 5 free tasks."}</span>{" "}
             Upgrade to keep your agents running.{" "}
             <button
-              onClick={async () => {
-                try {
-                  const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
-                  const data = await res.json();
-                  if (data.url) window.location.href = data.url;
-                } catch { /* ignore */ }
-              }}
+              onClick={() => window.dispatchEvent(new CustomEvent("ultron:open-settings-tab"))}
               className="text-white hover:text-[rgba(255,255,255,0.7)] font-medium underline underline-offset-2"
             >
               Upgrade to Max
