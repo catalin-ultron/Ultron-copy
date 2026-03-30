@@ -30,14 +30,14 @@ export async function GET(req: NextRequest) {
   });
 
   const supabase = getSupabase();
-  const { data: { session } } = await supabase.auth.getSession();
-  console.log(`${LOG} Session check`, {
-    hasSession: !!session,
-    userId: session?.user?.id?.slice(0, 8),
+  const { data: { user } } = await supabase.auth.getUser();
+  console.log(`${LOG} User check`, {
+    hasUser: !!user,
+    userId: user?.id?.slice(0, 8),
     elapsed: Date.now() - startTime,
   });
-  if (!session) {
-    console.log(`${LOG} REDIRECT: unauthorized — no session`);
+  if (!user) {
+    console.log(`${LOG} REDIRECT: unauthorized — no user`);
     return NextResponse.redirect(`${APP_URL}/dashboard/content?error=unauthorized`);
   }
 
@@ -179,14 +179,14 @@ export async function GET(req: NextRequest) {
 
     // Save to social_accounts
     console.log(`${LOG} Upserting social account`, {
-      userId: session.user.id.slice(0, 8),
+      userId: user.id.slice(0, 8),
       provider: "x",
       providerAccountId: user.id,
       username: user.username,
     });
     const upsertStart = Date.now();
     await upsertSocialAccount({
-      userId: session.user.id,
+      userId: user.id,
       provider: "x",
       providerAccountId: user.id,
       username: user.username,

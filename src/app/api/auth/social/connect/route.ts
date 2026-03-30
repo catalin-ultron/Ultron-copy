@@ -31,15 +31,15 @@ export async function GET(req: NextRequest) {
   });
 
   const supabase = getSupabase();
-  const { data: { session } } = await supabase.auth.getSession();
-  console.log(`${LOG} Session check`, {
-    hasSession: !!session,
-    userId: session?.user?.id?.slice(0, 8),
+  const { data: { user } } = await supabase.auth.getUser();
+  console.log(`${LOG} User check`, {
+    hasUser: !!user,
+    userId: user?.id?.slice(0, 8),
     provider,
     elapsed: Date.now() - startTime,
   });
-  if (!session) {
-    console.log(`${LOG} REJECTED: unauthorized — no session`, { provider });
+  if (!user) {
+    console.log(`${LOG} REJECTED: unauthorized — no user`, { provider });
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -245,7 +245,7 @@ export async function GET(req: NextRequest) {
         client_id: slackClientId,
         scope: "channels:read,channels:history,chat:write,users:read,groups:read,im:read",
         redirect_uri: `${APP_URL}/api/integrations/oauth/callback`,
-        state: JSON.stringify({ provider: "slack", userId: session.user.id }),
+        state: JSON.stringify({ provider: "slack", userId: user.id }),
       });
       const authUrl = `https://slack.com/oauth/v2/authorize?${slackParams}`;
       console.log(`${LOG} Redirecting to Slack`, {
