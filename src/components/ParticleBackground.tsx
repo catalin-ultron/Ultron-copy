@@ -167,7 +167,7 @@ export default function ParticleBackground() {
       ctx.fillRect(c.x - c.r, c.y - c.r, c.r * 2, c.r * 2);
     };
 
-    const drawRay = (ray: Ray, _t: number) => {
+    const drawRay = (ray: Ray) => {
       ray.phase += ray.speed * 0.01;
       const shimmer = 0.6 + 0.4 * Math.sin(ray.phase);
       const alpha = ray.opacity * shimmer;
@@ -254,7 +254,7 @@ export default function ParticleBackground() {
       // Slowly drift the rays
       for (const ray of rays) {
         ray.x += Math.sin(t * 0.0005 + ray.phase) * 0.08;
-        drawRay(ray, t);
+        drawRay(ray);
       }
 
       // === ULTRON TEXT ===
