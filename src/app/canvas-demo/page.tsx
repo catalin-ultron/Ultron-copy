@@ -603,20 +603,6 @@ const radarChartData = {
 
 // ─── NEW COMPONENT DATA ─────────────────────────────────────
 
-const carouselData = {
-  title: "5 Rules of Clean Design",
-  slides: [
-    { id: "s1", heading: "5 Rules of Clean Design", body: "A visual guide to creating designs that breathe, communicate, and convert.", layout: "title" as const, footnote: "Swipe to learn" },
-    { id: "s2", heading: "1. Whitespace Is Not Wasted Space", layout: "do_dont" as const, items: [{ label: "Use at least 40px padding between sections", type: "do" as const }, { label: "Cram every pixel with content", type: "dont" as const }] },
-    { id: "s3", heading: "2. Limit Your Typefaces", body: "Stick to 2 fonts maximum -one for headings, one for body.", layout: "do_dont" as const, items: [{ label: "Pair a bold sans-serif heading with a clean body font", type: "do" as const }, { label: 'Use 5 different fonts to "add variety"', type: "dont" as const }] },
-    { id: "s4", heading: "3. Use Color with Purpose", layout: "list" as const, items: [{ label: "1 primary color for CTAs and key actions" }, { label: "1-2 secondary colors for accents" }, { label: "Neutral palette for text and backgrounds" }, { label: "Semantic colors for feedback (success, error, warning)" }] },
-    { id: "s5", heading: '"Good design is as little design as possible."', body: "- Dieter Rams", layout: "quote" as const },
-    { id: "s6", heading: "Start Applying These Rules Today", body: "Pick one rule, apply it to your next project, and see the difference.\n\nFollow for more design tips.", layout: "cta" as const },
-  ],
-  style: "light" as const,
-  branding: { name: "Ultron Design", handle: "@ultronhq" },
-  insights: ["Carousels get 3x more engagement than static posts on LinkedIn", "Keep each slide to one core idea for maximum retention"],
-};
 
 const tractionData = {
   title: "3 Stages to €1M ARR -Traction Dashboard",
