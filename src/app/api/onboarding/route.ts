@@ -3,6 +3,7 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { User } from "@supabase/supabase-js";
 import { Resend } from "resend";
+import { identifyUser } from "@/lib/customerio";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -173,6 +174,19 @@ export async function POST(req: Request) {
       const firstName = user.user_metadata?.full_name?.split(" ")[0] || "";
       sendWelcomeEmail(user.email, firstName).catch((err) =>
         console.error("[Onboarding POST] Welcome email failed:", err)
+      );
+    }
+
+    // Sync user to Customer.io for marketing (non-blocking)
+    if (process.env.CUSTOMERIO_SITE_ID && user.email) {
+      identifyUser({
+        id: user.id,
+        email: user.email,
+        created_at: Math.floor(new Date(user.created_at).getTime() / 1000),
+        full_name: user.user_metadata?.full_name || undefined,
+        plan: "free",
+      }).catch((err) =>
+        console.error("[Onboarding POST] Customer.io sync failed:", err)
       );
     }
 
