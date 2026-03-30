@@ -102,7 +102,7 @@ export default function LoginPage() {
                 type="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/40 outline-none"
+                className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/50 outline-none"
                 placeholder="Email"
                 required
                 autoFocus
@@ -120,19 +120,12 @@ export default function LoginPage() {
         {/* Password step */}
         {step === "password" && (
           <form onSubmit={handleSubmit} className="w-full space-y-3">
-            <button
-              type="button"
-              onClick={() => { setStep("email"); setError(null); }}
-              className="hidden sm:block text-xs text-white/50 hover:text-white/80 transition-colors"
-            >
-              {email}
-            </button>
             <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 sm:pl-6 pr-2 sm:pr-3 py-2 sm:py-3 flex items-center gap-2">
               <input
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/40 outline-none"
+                className="flex-1 bg-transparent text-sm sm:text-base text-white placeholder:text-white/50 outline-none"
                 placeholder="Password"
                 required
                 minLength={6}
