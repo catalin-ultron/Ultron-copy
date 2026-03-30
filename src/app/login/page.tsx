@@ -73,7 +73,7 @@ export default function LoginPage() {
         <source src="/hero-background-video.mp4" type="video/mp4" />
       </video>
       {/* Dark overlay for readability */}
-      <div className="absolute inset-0 bg-black/60" />
+      <div className="absolute inset-0 bg-black/30" />
 
       {/* Auth card */}
       <div className="relative z-10 w-full max-w-[420px] mx-auto">

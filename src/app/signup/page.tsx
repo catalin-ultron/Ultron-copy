@@ -96,7 +96,7 @@ export default function SignUpPage() {
         <source src="/hero-background-video.mp4" type="video/mp4" />
       </video>
       {/* Dark overlay for readability */}
-      <div className="absolute inset-0 bg-black/60" />
+      <div className="absolute inset-0 bg-black/30" />
 
       <div className="w-full max-w-[440px] relative z-10">
         {/* Logo */}
