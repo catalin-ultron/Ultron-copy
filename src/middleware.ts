@@ -40,7 +40,6 @@ export async function middleware(request: NextRequest) {
 
   const isAuthRoute = AUTH_ROUTES.some((r) => pathname.startsWith(r));
   const isOnboarding = pathname.startsWith("/onboarding");
-  const isDashboard = pathname.startsWith("/dashboard");
   const isPortal = pathname.startsWith("/portal");
   const isRoot = pathname === "/";
 
@@ -56,46 +55,9 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  // --- AUTHENTICATED — check onboarding from profiles table ---
-  // Uses the authenticated session client (GRANTs applied on profiles)
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("onboarding_completed")
-    .eq("id", user.id)
-    .single();
-
-  // If profile query failed (DB error, PostgREST schema cache reload after
-  // DDL, etc.) do NOT redirect to onboarding — let the user through.
-  if (profileError) {
-    console.warn("[middleware] profiles query failed, skipping onboarding check:", profileError.message);
-    return response;
-  }
-
-  const onboardingDone = profile?.onboarding_completed === true;
-
-  // On auth pages (login/signup/forgot) → redirect away
-  if (isAuthRoute) {
-    const url = request.nextUrl.clone();
-    url.pathname = onboardingDone ? "/dashboard/chat" : "/onboarding";
-    return NextResponse.redirect(url);
-  }
-
-  // Root → redirect based on onboarding
-  if (isRoot) {
-    const url = request.nextUrl.clone();
-    url.pathname = onboardingDone ? "/dashboard/chat" : "/onboarding";
-    return NextResponse.redirect(url);
-  }
-
-  // Onboarding NOT done + on dashboard → force onboarding
-  if (!onboardingDone && isDashboard) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/onboarding";
-    return NextResponse.redirect(url);
-  }
-
-  // Onboarding done + on /onboarding → send to chat
-  if (onboardingDone && isOnboarding) {
+  // --- AUTHENTICATED ---
+  // On auth pages or root or onboarding → go to dashboard
+  if (isAuthRoute || isRoot || isOnboarding) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard/chat";
     return NextResponse.redirect(url);

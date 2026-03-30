@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
-import { AlertCircle, ArrowRight, ArrowUp, Eye, EyeOff } from "lucide-react";
+import { AlertCircle, ArrowUp, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -46,15 +46,18 @@ export default function SignUpPage() {
       if (signUpError) throw signUpError;
 
       if (signUpData.session) {
+        const headers = {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${signUpData.session.access_token}`,
+        };
         await fetch("/api/onboarding", {
           method: "PATCH",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${signUpData.session.access_token}`,
-          },
+          headers,
           body: JSON.stringify({ full_name: fullName || null }),
         });
-        window.location.href = "/onboarding";
+        // Mark onboarding complete — skip the onboarding page
+        await fetch("/api/onboarding", { method: "POST", headers });
+        window.location.href = "/dashboard/chat";
       } else {
         setEmailSent(true);
       }
@@ -108,28 +111,31 @@ export default function SignUpPage() {
 
       <div className="relative z-10 w-full max-w-[440px] sm:max-w-[600px] flex flex-col items-center">
         {emailSent ? (
-          <div className="text-center space-y-4">
-            <div className="w-12 h-12 rounded-xl bg-white/[0.06] flex items-center justify-center mx-auto">
-              <AlertCircle className="w-6 h-6 text-white" />
+          <>
+            {/* Header */}
+            <div className="flex items-center gap-3 sm:gap-5 mb-8 sm:mb-10">
+              <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl flex-shrink-0 sm:hidden" />
+              <Image src="/logo.png" alt="Ultron" width={72} height={72} className="rounded-2xl flex-shrink-0 hidden sm:block" />
+              <h1 className="text-white text-[1.65rem] sm:text-5xl font-semibold whitespace-nowrap" style={{ fontFamily: "Outfit, sans-serif" }}>
+                Check your email
+              </h1>
             </div>
-            <h2 className="text-lg font-medium text-white" style={{ fontFamily: "Outfit, sans-serif" }}>
-              Check your email
-            </h2>
-            <p className="text-sm text-white/70">
+
+            <p className="text-base sm:text-lg text-white/70 text-center mb-1">
               We sent a confirmation link to{" "}
               <span className="text-white font-medium">{email}</span>
             </p>
-            <p className="text-xs text-white/50">
+            <p className="text-sm sm:text-base text-white/50 text-center mb-6">
               Click the link in the email, then come back and sign in.
             </p>
+
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 text-sm text-white hover:text-white/70 transition-colors font-medium mt-2"
+              className="text-sm sm:text-base text-white/80 hover:text-white transition-colors font-medium"
             >
               Go to sign in
-              <ArrowRight className="w-4 h-4" />
             </Link>
-          </div>
+          </>
         ) : (
           <>
             {/* Header */}

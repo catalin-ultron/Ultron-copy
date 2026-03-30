@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { supabase } from "@/lib/supabase";
-import { AlertCircle, ArrowRight } from "lucide-react";
+import { AlertCircle, ArrowUp } from "lucide-react";
 
 export default function OnboardingPage() {
   const [loading, setLoading] = useState(true);
@@ -11,6 +11,7 @@ export default function OnboardingPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [step, setStep] = useState<"business" | "description">("business");
   const [fullName, setFullName] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [businessDescription, setBusinessDescription] = useState("");
@@ -45,7 +46,13 @@ export default function OnboardingPage() {
     });
   }, []);
 
-  async function handleFinish() {
+  function handleBusinessNext(e: React.FormEvent) {
+    e.preventDefault();
+    setStep("description");
+  }
+
+  async function handleFinish(e: React.FormEvent) {
+    e.preventDefault();
     if (!userId) return;
     setSaving(true);
     setError(null);
@@ -86,103 +93,110 @@ export default function OnboardingPage() {
     }
   }
 
-  const inputCls = "w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.1)] rounded-xl px-4 py-3 text-sm text-white placeholder-[rgba(255,255,255,0.3)] outline-none focus:border-[rgba(255,255,255,0.3)] transition-colors";
-  const labelCls = "block text-xs font-medium text-[rgba(255,255,255,0.6)] mb-2";
-
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center">
+      <div className="h-screen bg-[#0A0A0A] flex items-center justify-center">
         <div className="w-6 h-6 border-2 border-white border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
-  return (
-    <div className="min-h-screen bg-[#0A0A0A] flex items-center justify-center px-4 relative">
-      <div className="ambient-glow" />
+  const firstName = fullName.split(" ")[0];
 
-      <div className="w-full max-w-[440px] relative z-10">
-        {/* Logo */}
-        <div className="flex justify-center mb-8">
-          <Image
-            src="/logo.png"
-            alt="Ultron"
-            width={64}
-            height={64}
-            className="rounded-2xl"
-          />
+  return (
+    <div className="h-screen bg-[#0A0A0A] flex flex-col items-center justify-center px-4 relative overflow-hidden">
+      {/* Background video */}
+      <img
+        src="/hero-background.png"
+        alt=""
+        className="sm:hidden absolute inset-0 w-full h-full object-cover"
+      />
+      <video
+        autoPlay
+        muted
+        loop
+        playsInline
+        controls={false}
+        disablePictureInPicture
+        preload="auto"
+        className="hidden sm:block absolute inset-0 w-full h-full object-cover pointer-events-none [&::-webkit-media-controls]:!hidden [&::-webkit-media-controls-enclosure]:!hidden [&::-webkit-media-controls-panel]:!hidden [&::-webkit-media-controls-start-playback-button]:!hidden"
+        style={{ WebkitAppearance: "none" } as React.CSSProperties}
+      >
+        <source src="/hero-background-video.mp4" type="video/mp4" />
+      </video>
+      <div className="absolute inset-0 bg-black/30" />
+
+      <div className="relative z-10 w-full max-w-[440px] sm:max-w-[600px] flex flex-col items-center">
+        {/* Header */}
+        <div className="flex items-center gap-3 sm:gap-5 mb-10 sm:mb-14">
+          <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl flex-shrink-0 sm:hidden" />
+          <Image src="/logo.png" alt="Ultron" width={72} height={72} className="rounded-2xl flex-shrink-0 hidden sm:block" />
+          <h1 className="text-white text-[1.65rem] sm:text-5xl font-semibold whitespace-nowrap" style={{ fontFamily: "Outfit, sans-serif" }}>
+            {firstName ? `Welcome, ${firstName}` : "Welcome"}
+          </h1>
         </div>
 
-        {/* Card */}
-        <div className="bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-[0_24px_80px_rgba(0,0,0,0.8)] p-8">
-          <h2 className="text-2xl font-semibold text-white mb-1">
-            {fullName ? `Welcome, ${fullName.split(" ")[0]}` : "Welcome to Ultron"}
-          </h2>
-          <p className="text-sm text-[rgba(255,255,255,0.5)] mb-6">
-            Tell me a bit about your business so I can tailor everything to your needs.
-          </p>
+        <p className="text-sm sm:text-base text-white/50 text-center mb-8">
+          Tell me a bit about your business so I can tailor everything to your needs.
+        </p>
 
-          {error && (
-            <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#EF4444] mb-5">
-              <AlertCircle className="w-4 h-4 text-white flex-shrink-0" />
-              <p className="text-sm font-medium text-white">{error}</p>
-            </div>
-          )}
+        {error && (
+          <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 mb-5 w-full">
+            <AlertCircle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+            <p className="text-xs text-red-300">{error}</p>
+          </div>
+        )}
 
-          <div className="space-y-4">
-            <div>
-              <label className={labelCls}>Your name</label>
-              <input
-                type="text"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className={inputCls}
-                placeholder="Your full name"
-                autoFocus
-              />
-            </div>
-
-            <div>
-              <label className={labelCls}>Business name</label>
+        {step === "business" && (
+          <form onSubmit={handleBusinessNext} className="w-full">
+            <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 sm:pl-6 pr-2 sm:pr-3 py-2 sm:py-3 flex items-center gap-2">
               <input
                 type="text"
                 value={businessName}
                 onChange={(e) => setBusinessName(e.target.value)}
-                className={inputCls}
-                placeholder="Your company name"
+                className="flex-1 bg-transparent text-base text-white placeholder:text-white/50 outline-none"
+                placeholder="Business name"
+                autoFocus
               />
+              <button
+                type="submit"
+                className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0"
+              >
+                <ArrowUp className="w-4 h-4 text-black" />
+              </button>
             </div>
+          </form>
+        )}
 
-            <div>
-              <label className={labelCls}>What does your business do?</label>
+        {step === "description" && (
+          <form onSubmit={handleFinish} className="w-full">
+            <div className="relative bg-[#0c0c0c] rounded-2xl border border-[#1a1a1a] pl-4 sm:pl-6 pr-2 sm:pr-3 py-3 sm:py-4 flex items-end gap-2">
               <textarea
                 value={businessDescription}
                 onChange={(e) => setBusinessDescription(e.target.value)}
-                className={`${inputCls} h-20 resize-none`}
-                placeholder="e.g. We sell automation tools to marketing agencies"
+                className="flex-1 bg-transparent text-base text-white placeholder:text-white/50 outline-none resize-none min-h-[60px]"
+                placeholder="What does your business do?"
+                autoFocus
+                rows={2}
               />
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0 disabled:opacity-40 mb-0.5"
+              >
+                {saving ? (
+                  <div className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                ) : (
+                  <ArrowUp className="w-4 h-4 text-black" />
+                )}
+              </button>
             </div>
+          </form>
+        )}
 
-            <button
-              onClick={handleFinish}
-              disabled={saving}
-              className="w-full py-2.5 px-5 rounded-lg text-sm bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)] transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 mt-2"
-            >
-              {saving ? (
-                <div className="w-4 h-4 border-2 border-[#1a1a1a]/30 border-t-[#1a1a1a] rounded-full animate-spin" />
-              ) : (
-                <>
-                  Get Started
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </div>
-
-          <p className="text-xs text-[rgba(255,255,255,0.4)] text-center mt-5">
-            You can always update this later in your profile settings.
-          </p>
-        </div>
+        <p className="text-xs sm:text-sm text-white/40 text-center mt-6">
+          You can always update this later in your profile settings.
+        </p>
       </div>
     </div>
   );
