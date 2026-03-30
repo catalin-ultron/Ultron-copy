@@ -245,11 +245,11 @@ export default function Matrix({
 
       <div className="relative">
         {/* Y-axis labels */}
-        <div className="absolute -left-1 top-0 bottom-0 flex flex-col justify-between py-4 pointer-events-none">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/60 -rotate-90 origin-left translate-x-2">
+        <div className="absolute -left-2 top-0 bottom-0 flex flex-col justify-between py-8 pointer-events-none">
+          <span className="text-[8px] font-bold uppercase tracking-wider text-white/50 -rotate-90 origin-left translate-x-1 whitespace-nowrap">
             {safeY[1]}
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/60 -rotate-90 origin-left translate-x-2">
+          <span className="text-[8px] font-bold uppercase tracking-wider text-white/50 -rotate-90 origin-left translate-x-1 whitespace-nowrap">
             {safeY[0]}
           </span>
         </div>

@@ -58,7 +58,7 @@ const tooltipStyle = {
     padding: "8px 12px",
   },
   itemStyle: { color: "rgba(255,255,255,0.95)", padding: "2px 0" },
-  cursor: { stroke: "rgba(255,255,255,0.06)" },
+  cursor: { fill: "transparent", stroke: "transparent" },
 };
 
 const axisProps = {
@@ -137,7 +137,7 @@ function BarChartView({
         />
         <XAxis dataKey={xKey} {...axisProps} />
         <YAxis {...axisProps} />
-        <Tooltip {...tooltipStyle} />
+        <Tooltip {...tooltipStyle} cursor={false} />
         <Bar dataKey={yKey} radius={[6, 6, 0, 0]}>
           {data.map((_, i) => (
             <Cell

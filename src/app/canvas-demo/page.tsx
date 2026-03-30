@@ -2481,82 +2481,110 @@ const prospectAuditData = {
 
 // ─── SECTIONS ───────────────────────────────────────────────
 
-const SECTIONS: Array<{ title: string; type: string; data: Record<string, unknown> }> = [
-  // ── Original 16 components ──
-  { title: "Competitor Battle Map", type: "comparison_table", data: comparisonData },
-  { title: "Sales Pipeline", type: "kanban", data: kanbanData },
-  { title: "SEO Health Check", type: "score_card", data: scoreCardData },
-  { title: "Sales Funnel", type: "funnel", data: funnelData },
-  { title: "Content Calendar", type: "content_calendar", data: calendarData },
-  { title: "Outreach Sequence", type: "sequence", data: sequenceData },
-  { title: "Pricing Comparison", type: "pricing_cards", data: pricingData },
-  { title: "Revenue Trend (Line Chart)", type: "chart", data: lineChartData },
-  { title: "Feature Scores (Bar Chart)", type: "chart", data: barChartData },
-  { title: "Market Share (Pie Chart)", type: "chart", data: pieChartData },
-  { title: "Company Roadmap", type: "timeline", data: timelineData },
-  { title: "Channel Priority Matrix", type: "matrix", data: matrixData },
-  { title: "GTM Readiness Audit", type: "checklist", data: checklistData },
-  { title: "Lead Qualification Flow", type: "decision_tree", data: decisionTreeData },
-  { title: "GTM SWOT Analysis", type: "swot_grid", data: swotGridData },
-  { title: "GTM Readiness Radar", type: "radar_chart", data: radarChartData },
-  // ── NEW: 7 new canvas types ──
-  { title: "Carousel -Clean Design Tips", type: "carousel", data: carouselData },
-  { title: "Traction Dashboard -3 Stages to €1M ARR", type: "metrics_dashboard", data: tractionData },
-  { title: "Hook Generator", type: "text_cards", data: hookCardsData },
-  { title: "Cap Table -Post Series A", type: "data_table", data: capTableData },
-  { title: "Sales Proposal", type: "structured_doc", data: proposalData },
-  { title: "Positioning Canvas", type: "positioning_map", data: positioningData },
-  { title: "SaaS Growth Metrics Infographic", type: "infographic", data: infographicData },
-  // ── POSITIONING PLAYBOOK ──
-  { title: "Primary Positioning Anchors -Comparison", type: "data_table", data: positioningAnchorComparison },
-  { title: "The 4 Types of Positioning -Examples", type: "data_table", data: positioningExamplesTable },
-  { title: "Positioning Decision Tree -Choose Your Anchor", type: "decision_tree", data: positioningDecisionTreeData },
-  { title: "Secondary Angles -Differentiation", type: "text_cards", data: secondaryAnglesData },
-  { title: "Combined Positioning -Primary + Secondary", type: "data_table", data: combinedPositioningExamples },
-  { title: "One-Sentence Positioning Templates", type: "text_cards", data: positioningStatementTemplates },
-  { title: "Positioning Worksheet", type: "checklist", data: positioningWorksheetChecklist },
-  // ── MESSAGING FRAMEWORK SIMULATOR ──
-  { title: "Messaging: Market Context", type: "infographic", data: messagingMarketData },
-  { title: "Messaging: ICP & Sales Story", type: "infographic", data: messagingICPStoryData },
-  { title: "Messaging: Competitive Alternatives", type: "data_table", data: messagingAlternativesData },
-  { title: "Messaging: Product -Category, Capabilities, Features", type: "data_table", data: messagingProductData },
-  { title: "Messaging: Value Proposition", type: "infographic", data: messagingValuePropData },
-  { title: "Messaging: Full Framework Simulator", type: "carousel", data: messagingFrameworkCarousel },
-  // ── OUTBOUND TECH STACK ──
-  { title: "Outbound Tech Stack -10 Categories", type: "data_table", data: outboundStackCategories },
-  { title: "Outbound Stack -3-Phase Implementation", type: "timeline", data: outboundPhases },
-  { title: "Outbound Phase 1 -Target Metrics", type: "score_card", data: outboundMetrics },
-  { title: "Outbound Stack -Tool Selection Flow", type: "decision_tree", data: outboundDecisionTree },
-  { title: "Outbound Stack -Setup Checklist", type: "checklist", data: outboundChecklist },
-  // ── ICP ANALYSIS PLAYBOOK ──
-  { title: "ICP -When to Analyze (Timing Thresholds)", type: "data_table", data: icpTimingThresholds },
-  { title: "ICP -Winning Indicators Framework", type: "infographic", data: icpWinningIndicators },
-  { title: "ICP -Data Collection Checklist", type: "checklist", data: icpDataCollectionChecklist },
-  { title: "ICP -Segment Scoring Matrix", type: "data_table", data: icpScoringMatrix },
-  { title: "ICP -Deep-Dive Segmentation Variables", type: "text_cards", data: icpDeepDiveVariables },
-  { title: "ICP -5-Step Discovery Flow", type: "decision_tree", data: icpDiscoveryFlow },
-  { title: "ICP -Case Studies (Locaboo & SalesAutoPilot)", type: "data_table", data: icpCaseStudies },
-  // ── GROWTH ASSESSMENT ──
-  { title: "Growth Assessment -8 Dimensions (Radar)", type: "radar_chart", data: growthAssessmentRadar },
-  { title: "Growth Assessment -Overall Health", type: "score_card", data: growthAssessmentScoreCard },
-  { title: "Growth Assessment -Score Distribution", type: "chart", data: growthAssessmentPieBreakdown },
-  // ── SALES BLUEPRINT ──
-  { title: "Prospect Audit -Acme SaaS GTM Review", type: "prospect_audit", data: prospectAuditData },
-  // ── LEAD MAGNETS ──
-  { title: "Lead Magnet -Web Agency → Restaurant", type: "lead_magnet", data: leadMagnetAgencyData },
-  { title: "Lead Magnet -SaaS Founder → Prospect", type: "lead_magnet", data: leadMagnetSaasData },
-  // ── SALES BLUEPRINT (During the Call) ──
-  { title: "Sales Blueprint -FlowBoard Strategy Session", type: "sales_blueprint", data: salesBlueprintData },
-  // ── POST-CALL BLUEPRINT (After the Call) ──
-  { title: "Post-Call Blueprint -FlowBoard Deliverable", type: "post_call_blueprint", data: postCallBlueprintData },
+type Section = { title: string; type: string; data: Record<string, unknown> };
+interface Category { label: string; description: string; color: string; items: Section[] }
+
+const CATEGORIES: Category[] = [
+  {
+    label: "Sales",
+    description: "Pipeline, outreach, prospecting, and deal management",
+    color: "#DA4E24",
+    items: [
+      { title: "Sales Pipeline", type: "kanban", data: kanbanData },
+      { title: "Sales Funnel", type: "funnel", data: funnelData },
+      { title: "Outreach Sequence", type: "sequence", data: sequenceData },
+      { title: "Lead Qualification Flow", type: "decision_tree", data: decisionTreeData },
+      { title: "Prospect Audit -Acme SaaS GTM Review", type: "prospect_audit", data: prospectAuditData },
+      { title: "Sales Blueprint -FlowBoard Strategy Session", type: "sales_blueprint", data: salesBlueprintData },
+      { title: "Post-Call Blueprint -FlowBoard Deliverable", type: "post_call_blueprint", data: postCallBlueprintData },
+      { title: "Lead Magnet -Web Agency → Restaurant", type: "lead_magnet", data: leadMagnetAgencyData },
+      { title: "Lead Magnet -SaaS Founder → Prospect", type: "lead_magnet", data: leadMagnetSaasData },
+      { title: "Sales Proposal", type: "structured_doc", data: proposalData },
+      { title: "Outbound Tech Stack -10 Categories", type: "data_table", data: outboundStackCategories },
+      { title: "Outbound Stack -3-Phase Implementation", type: "timeline", data: outboundPhases },
+      { title: "Outbound Phase 1 -Target Metrics", type: "score_card", data: outboundMetrics },
+      { title: "Outbound Stack -Tool Selection Flow", type: "decision_tree", data: outboundDecisionTree },
+      { title: "Outbound Stack -Setup Checklist", type: "checklist", data: outboundChecklist },
+    ],
+  },
+  {
+    label: "Marketing",
+    description: "Positioning, messaging, content strategy, and GTM",
+    color: "#3b82f6",
+    items: [
+      { title: "Competitor Battle Map", type: "comparison_table", data: comparisonData },
+      { title: "Pricing Comparison", type: "pricing_cards", data: pricingData },
+      { title: "Channel Priority Matrix", type: "matrix", data: matrixData },
+      { title: "GTM Readiness Audit", type: "checklist", data: checklistData },
+      { title: "GTM SWOT Analysis", type: "swot_grid", data: swotGridData },
+      { title: "GTM Readiness Radar", type: "radar_chart", data: radarChartData },
+      { title: "Positioning Canvas", type: "positioning_map", data: positioningData },
+      { title: "Primary Positioning Anchors -Comparison", type: "data_table", data: positioningAnchorComparison },
+      { title: "The 4 Types of Positioning -Examples", type: "data_table", data: positioningExamplesTable },
+      { title: "Positioning Decision Tree -Choose Your Anchor", type: "decision_tree", data: positioningDecisionTreeData },
+      { title: "Secondary Angles -Differentiation", type: "text_cards", data: secondaryAnglesData },
+      { title: "Combined Positioning -Primary + Secondary", type: "data_table", data: combinedPositioningExamples },
+      { title: "One-Sentence Positioning Templates", type: "text_cards", data: positioningStatementTemplates },
+      { title: "Positioning Worksheet", type: "checklist", data: positioningWorksheetChecklist },
+      { title: "Messaging: Market Context", type: "infographic", data: messagingMarketData },
+      { title: "Messaging: ICP & Sales Story", type: "infographic", data: messagingICPStoryData },
+      { title: "Messaging: Competitive Alternatives", type: "data_table", data: messagingAlternativesData },
+      { title: "Messaging: Product -Category, Capabilities, Features", type: "data_table", data: messagingProductData },
+      { title: "Messaging: Value Proposition", type: "infographic", data: messagingValuePropData },
+      { title: "Messaging: Full Framework Simulator", type: "carousel", data: messagingFrameworkCarousel },
+      { title: "ICP -When to Analyze (Timing Thresholds)", type: "data_table", data: icpTimingThresholds },
+      { title: "ICP -Winning Indicators Framework", type: "infographic", data: icpWinningIndicators },
+      { title: "ICP -Data Collection Checklist", type: "checklist", data: icpDataCollectionChecklist },
+      { title: "ICP -Segment Scoring Matrix", type: "data_table", data: icpScoringMatrix },
+      { title: "ICP -Deep-Dive Segmentation Variables", type: "text_cards", data: icpDeepDiveVariables },
+      { title: "ICP -5-Step Discovery Flow", type: "decision_tree", data: icpDiscoveryFlow },
+      { title: "ICP -Case Studies (Locaboo & SalesAutoPilot)", type: "data_table", data: icpCaseStudies },
+    ],
+  },
+  {
+    label: "Content",
+    description: "Calendars, hooks, social media, and content creation",
+    color: "#22c55e",
+    items: [
+      { title: "Content Calendar", type: "content_calendar", data: calendarData },
+      { title: "Hook Generator", type: "text_cards", data: hookCardsData },
+    ],
+  },
+  {
+    label: "Financials",
+    description: "Revenue tracking, metrics, cap tables, and growth assessment",
+    color: "#a855f7",
+    items: [
+      { title: "Revenue Trend (Line Chart)", type: "chart", data: lineChartData },
+      { title: "Feature Scores (Bar Chart)", type: "chart", data: barChartData },
+      { title: "Market Share (Pie Chart)", type: "chart", data: pieChartData },
+      { title: "SaaS Growth Metrics Infographic", type: "infographic", data: infographicData },
+      { title: "Cap Table -Post Series A", type: "data_table", data: capTableData },
+      { title: "Traction Dashboard -3 Stages to €1M ARR", type: "metrics_dashboard", data: tractionData },
+      { title: "Growth Assessment -8 Dimensions (Radar)", type: "radar_chart", data: growthAssessmentRadar },
+      { title: "Growth Assessment -Overall Health", type: "score_card", data: growthAssessmentScoreCard },
+      { title: "Growth Assessment -Score Distribution", type: "chart", data: growthAssessmentPieBreakdown },
+    ],
+  },
+  {
+    label: "Fundraising",
+    description: "Pitch decks, timelines, SEO audits, and company milestones",
+    color: "#f59e0b",
+    items: [
+      { title: "SEO Health Check", type: "score_card", data: scoreCardData },
+      { title: "Company Roadmap", type: "timeline", data: timelineData },
+    ],
+  },
 ];
 
 // ─── PAGE ───────────────────────────────────────────────────
 
 export default function CanvasDemoPage() {
+  const totalItems = CATEGORIES.reduce((sum, c) => sum + c.items.length, 0);
+
   return (
     <div className="min-h-screen bg-[#0A0A0A] text-white p-6 lg:p-10">
-      <div className="max-w-5xl mx-auto space-y-12">
+      <div className="max-w-5xl mx-auto space-y-16">
         {/* Header */}
         <div className="space-y-3 pt-4">
           <div className="flex items-center gap-3">
@@ -2565,36 +2593,54 @@ export default function CanvasDemoPage() {
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">Ultron Canvas</h1>
-              <p className="text-xs text-white/30 mt-0.5">25 visual components &middot; 52 templates &middot; 8 categories</p>
+              <p className="text-xs text-white/30 mt-0.5">{totalItems} templates &middot; {CATEGORIES.length} categories</p>
             </div>
           </div>
           <p className="text-sm text-white/40 max-w-xl leading-relaxed">
             Rich visual outputs for chat, deployments, and client portals. Each component is data-driven and renders from structured JSON.
           </p>
-        </div>
 
-        {/* Unknown Type Fallback */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <div className="w-1 h-4 rounded-full bg-amber-500/30" />
-            <h2 className="text-xs font-bold text-white/40 uppercase tracking-widest">Unknown Type Fallback</h2>
+          {/* Category nav */}
+          <div className="flex flex-wrap gap-2 pt-2">
+            {CATEGORIES.map((cat) => (
+              <a
+                key={cat.label}
+                href={`#${cat.label.toLowerCase()}`}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] transition-all text-xs text-white/70 hover:text-white"
+              >
+                <span className="w-2 h-2 rounded-full" style={{ background: cat.color }} />
+                {cat.label}
+                <span className="text-white/30 tabular-nums">{cat.items.length}</span>
+              </a>
+            ))}
           </div>
-          <CanvasBlock type="unknown_widget" data={{ message: "This type is not registered", count: 42 }} />
         </div>
 
-        {/* All Components */}
-        {SECTIONS.map((section, i) => {
-          const colors = ["#DA4E24", "#3b82f6", "#22c55e", "#a855f7", "#f59e0b", "#ef4444", "#0ea5e9", "#ec4899", "#6366f1", "#14b8a6", "#f97316", "#8b5cf6"];
-          return (
-            <div key={section.title} className="space-y-3">
-              <div className="flex items-center gap-2">
-                <div className="w-1 h-4 rounded-full" style={{ background: colors[i % colors.length] }} />
-                <h2 className="text-xs font-bold text-white/40 uppercase tracking-widest">{section.title}</h2>
+        {/* Categories */}
+        {CATEGORIES.map((category) => (
+          <div key={category.label} id={category.label.toLowerCase()} className="space-y-8">
+            {/* Category header */}
+            <div className="space-y-1.5 border-b border-white/[0.06] pb-4">
+              <div className="flex items-center gap-2.5">
+                <div className="w-1.5 h-6 rounded-full" style={{ background: category.color }} />
+                <h2 className="text-lg font-bold text-white tracking-tight">{category.label}</h2>
+                <span className="text-xs text-white/30 tabular-nums">{category.items.length} templates</span>
               </div>
-              <CanvasBlock type={section.type} data={section.data} />
+              <p className="text-xs text-white/40 ml-4">{category.description}</p>
             </div>
-          );
-        })}
+
+            {/* Items */}
+            {category.items.map((section) => (
+              <div key={section.title} className="space-y-3">
+                <div className="flex items-center gap-2">
+                  <div className="w-1 h-4 rounded-full" style={{ background: category.color, opacity: 0.5 }} />
+                  <h3 className="text-xs font-bold text-white/40 uppercase tracking-widest">{section.title}</h3>
+                </div>
+                <CanvasBlock type={section.type} data={section.data} />
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );

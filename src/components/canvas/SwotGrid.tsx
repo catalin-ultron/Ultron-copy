@@ -232,31 +232,31 @@ export default function SwotGrid({
       {/* Internal / External row labels + 2x2 grid */}
       <div className="relative">
         {/* Row labels */}
-        <div className="absolute -left-1 top-0 bottom-0 flex flex-col pointer-events-none z-10">
+        <div className="absolute -left-3 top-0 bottom-0 flex flex-col pointer-events-none z-10">
           <div className="flex-1 flex items-center">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-white/50 -rotate-90 origin-center whitespace-nowrap">
+            <span className="text-[8px] font-bold uppercase tracking-wider text-white/40 -rotate-90 origin-center whitespace-nowrap">
               Internal
             </span>
           </div>
           <div className="flex-1 flex items-center">
-            <span className="text-[9px] font-bold uppercase tracking-wider text-white/50 -rotate-90 origin-center whitespace-nowrap">
+            <span className="text-[8px] font-bold uppercase tracking-wider text-white/40 -rotate-90 origin-center whitespace-nowrap">
               External
             </span>
           </div>
         </div>
 
         {/* Column labels */}
-        <div className="ml-6 flex justify-around mb-2">
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/50">
+        <div className="ml-4 flex justify-around mb-2">
+          <span className="text-[8px] font-bold uppercase tracking-wider text-white/40">
             Helpful
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-wider text-white/50">
+          <span className="text-[8px] font-bold uppercase tracking-wider text-white/40">
             Harmful
           </span>
         </div>
 
         {/* Grid: S/W top row (internal), O/T bottom row (external) */}
-        <div className="ml-6 grid grid-cols-2 gap-3">
+        <div className="ml-4 grid grid-cols-2 gap-3">
           {QUADRANTS.map((q, i) => (
             <SwotQuadrant
               key={q.key}
