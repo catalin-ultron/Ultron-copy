@@ -109,13 +109,14 @@ export async function GET(req: NextRequest) {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded",
-        Authorization: `Basic ${Buffer.from(`${clientId}:${clientSecret}`).toString("base64")}`,
       },
       body: new URLSearchParams({
         code,
         grant_type: "authorization_code",
         redirect_uri: redirectUri,
         code_verifier: saved.codeVerifier,
+        client_id: clientId,
+        client_secret: clientSecret,
       }),
     });
     const tokenElapsed = Date.now() - tokenStart;

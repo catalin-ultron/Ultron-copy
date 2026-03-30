@@ -439,9 +439,9 @@ export default function LeadsPage() {
             </Link>
             <button
               onClick={() => { dismissDemo("leads"); setUsingDemo(false); setLeads([]); }}
-              className="text-xs text-[rgba(255,255,255,0.4)] hover:text-white transition-colors px-2 py-1.5"
+              className="text-xs text-[rgba(255,255,255,0.5)] hover:text-white border border-[rgba(255,255,255,0.1)] rounded-lg px-3 py-1.5 hover:bg-[rgba(255,255,255,0.04)] transition-colors font-medium"
             >
-              Dismiss
+              Switch to live
             </button>
           </div>
         </div>
