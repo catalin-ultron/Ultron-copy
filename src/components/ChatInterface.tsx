@@ -691,8 +691,6 @@ function UpgradeModal({ open, onClose }: {
   open: boolean;
   onClose: () => void;
 }) {
-  const router = useRouter();
-
   if (!open) return null;
 
   const sections = [
@@ -796,7 +794,14 @@ function UpgradeModal({ open, onClose }: {
             Maybe later
           </button>
           <button
-            onClick={() => { onClose(); router.push("/dashboard/settings"); }}
+            onClick={async () => {
+              onClose();
+              try {
+                const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
+                const data = await res.json();
+                if (data.url) window.location.href = data.url;
+              } catch { /* ignore */ }
+            }}
             className="px-5 py-2 rounded-lg text-sm bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)] transition-colors font-medium"
           >
             Upgrade to Max
@@ -1103,12 +1108,18 @@ function ExecutionPlanSteps({
                 Approve & Run <ArrowRight className="w-3 h-3" />
               </button>
             ) : (
-              <Link
-                href="/dashboard/settings"
-                className="text-xs text-[#DA4E24] hover:text-[#E8622C] transition-colors inline-flex items-center gap-1"
+              <button
+                onClick={async () => {
+                  try {
+                    const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
+                    const data = await res.json();
+                    if (data.url) window.location.href = data.url;
+                  } catch { /* ignore */ }
+                }}
+                className="text-xs text-white hover:text-[rgba(255,255,255,0.7)] transition-colors inline-flex items-center gap-1 font-medium"
               >
                 Upgrade to Max <ArrowRight className="w-3 h-3" />
-              </Link>
+              </button>
             )}
             {showElaborate && onElaborate && (
               <button
@@ -2840,12 +2851,12 @@ export default function ChatInterface({
                     <AlertCircle className="w-5 h-5 text-white flex-shrink-0 mt-0.5" />
                     <div>
                       <p className="text-sm font-medium text-white">{creditErrorText}</p>
-                      <Link
-                        href="/dashboard/settings"
+                      <button
+                        onClick={() => window.dispatchEvent(new CustomEvent("ultron:open-settings-tab"))}
                         className="text-sm text-white/80 hover:text-white transition-colors mt-1 inline-block font-medium underline"
                       >
                         Add Credits
-                      </Link>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -2858,12 +2869,18 @@ export default function ChatInterface({
                   <div className="px-4 py-2 rounded-lg bg-[rgba(255,255,255,0.06)]">
                     <span className="text-xs text-[rgba(255,255,255,0.7)]">
                       {dailyLimitText}{" · "}
-                      <Link
-                        href="/dashboard/settings"
+                      <button
+                        onClick={async () => {
+                          try {
+                            const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
+                            const data = await res.json();
+                            if (data.url) window.location.href = data.url;
+                          } catch { /* ignore */ }
+                        }}
                         className="text-white hover:underline transition-colors font-medium"
                       >
                         Upgrade to Max
-                      </Link>
+                      </button>
                     </span>
                   </div>
                 </div>
@@ -3045,9 +3062,9 @@ export default function ChatInterface({
               <AlertCircle className="w-3.5 h-3.5 text-white flex-shrink-0" />
               <span className="text-xs font-medium text-white">
                 Credits running low.{" "}
-                <Link href="/dashboard/settings" className="text-white underline hover:text-white/80">
-                  Add more in Settings
-                </Link>
+                <button onClick={() => window.dispatchEvent(new CustomEvent("ultron:open-settings-tab"))} className="text-white underline hover:text-white/80">
+                  Add more
+                </button>
               </span>
             </div>
           )}
@@ -3057,9 +3074,15 @@ export default function ChatInterface({
             <div className="mb-2 flex items-center justify-between px-4 py-2 rounded-xl bg-[rgba(255,255,255,0.04)]">
               <span className="text-xs text-[rgba(255,255,255,0.5)]">
                 Daily limit reached{" · "}
-                <Link href="/dashboard/settings" className="text-[rgba(255,255,255,0.7)] hover:text-white underline transition-colors">
+                <button onClick={async () => {
+                  try {
+                    const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
+                    const data = await res.json();
+                    if (data.url) window.location.href = data.url;
+                  } catch { /* ignore */ }
+                }} className="text-[rgba(255,255,255,0.7)] hover:text-white underline transition-colors">
                   Upgrade to Max
-                </Link>
+                </button>
               </span>
               <button
                 onClick={() => setDailyLimitReached(false)}
@@ -3075,9 +3098,9 @@ export default function ChatInterface({
             <div className="mb-2 flex items-center justify-between px-4 py-2 rounded-xl bg-[rgba(255,255,255,0.04)]">
               <span className="text-xs text-[rgba(255,255,255,0.5)]">
                 Out of credits{" · "}
-                <Link href="/dashboard/settings" className="text-[rgba(255,255,255,0.7)] hover:text-white underline transition-colors">
-                  Buy more in Settings
-                </Link>
+                <button onClick={() => window.dispatchEvent(new CustomEvent("ultron:open-settings-tab"))} className="text-[rgba(255,255,255,0.7)] hover:text-white underline transition-colors">
+                  Buy more
+                </button>
               </span>
               <button
                 onClick={() => setCreditsExhausted(false)}

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 import { AlertTriangle, X } from "lucide-react";
 
@@ -54,30 +53,36 @@ export default function FreePlanBanner() {
   if (!mode || dismissed) return null;
 
   return (
-    <div className="relative flex items-center gap-3 px-4 py-2.5 bg-[rgba(218,78,36,0.12)] border-b border-[rgba(218,78,36,0.2)]">
-      <AlertTriangle className="w-4 h-4 text-[#DA4E24] shrink-0" />
-      <p className="text-xs text-[rgba(255,255,255,0.7)] flex-1">
+    <div className="relative flex items-center gap-3 px-4 py-2.5 bg-[rgba(255,255,255,0.04)] border-b border-[rgba(255,255,255,0.06)]">
+      <AlertTriangle className="w-4 h-4 text-[rgba(255,255,255,0.7)] shrink-0" />
+      <p className="text-sm text-[rgba(255,255,255,0.6)] flex-1">
         {mode === "free_tasks_exhausted" ? (
           <>
             <span className="font-medium text-white">{"You've used your 5 free tasks."}</span>{" "}
-            Upgrade to Pro to keep your agents running.{" "}
-            <Link
-              href="/dashboard/settings"
-              className="text-[#DA4E24] hover:text-[#E8622C] font-medium underline underline-offset-2"
+            Upgrade to keep your agents running.{" "}
+            <button
+              onClick={async () => {
+                try {
+                  const res = await fetch("/api/stripe/checkout", { method: "POST", headers: { "Content-Type": "application/json" } });
+                  const data = await res.json();
+                  if (data.url) window.location.href = data.url;
+                } catch { /* ignore */ }
+              }}
+              className="text-white hover:text-[rgba(255,255,255,0.7)] font-medium underline underline-offset-2"
             >
-              Upgrade to Pro
-            </Link>
+              Upgrade to Max
+            </button>
           </>
         ) : (
           <>
             <span className="font-medium text-white">{"You've used all your AI credits."}</span>{" "}
             Top up to keep your agents running.{" "}
-            <Link
-              href="/dashboard/settings"
-              className="text-[#DA4E24] hover:text-[#E8622C] font-medium underline underline-offset-2"
+            <button
+              onClick={() => window.dispatchEvent(new CustomEvent("ultron:open-settings-tab"))}
+              className="text-white hover:text-[rgba(255,255,255,0.7)] font-medium underline underline-offset-2"
             >
               Buy Credits
-            </Link>
+            </button>
           </>
         )}
       </p>

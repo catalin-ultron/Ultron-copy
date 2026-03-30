@@ -377,6 +377,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     if (panelTab === "deals") { fetchDeals(); fetchDealsRevenue(); }
   }, [panelTab, fetchDeals, fetchDealsRevenue]);
 
+  // Listen for "open settings tab" events from banners
+  useEffect(() => {
+    const handler = () => setPanelTab("settings");
+    window.addEventListener("ultron:open-settings-tab", handler);
+    return () => window.removeEventListener("ultron:open-settings-tab", handler);
+  }, []);
+
   // ── Realtime subscription for deals ──
   useEffect(() => {
     if (!userId) return;
@@ -1824,10 +1831,10 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                       {/* Starter card — full width */}
                       <div className={cn(
                         "rounded-xl p-4 border transition-all",
-                        isFree ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]" : "border-[rgba(255,255,255,0.06)]"
+                        isFree ? "border-[rgba(255,255,255,0.15)] bg-[rgba(255,255,255,0.03)]" : "border-[rgba(255,255,255,0.06)]"
                       )}>
                         <div className="flex items-center gap-2 mb-2">
-                          <Zap className={cn("w-4 h-4", isFree ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+                          <Zap className={cn("w-4 h-4", isFree ? "text-white" : "text-[rgba(255,255,255,0.3)]")} />
                           <span className="text-[12px] font-heading font-semibold text-white">Starter (Free)</span>
                         </div>
                         <p className="text-xl font-heading font-bold text-white mb-3">$0</p>
@@ -1839,16 +1846,16 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                             </div>
                           ))}
                         </div>
-                        {isFree && <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(218,78,36,0.15)] text-[#DA4E24] font-medium">Current plan</span>}
+                        {isFree && <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)] font-medium">Current plan</span>}
                       </div>
 
                       {/* Max card — full width */}
                       <div className={cn(
                         "rounded-xl p-4 border transition-all",
-                        isMax ? "border-[rgba(218,78,36,0.3)] bg-[rgba(218,78,36,0.05)]" : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.1)]"
+                        isMax ? "border-[rgba(255,255,255,0.15)] bg-[rgba(255,255,255,0.03)]" : "border-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.1)]"
                       )}>
                         <div className="flex items-center gap-2 mb-2">
-                          <Crown className={cn("w-4 h-4", isMax ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.3)]")} />
+                          <Crown className={cn("w-4 h-4", isMax ? "text-white" : "text-[rgba(255,255,255,0.3)]")} />
                           <span className="text-[12px] font-heading font-semibold text-white">Max</span>
                           {isMax && (
                             <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded-full bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)]">Active</span>
@@ -1864,12 +1871,12 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           ))}
                         </div>
                         {isMax ? (
-                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(218,78,36,0.15)] text-[#DA4E24] font-medium">Current plan</span>
+                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.7)] border border-[rgba(255,255,255,0.1)] font-medium">Current plan</span>
                         ) : (
                           <button
                             onClick={handleSettingsUpgrade}
                             disabled={upgradeLoading}
-                            className="w-full text-[11px] py-2 rounded-xl bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium flex items-center justify-center gap-2 disabled:opacity-40"
+                            className="w-full text-[11px] py-2 rounded-xl bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)] transition-all font-medium flex items-center justify-center gap-2 disabled:opacity-40"
                           >
                             {upgradeLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : "Upgrade"}
                           </button>
@@ -1952,7 +1959,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                         <button
                           onClick={handleSettingsUpgrade}
                           disabled={upgradeLoading}
-                          className="text-[10px] px-3 py-1.5 rounded-lg bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all font-medium flex items-center gap-1.5 disabled:opacity-40"
+                          className="text-[10px] px-3 py-1.5 rounded-lg bg-white text-[#1a1a1a] hover:bg-[rgba(255,255,255,0.9)] transition-all font-medium flex items-center gap-1.5 disabled:opacity-40"
                         >
                           {upgradeLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : "Upgrade to Max"}
                         </button>
