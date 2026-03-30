@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { formatRelativeTime } from "@/lib/utils";
+import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
 import {
   Search, Plus, ChevronDown,
   Brain, HardDrive, X, Maximize2, Minimize2,
@@ -877,7 +878,7 @@ export default function BrainGraph() {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-w-[1200px] mx-auto">
               {filteredMemories.map(memory => {
                 const isPinned = (memory.tags || []).includes("pinned");
-                const plainText = memory.text.replace(/[#*_~`>|[\]-]/g, "").replace(/\n{2,}/g, " ");
+                const plainText = cleanTextForPreview(memory.text);
 
                 return (
                   <button
@@ -953,9 +954,9 @@ export default function BrainGraph() {
 
             {/* Modal body */}
             <div className="flex-1 overflow-y-auto px-5 py-4">
-              <p className="text-[13px] text-[rgba(255,255,255,0.65)] leading-relaxed whitespace-pre-wrap">
-                {modalMemory.text}
-              </p>
+              <div className="text-[13px] text-[rgba(255,255,255,0.65)] leading-relaxed">
+                <MarkdownContent content={modalMemory.text} />
+              </div>
             </div>
 
             {/* Modal footer — tags */}
