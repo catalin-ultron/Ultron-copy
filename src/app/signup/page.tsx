@@ -231,13 +231,10 @@ export default function SignUpPage() {
             )}
 
             {/* Divider */}
-            <div className="relative my-6 w-full">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-white/[0.08]" />
-              </div>
-              <div className="relative flex justify-center text-xs">
-                <span className="px-3 text-white/80 sm:text-sm bg-[#0A0A0A]">or</span>
-              </div>
+            <div className="flex items-center gap-4 my-6 w-full">
+              <div className="flex-1 border-t border-white/[0.08]" />
+              <span className="text-xs sm:text-sm text-white/80">or</span>
+              <div className="flex-1 border-t border-white/[0.08]" />
             </div>
 
             {/* Google */}

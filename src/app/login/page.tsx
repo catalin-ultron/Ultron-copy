@@ -150,22 +150,14 @@ export default function LoginPage() {
                 )}
               </button>
             </div>
-            <div className="flex justify-end px-2">
-              <Link href="/forgot-password" className="text-xs text-white/50 hover:text-white/80 transition-colors">
-                Forgot password?
-              </Link>
-            </div>
           </form>
         )}
 
         {/* Divider */}
-        <div className="relative my-6 w-full">
-          <div className="absolute inset-0 flex items-center">
-            <div className="w-full border-t border-white/[0.08]" />
-          </div>
-          <div className="relative flex justify-center text-xs">
-            <span className="px-3 text-white/80 sm:text-sm bg-[#0A0A0A]">or</span>
-          </div>
+        <div className="flex items-center gap-4 my-6 w-full">
+          <div className="flex-1 border-t border-white/[0.08]" />
+          <span className="text-xs sm:text-sm text-white/80">or</span>
+          <div className="flex-1 border-t border-white/[0.08]" />
         </div>
 
         {/* Google */}
@@ -189,6 +181,10 @@ export default function LoginPage() {
             Get started
           </Link>
         </p>
+
+        <Link href="/forgot-password" className="text-xs sm:text-sm text-white/50 hover:text-white/80 transition-colors mt-3">
+          Forgot password?
+        </Link>
       </div>
     </div>
   );
