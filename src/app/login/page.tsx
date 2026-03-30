@@ -58,45 +58,20 @@ export default function LoginPage() {
     "block text-xs font-medium text-[rgba(255,255,255,0.5)] mb-2 tracking-wide uppercase";
 
   return (
-    <div className="min-h-screen bg-[#030308] flex flex-col items-center justify-center px-4 relative overflow-hidden">
+    <div className="min-h-screen bg-[#0A0A0A] flex flex-col items-end justify-end px-4 pb-[8vh] relative overflow-hidden">
       <ParticleBackground />
 
-      {/* ULTRON title — volumetric 3D text with light interaction */}
-      <div className="relative z-10 mb-10 select-none pointer-events-none">
-        {/* Glow layer behind text */}
-        <div
-          className="absolute inset-0 blur-[80px] opacity-30"
-          style={{
-            background: "radial-gradient(ellipse at 60% 40%, rgba(140,170,255,0.4) 0%, transparent 70%)",
-          }}
-        />
-        <h1
-          className="relative text-[clamp(4.5rem,14vw,11rem)] font-semibold tracking-[0.2em] leading-none"
-          style={{
-            fontFamily: "'Inter', 'SF Pro Display', system-ui, sans-serif",
-            background:
-              "linear-gradient(165deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.35) 20%, rgba(200,210,230,0.5) 35%, rgba(255,255,255,0.85) 50%, rgba(255,255,255,0.95) 55%, rgba(200,215,255,0.6) 70%, rgba(140,160,200,0.25) 85%, rgba(100,120,160,0.1) 100%)",
-            WebkitBackgroundClip: "text",
-            WebkitTextFillColor: "transparent",
-            backgroundClip: "text",
-            filter: "drop-shadow(0 0 80px rgba(120,150,255,0.12)) drop-shadow(0 0 160px rgba(80,110,255,0.06))",
-          }}
-        >
-          ULTRON
-        </h1>
-      </div>
-
-      {/* Auth card — subtle glass */}
-      <div className="relative z-10 w-full max-w-[400px]">
+      {/* Auth card — positioned bottom center, glass */}
+      <div className="relative z-10 w-full max-w-[420px] mx-auto">
         <div
           className="rounded-2xl p-8"
           style={{
-            background: "linear-gradient(145deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%)",
+            background: "linear-gradient(145deg, rgba(12,14,20,0.85) 0%, rgba(8,10,16,0.9) 100%)",
             backdropFilter: "blur(60px) saturate(130%)",
             WebkitBackdropFilter: "blur(60px) saturate(130%)",
             border: "1px solid rgba(255,255,255,0.07)",
             boxShadow:
-              "0 40px 100px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.05), inset 0 -1px 0 rgba(255,255,255,0.02)",
+              "0 40px 100px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.04)",
           }}
         >
           <h2 className="text-lg font-medium text-white mb-1 tracking-tight">
