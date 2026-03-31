@@ -3234,9 +3234,33 @@ export default function ChatInterface({
                       )}
                     </div>
                   ) : (
-                    <span className="text-sm text-[rgba(255,255,255,0.3)]">
-                      {connectedIntegrations.has("github") ? "Loading repos..." : "No repos — connect GitHub"}
-                    </span>
+                    {connectedIntegrations.has("github") ? (
+                      <span className="text-sm text-[rgba(255,255,255,0.3)]">Loading repos...</span>
+                    ) : (
+                      <button
+                        onClick={async () => {
+                          const { data: { session } } = await supabase.auth.getSession();
+                          if (!session?.access_token) return;
+                          const oauthUrl = `/api/integrations/oauth?provider=github&token=${session.access_token}`;
+                          const popup = window.open(oauthUrl, "ultron-oauth-github", "width=600,height=700,popup=yes");
+                          const handler = (e: MessageEvent) => {
+                            try {
+                              const msg = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
+                              if (msg.type === "ultron:oauth-success" && msg.provider === "github") {
+                                setConnectedIntegrations(prev => { const n = new Set(prev); n.add("github"); return n; });
+                                popup?.close();
+                                window.removeEventListener("message", handler);
+                              }
+                            } catch { /* ignore */ }
+                          };
+                          window.addEventListener("message", handler);
+                          setTimeout(() => window.removeEventListener("message", handler), 300000);
+                        }}
+                        className="text-sm text-[rgba(255,255,255,0.5)] hover:text-white underline underline-offset-2 transition-colors"
+                      >
+                        No repos. Connect GitHub
+                      </button>
+                    )}
                   )}
                 </div>
               </div>
