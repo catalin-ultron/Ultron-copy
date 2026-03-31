@@ -8,8 +8,10 @@ export const runtime = "nodejs";
  * Headers: x-webhook-secret (admin auth)
  */
 export async function GET(request: Request) {
-  const secret = request.headers.get("x-webhook-secret");
-  if (secret !== process.env.WEBHOOK_SECRET) {
+  const webhookSecret = request.headers.get("x-webhook-secret");
+  const authHeader = request.headers.get("authorization");
+  const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  if (webhookSecret !== process.env.WEBHOOK_SECRET && bearerToken !== process.env.WEBHOOK_SECRET) {
     return new Response("Unauthorized", { status: 401 });
   }
 
