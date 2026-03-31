@@ -1713,6 +1713,31 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Complex Execution Engine ──
+  {
+    type: "function" as const,
+    function: {
+      name: "complex_execution",
+      description:
+        "Run a task in a cloud sandbox with Claude Code CLI. Use when the task requires writing and executing code, using an MCP server not natively available (GitHub, Linear, Stripe, Notion, etc.), running a multi-step autonomous mission, or needing a real filesystem, browser, or SSH. The sandbox has full Node.js, Python, and shell access.",
+      parameters: {
+        type: "object",
+        properties: {
+          task: {
+            type: "string",
+            description:
+              "Detailed task description for Claude Code to execute in the sandbox. Be specific about what to build, run, or investigate.",
+          },
+          mcp_servers: {
+            type: "object",
+            description:
+              "Optional MCP server configurations to inject into the sandbox. Keys are server names, values are { command, args?, env? } objects. Example: { \"github\": { \"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"], \"env\": { \"GITHUB_TOKEN\": \"...\" } } }",
+          },
+        },
+        required: ["task"],
+      },
+    },
+  },
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -1941,6 +1966,8 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       if (action === "update") return "Updating deal";
       return "Listing deals";
     }
+    case "complex_execution":
+      return `Running in sandbox: "${((args.task as string) || "").slice(0, 50)}..."`;
     default:
       return name;
   }
@@ -3042,6 +3069,25 @@ async function _executeTool(
     case "crm_manage_deals": {
       if (!ctx) return "Internal error: no database context.";
       return crmManageDeals(ctx, args);
+    }
+    case "complex_execution": {
+      const task = (args.task as string) || "";
+      if (!task) return "Error: task is required for complex_execution.";
+      try {
+        const { runSandboxCollect } = await import("@/lib/e2b-sandbox");
+        const mcpServers = (args.mcp_servers as Record<string, { command: string; args?: string[]; env?: Record<string, string> }>) || undefined;
+        const anthropicApiKey = process.env.ANTHROPIC_API_KEY || "";
+        if (!anthropicApiKey) return "Error: ANTHROPIC_API_KEY not configured for sandbox execution.";
+        const { text, error } = await runSandboxCollect({
+          task,
+          anthropicApiKey,
+          mcpServers,
+        });
+        if (error) return `Sandbox completed with error: ${error}\n\nPartial output:\n${text}`;
+        return text || "Sandbox execution completed with no output.";
+      } catch (err) {
+        return `Sandbox execution failed: ${err instanceof Error ? err.message : String(err)}`;
+      }
     }
     default:
       return `Unknown tool: ${name}`;
