@@ -3,18 +3,16 @@ name: Build E2B Template
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout production branch
+      - name: Test runner
+        run: echo "Runner works"
+      - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: claude/verify-branch-base-NQJ48
-          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
