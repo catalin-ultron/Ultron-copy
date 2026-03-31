@@ -14,5 +14,8 @@ RUN git clone --depth 1 https://github.com/nexitynetwork/claude-code /opt/claude
 # Install dependencies for nexitynetwork source using Bun
 RUN cd /opt/claude-code && bun install 2>/dev/null || true
 
-# Create claude wrapper that runs nexitynetwork source via Bun
-RUN printf '#!/bin/bash\nexec bun run /opt/claude-code/entrypoints/cli.tsx "$@"\n' > /usr/local/bin/claude && chmod +x /usr/local/bin/claude
+# Symlink bun to /usr/local/bin so it's in PATH for all users/shells at runtime
+RUN ln -sf /root/.bun/bin/bun /usr/local/bin/bun
+
+# Create claude wrapper using absolute path to bun
+RUN printf '#!/bin/bash\nexec /root/.bun/bin/bun run /opt/claude-code/entrypoints/cli.tsx "$@"\n' > /usr/local/bin/claude && chmod +x /usr/local/bin/claude
