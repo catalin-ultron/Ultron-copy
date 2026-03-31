@@ -1314,6 +1314,8 @@ export default function ChatInterface({
   /** GitHub repos for the connected account */
   const [githubRepos, setGithubRepos] = useState<Array<{ full_name: string; default_branch: string; private: boolean }>>([]);
   const [selectedRepo, setSelectedRepo] = useState<string | null>(null);
+  const [repoPickerOpen, setRepoPickerOpen] = useState(false);
+  const [repoSearch, setRepoSearch] = useState("");
   /** API key connect modal */
   const [connectModal, setConnectModal] = useState<{ provider: string; label: string } | null>(null);
   const [connectApiKey, setConnectApiKey] = useState("");
@@ -3211,32 +3213,39 @@ export default function ChatInterface({
                     </div>
                   </button>
                   <div className="w-px h-4 bg-[rgba(255,255,255,0.08)] mx-1" />
-                  <GitBranch className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                  {githubRepos.length > 0 ? (
-                    <div className="flex items-center gap-1.5 flex-wrap">
-                      {githubRepos.slice(0, 4).map(r => (
-                        <button
-                          key={r.full_name}
-                          type="button"
-                          onClick={() => setSelectedRepo(selectedRepo === r.full_name ? null : r.full_name)}
-                          className={cn(
-                            "text-sm px-2 py-0.5 rounded-md border transition-colors font-medium",
-                            selectedRepo === r.full_name
-                              ? "bg-[rgba(218,78,36,0.15)] border-[rgba(218,78,36,0.4)] text-white"
-                              : "bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.7)] hover:text-white hover:border-[rgba(255,255,255,0.2)]"
-                          )}
-                        >
-                          {r.full_name.split("/")[1]}
-                        </button>
-                      ))}
-                      {githubRepos.length > 4 && (
-                        <span className="text-xs text-[rgba(255,255,255,0.3)]">+{githubRepos.length - 4} more</span>
-                      )}
-                    </div>
-                  ) : connectedIntegrations.has("github") ? (
-                      <span className="text-sm text-[rgba(255,255,255,0.3)]">Loading repos...</span>
-                  ) : (
+                  {/* GitHub repo picker trigger */}
+                  <div className="relative">
+                    {connectedIntegrations.has("github") ? (
                       <button
+                        type="button"
+                        onClick={() => { setRepoPickerOpen(p => !p); setRepoSearch(""); }}
+                        className={cn(
+                          "flex items-center gap-1.5 text-sm transition-colors",
+                          repoPickerOpen ? "text-white" : "text-[rgba(255,255,255,0.5)] hover:text-white"
+                        )}
+                      >
+                        <GitBranch className="w-3.5 h-3.5" />
+                        {selectedRepo
+                          ? <span className="font-medium text-white">{selectedRepo.split("/")[1]}</span>
+                          : githubRepos.length === 0
+                            ? <span>Loading repos...</span>
+                            : <span>Select repo</span>
+                        }
+                        {selectedRepo && (
+                          <span
+                            role="button"
+                            tabIndex={0}
+                            onClick={(e) => { e.stopPropagation(); setSelectedRepo(null); }}
+                            onKeyDown={(e) => { if (e.key === "Enter") { e.stopPropagation(); setSelectedRepo(null); } }}
+                            className="ml-0.5 text-[rgba(255,255,255,0.3)] hover:text-white"
+                          >
+                            &times;
+                          </span>
+                        )}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
                         onClick={async () => {
                           const { data: { session } } = await supabase.auth.getSession();
                           if (!session?.access_token) return;
@@ -3255,11 +3264,65 @@ export default function ChatInterface({
                           window.addEventListener("message", handler);
                           setTimeout(() => window.removeEventListener("message", handler), 300000);
                         }}
-                        className="text-sm text-[rgba(255,255,255,0.5)] hover:text-white underline underline-offset-2 transition-colors"
+                        className="flex items-center gap-1.5 text-sm text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
                       >
-                        No repos. Connect GitHub
+                        <GitBranch className="w-3.5 h-3.5" />
+                        Connect GitHub
                       </button>
-                  )}
+                    )}
+
+                    {/* Repo picker panel */}
+                    {repoPickerOpen && githubRepos.length > 0 && (
+                      <div className="absolute bottom-full left-0 mb-2 w-80 bg-[#141414] border border-[rgba(255,255,255,0.08)] rounded-xl shadow-2xl z-50 overflow-hidden">
+                        <div className="p-3 border-b border-[rgba(255,255,255,0.06)]">
+                          <div className="flex items-center gap-2 bg-[rgba(255,255,255,0.05)] rounded-lg px-3 py-2">
+                            <Search className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] shrink-0" />
+                            <input
+                              autoFocus
+                              type="text"
+                              placeholder="Search repositories..."
+                              value={repoSearch}
+                              onChange={e => setRepoSearch(e.target.value)}
+                              className="bg-transparent text-sm text-white placeholder-[rgba(255,255,255,0.3)] outline-none flex-1 min-w-0"
+                            />
+                          </div>
+                        </div>
+                        <div className="max-h-64 overflow-y-auto">
+                          {githubRepos
+                            .filter(r => r.full_name.toLowerCase().includes(repoSearch.toLowerCase()))
+                            .map(r => (
+                              <button
+                                key={r.full_name}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedRepo(selectedRepo === r.full_name ? null : r.full_name);
+                                  setRepoPickerOpen(false);
+                                }}
+                                className={cn(
+                                  "w-full flex items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[rgba(255,255,255,0.05)]",
+                                  selectedRepo === r.full_name && "bg-[rgba(218,78,36,0.08)]"
+                                )}
+                              >
+                                <div className={cn(
+                                  "w-8 h-8 rounded-lg flex items-center justify-center shrink-0",
+                                  selectedRepo === r.full_name ? "bg-[rgba(218,78,36,0.15)]" : "bg-[rgba(255,255,255,0.06)]"
+                                )}>
+                                  <GitBranch className={cn("w-4 h-4", selectedRepo === r.full_name ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.4)]")} />
+                                </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-sm font-medium text-white truncate">{r.full_name.split("/")[1]}</div>
+                                  <div className="text-xs text-[rgba(255,255,255,0.3)] truncate">{r.full_name.split("/")[0]} · {r.default_branch} {r.private ? "· Private" : ""}</div>
+                                </div>
+                                <ChevronRight className="w-4 h-4 text-[rgba(255,255,255,0.2)] shrink-0" />
+                              </button>
+                            ))}
+                          {githubRepos.filter(r => r.full_name.toLowerCase().includes(repoSearch.toLowerCase())).length === 0 && (
+                            <div className="px-4 py-6 text-sm text-center text-[rgba(255,255,255,0.3)]">No repositories found</div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
