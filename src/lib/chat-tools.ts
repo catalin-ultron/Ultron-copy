@@ -1729,9 +1729,9 @@ export const CHAT_TOOLS = [
               "Detailed task description for Claude Code to execute in the sandbox. Be specific about what to build, run, or investigate.",
           },
           mcp_servers: {
-            type: "object",
+            type: "string",
             description:
-              "Optional MCP server configurations to inject into the sandbox. Keys are server names, values are { command, args?, env? } objects. Example: { \"github\": { \"command\": \"npx\", \"args\": [\"-y\", \"@modelcontextprotocol/server-github\"], \"env\": { \"GITHUB_TOKEN\": \"...\" } } }",
+              "Optional JSON string of MCP server configurations. Keys are server names, values are { command, args?, env? } objects. Example: '{\"github\":{\"command\":\"npx\",\"args\":[\"-y\",\"@modelcontextprotocol/server-github\"],\"env\":{\"GITHUB_TOKEN\":\"...\"}}}'",
           },
         },
         required: ["task"],
