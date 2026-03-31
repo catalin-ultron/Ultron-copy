@@ -2,6 +2,9 @@
  * e2b-sandbox.ts
  * Sentinel execution engine — runs Claude Code CLI inside an E2B cloud sandbox.
  * Streams structured events back to Ultron's SSE layer for L-tree rendering.
+ *
+ * Requires E2B_TEMPLATE_ID env var (set after running /api/admin/build-sentinel).
+ * Falls back to base sandbox if template not yet built.
  */
 
 import { Sandbox } from 'e2b'
@@ -150,10 +153,15 @@ export async function runSentinel({
 }): Promise<string> {
   const e2bKey = process.env.E2B_API_KEY
   const anthropicKey = process.env.ANTHROPIC_API_KEY
+  const templateId = process.env.E2B_TEMPLATE_ID
+
   if (!e2bKey) throw new Error('E2B_API_KEY not configured')
   if (!anthropicKey) throw new Error('ANTHROPIC_API_KEY not configured')
 
+  // Use pre-built template (claude-code pre-installed).
+  // If template not built yet, falls back to base — will be slow first run.
   const sandbox = await Sandbox.create({
+    ...(templateId ? { template: templateId } : {}),
     apiKey: e2bKey,
     envVars: { ANTHROPIC_API_KEY: anthropicKey, NO_COLOR: '1', TERM: 'dumb' },
     timeoutMs: 300_000,
@@ -162,15 +170,17 @@ export async function runSentinel({
   let finalResult = 'Task completed.'
 
   try {
-    // Step 1: Install Claude Code
-    onEvent({ type: 'tool_start', tool: 'setup', tool_id: 'setup_1', input: 'Installing Claude Code CLI' })
-    await sandbox.commands.run(
-      'npm install -g @anthropic-ai/claude-code --silent 2>&1 | tail -1',
-      { timeoutMs: 120_000 }
-    )
-    onEvent({ type: 'tool_end', tool_id: 'setup_1', tool: 'setup', result: 'Claude Code ready' })
+    // If no template, install claude-code now (slow, one-time fallback)
+    if (!templateId) {
+      onEvent({ type: 'tool_start', tool: 'setup', tool_id: 'setup_1', input: 'Installing Claude Code (first run only)' })
+      await sandbox.commands.run(
+        'npm install -g @anthropic-ai/claude-code --silent 2>&1 | tail -1',
+        { timeoutMs: 120_000 }
+      )
+      onEvent({ type: 'tool_end', tool_id: 'setup_1', tool: 'setup', result: 'Claude Code ready' })
+    }
 
-    // Step 2: Clone repo if provided
+    // Clone repo if provided
     if (repoUrl) {
       onEvent({ type: 'tool_start', tool: 'git_clone', tool_id: 'clone_1', input: repoUrl })
       await sandbox.commands.run(
@@ -180,14 +190,14 @@ export async function runSentinel({
       onEvent({ type: 'tool_end', tool_id: 'clone_1', tool: 'git_clone', result: 'Repository ready' })
     }
 
-    // Step 3: Register MCP servers from user integrations
+    // Register MCP servers from user integrations
     if (integrations.length > 0) {
       onEvent({ type: 'tool_start', tool: 'mcp_setup', tool_id: 'mcp_1', input: `Connecting ${integrations.length} integration(s)` })
       await bootstrapMCP(sandbox, integrations)
       onEvent({ type: 'tool_end', tool_id: 'mcp_1', tool: 'mcp_setup', result: 'Integrations connected' })
     }
 
-    // Step 4: Run task with Claude Code in stream-json mode
+    // Run task with Claude Code in stream-json mode
     const cwd = repoUrl ? '/workspace' : '/home/user'
     const escapedTask = task.replace(/'/g, "'\\''")
     const pendingTools = new Map<string, string>()
