@@ -3233,10 +3233,9 @@ export default function ChatInterface({
                         <span className="text-xs text-[rgba(255,255,255,0.3)]">+{githubRepos.length - 4} more</span>
                       )}
                     </div>
-                  ) : (
-                    {connectedIntegrations.has("github") ? (
+                  ) : connectedIntegrations.has("github") ? (
                       <span className="text-sm text-[rgba(255,255,255,0.3)]">Loading repos...</span>
-                    ) : (
+                  ) : (
                       <button
                         onClick={async () => {
                           const { data: { session } } = await supabase.auth.getSession();
@@ -3260,7 +3259,6 @@ export default function ChatInterface({
                       >
                         No repos. Connect GitHub
                       </button>
-                    )}
                   )}
                 </div>
               </div>
