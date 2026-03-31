@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 
   try {
     const res = await fetch(`https://api.e2b.dev/templates/${templateId}`, {
-      headers: { Authorization: `Bearer ${e2bApiKey}` },
+      headers: { "X-API-Key": e2bApiKey },
       signal: AbortSignal.timeout(10000),
     });
 

@@ -52,7 +52,7 @@ export async function POST(request: Request) {
     const buildRes = await fetch("https://api.e2b.dev/templates", {
       method: "POST",
       headers: {
-        Authorization: `Bearer ${e2bApiKey}`,
+        "X-API-Key": e2bApiKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
