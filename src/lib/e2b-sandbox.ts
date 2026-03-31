@@ -141,17 +141,23 @@ export async function* runSandbox(
     // Write task to a file to avoid shell escaping issues
     await sandbox.files.write("/tmp/task.txt", opts.task);
 
-    // Run Claude Code CLI — pass API key via envs, skip interactive prompts
-    const proc = await sandbox.commands.run(
-      `claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)"`,
-      {
-        timeoutMs,
-        envs: {
-          ANTHROPIC_API_KEY: opts.anthropicApiKey,
-          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-        },
-      }
-    );
+    // Run Claude Code CLI — try nexitynetwork source via absolute bun path first,
+    // fall back to official `claude` binary if bun/source not present.
+    const claudeCmd = [
+      `if [ -f /root/.bun/bin/bun ] && [ -f /opt/claude-code/entrypoints/cli.tsx ]; then`,
+      `  exec /root/.bun/bin/bun run /opt/claude-code/entrypoints/cli.tsx --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)"`,
+      `else`,
+      `  exec claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)"`,
+      `fi`,
+    ].join("\n");
+
+    const proc = await sandbox.commands.run(`bash -c ${JSON.stringify(claudeCmd)}`, {
+      timeoutMs,
+      envs: {
+        ANTHROPIC_API_KEY: opts.anthropicApiKey,
+        CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+      },
+    });
 
     if (proc.stdout?.trim()) {
       yield { type: "text", content: proc.stdout.trim(), ts: Date.now() };
