@@ -62,6 +62,12 @@ function getProviderConfig(provider: string): OAuthConfig | null {
         scopes: [],
         extraParams: { response_type: "code" },
       };
+    case "github":
+      return {
+        authorizeUrl: "https://github.com/login/oauth/authorize",
+        scopes: ["repo", "read:org", "read:user", "user:email"],
+        extraParams: { response_type: "code" },
+      };
     default:
       return null;
   }
@@ -75,6 +81,7 @@ function getClientId(provider: string): string | null {
     case "airtable": return process.env.AIRTABLE_CLIENT_ID || null;
     case "clickup": return process.env.CLICKUP_CLIENT_ID || null;
     case "calendly": return process.env.CALENDLY_CLIENT_ID || null;
+    case "github": return process.env.GITHUB_CLIENT_ID || null;
     default: return null;
   }
 }
@@ -141,9 +148,11 @@ export async function GET(req: Request) {
 
   console.log("[OAuth Init] Authenticated user:", userId.substring(0, 8), "provider:", provider);
 
-  // Build callback URL
+  // Build callback URL — GitHub uses its own dedicated callback route
   const baseUrl = process.env.NEXT_PUBLIC_APP_URL || `${url.protocol}//${url.host}`;
-  const redirectUri = `${baseUrl}/api/integrations/oauth/callback`;
+  const redirectUri = provider === "github"
+    ? `${baseUrl}/api/auth/callback/github`
+    : `${baseUrl}/api/integrations/oauth/callback`;
 
   // Encode state with provider + user ID (will validate on callback)
   const state = Buffer.from(JSON.stringify({ provider, userId })).toString("base64url");
