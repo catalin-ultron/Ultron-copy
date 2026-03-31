@@ -10,7 +10,6 @@
 import { Sandbox } from 'e2b'
 
 // ─── MCP Registry ────────────────────────────────────────────────────────────
-// Hosted MCP servers. One line to add a new service.
 
 export const MCP_REGISTRY: Record<string, string> = {
   notion:   'https://mcp.notion.com/mcp',
@@ -42,7 +41,6 @@ export interface Integration {
 }
 
 // ─── Stream Parser ───────────────────────────────────────────────────────────
-// Converts Claude Code stream-json lines to Ultron SSE events
 
 export function parseClaudeCodeLine(line: string): SentinelEvent | null {
   const trimmed = line.trim()
@@ -55,22 +53,13 @@ export function parseClaudeCodeLine(line: string): SentinelEvent | null {
     return null
   }
 
-  // Text + tool_use from assistant turns
   if (event.type === 'assistant' && event.message && typeof event.message === 'object') {
     const msg = event.message as {
-      content?: Array<{
-        type: string
-        text?: string
-        name?: string
-        id?: string
-        input?: unknown
-      }>
+      content?: Array<{ type: string; text?: string; name?: string; id?: string; input?: unknown }>
     }
     if (Array.isArray(msg.content)) {
       for (const block of msg.content) {
-        if (block.type === 'text' && block.text) {
-          return { type: 'text', text: block.text }
-        }
+        if (block.type === 'text' && block.text) return { type: 'text', text: block.text }
         if (block.type === 'tool_use') {
           return {
             type: 'tool_start',
@@ -83,15 +72,9 @@ export function parseClaudeCodeLine(line: string): SentinelEvent | null {
     }
   }
 
-  // Tool results arrive as user turn with tool_result blocks
   if (event.type === 'user' && event.message && typeof event.message === 'object') {
     const msg = event.message as {
-      content?: Array<{
-        type: string
-        tool_use_id?: string
-        content?: unknown
-        is_error?: boolean
-      }>
+      content?: Array<{ type: string; tool_use_id?: string; content?: unknown }>
     }
     if (Array.isArray(msg.content)) {
       for (const block of msg.content) {
@@ -99,17 +82,12 @@ export function parseClaudeCodeLine(line: string): SentinelEvent | null {
           const resultText = Array.isArray(block.content)
             ? (block.content as Array<{ text?: string }>).map(c => c.text || '').join('')
             : String(block.content || '')
-          return {
-            type: 'tool_end',
-            tool_id: block.tool_use_id,
-            result: resultText.slice(0, 150),
-          }
+          return { type: 'tool_end', tool_id: block.tool_use_id, result: resultText.slice(0, 150) }
         }
       }
     }
   }
 
-  // Final result event
   if (event.type === 'result') {
     return {
       type: 'done',
@@ -123,13 +101,13 @@ export function parseClaudeCodeLine(line: string): SentinelEvent | null {
 
 // ─── MCP Bootstrap ───────────────────────────────────────────────────────────
 
-async function bootstrapMCP(sandbox: Sandbox, integrations: Integration[]) {
+async function bootstrapMCP(sandbox: Sandbox, integrations: Integration[], anthropicKey: string) {
   for (const integration of integrations) {
     const mcpUrl = MCP_REGISTRY[integration.service.toLowerCase()]
     if (!mcpUrl || !integration.access_token) continue
     try {
       await sandbox.commands.run(
-        `claude mcp add --transport http ${integration.service} ${mcpUrl} --header "Authorization: Bearer ${integration.access_token}"`,
+        `ANTHROPIC_API_KEY='${anthropicKey}' claude mcp add --transport http ${integration.service} ${mcpUrl} --header "Authorization: Bearer ${integration.access_token}"`,
         { timeoutMs: 10_000 }
       )
     } catch {
@@ -158,53 +136,47 @@ export async function runSentinel({
   if (!e2bKey) throw new Error('E2B_API_KEY not configured')
   if (!anthropicKey) throw new Error('ANTHROPIC_API_KEY not configured')
 
-  // Use pre-built template (claude-code pre-installed).
-  // If template not built yet, falls back to base — will be slow first run.
-  const sandbox = await Sandbox.create({
-    ...(templateId ? { template: templateId } : {}),
-    apiKey: e2bKey,
-    envVars: { ANTHROPIC_API_KEY: anthropicKey, NO_COLOR: '1', TERM: 'dumb' },
-    timeoutMs: 300_000,
-  })
+  // Template as first arg (correct E2B SDK overload).
+  // Falls back to base sandbox if template not built yet — slow first run.
+  const sandbox = templateId
+    ? await Sandbox.create(templateId, { apiKey: e2bKey, timeoutMs: 300_000 })
+    : await Sandbox.create({ apiKey: e2bKey, timeoutMs: 300_000 })
+
+  // Env prefix for all claude commands
+  const env = `ANTHROPIC_API_KEY='${anthropicKey}' NO_COLOR=1 TERM=dumb`
 
   let finalResult = 'Task completed.'
 
   try {
-    // If no template, install claude-code now (slow, one-time fallback)
+    // If no template, install claude-code now (one-time fallback)
     if (!templateId) {
       onEvent({ type: 'tool_start', tool: 'setup', tool_id: 'setup_1', input: 'Installing Claude Code (first run only)' })
-      await sandbox.commands.run(
-        'npm install -g @anthropic-ai/claude-code --silent 2>&1 | tail -1',
-        { timeoutMs: 120_000 }
-      )
+      await sandbox.commands.run('npm install -g @anthropic-ai/claude-code --silent 2>&1 | tail -1', { timeoutMs: 120_000 })
       onEvent({ type: 'tool_end', tool_id: 'setup_1', tool: 'setup', result: 'Claude Code ready' })
     }
 
     // Clone repo if provided
     if (repoUrl) {
       onEvent({ type: 'tool_start', tool: 'git_clone', tool_id: 'clone_1', input: repoUrl })
-      await sandbox.commands.run(
-        `git clone --depth 1 ${repoUrl} /workspace 2>&1 | tail -3`,
-        { timeoutMs: 60_000 }
-      )
+      await sandbox.commands.run(`git clone --depth 1 ${repoUrl} /workspace 2>&1 | tail -3`, { timeoutMs: 60_000 })
       onEvent({ type: 'tool_end', tool_id: 'clone_1', tool: 'git_clone', result: 'Repository ready' })
     }
 
-    // Register MCP servers from user integrations
+    // Register MCP servers
     if (integrations.length > 0) {
       onEvent({ type: 'tool_start', tool: 'mcp_setup', tool_id: 'mcp_1', input: `Connecting ${integrations.length} integration(s)` })
-      await bootstrapMCP(sandbox, integrations)
+      await bootstrapMCP(sandbox, integrations, anthropicKey)
       onEvent({ type: 'tool_end', tool_id: 'mcp_1', tool: 'mcp_setup', result: 'Integrations connected' })
     }
 
-    // Run task with Claude Code in stream-json mode
+    // Run task with Claude Code
     const cwd = repoUrl ? '/workspace' : '/home/user'
     const escapedTask = task.replace(/'/g, "'\\''")
     const pendingTools = new Map<string, string>()
     let stdoutBuffer = ''
 
     await sandbox.commands.run(
-      `claude --dangerously-skip-permissions --output-format stream-json --print '${escapedTask}'`,
+      `${env} claude --dangerously-skip-permissions --output-format stream-json --print '${escapedTask}'`,
       {
         cwd,
         timeoutMs: 270_000,
