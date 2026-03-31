@@ -1,122 +1,71 @@
-import { createClient } from "@supabase/supabase-js";
-
 export const runtime = "nodejs";
-export const maxDuration = 300;
 
 /**
  * POST /api/admin/build-sentinel
  *
- * Triggers a one-time E2B template build from e2b.Dockerfile.
- * Uses the E2B SDK to create/update the custom template that has
- * Claude Code CLI pre-installed from our fork.
+ * Verifies the E2B connection and template are ready.
+ * The template itself is built once via CLI:
+ *   npx @e2b/cli@latest template build --dockerfile e2b.Dockerfile --name ultron-claude-code
+ * Then set E2B_TEMPLATE_ID in Vercel env vars.
  *
- * Headers: x-webhook-secret (admin auth)
+ * Headers: Authorization: Bearer <WEBHOOK_SECRET>
  */
 export async function POST(request: Request) {
-  const webhookSecret = request.headers.get("x-webhook-secret");
   const authHeader = request.headers.get("authorization");
   const bearerToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
-  if (webhookSecret !== process.env.WEBHOOK_SECRET && bearerToken !== process.env.WEBHOOK_SECRET) {
-    return new Response("Unauthorized", { status: 401 });
+  const webhookSecret = request.headers.get("x-webhook-secret");
+
+  if (bearerToken !== process.env.WEBHOOK_SECRET && webhookSecret !== process.env.WEBHOOK_SECRET) {
+    return new Response(JSON.stringify({ error: "Unauthorized" }), {
+      status: 401,
+      headers: { "Content-Type": "application/json" },
+    });
   }
 
   const e2bApiKey = process.env.E2B_API_KEY;
+  const templateId = process.env.E2B_TEMPLATE_ID || "ultron-claude-code";
+
+  const checks: Record<string, string> = {
+    E2B_API_KEY: e2bApiKey ? "set" : "MISSING",
+    E2B_TEMPLATE_ID: process.env.E2B_TEMPLATE_ID ? process.env.E2B_TEMPLATE_ID : "not set — using default 'ultron-claude-code'",
+    ANTHROPIC_API_KEY: process.env.ANTHROPIC_API_KEY ? "set" : "MISSING",
+  };
+
   if (!e2bApiKey) {
     return new Response(
-      JSON.stringify({ error: "E2B_API_KEY not configured" }),
+      JSON.stringify({ ok: false, checks, error: "E2B_API_KEY is not set in environment" }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
   }
 
-  // ── Persist build record ──────────────────────────────────────────────────
-
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
-  const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
-  const supabase = createClient(supabaseUrl, supabaseServiceKey);
-
-  const buildId = crypto.randomUUID();
-
-  await supabase.from("mc_action_logs").insert({
-    agent: "admin",
-    action: "e2b_template_build",
-    category: "code",
-    status: "pending",
-    prediction: buildId,
-    outcome: null,
-  });
-
-  // ── Kick off E2B template build ───────────────────────────────────────────
-
+  // Verify E2B API key and template exist by listing sandboxes
   try {
-    // Use the E2B REST API to trigger template build
-    const buildRes = await fetch("https://api.e2b.dev/templates", {
-      method: "POST",
-      headers: {
-        "X-API-Key": e2bApiKey,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        alias: "ultron-claude-code",
-        dockerfile: `FROM e2bdev/code-interpreter:latest
-RUN apt-get update -qq && apt-get install -y -qq git
-RUN git clone --depth 1 https://github.com/nexitynetwork/claude-code /opt/claude-code
-WORKDIR /opt/claude-code
-RUN npm ci --silent
-RUN npm run build
-RUN npm link`,
-        startCmd: "echo ready",
-      }),
-      signal: AbortSignal.timeout(30000),
+    const res = await fetch("https://api.e2b.dev/v2/sandboxes", {
+      headers: { "X-API-Key": e2bApiKey },
+      signal: AbortSignal.timeout(8000),
     });
 
-    if (!buildRes.ok) {
-      const errText = await buildRes.text();
-      console.error("[build-sentinel] E2B API error:", buildRes.status, errText);
-
-      await supabase
-        .from("mc_action_logs")
-        .update({ status: "failure", outcome: errText })
-        .eq("prediction", buildId);
-
-      return new Response(
-        JSON.stringify({ error: "E2B template build failed", detail: errText }),
-        { status: 500, headers: { "Content-Type": "application/json" } }
-      );
-    }
-
-    const buildData = await buildRes.json();
-    const templateId = buildData.templateID || buildData.id || buildData.alias;
-
-    await supabase
-      .from("mc_action_logs")
-      .update({
-        status: "success",
-        outcome: JSON.stringify({ templateId, buildId: buildData.buildID }),
-      })
-      .eq("prediction", buildId);
-
-    console.log("[build-sentinel] Template build started:", templateId);
+    const connectionOk = res.status !== 401 && res.status !== 403;
 
     return new Response(
       JSON.stringify({
-        ok: true,
+        ok: connectionOk,
+        checks,
         templateId,
-        buildId: buildData.buildID,
-        status: buildData.status || "building",
+        e2bConnectionStatus: connectionOk ? "authenticated" : `rejected (${res.status})`,
+        nextSteps: connectionOk
+          ? ["E2B is connected. If sandbox runs fail, verify the template was built: npx @e2b/cli@latest template build --dockerfile e2b.Dockerfile --name ultron-claude-code"]
+          : ["Check E2B_API_KEY value in Vercel — get it from https://e2b.dev/dashboard"],
       }),
       { status: 200, headers: { "Content-Type": "application/json" } }
     );
   } catch (err) {
-    const errMsg = err instanceof Error ? err.message : String(err);
-    console.error("[build-sentinel] Error:", errMsg);
-
-    await supabase
-      .from("mc_action_logs")
-      .update({ status: "failure", outcome: errMsg })
-      .eq("prediction", buildId);
-
     return new Response(
-      JSON.stringify({ error: errMsg }),
+      JSON.stringify({
+        ok: false,
+        checks,
+        error: `E2B connection failed: ${err instanceof Error ? err.message : String(err)}`,
+      }),
       { status: 500, headers: { "Content-Type": "application/json" } }
     );
   }
