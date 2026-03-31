@@ -136,46 +136,30 @@ export async function* runSandbox(
       await sandbox.files.write("/home/user/.claude.json", mcpJson);
     }
 
-    // Set the Anthropic API key
-    const envSetup = `export ANTHROPIC_API_KEY="${opts.anthropicApiKey}"`;
+    yield { type: "status", content: "Running Execution Engine...", ts: Date.now() };
 
-    // Escape single quotes in the task for shell safety
-    const escapedTask = opts.task.replace(/'/g, "'\\''");
+    // Write task to a file to avoid shell escaping issues
+    await sandbox.files.write("/tmp/task.txt", opts.task);
 
-    yield { type: "status", content: "Running Claude Code...", ts: Date.now() };
-
-    // Run Claude Code CLI in non-interactive print mode with stream-json output
+    // Run Claude Code CLI — pass API key via envs, skip interactive prompts
     const proc = await sandbox.commands.run(
-      `bash -c '${envSetup} && claude --print --output-format stream-json "${escapedTask}"'`,
+      `claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)"`,
       {
         timeoutMs,
-        onStdout: () => {},  // We collect output below
-        onStderr: () => {},
+        envs: {
+          ANTHROPIC_API_KEY: opts.anthropicApiKey,
+          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+        },
       }
     );
 
-    // Parse stdout line by line
-    const stdoutLines = (proc.stdout || "").split("\n");
-    for (const line of stdoutLines) {
-      const event = parseClaudeStreamLine(line);
-      if (event) yield event;
-    }
-
-    // Check for errors in stderr
-    if (proc.stderr && proc.stderr.trim()) {
-      const stderrContent = proc.stderr.trim();
-      // Only yield as error if exit code was non-zero
-      if (proc.exitCode !== 0) {
-        yield { type: "error", content: stderrContent, ts: Date.now() };
-      }
+    if (proc.stdout?.trim()) {
+      yield { type: "text", content: proc.stdout.trim(), ts: Date.now() };
     }
 
     if (proc.exitCode !== 0) {
-      yield {
-        type: "error",
-        content: `Claude Code exited with code ${proc.exitCode}`,
-        ts: Date.now(),
-      };
+      const errMsg = proc.stderr?.trim() || `Exit code ${proc.exitCode}`;
+      yield { type: "error", content: errMsg, ts: Date.now() };
     }
 
     yield { type: "done", content: "Sandbox execution complete.", ts: Date.now() };
