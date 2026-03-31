@@ -141,17 +141,35 @@ export async function* runSandbox(
     // Write task to a file to avoid shell escaping issues
     await sandbox.files.write("/tmp/task.txt", opts.task);
 
-    // Run Claude Code CLI — try nexitynetwork source via absolute bun path first,
-    // fall back to official `claude` binary if bun/source not present.
-    const claudeCmd = [
-      `if [ -f /root/.bun/bin/bun ] && [ -f /opt/claude-code/entrypoints/cli.tsx ]; then`,
-      `  exec /root/.bun/bin/bun run /opt/claude-code/entrypoints/cli.tsx --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)"`,
-      `else`,
-      `  exec claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)"`,
-      `fi`,
+    // Write a runner script to the sandbox — avoids bash -c quoting issues
+    const runnerScript = [
+      "#!/bin/bash",
+      "BUN=/root/.bun/bin/bun",
+      "SRC=/opt/claude-code/entrypoints/cli.tsx",
+      "TASK=$(cat /tmp/task.txt)",
+      "",
+      "if [ ! -f \"$BUN\" ] || [ ! -f \"$SRC\" ]; then",
+      "  echo 'ERROR: nexitynetwork/claude-code or bun not found in sandbox' >&2",
+      "  exit 1",
+      "fi",
+      "",
+      "# Try bun build first (resolves bun:bundle at build time)",
+      "OUT=/tmp/claude-nexity-built",
+      "\"$BUN\" build \"$SRC\" --target bun --outfile \"$OUT\" 2>/tmp/bun-build.log",
+      "BUILD_EXIT=$?",
+      "",
+      "if [ $BUILD_EXIT -eq 0 ] && [ -s \"$OUT\" ]; then",
+      "  exec \"$BUN\" \"$OUT\" --print --dangerously-skip-permissions --output-format text \"$TASK\"",
+      "else",
+      "  # Fall back to bun run (works if bun:bundle is handled at runtime)",
+      "  exec \"$BUN\" run \"$SRC\" --print --dangerously-skip-permissions --output-format text \"$TASK\"",
+      "fi",
     ].join("\n");
 
-    const proc = await sandbox.commands.run(`bash -c ${JSON.stringify(claudeCmd)}`, {
+    await sandbox.files.write("/tmp/run-claude.sh", runnerScript);
+    await sandbox.commands.run("chmod +x /tmp/run-claude.sh");
+
+    const proc = await sandbox.commands.run("bash /tmp/run-claude.sh", {
       timeoutMs,
       envs: {
         ANTHROPIC_API_KEY: opts.anthropicApiKey,
