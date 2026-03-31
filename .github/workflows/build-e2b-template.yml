@@ -1,0 +1,21 @@
+name: Build E2B Template
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: claude/verify-branch-base-NQJ48
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install Docker (required by E2B CLI)
+        uses: docker/setup-buildx-action@v3
+      - name: Build E2B template
+        run: npx @e2b/cli@latest template build --dockerfile e2b.Dockerfile --name ultron-claude-code
+        env:
+          E2B_ACCESS_TOKEN: ${{ secrets.E2B_ACCESS_TOKEN }}
