@@ -699,7 +699,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "web_search", "web_search_multiple", "search_memories", "run_skill",
       "run_mission", "lookup_leads", "get_company_profile", "get_tasks",
       "get_pipeline_stats", "calculate", "scrape_website", "browser_action",
-      "verify_email", "generate_document",
+      "verify_email", "generate_document", "complex_execution",
     ]);
 
     // Category → tool names mapping for context-based inclusion
