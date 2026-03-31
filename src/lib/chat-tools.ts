@@ -1719,7 +1719,7 @@ export const CHAT_TOOLS = [
     function: {
       name: "complex_execution",
       description:
-        "Run a task in a cloud sandbox with Claude Code CLI. Use when the task requires writing and executing code, using an MCP server not natively available (GitHub, Linear, Stripe, Notion, etc.), running a multi-step autonomous mission, or needing a real filesystem, browser, or SSH. The sandbox has full Node.js, Python, and shell access.",
+        "Run a complex autonomous task in a cloud sandbox with Claude Code CLI. Only use this for multi-step missions that require actually running code in a real environment: e.g. cloning a repo and making changes, running scripts that produce side effects, autonomous coding missions over many files, or tasks explicitly requiring sandbox execution. Do NOT use for writing code snippets, explaining code, answering questions, or simple one-off scripts that don't need to be executed.",
       parameters: {
         type: "object",
         properties: {
@@ -3073,6 +3073,7 @@ async function _executeTool(
     case "complex_execution": {
       const task = (args.task as string) || "";
       if (!task) return "Error: task is required for complex_execution.";
+      if (!process.env.E2B_API_KEY) return "Error: E2B sandbox not configured. Ask the user to set E2B_API_KEY in environment variables.";
       try {
         const { runSandboxCollect } = await import("@/lib/e2b-sandbox");
         const mcpServers = (args.mcp_servers as Record<string, { command: string; args?: string[]; env?: Record<string, string> }>) || undefined;
