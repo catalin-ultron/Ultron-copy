@@ -1311,6 +1311,9 @@ export default function ChatInterface({
   const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
   /** Set of provider IDs that the user has connected (from integrations table) */
   const [connectedIntegrations, setConnectedIntegrations] = useState<Set<string>>(new Set());
+  /** GitHub repos for the connected account */
+  const [githubRepos, setGithubRepos] = useState<Array<{ full_name: string; default_branch: string; private: boolean }>>([]);
+  const [selectedRepo, setSelectedRepo] = useState<string | null>(null);
   /** API key connect modal */
   const [connectModal, setConnectModal] = useState<{ provider: string; label: string } | null>(null);
   const [connectApiKey, setConnectApiKey] = useState("");
@@ -1456,6 +1459,23 @@ export default function ChatInterface({
     window.addEventListener("focus", refreshIntegrations);
     return () => window.removeEventListener("focus", refreshIntegrations);
   }, [refreshIntegrations]);
+
+  // Fetch GitHub repos when GitHub is connected
+  useEffect(() => {
+    if (!connectedIntegrations.has("github")) { setGithubRepos([]); return; }
+    (async () => {
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session?.access_token) return;
+        const res = await fetch("/api/integrations/github/repos", {
+          headers: { Authorization: `Bearer ${session.access_token}` },
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        setGithubRepos(json.repos || []);
+      } catch { /* silent */ }
+    })();
+  }, [connectedIntegrations]);
 
   // Listen for sessions data
   useEffect(() => {
@@ -2155,6 +2175,7 @@ export default function ChatInterface({
           attachedFiles: currentFiles.length > 0 ? currentFiles : undefined,
           enabledIntegrations: selectedIntegrations.size > 0 ? Array.from(selectedIntegrations) : undefined,
           copilotQuick: isCopilotQuick || undefined,
+          githubRepo: selectedRepo || undefined,
         }),
         signal: abortControllerRef.current.signal,
       });
@@ -3189,17 +3210,33 @@ export default function ChatInterface({
                       )} />
                     </div>
                   </button>
-                  {profileData?.platforms && profileData.platforms.length > 0 && (
-                    <>
-                      <div className="w-px h-4 bg-[rgba(255,255,255,0.08)] mx-1" />
-                      <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                      <span className="text-sm text-[rgba(255,255,255,0.5)]">Publishing channels:</span>
-                      <div className="flex items-center gap-1.5">
-                        {Array.from(new Set(profileData.platforms.map(p => p.charAt(0).toUpperCase() + p.slice(1).toLowerCase()))).map(p => (
-                          <span key={p} className="text-sm px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-white font-medium">{p}</span>
-                        ))}
-                      </div>
-                    </>
+                  <div className="w-px h-4 bg-[rgba(255,255,255,0.08)] mx-1" />
+                  <GitBranch className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                  {githubRepos.length > 0 ? (
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {githubRepos.slice(0, 4).map(r => (
+                        <button
+                          key={r.full_name}
+                          type="button"
+                          onClick={() => setSelectedRepo(selectedRepo === r.full_name ? null : r.full_name)}
+                          className={cn(
+                            "text-sm px-2 py-0.5 rounded-md border transition-colors font-medium",
+                            selectedRepo === r.full_name
+                              ? "bg-[rgba(218,78,36,0.15)] border-[rgba(218,78,36,0.4)] text-white"
+                              : "bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.7)] hover:text-white hover:border-[rgba(255,255,255,0.2)]"
+                          )}
+                        >
+                          {r.full_name.split("/")[1]}
+                        </button>
+                      ))}
+                      {githubRepos.length > 4 && (
+                        <span className="text-xs text-[rgba(255,255,255,0.3)]">+{githubRepos.length - 4} more</span>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-sm text-[rgba(255,255,255,0.3)]">
+                      {connectedIntegrations.has("github") ? "Loading repos..." : "No repos — connect GitHub"}
+                    </span>
                   )}
                 </div>
               </div>

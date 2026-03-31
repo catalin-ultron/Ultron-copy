@@ -331,7 +331,7 @@ interface ContentBlock {
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedContent, attachedFiles, enabledIntegrations, copilotQuick } = await req.json();
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedContent, attachedFiles, enabledIntegrations, copilotQuick, githubRepo } = await req.json();
 
     if (!message || !department) {
       return Response.json({ error: "Message and department are required" }, { status: 400 });
@@ -520,6 +520,11 @@ export async function POST(req: Request) {
 
     // ── Build system prompt ─────────────────────────────────────────────
     let systemPrompt = buildSystemPrompt(profile, integrationContext, isFreeUser, templateData, canvasType);
+
+    // Inject selected GitHub repo context
+    if (githubRepo) {
+      systemPrompt += `\n\n## ACTIVE REPOSITORY\nThe user has selected this GitHub repository as context: **${githubRepo}**\nWhen asked to work on code, assume this is the target repo. Use it with complex_execution and pass the GitHub integration token via mcp_servers.`;
+    }
 
     // Inject compressed conversation context (from older messages)
     if (compressedContext) {
