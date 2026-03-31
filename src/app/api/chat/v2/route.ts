@@ -20,7 +20,7 @@ import type { SkillProgressCallback } from "@/lib/skills/engine";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
 import { parseSections, buildLeadMagnet, buildSalesBlueprint, buildPostCallBlueprint } from "@/lib/canvas-builders";
 import { profileToPromptContext } from "@/lib/profile-presets";
-import { compressConversation } from "@/lib/skills/memory";
+import { cascadeCompress } from "@/lib/skills/memory";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -474,37 +474,41 @@ export async function POST(req: Request) {
       last.content = message;
     }
 
-    // ── Conversation Compression ────────────────────────────────────────
-    // Instead of hard-cutting old messages, compress them into a summary
-    // using Haiku. The model always sees:
-    //   1. Compressed context of everything old (key facts, decisions)
-    //   2. Full content of recent messages (last 10 turns)
-    // The user never sees this — it's internal to the API payload.
-    const COMPRESSION_THRESHOLD = 12; // Start compressing after 12 turns
-    const RECENT_MESSAGES_TO_KEEP = 10; // Keep last 10 turns verbatim
+    // ── 4-Layer Cascading Context Compression ────────────────────────────
+    // Runs every turn in order — each layer only fires if the previous
+    // one wasn't enough to get under the token budget:
+    //   1. Truncate oversized tool results (biggest offenders)
+    //   2. Drop oldest messages from history
+    //   3. Summarize old message groups (rule-based, no LLM)
+    //   4. Full LLM compression via Haiku (last resort)
+    const COMPRESSION_THRESHOLD = 12;
+    const RECENT_MESSAGES_TO_KEEP = 10;
     let compressedContext = "";
 
     if (messages.length > COMPRESSION_THRESHOLD) {
       try {
-        const { compressed, recentMessages } = await compressConversation(
+        const result = await cascadeCompress(
           messages as Array<{ role: "user" | "assistant" | "system"; content: string }>,
-          { maxRecentMessages: RECENT_MESSAGES_TO_KEEP }
+          {
+            maxTokenBudget: 100_000,
+            maxToolResultChars: 1500,
+            recentMessagesToKeep: RECENT_MESSAGES_TO_KEEP,
+            summaryGroupSize: 6,
+          }
         );
 
-        if (compressed.compressedCount > 0) {
-          compressedContext = compressed.content;
-          // Replace messages array with only recent ones
-          messages.length = 0;
-          for (const m of recentMessages) {
-            if (m.role === "user" || m.role === "assistant") {
-              messages.push({ role: m.role, content: m.content });
-            }
+        compressedContext = result.compressedContext;
+        messages.length = 0;
+        for (const m of result.messages) {
+          if (m.role === "user" || m.role === "assistant") {
+            messages.push({ role: m.role, content: m.content });
           }
-          console.log(`[Chat v2] Compressed ${compressed.compressedCount} old messages, keeping ${messages.length} recent`);
+        }
+        if (result.layersApplied.length > 0) {
+          console.log(`[Chat v2] Cascade compression applied layers [${result.layersApplied.join(",")}], ${result.estimatedTokens} tokens, ${messages.length} messages`);
         }
       } catch (err) {
-        console.warn("[Chat v2] Compression failed, falling back to hard trim:", err);
-        // Fallback: hard trim like before
+        console.warn("[Chat v2] Cascade compression failed, falling back to hard trim:", err);
         messages.splice(0, messages.length - RECENT_MESSAGES_TO_KEEP);
       }
     }

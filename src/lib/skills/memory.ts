@@ -164,3 +164,156 @@ export async function compressConversation(
     };
   }
 }
+
+// ─── 4-Layer Cascading Context Compression ──────────────────────────────────
+//
+// Inspired by Claude Code's context management. Each layer only runs if the
+// previous one didn't bring the conversation under the token budget.
+//
+// Layer 1: Truncate oversized tool results (biggest offenders)
+// Layer 2: Drop oldest messages from history
+// Layer 3: Summarize old message groups into a compressed block
+// Layer 4: Full LLM compression of the entire remaining conversation
+//
+// Token estimation uses chars/4 as a rough approximation.
+
+/** Rough token estimate — 1 token ≈ 4 chars for English text */
+function estimateTokens(text: string): number {
+  return Math.ceil(text.length / 4);
+}
+
+function totalTokens(messages: Message[]): number {
+  return messages.reduce((sum, m) => sum + estimateTokens(m.content), 0);
+}
+
+export interface CascadeCompressionOptions {
+  /** Max token budget for the messages array (default 100k) */
+  maxTokenBudget?: number;
+  /** Max chars for a single tool result before truncation (default 1500) */
+  maxToolResultChars?: number;
+  /** Number of recent messages to always keep verbatim (default 10) */
+  recentMessagesToKeep?: number;
+  /** How many old messages to batch per summary group in layer 3 (default 6) */
+  summaryGroupSize?: number;
+}
+
+export interface CascadeCompressionResult {
+  messages: Message[];
+  compressedContext: string;
+  /** Which layers actually ran (1-indexed) */
+  layersApplied: number[];
+  /** Estimated tokens after compression */
+  estimatedTokens: number;
+}
+
+/**
+ * 4-layer cascading context compression. Each layer only fires if still over budget.
+ */
+export async function cascadeCompress(
+  messages: Message[],
+  options?: CascadeCompressionOptions,
+): Promise<CascadeCompressionResult> {
+  const maxBudget = options?.maxTokenBudget ?? 100_000;
+  const maxToolChars = options?.maxToolResultChars ?? 1500;
+  const recentKeep = options?.recentMessagesToKeep ?? 10;
+  const groupSize = options?.summaryGroupSize ?? 6;
+  const layersApplied: number[] = [];
+
+  let working = messages.map((m) => ({ ...m })); // shallow clone
+
+  // ── Layer 1: Truncate oversized tool results ──────────────────────────────
+  // Tool results are the biggest offenders. They contain full API responses,
+  // scraped HTML, search results, etc. Trim any message that looks like a
+  // tool result (assistant messages with JSON-like content or very long content).
+  if (totalTokens(working) > maxBudget) {
+    layersApplied.push(1);
+    for (const m of working) {
+      if (m.content.length > maxToolChars) {
+        // Heuristic: very long assistant messages or messages containing
+        // JSON blobs / structured data are likely tool results.
+        const isLikelyToolResult =
+          m.role === "assistant" &&
+          (m.content.startsWith("{") ||
+            m.content.startsWith("[") ||
+            m.content.includes("```") ||
+            m.content.length > 4000);
+
+        if (isLikelyToolResult) {
+          m.content = m.content.slice(0, maxToolChars) + "\n...[truncated by context manager]";
+        }
+      }
+    }
+    console.log(`[cascade] Layer 1 (truncate tool results): ${totalTokens(working)} tokens`);
+  }
+
+  // ── Layer 2: Drop oldest messages ─────────────────────────────────────────
+  // Keep the most recent N messages, drop everything before them.
+  if (totalTokens(working) > maxBudget && working.length > recentKeep) {
+    layersApplied.push(2);
+    const dropped = working.splice(0, working.length - recentKeep);
+    console.log(`[cascade] Layer 2 (drop oldest): dropped ${dropped.length} messages, ${totalTokens(working)} tokens remain`);
+  }
+
+  // ── Layer 3: Summarize old message groups ─────────────────────────────────
+  // If still over budget, batch the oldest remaining messages into groups
+  // and replace each group with a one-line summary (no LLM — rule-based).
+  if (totalTokens(working) > maxBudget && working.length > 4) {
+    layersApplied.push(3);
+    // Protect the last few messages
+    const protectedCount = Math.min(4, working.length);
+    const compressible = working.slice(0, working.length - protectedCount);
+    const protectedMsgs = working.slice(working.length - protectedCount);
+
+    const summaries: Message[] = [];
+    for (let i = 0; i < compressible.length; i += groupSize) {
+      const group = compressible.slice(i, i + groupSize);
+      // Rule-based summary: first 100 chars of each message
+      const bullets = group.map((m) => {
+        const label = m.role === "user" ? "User" : "Assistant";
+        const snippet = m.content.slice(0, 100).replace(/\n/g, " ");
+        return `- ${label}: ${snippet}${m.content.length > 100 ? "..." : ""}`;
+      });
+      summaries.push({
+        role: "assistant",
+        content: `[Summarized ${group.length} messages]\n${bullets.join("\n")}`,
+      });
+    }
+
+    working = [...summaries, ...protectedMsgs];
+    console.log(`[cascade] Layer 3 (summarize groups): ${summaries.length} summary blocks, ${totalTokens(working)} tokens`);
+  }
+
+  // ── Layer 4: Full LLM compression ─────────────────────────────────────────
+  // Last resort: call Haiku to compress everything into a dense summary.
+  let compressedContext = "";
+  if (totalTokens(working) > maxBudget) {
+    layersApplied.push(4);
+    console.log(`[cascade] Layer 4 (LLM compression): invoking Haiku...`);
+
+    try {
+      const { compressed, recentMessages } = await compressConversation(
+        working,
+        { maxRecentMessages: Math.min(recentKeep, working.length) }
+      );
+
+      if (compressed.compressedCount > 0) {
+        compressedContext = compressed.content;
+        working = recentMessages;
+        console.log(`[cascade] Layer 4: compressed ${compressed.compressedCount} messages, ${totalTokens(working)} tokens remain`);
+      }
+    } catch (err) {
+      console.warn("[cascade] Layer 4 failed:", err);
+      // If LLM compression fails, hard-trim as last resort
+      if (working.length > 4) {
+        working = working.slice(-4);
+      }
+    }
+  }
+
+  return {
+    messages: working,
+    compressedContext,
+    layersApplied,
+    estimatedTokens: totalTokens(working),
+  };
+}
