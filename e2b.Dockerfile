@@ -2,10 +2,17 @@ FROM e2bdev/code-interpreter:latest
 
 USER root
 
-RUN apt-get update -qq && apt-get install -y -qq git
+RUN apt-get update -qq && apt-get install -y -qq git curl unzip
 
-# Install official Claude Code CLI (provides the `claude` binary)
-RUN npm install -g @anthropic-ai/claude-code
+# Install Bun
+RUN curl -fsSL https://bun.sh/install | bash
+ENV PATH="/root/.bun/bin:$PATH"
 
-# Clone nexitynetwork source (full decompiled source + additions like remote/, server/, etc.)
+# Clone nexitynetwork/claude-code (full source with remote/, server/, bridge/ additions)
 RUN git clone --depth 1 https://github.com/nexitynetwork/claude-code /opt/claude-code
+
+# Install dependencies for nexitynetwork source using Bun
+RUN cd /opt/claude-code && bun install 2>/dev/null || true
+
+# Create claude wrapper that runs nexitynetwork source via Bun
+RUN printf '#!/bin/bash\nexec bun run /opt/claude-code/entrypoints/cli.tsx "$@"\n' > /usr/local/bin/claude && chmod +x /usr/local/bin/claude
