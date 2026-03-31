@@ -141,7 +141,13 @@ export async function* runSandbox(
     // Write task to a file to avoid shell escaping issues
     await sandbox.files.write("/tmp/task.txt", opts.task);
 
-    // claude binary is nexitynetwork/claude-code compiled with bun at Docker build time
+    // Diagnostic: check what's actually in the sandbox before running
+    const diagProc = await sandbox.commands.run(
+      `echo "=== DIAG ===" && which claude 2>&1 || echo "claude not in PATH" && ls -la /usr/local/bin/claude 2>&1 && ls -la /opt/claude-nexity.js 2>&1 && ls -la /usr/local/bin/bun 2>&1 && npm root -g 2>&1 && ls -la "$(npm root -g)/@anthropic-ai/claude-code/src/entrypoints/cli.tsx" 2>&1`,
+      { timeoutMs: 30000 }
+    );
+    yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim()}`, ts: Date.now() };
+
     const proc = await sandbox.commands.run(
       `claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)"`,
       {
