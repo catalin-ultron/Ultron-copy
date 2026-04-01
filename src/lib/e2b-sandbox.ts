@@ -143,7 +143,7 @@ export async function* runSandbox(
 
     // Diagnostic: verify the built cli.js exists and can report its version
     const diagProc = await sandbox.commands.run(
-      `bun --version 2>&1 && echo "---" && ls -lh /opt/claude-nexity/cli.js 2>&1 && echo "---" && timeout 10 bun /opt/claude-nexity/cli.js --version 2>&1; echo "DIAG_EXIT:$?"`,
+      `bun --version 2>&1 && echo "---" && ls -lh /opt/claude-nexity/dist/cli.js 2>&1 && echo "---" && timeout 10 bun /opt/claude-nexity/dist/cli.js --version 2>&1; echo "DIAG_EXIT:$?"`,
       { timeoutMs: 20000 }
     );
     yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim() || "(empty)"}`, ts: Date.now() };
