@@ -20,6 +20,8 @@ export interface SandboxOptions {
   timeoutMs?: number;
   /** Optional MCP server configs to inject */
   mcpServers?: Record<string, McpServerConfig>;
+  /** Max agent turns (default 10) */
+  maxTurns?: number;
 }
 
 export interface McpServerConfig {
@@ -113,13 +115,14 @@ function buildMcpConfigJson(servers: Record<string, McpServerConfig>): string {
 
 /**
  * Create an E2B sandbox, bootstrap MCP servers, run Claude Code CLI,
- * and yield parsed events as they arrive.
+ * and yield parsed events as they arrive (real-time via onStdout).
  */
 export async function* runSandbox(
   opts: SandboxOptions
 ): AsyncGenerator<SandboxEvent> {
   const templateId = opts.templateId || process.env.E2B_TEMPLATE_ID || "ultron-claude-code";
   const timeoutMs = opts.timeoutMs ?? 5 * 60 * 1000;
+  const maxTurns = opts.maxTurns ?? 10;
 
   yield { type: "status", content: "Spinning up cloud sandbox...", ts: Date.now() };
 
@@ -141,32 +144,78 @@ export async function* runSandbox(
     // Write task to a file to avoid shell escaping issues
     await sandbox.files.write("/tmp/task.txt", opts.task);
 
-    // Diagnostic: verify the built cli.js exists and can report its version
+    // Diagnostic: verify the built dist/cli.js exists and can report its version
     const diagProc = await sandbox.commands.run(
-      `bun --version 2>&1 && echo "---" && ls -lh /opt/claude-nexity/cli.js 2>&1 && echo "---" && timeout 10 bun /opt/claude-nexity/cli.js --version 2>&1; echo "DIAG_EXIT:$?"`,
+      `bun --version 2>&1 && echo "---" && ls -lh /opt/claude-nexity/dist/cli.js 2>&1 && echo "---" && timeout 10 bun /opt/claude-nexity/dist/cli.js --version 2>&1; echo "DIAG_EXIT:$?"`,
       { timeoutMs: 20000 }
     );
     yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim() || "(empty)"}`, ts: Date.now() };
 
-    const proc = await sandbox.commands.run(
-      `claude --print --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" 2>&1`,
+    // ── Real-time streaming via onStdout callback ─────────────────────────
+    // Bridge E2B's push-based onStdout into the pull-based async generator
+    // using a simple notify/queue pattern.
+    const pendingEvents: SandboxEvent[] = [];
+    let streamFinished = false;
+    let notifyWaiter: (() => void) | null = null;
+
+    const pushEvent = (ev: SandboxEvent) => {
+      pendingEvents.push(ev);
+      if (notifyWaiter) {
+        const fn = notifyWaiter;
+        notifyWaiter = null;
+        fn();
+      }
+    };
+
+    const handleLine = (line: string) => {
+      const ev = parseClaudeStreamLine(line.trim());
+      if (ev) pushEvent(ev);
+    };
+
+    const commandPromise = sandbox.commands.run(
+      // --verbose is REQUIRED for stream-json to work (print.ts:780-786)
+      `claude --print --dangerously-skip-permissions --output-format stream-json --verbose --max-turns ${maxTurns} "$(cat /tmp/task.txt)" 2>&1`,
       {
         timeoutMs,
         envs: {
           ANTHROPIC_API_KEY: opts.anthropicApiKey,
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          // CI=1: required so claude-code skips the customApiKeyResponses check
+          CI: "1",
+          // IS_SANDBOX=1: bypasses the root/sudo guard for --dangerously-skip-permissions
+          IS_SANDBOX: "1",
         },
+        onStdout: handleLine,
+        onStderr: handleLine,
       }
-    );
+    ).then((result) => {
+      if (result.exitCode !== 0 && pendingEvents.every(e => e.type !== "error")) {
+        const errMsg = result.stderr?.trim() || result.stdout?.trim() || `Exit code ${result.exitCode}`;
+        pushEvent({ type: "error", content: `[exit ${result.exitCode}] ${errMsg}`, ts: Date.now() });
+      }
+    }).catch((err: Error) => {
+      pushEvent({ type: "error", content: err.message, ts: Date.now() });
+    }).finally(() => {
+      streamFinished = true;
+      if (notifyWaiter) {
+        const fn = notifyWaiter;
+        notifyWaiter = null;
+        fn();
+      }
+    });
 
-    if (proc.stdout?.trim()) {
-      yield { type: "text", content: proc.stdout.trim(), ts: Date.now() };
+    // Drain pending events, waiting for new ones until the command finishes
+    let idx = 0;
+    while (!streamFinished || idx < pendingEvents.length) {
+      if (idx < pendingEvents.length) {
+        yield pendingEvents[idx++];
+      } else {
+        await new Promise<void>(resolve => { notifyWaiter = resolve; });
+      }
     }
 
-    if (proc.exitCode !== 0) {
-      const errMsg = proc.stderr?.trim() || proc.stdout?.trim() || `Exit code ${proc.exitCode}`;
-      yield { type: "error", content: `[exit ${proc.exitCode}] ${errMsg}`, ts: Date.now() };
-    }
+    // Ensure the command promise is settled before we continue
+    await commandPromise;
 
     yield { type: "done", content: "Sandbox execution complete.", ts: Date.now() };
   } catch (err) {
