@@ -158,14 +158,14 @@ export async function* runSandbox(
     await sandbox.commands.run("mkdir -p /home/user/.claude", { timeoutMs: 5000 });
 
     // ── Build MCP config ─────────────────────────────────────────────────────
-    // HTTP MCPs (external services)
-    const mcpServers: Record<string, unknown> = {
-      context7: {
-        type: "http",
-        url: "https://mcp.context7.com/mcp",
-      },
-    };
+    const mcpServers: Record<string, unknown> = {};
 
+    // ── 1. Remote HTTP MCPs (no Docker install needed — just URLs) ──────────
+
+    // Context7 — up-to-date library docs for coding
+    mcpServers.context7 = { type: "http", url: "https://mcp.context7.com/mcp" };
+
+    // Ultron callback MCP — save_artifact, pause_and_ask, memory, etc.
     if (opts.ultronMcpUrl) {
       mcpServers.ultron = {
         type: "http",
@@ -177,96 +177,128 @@ export async function* runSandbox(
       };
     }
 
-    // Stdio MCPs (pre-installed in Docker image)
+    // Composio — 250+ SaaS integrations (Airtable, Jira, Miro, Canva, HubSpot, Google, etc.)
+    // This is the most important remote MCP: single gateway to hundreds of tools
+    if (process.env.COMPOSIO_API_KEY) {
+      mcpServers.composio = {
+        type: "http",
+        url: "https://rube.composio.dev/mcp",
+        headers: { "x-api-key": process.env.COMPOSIO_API_KEY },
+      };
+    }
+
+    // Apify — web scraping & browser automation at scale
+    if (process.env.APIFY_API_TOKEN) {
+      mcpServers.apify = {
+        type: "http",
+        url: "https://mcp.apify.com/",
+        headers: { Authorization: `Bearer ${process.env.APIFY_API_TOKEN}` },
+      };
+    }
+
+    // Tavily — web search optimized for AI agents
+    if (process.env.TAVILY_API_KEY) {
+      mcpServers.tavily = {
+        type: "http",
+        url: "https://mcp.tavily.com/mcp",
+        headers: { "x-api-key": process.env.TAVILY_API_KEY },
+      };
+    }
+
+    // Figma — read designs, generate code from components
+    mcpServers.figma = { type: "http", url: "https://mcp.figma.com/mcp" };
+
+    // Notion — search, read, update pages & databases (remote, OAuth)
+    mcpServers.notion = { type: "http", url: "https://mcp.notion.com/mcp" };
+
+    // Slack — messages, channels, search (remote, OAuth)
+    mcpServers.slack = { type: "http", url: "https://mcp.slack.com/mcp" };
+
+    // Miro — boards, sticky notes, diagrams
+    mcpServers.miro = { type: "http", url: "https://mcp.miro.com/" };
+
+    // Canva — search, create, export designs
+    mcpServers.canva = { type: "http", url: "https://mcp.canva.com/mcp" };
+
+    // Stripe — payments, subscriptions, invoices (remote)
+    mcpServers.stripe = { type: "http", url: "https://mcp.stripe.com" };
+
+    // Linear — issues, projects, team workflows
+    mcpServers.linear = { type: "http", url: "https://mcp.linear.app/mcp" };
+
+    // Asana — tasks, projects, goals
+    mcpServers.asana = { type: "http", url: "https://mcp.asana.com/v2/mcp" };
+
+    // Atlassian (Jira + Confluence) — issues, docs, sprints
+    mcpServers.atlassian = { type: "http", url: "https://mcp.atlassian.com/v1/mcp" };
+
+    // Sentry — error tracking, debugging
+    mcpServers.sentry = { type: "http", url: "https://mcp.sentry.dev/mcp" };
+
+    // Vercel — deployments, domains, logs
+    mcpServers.vercel = { type: "http", url: "https://mcp.vercel.com" };
+
+    // Supabase — databases, auth, storage
+    mcpServers.supabase = { type: "http", url: "https://mcp.supabase.com/mcp" };
+
+    // Cloudflare — workers, KV, R2, AI
+    mcpServers.cloudflare = { type: "http", url: "https://bindings.mcp.cloudflare.com/mcp" };
+
+    // Monday.com — boards, items, workflows
+    mcpServers.monday = { type: "http", url: "https://mcp.monday.com/mcp" };
+
+    // Intercom — customer support, conversations
+    mcpServers.intercom = { type: "http", url: "https://mcp.intercom.com/mcp" };
+
+    // PostHog — product analytics
+    mcpServers.posthog = { type: "http", url: "https://mcp.posthog.com/mcp" };
+
+    // Webflow — CMS, pages, assets
+    mcpServers.webflow = { type: "http", url: "https://mcp.webflow.com/mcp" };
+
+    // Make — automation workflows
+    mcpServers.make = { type: "http", url: "https://mcp.make.com" };
+
+    // ── 2. Stdio MCPs (pre-installed in Docker image) ───────────────────────
+
     mcpServers.fetch = {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-fetch"],
+      command: "npx", args: ["-y", "@modelcontextprotocol/server-fetch"],
     };
     mcpServers.filesystem = {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-filesystem", "/home/user", "/tmp"],
+      command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "/home/user", "/tmp"],
     };
     mcpServers.memory = {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-memory"],
+      command: "npx", args: ["-y", "@modelcontextprotocol/server-memory"],
     };
     mcpServers.puppeteer = {
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-puppeteer"],
+      command: "npx", args: ["-y", "@modelcontextprotocol/server-puppeteer"],
       env: { PUPPETEER_EXECUTABLE_PATH: "/usr/bin/chromium" },
     };
 
-    // GitHub MCP — only if token available
+    // GitHub — requires token
     if (process.env.GITHUB_TOKEN) {
       mcpServers.github = {
-        command: "npx",
-        args: ["-y", "@modelcontextprotocol/server-github"],
+        command: "npx", args: ["-y", "@modelcontextprotocol/server-github"],
         env: { GITHUB_TOKEN: process.env.GITHUB_TOKEN },
       };
     }
 
-    // Brave search — only if key available
+    // Brave search — requires key
     if (process.env.BRAVE_API_KEY) {
       mcpServers["brave-search"] = {
-        command: "npx",
-        args: ["-y", "@modelcontextprotocol/server-brave-search"],
+        command: "npx", args: ["-y", "@modelcontextprotocol/server-brave-search"],
         env: { BRAVE_API_KEY: process.env.BRAVE_API_KEY },
       };
     }
 
-    // Slack — only if token available
-    if (process.env.SLACK_BOT_TOKEN) {
-      mcpServers.slack = {
-        command: "npx",
-        args: ["-y", "@modelcontextprotocol/server-slack"],
-        env: { SLACK_BOT_TOKEN: process.env.SLACK_BOT_TOKEN },
-      };
-    }
-
-    // Notion — only if token available
-    if (process.env.NOTION_API_TOKEN) {
-      mcpServers.notion = {
-        command: "npx",
-        args: ["-y", "@notionhq/notion-mcp-server"],
-        env: { OPENAPI_MCP_HEADERS: JSON.stringify({ Authorization: `Bearer ${process.env.NOTION_API_TOKEN}`, "Notion-Version": "2022-06-28" }) },
-      };
-    }
-
-    // Stripe — only if key available
-    if (process.env.STRIPE_SECRET_KEY) {
-      mcpServers.stripe = {
-        command: "npx",
-        args: ["-y", "@stripe/mcp", "--tools=all"],
-        env: { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY },
-      };
-    }
-
-    // Composio — 250+ SaaS integrations (Airtable, Jira, Miro, Canva, HubSpot, etc.)
-    if (process.env.COMPOSIO_API_KEY) {
-      mcpServers.composio = {
-        command: "npx",
-        args: ["-y", "composio-core", "mcp"],
-        env: { COMPOSIO_API_KEY: process.env.COMPOSIO_API_KEY },
-      };
-    }
-
-    // Apify — web scraping & browser automation
-    if (process.env.APIFY_API_TOKEN) {
-      mcpServers.apify = {
-        command: "npx",
-        args: ["-y", "@anthropic-ai/mcp-apify"],
-        env: { APIFY_API_TOKEN: process.env.APIFY_API_TOKEN },
-      };
-    }
-
-    // Merge user-provided MCPs (overrides defaults)
+    // ── 3. Merge user-provided MCPs (overrides defaults) ────────────────────
     if (opts.mcpServers) {
       for (const [name, cfg] of Object.entries(opts.mcpServers)) {
         mcpServers[name] = cfg;
       }
     }
 
-    yield { type: "status", content: "Configuring MCP servers...", ts: Date.now() };
+    yield { type: "status", content: `Configuring ${Object.keys(mcpServers).length} MCP servers...`, ts: Date.now() };
 
     // Write settings.json to enable all project MCPs
     await sandbox.files.write(
