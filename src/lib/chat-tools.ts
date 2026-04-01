@@ -3180,9 +3180,6 @@ async function _executeTool(
         complex_execution: "",
       };
 
-      const preamble = preambles[name];
-      const fullTask = preamble ? `${preamble}\n\n---\n\n${task}` : task;
-
       try {
         const { runSandbox } = await import("@/lib/e2b-sandbox");
         // Sandbox uses Kimi K2 (Anthropic-compatible) — falls back to Anthropic key if KIMI not set
@@ -3199,6 +3196,16 @@ async function _executeTool(
             .single();
           workspaceCode = profile?.workspace_code || "";
         }
+
+        // Inject report_progress instruction so agent reports in real time
+        const progressInstruction = workspaceCode
+          ? `\n\nIMPORTANT: Call the ultron MCP tool report_progress(workspace_code="${workspaceCode}", message="...") before and after every significant step, tool call, or finding. This lets the user see what you are doing in real time.`
+          : "";
+
+        const preamble = preambles[name];
+        const fullTask = preamble
+          ? `${preamble}${progressInstruction}\n\n---\n\n${task}`
+          : `${progressInstruction}\n\n${task}`.trim();
 
         const ultronMcpUrl = process.env.NEXT_PUBLIC_APP_URL
           ? `${process.env.NEXT_PUBLIC_APP_URL}/api/mcp`

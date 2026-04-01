@@ -125,15 +125,20 @@ function extractInputLabel(input: string | undefined): string | undefined {
   try {
     const obj = JSON.parse(input);
     if (typeof obj !== "object" || obj === null) return String(obj).slice(0, 80);
-    // Priority order of meaningful fields
-    const val =
-      obj.command ?? obj.path ?? obj.file_path ?? obj.query ??
-      obj.title ?? obj.url ?? obj.pattern ?? obj.key ??
-      obj.name ?? obj.message ?? obj.task ?? obj.content;
-    if (typeof val === "string" && val.trim()) return val.trim().slice(0, 80);
-    // Fallback: first string value in the object
+    // Priority order of meaningful fields — short/path fields first, large blobs skipped
+    const candidates = [
+      obj.command, obj.path, obj.file_path, obj.query,
+      obj.title, obj.url, obj.pattern, obj.key,
+      obj.name, obj.message, obj.task,
+    ];
+    for (const val of candidates) {
+      if (typeof val === "string" && val.trim() && val.length <= 200)
+        return val.trim().slice(0, 80);
+    }
+    // Fallback: first short string value in the object (skip large blobs like content)
     for (const v of Object.values(obj)) {
-      if (typeof v === "string" && v.trim()) return v.trim().slice(0, 80);
+      if (typeof v === "string" && v.trim() && v.length <= 200)
+        return v.trim().slice(0, 80);
     }
   } catch {
     // Not JSON — strip surrounding quotes
@@ -225,8 +230,8 @@ function buildSegments(
   }
   flushToolBucket();
 
-  // Main text content goes at the top
-  if (text.trim()) segments.unshift({ kind: "text", content: text });
+  // Main text content goes at the bottom (after tool activity)
+  if (text.trim()) segments.push({ kind: "text", content: text });
 
   return segments;
 }
