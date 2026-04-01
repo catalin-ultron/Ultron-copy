@@ -149,7 +149,7 @@ export async function* runSandbox(
     yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim()}`, ts: Date.now() };
 
     const proc = await sandbox.commands.run(
-      `claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)" 2>/tmp/claude-stderr.txt; echo "EXIT:$?" >> /tmp/claude-stderr.txt; cat /tmp/claude-stderr.txt`,
+      `claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)" 2>&1`,
       {
         timeoutMs,
         envs: {
