@@ -152,7 +152,7 @@ export async function* runSandbox(
     await sandbox.files.write("/tmp/apikey", opts.anthropicApiKey);
 
     const proc = await sandbox.commands.run(
-      `ANTHROPIC_API_KEY=$(cat /tmp/apikey) CI=1 IS_SANDBOX=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --print --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" 2>&1`,
+      `ANTHROPIC_API_KEY=$(cat /tmp/apikey) CI=1 IS_SANDBOX=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --print --verbose --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" < /dev/null 2>&1`,
       { timeoutMs }
     );
 
