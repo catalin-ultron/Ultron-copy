@@ -256,7 +256,7 @@ const ToolLine = memo(function ToolLine({
         {inputLabel && (
           <>
             <span className="text-white/25 text-[12px]">·</span>
-            <span className="font-mono text-[11px] leading-[22px] text-white/55 truncate max-w-[300px] bg-white/[0.05] rounded px-1">
+            <span className="font-mono text-[11px] leading-[22px] text-white/55 truncate max-w-[300px]">
               {inputLabel}
             </span>
           </>
@@ -266,8 +266,8 @@ const ToolLine = memo(function ToolLine({
         )}
       </div>
       {showResult && event.result && (
-        <div className="pl-[38px]">
-          <p className="text-[11px] leading-[18px] text-white/40 whitespace-pre-wrap break-words line-clamp-4">
+        <div className="pl-[38px] overflow-hidden">
+          <p className="text-[11px] leading-[18px] text-white/40 break-words line-clamp-4">
             {event.result}
           </p>
         </div>
@@ -353,7 +353,7 @@ const ToolActivitySection = memo(function ToolActivitySection({
                 {label && (
                   <>
                     <span className="text-white/20 text-[12px]">·</span>
-                    <span className="font-mono text-[11px] leading-[22px] text-white/50 truncate max-w-[240px] bg-white/[0.05] rounded px-1">
+                    <span className="font-mono text-[11px] leading-[22px] text-white/50 truncate max-w-[240px]">
                       {label}
                     </span>
                   </>
@@ -1062,12 +1062,12 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
 
         if (segment.kind === "prose") {
           return (
-            <p
+            <div
               key={`prose-${i}`}
-              className="text-[13px] leading-[22px] text-white/70 py-0.5"
+              className="text-[13px] leading-[22px] text-white/70 py-0.5 overflow-hidden"
             >
-              {segment.content}
-            </p>
+              <MarkdownContent content={segment.content} />
+            </div>
           );
         }
 
