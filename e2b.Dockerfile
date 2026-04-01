@@ -84,6 +84,8 @@ RUN cat > /opt/claude-nexity/package.json << 'EOF'
     "wrap-ansi": "*",
     "ws": "*",
     "fflate": "*",
+    "sharp": "*",
+    "yaml": "*",
     "xss": "*",
     "zod": "*"
   }
@@ -163,11 +165,17 @@ RUN cd /opt/claude-nexity && for f in \
       wizard/types.ts \
       ink/global.d.ts \
       ink/devtools.ts \
-      services/contextCollapse/index.ts; \
+      services/contextCollapse/index.ts \
+      services/compact/snipCompact.ts \
+      services/compact/cachedMicrocompact.ts; \
     do \
       mkdir -p "$(dirname "$f")"; \
       [ -f "$f" ] || printf 'export {};\n' > "$f"; \
     done
+
+# Stub missing text/asset files
+RUN mkdir -p /opt/claude-nexity/utils/ultraplan && \
+    touch /opt/claude-nexity/utils/ultraplan/prompt.txt
 
 # Stub native addons that can't be installed on Linux
 RUN for pkg in modifiers-napi color-diff-napi; do \
