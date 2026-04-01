@@ -149,7 +149,7 @@ export async function* runSandbox(
     yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim()}`, ts: Date.now() };
 
     const proc = await sandbox.commands.run(
-      `claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)"`,
+      `claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)" 2>/tmp/claude-stderr.txt; echo "EXIT:$?" >> /tmp/claude-stderr.txt; cat /tmp/claude-stderr.txt`,
       {
         timeoutMs,
         envs: {
@@ -164,8 +164,8 @@ export async function* runSandbox(
     }
 
     if (proc.exitCode !== 0) {
-      const errMsg = proc.stderr?.trim() || `Exit code ${proc.exitCode}`;
-      yield { type: "error", content: errMsg, ts: Date.now() };
+      const errMsg = proc.stderr?.trim() || proc.stdout?.trim() || `Exit code ${proc.exitCode}`;
+      yield { type: "error", content: `[exit ${proc.exitCode}] ${errMsg}`, ts: Date.now() };
     }
 
     yield { type: "done", content: "Sandbox execution complete.", ts: Date.now() };
