@@ -155,6 +155,7 @@ export async function* runSandbox(
         envs: {
           ANTHROPIC_API_KEY: opts.anthropicApiKey,
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          CI: "1",
         },
       }
     );
