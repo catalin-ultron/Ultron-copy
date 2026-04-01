@@ -83,6 +83,7 @@ RUN cat > /opt/claude-nexity/package.json << 'EOF'
     "vscode-languageserver-types": "*",
     "wrap-ansi": "*",
     "ws": "*",
+    "fflate": "*",
     "xss": "*",
     "zod": "*"
   }
@@ -159,10 +160,21 @@ RUN cd /opt/claude-nexity && for f in \
       ui/option.ts \
       utils/filePersistence/types.ts \
       utils/secureStorage/types.ts \
-      wizard/types.ts; \
+      wizard/types.ts \
+      ink/global.d.ts \
+      ink/devtools.ts \
+      services/contextCollapse/index.ts; \
     do \
       mkdir -p "$(dirname "$f")"; \
       [ -f "$f" ] || printf 'export {};\n' > "$f"; \
+    done
+
+# Stub native addons that can't be installed on Linux
+RUN for pkg in modifiers-napi color-diff-napi; do \
+      dir="/opt/claude-nexity/node_modules/$pkg"; \
+      mkdir -p "$dir"; \
+      echo "{\"name\":\"$pkg\",\"version\":\"0.0.1\",\"main\":\"index.js\"}" > "$dir/package.json"; \
+      echo "module.exports={};" > "$dir/index.js"; \
     done
 
 # Stub jsx and generated files with different extensions
@@ -226,5 +238,14 @@ RUN for pkg in \
     echo "module.exports={};" > "$dir/index.js"; \
   done
 
-RUN printf '#!/bin/bash\nexec /usr/local/bin/bun run /opt/claude-nexity/entrypoints/cli.tsx "$@"\n' \
+# Build a self-contained bundle (same as shou@dev's cli.js)
+RUN cd /opt/claude-nexity && \
+    bun build entrypoints/cli.tsx \
+      --outfile cli.js \
+      --target node \
+      --external modifiers-napi \
+      --external color-diff-napi \
+    2>&1 | tail -20
+
+RUN printf '#!/bin/bash\nexec /usr/local/bin/bun /opt/claude-nexity/cli.js "$@"\n' \
     > /usr/local/bin/claude && chmod +x /usr/local/bin/claude
