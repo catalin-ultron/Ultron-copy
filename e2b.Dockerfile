@@ -253,6 +253,11 @@ RUN cd /opt/claude-nexity && \
       --target node \
       --external modifiers-napi \
       --external color-diff-napi \
+      --external "@opentelemetry/exporter-logs-otlp-proto" \
+      --external "@opentelemetry/exporter-trace-otlp-grpc" \
+      --external "@opentelemetry/exporter-trace-otlp-http" \
+      --external "@opentelemetry/exporter-trace-otlp-proto" \
+      --external "@opentelemetry/exporter-logs-otlp-http" \
     2>&1 | tail -20
 
 RUN printf '#!/bin/bash\nexec /usr/local/bin/bun /opt/claude-nexity/cli.js "$@"\n' \
