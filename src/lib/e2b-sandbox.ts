@@ -141,15 +141,15 @@ export async function* runSandbox(
     // Write task to a file to avoid shell escaping issues
     await sandbox.files.write("/tmp/task.txt", opts.task);
 
-    // Diagnostic: check what's actually in the sandbox before running
+    // Diagnostic: run bun directly to surface the real error
     const diagProc = await sandbox.commands.run(
-      `echo "=== DIAG ===" && which claude 2>&1 || echo "claude not in PATH" && ls -la /usr/local/bin/claude 2>&1 && ls -la /opt/claude-nexity.js 2>&1 && ls -la /usr/local/bin/bun 2>&1 && npm root -g 2>&1 && ls -la "$(npm root -g)/@anthropic-ai/claude-code/src/entrypoints/cli.tsx" 2>&1`,
+      `bun --version 2>&1 && echo "---" && ls /opt/claude-nexity/tools/TungstenTool/ 2>&1 && echo "---" && timeout 15 bun run /opt/claude-nexity/entrypoints/cli.tsx --help 2>&1 | head -20; echo "BUN_EXIT:$?"`,
       { timeoutMs: 30000 }
     );
-    yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim()}`, ts: Date.now() };
+    yield { type: "error", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim() || "(empty)"}`, ts: Date.now() };
 
     const proc = await sandbox.commands.run(
-      `claude --print --dangerously-skip-permissions --output-format text "$(cat /tmp/task.txt)" 2>&1`,
+      `claude --print --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" 2>&1`,
       {
         timeoutMs,
         envs: {
