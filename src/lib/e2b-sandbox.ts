@@ -148,17 +148,12 @@ export async function* runSandbox(
     );
     yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim() || "(empty)"}`, ts: Date.now() };
 
+    // Write API key to a file so it can be referenced inline without shell escaping issues
+    await sandbox.files.write("/tmp/apikey", opts.anthropicApiKey);
+
     const proc = await sandbox.commands.run(
-      `claude --print --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" 2>&1`,
-      {
-        timeoutMs,
-        envs: {
-          ANTHROPIC_API_KEY: opts.anthropicApiKey,
-          CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
-          CI: "1",
-          IS_SANDBOX: "1",   // bypasses the root/sudo block
-        },
-      }
+      `ANTHROPIC_API_KEY=$(cat /tmp/apikey) CI=1 IS_SANDBOX=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --print --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" 2>&1`,
+      { timeoutMs }
     );
 
     if (proc.stdout?.trim()) {
