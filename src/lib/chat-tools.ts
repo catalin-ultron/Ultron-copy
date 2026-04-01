@@ -1713,13 +1713,94 @@ export const CHAT_TOOLS = [
       },
     },
   },
-  // ── Complex Execution Engine ──
+  // ── Typed Sandbox Tools ──
+  {
+    type: "function" as const,
+    function: {
+      name: "code_task",
+      description:
+        "Write, run, test, or debug code in a real cloud environment. Creates files, installs packages, executes scripts, runs tests. Use for any programming task that needs actual execution.",
+      parameters: {
+        type: "object",
+        properties: {
+          task: { type: "string", description: "Detailed coding task description." },
+          language: { type: "string", description: "Primary language (optional hint)." },
+        },
+        required: ["task"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "research_task",
+      description:
+        "Web research, document analysis, fact-checking, competitive research. Returns structured findings with citations. Use when deep multi-source research is needed.",
+      parameters: {
+        type: "object",
+        properties: {
+          task: { type: "string", description: "Research question or goal." },
+          depth: { type: "string", enum: ["quick", "deep"], description: "quick = fast scan, deep = thorough multi-source." },
+        },
+        required: ["task"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "data_task",
+      description:
+        "Data analysis, CSV/JSON processing, statistical analysis. Writes and executes analysis scripts in the sandbox.",
+      parameters: {
+        type: "object",
+        properties: {
+          task: { type: "string", description: "Analysis goal." },
+          data: { type: "string", description: "Inline data or description of what to analyze." },
+        },
+        required: ["task"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "multi_agent_task",
+      description:
+        "Complex tasks that benefit from parallel sub-agents. The sandbox orchestrator breaks the goal into sub-tasks and runs them in parallel. Use for large projects.",
+      parameters: {
+        type: "object",
+        properties: {
+          task: { type: "string", description: "High-level goal to decompose into sub-agents." },
+          max_agents: { type: "number", description: "Max parallel sub-agents (default 3)." },
+        },
+        required: ["task"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "deploy_task",
+      description:
+        "Deploy code, manage GitHub repos, push to Vercel, manage infrastructure. Requires deployment credentials.",
+      parameters: {
+        type: "object",
+        properties: {
+          task: { type: "string", description: "Deployment goal." },
+          github_token: { type: "string", description: "GitHub PAT if needed." },
+        },
+        required: ["task"],
+      },
+    },
+  },
+  // ── Complex Execution Engine (generic fallback) ──
   {
     type: "function" as const,
     function: {
       name: "complex_execution",
       description:
-        "Run a complex autonomous task in a cloud sandbox with Claude Code CLI. Only use this for multi-step missions that require actually running code in a real environment: e.g. cloning a repo and making changes, running scripts that produce side effects, autonomous coding missions over many files, or tasks explicitly requiring sandbox execution. Do NOT use for writing code snippets, explaining code, answering questions, or simple one-off scripts that don't need to be executed.",
+        "Generic fallback for sandbox execution that doesn't fit code_task / research_task / data_task / deploy_task / multi_agent_task. Run a complex autonomous task in a cloud sandbox with Claude Code CLI. Only use this when none of the specialized tools apply.",
       parameters: {
         type: "object",
         properties: {
@@ -1966,6 +2047,16 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       if (action === "update") return "Updating deal";
       return "Listing deals";
     }
+    case "code_task":
+      return `Coding: "${((args.task as string) || "").slice(0, 50)}..."`;
+    case "research_task":
+      return `Researching: "${((args.task as string) || "").slice(0, 50)}..."`;
+    case "data_task":
+      return `Analyzing data: "${((args.task as string) || "").slice(0, 50)}..."`;
+    case "multi_agent_task":
+      return `Running parallel agents: "${((args.task as string) || "").slice(0, 50)}..."`;
+    case "deploy_task":
+      return `Deploying: "${((args.task as string) || "").slice(0, 50)}..."`;
     case "complex_execution":
       return `Running in sandbox: "${((args.task as string) || "").slice(0, 50)}..."`;
     default:
@@ -3070,25 +3161,69 @@ async function _executeTool(
       if (!ctx) return "Internal error: no database context.";
       return crmManageDeals(ctx, args);
     }
+    case "code_task":
+    case "research_task":
+    case "data_task":
+    case "multi_agent_task":
+    case "deploy_task":
     case "complex_execution": {
       const task = (args.task as string) || "";
-      if (!task) return "Error: task is required for complex_execution.";
-      if (!process.env.E2B_API_KEY) return "Error: E2B sandbox not configured. Ask the user to set E2B_API_KEY in environment variables.";
+      if (!task) return "Error: task is required.";
+      if (!process.env.E2B_API_KEY) return "Error: E2B sandbox not configured.";
+
+      const preambles: Record<string, string> = {
+        code_task: "You are a senior software engineer. Write clean, tested, production-ready code. Save important outputs with the ultron MCP save_artifact tool.",
+        research_task: `You are a research analyst. Find, verify, and synthesize information from multiple sources. Always cite URLs. Depth: ${(args.depth as string) || "deep"}.`,
+        data_task: "You are a data analyst. Process data, generate insights, run analysis scripts. Save results with save_artifact.",
+        multi_agent_task: `You are an orchestrator. Break this task into parallel sub-tasks using the Task tool to spawn sub-agents for each. Combine results at the end. Max agents: ${(args.max_agents as number) || 3}.`,
+        deploy_task: "You are a DevOps engineer. Handle deployments, git operations, and infrastructure changes carefully.",
+        complex_execution: "",
+      };
+
+      const preamble = preambles[name];
+      const fullTask = preamble ? `${preamble}\n\n---\n\n${task}` : task;
+
       try {
         const { runSandboxCollect } = await import("@/lib/e2b-sandbox");
-        const mcpServersRaw = args.mcp_servers;
-        const mcpServers: Record<string, { command: string; args?: string[]; env?: Record<string, string> }> | undefined =
-          typeof mcpServersRaw === "string"
-            ? (() => { try { return JSON.parse(mcpServersRaw); } catch { return undefined; } })()
-            : (mcpServersRaw as Record<string, { command: string; args?: string[]; env?: Record<string, string> }>) || undefined;
         const anthropicApiKey = process.env.ANTHROPIC_API_KEY || "";
         if (!anthropicApiKey) return "Error: ANTHROPIC_API_KEY not configured for sandbox execution.";
+
+        // Resolve workspace_code from user profile for Ultron MCP auth
+        let workspaceCode = (args._workspace_code as string) || "";
+        if (!workspaceCode && ctx) {
+          const { data: profile } = await ctx.supabase
+            .from("profiles")
+            .select("workspace_code")
+            .eq("id", ctx.userId)
+            .single();
+          workspaceCode = profile?.workspace_code || "";
+        }
+
+        const ultronMcpUrl = process.env.NEXT_PUBLIC_APP_URL
+          ? `${process.env.NEXT_PUBLIC_APP_URL}/api/mcp`
+          : undefined;
+
+        // For deploy_task: pass github token as extra MCP server if provided
+        const mcpServers = name === "deploy_task" && args.github_token
+          ? {
+              github: {
+                command: "npx",
+                args: ["-y", "@modelcontextprotocol/server-github"],
+                env: { GITHUB_TOKEN: args.github_token as string },
+              },
+            }
+          : undefined;
+
         const { text, error } = await runSandboxCollect({
-          task,
+          task: fullTask,
           anthropicApiKey,
+          workspaceCode,
+          ultronMcpUrl,
+          ultronMcpSecret: process.env.WEBHOOK_SECRET,
           mcpServers,
         });
-        if (error) return `Sandbox completed with error: ${error}\n\nPartial output:\n${text}`;
+
+        if (error) return `Sandbox completed with error: ${error}\n\nOutput:\n${text}`;
         return text || "Sandbox execution completed with no output.";
       } catch (err) {
         return `Sandbox execution failed: ${err instanceof Error ? err.message : String(err)}`;

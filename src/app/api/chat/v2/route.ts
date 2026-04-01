@@ -700,6 +700,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "run_mission", "lookup_leads", "get_company_profile", "get_tasks",
       "get_pipeline_stats", "calculate", "scrape_website", "browser_action",
       "verify_email", "generate_document", "complex_execution",
+      "code_task", "research_task", "data_task", "multi_agent_task", "deploy_task",
     ]);
 
     // Category → tool names mapping for context-based inclusion
@@ -1215,6 +1216,9 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   args._conversation_id = convId || "";
                   args._workspace_code = profile?.workspace_code || "";
                 }
+                if (["code_task", "research_task", "data_task", "multi_agent_task", "deploy_task", "complex_execution"].includes(tb.name!)) {
+                  args._workspace_code = profile?.workspace_code || "";
+                }
                 const statusLabel = isMcpTool(tb.name!)
                   ? getMcpToolStatusLabel(tb.name!, args)
                   : getToolStatusLabel(tb.name!, args);
@@ -1228,6 +1232,9 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   const args = (tb.input || {}) as Record<string, unknown>;
                   if (tb.name === "run_mission") {
                     args._conversation_id = convId || "";
+                    args._workspace_code = profile?.workspace_code || "";
+                  }
+                  if (["code_task", "research_task", "data_task", "multi_agent_task", "deploy_task", "complex_execution"].includes(tb.name!)) {
                     args._workspace_code = profile?.workspace_code || "";
                   }
 
@@ -1307,7 +1314,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                 const MAX_TOOL_RESULT_CHARS =
                   tb.name === "run_skill" && isAgentRequest ? 16000 :
                   tb.name === "run_skill" ? 8000 :
-                  tb.name === "complex_execution" ? 16000 :
+                  ["complex_execution", "code_task", "research_task", "data_task", "multi_agent_task", "deploy_task"].includes(tb.name!) ? 16000 :
                   1500;
                 const truncatedResult = toolResultForModel.length > MAX_TOOL_RESULT_CHARS
                   ? toolResultForModel.slice(0, MAX_TOOL_RESULT_CHARS) + "\n...[truncated]"

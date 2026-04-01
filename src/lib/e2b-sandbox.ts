@@ -14,14 +14,25 @@ export interface SandboxOptions {
   task: string;
   /** Anthropic API key for Claude Code CLI */
   anthropicApiKey: string;
+  /** LLM provider — "anthropic" (default) or "moonshot" for Kimi K2 */
+  provider?: "anthropic" | "moonshot";
   /** Optional E2B template ID (defaults to env) */
   templateId?: string;
   /** Optional timeout in ms (default 5 min) */
   timeoutMs?: number;
-  /** Optional MCP server configs to inject */
+  /** Optional additional MCP server configs (stdio or http) */
   mcpServers?: Record<string, McpServerConfig>;
+  /** Workspace code for Ultron MCP auth */
+  workspaceCode?: string;
+  /** Task ID for linking L-tree nodes */
+  taskId?: string;
+  /** Ultron MCP endpoint URL (e.g. https://yourdomain.com/api/mcp) */
+  ultronMcpUrl?: string;
+  /** Secret for Ultron MCP auth */
+  ultronMcpSecret?: string;
 }
 
+/** stdio MCP server config */
 export interface McpServerConfig {
   command: string;
   args?: string[];
@@ -37,13 +48,24 @@ export interface SandboxEvent {
   ts: number;
 }
 
+// ─── Helpers ────────────────────────────────────────────────────────────────
+
+function stripEmojis(str: string): string {
+  return str
+    .replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, "") // surrogate pairs (emoji above U+FFFF)
+    .replace(/[\u2600-\u27BF]/g, "")                 // misc symbols & dingbats
+    .replace(/[\uFE00-\uFE0F]/g, "")                 // variation selectors
+    .trim();
+}
+
 // ─── Claude Code output parser ──────────────────────────────────────────────
 
 /**
- * Parse streaming JSON-line output from `claude --output-format stream-json`.
- * Each line is a JSON object with a `type` field.
+ * Parse a single streaming JSON line from `claude --output-format stream-json --verbose`.
+ * Returns one event, an array of events (assistant block with multiple content types),
+ * or null if the line produces nothing useful.
  */
-export function parseClaudeStreamLine(line: string): SandboxEvent | null {
+export function parseClaudeStreamLine(line: string): SandboxEvent | SandboxEvent[] | null {
   if (!line.trim()) return null;
 
   try {
@@ -51,35 +73,40 @@ export function parseClaudeStreamLine(line: string): SandboxEvent | null {
 
     switch (obj.type) {
       case "system":
-        return { type: "status", content: obj.message ?? obj.subtype ?? "system", ts: Date.now() };
-
-      case "assistant": {
-        // assistant text content — message is an object with a .content array
-        const contentBlocks = Array.isArray(obj.message?.content)
-          ? obj.message.content
-          : Array.isArray(obj.message)
-            ? obj.message
-            : [];
-        const text = contentBlocks
-          .filter((b: { type: string }) => b.type === "text")
-          .map((b: { text: string }) => b.text)
-          .join("");
-        if (!text) return null;
-        return { type: "text", content: text, ts: Date.now() };
-      }
-
-      case "tool_use":
         return {
-          type: "tool_use",
-          content: JSON.stringify(obj.input ?? {}),
-          toolName: obj.name ?? "unknown",
+          type: "status",
+          content: typeof obj.message === "string" ? obj.message : (obj.subtype ?? "system"),
           ts: Date.now(),
         };
+
+      case "assistant": {
+        // stream-json format: obj.message = { content: [{type:"text"|"tool_use", ...}] }
+        const blocks = obj.message?.content;
+        if (!Array.isArray(blocks)) return null;
+
+        const events: SandboxEvent[] = [];
+        for (const block of blocks) {
+          if (block.type === "text" && block.text?.trim()) {
+            events.push({ type: "text", content: stripEmojis(block.text), ts: Date.now() });
+          } else if (block.type === "tool_use") {
+            events.push({
+              type: "tool_use",
+              content: JSON.stringify(block.input ?? {}),
+              toolName: block.name ?? "unknown",
+              ts: Date.now(),
+            });
+          }
+        }
+        if (events.length === 0) return null;
+        return events.length === 1 ? events[0] : events;
+      }
 
       case "tool_result":
         return {
           type: "tool_result",
-          content: typeof obj.content === "string" ? obj.content : JSON.stringify(obj.content ?? ""),
+          content: typeof obj.content === "string"
+            ? obj.content
+            : JSON.stringify(obj.content ?? ""),
           toolName: obj.name ?? "unknown",
           ts: Date.now(),
         };
@@ -87,7 +114,9 @@ export function parseClaudeStreamLine(line: string): SandboxEvent | null {
       case "result":
         return {
           type: "done",
-          content: typeof obj.result === "string" ? obj.result : JSON.stringify(obj.result ?? ""),
+          content: typeof obj.result === "string"
+            ? stripEmojis(obj.result)
+            : JSON.stringify(obj.result ?? ""),
           ts: Date.now(),
         };
 
@@ -98,15 +127,11 @@ export function parseClaudeStreamLine(line: string): SandboxEvent | null {
         return null;
     }
   } catch {
-    // Not JSON — treat as raw text output
-    return { type: "text", content: line, ts: Date.now() };
+    // Not JSON — treat as raw text (e.g. startup warnings)
+    const trimmed = line.trim();
+    if (!trimmed) return null;
+    return { type: "text", content: trimmed, ts: Date.now() };
   }
-}
-
-// ─── MCP config writer ─────────────────────────────────────────────────────
-
-function buildMcpConfigJson(servers: Record<string, McpServerConfig>): string {
-  return JSON.stringify({ mcpServers: servers }, null, 2);
 }
 
 // ─── Sandbox runner ─────────────────────────────────────────────────────────
@@ -129,12 +154,40 @@ export async function* runSandbox(
   });
 
   try {
-    // Write MCP config if servers are provided
-    if (opts.mcpServers && Object.keys(opts.mcpServers).length > 0) {
-      yield { type: "status", content: "Configuring MCP servers...", ts: Date.now() };
-      const mcpJson = buildMcpConfigJson(opts.mcpServers);
-      await sandbox.files.write("/home/user/.claude.json", mcpJson);
+    // Ensure .claude dir exists
+    await sandbox.commands.run("mkdir -p /home/user/.claude", { timeoutMs: 5000 });
+
+    // Build MCP config: always include context7 + ultron (if URL provided) + user MCPs
+    const mcpServers: Record<string, unknown> = {
+      context7: {
+        type: "http",
+        url: "https://mcp.context7.com/mcp",
+      },
+    };
+
+    if (opts.ultronMcpUrl) {
+      mcpServers.ultron = {
+        type: "http",
+        url: opts.ultronMcpUrl,
+        headers: {
+          authorization: `Bearer ${opts.ultronMcpSecret || ""}`,
+          "x-mcp-secret": opts.ultronMcpSecret || "",
+        },
+      };
     }
+
+    // Merge user-provided stdio MCPs
+    if (opts.mcpServers) {
+      for (const [name, cfg] of Object.entries(opts.mcpServers)) {
+        mcpServers[name] = cfg;
+      }
+    }
+
+    yield { type: "status", content: "Configuring MCP servers...", ts: Date.now() };
+    await sandbox.files.write(
+      "/home/user/.claude.json",
+      JSON.stringify({ mcpServers }, null, 2)
+    );
 
     yield { type: "status", content: "Running Execution Engine...", ts: Date.now() };
 
@@ -148,18 +201,28 @@ export async function* runSandbox(
     );
     yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim() || "(empty)"}`, ts: Date.now() };
 
-    // Write API key to a file so it can be referenced inline without shell escaping issues
+    // Write API key to file — avoids shell escaping issues with inline env vars
     await sandbox.files.write("/tmp/apikey", opts.anthropicApiKey);
 
+    // Build env prefix for the command (provider-aware)
+    const envPrefix = opts.provider === "moonshot"
+      ? `ANTHROPIC_AUTH_TOKEN=$(cat /tmp/apikey) ANTHROPIC_BASE_URL=https://api.moonshot.ai/anthropic`
+      : `ANTHROPIC_API_KEY=$(cat /tmp/apikey)`;
+
     const proc = await sandbox.commands.run(
-      `ANTHROPIC_API_KEY=$(cat /tmp/apikey) CI=1 IS_SANDBOX=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --print --verbose --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" < /dev/null 2>&1`,
+      `${envPrefix} CI=1 IS_SANDBOX=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --print --verbose --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" < /dev/null 2>&1`,
       { timeoutMs }
     );
 
     if (proc.stdout?.trim()) {
       for (const line of proc.stdout.split("\n")) {
-        const event = parseClaudeStreamLine(line);
-        if (event) yield event;
+        const result = parseClaudeStreamLine(line);
+        if (!result) continue;
+        if (Array.isArray(result)) {
+          for (const event of result) yield event;
+        } else {
+          yield result;
+        }
       }
     }
 

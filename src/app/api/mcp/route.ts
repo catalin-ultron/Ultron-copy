@@ -1,0 +1,249 @@
+/**
+ * Ultron MCP Server — Streamable HTTP transport (MCP spec 2025-03-26)
+ *
+ * Exposed to Claude Code running inside the E2B sandbox so it can call back
+ * into Ultron during execution: search the web, read/write user memory,
+ * save artifacts, create tasks, and pause to ask the user a question.
+ *
+ * Auth: Bearer token or x-mcp-secret header must match WEBHOOK_SECRET.
+ */
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
+import { z } from "zod";
+import { createClient } from "@supabase/supabase-js";
+
+// ─── Supabase admin client ───────────────────────────────────────────────────
+
+function getSupabase() {
+  return createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+}
+
+// ─── Auth check ──────────────────────────────────────────────────────────────
+
+function isAuthorized(request: Request): boolean {
+  const expected = process.env.WEBHOOK_SECRET;
+  if (!expected) return false;
+  const auth = request.headers.get("authorization");
+  const secret = request.headers.get("x-mcp-secret");
+  return auth === `Bearer ${expected}` || secret === expected;
+}
+
+// ─── Server builder ──────────────────────────────────────────────────────────
+
+function buildServer() {
+  const server = new McpServer({ name: "ultron", version: "1.0.0" });
+
+  // ── web_search ─────────────────────────────────────────────────────────────
+  server.tool(
+    "web_search",
+    "Search the web for current information. Returns titles, URLs, and snippets.",
+    { query: z.string(), num_results: z.number().optional() },
+    async ({ query, num_results = 5 }) => {
+      const key = process.env.BRAVE_API_KEY;
+      if (!key) return { content: [{ type: "text" as const, text: "Search not configured (no BRAVE_API_KEY)." }] };
+
+      const res = await fetch(
+        `https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(query)}&count=${num_results}&extra_snippets=true`,
+        { headers: { Accept: "application/json", "X-Subscription-Token": key } }
+      );
+      const data = await res.json();
+      const results = (data.web?.results ?? [])
+        .map((r: { title: string; url: string; extra_snippets?: string[]; description?: string }) =>
+          `**${r.title}**\n${r.url}\n${r.extra_snippets?.[0] ?? r.description ?? ""}`
+        )
+        .join("\n\n");
+      return { content: [{ type: "text" as const, text: results || "No results found." }] };
+    }
+  );
+
+  // ── get_user_context ───────────────────────────────────────────────────────
+  server.tool(
+    "get_user_context",
+    "Returns the user's business profile and workspace context. Call at the start of every session.",
+    { workspace_code: z.string() },
+    async ({ workspace_code }) => {
+      const supabase = getSupabase();
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("full_name, business_name, business_description, icp_description, platforms, voice_tone, industry, strategy, competitors")
+        .eq("workspace_code", workspace_code)
+        .single();
+      return { content: [{ type: "text" as const, text: JSON.stringify(profile ?? {}, null, 2) }] };
+    }
+  );
+
+  // ── save_artifact ──────────────────────────────────────────────────────────
+  server.tool(
+    "save_artifact",
+    "Save a file, code snippet, or document output back to the user's Ultron workspace.",
+    {
+      workspace_code: z.string(),
+      task_id: z.string().optional(),
+      name: z.string(),
+      type: z.enum(["code", "file", "data", "markdown", "url"]),
+      content: z.string(),
+      language: z.string().optional(),
+    },
+    async (args) => {
+      const supabase = getSupabase();
+      const { data, error } = await supabase
+        .from("sandbox_artifacts")
+        .insert({
+          workspace_code: args.workspace_code,
+          task_id: args.task_id ?? null,
+          name: args.name,
+          type: args.type,
+          content: args.content,
+          language: args.language ?? null,
+        })
+        .select("id")
+        .single();
+      if (error) return { content: [{ type: "text" as const, text: `Error saving artifact: ${error.message}` }] };
+      return { content: [{ type: "text" as const, text: `Artifact saved. ID: ${data.id}` }] };
+    }
+  );
+
+  // ── create_task ────────────────────────────────────────────────────────────
+  server.tool(
+    "create_task",
+    "Create a task or sub-task in the user's Ultron workspace.",
+    {
+      workspace_code: z.string(),
+      parent_task_id: z.string().optional(),
+      title: z.string(),
+      description: z.string().optional(),
+      priority: z.enum(["low", "medium", "high"]).optional(),
+    },
+    async (args) => {
+      const supabase = getSupabase();
+      const { data, error } = await supabase
+        .from("tasks")
+        .insert({
+          workspace_code: args.workspace_code,
+          parent_id: args.parent_task_id ?? null,
+          title: args.title,
+          description: args.description ?? null,
+          priority: args.priority ?? "medium",
+          status: "pending",
+          source: "sandbox",
+        })
+        .select("id")
+        .single();
+      if (error) return { content: [{ type: "text" as const, text: `Error creating task: ${error.message}` }] };
+      return { content: [{ type: "text" as const, text: `Task created. ID: ${data.id}` }] };
+    }
+  );
+
+  // ── save_memory ────────────────────────────────────────────────────────────
+  server.tool(
+    "save_memory",
+    "Persist a key/value fact to the user's persistent agent memory. Upserts on (workspace_code, key).",
+    {
+      workspace_code: z.string(),
+      key: z.string(),
+      value: z.string(),
+      category: z.string().optional(),
+    },
+    async (args) => {
+      const supabase = getSupabase();
+      const { error } = await supabase.from("agent_memory").upsert(
+        {
+          workspace_code: args.workspace_code,
+          key: args.key,
+          value: args.value,
+          category: args.category ?? "general",
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "workspace_code,key" }
+      );
+      if (error) return { content: [{ type: "text" as const, text: `Error saving memory: ${error.message}` }] };
+      return { content: [{ type: "text" as const, text: "Memory saved." }] };
+    }
+  );
+
+  // ── pause_and_ask ──────────────────────────────────────────────────────────
+  // Writes a pending question to Supabase and polls for an answer.
+  // Max poll window is 25s (serverless-safe). If unanswered, returns the
+  // question ID so the sandbox can call again on the next attempt.
+  server.tool(
+    "pause_and_ask",
+    "Pause execution and ask the user a question. Polls up to 25s for an answer. If none, call again with the same question_id to keep waiting.",
+    {
+      workspace_code: z.string(),
+      task_id: z.string(),
+      question: z.string(),
+      options: z.array(z.string()).optional(),
+      question_id: z.string().optional(),
+    },
+    async (args) => {
+      const supabase = getSupabase();
+      let questionId = args.question_id;
+
+      // Create the question if this is the first call
+      if (!questionId) {
+        const { data: q, error } = await supabase
+          .from("sandbox_questions")
+          .insert({
+            workspace_code: args.workspace_code,
+            task_id: args.task_id,
+            question: args.question,
+            options: args.options ?? null,
+            status: "pending",
+          })
+          .select("id")
+          .single();
+        if (error || !q) return { content: [{ type: "text" as const, text: `Error creating question: ${error?.message}` }] };
+        questionId = q.id;
+      }
+
+      // Poll for up to 25s
+      const deadline = Date.now() + 25_000;
+      while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 3000));
+        const { data: answered } = await supabase
+          .from("sandbox_questions")
+          .select("answer, status")
+          .eq("id", questionId)
+          .eq("status", "answered")
+          .single();
+        if (answered?.answer) {
+          return { content: [{ type: "text" as const, text: answered.answer }] };
+        }
+      }
+
+      return {
+        content: [{
+          type: "text" as const,
+          text: `Question pending (question_id: ${questionId}). Call pause_and_ask again with question_id="${questionId}" to check for the user's answer.`,
+        }],
+      };
+    }
+  );
+
+  return server;
+}
+
+// ─── Route handlers ──────────────────────────────────────────────────────────
+
+export async function POST(request: Request) {
+  if (!isAuthorized(request)) return new Response("Unauthorized", { status: 401 });
+  const server = buildServer();
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  await server.connect(transport);
+  return transport.handleRequest(request);
+}
+
+export async function GET(request: Request) {
+  if (!isAuthorized(request)) return new Response("Unauthorized", { status: 401 });
+  const server = buildServer();
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined });
+  await server.connect(transport);
+  return transport.handleRequest(request);
+}
