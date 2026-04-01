@@ -106,6 +106,26 @@ function buildServer() {
         .select("id")
         .single();
       if (error) return { content: [{ type: "text" as const, text: `Error saving artifact: ${error.message}` }] };
+
+      // Mirror to agent_memories so it shows in the Brain tab
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("workspace_code", args.workspace_code)
+          .single();
+        if (profile?.id) {
+          const { addMemory } = await import("@/lib/agentMemory");
+          const preview = args.content.slice(0, 500).replace(/\s+/g, " ").trim();
+          const memText = `${args.name}\n\nType: ${args.type}${args.language ? ` (${args.language})` : ""} · Saved by sandbox\n\n${preview}${args.content.length > 500 ? "…" : ""}`;
+          const nameTags = args.name.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter(w => w.length > 2).slice(0, 4);
+          const tags = ["artifact", "sandbox", args.type, ...nameTags];
+          await addMemory("SANDBOX", memText, tags, { artifact_id: data.id, workspace_code: args.workspace_code, name: args.name, type: args.type }, profile.id);
+        }
+      } catch (e) {
+        console.warn("[mcp/save_artifact] Brain mirror failed:", e);
+      }
+
       return { content: [{ type: "text" as const, text: `Artifact saved. ID: ${data.id}` }] };
     }
   );
@@ -164,6 +184,26 @@ function buildServer() {
         { onConflict: "workspace_code,key" }
       );
       if (error) return { content: [{ type: "text" as const, text: `Error saving memory: ${error.message}` }] };
+
+      // Mirror to agent_memories so it appears in the Brain tab
+      try {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("workspace_code", args.workspace_code)
+          .single();
+        if (profile?.id) {
+          const { addMemory } = await import("@/lib/agentMemory");
+          const memText = `${args.key}\n\n${args.value}`;
+          const category = args.category ?? "general";
+          const categoryTags = category.split(/[,\s]+/).map(t => t.toLowerCase().trim()).filter(Boolean);
+          const tags = ["sandbox", ...categoryTags];
+          await addMemory("SANDBOX", memText, tags, { workspace_code: args.workspace_code, key: args.key, category }, profile.id);
+        }
+      } catch (e) {
+        console.warn("[mcp/save_memory] Brain mirror failed:", e);
+      }
+
       return { content: [{ type: "text" as const, text: "Memory saved." }] };
     }
   );
