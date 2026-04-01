@@ -6,6 +6,7 @@
  */
 
 import { Sandbox } from "@e2b/code-interpreter";
+import type { CommandHandle } from "e2b";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -332,26 +333,73 @@ export async function* runSandbox(
       ? `ANTHROPIC_API_KEY=$(cat /tmp/apikey) ANTHROPIC_BASE_URL=https://api.moonshot.ai/anthropic`
       : `ANTHROPIC_API_KEY=$(cat /tmp/apikey)`;
 
-    const proc = await sandbox.commands.run(
-      `${envPrefix} CI=1 IS_SANDBOX=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --print --verbose --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" < /dev/null 2>&1`,
-      { timeoutMs }
-    );
+    // ── Real-time streaming via onStdout callback ────────────────────────────
+    // We bridge the callback-based E2B API into the async generator using a
+    // simple push queue + promise resolver pattern.
+    const eventQueue: Array<SandboxEvent | null> = [];
+    let eventWaiter: (() => void) | null = null;
 
-    if (proc.stdout?.trim()) {
-      for (const line of proc.stdout.split("\n")) {
+    const pushEvent = (e: SandboxEvent | null) => {
+      eventQueue.push(e);
+      if (eventWaiter) {
+        const w = eventWaiter;
+        eventWaiter = null;
+        w();
+      }
+    };
+
+    // Line buffer: onStdout may deliver partial lines
+    let lineBuffer = "";
+    const onStdout = (data: string) => {
+      lineBuffer += data;
+      const lines = lineBuffer.split("\n");
+      lineBuffer = lines.pop() ?? "";
+      for (const line of lines) {
         const result = parseClaudeStreamLine(line);
         if (!result) continue;
-        if (Array.isArray(result)) {
-          for (const event of result) yield event;
-        } else {
-          yield result;
-        }
+        if (Array.isArray(result)) result.forEach(e => pushEvent(e));
+        else pushEvent(result);
       }
-    }
+    };
 
-    if (proc.exitCode !== 0) {
-      const errMsg = proc.stderr?.trim() || proc.stdout?.trim() || `Exit code ${proc.exitCode}`;
-      yield { type: "error", content: `[exit ${proc.exitCode}] ${errMsg}`, ts: Date.now() };
+    // Start command in background — returns immediately, streams via onStdout
+    const handle = await sandbox.commands.run(
+      `${envPrefix} CI=1 IS_SANDBOX=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --print --verbose --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" < /dev/null 2>&1`,
+      { timeoutMs, background: true, onStdout }
+    ) as unknown as CommandHandle;
+
+    // When process finishes: flush buffer, check exit code, signal end
+    handle.wait().then(result => {
+      if (lineBuffer.trim()) {
+        const r = parseClaudeStreamLine(lineBuffer);
+        if (r) {
+          if (Array.isArray(r)) r.forEach(e => pushEvent(e));
+          else pushEvent(r);
+        }
+        lineBuffer = "";
+      }
+      if (result.exitCode !== 0) {
+        const errMsg = (result as unknown as { stderr?: string; stdout?: string }).stderr?.trim()
+          || (result as unknown as { stdout?: string }).stdout?.trim()
+          || `Exit code ${result.exitCode}`;
+        pushEvent({ type: "error", content: `[exit ${result.exitCode}] ${errMsg}`, ts: Date.now() });
+      }
+      pushEvent(null); // signal end of stream
+    }).catch(err => {
+      pushEvent({ type: "error", content: err instanceof Error ? err.message : String(err), ts: Date.now() });
+      pushEvent(null);
+    });
+
+    // Yield events in real-time as they arrive from the sandbox
+    while (true) {
+      if (eventQueue.length > 0) {
+        const event = eventQueue.shift()!;
+        if (event === null) break; // process finished
+        yield event;
+      } else {
+        // Wait for next event to arrive
+        await new Promise<void>(r => { eventWaiter = r; });
+      }
     }
 
     yield { type: "done", content: "Sandbox execution complete.", ts: Date.now() };

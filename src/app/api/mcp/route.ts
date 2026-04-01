@@ -195,6 +195,30 @@ function buildServer() {
     }
   );
 
+  // ── report_progress ────────────────────────────────────────────────────────
+  // Lets the sandbox proactively push a status update back to Ultron mid-run.
+  // Stored in sandbox_questions with status="progress" so the client can poll.
+  server.tool(
+    "report_progress",
+    "Send a real-time progress update back to Ultron while working on a task. Call this regularly to let the user know what you are doing, what tools you used, what you found, etc. This appears live in the Ultron chat interface.",
+    {
+      workspace_code: z.string(),
+      message: z.string().describe("Short human-readable status message, e.g. 'Searching for competitors…' or 'Found 12 leads, filtering by ICP…'"),
+      task_id: z.string().optional(),
+    },
+    async (args) => {
+      const supabase = getSupabase();
+      await supabase.from("sandbox_questions").insert({
+        workspace_code: args.workspace_code,
+        task_id: args.task_id ?? null,
+        question: args.message,
+        status: "progress",
+        created_at: new Date().toISOString(),
+      });
+      return { content: [{ type: "text" as const, text: "Progress reported." }] };
+    }
+  );
+
   // ── pause_and_ask ──────────────────────────────────────────────────────────
   // Writes a pending question to Supabase and polls for an answer.
   // Max poll window is 25s (serverless-safe). If unanswered, returns the
