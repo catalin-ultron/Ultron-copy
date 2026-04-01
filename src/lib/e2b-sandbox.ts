@@ -47,6 +47,15 @@ export interface SandboxEvent {
   toolName?: string;
   /** Timestamp of the event */
   ts: number;
+  /** Cost in USD reported by Claude Code on the result event */
+  cost_usd?: number;
+  /** Token usage from the result event */
+  usage?: {
+    input_tokens?: number;
+    output_tokens?: number;
+    cache_read_input_tokens?: number;
+    cache_creation_input_tokens?: number;
+  };
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -122,6 +131,10 @@ export function parseClaudeStreamLine(line: string): SandboxEvent | SandboxEvent
             ? stripEmojis(obj.result)
             : JSON.stringify(obj.result ?? ""),
           ts: Date.now(),
+          cost_usd: typeof obj.cost_usd === "number" ? obj.cost_usd
+            : typeof obj.total_cost === "number" ? obj.total_cost
+            : undefined,
+          usage: obj.usage ?? undefined,
         };
 
       case "error":
@@ -148,7 +161,7 @@ export async function* runSandbox(
   opts: SandboxOptions
 ): AsyncGenerator<SandboxEvent> {
   const templateId = opts.templateId || process.env.E2B_TEMPLATE_ID || "ultron-claude-code";
-  const timeoutMs = opts.timeoutMs ?? 5 * 60 * 1000;
+  const timeoutMs = opts.timeoutMs ?? 20 * 60 * 1000; // 20 minutes default
 
   yield { type: "status", content: "Spinning up cloud sandbox...", ts: Date.now() };
 

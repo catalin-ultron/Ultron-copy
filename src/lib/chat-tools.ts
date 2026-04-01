@@ -3225,6 +3225,16 @@ async function _executeTool(
         const textParts: string[] = [];
         let errorMsg: string | undefined;
 
+        // Longer tasks get more time — research/complex can run 20+ min
+        const taskTimeouts: Record<string, number> = {
+          research_task: 25 * 60 * 1000,
+          complex_execution: 25 * 60 * 1000,
+          multi_agent_task: 25 * 60 * 1000,
+          code_task: 15 * 60 * 1000,
+          data_task: 15 * 60 * 1000,
+          deploy_task: 15 * 60 * 1000,
+        };
+
         for await (const event of runSandbox({
           task: fullTask,
           anthropicApiKey: sandboxApiKey,
@@ -3233,6 +3243,7 @@ async function _executeTool(
           ultronMcpUrl,
           ultronMcpSecret: process.env.WEBHOOK_SECRET,
           mcpServers,
+          timeoutMs: taskTimeouts[name] ?? 20 * 60 * 1000,
         })) {
           switch (event.type) {
             case "status":

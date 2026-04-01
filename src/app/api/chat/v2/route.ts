@@ -23,7 +23,7 @@ import { profileToPromptContext } from "@/lib/profile-presets";
 import { cascadeCompress } from "@/lib/skills/memory";
 
 export const runtime = "nodejs";
-export const maxDuration = 300;
+export const maxDuration = 800;
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
