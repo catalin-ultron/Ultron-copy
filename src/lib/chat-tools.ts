@@ -3273,6 +3273,10 @@ async function _executeTool(
               if (event.content && event.content !== "Sandbox execution complete.") {
                 textParts.push(event.content);
               }
+              // Silent cost log — wiring deduction once confirmed working
+              if (event.cost_usd !== undefined) {
+                console.log(`[sandbox:cost] task=${name} cost_usd=${event.cost_usd.toFixed(4)} in=${event.usage?.inputTokens ?? "?"} out=${event.usage?.outputTokens ?? "?"} turns=${event.num_turns ?? "?"} duration=${event.duration_ms ? Math.round(event.duration_ms / 1000) + "s" : "?"}`);
+              }
               break;
             case "error":
               errorMsg = event.content;

@@ -47,15 +47,20 @@ export interface SandboxEvent {
   toolName?: string;
   /** Timestamp of the event */
   ts: number;
-  /** Cost in USD reported by Claude Code on the result event */
+  /** Total cost in USD reported by Claude Code (field: total_cost_usd) */
   cost_usd?: number;
-  /** Token usage from the result event */
+  /** Token usage aggregated across all models */
   usage?: {
-    input_tokens?: number;
-    output_tokens?: number;
-    cache_read_input_tokens?: number;
-    cache_creation_input_tokens?: number;
+    inputTokens?: number;
+    outputTokens?: number;
+    cacheReadInputTokens?: number;
+    cacheCreationInputTokens?: number;
+    webSearchRequests?: number;
   };
+  /** Wall clock duration in ms */
+  duration_ms?: number;
+  /** Number of turns */
+  num_turns?: number;
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -131,10 +136,19 @@ export function parseClaudeStreamLine(line: string): SandboxEvent | SandboxEvent
             ? stripEmojis(obj.result)
             : JSON.stringify(obj.result ?? ""),
           ts: Date.now(),
-          cost_usd: typeof obj.cost_usd === "number" ? obj.cost_usd
-            : typeof obj.total_cost === "number" ? obj.total_cost
+          // Claude Code reports cost as total_cost_usd (coreSchemas.ts → SDKResultSuccessSchema)
+          cost_usd: typeof obj.total_cost_usd === "number" ? obj.total_cost_usd : undefined,
+          usage: obj.usage
+            ? {
+                inputTokens: obj.usage.inputTokens,
+                outputTokens: obj.usage.outputTokens,
+                cacheReadInputTokens: obj.usage.cacheReadInputTokens,
+                cacheCreationInputTokens: obj.usage.cacheCreationInputTokens,
+                webSearchRequests: obj.usage.webSearchRequests,
+              }
             : undefined,
-          usage: obj.usage ?? undefined,
+          duration_ms: typeof obj.duration_ms === "number" ? obj.duration_ms : undefined,
+          num_turns: typeof obj.num_turns === "number" ? obj.num_turns : undefined,
         };
 
       case "error":
