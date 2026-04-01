@@ -3185,8 +3185,9 @@ async function _executeTool(
 
       try {
         const { runSandbox } = await import("@/lib/e2b-sandbox");
-        const anthropicApiKey = process.env.ANTHROPIC_API_KEY || "";
-        if (!anthropicApiKey) return "Error: ANTHROPIC_API_KEY not configured for sandbox execution.";
+        // Sandbox uses Kimi K2 (Anthropic-compatible) — falls back to Anthropic key if KIMI not set
+        const sandboxApiKey = process.env.KIMI_API_KEY || process.env.ANTHROPIC_API_KEY || "";
+        if (!sandboxApiKey) return "Error: KIMI_API_KEY (or ANTHROPIC_API_KEY) not configured for sandbox execution.";
 
         // Resolve workspace_code from user profile for Ultron MCP auth
         let workspaceCode = (args._workspace_code as string) || "";
@@ -3219,7 +3220,8 @@ async function _executeTool(
 
         for await (const event of runSandbox({
           task: fullTask,
-          anthropicApiKey,
+          anthropicApiKey: sandboxApiKey,
+          provider: process.env.KIMI_API_KEY ? "moonshot" : "anthropic",
           workspaceCode,
           ultronMcpUrl,
           ultronMcpSecret: process.env.WEBHOOK_SECRET,

@@ -157,7 +157,8 @@ export async function* runSandbox(
     // Ensure .claude dir exists
     await sandbox.commands.run("mkdir -p /home/user/.claude", { timeoutMs: 5000 });
 
-    // Build MCP config: always include context7 + ultron (if URL provided) + user MCPs
+    // ── Build MCP config ─────────────────────────────────────────────────────
+    // HTTP MCPs (external services)
     const mcpServers: Record<string, unknown> = {
       context7: {
         type: "http",
@@ -176,7 +177,89 @@ export async function* runSandbox(
       };
     }
 
-    // Merge user-provided stdio MCPs
+    // Stdio MCPs (pre-installed in Docker image)
+    mcpServers.fetch = {
+      command: "npx",
+      args: ["-y", "@modelcontextprotocol/server-fetch"],
+    };
+    mcpServers.filesystem = {
+      command: "npx",
+      args: ["-y", "@modelcontextprotocol/server-filesystem", "/home/user", "/tmp"],
+    };
+    mcpServers.memory = {
+      command: "npx",
+      args: ["-y", "@modelcontextprotocol/server-memory"],
+    };
+    mcpServers.puppeteer = {
+      command: "npx",
+      args: ["-y", "@modelcontextprotocol/server-puppeteer"],
+      env: { PUPPETEER_EXECUTABLE_PATH: "/usr/bin/chromium" },
+    };
+
+    // GitHub MCP — only if token available
+    if (process.env.GITHUB_TOKEN) {
+      mcpServers.github = {
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-github"],
+        env: { GITHUB_TOKEN: process.env.GITHUB_TOKEN },
+      };
+    }
+
+    // Brave search — only if key available
+    if (process.env.BRAVE_API_KEY) {
+      mcpServers["brave-search"] = {
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-brave-search"],
+        env: { BRAVE_API_KEY: process.env.BRAVE_API_KEY },
+      };
+    }
+
+    // Slack — only if token available
+    if (process.env.SLACK_BOT_TOKEN) {
+      mcpServers.slack = {
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-slack"],
+        env: { SLACK_BOT_TOKEN: process.env.SLACK_BOT_TOKEN },
+      };
+    }
+
+    // Notion — only if token available
+    if (process.env.NOTION_API_TOKEN) {
+      mcpServers.notion = {
+        command: "npx",
+        args: ["-y", "@notionhq/notion-mcp-server"],
+        env: { OPENAPI_MCP_HEADERS: JSON.stringify({ Authorization: `Bearer ${process.env.NOTION_API_TOKEN}`, "Notion-Version": "2022-06-28" }) },
+      };
+    }
+
+    // Stripe — only if key available
+    if (process.env.STRIPE_SECRET_KEY) {
+      mcpServers.stripe = {
+        command: "npx",
+        args: ["-y", "@stripe/mcp", "--tools=all"],
+        env: { STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY },
+      };
+    }
+
+    // Composio — 250+ SaaS integrations (Airtable, Jira, Miro, Canva, HubSpot, etc.)
+    if (process.env.COMPOSIO_API_KEY) {
+      mcpServers.composio = {
+        command: "npx",
+        args: ["-y", "composio-core", "mcp"],
+        env: { COMPOSIO_API_KEY: process.env.COMPOSIO_API_KEY },
+      };
+    }
+
+    // Apify — web scraping & browser automation
+    if (process.env.APIFY_API_TOKEN) {
+      mcpServers.apify = {
+        command: "npx",
+        args: ["-y", "@anthropic-ai/mcp-apify"],
+        env: { APIFY_API_TOKEN: process.env.APIFY_API_TOKEN },
+      };
+    }
+
+    // Merge user-provided MCPs (overrides defaults)
     if (opts.mcpServers) {
       for (const [name, cfg] of Object.entries(opts.mcpServers)) {
         mcpServers[name] = cfg;
@@ -184,6 +267,14 @@ export async function* runSandbox(
     }
 
     yield { type: "status", content: "Configuring MCP servers...", ts: Date.now() };
+
+    // Write settings.json to enable all project MCPs
+    await sandbox.files.write(
+      "/home/user/.claude/settings.json",
+      JSON.stringify({ enableAllProjectMcpServers: true }, null, 2)
+    );
+
+    // Write MCP config
     await sandbox.files.write(
       "/home/user/.claude.json",
       JSON.stringify({ mcpServers }, null, 2)
@@ -206,7 +297,7 @@ export async function* runSandbox(
 
     // Build env prefix for the command (provider-aware)
     const envPrefix = opts.provider === "moonshot"
-      ? `ANTHROPIC_AUTH_TOKEN=$(cat /tmp/apikey) ANTHROPIC_BASE_URL=https://api.moonshot.ai/anthropic`
+      ? `ANTHROPIC_API_KEY=$(cat /tmp/apikey) ANTHROPIC_BASE_URL=https://api.moonshot.ai/anthropic`
       : `ANTHROPIC_API_KEY=$(cat /tmp/apikey)`;
 
     const proc = await sandbox.commands.run(
