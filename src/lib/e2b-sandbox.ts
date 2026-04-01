@@ -210,10 +210,12 @@ export async function* runSandbox(
 
     // Composio — 250+ SaaS integrations (Airtable, Jira, Miro, Canva, HubSpot, Google, etc.)
     // This is the most important remote MCP: single gateway to hundreds of tools
-    if (process.env.COMPOSIO_API_KEY) {
+    // URL format: /v3/mcp/{SERVER_ID}?user_id={workspaceCode}
+    if (process.env.COMPOSIO_API_KEY && process.env.COMPOSIO_MCP_SERVER_ID) {
+      const composioUserId = opts.workspaceCode || "default";
       mcpServers.composio = {
         type: "http",
-        url: "https://rube.composio.dev/mcp",
+        url: `https://backend.composio.dev/v3/mcp/${process.env.COMPOSIO_MCP_SERVER_ID}?user_id=${composioUserId}`,
         headers: { "x-api-key": process.env.COMPOSIO_API_KEY },
       };
     }
@@ -306,13 +308,7 @@ export async function* runSandbox(
       env: { PUPPETEER_EXECUTABLE_PATH: "/usr/bin/chromium" },
     };
 
-    // GitHub — requires token
-    if (process.env.GITHUB_TOKEN) {
-      mcpServers.github = {
-        command: "npx", args: ["-y", "@modelcontextprotocol/server-github"],
-        env: { GITHUB_TOKEN: process.env.GITHUB_TOKEN },
-      };
-    }
+    // GitHub — access via call_integration MCP tool (user's OAuth token, never exposed to sandbox)
 
     // Brave search — requires key
     if (process.env.BRAVE_API_KEY) {

@@ -711,6 +711,186 @@ async function executeNotion(
   }
 }
 
+// ─── GitHub ─────────────────────────────────────────────────────────────────
+
+async function executeGitHub(
+  accessToken: string,
+  action: string,
+  params: Record<string, unknown>
+): Promise<ActionResult> {
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    Accept: "application/vnd.github+json",
+    "User-Agent": "Ultron",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
+
+  switch (action) {
+    case "get_user": {
+      const res = await fetch("https://api.github.com/user", { headers });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: { login: data.login, name: data.name, email: data.email, public_repos: data.public_repos } };
+    }
+
+    case "list_repos": {
+      const perPage = Math.min(Number(params.per_page) || 30, 100);
+      const sort = (params.sort as string) || "updated";
+      const type = (params.type as string) || "all";
+      const res = await fetch(`https://api.github.com/user/repos?per_page=${perPage}&sort=${sort}&type=${type}`, { headers });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.map((r: Record<string, unknown>) => ({ full_name: r.full_name, description: r.description, private: r.private, default_branch: r.default_branch, updated_at: r.updated_at })) };
+    }
+
+    case "get_repo": {
+      const repo = params.repo as string;
+      if (!repo) return { ok: false, error: "repo is required (e.g. 'owner/repo')" };
+      const res = await fetch(`https://api.github.com/repos/${repo}`, { headers });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      return { ok: true, data: await res.json() };
+    }
+
+    case "list_issues": {
+      const repo = params.repo as string;
+      if (!repo) return { ok: false, error: "repo is required" };
+      const state = (params.state as string) || "open";
+      const perPage = Math.min(Number(params.per_page) || 20, 100);
+      const res = await fetch(`https://api.github.com/repos/${repo}/issues?state=${state}&per_page=${perPage}&pulls=false`, { headers });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.filter((i: Record<string, unknown>) => !i.pull_request).map((i: Record<string, unknown>) => ({ number: i.number, title: i.title, state: i.state, labels: i.labels, created_at: i.created_at })) };
+    }
+
+    case "create_issue": {
+      const repo = params.repo as string;
+      if (!repo) return { ok: false, error: "repo is required" };
+      if (!params.title) return { ok: false, error: "title is required" };
+      const res = await fetch(`https://api.github.com/repos/${repo}/issues`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ title: params.title, body: params.body || "", labels: params.labels || [] }),
+      });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: { number: data.number, url: data.html_url } };
+    }
+
+    case "list_pulls": {
+      const repo = params.repo as string;
+      if (!repo) return { ok: false, error: "repo is required" };
+      const state = (params.state as string) || "open";
+      const perPage = Math.min(Number(params.per_page) || 20, 100);
+      const res = await fetch(`https://api.github.com/repos/${repo}/pulls?state=${state}&per_page=${perPage}`, { headers });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.map((p: Record<string, unknown>) => ({ number: p.number, title: p.title, state: p.state, head: (p.head as Record<string, unknown>)?.ref, base: (p.base as Record<string, unknown>)?.ref, created_at: p.created_at })) };
+    }
+
+    case "create_pull": {
+      const repo = params.repo as string;
+      if (!repo) return { ok: false, error: "repo is required" };
+      if (!params.title || !params.head || !params.base) return { ok: false, error: "title, head, and base are required" };
+      const res = await fetch(`https://api.github.com/repos/${repo}/pulls`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ title: params.title, body: params.body || "", head: params.head, base: params.base }),
+      });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: { number: data.number, url: data.html_url } };
+    }
+
+    case "list_branches": {
+      const repo = params.repo as string;
+      if (!repo) return { ok: false, error: "repo is required" };
+      const res = await fetch(`https://api.github.com/repos/${repo}/branches?per_page=50`, { headers });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.map((b: Record<string, unknown>) => b.name) };
+    }
+
+    case "create_branch": {
+      const repo = params.repo as string;
+      const branch = params.branch as string;
+      const from = params.from as string;
+      if (!repo || !branch || !from) return { ok: false, error: "repo, branch, and from are required" };
+      // Get SHA of from ref
+      const refRes = await fetch(`https://api.github.com/repos/${repo}/git/ref/heads/${from}`, { headers });
+      if (!refRes.ok) return { ok: false, error: `Could not resolve ref ${from}` };
+      const refData = await refRes.json();
+      const sha = refData.object?.sha;
+      const res = await fetch(`https://api.github.com/repos/${repo}/git/refs`, {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ ref: `refs/heads/${branch}`, sha }),
+      });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      return { ok: true, data: { branch, created: true } };
+    }
+
+    case "get_file": {
+      const repo = params.repo as string;
+      const path = params.path as string;
+      if (!repo || !path) return { ok: false, error: "repo and path are required" };
+      const ref = (params.ref as string) || "";
+      const url = `https://api.github.com/repos/${repo}/contents/${path}${ref ? `?ref=${ref}` : ""}`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      const content = Buffer.from(data.content || "", "base64").toString("utf-8");
+      return { ok: true, data: { path: data.path, sha: data.sha, content, size: data.size } };
+    }
+
+    case "create_or_update_file": {
+      const repo = params.repo as string;
+      const path = params.path as string;
+      const message = params.message as string;
+      const content = params.content as string;
+      if (!repo || !path || !message || content === undefined) return { ok: false, error: "repo, path, message, and content are required" };
+      const body: Record<string, unknown> = {
+        message,
+        content: Buffer.from(content).toString("base64"),
+        branch: (params.branch as string) || undefined,
+      };
+      if (params.sha) body.sha = params.sha;
+      const res = await fetch(`https://api.github.com/repos/${repo}/contents/${path}`, {
+        method: "PUT",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: { path, sha: data.content?.sha, commit: data.commit?.sha } };
+    }
+
+    case "list_commits": {
+      const repo = params.repo as string;
+      if (!repo) return { ok: false, error: "repo is required" };
+      const perPage = Math.min(Number(params.per_page) || 20, 100);
+      const branch = (params.branch as string) || "";
+      const url = `https://api.github.com/repos/${repo}/commits?per_page=${perPage}${branch ? `&sha=${branch}` : ""}`;
+      const res = await fetch(url, { headers });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: data.map((c: Record<string, unknown>) => ({ sha: (c.sha as string)?.slice(0, 7), message: (c.commit as Record<string, unknown>)?.message, author: ((c.commit as Record<string, unknown>)?.author as Record<string, unknown>)?.name, date: ((c.commit as Record<string, unknown>)?.author as Record<string, unknown>)?.date })) };
+    }
+
+    case "search_code": {
+      const q = params.query as string;
+      if (!q) return { ok: false, error: "query is required" };
+      const perPage = Math.min(Number(params.per_page) || 10, 30);
+      const res = await fetch(`https://api.github.com/search/code?q=${encodeURIComponent(q)}&per_page=${perPage}`, { headers });
+      if (!res.ok) return { ok: false, error: `GitHub returned ${res.status}` };
+      const data = await res.json();
+      return { ok: true, data: { total: data.total_count, items: (data.items || []).map((i: Record<string, unknown>) => ({ name: i.name, path: i.path, repo: (i.repository as Record<string, unknown>)?.full_name, url: i.html_url })) } };
+    }
+
+    default:
+      return { ok: false, error: `Unknown GitHub action: ${action}. Available: get_user, list_repos, get_repo, list_issues, create_issue, list_pulls, create_pull, list_branches, create_branch, get_file, create_or_update_file, list_commits, search_code` };
+  }
+}
+
 // ─── Dispatcher ─────────────────────────────────────────────────────────────
 
 const executors: Record<
@@ -725,6 +905,7 @@ const executors: Record<
   n8n: executeN8n,
   calendly: executeCalendly,
   notion: executeNotion,
+  github: executeGitHub,
 };
 
 // ─── Route handler ──────────────────────────────────────────────────────────

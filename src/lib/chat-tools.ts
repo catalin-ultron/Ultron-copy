@@ -3173,7 +3173,7 @@ async function _executeTool(
 
       const preambles: Record<string, string> = {
         code_task: "You are a senior software engineer. Write clean, tested, production-ready code. Save important outputs with the ultron MCP save_artifact tool.",
-        research_task: `You are a research analyst. Find, verify, and synthesize information from multiple sources. Always cite URLs. Depth: ${(args.depth as string) || "deep"}.`,
+        research_task: `You are a research analyst. Find, verify, and synthesize information from multiple sources. Always cite URLs. Depth: ${(args.depth as string) || "deep"}.\n\nResearch strategy:\n1. Batch your web searches — run 3-4 related queries in parallel using the Bash tool (e.g. multiple curl/fetch calls) or by calling web_search multiple times before synthesizing.\n2. After each batch of searches, write your intermediate findings to /tmp/research_notes.md so you don't lose progress.\n3. At the end, compile everything from /tmp/research_notes.md into a final structured report and save it with save_artifact.`,
         data_task: "You are a data analyst. Process data, generate insights, run analysis scripts. Save results with save_artifact.",
         multi_agent_task: `You are an orchestrator. Break this task into parallel sub-tasks using the Task tool to spawn sub-agents for each. Combine results at the end. Max agents: ${(args.max_agents as number) || 3}.`,
         deploy_task: "You are a DevOps engineer. Handle deployments, git operations, and infrastructure changes carefully.",
@@ -3273,9 +3273,28 @@ async function _executeTool(
               if (event.content && event.content !== "Sandbox execution complete.") {
                 textParts.push(event.content);
               }
-              // Silent cost log — wiring deduction once confirmed working
               if (event.cost_usd !== undefined) {
                 console.log(`[sandbox:cost] task=${name} cost_usd=${event.cost_usd.toFixed(4)} in=${event.usage?.inputTokens ?? "?"} out=${event.usage?.outputTokens ?? "?"} turns=${event.num_turns ?? "?"} duration=${event.duration_ms ? Math.round(event.duration_ms / 1000) + "s" : "?"}`);
+                // Deduct credits for sandbox (Kimi K2) usage
+                if (ctx && event.cost_usd > 0) {
+                  try {
+                    const { createClient: _createAdminClient } = await import("@supabase/supabase-js");
+                    const creditAdmin = _createAdminClient(
+                      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                      process.env.SUPABASE_SERVICE_ROLE_KEY!
+                    );
+                    await creditAdmin.rpc("decrement_credits", { p_user_id: ctx.userId, p_amount: event.cost_usd });
+                    await creditAdmin.from("credit_transactions").insert({
+                      user_id: ctx.userId,
+                      amount: -event.cost_usd,
+                      type: "usage",
+                      description: `Sandbox ${name} (Kimi K2)`,
+                    });
+                    console.log(`[sandbox:credits] Deducted $${event.cost_usd.toFixed(4)} from user ${ctx.userId.substring(0, 8)}`);
+                  } catch (creditErr) {
+                    console.error("[sandbox:credits] Deduction failed:", creditErr instanceof Error ? creditErr.message : String(creditErr));
+                  }
+                }
               }
               break;
             case "error":

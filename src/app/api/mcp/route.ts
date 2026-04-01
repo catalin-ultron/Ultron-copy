@@ -259,6 +259,44 @@ function buildServer() {
     }
   );
 
+  // ── call_integration ──────────────────────────────────────────────────────
+  // Proxies integration calls through the secure credentials layer.
+  // The sandbox never sees raw API keys — Ultron decrypts and executes.
+  server.tool(
+    "call_integration",
+    "Call a user's connected integration (github, hubspot, notion, calendly, n8n, apollo, apify, zerobounce, mailchimp). Ultron holds the user's credentials securely — you never see the raw API key. Use this instead of calling those APIs directly.\n\nGitHub actions: get_user, list_repos, get_repo, list_issues, create_issue, list_pulls, create_pull, list_branches, create_branch, get_file, create_or_update_file, list_commits, search_code\nHubSpot actions: search_contacts, create_contact, search_deals\nNotion actions: search, get_page, get_page_content, create_page, update_page, append_blocks, query_database, get_database\nCalendly actions: get_user, list_event_types, list_events, get_event, list_invitees, cancel_event, create_scheduling_link\nApollo actions: search_people, enrich_person, search_organizations\nApify actions: run_actor, get_dataset\nZeroBounce actions: verify_email, check_credits\nMailchimp actions: list_audiences, create_campaign\nn8n actions: list_workflows, get_workflow, activate_workflow, deactivate_workflow, trigger, list_executions, get_execution",
+    {
+      workspace_code: z.string().describe("The workspace code identifying the user"),
+      provider: z.string().describe("Provider: github | hubspot | notion | calendly | n8n | apollo | apify | zerobounce | mailchimp"),
+      action: z.string().describe("Provider-specific action name"),
+      params: z.record(z.unknown()).optional().describe("Action parameters"),
+    },
+    async ({ workspace_code, provider, action, params = {} }) => {
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+      if (!baseUrl) {
+        return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: "NEXT_PUBLIC_APP_URL not configured" }) }] };
+      }
+
+      try {
+        const res = await fetch(`${baseUrl}/api/integrations/credentials`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-webhook-secret": process.env.WEBHOOK_SECRET || "",
+          },
+          body: JSON.stringify({ workspace_code, provider, action, params }),
+          signal: AbortSignal.timeout(30000),
+        });
+
+        const data = await res.json();
+        return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: msg }) }] };
+      }
+    }
+  );
+
   // ── pause_and_ask ──────────────────────────────────────────────────────────
   // Writes a pending question to Supabase and polls for an answer.
   // Max poll window is 25s (serverless-safe). If unanswered, returns the

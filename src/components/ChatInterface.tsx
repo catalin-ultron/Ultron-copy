@@ -1456,11 +1456,21 @@ export default function ChatInterface({
     } catch { /* silent */ }
   }, []);
 
-  // Fetch connected integrations on mount and re-fetch when window regains focus
+  // Fetch connected integrations on mount and re-fetch when window regains focus.
+  // Also listen for auth state changes so integrations load even if getSession()
+  // returns null on the first tick (race between React mount and cookie restore).
   useEffect(() => {
     refreshIntegrations();
     window.addEventListener("focus", refreshIntegrations);
-    return () => window.removeEventListener("focus", refreshIntegrations);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_IN" || event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") {
+        refreshIntegrations();
+      }
+    });
+    return () => {
+      window.removeEventListener("focus", refreshIntegrations);
+      subscription.unsubscribe();
+    };
   }, [refreshIntegrations]);
 
   // Fetch GitHub repos when GitHub is connected
