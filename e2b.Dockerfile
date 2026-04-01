@@ -91,5 +91,21 @@ EOF
 
 RUN cd /opt/claude-nexity && bun install --ignore-scripts
 
+# Stub private Anthropic packages that aren't on npm
+# They're only used in feature-flagged paths but bun resolves them at load time
+RUN for pkg in \
+      "@ant/claude-for-chrome-mcp" \
+      "@ant/computer-use-input" \
+      "@ant/computer-use-mcp" \
+      "@ant/computer-use-swift" \
+      "@anthropic-ai/claude-agent-sdk" \
+      "@anthropic-ai/mcpb" \
+      "@anthropic-ai/sandbox-runtime"; do \
+    dir="/opt/claude-nexity/node_modules/$pkg"; \
+    mkdir -p "$dir"; \
+    echo "{\"name\":\"$pkg\",\"version\":\"0.0.1\",\"main\":\"index.js\"}" > "$dir/package.json"; \
+    echo "module.exports={};" > "$dir/index.js"; \
+  done
+
 RUN printf '#!/bin/bash\nexec /usr/local/bin/bun run /opt/claude-nexity/entrypoints/cli.tsx "$@"\n' \
     > /usr/local/bin/claude && chmod +x /usr/local/bin/claude
