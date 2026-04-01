@@ -54,16 +54,16 @@ export function parseClaudeStreamLine(line: string): SandboxEvent | null {
         return { type: "status", content: obj.message ?? obj.subtype ?? "system", ts: Date.now() };
 
       case "assistant": {
-        // assistant text content
-        const text =
-          typeof obj.message === "string"
+        // assistant text content — message is an object with a .content array
+        const contentBlocks = Array.isArray(obj.message?.content)
+          ? obj.message.content
+          : Array.isArray(obj.message)
             ? obj.message
-            : Array.isArray(obj.message)
-              ? obj.message
-                  .filter((b: { type: string }) => b.type === "text")
-                  .map((b: { text: string }) => b.text)
-                  .join("")
-              : "";
+            : [];
+        const text = contentBlocks
+          .filter((b: { type: string }) => b.type === "text")
+          .map((b: { text: string }) => b.text)
+          .join("");
         if (!text) return null;
         return { type: "text", content: text, ts: Date.now() };
       }
@@ -162,7 +162,10 @@ export async function* runSandbox(
     );
 
     if (proc.stdout?.trim()) {
-      yield { type: "text", content: proc.stdout.trim(), ts: Date.now() };
+      for (const line of proc.stdout.split("\n")) {
+        const event = parseClaudeStreamLine(line);
+        if (event) yield event;
+      }
     }
 
     if (proc.exitCode !== 0) {

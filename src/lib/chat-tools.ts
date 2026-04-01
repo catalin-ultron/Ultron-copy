@@ -3076,7 +3076,11 @@ async function _executeTool(
       if (!process.env.E2B_API_KEY) return "Error: E2B sandbox not configured. Ask the user to set E2B_API_KEY in environment variables.";
       try {
         const { runSandboxCollect } = await import("@/lib/e2b-sandbox");
-        const mcpServers = (args.mcp_servers as Record<string, { command: string; args?: string[]; env?: Record<string, string> }>) || undefined;
+        const mcpServersRaw = args.mcp_servers;
+        const mcpServers: Record<string, { command: string; args?: string[]; env?: Record<string, string> }> | undefined =
+          typeof mcpServersRaw === "string"
+            ? (() => { try { return JSON.parse(mcpServersRaw); } catch { return undefined; } })()
+            : (mcpServersRaw as Record<string, { command: string; args?: string[]; env?: Record<string, string> }>) || undefined;
         const anthropicApiKey = process.env.ANTHROPIC_API_KEY || "";
         if (!anthropicApiKey) return "Error: ANTHROPIC_API_KEY not configured for sandbox execution.";
         const { text, error } = await runSandboxCollect({

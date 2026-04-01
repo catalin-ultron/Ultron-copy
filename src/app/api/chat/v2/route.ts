@@ -1307,6 +1307,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                 const MAX_TOOL_RESULT_CHARS =
                   tb.name === "run_skill" && isAgentRequest ? 16000 :
                   tb.name === "run_skill" ? 8000 :
+                  tb.name === "complex_execution" ? 16000 :
                   1500;
                 const truncatedResult = toolResultForModel.length > MAX_TOOL_RESULT_CHARS
                   ? toolResultForModel.slice(0, MAX_TOOL_RESULT_CHARS) + "\n...[truncated]"
