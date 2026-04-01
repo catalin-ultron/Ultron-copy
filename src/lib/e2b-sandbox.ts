@@ -141,12 +141,12 @@ export async function* runSandbox(
     // Write task to a file to avoid shell escaping issues
     await sandbox.files.write("/tmp/task.txt", opts.task);
 
-    // Diagnostic: run bun directly to surface the real error
+    // Diagnostic: verify the built cli.js exists and can report its version
     const diagProc = await sandbox.commands.run(
-      `bun --version 2>&1 && echo "---" && ls /opt/claude-nexity/tools/TungstenTool/ 2>&1 && echo "---" && timeout 15 bun run /opt/claude-nexity/entrypoints/cli.tsx --help 2>&1 | head -20; echo "BUN_EXIT:$?"`,
-      { timeoutMs: 30000 }
+      `bun --version 2>&1 && echo "---" && ls -lh /opt/claude-nexity/cli.js 2>&1 && echo "---" && timeout 10 bun /opt/claude-nexity/cli.js --version 2>&1; echo "DIAG_EXIT:$?"`,
+      { timeoutMs: 20000 }
     );
-    yield { type: "error", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim() || "(empty)"}`, ts: Date.now() };
+    yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim() || "(empty)"}`, ts: Date.now() };
 
     const proc = await sandbox.commands.run(
       `claude --print --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" 2>&1`,
