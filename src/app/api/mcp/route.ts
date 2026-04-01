@@ -168,6 +168,33 @@ function buildServer() {
     }
   );
 
+  // ── memory_recall ──────────────────────────────────────────────────────────
+  server.tool(
+    "memory_recall",
+    "Query the user's persistent agent memory. Optionally filter by category or search key/value by keyword.",
+    {
+      workspace_code: z.string(),
+      category: z.string().optional(),
+      keyword: z.string().optional(),
+    },
+    async (args) => {
+      const supabase = getSupabase();
+      let query = supabase
+        .from("agent_memory")
+        .select("key, value, category, updated_at")
+        .eq("workspace_code", args.workspace_code)
+        .order("updated_at", { ascending: false })
+        .limit(50);
+      if (args.category) query = query.eq("category", args.category);
+      if (args.keyword) query = query.or(`key.ilike.%${args.keyword}%,value.ilike.%${args.keyword}%`);
+      const { data, error } = await query;
+      if (error) return { content: [{ type: "text" as const, text: `Error recalling memory: ${error.message}` }] };
+      if (!data || data.length === 0) return { content: [{ type: "text" as const, text: "No memories found." }] };
+      const rows = data.map((r) => `[${r.category}] ${r.key}: ${r.value}`).join("\n");
+      return { content: [{ type: "text" as const, text: rows }] };
+    }
+  );
+
   // ── pause_and_ask ──────────────────────────────────────────────────────────
   // Writes a pending question to Supabase and polls for an answer.
   // Max poll window is 25s (serverless-safe). If unanswered, returns the

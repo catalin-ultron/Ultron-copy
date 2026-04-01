@@ -3184,7 +3184,7 @@ async function _executeTool(
       const fullTask = preamble ? `${preamble}\n\n---\n\n${task}` : task;
 
       try {
-        const { runSandboxCollect } = await import("@/lib/e2b-sandbox");
+        const { runSandbox } = await import("@/lib/e2b-sandbox");
         const anthropicApiKey = process.env.ANTHROPIC_API_KEY || "";
         if (!anthropicApiKey) return "Error: ANTHROPIC_API_KEY not configured for sandbox execution.";
 
@@ -3214,16 +3214,55 @@ async function _executeTool(
             }
           : undefined;
 
-        const { text, error } = await runSandboxCollect({
+        const textParts: string[] = [];
+        let errorMsg: string | undefined;
+
+        for await (const event of runSandbox({
           task: fullTask,
           anthropicApiKey,
           workspaceCode,
           ultronMcpUrl,
           ultronMcpSecret: process.env.WEBHOOK_SECRET,
           mcpServers,
-        });
+        })) {
+          switch (event.type) {
+            case "status":
+              _onSkillProgress?.({ type: "status", skillId: name, message: event.content });
+              break;
+            case "text":
+              textParts.push(event.content);
+              _onSkillProgress?.({ type: "turn", skillId: name, message: event.content });
+              break;
+            case "tool_use":
+              _onSkillProgress?.({
+                type: "tool_start",
+                skillId: name,
+                tool: event.toolName ?? "tool",
+                message: event.content.slice(0, 200),
+              });
+              break;
+            case "tool_result":
+              _onSkillProgress?.({
+                type: "tool_end",
+                skillId: name,
+                tool: event.toolName ?? "tool",
+                message: event.content.slice(0, 150),
+              });
+              break;
+            case "done":
+              if (event.content && event.content !== "Sandbox execution complete.") {
+                textParts.push(event.content);
+              }
+              break;
+            case "error":
+              errorMsg = event.content;
+              _onSkillProgress?.({ type: "error", skillId: name, message: event.content });
+              break;
+          }
+        }
 
-        if (error) return `Sandbox completed with error: ${error}\n\nOutput:\n${text}`;
+        const text = textParts.join("\n");
+        if (errorMsg) return `Sandbox completed with error: ${errorMsg}\n\nOutput:\n${text}`;
         return text || "Sandbox execution completed with no output.";
       } catch (err) {
         return `Sandbox execution failed: ${err instanceof Error ? err.message : String(err)}`;
