@@ -1331,7 +1331,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   tool: tb.name,
                   id: tb.id,
                   phase: "end",
-                  result: toolResultForModel.slice(0, 150),
+                  result: toolResultForModel.slice(0, 2000),
                 }));
               }
 

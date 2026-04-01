@@ -91,26 +91,65 @@ function parseCanvasFromContent(content: string): ParseResult {
 
 type Segment =
   | { kind: "text"; content: string }
+  | { kind: "prose"; content: string }
   | { kind: "tools"; group: ToolActivityGroup };
 
-/**
- * Friendly label for a tool name: strip underscores, title-case.
- */
-function formatToolName(name: string): string {
-  return name
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+/** Returns true for agent narration events (text between tool calls) */
+function isTurnEvent(e: ToolEvent): boolean {
+  return e.name.endsWith("_turn") || e.name === "turn";
 }
 
 /**
- * Generate a description for a tool group by looking at the first tool's name.
+ * Friendly label for a tool name.
+ * Handles MCP namespacing: mcp__server__tool_name → Tool Name
+ */
+function formatToolName(name: string): string {
+  // Strip mcp__<server>__ prefix
+  const mcpMatch = name.match(/^mcp__[^_]+__(.+)$/);
+  if (mcpMatch) name = mcpMatch[1];
+  // Strip _turn suffix
+  name = name.replace(/_turn$/, "");
+  return name
+    .replace(/__/g, " ")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+}
+
+/**
+ * Extract the most meaningful parameter from a JSON input string.
+ * Falls back to the raw string if not valid JSON.
+ */
+function extractInputLabel(input: string | undefined): string | undefined {
+  if (!input) return undefined;
+  try {
+    const obj = JSON.parse(input);
+    if (typeof obj !== "object" || obj === null) return String(obj).slice(0, 80);
+    // Priority order of meaningful fields
+    const val =
+      obj.command ?? obj.path ?? obj.file_path ?? obj.query ??
+      obj.title ?? obj.url ?? obj.pattern ?? obj.key ??
+      obj.name ?? obj.message ?? obj.task ?? obj.content;
+    if (typeof val === "string" && val.trim()) return val.trim().slice(0, 80);
+    // Fallback: first string value in the object
+    for (const v of Object.values(obj)) {
+      if (typeof v === "string" && v.trim()) return v.trim().slice(0, 80);
+    }
+  } catch {
+    // Not JSON — strip surrounding quotes
+    return input.replace(/^["']|["']$/g, "").slice(0, 80);
+  }
+  return undefined;
+}
+
+/**
+ * Generate a description for a tool group.
  */
 function describeGroup(tools: ToolEvent[]): string {
   if (tools.length === 0) return "Processing";
   const firstTool = tools[0];
   const name = formatToolName(firstTool.name);
   if (tools.length === 1) return name;
-  // Check if all tools share the same name
   const allSame = tools.every((t) => t.name === firstTool.name);
   if (allSame) return `${name} (${tools.length}x)`;
   return `${name} + ${tools.length - 1} more`;
@@ -119,10 +158,9 @@ function describeGroup(tools: ToolEvent[]): string {
 /**
  * Build interleaved segments from markdown content and raw tool events.
  *
- * Heuristic: tool events that occur between text chunks are grouped together.
- * Since we receive a flat list of events alongside the full text content, we
- * treat all tool events as a single trailing group (or multiple groups split
- * by gaps > 5 s in timestamps).
+ * Turn events (agent narration: _turn suffix) are extracted and rendered as
+ * prose text between tool groups — matching how Claude Code web displays
+ * agent thinking between tool calls.
  */
 function buildSegments(
   content: string,
@@ -130,64 +168,65 @@ function buildSegments(
   isStreaming: boolean
 ): Segment[] {
   const segments: Segment[] = [];
-
-  // Parse canvas from content for backward compat
   const { text } = parseCanvasFromContent(content);
 
-  // If there are no tool events, just return the text
   if (toolActivity.length === 0) {
-    if (text.trim()) {
-      segments.push({ kind: "text", content: text });
-    }
+    if (text.trim()) segments.push({ kind: "text", content: text });
     return segments;
   }
 
-  // Split tool events into groups by time gaps (> 5s gap = new group)
-  const groups: ToolEvent[][] = [];
-  let currentGroup: ToolEvent[] = [];
-
   const sorted = [...toolActivity].sort((a, b) => a.timestamp - b.timestamp);
-  for (const event of sorted) {
-    if (
-      currentGroup.length > 0 &&
-      event.timestamp - currentGroup[currentGroup.length - 1].timestamp > 5000
-    ) {
-      groups.push(currentGroup);
-      currentGroup = [];
+
+  // Walk events chronologically, flushing tool buckets when a turn event arrives
+  let toolBucket: ToolEvent[] = [];
+  let groupIndex = 0;
+
+  const flushToolBucket = () => {
+    if (toolBucket.length === 0) return;
+    // Sub-group by 5s gaps within the bucket
+    const subGroups: ToolEvent[][] = [];
+    let cur: ToolEvent[] = [];
+    for (const e of toolBucket) {
+      if (cur.length > 0 && e.timestamp - cur[cur.length - 1].timestamp > 5000) {
+        subGroups.push(cur); cur = [];
+      }
+      cur.push(e);
     }
-    currentGroup.push(event);
+    if (cur.length > 0) subGroups.push(cur);
+
+    for (const group of subGroups) {
+      const startIds = new Set(group.filter((t) => t.phase === "start").map((t) => t.id));
+      const endIds = new Set(group.filter((t) => t.phase === "end").map((t) => t.id));
+      const allEnded = Array.from(startIds).every((id) => endIds.has(id));
+      const status: "running" | "complete" =
+        allEnded && !isStreaming ? "complete" : startIds.size > endIds.size ? "running" : "complete";
+      segments.push({
+        kind: "tools",
+        group: {
+          id: `group-${groupIndex++}`,
+          description: describeGroup(group.filter((t) => t.phase === "start")),
+          tools: group,
+          collapsed: true,
+          status,
+        },
+      });
+    }
+    toolBucket = [];
+  };
+
+  for (const event of sorted) {
+    if (isTurnEvent(event) && event.phase === "start" && event.input?.trim()) {
+      // Flush pending tools first, then add prose
+      flushToolBucket();
+      segments.push({ kind: "prose", content: event.input.trim() });
+    } else if (!isTurnEvent(event)) {
+      toolBucket.push(event);
+    }
   }
-  if (currentGroup.length > 0) groups.push(currentGroup);
+  flushToolBucket();
 
-  // Determine which groups are complete (have matching end events for all starts)
-  const activityGroups: ToolActivityGroup[] = groups.map((tools, i) => {
-    const startIds = new Set(
-      tools.filter((t) => t.phase === "start").map((t) => t.id)
-    );
-    const endIds = new Set(
-      tools.filter((t) => t.phase === "end").map((t) => t.id)
-    );
-    const allEnded = Array.from(startIds).every((id) => endIds.has(id));
-    const status: "running" | "complete" =
-      allEnded && !isStreaming ? "complete" : startIds.size > endIds.size ? "running" : "complete";
-
-    return {
-      id: `group-${i}`,
-      description: describeGroup(tools.filter((t) => t.phase === "start")),
-      tools,
-      collapsed: true,
-      status,
-    };
-  });
-
-  // Simple interleave: text first, then all tool groups
-  if (text.trim()) {
-    segments.push({ kind: "text", content: text });
-  }
-
-  for (const group of activityGroups) {
-    segments.push({ kind: "tools", group });
-  }
+  // Main text content goes at the top
+  if (text.trim()) segments.unshift({ kind: "text", content: text });
 
   return segments;
 }
@@ -202,6 +241,8 @@ const ToolLine = memo(function ToolLine({
   showResult: boolean;
 }) {
   const isRunning = event.phase === "start";
+  const displayName = formatToolName(event.name);
+  const inputLabel = extractInputLabel(event.input);
 
   return (
     <div className="flex flex-col gap-0.5">
@@ -210,13 +251,13 @@ const ToolLine = memo(function ToolLine({
           └
         </span>
         <span className="font-mono text-[12px] leading-[22px] text-white/80">
-          {event.name}
+          {displayName}
         </span>
-        {event.input && (
+        {inputLabel && (
           <>
             <span className="text-white/25 text-[12px]">·</span>
-            <span className="text-white/65 text-[12px] leading-[22px] truncate max-w-[300px]">
-              &quot;{event.input}&quot;
+            <span className="font-mono text-[11px] leading-[22px] text-white/55 truncate max-w-[300px] bg-white/[0.05] rounded px-1">
+              {inputLabel}
             </span>
           </>
         )}
@@ -226,7 +267,7 @@ const ToolLine = memo(function ToolLine({
       </div>
       {showResult && event.result && (
         <div className="pl-[38px]">
-          <p className="text-[11px] leading-[18px] text-white/40 line-clamp-2">
+          <p className="text-[11px] leading-[18px] text-white/40 whitespace-pre-wrap break-words line-clamp-4">
             {event.result}
           </p>
         </div>
@@ -299,24 +340,27 @@ const ToolActivitySection = memo(function ToolActivitySection({
       {collapsed && (
         <div className="pl-[22px] mt-0.5">
           {/* Show first 3 tool names as preview */}
-          {displayEvents.slice(0, 3).map((event) => (
-            <div key={event.id} className="flex items-center gap-1.5 pl-5">
-              <span className="text-white/35 text-[13px] leading-[22px] select-none">
-                └
-              </span>
-              <span className="font-mono text-[12px] leading-[22px] text-white/70">
-                {event.name}
-              </span>
-              {event.input && (
-                <>
-                  <span className="text-white/20 text-[12px]">·</span>
-                  <span className="text-white/55 text-[12px] leading-[22px] truncate max-w-[240px]">
-                    {event.input}
-                  </span>
-                </>
-              )}
-            </div>
-          ))}
+          {displayEvents.slice(0, 3).map((event) => {
+            const label = extractInputLabel(event.input);
+            return (
+              <div key={event.id} className="flex items-center gap-1.5 pl-5">
+                <span className="text-white/35 text-[13px] leading-[22px] select-none">
+                  └
+                </span>
+                <span className="font-mono text-[12px] leading-[22px] text-white/70">
+                  {formatToolName(event.name)}
+                </span>
+                {label && (
+                  <>
+                    <span className="text-white/20 text-[12px]">·</span>
+                    <span className="font-mono text-[11px] leading-[22px] text-white/50 truncate max-w-[240px] bg-white/[0.05] rounded px-1">
+                      {label}
+                    </span>
+                  </>
+                )}
+              </div>
+            );
+          })}
           {toolCount > 3 && (
             <p className="text-[11px] text-white/50 pl-[30px] mt-0.5">
               +{toolCount - 3} more
@@ -1013,6 +1057,17 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
             >
               <MarkdownContent content={segment.content} />
             </div>
+          );
+        }
+
+        if (segment.kind === "prose") {
+          return (
+            <p
+              key={`prose-${i}`}
+              className="text-[13px] leading-[22px] text-white/70 py-0.5"
+            >
+              {segment.content}
+            </p>
           );
         }
 

@@ -73,12 +73,15 @@ export function parseClaudeStreamLine(line: string): SandboxEvent | SandboxEvent
     const obj = JSON.parse(line);
 
     switch (obj.type) {
-      case "system":
-        return {
-          type: "status",
-          content: typeof obj.message === "string" ? obj.message : (obj.subtype ?? "system"),
-          ts: Date.now(),
-        };
+      case "system": {
+        // Suppress "init" — it's just Claude Code startup noise, our own status messages are better
+        const sub = obj.subtype ?? "";
+        if (sub === "init") return null;
+        const content = typeof obj.message === "string" && obj.message !== sub
+          ? obj.message
+          : `Engine ${sub}`;
+        return { type: "status", content, ts: Date.now() };
+      }
 
       case "assistant": {
         // stream-json format: obj.message = { content: [{type:"text"|"tool_use", ...}] }
@@ -317,13 +320,6 @@ export async function* runSandbox(
 
     // Write task to a file to avoid shell escaping issues
     await sandbox.files.write("/tmp/task.txt", opts.task);
-
-    // Diagnostic: verify the built cli.js exists and can report its version
-    const diagProc = await sandbox.commands.run(
-      `bun --version 2>&1 && echo "---" && ls -lh /opt/claude-nexity/dist/cli.js 2>&1 && echo "---" && timeout 10 bun /opt/claude-nexity/dist/cli.js --version 2>&1; echo "DIAG_EXIT:$?"`,
-      { timeoutMs: 20000 }
-    );
-    yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim() || "(empty)"}`, ts: Date.now() };
 
     // Write API key to file — avoids shell escaping issues with inline env vars
     await sandbox.files.write("/tmp/apikey", opts.anthropicApiKey);
