@@ -93,6 +93,11 @@ RUN cd /opt/claude-nexity && bun install --ignore-scripts
 
 # Stub private Anthropic packages that aren't on npm
 # They're only used in feature-flagged paths but bun resolves them at load time
+# Stub TungstenTool — statically imported in tools.ts but missing from repo
+RUN mkdir -p /opt/claude-nexity/tools/TungstenTool && \
+    printf 'export const TungstenTool = {};\n' \
+      > /opt/claude-nexity/tools/TungstenTool/TungstenTool.js
+
 RUN for pkg in \
       "@ant/claude-for-chrome-mcp" \
       "@ant/computer-use-input" \
