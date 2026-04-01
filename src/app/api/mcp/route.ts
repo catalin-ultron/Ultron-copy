@@ -269,7 +269,7 @@ function buildServer() {
       workspace_code: z.string().describe("The workspace code identifying the user"),
       provider: z.string().describe("Provider: github | hubspot | notion | calendly | n8n | apollo | apify | zerobounce | mailchimp"),
       action: z.string().describe("Provider-specific action name"),
-      params: z.record(z.unknown()).optional().describe("Action parameters"),
+      params: z.record(z.string(), z.unknown()).optional().describe("Action parameters"),
     },
     async ({ workspace_code, provider, action, params = {} }) => {
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
