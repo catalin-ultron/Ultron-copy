@@ -141,9 +141,9 @@ export async function* runSandbox(
     // Write task to a file to avoid shell escaping issues
     await sandbox.files.write("/tmp/task.txt", opts.task);
 
-    // Diagnostic: verify the built cli.js exists and can report its version
+    // Diagnostic: verify the built dist/cli.js exists and can report its version
     const diagProc = await sandbox.commands.run(
-      `bun --version 2>&1 && echo "---" && ls -lh /opt/claude-nexity/cli.js 2>&1 && echo "---" && timeout 10 bun /opt/claude-nexity/cli.js --version 2>&1; echo "DIAG_EXIT:$?"`,
+      `bun --version 2>&1 && echo "---" && ls -lh /opt/claude-nexity/dist/cli.js 2>&1 && echo "---" && CI=1 timeout 10 claude --version 2>&1; echo "DIAG_EXIT:$?"`,
       { timeoutMs: 20000 }
     );
     yield { type: "status", content: `DIAG: ${diagProc.stdout?.trim() || diagProc.stderr?.trim() || "(empty)"}`, ts: Date.now() };
@@ -155,6 +155,7 @@ export async function* runSandbox(
         envs: {
           ANTHROPIC_API_KEY: opts.anthropicApiKey,
           CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+          CI: "1",
         },
       }
     );
