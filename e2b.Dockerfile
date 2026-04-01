@@ -93,10 +93,41 @@ RUN cd /opt/claude-nexity && bun install --ignore-scripts
 
 # Stub private Anthropic packages that aren't on npm
 # They're only used in feature-flagged paths but bun resolves them at load time
-# Stub TungstenTool — statically imported in tools.ts but missing from repo
-RUN mkdir -p /opt/claude-nexity/tools/TungstenTool && \
-    printf 'export const TungstenTool = {};\n' \
-      > /opt/claude-nexity/tools/TungstenTool/TungstenTool.js
+# Stub missing files that exist locally but aren't committed to the repo
+RUN cd /opt/claude-nexity && for f in \
+      types/connectorText.ts \
+      types/fileSuggestion.ts \
+      types/message.ts \
+      types/messageQueueTypes.ts \
+      types/notebook.ts \
+      types/statusLine.ts \
+      types/tools.ts \
+      types/utils.ts \
+      components/mcp/types.ts \
+      components/Spinner/types.ts \
+      components/FeedbackSurvey/utils.ts \
+      "components/agents/new-agent-creation/types.ts" \
+      constants/querySource.ts \
+      entrypoints/sdk/controlTypes.ts \
+      entrypoints/sdk/sdkUtilityTypes.ts \
+      keybindings/types.ts \
+      oauth/types.ts \
+      services/lsp/types.ts \
+      services/oauth/types.ts \
+      services/skillSearch/signals.ts \
+      ssh/SSHSessionManager.ts \
+      ssh/createSSHSession.ts \
+      tools/TungstenTool/TungstenTool.ts \
+      tools/TungstenTool/TungstenLiveMonitor.ts \
+      tools/WorkflowTool/constants.ts \
+      ui/option.ts \
+      utils/secureStorage/types.ts \
+      wizard/types.ts \
+      commands/install-github-app/types.ts; \
+    do \
+      mkdir -p "$(dirname "$f")"; \
+      [ -f "$f" ] || printf 'export {};\n' > "$f"; \
+    done
 
 RUN for pkg in \
       "@ant/claude-for-chrome-mcp" \
