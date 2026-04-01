@@ -11,14 +11,85 @@ RUN curl -fsSL https://github.com/oven-sh/bun/releases/latest/download/bun-linux
     chmod +x /usr/local/bin/bun && \
     rm -rf /tmp/bun.zip /tmp/bun-extract
 
-RUN bun --version
-
 RUN git clone --depth 1 https://github.com/nexitynetwork/claude-code /opt/claude-nexity
 
-# src/* path alias: nexitynetwork imports use "src/x" to mean the repo root
+# tsconfig: map src/* to repo root so internal path aliases resolve
 RUN echo '{"compilerOptions":{"paths":{"src/*":["./*"]}}}' > /opt/claude-nexity/tsconfig.json
+
+# Install all npm deps the source needs at runtime
+RUN cat > /opt/claude-nexity/package.json << 'EOF'
+{
+  "name": "claude-nexity",
+  "version": "1.0.0",
+  "dependencies": {
+    "@alcalzone/ansi-tokenize": "*",
+    "@anthropic-ai/sdk": "*",
+    "@aws-sdk/client-bedrock-runtime": "*",
+    "@commander-js/extra-typings": "*",
+    "@growthbook/growthbook": "*",
+    "@modelcontextprotocol/sdk": "*",
+    "@opentelemetry/api": "*",
+    "@opentelemetry/api-logs": "*",
+    "@opentelemetry/core": "*",
+    "@opentelemetry/resources": "*",
+    "@opentelemetry/sdk-logs": "*",
+    "@opentelemetry/sdk-metrics": "*",
+    "@opentelemetry/sdk-trace-base": "*",
+    "@opentelemetry/semantic-conventions": "*",
+    "ajv": "*",
+    "asciichart": "*",
+    "auto-bind": "*",
+    "axios": "*",
+    "bidi-js": "*",
+    "chalk": "*",
+    "chokidar": "*",
+    "cli-boxes": "*",
+    "code-excerpt": "*",
+    "diff": "*",
+    "emoji-regex": "*",
+    "env-paths": "*",
+    "execa": "*",
+    "figures": "*",
+    "fuse.js": "*",
+    "get-east-asian-width": "*",
+    "google-auth-library": "*",
+    "highlight.js": "*",
+    "https-proxy-agent": "*",
+    "ignore": "*",
+    "indent-string": "*",
+    "ink": "*",
+    "jsonc-parser": "*",
+    "lodash-es": "*",
+    "lru-cache": "*",
+    "marked": "*",
+    "p-map": "*",
+    "picomatch": "*",
+    "proper-lockfile": "*",
+    "qrcode": "*",
+    "react": "*",
+    "react-reconciler": "*",
+    "semver": "*",
+    "shell-quote": "*",
+    "signal-exit": "*",
+    "stack-utils": "*",
+    "strip-ansi": "*",
+    "supports-hyperlinks": "*",
+    "tree-kill": "*",
+    "type-fest": "*",
+    "undici": "*",
+    "usehooks-ts": "*",
+    "vscode-jsonrpc": "*",
+    "vscode-languageserver-protocol": "*",
+    "vscode-languageserver-types": "*",
+    "wrap-ansi": "*",
+    "ws": "*",
+    "xss": "*",
+    "zod": "*"
+  }
+}
+EOF
+
+RUN cd /opt/claude-nexity && bun install --ignore-scripts
 
 RUN printf '#!/bin/bash\nexec /usr/local/bin/bun run /opt/claude-nexity/entrypoints/cli.tsx "$@"\n' \
     > /usr/local/bin/claude && chmod +x /usr/local/bin/claude
-
-RUN ls -lh /usr/local/bin/bun && cat /usr/local/bin/claude
