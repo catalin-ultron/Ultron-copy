@@ -89,9 +89,13 @@ export default function PricingCards({ cards = [], insights, recommendations }: 
                 : "border-white/[0.06] bg-gradient-to-b from-white/[0.02] to-transparent hover:border-white/[0.1]",
             )}
           >
-            {/* Top gradient line on highlighted card */}
+            {/* Top gradient line on highlighted card — subtle shimmer */}
             {card.highlighted && (
-              <div className="absolute -top-px left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#DA4E24] to-transparent" />
+              <motion.div
+                className="absolute -top-px left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-[#DA4E24] to-transparent"
+                animate={{ opacity: [0.7, 1, 0.7] }}
+                transition={{ duration: 2.5, repeat: Infinity, ease: "easeInOut" }}
+              />
             )}
 
             {/* Best Value badge */}

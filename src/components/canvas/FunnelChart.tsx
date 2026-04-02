@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { Filter, TrendingDown } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
 import { surface, brand } from "./shared/tokens";
+import NumberTicker from "./shared/NumberTicker";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -91,7 +92,7 @@ export default function FunnelChart({ stages = [], insights, recommendations }: 
                   : "text-red-400",
             )}
           >
-            {overallConversion}% overall
+            <NumberTicker value={overallConversion} duration={0.7} />% overall
           </span>
           {biggestDrop && (
             <span className="text-[10px] text-white/60">
@@ -211,14 +212,14 @@ export default function FunnelChart({ stages = [], insights, recommendations }: 
 
                   {/* Count + percentage */}
                   <div className="flex items-center gap-4 flex-shrink-0">
-                    <span
+                    <NumberTicker
+                      value={stage.count ?? 0}
+                      duration={0.7}
+                      delay={i * 0.12 + 0.15}
+                      format={(n) => Math.round(n).toLocaleString()}
                       className="text-xl font-black tabular-nums"
-                      style={{
-                        color: `rgba(218, 78, 36, ${opacity})`,
-                      }}
-                    >
-                      {(stage.count ?? 0).toLocaleString()}
-                    </span>
+                      style={{ color: `rgba(218, 78, 36, ${opacity})` } as React.CSSProperties}
+                    />
                     <span
                       className="text-[11px] font-mono font-bold tabular-nums px-2.5 py-1 rounded-lg"
                       style={{
@@ -226,7 +227,11 @@ export default function FunnelChart({ stages = [], insights, recommendations }: 
                         color: `rgba(218, 78, 36, ${opacity * 0.8})`,
                       }}
                     >
-                      {stage.percentage}%
+                      <NumberTicker
+                        value={stage.percentage}
+                        duration={0.7}
+                        delay={i * 0.12 + 0.2}
+                      />%
                     </span>
                   </div>
                 </div>

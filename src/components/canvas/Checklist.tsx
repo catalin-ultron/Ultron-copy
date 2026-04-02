@@ -6,6 +6,7 @@ import { CheckCircle2, Circle, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import InsightsSection from "./shared/InsightsSection";
 import { hoverCard } from "./shared/tokens";
+import NumberTicker from "./shared/NumberTicker";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -217,7 +218,10 @@ export default function Checklist({
       <div className="flex items-center justify-between mb-5">
         <h2 className="text-sm font-semibold text-white">{title}</h2>
         <div className="flex items-center gap-2">
-          <span
+          <NumberTicker
+            value={overall.pct}
+            duration={0.7}
+            format={(n) => `${Math.round(n)}%`}
             className={cn(
               "text-lg font-black tabular-nums",
               overall.pct >= 80
@@ -226,9 +230,7 @@ export default function Checklist({
                   ? "text-amber-400"
                   : "text-red-400",
             )}
-          >
-            {overall.pct}%
-          </span>
+          />
           <span className="text-[10px] text-white/60">
             ({overall.pass}/{overall.total} passed)
           </span>

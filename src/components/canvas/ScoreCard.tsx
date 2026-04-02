@@ -4,6 +4,7 @@ import React from "react";
 import { motion } from "framer-motion";
 import { CheckCircle, AlertTriangle, XCircle } from "lucide-react";
 import InsightsSection from "./shared/InsightsSection";
+import NumberTicker from "./shared/NumberTicker";
 import { cn } from "@/lib/utils";
 
 // ---------------------------------------------------------------------------
@@ -236,14 +237,12 @@ export default function ScoreCard({
           />
           {/* Centered number */}
           <div className="absolute inset-0 flex items-center justify-center">
-            <motion.span
+            <NumberTicker
+              value={overallScore}
+              duration={0.9}
+              delay={0.3}
               className={cn("text-2xl font-bold tabular-nums", colors.text)}
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.5, delay: 0.3 }}
-            >
-              {overallScore}
-            </motion.span>
+            />
           </div>
         </div>
 
