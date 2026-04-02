@@ -2,7 +2,7 @@
 
 import React from "react";
 import { motion } from "framer-motion";
-import { Lightbulb, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { tpl, text, surface } from "./tokens";
 
 interface InsightsSectionProps {
@@ -35,7 +35,6 @@ export default function InsightsSection({
           className={`${tpl.card} p-4`}
         >
           <div className={`mb-3 flex items-center gap-2 ${text.sectionLabel}`}>
-            <Lightbulb className="h-3.5 w-3.5 text-white/70" />
             Key Insights
           </div>
           <ul className="space-y-2.5">
@@ -45,9 +44,11 @@ export default function InsightsSection({
                 initial={{ opacity: 0, x: -6 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: delay + 0.08 + i * 0.05, duration: 0.3 }}
-                className="flex items-start gap-2.5"
+                className="flex items-start gap-3"
               >
-                <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/50" />
+                <span className="mt-0.5 shrink-0 text-[10px] font-bold tabular-nums text-[#DA4E24] leading-none pt-[1px]">
+                  {String(i + 1).padStart(2, "0")}
+                </span>
                 <span className={text.body}>{insight}</span>
               </motion.li>
             ))}

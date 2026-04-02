@@ -264,12 +264,12 @@ function ExportToolbar({
   return (
     <div
       data-export-toolbar="true"
-      className="absolute -top-1 right-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10"
+      className="absolute -top-1 right-0 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-all duration-200 z-10"
     >
       <button
         onClick={exportPng}
         disabled={!!exporting}
-        className="flex items-center gap-1 px-2 py-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white bg-[rgba(0,0,0,0.5)] hover:bg-[rgba(0,0,0,0.7)] backdrop-blur-sm rounded-md transition-colors disabled:opacity-40 border border-white/[0.06]"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-medium text-white/50 hover:text-white bg-black/60 hover:bg-black/80 backdrop-blur-sm rounded-lg transition-all disabled:opacity-40 border border-white/[0.08] hover:border-white/[0.16]"
         title="Download as PNG"
       >
         {done === "png" ? <Check className="w-3 h-3 text-emerald-400" /> : <ImageIcon className="w-3 h-3" />}
@@ -278,7 +278,7 @@ function ExportToolbar({
       <button
         onClick={exportPdf}
         disabled={!!exporting}
-        className="flex items-center gap-1 px-2 py-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white bg-[rgba(0,0,0,0.5)] hover:bg-[rgba(0,0,0,0.7)] backdrop-blur-sm rounded-md transition-colors disabled:opacity-40 border border-white/[0.06]"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-medium text-white/50 hover:text-white bg-black/60 hover:bg-black/80 backdrop-blur-sm rounded-lg transition-all disabled:opacity-40 border border-white/[0.08] hover:border-white/[0.16]"
         title="Download as PDF"
       >
         {done === "pdf" ? <Check className="w-3 h-3 text-emerald-400" /> : <FileText className="w-3 h-3" />}
@@ -287,7 +287,7 @@ function ExportToolbar({
       <button
         onClick={saveToLibrary}
         disabled={!!exporting}
-        className="flex items-center gap-1 px-2 py-1 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white bg-[rgba(0,0,0,0.5)] hover:bg-[rgba(0,0,0,0.7)] backdrop-blur-sm rounded-md transition-colors disabled:opacity-40 border border-white/[0.06]"
+        className="flex items-center gap-1.5 px-2.5 py-1.5 text-[10px] font-medium text-white/50 hover:text-white bg-black/60 hover:bg-black/80 backdrop-blur-sm rounded-lg transition-all disabled:opacity-40 border border-white/[0.08] hover:border-white/[0.16]"
         title="Save to library (attach to emails)"
       >
         {done === "save" ? <Check className="w-3 h-3 text-emerald-400" /> : <Upload className="w-3 h-3" />}

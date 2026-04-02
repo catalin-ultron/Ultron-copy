@@ -36,7 +36,7 @@ export interface ComparisonTableProps {
 
 function scoreColor(score: number): string {
   if (score >= 8) return "bg-emerald-400";
-  if (score >= 6) return "bg-[#DA4E24]";
+  if (score >= 6) return "bg-sky-400";
   if (score >= 4) return "bg-amber-400";
   return "bg-red-400";
 }

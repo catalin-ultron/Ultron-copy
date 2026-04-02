@@ -2569,58 +2569,65 @@ export default function CanvasDemoPage() {
   const totalItems = CATEGORIES.reduce((sum, c) => sum + c.items.length, 0);
 
   return (
-    <div className="min-h-screen bg-[#0A0A0A] text-white p-6 lg:p-10">
-      <div className="max-w-5xl mx-auto space-y-16">
+    <div className="min-h-screen bg-[#0A0A0A] text-white">
+      {/* Sticky category nav */}
+      <div className="sticky top-0 z-20 bg-[#0A0A0A]/90 backdrop-blur-md border-b border-white/[0.06]">
+        <div className="max-w-5xl mx-auto px-6 lg:px-10 py-3 flex items-center gap-3 overflow-x-auto scrollbar-none">
+          <span className="shrink-0 text-[10px] font-bold uppercase tracking-wider text-white/30 pr-1">Jump to</span>
+          {CATEGORIES.map((cat) => (
+            <a
+              key={cat.label}
+              href={`#${cat.label.toLowerCase()}`}
+              className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.07] hover:border-white/[0.14] transition-all text-xs text-white/60 hover:text-white"
+            >
+              <span className="w-1.5 h-1.5 rounded-full" style={{ background: cat.color }} />
+              {cat.label}
+              <span className="text-white/30 tabular-nums text-[10px]">{cat.items.length}</span>
+            </a>
+          ))}
+        </div>
+      </div>
+
+      <div className="max-w-5xl mx-auto px-6 lg:px-10 space-y-16 py-10">
         {/* Header */}
-        <div className="space-y-3 pt-4">
+        <div className="space-y-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#DA4E24] to-[#DA4E24]/60 flex items-center justify-center text-white font-black text-sm">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#DA4E24] to-[#DA4E24]/60 flex items-center justify-center text-white font-black text-sm shrink-0">
               U
             </div>
             <div>
               <h1 className="text-2xl font-black text-white tracking-tight">Ultron Canvas</h1>
-              <p className="text-xs text-white/30 mt-0.5">{totalItems} templates &middot; {CATEGORIES.length} categories</p>
+              <p className="text-xs text-white/40 mt-0.5">{totalItems} templates &middot; {CATEGORIES.length} categories</p>
             </div>
           </div>
-          <p className="text-sm text-white/40 max-w-xl leading-relaxed">
+          <p className="text-sm text-white/60 max-w-xl leading-relaxed">
             Rich visual outputs for chat, deployments, and client portals. Each component is data-driven and renders from structured JSON.
           </p>
-
-          {/* Category nav */}
-          <div className="flex flex-wrap gap-2 pt-2">
-            {CATEGORIES.map((cat) => (
-              <a
-                key={cat.label}
-                href={`#${cat.label.toLowerCase()}`}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] transition-all text-xs text-white/70 hover:text-white"
-              >
-                <span className="w-2 h-2 rounded-full" style={{ background: cat.color }} />
-                {cat.label}
-                <span className="text-white/30 tabular-nums">{cat.items.length}</span>
-              </a>
-            ))}
-          </div>
         </div>
 
         {/* Categories */}
         {CATEGORIES.map((category) => (
-          <div key={category.label} id={category.label.toLowerCase()} className="space-y-8">
+          <div key={category.label} id={category.label.toLowerCase()} className="space-y-10">
             {/* Category header */}
-            <div className="space-y-1.5 border-b border-white/[0.06] pb-4">
-              <div className="flex items-center gap-2.5">
-                <div className="w-1.5 h-6 rounded-full" style={{ background: category.color }} />
-                <h2 className="text-lg font-bold text-white tracking-tight">{category.label}</h2>
-                <span className="text-xs text-white/30 tabular-nums">{category.items.length} templates</span>
+            <div className="flex items-start justify-between border-b border-white/[0.07] pb-5">
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-1.5 h-6 rounded-full shrink-0" style={{ background: category.color }} />
+                  <h2 className="text-xl font-bold text-white tracking-tight">{category.label}</h2>
+                </div>
+                <p className="text-sm text-white/50 ml-4">{category.description}</p>
               </div>
-              <p className="text-xs text-white/40 ml-4">{category.description}</p>
+              <span className="shrink-0 mt-1 text-[11px] font-semibold tabular-nums text-white/30 border border-white/[0.07] rounded-full px-2.5 py-1">
+                {category.items.length} templates
+              </span>
             </div>
 
             {/* Items */}
             {category.items.map((section) => (
               <div key={section.title} className="space-y-3">
                 <div className="flex items-center gap-2">
-                  <div className="w-1 h-4 rounded-full" style={{ background: category.color, opacity: 0.5 }} />
-                  <h3 className="text-xs font-bold text-white/40 uppercase tracking-widest">{section.title}</h3>
+                  <div className="w-1 h-4 rounded-full shrink-0" style={{ background: category.color, opacity: 0.6 }} />
+                  <h3 className="text-xs font-semibold text-white/60 uppercase tracking-widest">{section.title}</h3>
                 </div>
                 <CanvasBlock type={section.type} data={section.data} />
               </div>
