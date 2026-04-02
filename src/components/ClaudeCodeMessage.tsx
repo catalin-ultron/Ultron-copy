@@ -125,6 +125,12 @@ function extractInputLabel(input: string | undefined): string | undefined {
   try {
     const obj = JSON.parse(input);
     if (typeof obj !== "object" || obj === null) return String(obj).slice(0, 80);
+    // TodoWrite — show task completion summary instead of raw JSON
+    if (Array.isArray(obj.todos)) {
+      const total = obj.todos.length;
+      const done = obj.todos.filter((t: { status?: string }) => t.status === "completed").length;
+      return total === 0 ? "0 tasks" : done === total ? `${total} tasks` : `${done}/${total} done`;
+    }
     // Priority order of meaningful fields — short/path fields first, large blobs skipped
     const candidates = [
       obj.command, obj.path, obj.file_path, obj.query,
@@ -141,10 +147,25 @@ function extractInputLabel(input: string | undefined): string | undefined {
         return v.trim().slice(0, 80);
     }
   } catch {
-    // Not JSON — strip surrounding quotes
+    // Not JSON — could be truncated (input is sliced to 200 chars upstream), return nothing
+    // to avoid showing raw truncated JSON blobs
+    if (input.startsWith("{") || input.startsWith("[")) return undefined;
     return input.replace(/^["']|["']$/g, "").slice(0, 80);
   }
   return undefined;
+}
+
+/**
+ * Parse TodoWrite input into a structured todo list.
+ * Returns null if not a valid TodoWrite payload.
+ */
+function parseTodos(input: string | undefined): Array<{ content: string; status: string; activeForm?: string }> | null {
+  if (!input) return null;
+  try {
+    const obj = JSON.parse(input);
+    if (Array.isArray(obj.todos) && obj.todos.length > 0) return obj.todos;
+  } catch { /* truncated or non-JSON */ }
+  return null;
 }
 
 /**
@@ -163,9 +184,10 @@ function describeGroup(tools: ToolEvent[]): string {
 /**
  * Build interleaved segments from markdown content and raw tool events.
  *
- * Turn events (agent narration: _turn suffix) are extracted and rendered as
- * prose text between tool groups — matching how Claude Code web displays
- * agent thinking between tool calls.
+ * Tool events between significant prose (>80 chars) are grouped together into
+ * one collapsible block. Short/empty turn events (progress pings, one-liners)
+ * do NOT flush the bucket — they stay in the current group. This matches the
+ * dense, consolidated rendering of Claude Code web (fewer headers, more signal).
  */
 function buildSegments(
   content: string,
@@ -182,48 +204,39 @@ function buildSegments(
 
   const sorted = [...toolActivity].sort((a, b) => a.timestamp - b.timestamp);
 
-  // Walk events chronologically, flushing tool buckets when a turn event arrives
   let toolBucket: ToolEvent[] = [];
   let groupIndex = 0;
 
   const flushToolBucket = () => {
     if (toolBucket.length === 0) return;
-    // Sub-group by 5s gaps within the bucket
-    const subGroups: ToolEvent[][] = [];
-    let cur: ToolEvent[] = [];
-    for (const e of toolBucket) {
-      if (cur.length > 0 && e.timestamp - cur[cur.length - 1].timestamp > 5000) {
-        subGroups.push(cur); cur = [];
-      }
-      cur.push(e);
-    }
-    if (cur.length > 0) subGroups.push(cur);
-
-    for (const group of subGroups) {
-      const startIds = new Set(group.filter((t) => t.phase === "start").map((t) => t.id));
-      const endIds = new Set(group.filter((t) => t.phase === "end").map((t) => t.id));
-      const allEnded = Array.from(startIds).every((id) => endIds.has(id));
-      const status: "running" | "complete" =
-        allEnded && !isStreaming ? "complete" : startIds.size > endIds.size ? "running" : "complete";
-      segments.push({
-        kind: "tools",
-        group: {
-          id: `group-${groupIndex++}`,
-          description: describeGroup(group.filter((t) => t.phase === "start")),
-          tools: group,
-          collapsed: true,
-          status,
-        },
-      });
-    }
+    const startIds = new Set(toolBucket.filter((t) => t.phase === "start").map((t) => t.id));
+    const endIds = new Set(toolBucket.filter((t) => t.phase === "end").map((t) => t.id));
+    const allEnded = Array.from(startIds).every((id) => endIds.has(id));
+    const status: "running" | "complete" =
+      allEnded && !isStreaming ? "complete" : startIds.size > endIds.size ? "running" : "complete";
+    segments.push({
+      kind: "tools",
+      group: {
+        id: `group-${groupIndex++}`,
+        description: describeGroup(toolBucket.filter((t) => t.phase === "start")),
+        tools: toolBucket,
+        collapsed: true,
+        status,
+      },
+    });
     toolBucket = [];
   };
 
   for (const event of sorted) {
-    if (isTurnEvent(event) && event.phase === "start" && event.input?.trim()) {
-      // Flush pending tools first, then add prose
-      flushToolBucket();
-      segments.push({ kind: "prose", content: event.input.trim() });
+    if (isTurnEvent(event) && event.phase === "start") {
+      const prose = event.input?.trim() ?? "";
+      // Only flush + surface prose if it's substantive (>80 chars).
+      // Short one-liners ("Searching...", progress pings) stay invisible so
+      // they don't create a new tool-group boundary.
+      if (prose.length > 80) {
+        flushToolBucket();
+        segments.push({ kind: "prose", content: prose });
+      }
     } else if (!isTurnEvent(event)) {
       toolBucket.push(event);
     }
@@ -248,6 +261,8 @@ const ToolLine = memo(function ToolLine({
   const isRunning = event.phase === "start";
   const displayName = formatToolName(event.name);
   const inputLabel = extractInputLabel(event.input);
+  const isTodoWrite = event.name === "TodoWrite" || event.name === "mcp__ultron__TodoWrite";
+  const todos = isTodoWrite ? parseTodos(event.input) : null;
 
   return (
     <div className="flex flex-col gap-0.5">
@@ -270,7 +285,34 @@ const ToolLine = memo(function ToolLine({
           <Loader2 className="w-3 h-3 text-white/30 animate-spin ml-1 shrink-0" />
         )}
       </div>
-      {showResult && event.result && (
+
+      {/* TodoWrite checklist renderer */}
+      {showResult && todos && todos.length > 0 && (
+        <div className="pl-[38px] mt-1 flex flex-col gap-0.5">
+          {todos.map((todo, i) => {
+            const isDone = todo.status === "completed";
+            const isActive = todo.status === "in_progress";
+            return (
+              <div key={i} className="flex items-start gap-1.5">
+                <span className={`text-[11px] leading-[18px] shrink-0 mt-px ${isDone ? "text-emerald-400/70" : isActive ? "text-amber-400/70" : "text-white/25"}`}>
+                  {isDone ? "✓" : isActive ? "→" : "□"}
+                </span>
+                <div className="flex flex-col">
+                  <span className={`text-[11px] leading-[18px] ${isDone ? "text-white/40 line-through" : isActive ? "text-white/70" : "text-white/50"}`}>
+                    {todo.content}
+                  </span>
+                  {isActive && todo.activeForm && todo.activeForm !== todo.content && (
+                    <span className="text-[10px] leading-[16px] text-amber-400/50 italic">{todo.activeForm}</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Generic result display for non-TodoWrite tools */}
+      {showResult && !todos && event.result && (
         <div className="pl-[38px] overflow-hidden">
           <p className="text-[11px] leading-[18px] text-white/40 break-words line-clamp-4">
             {event.result}

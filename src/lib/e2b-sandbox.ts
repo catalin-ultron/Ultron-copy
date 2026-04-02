@@ -19,7 +19,7 @@ export interface SandboxOptions {
   provider?: "anthropic" | "moonshot";
   /** Optional E2B template ID (defaults to env) */
   templateId?: string;
-  /** Optional timeout in ms (default 5 min) */
+  /** Optional timeout in ms (default 20 min) */
   timeoutMs?: number;
   /** Optional additional MCP server configs (stdio or http) */
   mcpServers?: Record<string, McpServerConfig>;
@@ -31,6 +31,12 @@ export interface SandboxOptions {
   ultronMcpUrl?: string;
   /** Secret for Ultron MCP auth */
   ultronMcpSecret?: string;
+  /** System prompt text to append via --append-system-prompt */
+  appendSystemPrompt?: string;
+  /** Max LLM turns before Claude Code forces a result (default 50) */
+  maxTurns?: number;
+  /** Tool names to disallow, e.g. ["Task"] */
+  disallowedTools?: string[];
 }
 
 /** stdio MCP server config */
@@ -347,10 +353,22 @@ export async function* runSandbox(
     // Write API key to file — avoids shell escaping issues with inline env vars
     await sandbox.files.write("/tmp/apikey", opts.anthropicApiKey);
 
+    // Write system prompt file if provided
+    if (opts.appendSystemPrompt) {
+      await sandbox.files.write("/tmp/system.txt", opts.appendSystemPrompt);
+    }
+
     // Build env prefix for the command (provider-aware)
     const envPrefix = opts.provider === "moonshot"
       ? `ANTHROPIC_API_KEY=$(cat /tmp/apikey) ANTHROPIC_BASE_URL=https://api.moonshot.ai/anthropic`
       : `ANTHROPIC_API_KEY=$(cat /tmp/apikey)`;
+
+    // Build optional CLI flags
+    const maxTurns = opts.maxTurns ?? 50;
+    const disallowedToolsFlag = opts.disallowedTools && opts.disallowedTools.length > 0
+      ? `--disallowedTools "${opts.disallowedTools.join(",")}"` : "";
+    const systemPromptFlag = opts.appendSystemPrompt
+      ? `--append-system-prompt "$(cat /tmp/system.txt)"` : "";
 
     // ── Real-time streaming via onStdout callback ────────────────────────────
     // We bridge the callback-based E2B API into the async generator using a
@@ -383,7 +401,7 @@ export async function* runSandbox(
 
     // Start command in background — returns immediately, streams via onStdout
     const handle = await sandbox.commands.run(
-      `${envPrefix} CI=1 IS_SANDBOX=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --print --verbose --dangerously-skip-permissions --output-format stream-json "$(cat /tmp/task.txt)" < /dev/null 2>&1`,
+      `${envPrefix} CI=1 IS_SANDBOX=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 claude --print --verbose --dangerously-skip-permissions --output-format stream-json --max-turns ${maxTurns} ${disallowedToolsFlag} ${systemPromptFlag} "$(cat /tmp/task.txt)" < /dev/null 2>&1`,
       { timeoutMs, background: true, onStdout }
     ) as unknown as CommandHandle;
 

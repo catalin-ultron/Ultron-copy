@@ -3171,15 +3171,6 @@ async function _executeTool(
       if (!task) return "Error: task is required.";
       if (!process.env.E2B_API_KEY) return "Error: E2B sandbox not configured.";
 
-      const preambles: Record<string, string> = {
-        code_task: "You are a senior software engineer. Write clean, tested, production-ready code. Save important outputs with the ultron MCP save_artifact tool.",
-        research_task: `You are a research analyst. Find, verify, and synthesize information from multiple sources. Always cite URLs. Depth: ${(args.depth as string) || "deep"}.\n\nResearch strategy:\n1. Batch your web searches — run 3-4 related queries in parallel using the Bash tool (e.g. multiple curl/fetch calls) or by calling web_search multiple times before synthesizing.\n2. After each batch of searches, write your intermediate findings to /tmp/research_notes.md so you don't lose progress.\n3. At the end, compile everything from /tmp/research_notes.md into a final structured report and save it with save_artifact.`,
-        data_task: "You are a data analyst. Process data, generate insights, run analysis scripts. Save results with save_artifact.",
-        multi_agent_task: `You are an orchestrator. Break this task into parallel sub-tasks using the Task tool to spawn sub-agents for each. Combine results at the end. Max agents: ${(args.max_agents as number) || 3}.`,
-        deploy_task: "You are a DevOps engineer. Handle deployments, git operations, and infrastructure changes carefully.",
-        complex_execution: "",
-      };
-
       try {
         const { runSandbox } = await import("@/lib/e2b-sandbox");
         // Sandbox uses Kimi K2 (Anthropic-compatible) — falls back to Anthropic key if KIMI not set
@@ -3197,35 +3188,48 @@ async function _executeTool(
           workspaceCode = profile?.workspace_code || "";
         }
 
-        // Inject report_progress instruction so agent reports in real time
-        const progressInstruction = workspaceCode
-          ? `\n\nIMPORTANT: Call the ultron MCP tool report_progress(workspace_code="${workspaceCode}", message="...") before and after every significant step, tool call, or finding. This lets the user see what you are doing in real time.`
-          : "";
-
-        const preamble = preambles[name];
-        const fullTask = preamble
-          ? `${preamble}${progressInstruction}\n\n---\n\n${task}`
-          : `${progressInstruction}\n\n${task}`.trim();
-
         const ultronMcpUrl = process.env.NEXT_PUBLIC_APP_URL
           ? `${process.env.NEXT_PUBLIC_APP_URL}/api/mcp`
           : undefined;
 
-        // For deploy_task: pass github token as extra MCP server if provided
-        const mcpServers = name === "deploy_task" && args.github_token
-          ? {
-              github: {
-                command: "npx",
-                args: ["-y", "@modelcontextprotocol/server-github"],
-                env: { GITHUB_TOKEN: args.github_token as string },
-              },
-            }
-          : undefined;
+        // ── Per-task role preamble (goes in the user task argument) ──────────
+        const rolePreambles: Record<string, string> = {
+          code_task: "You are a senior software engineer. Write clean, tested, production-ready code.",
+          research_task: `You are a research analyst. Find, verify, and synthesize information from multiple sources. Always cite URLs. Depth: ${(args.depth as string) || "deep"}.`,
+          data_task: "You are a data analyst. Process data, generate insights, run analysis scripts.",
+          deploy_task: "You are a DevOps engineer. Handle deployments, git operations, and infrastructure changes carefully.",
+          multi_agent_task: `You are an orchestrator. Use the Task tool to spawn up to ${(args.max_agents as number) || 3} parallel sub-agents. Each sub-agent must write its full result to a file in /tmp/ (e.g. /tmp/result_1.txt). Poll for completion with: while ! [ -s /tmp/result_N.txt ]; do sleep 10; done. Once all agents finish, compile their outputs into a final report and save with save_artifact.`,
+          complex_execution: "",
+        };
+
+        // ── Per-task system prompt (injected via --append-system-prompt) ────
+        const progressLine = workspaceCode
+          ? `Call report_progress(workspace_code="${workspaceCode}", message="...") before and after every major step so the user sees live updates.`
+          : "";
+
+        const baseSystemPrompt = `You are running in a sandboxed cloud environment with a strict execution budget.
+RULES:
+1. Plan first — write a numbered plan with TodoWrite before any tool calls.
+2. Batch aggressively — combine similar tool calls; never repeat the same query.
+3. Checkpoint — after every 5 tool calls write current findings to /tmp/progress.md.
+4. Finish partial — if time runs short, save what you have with save_artifact and return a summary.
+5. Save outputs — always save final work with the ultron MCP save_artifact tool.
+${progressLine}`;
+
+        // multi_agent gets Task tool; all others block it to prevent accidental sub-agent spawning
+        const disallowedTools = name === "multi_agent_task" ? [] : ["Task"];
+
+        // multi_agent gets more turns for orchestration + polling loops
+        const maxTurns = name === "multi_agent_task" ? 80 : 50;
+
+        // Task content = role preamble + separator + user task (no behavioral instructions here)
+        const rolePreamble = rolePreambles[name];
+        const fullTask = rolePreamble ? `${rolePreamble}\n\n---\n\n${task}` : task;
 
         const textParts: string[] = [];
         let errorMsg: string | undefined;
 
-        // Longer tasks get more time — research/complex can run 20+ min
+        // Longer tasks get more time
         const taskTimeouts: Record<string, number> = {
           research_task: 25 * 60 * 1000,
           complex_execution: 25 * 60 * 1000,
@@ -3242,7 +3246,9 @@ async function _executeTool(
           workspaceCode,
           ultronMcpUrl,
           ultronMcpSecret: process.env.WEBHOOK_SECRET,
-          mcpServers,
+          appendSystemPrompt: baseSystemPrompt,
+          maxTurns,
+          disallowedTools,
           timeoutMs: taskTimeouts[name] ?? 20 * 60 * 1000,
         })) {
           switch (event.type) {
@@ -3275,7 +3281,6 @@ async function _executeTool(
               }
               if (event.cost_usd !== undefined) {
                 console.log(`[sandbox:cost] task=${name} cost_usd=${event.cost_usd.toFixed(4)} in=${event.usage?.inputTokens ?? "?"} out=${event.usage?.outputTokens ?? "?"} turns=${event.num_turns ?? "?"} duration=${event.duration_ms ? Math.round(event.duration_ms / 1000) + "s" : "?"}`);
-                // Deduct credits for sandbox (Kimi K2) usage
                 if (ctx && event.cost_usd > 0) {
                   try {
                     const { createClient: _createAdminClient } = await import("@supabase/supabase-js");
@@ -3305,6 +3310,32 @@ async function _executeTool(
         }
 
         const text = textParts.join("\n");
+
+        // ── Partial result fallback: surface progress events on timeout ───────
+        if (errorMsg && !text.trim() && workspaceCode) {
+          try {
+            const { createClient: _createFallback } = await import("@supabase/supabase-js");
+            const fallbackDb = _createFallback(
+              process.env.NEXT_PUBLIC_SUPABASE_URL!,
+              process.env.SUPABASE_SERVICE_ROLE_KEY!
+            );
+            const cutoff = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+            const { data: progressRows } = await fallbackDb
+              .from("sandbox_questions")
+              .select("question, created_at")
+              .eq("workspace_code", workspaceCode)
+              .eq("status", "progress")
+              .gte("created_at", cutoff)
+              .order("created_at", { ascending: true })
+              .limit(20);
+            if (progressRows && progressRows.length > 0) {
+              const bullets = progressRows.map((r: { question: string }) => `• ${r.question}`).join("\n");
+              return `The sandbox ran out of time before completing. Here's what was done:\n\n${bullets}`;
+            }
+          } catch { /* silent — don't mask original error */ }
+          return `Sandbox timed out: ${errorMsg}`;
+        }
+
         if (errorMsg) return `Sandbox completed with error: ${errorMsg}\n\nOutput:\n${text}`;
         return text || "Sandbox execution completed with no output.";
       } catch (err) {
