@@ -386,14 +386,37 @@ const ToolActivitySection = memo(function ToolActivitySection({
       {/* Collapsed summary */}
       {collapsed && (
         <div className="pl-[22px] mt-0.5">
-          {/* Show first 3 tool names as preview */}
-          {displayEvents.slice(0, 3).map((event) => {
+          {displayEvents.slice(0, 5).map((event) => {
+            const isTodo = event.name === "TodoWrite";
+            const todos = isTodo ? parseTodos(event.input) : null;
+
+            // TodoWrite: render as inline checklist (the "plan" view)
+            if (todos && todos.length > 0) {
+              return (
+                <div key={event.id} className="pl-5 mt-1 flex flex-col gap-0.5">
+                  {todos.map((todo, i) => {
+                    const isDone = todo.status === "completed";
+                    const isActive = todo.status === "in_progress";
+                    return (
+                      <div key={i} className="flex items-center gap-1.5">
+                        <span className={`text-[11px] shrink-0 ${isDone ? "text-emerald-400/70" : isActive ? "text-amber-400/70" : "text-white/25"}`}>
+                          {isDone ? "✓" : isActive ? "→" : "□"}
+                        </span>
+                        <span className={`text-[11px] leading-[18px] ${isDone ? "text-white/35 line-through" : isActive ? "text-white/65" : "text-white/50"}`}>
+                          {todo.content}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            }
+
+            // All other tools: name + label
             const label = extractInputLabel(event.input);
             return (
               <div key={event.id} className="flex items-center gap-1.5 pl-5">
-                <span className="text-white/35 text-[13px] leading-[22px] select-none">
-                  └
-                </span>
+                <span className="text-white/35 text-[13px] leading-[22px] select-none">└</span>
                 <span className="font-mono text-[12px] leading-[22px] text-white/70">
                   {formatToolName(event.name)}
                 </span>
@@ -408,9 +431,9 @@ const ToolActivitySection = memo(function ToolActivitySection({
               </div>
             );
           })}
-          {toolCount > 3 && (
+          {toolCount > 5 && (
             <p className="text-[11px] text-white/50 pl-[30px] mt-0.5">
-              +{toolCount - 3} more
+              +{toolCount - 5} more
             </p>
           )}
           <p className="text-[11px] text-white/55 mt-1 pl-[30px]">

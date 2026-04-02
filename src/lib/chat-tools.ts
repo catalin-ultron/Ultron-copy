@@ -3264,7 +3264,7 @@ ${progressLine}`;
                 type: "tool_start",
                 skillId: name,
                 tool: event.toolName ?? "tool",
-                message: event.content.slice(0, 200),
+                message: event.content.slice(0, 2000),
               });
               break;
             case "tool_result":
