@@ -7,6 +7,8 @@
 
 import { Sandbox } from "@e2b/code-interpreter";
 import type { CommandHandle } from "e2b";
+import { createClient } from "@supabase/supabase-js";
+import { decrypt } from "@/lib/encryption";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -244,59 +246,72 @@ export async function* runSandbox(
       };
     }
 
-    // Figma — read designs, generate code from components
-    mcpServers.figma = { type: "http", url: "https://mcp.figma.com/mcp" };
+    // ── Dynamic per-user MCPs ────────────────────────────────────────────────
+    // Only load remote MCPs for services the user has actually connected.
+    // Maps provider name (in integrations table) → remote MCP URL + auth header format.
+    const PROVIDER_MCP_MAP: Record<string, { url: string; authHeader: string }> = {
+      figma:      { url: "https://mcp.figma.com/mcp",              authHeader: "Authorization" },
+      notion:     { url: "https://mcp.notion.com/mcp",             authHeader: "Authorization" },
+      slack:      { url: "https://mcp.slack.com/mcp",              authHeader: "Authorization" },
+      miro:       { url: "https://mcp.miro.com/",                  authHeader: "Authorization" },
+      canva:      { url: "https://mcp.canva.com/mcp",              authHeader: "Authorization" },
+      stripe:     { url: "https://mcp.stripe.com",                 authHeader: "Authorization" },
+      linear:     { url: "https://mcp.linear.app/mcp",             authHeader: "Authorization" },
+      asana:      { url: "https://mcp.asana.com/v2/mcp",           authHeader: "Authorization" },
+      atlassian:  { url: "https://mcp.atlassian.com/v1/mcp",       authHeader: "Authorization" },
+      sentry:     { url: "https://mcp.sentry.dev/mcp",             authHeader: "Authorization" },
+      vercel:     { url: "https://mcp.vercel.com",                 authHeader: "Authorization" },
+      supabase:   { url: "https://mcp.supabase.com/mcp",           authHeader: "Authorization" },
+      cloudflare: { url: "https://bindings.mcp.cloudflare.com/mcp", authHeader: "Authorization" },
+      monday:     { url: "https://mcp.monday.com/mcp",             authHeader: "Authorization" },
+      intercom:   { url: "https://mcp.intercom.com/mcp",           authHeader: "Authorization" },
+      posthog:    { url: "https://mcp.posthog.com/mcp",            authHeader: "Authorization" },
+      webflow:    { url: "https://mcp.webflow.com/mcp",            authHeader: "Authorization" },
+      make:       { url: "https://mcp.make.com",                   authHeader: "Authorization" },
+    };
 
-    // Notion — search, read, update pages & databases (remote, OAuth)
-    mcpServers.notion = { type: "http", url: "https://mcp.notion.com/mcp" };
+    if (opts.workspaceCode) {
+      try {
+        const supabase = createClient(
+          process.env.NEXT_PUBLIC_SUPABASE_URL!,
+          process.env.SUPABASE_SERVICE_ROLE_KEY!
+        );
 
-    // Slack — messages, channels, search (remote, OAuth)
-    mcpServers.slack = { type: "http", url: "https://mcp.slack.com/mcp" };
+        // Find user from workspace code
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("id")
+          .eq("workspace_code", opts.workspaceCode)
+          .single();
 
-    // Miro — boards, sticky notes, diagrams
-    mcpServers.miro = { type: "http", url: "https://mcp.miro.com/" };
+        if (profile?.id) {
+          // Fetch all active integrations for this user
+          const { data: integrations } = await supabase
+            .from("integrations")
+            .select("provider, api_key_encrypted")
+            .eq("user_id", profile.id)
+            .eq("status", "active");
 
-    // Canva — search, create, export designs
-    mcpServers.canva = { type: "http", url: "https://mcp.canva.com/mcp" };
+          for (const integration of integrations || []) {
+            const mcpConfig = PROVIDER_MCP_MAP[integration.provider];
+            if (!mcpConfig || !integration.api_key_encrypted) continue;
 
-    // Stripe — payments, subscriptions, invoices (remote)
-    mcpServers.stripe = { type: "http", url: "https://mcp.stripe.com" };
-
-    // Linear — issues, projects, team workflows
-    mcpServers.linear = { type: "http", url: "https://mcp.linear.app/mcp" };
-
-    // Asana — tasks, projects, goals
-    mcpServers.asana = { type: "http", url: "https://mcp.asana.com/v2/mcp" };
-
-    // Atlassian (Jira + Confluence) — issues, docs, sprints
-    mcpServers.atlassian = { type: "http", url: "https://mcp.atlassian.com/v1/mcp" };
-
-    // Sentry — error tracking, debugging
-    mcpServers.sentry = { type: "http", url: "https://mcp.sentry.dev/mcp" };
-
-    // Vercel — deployments, domains, logs
-    mcpServers.vercel = { type: "http", url: "https://mcp.vercel.com" };
-
-    // Supabase — databases, auth, storage
-    mcpServers.supabase = { type: "http", url: "https://mcp.supabase.com/mcp" };
-
-    // Cloudflare — workers, KV, R2, AI
-    mcpServers.cloudflare = { type: "http", url: "https://bindings.mcp.cloudflare.com/mcp" };
-
-    // Monday.com — boards, items, workflows
-    mcpServers.monday = { type: "http", url: "https://mcp.monday.com/mcp" };
-
-    // Intercom — customer support, conversations
-    mcpServers.intercom = { type: "http", url: "https://mcp.intercom.com/mcp" };
-
-    // PostHog — product analytics
-    mcpServers.posthog = { type: "http", url: "https://mcp.posthog.com/mcp" };
-
-    // Webflow — CMS, pages, assets
-    mcpServers.webflow = { type: "http", url: "https://mcp.webflow.com/mcp" };
-
-    // Make — automation workflows
-    mcpServers.make = { type: "http", url: "https://mcp.make.com" };
+            try {
+              const token = decrypt(integration.api_key_encrypted);
+              mcpServers[integration.provider] = {
+                type: "http",
+                url: mcpConfig.url,
+                headers: { [mcpConfig.authHeader]: `Bearer ${token}` },
+              };
+            } catch {
+              // Decryption failed — skip this provider silently
+            }
+          }
+        }
+      } catch (err) {
+        console.warn("[e2b-sandbox] Failed to load dynamic MCPs:", err instanceof Error ? err.message : String(err));
+      }
+    }
 
     // ── 2. Stdio MCPs (pre-installed in Docker image) ───────────────────────
 

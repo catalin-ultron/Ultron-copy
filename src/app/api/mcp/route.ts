@@ -264,7 +264,7 @@ function buildServer() {
   // The sandbox never sees raw API keys — Ultron decrypts and executes.
   server.tool(
     "call_integration",
-    "Call a user's connected integration (github, hubspot, notion, calendly, n8n, apollo, apify, zerobounce, mailchimp). Ultron holds the user's credentials securely — you never see the raw API key. Use this instead of calling those APIs directly.\n\nGitHub actions: get_user, list_repos, get_repo, list_issues, create_issue, list_pulls, create_pull, list_branches, create_branch, get_file, create_or_update_file, list_commits, search_code\nHubSpot actions: search_contacts, create_contact, search_deals\nNotion actions: search, get_page, get_page_content, create_page, update_page, append_blocks, query_database, get_database\nCalendly actions: get_user, list_event_types, list_events, get_event, list_invitees, cancel_event, create_scheduling_link\nApollo actions: search_people, enrich_person, search_organizations\nApify actions: run_actor, get_dataset\nZeroBounce actions: verify_email, check_credits\nMailchimp actions: list_audiences, create_campaign\nn8n actions: list_workflows, get_workflow, activate_workflow, deactivate_workflow, trigger, list_executions, get_execution",
+    "Call a user's connected integration (github, hubspot, notion, calendly, n8n, apollo, apify, zerobounce, mailchimp). Ultron holds the user's credentials securely — you never see the raw API key. Use this instead of calling those APIs directly.\n\nNOTE: For Gmail, Google Calendar, Browserbase (browser automation), and Brevo (email), use the dedicated tools instead: gmail, google_calendar, scrape_website, browser_action, send_brevo_email.\n\nGitHub actions: get_user, list_repos, get_repo, list_issues, create_issue, list_pulls, create_pull, list_branches, create_branch, get_file, create_or_update_file, list_commits, search_code\nHubSpot actions: search_contacts, create_contact, search_deals\nNotion actions: search, get_page, get_page_content, create_page, update_page, append_blocks, query_database, get_database\nCalendly actions: get_user, list_event_types, list_events, get_event, list_invitees, cancel_event, create_scheduling_link\nApollo actions: search_people, enrich_person, search_organizations\nApify actions: run_actor, get_dataset\nZeroBounce actions: verify_email, check_credits\nMailchimp actions: list_audiences, create_campaign\nn8n actions: list_workflows, get_workflow, activate_workflow, deactivate_workflow, trigger, list_executions, get_execution",
     {
       workspace_code: z.string().describe("The workspace code identifying the user"),
       provider: z.string().describe("Provider: github | hubspot | notion | calendly | n8n | apollo | apify | zerobounce | mailchimp"),
@@ -293,6 +293,147 @@ function buildServer() {
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: msg }) }] };
+      }
+    }
+  );
+
+  // ── scrape_website ─────────────────────────────────────────────────────────
+  // Browserbase-powered: navigates to a URL, extracts content via CSS selectors.
+  server.tool(
+    "scrape_website",
+    "Scrape a website using a real Chromium browser (Browserbase). Renders JavaScript/SPAs. Extracts text content and optionally specific elements via CSS selectors. Paid plan only.",
+    {
+      workspace_code: z.string().describe("The workspace code identifying the user"),
+      url: z.string().describe("The URL to scrape"),
+      selectors: z.record(z.string(), z.string()).optional().describe("CSS selectors to extract specific elements, e.g. { headline: 'h1', price: '.price-tag' }"),
+    },
+    async ({ workspace_code, url, selectors }) => {
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+      if (!baseUrl) return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: "NEXT_PUBLIC_APP_URL not configured" }) }] };
+      try {
+        const res = await fetch(`${baseUrl}/api/mc/browser`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-webhook-secret": process.env.WEBHOOK_SECRET || "" },
+          body: JSON.stringify({ workspace_code, task: "scrape", url, instructions: selectors ? { selectors } : undefined }),
+          signal: AbortSignal.timeout(90000),
+        });
+        const data = await res.json();
+        return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+      } catch (err) {
+        return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }) }] };
+      }
+    }
+  );
+
+  // ── browser_action ────────────────────────────────────────────────────────
+  // Browserbase-powered: multi-step browser automation (navigate, click, fill, etc.)
+  server.tool(
+    "browser_action",
+    "Execute multi-step browser automation using a real Chromium browser (Browserbase). Supports: navigate to URL, fill forms, click buttons, post content. Paid plan only.\n\nTasks:\n  navigate — go to URL, return page title + text\n  fill_form — fill input fields and optionally submit. instructions: { fields: [{ selector, value }], submitSelector? }\n  post_content — multi-step automation. instructions: { steps: [{ action: 'click'|'fill'|'wait', selector?, value?, ms? }] }",
+    {
+      workspace_code: z.string().describe("The workspace code identifying the user"),
+      task: z.enum(["navigate", "fill_form", "post_content"]).describe("The browser task type"),
+      url: z.string().describe("The target URL"),
+      instructions: z.record(z.string(), z.unknown()).optional().describe("Task-specific instructions (fields, steps, etc.)"),
+    },
+    async ({ workspace_code, task, url, instructions }) => {
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+      if (!baseUrl) return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: "NEXT_PUBLIC_APP_URL not configured" }) }] };
+      try {
+        const res = await fetch(`${baseUrl}/api/mc/browser`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-webhook-secret": process.env.WEBHOOK_SECRET || "" },
+          body: JSON.stringify({ workspace_code, task, url, instructions }),
+          signal: AbortSignal.timeout(90000),
+        });
+        const data = await res.json();
+        return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+      } catch (err) {
+        return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }) }] };
+      }
+    }
+  );
+
+  // ── send_brevo_email ──────────────────────────────────────────────────────
+  // Platform Brevo account — send transactional emails, list senders.
+  server.tool(
+    "send_brevo_email",
+    "Send an email via Brevo (transactional email service). Uses the platform Brevo account.\n\nActions:\n  send — { to, subject, html, text?, from?, replyTo?, cc?, bcc?, tags? }\n  list_senders — {} (returns verified senders)",
+    {
+      workspace_code: z.string().describe("The workspace code identifying the user"),
+      action: z.enum(["send", "list_senders"]).describe("Brevo action"),
+      params: z.record(z.string(), z.unknown()).optional().describe("Action parameters"),
+    },
+    async ({ workspace_code, action, params = {} }) => {
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+      if (!baseUrl) return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: "NEXT_PUBLIC_APP_URL not configured" }) }] };
+      try {
+        const res = await fetch(`${baseUrl}/api/mc/brevo`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-webhook-secret": process.env.WEBHOOK_SECRET || "" },
+          body: JSON.stringify({ workspace_code, action, params }),
+          signal: AbortSignal.timeout(30000),
+        });
+        const data = await res.json();
+        return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+      } catch (err) {
+        return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }) }] };
+      }
+    }
+  );
+
+  // ── gmail ─────────────────────────────────────────────────────────────────
+  // User's Google OAuth token — send, read, draft, search Gmail.
+  server.tool(
+    "gmail",
+    "Access the user's Gmail account. Uses their stored Google OAuth token — you never see raw credentials.\n\nActions:\n  send — { to, subject, body }\n  read — { max?, query? } (returns recent messages)\n  draft — { to, subject, body }\n  search — { query }",
+    {
+      workspace_code: z.string().describe("The workspace code identifying the user"),
+      action: z.enum(["send", "read", "draft", "search"]).describe("Gmail action"),
+      params: z.record(z.string(), z.unknown()).optional().describe("Action parameters"),
+    },
+    async ({ workspace_code, action, params = {} }) => {
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+      if (!baseUrl) return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: "NEXT_PUBLIC_APP_URL not configured" }) }] };
+      try {
+        const res = await fetch(`${baseUrl}/api/mc/gmail`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-webhook-secret": process.env.WEBHOOK_SECRET || "" },
+          body: JSON.stringify({ workspace_code, action, params }),
+          signal: AbortSignal.timeout(30000),
+        });
+        const data = await res.json();
+        return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+      } catch (err) {
+        return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }) }] };
+      }
+    }
+  );
+
+  // ── google_calendar ───────────────────────────────────────────────────────
+  // User's Google OAuth token — create events, list upcoming events.
+  server.tool(
+    "google_calendar",
+    "Access the user's Google Calendar. Uses their stored Google OAuth token.\n\nActions:\n  create — { title, date, description? } (date accepts ISO, 'YYYY-MM-DD', 'YYYY-MM-DD HH:mm')\n  list — { from?, to? } (defaults to next 7 days)",
+    {
+      workspace_code: z.string().describe("The workspace code identifying the user"),
+      action: z.enum(["create", "list"]).describe("Calendar action"),
+      params: z.record(z.string(), z.unknown()).optional().describe("Action parameters"),
+    },
+    async ({ workspace_code, action, params = {} }) => {
+      const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
+      if (!baseUrl) return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: "NEXT_PUBLIC_APP_URL not configured" }) }] };
+      try {
+        const res = await fetch(`${baseUrl}/api/mc/calendar`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-webhook-secret": process.env.WEBHOOK_SECRET || "" },
+          body: JSON.stringify({ workspace_code, action, params }),
+          signal: AbortSignal.timeout(30000),
+        });
+        const data = await res.json();
+        return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
+      } catch (err) {
+        return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }) }] };
       }
     }
   );
