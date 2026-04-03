@@ -27,7 +27,7 @@ import {
   Settings, Loader2, Check, Crown, Coins, ChevronUp, User,
   Users, PenLine, Send, RefreshCw,
   Twitter, Linkedin, Instagram,
-  PanelRightClose, Upload, PanelRightOpen, Link2,
+  PanelRightClose, Upload, Link2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
