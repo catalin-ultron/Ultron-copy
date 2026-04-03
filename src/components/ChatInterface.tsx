@@ -12,6 +12,7 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
+import UltronOnboarding from "@/components/UltronOnboarding";
 import ClaudeCodeMessage from "@/components/ClaudeCodeMessage";
 import type { ToolEvent } from "@/components/ClaudeCodeMessage";
 import TemplatePicker, { substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
@@ -2761,87 +2762,7 @@ export default function ChatInterface({
       <div ref={scrollContainerRef} className={cn("flex-1 min-h-0 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
         {isEmpty ? (
           <div className="max-w-3xl mx-auto w-full pb-4">
-            {/* Spinning Ultron logo */}
-            <div className="flex justify-center mb-8">
-              <Image
-                src="/logo.png"
-                alt="Ultron"
-                width={80}
-                height={80}
-                className="animate-logo-spin rounded-2xl"
-              />
-            </div>
-
-            <h1 className="text-3xl font-heading font-semibold text-white tracking-tight mb-4 text-center">
-              {firstName ? `${firstName}, what are you working on?` : "What are you working on?"}
-            </h1>
-
-            {/* Pills row */}
-            <div className="flex items-center justify-center gap-2 mb-3">
-              {CATEGORY_PILLS.map(pill => {
-                const Icon = pill.icon;
-                const isActive = activePill === pill.label;
-                return (
-                  <button
-                    key={pill.label}
-                    onClick={() => setActivePill(isActive ? null : pill.label)}
-                    className={cn(
-                      "flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all text-xs",
-                      isActive
-                        ? "border-[rgba(255,255,255,0.25)] text-white bg-[rgba(255,255,255,0.08)]"
-                        : "border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.6)] hover:text-white hover:border-[rgba(255,255,255,0.2)] hover:bg-[rgba(255,255,255,0.04)]"
-                    )}
-                  >
-                    <Icon className="w-3 h-3" />
-                    {pill.label}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Suggestion dropdown — appears when a pill is active */}
-            {activePill && (() => {
-              const pill = CATEGORY_PILLS.find(p => p.label === activePill);
-              if (!pill) return null;
-              const Icon = pill.icon;
-              return (
-                <div className="mb-3 border border-[rgba(255,255,255,0.08)] rounded-xl bg-[rgba(255,255,255,0.02)] overflow-hidden">
-                  <div className="flex items-center justify-between px-4 py-2.5">
-                    <div className="flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
-                      <Icon className="w-3.5 h-3.5" />
-                      <span className="text-xs font-medium">{pill.label}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActivePill(null)}
-                      className="text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                  <div className="border-t border-[rgba(255,255,255,0.06)]">
-                    {pill.suggestions.map((suggestion, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={() => {
-                          setInput(suggestion.prompt);
-                          setActivePill(null);
-                          setTimeout(() => {
-                            textareaRef.current?.focus();
-                            autoResizeTextarea();
-                          }, 0);
-                        }}
-                        className="w-full flex items-center justify-between px-4 py-2.5 text-left text-sm text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
-                      >
-                        <span>{suggestion.label}</span>
-                        <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-[rgba(255,255,255,0.3)]" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              );
-            })()}
+            <UltronOnboarding firstName={firstName} />
 
             {/* Onboarding wizard trigger — only show if not dismissed */}
             {!profileData?.onboarding_wizard_dismissed && (
