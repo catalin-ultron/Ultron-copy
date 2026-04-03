@@ -9,12 +9,7 @@ import {
   Brain, HardDrive, X, Maximize2, Minimize2,
   Database, Bookmark, Loader2, Eye, PencilLine,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
-import { Badge } from "@/components/ui/badge";
 
 // Dynamic import to avoid SSR issues with canvas
 const ForceGraph2D = dynamic(() => import("react-force-graph-2d"), { ssr: false });
@@ -894,49 +889,44 @@ export default function BrainGraph() {
                 const rawTitle = nlIdx > 0 ? trimmed.slice(0, nlIdx).trim() : trimmed.slice(0, 72);
                 const title = rawTitle.length > 72 ? rawTitle.slice(0, 72) + "…" : rawTitle;
                 const body = nlIdx > 0
-                  ? trimmed.slice(nlIdx).trim().replace(/\n+/g, " ").slice(0, 160)
-                  : trimmed.slice(72, 220).trim();
+                  ? trimmed.slice(nlIdx).trim().replace(/\n+/g, " ").slice(0, 180)
+                  : trimmed.slice(rawTitle.length, 220).trim();
 
                 const Icon = isPinned ? Bookmark : isArtifact ? HardDrive : isNote ? PencilLine : Database;
 
                 return (
-                  <Card
+                  <div
                     key={memory.id}
                     onClick={() => setModalMemory(memory)}
-                    className="cursor-pointer bg-[#141414] border-[rgba(255,255,255,0.07)] hover:bg-[#1a1a1a] hover:border-[rgba(255,255,255,0.12)] transition-all duration-150 rounded-xl shadow-none"
+                    className="cursor-pointer flex items-start gap-3 p-4 rounded-xl border border-[rgba(255,255,255,0.07)] bg-[#141414] hover:bg-[#1c1c1c] hover:border-[rgba(255,255,255,0.13)] transition-all duration-150"
                   >
-                    <CardContent className="p-0">
-                      <div className="flex items-start gap-3 p-4">
-                        {/* Icon box — like screenshot 3 agent icons */}
-                        <div className="w-8 h-8 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center shrink-0 mt-0.5">
-                          <Icon className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
-                        </div>
+                    <div className="w-8 h-8 rounded-lg bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center shrink-0 mt-0.5">
+                      <Icon className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                    </div>
 
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.35)]">
-                              {memory.agent}
-                            </span>
-                            <span className="text-[10px] text-[rgba(255,255,255,0.25)] tabular-nums">
-                              {formatRelativeTime(memory.created_at)}
-                            </span>
-                          </div>
-
-                          {title && (
-                            <p className="text-[12.5px] text-white font-medium leading-snug line-clamp-1 mb-1">
-                              {title}
-                            </p>
-                          )}
-
-                          {body && (
-                            <p className="text-[11px] text-[rgba(255,255,255,0.45)] leading-relaxed line-clamp-2">
-                              {body}
-                            </p>
-                          )}
-                        </div>
+                    <div className="flex-1 min-w-0 font-body">
+                      <div className="flex items-center justify-between mb-1.5">
+                        <span className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
+                          {memory.agent}
+                        </span>
+                        <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">
+                          {formatRelativeTime(memory.created_at)}
+                        </span>
                       </div>
-                    </CardContent>
-                  </Card>
+
+                      {title && (
+                        <p className="text-[13px] text-white font-medium leading-snug line-clamp-1 mb-1">
+                          {title}
+                        </p>
+                      )}
+
+                      {body && (
+                        <p className="text-[12px] text-[rgba(255,255,255,0.55)] leading-relaxed line-clamp-2">
+                          {body}
+                        </p>
+                      )}
+                    </div>
+                  </div>
                 );
               })}
             </div>
@@ -946,41 +936,41 @@ export default function BrainGraph() {
 
       {/* ── Memory detail modal ── */}
       <Dialog open={!!modalMemory} onOpenChange={open => { if (!open) setModalMemory(null); }}>
-        <DialogContent className="max-w-xl bg-[#141414] border-[rgba(255,255,255,0.1)] flex flex-col max-h-[82vh] p-0 gap-0 rounded-2xl [&>button]:text-[rgba(255,255,255,0.4)] [&>button]:hover:text-white [&>button]:hover:bg-[rgba(255,255,255,0.07)]">
+        <DialogContent className="max-w-xl !bg-[#141414] !border-[rgba(255,255,255,0.1)] flex flex-col max-h-[82vh] p-0 gap-0 rounded-2xl text-white font-body [&>button]:text-[rgba(255,255,255,0.4)] [&>button]:hover:text-white [&>button]:hover:bg-[rgba(255,255,255,0.07)]">
           {modalMemory && (
             <>
               <div className="flex items-center gap-2.5 px-5 py-4 border-b border-[rgba(255,255,255,0.07)] shrink-0 pr-12">
-                <div className="w-7 h-7 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
+                <div className="w-7 h-7 rounded-lg bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
                   {(modalMemory.tags || []).includes("artifact") ? (
-                    <HardDrive className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
+                    <HardDrive className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
                   ) : (modalMemory.tags || []).includes("note") ? (
-                    <PencilLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
+                    <PencilLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
                   ) : (
-                    <Database className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
+                    <Database className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
                   )}
                 </div>
                 <div>
-                  <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.35)]">
+                  <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
                     {modalMemory.agent}
                   </p>
-                  <p className="text-[10px] text-[rgba(255,255,255,0.25)]">
+                  <p className="text-[10px] text-[rgba(255,255,255,0.3)]">
                     {formatRelativeTime(modalMemory.created_at)}
                   </p>
                 </div>
               </div>
 
-              <ScrollArea className="flex-1 min-h-0">
-                <div className="px-5 py-4 text-[13px] text-white leading-relaxed">
+              <div className="flex-1 min-h-0 overflow-y-auto bg-[#141414] px-5 py-4 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.15)] [&::-webkit-scrollbar-thumb]:rounded-full">
+                <div className="text-[13px] text-white leading-relaxed [&_*]:text-white [&_p]:text-white [&_li]:text-white [&_h1]:text-white [&_h2]:text-white [&_h3]:text-white">
                   <MarkdownContent content={modalMemory.text} />
                 </div>
-              </ScrollArea>
+              </div>
 
               {(modalMemory.tags || []).filter(t => t !== "pinned").length > 0 && (
-                <div className="px-5 py-3 border-t border-[rgba(255,255,255,0.07)] flex flex-wrap gap-1.5 shrink-0">
+                <div className="px-5 py-3 border-t border-[rgba(255,255,255,0.07)] flex flex-wrap gap-1.5 shrink-0 bg-[#141414]">
                   {modalMemory.tags.filter(t => t !== "pinned").map(tag => (
-                    <Badge key={tag} variant="outline" className="text-[10px] border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.5)] bg-transparent hover:bg-transparent px-2 py-0.5 rounded-full">
+                    <span key={tag} className="text-[10px] px-2 py-0.5 rounded-full border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.5)]">
                       {tag}
-                    </Badge>
+                    </span>
                   ))}
                 </div>
               )}
@@ -991,22 +981,18 @@ export default function BrainGraph() {
 
       {/* ── Add Note modal ── */}
       <Dialog open={addNoteOpen} onOpenChange={open => { if (!open) { setAddNoteOpen(false); setNoteText(""); setNoteTab("write"); } }}>
-        <DialogContent className="max-w-2xl bg-[#141414] border-[rgba(255,255,255,0.1)] flex flex-col p-0 gap-0 rounded-2xl [&>button]:text-[rgba(255,255,255,0.4)] [&>button]:hover:text-white [&>button]:hover:bg-[rgba(255,255,255,0.07)]" style={{ maxHeight: "min(80vh, 600px)" }}>
+        <DialogContent className="max-w-2xl !bg-[#141414] !border-[rgba(255,255,255,0.1)] flex flex-col p-0 gap-0 rounded-2xl text-white font-body [&>button]:text-[rgba(255,255,255,0.4)] [&>button]:hover:text-white [&>button]:hover:bg-[rgba(255,255,255,0.07)]" style={{ maxHeight: "min(80vh, 600px)" }}>
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[rgba(255,255,255,0.07)] shrink-0">
-              <div className="flex items-center gap-3">
-                <span className="text-[13px] text-white font-heading font-medium">Add Note</span>
-              </div>
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[rgba(255,255,255,0.07)] shrink-0 pr-12">
+              <span className="text-[13px] text-white font-heading font-medium">Add Note</span>
 
-              {/* Write / Preview — flat tab style matching the platform */}
-              <div className="flex items-center border-b border-[rgba(255,255,255,0)] gap-0">
+              {/* Write / Preview tabs */}
+              <div className="flex items-center gap-0">
                 <button
                   type="button"
                   onClick={() => setNoteTab("write")}
                   className={`flex items-center gap-1.5 px-3 py-1 text-[11px] font-heading font-medium transition-all border-b-2 ${
-                    noteTab === "write"
-                      ? "text-white border-[#DA4E24]"
-                      : "text-[rgba(255,255,255,0.4)] border-transparent hover:text-white"
+                    noteTab === "write" ? "text-white border-white" : "text-[rgba(255,255,255,0.4)] border-transparent hover:text-white"
                   }`}
                 >
                   <PencilLine className="w-3 h-3" />
@@ -1016,59 +1002,51 @@ export default function BrainGraph() {
                   type="button"
                   onClick={() => setNoteTab("preview")}
                   className={`flex items-center gap-1.5 px-3 py-1 text-[11px] font-heading font-medium transition-all border-b-2 ${
-                    noteTab === "preview"
-                      ? "text-white border-[#DA4E24]"
-                      : "text-[rgba(255,255,255,0.4)] border-transparent hover:text-white"
+                    noteTab === "preview" ? "text-white border-white" : "text-[rgba(255,255,255,0.4)] border-transparent hover:text-white"
                   }`}
                 >
                   <Eye className="w-3 h-3" />
                   Preview
                 </button>
               </div>
-
             </div>
 
             {/* Body */}
-            <div className="flex-1 min-h-0 overflow-hidden">
+            <div className="flex-1 min-h-0 overflow-hidden bg-[#141414]">
               {noteTab === "write" ? (
-                <Textarea
+                <textarea
                   value={noteText}
                   onChange={e => setNoteText(e.target.value)}
                   placeholder="Write your note in markdown..."
-                  className="w-full h-full min-h-[280px] bg-transparent border-0 rounded-none px-5 py-4 text-[13px] text-white placeholder:text-[rgba(255,255,255,0.2)] focus-visible:ring-0 focus-visible:ring-offset-0 resize-none leading-relaxed font-body"
+                  className="w-full h-full min-h-[280px] bg-transparent px-5 py-4 text-[13px] text-white font-body placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none resize-none leading-relaxed"
                   autoFocus
                 />
               ) : (
-                <ScrollArea className="h-full min-h-[280px]">
-                  <div className="px-5 py-4">
-                    {noteText.trim() ? (
-                      <div className="text-[13px] text-white leading-relaxed">
-                        <MarkdownContent content={noteText} />
-                      </div>
-                    ) : (
-                      <p className="text-[13px] text-[rgba(255,255,255,0.2)] italic">Nothing to preview yet.</p>
-                    )}
-                  </div>
-                </ScrollArea>
+                <div className="h-full min-h-[280px] overflow-y-auto bg-[#141414] px-5 py-4 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.15)] [&::-webkit-scrollbar-thumb]:rounded-full">
+                  {noteText.trim() ? (
+                    <div className="text-[13px] text-white font-body leading-relaxed [&_*]:text-white [&_p]:text-white [&_li]:text-white [&_h1]:text-white [&_h2]:text-white [&_h3]:text-white">
+                      <MarkdownContent content={noteText} />
+                    </div>
+                  ) : (
+                    <p className="text-[13px] text-[rgba(255,255,255,0.25)] font-body italic">Nothing to preview yet.</p>
+                  )}
+                </div>
               )}
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between px-5 py-3 border-t border-[rgba(255,255,255,0.07)] shrink-0">
-              <span className="text-[10px] text-[rgba(255,255,255,0.2)]">Markdown supported</span>
+            <div className="flex items-center justify-between px-5 py-3 border-t border-[rgba(255,255,255,0.07)] shrink-0 bg-[#141414]">
+              <span className="text-[10px] text-[rgba(255,255,255,0.25)] font-body">Markdown supported</span>
               <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] text-[11px] font-heading h-7 px-3"
+                <button
+                  type="button"
                   onClick={() => { setAddNoteOpen(false); setNoteText(""); setNoteTab("write"); }}
+                  className="px-3 py-1.5 text-[11px] font-heading text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
                 >
                   Cancel
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="border-[rgba(255,255,255,0.15)] text-white bg-transparent hover:bg-[rgba(255,255,255,0.07)] hover:text-white text-[11px] font-heading h-7 px-3 disabled:opacity-30"
+                </button>
+                <button
+                  type="button"
                   disabled={!noteText.trim()}
                   onClick={async () => {
                     if (!noteText.trim()) return;
@@ -1092,9 +1070,10 @@ export default function BrainGraph() {
                       }
                     } catch { /* silent */ }
                   }}
+                  className="px-4 py-1.5 text-[11px] font-heading font-medium rounded-lg border border-[rgba(255,255,255,0.2)] text-white hover:bg-[rgba(255,255,255,0.07)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                 >
                   Save Note
-                </Button>
+                </button>
               </div>
             </div>
         </DialogContent>
