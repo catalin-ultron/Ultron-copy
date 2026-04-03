@@ -412,7 +412,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
   const handleDisconnectAccount = useCallback(async (id: string) => {
     try {
-      await fetch(`/api/content/accounts/${id}`, { method: "DELETE" });
+      await fetch(`/api/content/accounts?id=${id}`, { method: "DELETE" });
       fetchActivityData();
     } catch { /* ignore */ }
   }, [fetchActivityData]);
