@@ -1,6 +1,7 @@
 "use client";
 
 import React, {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -13,7 +14,8 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useOutsideClick } from "@/hooks/use-outside-click";
 
 export interface CardData {
-  src: string;
+  src?: string;
+  background?: React.ReactNode;
   title: string;
   category: string;
   content: React.ReactNode;
@@ -139,6 +141,11 @@ export const Card = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const { onCardClose } = useContext(CarouselContext);
 
+  const handleClose = useCallback(() => {
+    setOpen(false);
+    onCardClose(index);
+  }, [onCardClose, index]);
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") handleClose();
@@ -147,14 +154,9 @@ export const Card = ({
     else document.body.style.overflow = "";
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [open, handleClose]);
 
-  useOutsideClick(containerRef, () => handleClose());
-
-  const handleClose = () => {
-    setOpen(false);
-    onCardClose(index);
-  };
+  useOutsideClick(containerRef, handleClose);
 
   return (
     <>
@@ -212,12 +214,16 @@ export const Card = ({
           </p>
         </div>
 
-        {/* Image */}
-        <BlurImage
-          src={card.src}
-          alt={card.title}
-          className="absolute inset-0 z-10 h-full w-full object-cover"
-        />
+        {/* Background: SVG node or image */}
+        {card.background ? (
+          <div className="absolute inset-0 z-10">{card.background}</div>
+        ) : card.src ? (
+          <BlurImage
+            src={card.src}
+            alt={card.title}
+            className="absolute inset-0 z-10 h-full w-full object-cover"
+          />
+        ) : null}
       </motion.button>
     </>
   );
