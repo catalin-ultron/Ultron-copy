@@ -48,7 +48,7 @@ export async function middleware(request: NextRequest) {
 
   // --- NOT AUTHENTICATED ---
   if (!user) {
-    if (isAuthRoute) return response;
+    if (isAuthRoute || isRoot) return response; // landing page is public
     // Everything else → login
     const url = request.nextUrl.clone();
     url.pathname = "/login";
