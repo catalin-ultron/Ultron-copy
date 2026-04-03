@@ -4,197 +4,376 @@ import React from "react";
 import { Carousel, Card, CardData } from "@/components/ui/apple-cards-carousel";
 
 // ---------------------------------------------------------------------------
-// SVG backgrounds — transparent base, brand orange geometric elements + glow
+// Shared glow definition
 // ---------------------------------------------------------------------------
 
-/** Shared glow ellipse at bottom of every card */
-function Glow({ id, cx = 95, cy = 230 }: { id: string; cx?: number; cy?: number }) {
+function Glow({ id }: { id: string }) {
   return (
     <defs>
       <radialGradient id={id} cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#DA4E24" stopOpacity="0.18" />
+        <stop offset="0%" stopColor="#DA4E24" stopOpacity="0.22" />
         <stop offset="100%" stopColor="#DA4E24" stopOpacity="0" />
       </radialGradient>
     </defs>
   );
 }
 
-/** Card 1: Agent swarm — orchestrator + spoke agents */
+// ---------------------------------------------------------------------------
+// Card 1: Agent status panel — orchestrator + worker rows
+// ---------------------------------------------------------------------------
 function AgentNetworkBg() {
+  const agents = [
+    { label: 60, status: 1.0, bar: 78, active: true },
+    { label: 44, status: 0.7, bar: 52, active: true },
+    { label: 52, status: 0.5, bar: 36, active: false },
+    { label: 38, status: 0.4, bar: 61, active: false },
+  ];
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
       <Glow id="an-glow" />
-      {/* Bottom glow */}
-      <ellipse cx="95" cy="220" rx="80" ry="50" fill="url(#an-glow)" />
-      {/* Spokes */}
-      <line x1="95" y1="200" x2="32" y2="148" stroke="#DA4E24" strokeOpacity="0.3" strokeWidth="1" />
-      <line x1="95" y1="200" x2="158" y2="142" stroke="#DA4E24" strokeOpacity="0.24" strokeWidth="1" />
-      <line x1="95" y1="200" x2="55" y2="100" stroke="#DA4E24" strokeOpacity="0.16" strokeWidth="1" strokeDasharray="4 5" />
-      <line x1="95" y1="200" x2="142" y2="90" stroke="#DA4E24" strokeOpacity="0.14" strokeWidth="1" strokeDasharray="4 5" />
-      <line x1="95" y1="200" x2="92" y2="76" stroke="#DA4E24" strokeOpacity="0.22" strokeWidth="1" />
-      {/* Cross-links */}
-      <line x1="32" y1="148" x2="55" y2="100" stroke="#DA4E24" strokeOpacity="0.08" strokeWidth="0.5" />
-      <line x1="158" y1="142" x2="142" y2="90" stroke="#DA4E24" strokeOpacity="0.08" strokeWidth="0.5" />
-      {/* Agent nodes */}
-      <circle cx="32" cy="148" r="5" fill="#DA4E24" fillOpacity="0.85" />
-      <circle cx="32" cy="148" r="11" fill="#DA4E24" fillOpacity="0.08" />
-      <circle cx="158" cy="142" r="5" fill="#DA4E24" fillOpacity="0.65" />
-      <circle cx="55" cy="100" r="4" fill="#DA4E24" fillOpacity="0.5" />
-      <circle cx="142" cy="90" r="4" fill="#DA4E24" fillOpacity="0.45" />
-      <circle cx="92" cy="76" r="5" fill="#DA4E24" fillOpacity="0.6" />
-      {/* Orchestrator */}
-      <circle cx="95" cy="200" r="13" fill="#DA4E24" fillOpacity="0.9" />
-      <circle cx="95" cy="200" r="22" fill="#DA4E24" fillOpacity="0.08" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
-      <circle cx="95" cy="200" r="32" fill="none" stroke="#DA4E24" strokeOpacity="0.06" strokeWidth="1" />
+      <ellipse cx="95" cy="228" rx="88" ry="48" fill="url(#an-glow)" />
+
+      {/* Orchestrator card */}
+      <rect x="14" y="202" width="162" height="26" rx="6"
+        fill="#DA4E24" fillOpacity="0.12" stroke="#DA4E24" strokeOpacity="0.35" strokeWidth="0.75" />
+      <circle cx="27" cy="215" r="5" fill="#DA4E24" fillOpacity="0.95" />
+      <rect x="37" y="212" width="56" height="5" rx="2" fill="#ffffff" fillOpacity="0.2" />
+      <rect x="98" y="212" width="32" height="5" rx="2" fill="#DA4E24" fillOpacity="0.3" />
+      <circle cx="148" cy="215" r="3.5" fill="#DA4E24" fillOpacity="0.7" />
+      <circle cx="158" cy="215" r="3.5" fill="#DA4E24" fillOpacity="0.4" />
+
+      {/* Connector lines */}
+      <line x1="40" y1="202" x2="40" y2="196" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="0.5" />
+      <line x1="95" y1="202" x2="95" y2="196" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="0.5" />
+      <line x1="150" y1="202" x2="150" y2="196" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="0.5" />
+
+      {/* Agent worker rows */}
+      {agents.map((a, i) => {
+        const y = 156 + i * 22;
+        return (
+          <g key={i}>
+            <rect x="14" y={y} width="162" height="17" rx="4"
+              fill="#ffffff" fillOpacity="0.025" stroke="#ffffff" strokeOpacity={a.active ? 0.08 : 0.04} strokeWidth="0.5" />
+            {/* Status dot */}
+            <circle cx="25" cy={y + 8.5} r="3" fill="#DA4E24" fillOpacity={a.status} />
+            {/* Label bar */}
+            <rect x="33" y={y + 5.5} width={a.label} height="5" rx="2" fill="#ffffff" fillOpacity="0.1" />
+            {/* Progress bar bg */}
+            <rect x="120" y={y + 5.5} width="42" height="5" rx="2" fill="#ffffff" fillOpacity="0.04" />
+            {/* Progress fill */}
+            <rect x="120" y={y + 5.5} width={a.bar * 0.42} height="5" rx="2"
+              fill="#DA4E24" fillOpacity={a.active ? 0.5 : 0.22} />
+          </g>
+        );
+      })}
+
+      {/* Top decorative grid lines */}
+      <line x1="14" y1="148" x2="176" y2="148" stroke="#DA4E24" strokeOpacity="0.06" strokeWidth="0.5" />
+      <line x1="14" y1="130" x2="176" y2="130" stroke="#DA4E24" strokeOpacity="0.04" strokeWidth="0.5" />
     </svg>
   );
 }
 
-/** Card 2: Parallel streams */
+// ---------------------------------------------------------------------------
+// Card 2: Parallel task execution bars
+// ---------------------------------------------------------------------------
 function ParallelStreamsBg() {
-  const streams = [
-    { y: 108, dotX: 145, lineOp: 0.28, dotOp: 0.9 },
-    { y: 126, dotX: 88,  lineOp: 0.20, dotOp: 0.7 },
-    { y: 144, dotX: 166, lineOp: 0.32, dotOp: 1.0 },
-    { y: 162, dotX: 54,  lineOp: 0.17, dotOp: 0.6 },
-    { y: 180, dotX: 118, lineOp: 0.13, dotOp: 0.5 },
+  const tasks = [
+    { fill: 92, label: 70, opacity: 1.0, accent: true },
+    { fill: 67, label: 54, opacity: 0.85, accent: false },
+    { fill: 100, label: 80, opacity: 1.0, accent: true },
+    { fill: 41, label: 48, opacity: 0.7, accent: false },
+    { fill: 78, label: 62, opacity: 0.9, accent: false },
+    { fill: 55, label: 40, opacity: 0.6, accent: false },
   ];
+  const trackW = 108;
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
-      <Glow id="ps-glow" cx={95} cy={210} />
-      <ellipse cx="95" cy="210" rx="90" ry="55" fill="url(#ps-glow)" />
-      {/* Bracket */}
-      <line x1="4" y1="105" x2="4" y2="183" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="1" />
-      <line x1="4" y1="105" x2="9" y2="105" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="1" />
-      <line x1="4" y1="183" x2="9" y2="183" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="1" />
-      {streams.map((s, i) => (
-        <g key={i}>
-          <line x1="10" y1={s.y} x2="180" y2={s.y} stroke="#DA4E24" strokeOpacity={s.lineOp} strokeWidth="0.75" />
-          <circle cx={s.dotX} cy={s.y} r="3.5" fill="#DA4E24" fillOpacity={s.dotOp} />
-          <circle cx={s.dotX} cy={s.y} r="7" fill="#DA4E24" fillOpacity={s.dotOp * 0.1} />
-        </g>
-      ))}
+      <Glow id="ps-glow" />
+      <ellipse cx="95" cy="228" rx="88" ry="48" fill="url(#ps-glow)" />
+
+      {/* Header row */}
+      <rect x="14" y="118" width="36" height="7" rx="2" fill="#ffffff" fillOpacity="0.07" />
+      <rect x="76" y="118" width="100" height="7" rx="2" fill="#DA4E24" fillOpacity="0.08" />
+      <line x1="14" y1="131" x2="176" y2="131" stroke="#ffffff" strokeOpacity="0.05" strokeWidth="0.5" />
+
+      {/* Task rows */}
+      {tasks.map((t, i) => {
+        const y = 136 + i * 18;
+        const fillPx = (t.fill / 100) * trackW;
+        return (
+          <g key={i}>
+            {/* Label pill */}
+            <rect x="14" y={y + 2} width={t.label * 0.6 + 16} height="12" rx="3"
+              fill="#ffffff" fillOpacity="0.04" stroke="#ffffff" strokeOpacity="0.06" strokeWidth="0.5" />
+            <circle cx="22" cy={y + 8} r="2.5" fill="#DA4E24" fillOpacity={t.opacity * 0.8} />
+            <rect x="28" y={y + 5.5} width={t.label * 0.4} height="4" rx="1.5"
+              fill="#ffffff" fillOpacity="0.1" />
+
+            {/* Progress track */}
+            <rect x="68" y={y + 3.5} width={trackW} height="7" rx="3.5"
+              fill="#ffffff" fillOpacity="0.03" stroke="#ffffff" strokeOpacity="0.05" strokeWidth="0.5" />
+            {/* Fill */}
+            <rect x="68" y={y + 3.5} width={fillPx} height="7" rx="3.5"
+              fill="#DA4E24" fillOpacity={t.accent ? 0.55 : 0.28} />
+
+            {/* Completion dot */}
+            {t.fill === 100 && (
+              <circle cx="176" cy={y + 7} r="4" fill="#DA4E24" fillOpacity="0.9" />
+            )}
+          </g>
+        );
+      })}
+
+      {/* Bottom summary row */}
+      <line x1="14" y1="248" x2="176" y2="248" stroke="#ffffff" strokeOpacity="0.04" strokeWidth="0.5" />
     </svg>
   );
 }
 
-/** Card 3: Integration hub */
+// ---------------------------------------------------------------------------
+// Card 3: Integration grid connected to hub
+// ---------------------------------------------------------------------------
 function IntegrationHubBg() {
-  const cx = 95, cy = 200, r1 = 26, r2 = 56, count = 18;
+  // 4 columns × 3 rows of integration icon slots
+  const cols = 4, rows = 3;
+  const startX = 18, startY = 126, gapX = 43, gapY = 36;
+  const hubX = 95, hubY = 218;
+
+  const slots = [];
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = startX + c * gapX;
+      const y = startY + r * gapY;
+      const idx = r * cols + c;
+      const connected = [0, 2, 4, 7, 9, 11].includes(idx);
+      slots.push({ x, y, connected, idx });
+    }
+  }
+
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
       <Glow id="ih-glow" />
-      <ellipse cx="95" cy="220" rx="85" ry="55" fill="url(#ih-glow)" />
-      {Array.from({ length: count }, (_, i) => {
-        const deg = (i * 360) / count;
-        const rad = (deg * Math.PI) / 180;
-        const x1 = cx + r1 * Math.cos(rad);
-        const y1 = cy + r1 * Math.sin(rad);
-        const x2 = cx + r2 * Math.cos(rad);
-        const y2 = cy + r2 * Math.sin(rad);
-        const op = 0.12 + (i % 3) * 0.06;
-        return (
-          <g key={i}>
-            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#DA4E24" strokeOpacity={op} strokeWidth="0.75" />
-            <rect x={x2 - 3} y={y2 - 3} width="6" height="6" rx="1.5" fill="#DA4E24" fillOpacity={op * 1.8} />
-          </g>
-        );
-      })}
-      <circle cx={cx} cy={cy} r={r1} fill="none" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="0.75" />
-      <circle cx={cx} cy={cy} r="13" fill="#DA4E24" fillOpacity="0.88" />
-      <circle cx={cx} cy={cy} r="20" fill="#DA4E24" fillOpacity="0.08" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
-    </svg>
-  );
-}
+      <ellipse cx="95" cy="228" rx="88" ry="48" fill="url(#ih-glow)" />
 
-/** Card 4: Activity log */
-function ActivityLogBg() {
-  const rows = [
-    { y: 90,  w: 110, active: true  },
-    { y: 106, w: 78,  active: false },
-    { y: 122, w: 140, active: true  },
-    { y: 138, w: 62,  active: false },
-    { y: 154, w: 98,  active: false },
-    { y: 170, w: 122, active: true  },
-    { y: 186, w: 52,  active: false },
-    { y: 202, w: 90,  active: false },
-  ];
-  return (
-    <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
-      <Glow id="al-glow" cx={95} cy={215} />
-      <ellipse cx="95" cy="215" rx="90" ry="50" fill="url(#al-glow)" />
-      <line x1="16" y1="86" x2="16" y2="210" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="0.75" />
-      {rows.map((r, i) => (
-        <g key={i}>
-          <circle cx="16" cy={r.y} r="2.5" fill={r.active ? "#DA4E24" : "#ffffff"} fillOpacity={r.active ? 0.9 : 0.15} />
-          <rect x="26" y={r.y - 4.5} width={r.w} height="8" rx="2.5"
-            fill={r.active ? "#DA4E24" : "#ffffff"} fillOpacity={r.active ? 0.18 : 0.05} />
+      {/* Connection lines from connected icons to hub */}
+      {slots.filter(s => s.connected).map((s, i) => (
+        <line key={i}
+          x1={s.x + 9} y1={s.y + 9}
+          x2={hubX} y2={hubY}
+          stroke="#DA4E24" strokeOpacity="0.1" strokeWidth="0.5" />
+      ))}
+
+      {/* Integration icon slots */}
+      {slots.map((s) => (
+        <g key={s.idx}>
+          <rect x={s.x} y={s.y} width="18" height="18" rx="4"
+            fill={s.connected ? "#DA4E24" : "#ffffff"}
+            fillOpacity={s.connected ? 0.12 : 0.03}
+            stroke={s.connected ? "#DA4E24" : "#ffffff"}
+            strokeOpacity={s.connected ? 0.3 : 0.06}
+            strokeWidth="0.5" />
+          {/* Inner icon dot */}
+          <rect x={s.x + 4} y={s.y + 4} width="10" height="10" rx="2"
+            fill={s.connected ? "#DA4E24" : "#ffffff"}
+            fillOpacity={s.connected ? 0.3 : 0.04} />
         </g>
       ))}
+
+      {/* Hub */}
+      <circle cx={hubX} cy={hubY} r="16" fill="#DA4E24" fillOpacity="0.9" />
+      <circle cx={hubX} cy={hubY} r="24" fill="#DA4E24" fillOpacity="0.08" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="0.75" />
+      {/* Hub inner lines */}
+      <line x1={hubX - 6} y1={hubY} x2={hubX + 6} y2={hubY} stroke="#ffffff" strokeOpacity="0.6" strokeWidth="1.5" strokeLinecap="round" />
+      <line x1={hubX} y1={hubY - 6} x2={hubX} y2={hubY + 6} stroke="#ffffff" strokeOpacity="0.6" strokeWidth="1.5" strokeLinecap="round" />
+
+      {/* Count badge */}
+      <rect x="138" y="118" width="38" height="14" rx="4"
+        fill="#DA4E24" fillOpacity="0.15" stroke="#DA4E24" strokeOpacity="0.25" strokeWidth="0.5" />
+      <rect x="142" y="122" width="22" height="5" rx="1.5" fill="#DA4E24" fillOpacity="0.5" />
     </svg>
   );
 }
 
-/** Card 5: Revenue lifecycle arc */
-function RevenueCycleBg() {
-  const cx = 95, cy = 228, rx = 70, ry = 58;
+// ---------------------------------------------------------------------------
+// Card 4: Conversation trace — chat thread with agent reasoning
+// ---------------------------------------------------------------------------
+function ActivityLogBg() {
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
-      <Glow id="rc-glow" cx={95} cy={225} />
-      <ellipse cx="95" cy="225" rx="88" ry="52" fill="url(#rc-glow)" />
-      <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="0.75" strokeDasharray="4 4" />
-      {[0, 1, 2, 3, 4].map((i) => {
-        const angle = Math.PI + (i / 4) * Math.PI;
-        const nx = cx + rx * Math.cos(angle);
-        const ny = cy + ry * Math.sin(angle);
-        const isActive = i === 2;
-        return (
-          <g key={i}>
-            {isActive && <circle cx={nx} cy={ny} r="12" fill="#DA4E24" fillOpacity="0.1" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="1" />}
-            <circle cx={nx} cy={ny} r={isActive ? 6 : 3.5} fill="#DA4E24" fillOpacity={isActive ? 0.9 : 0.4} />
-          </g>
-        );
-      })}
+      <Glow id="al-glow" />
+      <ellipse cx="95" cy="228" rx="88" ry="48" fill="url(#al-glow)" />
+
+      {/* User message — right aligned bubble */}
+      <rect x="80" y="120" width="96" height="22" rx="6"
+        fill="#DA4E24" fillOpacity="0.18" stroke="#DA4E24" strokeOpacity="0.28" strokeWidth="0.5" />
+      <rect x="88" y="127" width="52" height="4" rx="2" fill="#ffffff" fillOpacity="0.25" />
+      <rect x="88" y="133" width="36" height="4" rx="2" fill="#ffffff" fillOpacity="0.15" />
+
+      {/* Agent thinking trace */}
+      <g opacity="0.7">
+        <line x1="20" y1="152" x2="20" y2="200" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="0.75" strokeDasharray="2 3" />
+        <circle cx="20" cy="152" r="3" fill="#DA4E24" fillOpacity="0.5" />
+        <rect x="28" y="149" width="44" height="6" rx="2" fill="#DA4E24" fillOpacity="0.1" stroke="#DA4E24" strokeOpacity="0.15" strokeWidth="0.5" />
+        <circle cx="20" cy="164" r="2" fill="#DA4E24" fillOpacity="0.3" />
+        <rect x="28" y="161" width="68" height="5" rx="2" fill="#ffffff" fillOpacity="0.05" />
+        <circle cx="20" cy="174" r="2" fill="#DA4E24" fillOpacity="0.3" />
+        <rect x="28" y="171" width="52" height="5" rx="2" fill="#ffffff" fillOpacity="0.05" />
+        <circle cx="20" cy="184" r="2" fill="#DA4E24" fillOpacity="0.3" />
+        <rect x="28" y="181" width="80" height="5" rx="2" fill="#ffffff" fillOpacity="0.05" />
+      </g>
+
+      {/* Agent response — left aligned bubble */}
+      <rect x="14" y="198" width="120" height="28" rx="6"
+        fill="#ffffff" fillOpacity="0.04" stroke="#ffffff" strokeOpacity="0.08" strokeWidth="0.5" />
+      <circle cx="24" cy="208" r="4" fill="#DA4E24" fillOpacity="0.85" />
+      <rect x="33" y="204" width="68" height="4" rx="2" fill="#ffffff" fillOpacity="0.18" />
+      <rect x="33" y="210" width="48" height="4" rx="2" fill="#ffffff" fillOpacity="0.1" />
+      <rect x="33" y="216" width="58" height="4" rx="2" fill="#ffffff" fillOpacity="0.07" />
+
+      {/* Source citation chip */}
+      <rect x="140" y="204" width="36" height="14" rx="3"
+        fill="#DA4E24" fillOpacity="0.12" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="0.5" />
+      <rect x="144" y="208" width="20" height="4" rx="1.5" fill="#DA4E24" fillOpacity="0.4" />
     </svg>
   );
 }
 
-/** Card 6: Company mesh */
-function CompanyMeshBg() {
-  const nodes = [
-    { x: 95,  y: 205, primary: true  },
-    { x: 34,  y: 165, primary: false },
-    { x: 156, y: 158, primary: false },
-    { x: 60,  y: 118, primary: false },
-    { x: 132, y: 112, primary: false },
-    { x: 95,  y: 130, primary: false },
-    { x: 24,  y: 96,  primary: false },
-    { x: 163, y: 92,  primary: false },
-    { x: 78,  y: 78,  primary: false },
-    { x: 116, y: 74,  primary: false },
-    { x: 46,  y: 58,  primary: false },
-    { x: 148, y: 56,  primary: false },
-    { x: 95,  y: 52,  primary: false },
+// ---------------------------------------------------------------------------
+// Card 5: Revenue pipeline — kanban columns
+// ---------------------------------------------------------------------------
+function RevenueCycleBg() {
+  const stages = [
+    { x: 14,  cards: [30, 22], accent: false },
+    { x: 57,  cards: [26, 28, 18], accent: false },
+    { x: 100, cards: [32, 24], accent: true },
+    { x: 143, cards: [20], accent: false },
   ];
-  const edges = [[0,1],[0,2],[0,5],[1,3],[2,4],[3,5],[4,5],[3,6],[4,7],[5,8],[5,9],[6,8],[7,9],[8,10],[9,11],[8,12],[9,12]];
+  return (
+    <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
+      <Glow id="rc-glow" />
+      <ellipse cx="95" cy="228" rx="88" ry="48" fill="url(#rc-glow)" />
+
+      {/* Stage column headers */}
+      {stages.map((s, si) => (
+        <g key={si}>
+          {/* Column header */}
+          <rect x={s.x} y="118" width="36" height="10" rx="3"
+            fill={s.accent ? "#DA4E24" : "#ffffff"}
+            fillOpacity={s.accent ? 0.18 : 0.05}
+            stroke={s.accent ? "#DA4E24" : "#ffffff"}
+            strokeOpacity={s.accent ? 0.3 : 0.06}
+            strokeWidth="0.5" />
+          <rect x={s.x + 4} y="121.5" width={s.accent ? 20 : 16} height="3" rx="1.5"
+            fill={s.accent ? "#DA4E24" : "#ffffff"}
+            fillOpacity={s.accent ? 0.5 : 0.12} />
+
+          {/* Deal cards in column */}
+          {s.cards.map((w, ci) => {
+            const cy = 134 + ci * 22;
+            return (
+              <g key={ci}>
+                <rect x={s.x} y={cy} width="36" height="17" rx="3.5"
+                  fill="#ffffff"
+                  fillOpacity={s.accent && ci === 0 ? 0.06 : 0.025}
+                  stroke={s.accent && ci === 0 ? "#DA4E24" : "#ffffff"}
+                  strokeOpacity={s.accent && ci === 0 ? 0.22 : 0.05}
+                  strokeWidth="0.5" />
+                {/* Deal value bar */}
+                <rect x={s.x + 4} y={cy + 4} width={w * 0.85} height="3.5" rx="1.5"
+                  fill="#ffffff" fillOpacity="0.12" />
+                {/* Status dot */}
+                <circle cx={s.x + 4} cy={cy + 11} r="2"
+                  fill={s.accent && ci === 0 ? "#DA4E24" : "#ffffff"}
+                  fillOpacity={s.accent && ci === 0 ? 0.9 : 0.2} />
+                <rect x={s.x + 10} y={cy + 8.5} width={w * 0.55} height="3.5" rx="1.5"
+                  fill="#ffffff" fillOpacity="0.07" />
+              </g>
+            );
+          })}
+        </g>
+      ))}
+
+      {/* Bottom total row */}
+      <rect x="14" y="208" width="162" height="18" rx="4"
+        fill="#DA4E24" fillOpacity="0.07" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="0.5" />
+      <rect x="22" y="213" width="40" height="5" rx="2" fill="#ffffff" fillOpacity="0.1" />
+      <rect x="120" y="213" width="48" height="5" rx="2" fill="#DA4E24" fillOpacity="0.35" />
+    </svg>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Card 6: Command dashboard — metrics + activity
+// ---------------------------------------------------------------------------
+function CompanyMeshBg() {
+  const bars = [0.3, 0.6, 0.45, 0.8, 0.55, 0.9, 0.7, 0.5, 0.85, 0.65];
+  const barW = 8, barGap = 11, chartX = 14, chartY = 190, chartH = 30;
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
       <Glow id="cm-glow" />
-      <ellipse cx="95" cy="220" rx="85" ry="52" fill="url(#cm-glow)" />
-      {edges.map(([a, b], i) => (
-        <line key={i} x1={nodes[a].x} y1={nodes[a].y} x2={nodes[b].x} y2={nodes[b].y}
-          stroke="#DA4E24" strokeOpacity={0.1 + (i % 4) * 0.04} strokeWidth="0.75" />
-      ))}
-      {nodes.map((n, i) => (
+      <ellipse cx="95" cy="228" rx="88" ry="48" fill="url(#cm-glow)" />
+
+      {/* 3 metric cards */}
+      {[
+        { x: 14,  w: 48, val: 52, valW: 22, label: 28, accent: true },
+        { x: 72,  w: 48, val: 36, valW: 18, label: 32, accent: false },
+        { x: 130, w: 46, val: 28, valW: 14, label: 24, accent: false },
+      ].map((m, i) => (
         <g key={i}>
-          <circle cx={n.x} cy={n.y} r={n.primary ? 12 : 3.5 + (i % 3) * 0.5}
-            fill="#DA4E24" fillOpacity={n.primary ? 0.9 : 0.38 + (i % 3) * 0.1} />
-          {n.primary && (
-            <circle cx={n.x} cy={n.y} r="21" fill="#DA4E24" fillOpacity="0.08"
-              stroke="#DA4E24" strokeOpacity="0.14" strokeWidth="1" />
-          )}
+          <rect x={m.x} y="118" width={m.w} height="38" rx="5"
+            fill={m.accent ? "#DA4E24" : "#ffffff"}
+            fillOpacity={m.accent ? 0.1 : 0.03}
+            stroke={m.accent ? "#DA4E24" : "#ffffff"}
+            strokeOpacity={m.accent ? 0.28 : 0.06}
+            strokeWidth="0.5" />
+          {/* Metric value */}
+          <rect x={m.x + 6} y="124" width={m.val * 0.65} height="8" rx="2"
+            fill={m.accent ? "#DA4E24" : "#ffffff"}
+            fillOpacity={m.accent ? 0.5 : 0.15} />
+          {/* Label */}
+          <rect x={m.x + 6} y="136" width={m.label * 0.8} height="4" rx="1.5"
+            fill="#ffffff" fillOpacity="0.08" />
+          {/* Trend dot */}
+          <circle cx={m.x + m.w - 10} cy="124" r="3"
+            fill="#DA4E24" fillOpacity={m.accent ? 0.9 : 0.3} />
         </g>
       ))}
+
+      {/* Divider */}
+      <line x1="14" y1="164" x2="176" y2="164" stroke="#ffffff" strokeOpacity="0.05" strokeWidth="0.5" />
+
+      {/* Activity row */}
+      {[0, 1, 2].map(i => (
+        <g key={i}>
+          <circle cx="22" cy={172 + i * 12} r="3" fill="#DA4E24" fillOpacity={[0.9, 0.5, 0.3][i]} />
+          <rect x="30" cy={172 + i * 12 - 2} y={172 + i * 12 - 2} width={[80, 60, 96][i]} height="4" rx="1.5"
+            fill="#ffffff" fillOpacity="0.08" />
+          <rect x={120} y={172 + i * 12 - 2} width="28" height="4" rx="1.5"
+            fill="#DA4E24" fillOpacity={[0.25, 0.15, 0.1][i]} />
+        </g>
+      ))}
+
+      {/* Bar chart */}
+      {bars.map((h, i) => {
+        const bh = h * chartH;
+        return (
+          <g key={i}>
+            <rect
+              x={chartX + i * barGap}
+              y={chartY + chartH - bh}
+              width={barW}
+              height={bh}
+              rx="2"
+              fill="#DA4E24"
+              fillOpacity={i === 6 ? 0.7 : 0.22 + h * 0.15}
+            />
+          </g>
+        );
+      })}
+      {/* Chart baseline */}
+      <line x1={chartX} y1={chartY + chartH} x2={chartX + bars.length * barGap} y2={chartY + chartH}
+        stroke="#ffffff" strokeOpacity="0.06" strokeWidth="0.5" />
     </svg>
   );
 }
@@ -265,7 +444,7 @@ export default function UltronOnboarding({ firstName }: UltronOnboardingProps) {
 
   return (
     <div className="w-full">
-      {/* Heading — left-aligned, no logo */}
+      {/* Heading */}
       <div className="mb-3 px-1">
         <h1 className="text-xl font-semibold font-heading tracking-tight text-white leading-tight">
           {firstName ? `${firstName}, what are you working on?` : "Meet Ultron."}

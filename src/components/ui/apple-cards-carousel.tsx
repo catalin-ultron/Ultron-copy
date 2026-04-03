@@ -71,18 +71,18 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
 
   const scrollLeft = () => {
     if (carouselRef.current)
-      carouselRef.current.scrollBy({ left: -210, behavior: "smooth" });
+      carouselRef.current.scrollBy({ left: -232, behavior: "smooth" });
   };
 
   const scrollRight = () => {
     if (carouselRef.current)
-      carouselRef.current.scrollBy({ left: 210, behavior: "smooth" });
+      carouselRef.current.scrollBy({ left: 232, behavior: "smooth" });
   };
 
   const handleCardClose = (index: number) => {
     if (carouselRef.current) {
       carouselRef.current.scrollTo({
-        left: (185 + 12) * index,
+        left: (220 + 12) * index,
         behavior: "smooth",
       });
       setCurrentIndex(index);
@@ -254,7 +254,7 @@ export const Card = ({
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         transition={{ type: "spring", stiffness: 400, damping: 25 }}
-        className="relative flex h-[240px] w-[190px] flex-shrink-0 flex-col items-start justify-start overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.07]"
+        className="relative flex h-[280px] w-[220px] flex-shrink-0 flex-col items-start justify-start overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.07]"
       >
         {/* Mouse spotlight — radial highlight following cursor */}
         <div
