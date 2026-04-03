@@ -202,7 +202,7 @@ export async function* runSandbox(
     // Context7 — up-to-date library docs for coding
     mcpServers.context7 = { type: "http", url: "https://mcp.context7.com/mcp" };
 
-    // Ultron callback MCP — save_artifact, pause_and_ask, memory, etc.
+    // Ultron callback MCP — save_artifact, pause_and_ask, memory, call_integration, etc.
     if (opts.ultronMcpUrl) {
       mcpServers.ultron = {
         type: "http",
@@ -314,7 +314,16 @@ export async function* runSandbox(
       env: { PUPPETEER_EXECUTABLE_PATH: "/usr/bin/chromium" },
     };
 
-    // GitHub — access via call_integration MCP tool (user's OAuth token, never exposed to sandbox)
+    // GitHub — direct MCP access when a personal access token is available.
+    // Also available via call_integration (Ultron MCP) using the user's stored OAuth token.
+    if (process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN) {
+      const ghToken = (process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN)!;
+      mcpServers.github = {
+        command: "npx",
+        args: ["-y", "@modelcontextprotocol/server-github"],
+        env: { GITHUB_PERSONAL_ACCESS_TOKEN: ghToken },
+      };
+    }
 
     // Brave search — requires key
     if (process.env.BRAVE_API_KEY) {
