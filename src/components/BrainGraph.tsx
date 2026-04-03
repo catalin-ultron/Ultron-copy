@@ -420,16 +420,6 @@ interface Memory {
 
 type ViewMode = "graph" | "memories";
 
-function getAgentColor(agent: string): string {
-  const map: Record<string, string> = {
-    ULTRON: "#DA4E24",
-    SANDBOX: "#FF8918",
-    CORTEX: "#0098F3",
-    USER: "rgba(255,255,255,0.7)",
-  };
-  return map[(agent || "").toUpperCase()] || "rgba(255,255,255,0.3)";
-}
-
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function BrainGraph() {
@@ -850,10 +840,10 @@ export default function BrainGraph() {
 
         <div className="flex-1 min-w-0" />
 
-        {/* Add Note — primary CTA */}
+        {/* Add Note */}
         <button
           onClick={() => setAddNoteOpen(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium font-heading bg-[#DA4E24] text-white hover:bg-[#E8622C] transition-all shrink-0 whitespace-nowrap"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium font-heading border border-[rgba(255,255,255,0.15)] text-white hover:bg-[rgba(255,255,255,0.07)] hover:border-[rgba(255,255,255,0.25)] transition-all shrink-0 whitespace-nowrap"
         >
           <Plus className="w-3.5 h-3.5 shrink-0" />
           <span>Add Note</span>
@@ -906,38 +896,32 @@ export default function BrainGraph() {
                   <button
                     key={memory.id}
                     onClick={() => setModalMemory(memory)}
-                    className="group text-left relative flex rounded-xl overflow-hidden border border-[rgba(255,255,255,0.07)] bg-[rgba(255,255,255,0.03)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.13)] transition-all duration-150 min-h-[100px]"
+                    className="group text-left rounded-xl border border-[rgba(255,255,255,0.07)] bg-[rgba(255,255,255,0.03)] hover:bg-[rgba(255,255,255,0.06)] hover:border-[rgba(255,255,255,0.12)] transition-all duration-150 px-4 py-3.5 min-h-[100px] flex flex-col"
                   >
-                    {/* Left accent bar */}
-                    <div className="w-[3px] shrink-0" style={{ backgroundColor: agentColor, opacity: isPinned ? 1 : 0.75 }} />
-
-                    {/* Card body */}
-                    <div className="flex-1 px-4 py-3.5 min-w-0">
-                      {/* Agent + time */}
-                      <div className="flex items-center justify-between mb-2">
-                        <span className="text-[10px] font-heading font-medium uppercase tracking-wider" style={{ color: agentColor }}>
-                          {isPinned && <Bookmark className="inline w-2.5 h-2.5 fill-current mr-1 -mt-0.5" />}
-                          {memory.agent}
-                        </span>
-                        <span className="text-[10px] text-[rgba(255,255,255,0.28)] tabular-nums">
-                          {formatRelativeTime(memory.created_at)}
-                        </span>
-                      </div>
-
-                      {/* Headline */}
-                      {title && (
-                        <p className="text-[12.5px] text-white font-medium leading-snug line-clamp-1 mb-1">
-                          {title}
-                        </p>
-                      )}
-
-                      {/* Body preview */}
-                      {body && (
-                        <p className="text-[11px] text-[rgba(255,255,255,0.45)] leading-relaxed line-clamp-2">
-                          {body}
-                        </p>
-                      )}
+                    {/* Agent + time */}
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-[10px] font-heading font-medium uppercase tracking-wider text-[rgba(255,255,255,0.4)]">
+                        {isPinned && <Bookmark className="inline w-2.5 h-2.5 fill-current mr-1 -mt-0.5 text-[rgba(255,255,255,0.5)]" />}
+                        {memory.agent}
+                      </span>
+                      <span className="text-[10px] text-[rgba(255,255,255,0.28)] tabular-nums">
+                        {formatRelativeTime(memory.created_at)}
+                      </span>
                     </div>
+
+                    {/* Headline */}
+                    {title && (
+                      <p className="text-[12.5px] text-white font-medium leading-snug line-clamp-1 mb-1.5">
+                        {title}
+                      </p>
+                    )}
+
+                    {/* Body preview */}
+                    {body && (
+                      <p className="text-[11px] text-[rgba(255,255,255,0.45)] leading-relaxed line-clamp-2">
+                        {body}
+                      </p>
+                    )}
                   </button>
                 );
               })}
