@@ -3893,10 +3893,6 @@ export default function ChatInterface({
                 <div ref={leadsPanelRef} className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 max-h-[420px] flex flex-col overflow-hidden">
                   <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
                     <span className="text-sm font-semibold text-white">Attach Leads</span>
-                    <div className="flex-1" />
-                    <Link href="/dashboard/leads" className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium">
-                      Go to Leads
-                    </Link>
                   </div>
                   <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
                     <input
@@ -3966,9 +3962,6 @@ export default function ChatInterface({
                   <div className="flex items-center px-4 py-3 border-b border-[rgba(255,255,255,0.08)]">
                     <span className="text-sm font-semibold text-white">Attach Content</span>
                     <div className="flex-1" />
-                    <Link href="/dashboard/content" className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium">
-                      Go to Content
-                    </Link>
                   </div>
                   <div className="px-4 py-2.5 border-b border-[rgba(255,255,255,0.08)]">
                     <input

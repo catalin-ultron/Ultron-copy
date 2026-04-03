@@ -10,8 +10,9 @@ const BrainGraph = lazy(() => import("@/components/BrainGraph"));
 const PostComposer = lazy(() => import("@/components/content/PostComposer"));
 const PostDetailPanel = lazy(() => import("@/components/content/PostDetailPanel"));
 const ContentCalendarView = lazy(() => import("@/components/content/ContentCalendarView"));
+const DomainManager = lazy(() => import("@/components/crm/DomainManager"));
 import { formatRelativeTime, formatCurrency } from "@/lib/utils";
-import { Deal, Profile, CreditTransaction, Lead, EmailSequence, SocialPost, SocialAccount } from "@/lib/supabase";
+import { Deal, Profile, CreditTransaction, Lead, EmailSequence, SocialPost, SocialAccount, CrmWorkflow, AutomationRule } from "@/lib/supabase";
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -26,6 +27,7 @@ import {
   Settings, Loader2, Check, Crown, Coins, ChevronUp, User,
   Users, PenLine, Hash, Send, RefreshCw,
   Twitter, Linkedin, Instagram,
+  PanelRightClose, Upload,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -356,10 +358,17 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   const [leadsSearch, setLeadsSearch] = useState("");
   const [leadsSearchOpen, setLeadsSearchOpen] = useState(false);
   const LEADS_PER_PAGE = 8;
+  // Posts pagination + search
+  const [postsPage, setPostsPage] = useState(0);
+  const [postsSearch, setPostsSearch] = useState("");
+  const [postsSearchOpen, setPostsSearchOpen] = useState(false);
+  const POSTS_PER_PAGE = 8;
   // Modals
   const [composeOpen, setComposeOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [domainsOpen, setDomainsOpen] = useState(false);
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
+  const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
 
   const fetchActivityData = useCallback(async () => {
     if (!userId) return;
@@ -424,6 +433,27 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     setSelectedPost(null);
     fetchActivityData();
   }, [fetchActivityData]);
+
+  // ── Scheduled: workflows + automations ──
+  const [crmWorkflows, setCrmWorkflows] = useState<CrmWorkflow[]>([]);
+  const [contentAutomations, setContentAutomations] = useState<AutomationRule[]>([]);
+  const [scheduledSubTab, setScheduledSubTab] = useState<"tasks" | "workflows" | "automations">("tasks");
+
+  const fetchScheduledExtra = useCallback(async () => {
+    if (!userId) return;
+    try {
+      const [wfRes, autoRes] = await Promise.all([
+        supabase.from("crm_workflows").select("*").eq("user_id", userId).order("created_at", { ascending: false }),
+        fetch("/api/content/automations").then(r => r.ok ? r.json() : { rules: [] }),
+      ]);
+      if (wfRes.data) setCrmWorkflows(wfRes.data);
+      if (autoRes.rules) setContentAutomations(autoRes.rules);
+    } catch { /* ignore */ }
+  }, [userId]);
+
+  useEffect(() => {
+    if (panelTab === "scheduled") fetchScheduledExtra();
+  }, [panelTab, fetchScheduledExtra]);
 
   // ── Scheduled tasks state ──
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
@@ -823,104 +853,94 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
   return (
     <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
-      {/* ─── Top-level tab switcher: ACTIVITY | CANVAS | DEALS | SCHEDULE ─── */}
-      <div className="px-2 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-0">
+      {/* ─── Top-level tab bar ─── */}
+      <div className="px-2 py-2 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1.5 shrink-0">
+        {/* Minimize / collapse button */}
         <button
-          onClick={() => setPanelTab("activity")}
-          className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
-            panelTab === "activity"
-              ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.65)] hover:text-white"
-          }`}
+          onClick={() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ultron:collapse-sidebar")); }}
+          className="flex items-center justify-center p-1.5 rounded-md text-[rgba(255,255,255,0.35)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all shrink-0"
+          title="Minimize panel"
         >
-          {panelTab === "activity" && (
-            <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-          )}
-          Activity
+          <PanelRightClose className="w-3.5 h-3.5" />
         </button>
-        <button
-          onClick={() => setPanelTab("canvas")}
-          className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
-            panelTab === "canvas"
-              ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.65)] hover:text-white"
-          }`}
-        >
-          {panelTab === "canvas" && (
-            <span className="w-1.5 h-1.5 rounded-full bg-[#DA4E24] animate-pulse" />
-          )}
-          Canvas
-          {deliverables.length > 0 && (
-            <span className="text-[10px] font-medium text-[#DA4E24] tabular-nums">
-              {deliverables.length}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => setPanelTab("deals")}
-          className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
-            panelTab === "deals"
-              ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.65)] hover:text-white"
-          }`}
-        >
-          {panelTab === "deals" && (
-            <span className="w-1.5 h-1.5 rounded-full bg-[#DA4E24] animate-pulse" />
-          )}
-          Deals
-          {deals.length > 0 && panelTab !== "deals" && (
-            <span className="text-[10px] font-medium text-[rgba(255,255,255,0.5)] tabular-nums">
-              {deals.length}
-            </span>
-          )}
-        </button>
-        <button
-          onClick={() => setPanelTab("brain")}
-          className={`flex items-center gap-1 px-2 py-1.5 text-[11px] font-heading uppercase tracking-wider rounded-lg transition-all ${
-            panelTab === "brain"
-              ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.65)] hover:text-white"
-          }`}
-        >
-          {panelTab === "brain" && (
-            <span className="w-1.5 h-1.5 rounded-full bg-purple-500 animate-pulse" />
-          )}
-          Brain
-        </button>
+
+        {/* Grouped tab buttons */}
+        <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] overflow-hidden shrink-0">
+          {(["activity", "canvas", "deals", "brain"] as PanelTab[]).map((tab, i) => {
+            const isActive = panelTab === tab;
+            const label = tab.charAt(0).toUpperCase() + tab.slice(1);
+            const dot = tab === "activity" ? "bg-green-500"
+              : tab === "canvas" ? "bg-[#DA4E24]"
+              : tab === "deals" ? "bg-[#DA4E24]"
+              : "bg-purple-500";
+            const badge = tab === "canvas" && deliverables.length > 0 ? deliverables.length
+              : tab === "deals" && deals.length > 0 && !isActive ? deals.length
+              : null;
+            return (
+              <button
+                key={tab}
+                onClick={() => setPanelTab(tab)}
+                className={cn(
+                  "flex items-center gap-1 px-2 sm:px-2.5 py-1.5 text-[10px] sm:text-[11px] font-heading uppercase tracking-wider transition-all whitespace-nowrap",
+                  i > 0 && "border-l border-[rgba(255,255,255,0.08)]",
+                  isActive
+                    ? "bg-[rgba(255,255,255,0.1)] text-white"
+                    : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
+                )}
+              >
+                {isActive && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot} animate-pulse`} />}
+                <span className="hidden xs:inline sm:inline">{label}</span>
+                <span className="xs:hidden sm:hidden">{label.slice(0, 1)}</span>
+                {badge !== null && (
+                  <span className="text-[9px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums">{badge}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {builderContent && (
+          <button
+            onClick={() => setPanelTab("builder")}
+            className={cn(
+              "px-2 py-1.5 text-[10px] font-heading uppercase tracking-wider rounded-md border transition-all shrink-0",
+              panelTab === "builder"
+                ? "text-white bg-[rgba(255,255,255,0.08)] border-[rgba(255,255,255,0.15)]"
+                : "text-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.08)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
+            )}
+          >
+            Build
+          </button>
+        )}
+
         <div className="flex-1" />
+
+        {/* Scheduled icon */}
         <button
           onClick={() => setPanelTab("scheduled")}
-          className={`relative flex items-center justify-center p-1.5 rounded-lg transition-all ${
+          className={cn(
+            "relative flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
             panelTab === "scheduled"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.45)] hover:text-white"
-          }`}
-          title="Schedule"
+              : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
+          )}
+          title="Scheduled"
         >
           <Clock className="w-3.5 h-3.5" />
           {scheduledTasks.filter(t => t.enabled).length > 0 && panelTab !== "scheduled" && (
             <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-blue-500" />
           )}
         </button>
-        {builderContent && (
-          <button
-            onClick={() => setPanelTab("builder")}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-heading uppercase tracking-wider rounded-lg transition-all ${
-              panelTab === "builder"
-                ? "text-white bg-[rgba(255,255,255,0.08)]"
-                : "text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.6)]"
-            }`}
-          >
-            Builder
-          </button>
-        )}
+
+        {/* Settings icon */}
         <button
           onClick={() => setPanelTab("settings")}
-          className={`flex items-center justify-center p-1.5 rounded-lg transition-all ${
+          className={cn(
+            "flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
             panelTab === "settings"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.45)] hover:text-white"
-          }`}
+              : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
+          )}
           title="Settings"
         >
           <Settings className="w-3.5 h-3.5" />
@@ -1015,13 +1035,57 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Leads</span>
                           <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activityLeads.length}</span>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-0.5">
                           <button
                             onClick={e => { e.stopPropagation(); setLeadsSearchOpen(v => !v); setLeadsSearch(""); setLeadsPage(0); }}
                             className="p-1 rounded text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
+                            title="Search leads"
                           >
                             <Search className="w-3 h-3" />
                           </button>
+                          <button
+                            onClick={e => {
+                              e.stopPropagation();
+                              const blob = new Blob([JSON.stringify(activityLeads, null, 2)], { type: "application/json" });
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement("a");
+                              a.href = url; a.download = `leads-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+                              URL.revokeObjectURL(url);
+                            }}
+                            className="p-1 rounded text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
+                            title="Export leads"
+                          >
+                            <Download className="w-3 h-3" />
+                          </button>
+                          <label
+                            onClick={e => e.stopPropagation()}
+                            className="p-1 rounded text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all cursor-pointer"
+                            title="Import leads (JSON)"
+                          >
+                            <Upload className="w-3 h-3" />
+                            <input
+                              type="file"
+                              accept=".json,application/json"
+                              className="hidden"
+                              onChange={async e => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                try {
+                                  const text = await file.text();
+                                  const parsed = JSON.parse(text);
+                                  const rows = Array.isArray(parsed) ? parsed : parsed.leads || [];
+                                  if (rows.length === 0) return;
+                                  await fetch("/api/leads/import", {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ leads: rows }),
+                                  }).catch(() => null);
+                                  fetchActivityData();
+                                } catch { /* ignore */ }
+                                e.target.value = "";
+                              }}
+                            />
+                          </label>
                           {activityLeadsOpen ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" /> : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />}
                         </div>
                       </button>
@@ -1071,21 +1135,25 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           {/* Leads table */}
                           <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
                             {pagedLeads.map(lead => (
-                              <div key={lead.id} className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+                              <button
+                                key={lead.id}
+                                onClick={() => setSelectedLead(lead)}
+                                className="w-full flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.03)] transition-colors text-left"
+                              >
                                 <div className="w-6 h-6 rounded-full bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
-                                  <span className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading font-semibold">
+                                  <span className="text-[9px] text-[rgba(255,255,255,0.6)] font-heading font-semibold">
                                     {(lead.name || lead.company || "?").charAt(0).toUpperCase()}
                                   </span>
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <p className="text-[11px] text-white font-medium truncate">{lead.name || "Unknown"}</p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.4)] truncate">{lead.company || lead.email || "—"}</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.5)] truncate">{lead.company || lead.email || "—"}</p>
                                 </div>
                                 <div className="shrink-0 text-right">
                                   <p className="text-[11px] font-heading font-bold text-white tabular-nums">{lead.score}</p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.35)]">score</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.4)]">score</p>
                                 </div>
-                              </div>
+                              </button>
                             ))}
                             {filteredLeads.length === 0 && (
                               <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">{leadsSearch ? "No results" : "No leads yet"}</p>
@@ -1130,7 +1198,17 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                         </div>
                         {activityContentOpen ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" /> : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />}
                       </button>
-                      {activityContentOpen && (
+                      {activityContentOpen && (() => {
+                        const filteredPosts = postsSearch
+                          ? activityPosts.filter(p =>
+                              (p.plain_text || "").toLowerCase().includes(postsSearch.toLowerCase()) ||
+                              (p.title || "").toLowerCase().includes(postsSearch.toLowerCase()) ||
+                              (p.tags || []).some((t: string) => t.toLowerCase().includes(postsSearch.toLowerCase()))
+                            )
+                          : activityPosts;
+                        const totalPostsPages = Math.max(1, Math.ceil(filteredPosts.length / POSTS_PER_PAGE));
+                        const pagedPosts = filteredPosts.slice(postsPage * POSTS_PER_PAGE, (postsPage + 1) * POSTS_PER_PAGE);
+                        return (
                         <div className="border-t border-[rgba(255,255,255,0.05)]">
                           {/* Analytics summary (if available) */}
                           {activityAnalytics && (
@@ -1173,9 +1251,32 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
                             </button>
                           </div>
-                          {/* Recent posts — clickable */}
+                          {/* Posts search bar */}
+                          <div className="flex items-center justify-between px-3 pb-1">
+                            <span className="text-[9px] text-[rgba(255,255,255,0.4)] font-heading uppercase tracking-wide">Recent Posts</span>
+                            <button
+                              onClick={() => { setPostsSearchOpen(v => !v); setPostsSearch(""); setPostsPage(0); }}
+                              className="p-1 rounded text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
+                              title="Search posts"
+                            >
+                              <Search className="w-3 h-3" />
+                            </button>
+                          </div>
+                          {postsSearchOpen && (
+                            <div className="px-3 pb-1.5">
+                              <input
+                                autoFocus
+                                type="text"
+                                value={postsSearch}
+                                onChange={e => { setPostsSearch(e.target.value); setPostsPage(0); }}
+                                placeholder="Search posts..."
+                                className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-1.5 text-[11px] font-body text-white placeholder-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.18)] transition-colors"
+                              />
+                            </div>
+                          )}
+                          {/* Posts list — clickable */}
                           <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
-                            {activityPosts.slice(0, 6).map(post => (
+                            {pagedPosts.map(post => (
                               <button
                                 key={post.id}
                                 onClick={() => setSelectedPost(post)}
@@ -1186,19 +1287,42 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                                   <p className="text-[11px] text-white truncate">
                                     {post.title || (post.plain_text || "").slice(0, 50) || "Untitled"}
                                   </p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.35)] truncate">
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.5)] truncate">
                                     {post.platforms.join(", ") || "No platform"} · {post.scheduled_at ? new Date(post.scheduled_at).toLocaleDateString() : "—"}
                                   </p>
                                 </div>
                                 {statusPill(post.status)}
                               </button>
                             ))}
-                            {activityPosts.length === 0 && (
-                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">No posts yet</p>
+                            {filteredPosts.length === 0 && (
+                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">{postsSearch ? "No results" : "No posts yet"}</p>
                             )}
                           </div>
+                          {/* Pagination */}
+                          {totalPostsPages > 1 && (
+                            <div className="flex items-center justify-between px-3 py-2 border-t border-[rgba(255,255,255,0.04)]">
+                              <button
+                                onClick={() => setPostsPage(p => Math.max(0, p - 1))}
+                                disabled={postsPage === 0}
+                                className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                              >
+                                <ChevronDown className="w-3.5 h-3.5 rotate-90" />
+                              </button>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading">
+                                Page {postsPage + 1} of {totalPostsPages}
+                              </span>
+                              <button
+                                onClick={() => setPostsPage(p => Math.min(totalPostsPages - 1, p + 1))}
+                                disabled={postsPage >= totalPostsPages - 1}
+                                className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                              >
+                                <ChevronDown className="w-3.5 h-3.5 -rotate-90" />
+                              </button>
+                            </div>
+                          )}
                         </div>
-                      )}
+                        );
+                      })()}
                     </div>
 
                     {/* ── Outreach ── */}
@@ -1223,7 +1347,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                             <MetricCell label="Replies" value={totalReplies} />
                           </div>
                           {totalEnrolled > 0 && (
-                            <div className="px-3 pb-3">
+                            <div className="px-3 pb-2">
                               <div className="flex items-center justify-between mb-1">
                                 <span className="text-[9px] text-[rgba(255,255,255,0.4)] font-heading">Reply rate</span>
                                 <span className="text-[9px] font-heading font-bold text-white tabular-nums">{replyRate}%</span>
@@ -1233,13 +1357,26 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               </div>
                             </div>
                           )}
+                          {/* Domain Manager button */}
+                          <div className="px-3 pb-2">
+                            <button
+                              onClick={() => setDomainsOpen(true)}
+                              className="flex items-center justify-between w-full px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
+                            >
+                              <div className="flex items-center gap-2">
+                                <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-white transition-colors" />
+                                <span className="text-[11px] text-[rgba(255,255,255,0.7)] font-body group-hover:text-white transition-colors">Manage Domains</span>
+                              </div>
+                              <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
+                            </button>
+                          </div>
                           <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
                             {activitySequences.slice(0, 4).map(seq => (
                               <div key={seq.id} className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
                                 <Mail className="w-3 h-3 text-[rgba(255,255,255,0.3)] shrink-0" />
                                 <div className="flex-1 min-w-0">
                                   <p className="text-[11px] text-white truncate">{seq.name}</p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.35)]">{seq.enrolled_count || 0} enrolled · {seq.reply_count || 0} replies</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.5)]">{seq.enrolled_count || 0} enrolled · {seq.reply_count || 0} replies</p>
                                 </div>
                                 {statusPill(seq.status)}
                               </div>
@@ -1312,6 +1449,100 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 </div>
               </DialogContent>
             </Dialog>
+
+            {/* ── Domain Manager Modal ── */}
+            <Dialog open={domainsOpen} onOpenChange={setDomainsOpen}>
+              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-2xl w-full p-0">
+                <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[rgba(255,255,255,0.07)] shrink-0">
+                  <p className="text-[13px] font-heading font-semibold text-white">Domain Manager</p>
+                  <button onClick={() => setDomainsOpen(false)} className="p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto min-h-0">
+                  <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
+                    <DomainManager />
+                  </Suspense>
+                </div>
+              </DialogContent>
+            </Dialog>
+
+            {/* ── Lead Detail Modal ── */}
+            <Dialog open={!!selectedLead} onOpenChange={open => { if (!open) setSelectedLead(null); }}>
+              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-lg w-full p-0">
+                {selectedLead && (
+                  <>
+                    <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[rgba(255,255,255,0.07)] shrink-0">
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 rounded-full bg-[rgba(255,255,255,0.07)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center shrink-0">
+                          <span className="text-[13px] font-heading font-semibold text-white">
+                            {(selectedLead.name || selectedLead.company || "?").charAt(0).toUpperCase()}
+                          </span>
+                        </div>
+                        <div>
+                          <p className="text-[13px] font-heading font-semibold text-white">{selectedLead.name || "Unknown"}</p>
+                          {selectedLead.title && <p className="text-[11px] text-[rgba(255,255,255,0.5)]">{selectedLead.title}</p>}
+                        </div>
+                      </div>
+                      <button onClick={() => setSelectedLead(null)} className="p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all">
+                        <X className="w-4 h-4" />
+                      </button>
+                    </div>
+                    <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                      {/* Score + status */}
+                      <div className="flex items-center gap-3">
+                        <div className="flex flex-col items-center px-4 py-2 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)]">
+                          <span className="text-xl font-heading font-bold text-white tabular-nums">{selectedLead.score || 0}</span>
+                          <span className="text-[9px] text-[rgba(255,255,255,0.4)] font-heading uppercase tracking-wide">Score</span>
+                        </div>
+                        {selectedLead.status && (
+                          <span className="text-[10px] px-2 py-1 rounded-md bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.7)] font-heading uppercase tracking-wide">
+                            {selectedLead.status}
+                          </span>
+                        )}
+                      </div>
+                      {/* Details grid */}
+                      <div className="space-y-2">
+                        {[
+                          { label: "Company", value: selectedLead.company },
+                          { label: "Email", value: selectedLead.email },
+                          { label: "Industry", value: selectedLead.industry },
+                          { label: "Location", value: selectedLead.location },
+                          { label: "LinkedIn", value: selectedLead.linkedin_url },
+                        ].filter(r => r.value).map(row => (
+                          <div key={row.label} className="flex items-start gap-3">
+                            <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase tracking-wide w-16 shrink-0 pt-0.5">{row.label}</span>
+                            {row.label === "LinkedIn" || row.label === "Email" ? (
+                              <a
+                                href={row.label === "Email" ? `mailto:${row.value}` : row.value!}
+                                target={row.label === "LinkedIn" ? "_blank" : undefined}
+                                rel="noreferrer"
+                                className="text-[12px] text-[#DA4E24] hover:text-[#E8633D] transition-colors truncate"
+                              >
+                                {row.value}
+                              </a>
+                            ) : (
+                              <span className="text-[12px] text-[rgba(255,255,255,0.8)] truncate">{row.value}</span>
+                            )}
+                          </div>
+                        ))}
+                        <div className="flex items-start gap-3">
+                          <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase tracking-wide w-16 shrink-0 pt-0.5">Added</span>
+                          <span className="text-[12px] text-[rgba(255,255,255,0.8)]">{new Date(selectedLead.created_at).toLocaleDateString()}</span>
+                        </div>
+                      </div>
+                      {/* Research summary */}
+                      {selectedLead.research_summary && (
+                        <div className="rounded-lg bg-[rgba(255,255,255,0.03)] border border-[rgba(255,255,255,0.07)] p-3">
+                          <p className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading uppercase tracking-wide mb-1.5">Research</p>
+                          <p className="text-[11px] text-[rgba(255,255,255,0.7)] leading-relaxed">{selectedLead.research_summary}</p>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </DialogContent>
+            </Dialog>
           </>
         );
       })()}
@@ -1338,7 +1569,30 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
       {/* ─── SCHEDULED VIEW ─── */}
       {panelTab === "scheduled" && (
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 flex flex-col overflow-hidden">
+          {/* Sub-tab bar — only when not in create/edit form */}
+          {!showCreateTask && !editingTask && (
+            <div className="flex items-center gap-0 px-3 pt-2.5 pb-0 shrink-0">
+              <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] overflow-hidden w-full">
+                {(["tasks", "workflows", "automations"] as const).map((sub, i) => (
+                  <button
+                    key={sub}
+                    onClick={() => setScheduledSubTab(sub)}
+                    className={cn(
+                      "flex-1 px-2 py-1.5 text-[10px] font-heading uppercase tracking-wider transition-all",
+                      i > 0 && "border-l border-[rgba(255,255,255,0.08)]",
+                      scheduledSubTab === sub
+                        ? "bg-[rgba(255,255,255,0.1)] text-white"
+                        : "text-[rgba(255,255,255,0.45)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
+                    )}
+                  >
+                    {sub === "tasks" ? "Tasks" : sub === "workflows" ? "CRM" : "Content"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          <div className="flex-1 overflow-y-auto">
           {showCreateTask || editingTask ? (
             /* ── Create / Edit form ── */
             <div className="p-4 space-y-4">
@@ -1479,6 +1733,56 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                   {taskSaving ? "Saving..." : editingTask ? "Save" : "Create"}
                 </button>
               </div>
+            </div>
+          ) : scheduledSubTab === "workflows" ? (
+            /* ── CRM Workflows ── */
+            <div className="p-3 space-y-2">
+              {crmWorkflows.length === 0 ? (
+                <div className="text-center py-16">
+                  <GitBranch className="w-10 h-10 mx-auto mb-4 text-[rgba(255,255,255,0.25)]" />
+                  <p className="text-sm text-[rgba(255,255,255,0.7)] font-heading font-medium">No CRM workflows</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.5)] mt-1.5">Create workflows in the CRM section.</p>
+                </div>
+              ) : (
+                crmWorkflows.map(wf => (
+                  <div key={wf.id} className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] px-3 py-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[12px] text-white font-medium truncate">{wf.name}</p>
+                        <p className="text-[10px] text-[rgba(255,255,255,0.45)] mt-0.5 capitalize">{(wf.trigger?.type || "manual").replace(/_/g, " ")}</p>
+                      </div>
+                      <span className={`text-[9px] px-1.5 py-0.5 rounded font-heading uppercase tracking-wide shrink-0 ${wf.status === "active" ? "text-white bg-[rgba(255,255,255,0.09)]" : "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.04)]"}`}>
+                        {wf.status}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          ) : scheduledSubTab === "automations" ? (
+            /* ── Content Automations ── */
+            <div className="p-3 space-y-2">
+              {contentAutomations.length === 0 ? (
+                <div className="text-center py-16">
+                  <Zap className="w-10 h-10 mx-auto mb-4 text-[rgba(255,255,255,0.25)]" />
+                  <p className="text-sm text-[rgba(255,255,255,0.7)] font-heading font-medium">No content automations</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.5)] mt-1.5">Create automation rules in the Content section.</p>
+                </div>
+              ) : (
+                contentAutomations.map(rule => (
+                  <div key={rule.id} className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] px-3 py-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-[12px] text-white font-medium truncate">{rule.name}</p>
+                        <p className="text-[10px] text-[rgba(255,255,255,0.45)] mt-0.5 capitalize">{(rule.trigger_type || "").replace(/_/g, " ")} → {(rule.action_type || "").replace(/_/g, " ")}</p>
+                      </div>
+                      <span className={`text-[9px] px-1.5 py-0.5 rounded font-heading uppercase tracking-wide shrink-0 ${rule.is_active ? "text-white bg-[rgba(255,255,255,0.09)]" : "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.04)]"}`}>
+                        {rule.is_active ? "Active" : "Off"}
+                      </span>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           ) : (
             /* ── Task list ── */
@@ -1654,6 +1958,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
               )}
             </div>
           )}
+          </div>
         </div>
       )}
 

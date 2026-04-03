@@ -838,15 +838,15 @@ export default function BrainGraph() {
           )}
         </button>
 
-        <div className="flex-1 min-w-0" />
+        <div className="flex-1 min-w-[4px]" />
 
         {/* Add Note */}
         <button
           onClick={() => setAddNoteOpen(true)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium font-heading border border-[rgba(255,255,255,0.15)] text-white hover:bg-[rgba(255,255,255,0.07)] hover:border-[rgba(255,255,255,0.25)] transition-all shrink-0 whitespace-nowrap"
+          className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] font-medium font-heading border border-[rgba(255,255,255,0.15)] text-white hover:bg-[rgba(255,255,255,0.07)] hover:border-[rgba(255,255,255,0.25)] transition-all shrink-0"
         >
           <Plus className="w-3.5 h-3.5 shrink-0" />
-          <span>Add Note</span>
+          <span className="hidden sm:inline">Add Note</span>
         </button>
       </div>
 
