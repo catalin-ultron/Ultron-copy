@@ -7,12 +7,13 @@ import { supabase } from "@/lib/supabase";
 const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
 const CanvasBlock = lazy(() => import("@/components/canvas/CanvasBlock"));
 const BrainGraph = lazy(() => import("@/components/BrainGraph"));
-import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
 import { formatRelativeTime, formatCurrency } from "@/lib/utils";
-import { Deal, Profile, CreditTransaction } from "@/lib/supabase";
+import { Deal, Profile, CreditTransaction, Lead, Content, EmailSequence } from "@/lib/supabase";
+import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
-  Shield, Brain, Eye, Zap, Activity, Bookmark, Trash2,
+  Shield, Brain, Eye, Zap, Activity, Trash2,
   Search, Mail, Globe, BarChart3, Save, HeartPulse,
   Monitor, BookOpen, ListChecks, CheckCircle2, AlertTriangle,
   Table2, Columns3, Gauge, CalendarDays, CreditCard, Clock,
@@ -20,6 +21,8 @@ import {
   FileText, Download, ChevronRight, ChevronDown,
   Plus, Play, Pause, MoreHorizontal, Pencil, Maximize2, X,
   Settings, Loader2, Check, Crown, Coins, ChevronUp, User,
+  Users, PenLine, TrendingUp, Hash, Send, RefreshCw, Flame,
+  Twitter, Linkedin, Instagram,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -29,6 +32,7 @@ import type { LucideIcon } from "lucide-react";
 const AGENT_TABS = ["SENTINEL", "CORTEX", "SPECTER", "STRIKER", "PULSE"] as const;
 type AgentTab = (typeof AGENT_TABS)[number];
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 const AGENT_META: Record<AgentTab, { color: string; icon: LucideIcon }> = {
   SENTINEL: { color: "rgba(255,255,255,0.6)", icon: Shield },
   CORTEX: { color: "rgba(255,255,255,0.6)", icon: Brain },
@@ -78,6 +82,7 @@ const ICON_RULES: { keywords: string[]; icon: LucideIcon }[] = [
   { keywords: ["initiated", "system monitoring initiated", "start"], icon: AlertTriangle },
 ];
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function getStepIcon(description: string): LucideIcon {
   const lower = description.toLowerCase();
   for (const rule of ICON_RULES) {
@@ -163,6 +168,7 @@ interface ActivitySession {
 }
 
 /** Group activities into sessions — entries within 5 min of each other */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function groupIntoSessions(entries: ActivityEntry[]): ActivitySession[] {
   if (entries.length === 0) return [];
 
@@ -220,73 +226,6 @@ function buildSession(entries: ActivityEntry[]): ActivitySession {
   };
 }
 
-// ── Session card component ──────────────────────────────────────────────
-
-function SessionCard({ session }: { session: ActivitySession }) {
-  const [expanded, setExpanded] = useState(false);
-  const agentTab = classifyAgent(session.summary);
-  const AgentIcon = AGENT_META[agentTab].icon;
-
-  return (
-    <div className="rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)] overflow-hidden">
-      {/* Collapsible header */}
-      <button
-        onClick={() => setExpanded(!expanded)}
-        className="w-full flex items-start gap-2.5 px-3 py-2.5 hover:bg-[rgba(255,255,255,0.03)] transition-colors text-left"
-      >
-        {expanded ? (
-          <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.4)] mt-0.5 shrink-0" />
-        ) : (
-          <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.4)] mt-0.5 shrink-0" />
-        )}
-        <AgentIcon className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)] mt-0.5 shrink-0" />
-        <div className="flex-1 min-w-0">
-          <p className="text-[12px] text-[rgba(255,255,255,0.8)] leading-relaxed line-clamp-2">
-            {session.summary}
-          </p>
-          <div className="flex items-center gap-2 mt-0.5">
-            <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">
-              {formatRelativeTime(session.ended_at)}
-            </span>
-            <span className="text-[10px] text-[rgba(255,255,255,0.25)]">·</span>
-            <span className="text-[10px] text-[rgba(255,255,255,0.35)]">
-              {session.entries.length} {session.entries.length === 1 ? "step" : "steps"}
-            </span>
-            {session.isComplete && (
-              <>
-                <span className="text-[10px] text-[rgba(255,255,255,0.25)]">·</span>
-                <span className="text-[10px] text-green-400/70">complete</span>
-              </>
-            )}
-          </div>
-        </div>
-      </button>
-
-      {/* Expanded: L-shaped tree of individual steps */}
-      {expanded && (
-        <div className="px-3 pb-3 pt-0">
-          <div className="ml-[22px] space-y-[2px]">
-            {session.entries.map((entry, i) => {
-              const StepIcon = getStepIcon(entry.description);
-              const isLast = i === session.entries.length - 1;
-              return (
-                <div key={entry.id} className="flex items-center gap-1.5 pl-3">
-                  <span className="text-[rgba(255,255,255,0.2)] text-[13px] leading-[22px] select-none shrink-0">
-                    {isLast ? "└" : "├"}
-                  </span>
-                  <StepIcon className="w-3 h-3 text-[rgba(255,255,255,0.25)] shrink-0" />
-                  <span className="text-[12px] leading-[20px] text-[rgba(255,255,255,0.55)] truncate">
-                    {entry.description}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 interface DispatchEvent {
   agent: AgentTab;
@@ -398,6 +337,68 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
       .subscribe();
     return () => { supabase.removeChannel(channel); };
   }, [userId, fetchDeals]);
+
+  // ── Activity command center state ──
+  const [activityLeads, setActivityLeads] = useState<Lead[]>([]);
+  const [activityContent, setActivityContent] = useState<Content[]>([]);
+  const [activitySequences, setActivitySequences] = useState<EmailSequence[]>([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityLeadsOpen, setActivityLeadsOpen] = useState(true);
+  const [activityContentOpen, setActivityContentOpen] = useState(true);
+  const [activityOutreachOpen, setActivityOutreachOpen] = useState(true);
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [composePlatform, setComposePlatform] = useState<"linkedin" | "twitter" | "instagram">("linkedin");
+  const [composeTitle, setComposeTitle] = useState("");
+  const [composeBody, setComposeBody] = useState("");
+  const [composeHook, setComposeHook] = useState("");
+  const [composeSaving, setComposeSaving] = useState(false);
+  const [composeSaved, setComposeSaved] = useState(false);
+
+  const fetchActivityData = useCallback(async () => {
+    if (!userId) return;
+    setActivityLoading(true);
+    try {
+      const [leadsRes, contentRes, seqRes] = await Promise.all([
+        supabase.from("leads").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
+        supabase.from("content").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
+        supabase.from("email_sequences").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(10),
+      ]);
+      if (leadsRes.data) setActivityLeads(leadsRes.data);
+      if (contentRes.data) setActivityContent(contentRes.data);
+      if (seqRes.data) setActivitySequences(seqRes.data);
+    } catch { /* ignore */ }
+    setActivityLoading(false);
+  }, [userId]);
+
+  useEffect(() => {
+    if (panelTab === "activity") fetchActivityData();
+  }, [panelTab, fetchActivityData]);
+
+  const handleComposePost = useCallback(async () => {
+    if (!composeBody.trim() || !userId) return;
+    setComposeSaving(true);
+    try {
+      await supabase.from("content").insert({
+        user_id: userId,
+        title: composeTitle || null,
+        platform: composePlatform,
+        content_type: "post",
+        body: composeBody,
+        hook: composeHook || null,
+        status: "draft",
+      });
+      setComposeSaved(true);
+      setComposeBody("");
+      setComposeTitle("");
+      setComposeHook("");
+      setTimeout(() => {
+        setComposeSaved(false);
+        setComposeOpen(false);
+        fetchActivityData();
+      }, 1200);
+    } catch { /* ignore */ }
+    setComposeSaving(false);
+  }, [composeBody, composeTitle, composeHook, composePlatform, userId, fetchActivityData]);
 
   // ── Scheduled tasks state ──
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
@@ -607,57 +608,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
   // (Chat tool events removed — no longer shown in Activity tab)
 
-  // Pinned memories (Key Takeaways)
-  interface PinnedMemory {
-    id: string;
-    text: string;
-    created_at: string;
-    tags?: string[];
-  }
-  const [pinnedMemories, setPinnedMemories] = useState<PinnedMemory[]>([]);
-  const [pinnedExpanded, setPinnedExpanded] = useState(true);
-  const [expandedMemoryId, setExpandedMemoryId] = useState<string | null>(null);
-
-  // Listen for pinned memories from ChatInterface
-  useEffect(() => {
-    function onMemoryPinned(e: Event) {
-      const memory = (e as CustomEvent).detail as PinnedMemory;
-      setPinnedMemories(prev => {
-        if (prev.some(p => p.id === memory.id)) return prev;
-        return [memory, ...prev];
-      });
-    }
-    function onClearPinned() {
-      setPinnedMemories([]);
-    }
-    window.addEventListener("ultron:memory-pinned", onMemoryPinned);
-    window.addEventListener("ultron:clear-deliverables", onClearPinned);
-    return () => {
-      window.removeEventListener("ultron:memory-pinned", onMemoryPinned);
-      window.removeEventListener("ultron:clear-deliverables", onClearPinned);
-    };
-  }, []);
-
-  // Load pinned memories for current session on mount
-  useEffect(() => {
-    if (!userId) return;
-    (async () => {
-      try {
-        const res = await fetch("/api/memory/browse", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "recent", days: 30, limit: 50 }),
-        });
-        if (res.ok) {
-          const { memories } = await res.json();
-          const pinned = (memories || []).filter((m: PinnedMemory & { tags?: string[] }) =>
-            m.tags?.includes("pinned")
-          );
-          setPinnedMemories(pinned);
-        }
-      } catch { /* ignore */ }
-    })();
-  }, [userId]);
 
   // Deliverables state
   const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
@@ -825,9 +775,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
   }, [activities.length]);
 
-  // Group activities into sessions
-  const sessions = groupIntoSessions(activities);
-
   // (scrollToMessage removed — canvas blocks now render in sidebar panel)
 
   // Download all deliverables as JSON
@@ -955,130 +902,414 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         </button>
       </div>
 
-      {/* ─── ACTIVITY VIEW ─── */}
-      {panelTab === "activity" && (
-        <>
-          {/* Activity feed — unified, grouped into sessions */}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto">
-            <div className="p-3 space-y-2">
-              {justDispatched && (
-                <div className="flex items-center gap-3 py-2 px-2 rounded-lg">
-                  <div className="w-4 h-4 rounded-full border-2 border-[rgba(255,255,255,0.15)] border-t-white animate-spin shrink-0" />
-                  <span className="text-xs text-[rgba(255,255,255,0.5)] animate-pulse">
-                    Agent starting...
-                  </span>
-                </div>
-              )}
+      {/* ─── ACTIVITY VIEW — Mini Command Center ─── */}
+      {panelTab === "activity" && (() => {
+        // Leads derived stats
+        const hotLeads = activityLeads.filter(l => l.score >= 80 || l.status === "hot");
+        const newLeads7d = activityLeads.filter(l => {
+          const d = new Date(l.created_at);
+          return (Date.now() - d.getTime()) < 7 * 86400000;
+        });
+        const avgScore = activityLeads.length > 0
+          ? Math.round(activityLeads.reduce((s, l) => s + (l.score || 0), 0) / activityLeads.length)
+          : 0;
 
-              {sessions.map((session) => (
-                <SessionCard key={session.id} session={session} />
-              ))}
+        // Leads sparkline: last 7 days buckets
+        const leadsSparkData = (() => {
+          const buckets: { day: string; count: number }[] = [];
+          for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            const dayStr = d.toLocaleDateString("en", { weekday: "short" });
+            const count = activityLeads.filter(l => {
+              const ld = new Date(l.created_at);
+              return ld.toDateString() === d.toDateString();
+            }).length;
+            buckets.push({ day: dayStr, count });
+          }
+          return buckets;
+        })();
 
-              {/* ─── Key Takeaways (pinned memories) ─── */}
-              {pinnedMemories.length > 0 && (
-                <div className="mt-3 rounded-lg border border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]">
-                  <button
-                    onClick={() => setPinnedExpanded(!pinnedExpanded)}
-                    className="w-full flex items-center justify-between px-3 py-2 text-left"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Bookmark className="w-3.5 h-3.5 text-[#DA4E24]" />
-                      <span className="text-[11px] font-heading text-[rgba(255,255,255,0.7)] uppercase tracking-wider">
-                        Key Takeaways
-                      </span>
-                      <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">
-                        {pinnedMemories.length}
-                      </span>
-                    </div>
-                    {pinnedExpanded
-                      ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                      : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                    }
-                  </button>
-                  {pinnedExpanded && (
-                    <div className="px-3 pb-2 space-y-1.5">
-                      {pinnedMemories.map(mem => {
-                        const isMemExpanded = expandedMemoryId === mem.id;
-                        return (
-                          <div
-                            key={mem.id}
-                            className="group/pin rounded-md hover:bg-[rgba(255,255,255,0.03)] transition-colors"
-                          >
-                            <div className="flex items-start gap-2 px-2 py-1.5">
-                              <div className="w-1 h-1 rounded-full bg-[#DA4E24] mt-1.5 shrink-0" />
-                              <button
-                                onClick={() => setExpandedMemoryId(isMemExpanded ? null : mem.id)}
-                                className="text-left flex-1 min-w-0"
-                              >
-                                {isMemExpanded ? (
-                                  <span className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.5)] inline-flex items-center gap-0.5">
-                                    Show less
-                                  </span>
-                                ) : (
-                                  <p className="text-[11px] text-[rgba(255,255,255,0.6)] leading-relaxed line-clamp-2">
-                                    {cleanTextForPreview(mem.text).slice(0, 200)}
-                                  </p>
-                                )}
-                              </button>
-                              <button
-                                onClick={async () => {
-                                  try {
-                                    await fetch("/api/memory/browse", {
-                                      method: "POST",
-                                      headers: { "Content-Type": "application/json" },
-                                      body: JSON.stringify({ action: "delete", id: mem.id }),
-                                    });
-                                    setPinnedMemories(prev => prev.filter(p => p.id !== mem.id));
-                                  } catch { /* ignore */ }
-                                }}
-                                className="opacity-0 group-hover/pin:opacity-100 p-0.5 text-[rgba(255,255,255,0.2)] hover:text-[rgba(255,255,255,0.5)] transition-all shrink-0"
-                                title="Remove"
-                              >
-                                <Trash2 className="w-3 h-3" />
-                              </button>
+        // Content derived stats
+        const publishedContent = activityContent.filter(c => c.status === "published");
+        const scheduledContent = activityContent.filter(c => c.status === "scheduled");
+        const draftContent = activityContent.filter(c => c.status === "draft");
+
+        // Outreach derived stats
+        const activeSeq = activitySequences.filter(s => s.status === "active");
+        const totalEmails = activitySequences.reduce((s, seq) => s + (seq.enrolled_count || 0), 0);
+        const totalReplies = activitySequences.reduce((s, seq) => s + (seq.reply_count || 0), 0);
+        const replyRate = totalEmails > 0 ? Math.round((totalReplies / totalEmails) * 100) : 0;
+
+        const platformIcon = (p: string | null) => {
+          if (p === "linkedin") return <Linkedin className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
+          if (p === "twitter") return <Twitter className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
+          if (p === "instagram") return <Instagram className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
+          return <Hash className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
+        };
+
+        const statusPill = (s: string) => {
+          const map: Record<string, string> = {
+            hot: "text-white bg-[rgba(255,255,255,0.1)]",
+            qualified: "text-white bg-[rgba(255,255,255,0.08)]",
+            new: "text-[rgba(255,255,255,0.6)] bg-[rgba(255,255,255,0.05)]",
+            cold: "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.04)]",
+            published: "text-white bg-[rgba(255,255,255,0.1)]",
+            scheduled: "text-[rgba(255,255,255,0.6)] bg-[rgba(255,255,255,0.06)]",
+            draft: "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.04)]",
+            active: "text-white bg-[rgba(255,255,255,0.1)]",
+            paused: "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.05)]",
+            completed: "text-[rgba(255,255,255,0.35)] bg-[rgba(255,255,255,0.04)]",
+          };
+          return (
+            <span className={`text-[9px] px-1.5 py-0.5 rounded font-heading uppercase tracking-wide ${map[s] || "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.04)]"}`}>
+              {s}
+            </span>
+          );
+        };
+
+        return (
+          <>
+            <div className="flex-1 overflow-y-auto">
+              <div className="p-3 space-y-2.5">
+
+                {activityLoading && (
+                  <div className="space-y-2">
+                    {[1, 2, 3].map(i => (
+                      <div key={i} className="h-24 rounded-xl bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.05)] animate-pulse" />
+                    ))}
+                  </div>
+                )}
+
+                {!activityLoading && (
+                  <>
+                    {/* ── Leads ── */}
+                    <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden">
+                      <button
+                        onClick={() => setActivityLeadsOpen(v => !v)}
+                        className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                          <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Leads</span>
+                          <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activityLeads.length}</span>
+                        </div>
+                        {activityLeadsOpen
+                          ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                          : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                        }
+                      </button>
+                      {activityLeadsOpen && (
+                        <div className="border-t border-[rgba(255,255,255,0.05)]">
+                          {/* Metric grid */}
+                          <div className="grid grid-cols-2 gap-px bg-[rgba(255,255,255,0.04)] mx-3 mt-3 mb-2 rounded-lg overflow-hidden">
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Total</p>
+                              <p className="text-sm font-heading font-bold text-white">{activityLeads.length}</p>
                             </div>
-                            {isMemExpanded && (
-                              <div className="px-2 pb-2 ml-5 max-h-[300px] overflow-y-auto">
-                                <div className="text-[11px] text-[rgba(255,255,255,0.6)] leading-relaxed">
-                                  <MarkdownContent content={mem.text} />
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5 flex items-center gap-1"><Flame className="w-2.5 h-2.5" />Hot</p>
+                              <p className="text-sm font-heading font-bold text-white">{hotLeads.length}</p>
+                            </div>
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5 flex items-center gap-1"><TrendingUp className="w-2.5 h-2.5" />New 7d</p>
+                              <p className="text-sm font-heading font-bold text-white">{newLeads7d.length}</p>
+                            </div>
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Avg Score</p>
+                              <p className="text-sm font-heading font-bold text-white">{avgScore}</p>
+                            </div>
+                          </div>
+                          {/* Sparkline */}
+                          {activityLeads.length > 0 && (
+                            <div className="px-3 pb-1 h-[52px]">
+                              <ResponsiveContainer width="100%" height="100%">
+                                <AreaChart data={leadsSparkData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+                                  <defs>
+                                    <linearGradient id="lgLeads" x1="0" y1="0" x2="0" y2="1">
+                                      <stop offset="5%" stopColor="rgba(255,255,255,0.15)" stopOpacity={1} />
+                                      <stop offset="95%" stopColor="rgba(255,255,255,0)" stopOpacity={0} />
+                                    </linearGradient>
+                                  </defs>
+                                  <Tooltip
+                                    content={({ active, payload }) =>
+                                      active && payload?.length ? (
+                                        <div className="bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded px-2 py-1">
+                                          <p className="text-[10px] text-white font-heading">{payload[0].payload.day}: {payload[0].value}</p>
+                                        </div>
+                                      ) : null
+                                    }
+                                  />
+                                  <Area type="monotone" dataKey="count" stroke="rgba(255,255,255,0.3)" strokeWidth={1.5} fill="url(#lgLeads)" dot={false} />
+                                </AreaChart>
+                              </ResponsiveContainer>
+                            </div>
+                          )}
+                          {/* Recent leads table */}
+                          <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
+                            {activityLeads.slice(0, 5).map(lead => (
+                              <div key={lead.id} className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+                                <div className="w-6 h-6 rounded-full bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
+                                  <span className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading font-semibold">
+                                    {(lead.name || lead.company || "?").charAt(0).toUpperCase()}
+                                  </span>
                                 </div>
-                                {mem.tags && mem.tags.length > 0 && (
-                                  <div className="flex gap-1 flex-wrap mt-2 pt-2 border-t border-[rgba(255,255,255,0.06)]">
-                                    {mem.tags.map(tag => (
-                                      <span key={tag} className="text-[9px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)]">
-                                        {tag}
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
-                                <span className="text-[10px] text-[rgba(255,255,255,0.3)] mt-1 block">
-                                  {formatRelativeTime(mem.created_at)}
-                                </span>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-[11px] text-white font-medium truncate">{lead.name || "Unknown"}</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.4)] truncate">{lead.company || lead.email || "—"}</p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  <p className="text-[11px] font-heading font-bold text-white tabular-nums">{lead.score}</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.35)]">score</p>
+                                </div>
                               </div>
+                            ))}
+                            {activityLeads.length === 0 && (
+                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">No leads yet</p>
                             )}
                           </div>
-                        );
-                      })}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              )}
 
-              {!justDispatched && sessions.length === 0 && pinnedMemories.length === 0 && (
-                <div className="text-center py-12">
-                  <Activity className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.15)]" />
-                  <p className="text-[11px] text-[rgba(255,255,255,0.45)] font-heading">
-                    No activity yet
-                  </p>
-                  <p className="text-[10px] text-[rgba(255,255,255,0.5)] mt-1">
-                    Activity from your sessions will appear here
-                  </p>
-                </div>
-              )}
+                    {/* ── Content ── */}
+                    <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden">
+                      <button
+                        onClick={() => setActivityContentOpen(v => !v)}
+                        className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+                      >
+                        <div className="flex items-center gap-2">
+                          <PenLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                          <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Content</span>
+                          <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activityContent.length}</span>
+                        </div>
+                        {activityContentOpen
+                          ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                          : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                        }
+                      </button>
+                      {activityContentOpen && (
+                        <div className="border-t border-[rgba(255,255,255,0.05)]">
+                          {/* Metric grid */}
+                          <div className="grid grid-cols-2 gap-px bg-[rgba(255,255,255,0.04)] mx-3 mt-3 mb-2 rounded-lg overflow-hidden">
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Total</p>
+                              <p className="text-sm font-heading font-bold text-white">{activityContent.length}</p>
+                            </div>
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Published</p>
+                              <p className="text-sm font-heading font-bold text-white">{publishedContent.length}</p>
+                            </div>
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Scheduled</p>
+                              <p className="text-sm font-heading font-bold text-white">{scheduledContent.length}</p>
+                            </div>
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Drafts</p>
+                              <p className="text-sm font-heading font-bold text-white">{draftContent.length}</p>
+                            </div>
+                          </div>
+                          {/* Compose action row */}
+                          <div className="px-3 pb-2">
+                            <button
+                              onClick={() => setComposeOpen(true)}
+                              className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
+                            >
+                              <div className="flex items-center gap-2">
+                                <PenLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-white transition-colors" />
+                                <span className="text-[11px] text-[rgba(255,255,255,0.7)] font-body group-hover:text-white transition-colors">Compose Post</span>
+                              </div>
+                              <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
+                            </button>
+                          </div>
+                          {/* Recent content */}
+                          <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
+                            {activityContent.slice(0, 5).map(c => (
+                              <div key={c.id} className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+                                <div className="shrink-0">{platformIcon(c.platform)}</div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-[11px] text-white truncate">{c.title || c.hook || (c.body || "").slice(0, 40) || "Untitled"}</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.35)] capitalize">{c.platform || "—"} · {c.content_type || "post"}</p>
+                                </div>
+                                <div className="shrink-0">{statusPill(c.status)}</div>
+                              </div>
+                            ))}
+                            {activityContent.length === 0 && (
+                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">No content yet</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* ── Outreach ── */}
+                    <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden">
+                      <button
+                        onClick={() => setActivityOutreachOpen(v => !v)}
+                        className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+                      >
+                        <div className="flex items-center gap-2">
+                          <Send className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                          <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Outreach</span>
+                          <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activitySequences.length}</span>
+                        </div>
+                        {activityOutreachOpen
+                          ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                          : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                        }
+                      </button>
+                      {activityOutreachOpen && (
+                        <div className="border-t border-[rgba(255,255,255,0.05)]">
+                          {/* Metric grid */}
+                          <div className="grid grid-cols-2 gap-px bg-[rgba(255,255,255,0.04)] mx-3 mt-3 mb-2 rounded-lg overflow-hidden">
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Sequences</p>
+                              <p className="text-sm font-heading font-bold text-white">{activitySequences.length}</p>
+                            </div>
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Active</p>
+                              <p className="text-sm font-heading font-bold text-white">{activeSeq.length}</p>
+                            </div>
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Enrolled</p>
+                              <p className="text-sm font-heading font-bold text-white">{totalEmails}</p>
+                            </div>
+                            <div className="bg-[#0d0d0d] p-2.5">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Replies</p>
+                              <p className="text-sm font-heading font-bold text-white">{totalReplies}</p>
+                            </div>
+                          </div>
+                          {/* Reply rate bar */}
+                          {totalEmails > 0 && (
+                            <div className="px-3 pb-3">
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="text-[9px] text-[rgba(255,255,255,0.4)] font-heading">Reply rate</span>
+                                <span className="text-[9px] font-heading font-bold text-white tabular-nums">{replyRate}%</span>
+                              </div>
+                              <div className="h-1 bg-[rgba(255,255,255,0.06)] rounded-full overflow-hidden">
+                                <div className="h-full bg-[rgba(255,255,255,0.3)] rounded-full transition-all" style={{ width: `${Math.min(replyRate, 100)}%` }} />
+                              </div>
+                            </div>
+                          )}
+                          {/* Sequence list */}
+                          <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
+                            {activitySequences.slice(0, 4).map(seq => (
+                              <div key={seq.id} className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+                                <Mail className="w-3 h-3 text-[rgba(255,255,255,0.3)] shrink-0" />
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-[11px] text-white truncate">{seq.name}</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.35)]">{seq.enrolled_count || 0} enrolled · {seq.reply_count || 0} replies</p>
+                                </div>
+                                <div className="shrink-0">{statusPill(seq.status)}</div>
+                              </div>
+                            ))}
+                            {activitySequences.length === 0 && (
+                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">No sequences yet</p>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Refresh */}
+                    <div className="flex justify-center pb-2">
+                      <button
+                        onClick={fetchActivityData}
+                        className="flex items-center gap-1.5 text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors"
+                      >
+                        <RefreshCw className="w-3 h-3" />
+                        Refresh
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
-        </>
-      )}
+
+            {/* ── Compose Post Modal ── */}
+            <Dialog open={composeOpen} onOpenChange={setComposeOpen}>
+              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[85vh] max-w-lg w-full">
+                {/* Header */}
+                <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-[rgba(255,255,255,0.08)] shrink-0">
+                  <p className="text-[13px] font-heading font-semibold text-white">Compose Post</p>
+                  <button
+                    onClick={() => setComposeOpen(false)}
+                    className="p-1 rounded-md text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                {/* Body */}
+                <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 min-h-0">
+                  {/* Platform picker */}
+                  <div>
+                    <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.5)] mb-2">Platform</p>
+                    <div className="flex gap-2">
+                      {(["linkedin", "twitter", "instagram"] as const).map(p => (
+                        <button
+                          key={p}
+                          onClick={() => setComposePlatform(p)}
+                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-body transition-all capitalize ${
+                            composePlatform === p
+                              ? "border-[rgba(255,255,255,0.3)] text-white bg-[rgba(255,255,255,0.07)]"
+                              : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.45)] hover:text-white hover:border-[rgba(255,255,255,0.15)]"
+                          }`}
+                        >
+                          {p === "linkedin" && <Linkedin className="w-3 h-3" />}
+                          {p === "twitter" && <Twitter className="w-3 h-3" />}
+                          {p === "instagram" && <Instagram className="w-3 h-3" />}
+                          {p}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {/* Hook */}
+                  <div>
+                    <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.5)] mb-1.5">Hook (optional)</p>
+                    <input
+                      type="text"
+                      value={composeHook}
+                      onChange={e => setComposeHook(e.target.value)}
+                      placeholder="Opening line that stops the scroll..."
+                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] font-body text-white placeholder-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.2)] transition-colors"
+                    />
+                  </div>
+                  {/* Body */}
+                  <div>
+                    <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.5)] mb-1.5">Content</p>
+                    <textarea
+                      value={composeBody}
+                      onChange={e => setComposeBody(e.target.value)}
+                      placeholder="Write your post..."
+                      rows={8}
+                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2.5 text-[12px] font-body text-white placeholder-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.2)] transition-colors resize-none leading-relaxed"
+                    />
+                    <p className="text-[9px] text-[rgba(255,255,255,0.25)] mt-1 text-right">{composeBody.length} chars</p>
+                  </div>
+                </div>
+                {/* Footer */}
+                <div className="px-5 py-3 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-between shrink-0">
+                  <p className="text-[10px] text-[rgba(255,255,255,0.35)] font-body">Saves as draft</p>
+                  <button
+                    onClick={handleComposePost}
+                    disabled={!composeBody.trim() || composeSaving}
+                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg border border-[rgba(255,255,255,0.15)] text-[11px] font-body text-white hover:bg-[rgba(255,255,255,0.07)] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {composeSaving ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : composeSaved ? (
+                      <Check className="w-3.5 h-3.5 text-green-400" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5" />
+                    )}
+                    {composeSaved ? "Saved!" : "Save Draft"}
+                  </button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </>
+        );
+      })()}
 
       {/* ─── BUILDER VIEW ─── */}
       {panelTab === "builder" && builderContent && (
