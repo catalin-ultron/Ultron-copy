@@ -7,8 +7,11 @@ import { supabase } from "@/lib/supabase";
 const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
 const CanvasBlock = lazy(() => import("@/components/canvas/CanvasBlock"));
 const BrainGraph = lazy(() => import("@/components/BrainGraph"));
+const PostComposer = lazy(() => import("@/components/content/PostComposer"));
+const PostDetailPanel = lazy(() => import("@/components/content/PostDetailPanel"));
+const ContentCalendarView = lazy(() => import("@/components/content/ContentCalendarView"));
 import { formatRelativeTime, formatCurrency } from "@/lib/utils";
-import { Deal, Profile, CreditTransaction, Lead, Content, EmailSequence } from "@/lib/supabase";
+import { Deal, Profile, CreditTransaction, Lead, EmailSequence, SocialPost, SocialAccount } from "@/lib/supabase";
 import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
@@ -21,7 +24,7 @@ import {
   FileText, Download, ChevronRight, ChevronDown,
   Plus, Play, Pause, MoreHorizontal, Pencil, Maximize2, X,
   Settings, Loader2, Check, Crown, Coins, ChevronUp, User,
-  Users, PenLine, TrendingUp, Hash, Send, RefreshCw, Flame,
+  Users, PenLine, Hash, Send, RefreshCw,
   Twitter, Linkedin, Instagram,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -340,32 +343,49 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
   // ── Activity command center state ──
   const [activityLeads, setActivityLeads] = useState<Lead[]>([]);
-  const [activityContent, setActivityContent] = useState<Content[]>([]);
+  const [activityPosts, setActivityPosts] = useState<SocialPost[]>([]);
+  const [activityAccounts, setActivityAccounts] = useState<SocialAccount[]>([]);
   const [activitySequences, setActivitySequences] = useState<EmailSequence[]>([]);
+  const [activityAnalytics, setActivityAnalytics] = useState<{ impressions: number; engagement: number; clicks: number; published: number } | null>(null);
   const [activityLoading, setActivityLoading] = useState(false);
   const [activityLeadsOpen, setActivityLeadsOpen] = useState(true);
   const [activityContentOpen, setActivityContentOpen] = useState(true);
   const [activityOutreachOpen, setActivityOutreachOpen] = useState(true);
+  // Leads pagination + search
+  const [leadsPage, setLeadsPage] = useState(0);
+  const [leadsSearch, setLeadsSearch] = useState("");
+  const [leadsSearchOpen, setLeadsSearchOpen] = useState(false);
+  const LEADS_PER_PAGE = 8;
+  // Modals
   const [composeOpen, setComposeOpen] = useState(false);
-  const [composePlatform, setComposePlatform] = useState<"linkedin" | "twitter" | "instagram">("linkedin");
-  const [composeTitle, setComposeTitle] = useState("");
-  const [composeBody, setComposeBody] = useState("");
-  const [composeHook, setComposeHook] = useState("");
-  const [composeSaving, setComposeSaving] = useState(false);
-  const [composeSaved, setComposeSaved] = useState(false);
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
 
   const fetchActivityData = useCallback(async () => {
     if (!userId) return;
     setActivityLoading(true);
     try {
-      const [leadsRes, contentRes, seqRes] = await Promise.all([
-        supabase.from("leads").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
-        supabase.from("content").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(20),
+      const [leadsRes, postsRes, accountsRes, analyticsRes, seqRes] = await Promise.all([
+        supabase.from("leads").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(200),
+        fetch("/api/content/posts?limit=100").then(r => r.ok ? r.json() : { posts: [] }),
+        fetch("/api/content/accounts").then(r => r.ok ? r.json() : { accounts: [] }),
+        fetch("/api/content/analytics?days=30").then(r => r.ok ? r.json() : { postAnalytics: [], accountAnalytics: [] }),
         supabase.from("email_sequences").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(10),
       ]);
       if (leadsRes.data) setActivityLeads(leadsRes.data);
-      if (contentRes.data) setActivityContent(contentRes.data);
+      if (postsRes.posts) setActivityPosts(postsRes.posts);
+      if (accountsRes.accounts) setActivityAccounts(accountsRes.accounts);
       if (seqRes.data) setActivitySequences(seqRes.data);
+      // Derive analytics summary
+      const pa = analyticsRes.postAnalytics || [];
+      if (pa.length > 0) {
+        setActivityAnalytics({
+          impressions: pa.reduce((s: number, r: { impressions?: number }) => s + (r.impressions || 0), 0),
+          engagement: pa.length > 0 ? Math.round((pa.reduce((s: number, r: { engagement_rate?: number }) => s + (r.engagement_rate || 0), 0) / pa.length) * 100) / 100 : 0,
+          clicks: pa.reduce((s: number, r: { clicks?: number }) => s + (r.clicks || 0), 0),
+          published: (postsRes.posts || []).filter((p: SocialPost) => p.status === "published").length,
+        });
+      }
     } catch { /* ignore */ }
     setActivityLoading(false);
   }, [userId]);
@@ -374,31 +394,36 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     if (panelTab === "activity") fetchActivityData();
   }, [panelTab, fetchActivityData]);
 
-  const handleComposePost = useCallback(async () => {
-    if (!composeBody.trim() || !userId) return;
-    setComposeSaving(true);
-    try {
-      await supabase.from("content").insert({
-        user_id: userId,
-        title: composeTitle || null,
-        platform: composePlatform,
-        content_type: "post",
-        body: composeBody,
-        hook: composeHook || null,
-        status: "draft",
-      });
-      setComposeSaved(true);
-      setComposeBody("");
-      setComposeTitle("");
-      setComposeHook("");
-      setTimeout(() => {
-        setComposeSaved(false);
-        setComposeOpen(false);
-        fetchActivityData();
-      }, 1200);
-    } catch { /* ignore */ }
-    setComposeSaving(false);
-  }, [composeBody, composeTitle, composeHook, composePlatform, userId, fetchActivityData]);
+  const handlePostSave = useCallback(async (post: {
+    plain_text: string; platforms: string[]; scheduled_at: string | null;
+    status: "draft" | "scheduled"; tags: string[]; media_urls: string[];
+  }) => {
+    const res = await fetch("/api/content/posts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(post),
+    });
+    if (res.ok) {
+      setComposeOpen(false);
+      fetchActivityData();
+    }
+  }, [fetchActivityData]);
+
+  const handlePostUpdate = useCallback(async (id: string, updates: Partial<SocialPost>) => {
+    await fetch(`/api/content/posts/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(updates),
+    });
+    fetchActivityData();
+    setSelectedPost(prev => prev?.id === id ? { ...prev, ...updates } as SocialPost : prev);
+  }, [fetchActivityData]);
+
+  const handlePostDelete = useCallback(async (id: string) => {
+    await fetch(`/api/content/posts/${id}`, { method: "DELETE" });
+    setSelectedPost(null);
+    fetchActivityData();
+  }, [fetchActivityData]);
 
   // ── Scheduled tasks state ──
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
@@ -904,75 +929,71 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
       {/* ─── ACTIVITY VIEW — Mini Command Center ─── */}
       {panelTab === "activity" && (() => {
-        // Leads derived stats
+        // Leads: filter + paginate
+        const filteredLeads = leadsSearch
+          ? activityLeads.filter(l =>
+              (l.name || "").toLowerCase().includes(leadsSearch.toLowerCase()) ||
+              (l.company || "").toLowerCase().includes(leadsSearch.toLowerCase()) ||
+              (l.email || "").toLowerCase().includes(leadsSearch.toLowerCase())
+            )
+          : activityLeads;
+        const totalLeadsPages = Math.max(1, Math.ceil(filteredLeads.length / LEADS_PER_PAGE));
+        const pagedLeads = filteredLeads.slice(leadsPage * LEADS_PER_PAGE, (leadsPage + 1) * LEADS_PER_PAGE);
         const hotLeads = activityLeads.filter(l => l.score >= 80 || l.status === "hot");
-        const newLeads7d = activityLeads.filter(l => {
-          const d = new Date(l.created_at);
-          return (Date.now() - d.getTime()) < 7 * 86400000;
+        const newLeads7d = activityLeads.filter(l => (Date.now() - new Date(l.created_at).getTime()) < 7 * 86400000);
+        const avgScore = activityLeads.length > 0 ? Math.round(activityLeads.reduce((s, l) => s + (l.score || 0), 0) / activityLeads.length) : 0;
+        // Sparkline
+        const leadsSparkData = Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(); d.setDate(d.getDate() - (6 - i));
+          return { day: d.toLocaleDateString("en", { weekday: "short" }), count: activityLeads.filter(l => new Date(l.created_at).toDateString() === d.toDateString()).length };
         });
-        const avgScore = activityLeads.length > 0
-          ? Math.round(activityLeads.reduce((s, l) => s + (l.score || 0), 0) / activityLeads.length)
-          : 0;
-
-        // Leads sparkline: last 7 days buckets
-        const leadsSparkData = (() => {
-          const buckets: { day: string; count: number }[] = [];
-          for (let i = 6; i >= 0; i--) {
-            const d = new Date();
-            d.setDate(d.getDate() - i);
-            const dayStr = d.toLocaleDateString("en", { weekday: "short" });
-            const count = activityLeads.filter(l => {
-              const ld = new Date(l.created_at);
-              return ld.toDateString() === d.toDateString();
-            }).length;
-            buckets.push({ day: dayStr, count });
-          }
-          return buckets;
-        })();
-
-        // Content derived stats
-        const publishedContent = activityContent.filter(c => c.status === "published");
-        const scheduledContent = activityContent.filter(c => c.status === "scheduled");
-        const draftContent = activityContent.filter(c => c.status === "draft");
-
-        // Outreach derived stats
+        // Content stats
+        const publishedPosts = activityPosts.filter(p => p.status === "published");
+        const scheduledPosts = activityPosts.filter(p => p.status === "scheduled");
+        const draftPosts = activityPosts.filter(p => p.status === "draft");
+        // Outreach stats
         const activeSeq = activitySequences.filter(s => s.status === "active");
-        const totalEmails = activitySequences.reduce((s, seq) => s + (seq.enrolled_count || 0), 0);
+        const totalEnrolled = activitySequences.reduce((s, seq) => s + (seq.enrolled_count || 0), 0);
         const totalReplies = activitySequences.reduce((s, seq) => s + (seq.reply_count || 0), 0);
-        const replyRate = totalEmails > 0 ? Math.round((totalReplies / totalEmails) * 100) : 0;
-
-        const platformIcon = (p: string | null) => {
-          if (p === "linkedin") return <Linkedin className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
-          if (p === "twitter") return <Twitter className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
-          if (p === "instagram") return <Instagram className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
-          return <Hash className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
-        };
+        const replyRate = totalEnrolled > 0 ? Math.round((totalReplies / totalEnrolled) * 100) : 0;
 
         const statusPill = (s: string) => {
           const map: Record<string, string> = {
             hot: "text-white bg-[rgba(255,255,255,0.1)]",
-            qualified: "text-white bg-[rgba(255,255,255,0.08)]",
+            qualified: "text-[rgba(255,255,255,0.8)] bg-[rgba(255,255,255,0.07)]",
             new: "text-[rgba(255,255,255,0.6)] bg-[rgba(255,255,255,0.05)]",
             cold: "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.04)]",
-            published: "text-white bg-[rgba(255,255,255,0.1)]",
-            scheduled: "text-[rgba(255,255,255,0.6)] bg-[rgba(255,255,255,0.06)]",
+            published: "text-white bg-[rgba(255,255,255,0.09)]",
+            scheduled: "text-[rgba(255,255,255,0.65)] bg-[rgba(255,255,255,0.06)]",
             draft: "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.04)]",
-            active: "text-white bg-[rgba(255,255,255,0.1)]",
-            paused: "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.05)]",
+            active: "text-white bg-[rgba(255,255,255,0.09)]",
+            paused: "text-[rgba(255,255,255,0.45)] bg-[rgba(255,255,255,0.05)]",
             completed: "text-[rgba(255,255,255,0.35)] bg-[rgba(255,255,255,0.04)]",
           };
-          return (
-            <span className={`text-[9px] px-1.5 py-0.5 rounded font-heading uppercase tracking-wide ${map[s] || "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.04)]"}`}>
-              {s}
-            </span>
-          );
+          return <span className={`text-[9px] px-1.5 py-0.5 rounded font-heading uppercase tracking-wide shrink-0 ${map[s] || "text-[rgba(255,255,255,0.4)] bg-[rgba(255,255,255,0.04)]"}`}>{s}</span>;
         };
+
+        const platformIcon = (platforms: string[]) => {
+          const p = platforms?.[0];
+          if (p === "linkedin") return <Linkedin className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
+          if (p === "twitter" || p === "x") return <Twitter className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
+          if (p === "instagram") return <Instagram className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
+          return <Hash className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
+        };
+
+        // Metric grid cell
+        const MetricCell = ({ label, value, sub }: { label: string; value: string | number; sub?: string }) => (
+          <div className="p-2.5">
+            <p className="text-[9px] text-[rgba(255,255,255,0.45)] font-heading mb-0.5">{label}</p>
+            <p className="text-sm font-heading font-bold text-white tabular-nums">{value}</p>
+            {sub && <p className="text-[9px] text-[rgba(255,255,255,0.3)]">{sub}</p>}
+          </div>
+        );
 
         return (
           <>
             <div className="flex-1 overflow-y-auto">
               <div className="p-3 space-y-2.5">
-
                 {activityLoading && (
                   <div className="space-y-2">
                     {[1, 2, 3].map(i => (
@@ -994,60 +1015,62 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Leads</span>
                           <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activityLeads.length}</span>
                         </div>
-                        {activityLeadsOpen
-                          ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                          : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                        }
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            onClick={e => { e.stopPropagation(); setLeadsSearchOpen(v => !v); setLeadsSearch(""); setLeadsPage(0); }}
+                            className="p-1 rounded text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
+                          >
+                            <Search className="w-3 h-3" />
+                          </button>
+                          {activityLeadsOpen ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" /> : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />}
+                        </div>
                       </button>
                       {activityLeadsOpen && (
                         <div className="border-t border-[rgba(255,255,255,0.05)]">
+                          {/* Search bar */}
+                          {leadsSearchOpen && (
+                            <div className="px-3 pt-2.5 pb-1">
+                              <input
+                                autoFocus
+                                type="text"
+                                value={leadsSearch}
+                                onChange={e => { setLeadsSearch(e.target.value); setLeadsPage(0); }}
+                                placeholder="Search leads..."
+                                className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-1.5 text-[11px] font-body text-white placeholder-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.18)] transition-colors"
+                              />
+                            </div>
+                          )}
                           {/* Metric grid */}
-                          <div className="grid grid-cols-2 gap-px bg-[rgba(255,255,255,0.04)] mx-3 mt-3 mb-2 rounded-lg overflow-hidden">
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Total</p>
-                              <p className="text-sm font-heading font-bold text-white">{activityLeads.length}</p>
-                            </div>
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5 flex items-center gap-1"><Flame className="w-2.5 h-2.5" />Hot</p>
-                              <p className="text-sm font-heading font-bold text-white">{hotLeads.length}</p>
-                            </div>
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5 flex items-center gap-1"><TrendingUp className="w-2.5 h-2.5" />New 7d</p>
-                              <p className="text-sm font-heading font-bold text-white">{newLeads7d.length}</p>
-                            </div>
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Avg Score</p>
-                              <p className="text-sm font-heading font-bold text-white">{avgScore}</p>
-                            </div>
+                          <div className="grid grid-cols-2 divide-x divide-y divide-[rgba(255,255,255,0.05)] mx-3 mt-3 mb-2 rounded-lg overflow-hidden border border-[rgba(255,255,255,0.05)]">
+                            <MetricCell label="Total" value={activityLeads.length} />
+                            <MetricCell label="Hot" value={hotLeads.length} />
+                            <MetricCell label="New 7d" value={newLeads7d.length} />
+                            <MetricCell label="Avg Score" value={avgScore} />
                           </div>
                           {/* Sparkline */}
                           {activityLeads.length > 0 && (
-                            <div className="px-3 pb-1 h-[52px]">
+                            <div className="px-3 pb-1 h-[48px]">
                               <ResponsiveContainer width="100%" height="100%">
                                 <AreaChart data={leadsSparkData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
                                   <defs>
                                     <linearGradient id="lgLeads" x1="0" y1="0" x2="0" y2="1">
-                                      <stop offset="5%" stopColor="rgba(255,255,255,0.15)" stopOpacity={1} />
+                                      <stop offset="5%" stopColor="rgba(255,255,255,0.12)" stopOpacity={1} />
                                       <stop offset="95%" stopColor="rgba(255,255,255,0)" stopOpacity={0} />
                                     </linearGradient>
                                   </defs>
-                                  <Tooltip
-                                    content={({ active, payload }) =>
-                                      active && payload?.length ? (
-                                        <div className="bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded px-2 py-1">
-                                          <p className="text-[10px] text-white font-heading">{payload[0].payload.day}: {payload[0].value}</p>
-                                        </div>
-                                      ) : null
-                                    }
-                                  />
-                                  <Area type="monotone" dataKey="count" stroke="rgba(255,255,255,0.3)" strokeWidth={1.5} fill="url(#lgLeads)" dot={false} />
+                                  <Tooltip content={({ active, payload }) => active && payload?.length ? (
+                                    <div className="bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded px-2 py-1">
+                                      <p className="text-[10px] text-white font-heading">{payload[0].payload.day}: {payload[0].value}</p>
+                                    </div>
+                                  ) : null} />
+                                  <Area type="monotone" dataKey="count" stroke="rgba(255,255,255,0.25)" strokeWidth={1.5} fill="url(#lgLeads)" dot={false} />
                                 </AreaChart>
                               </ResponsiveContainer>
                             </div>
                           )}
-                          {/* Recent leads table */}
+                          {/* Leads table */}
                           <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
-                            {activityLeads.slice(0, 5).map(lead => (
+                            {pagedLeads.map(lead => (
                               <div key={lead.id} className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
                                 <div className="w-6 h-6 rounded-full bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
                                   <span className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading font-semibold">
@@ -1064,10 +1087,32 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                                 </div>
                               </div>
                             ))}
-                            {activityLeads.length === 0 && (
-                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">No leads yet</p>
+                            {filteredLeads.length === 0 && (
+                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">{leadsSearch ? "No results" : "No leads yet"}</p>
                             )}
                           </div>
+                          {/* Pagination */}
+                          {totalLeadsPages > 1 && (
+                            <div className="flex items-center justify-between px-3 py-2 border-t border-[rgba(255,255,255,0.04)]">
+                              <button
+                                onClick={() => setLeadsPage(p => Math.max(0, p - 1))}
+                                disabled={leadsPage === 0}
+                                className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                              >
+                                <ChevronDown className="w-3.5 h-3.5 rotate-90" />
+                              </button>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading">
+                                Page {leadsPage + 1} of {totalLeadsPages}
+                              </span>
+                              <button
+                                onClick={() => setLeadsPage(p => Math.min(totalLeadsPages - 1, p + 1))}
+                                disabled={leadsPage >= totalLeadsPages - 1}
+                                className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                              >
+                                <ChevronDown className="w-3.5 h-3.5 -rotate-90" />
+                              </button>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
@@ -1081,39 +1126,35 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                         <div className="flex items-center gap-2">
                           <PenLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
                           <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Content</span>
-                          <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activityContent.length}</span>
+                          <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activityPosts.length}</span>
                         </div>
-                        {activityContentOpen
-                          ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                          : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                        }
+                        {activityContentOpen ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" /> : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />}
                       </button>
                       {activityContentOpen && (
                         <div className="border-t border-[rgba(255,255,255,0.05)]">
-                          {/* Metric grid */}
-                          <div className="grid grid-cols-2 gap-px bg-[rgba(255,255,255,0.04)] mx-3 mt-3 mb-2 rounded-lg overflow-hidden">
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Total</p>
-                              <p className="text-sm font-heading font-bold text-white">{activityContent.length}</p>
+                          {/* Analytics summary (if available) */}
+                          {activityAnalytics && (
+                            <div className="grid grid-cols-2 divide-x divide-y divide-[rgba(255,255,255,0.05)] mx-3 mt-3 rounded-lg overflow-hidden border border-[rgba(255,255,255,0.05)]">
+                              <MetricCell label="Impressions" value={activityAnalytics.impressions.toLocaleString()} />
+                              <MetricCell label="Engagement" value={`${(activityAnalytics.engagement * 100).toFixed(1)}%`} />
+                              <MetricCell label="Clicks" value={activityAnalytics.clicks.toLocaleString()} />
+                              <MetricCell label="Published" value={activityAnalytics.published} />
                             </div>
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Published</p>
-                              <p className="text-sm font-heading font-bold text-white">{publishedContent.length}</p>
+                          )}
+                          {/* Post status grid */}
+                          {!activityAnalytics && (
+                            <div className="grid grid-cols-2 divide-x divide-y divide-[rgba(255,255,255,0.05)] mx-3 mt-3 rounded-lg overflow-hidden border border-[rgba(255,255,255,0.05)]">
+                              <MetricCell label="Total" value={activityPosts.length} />
+                              <MetricCell label="Published" value={publishedPosts.length} />
+                              <MetricCell label="Scheduled" value={scheduledPosts.length} />
+                              <MetricCell label="Drafts" value={draftPosts.length} />
                             </div>
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Scheduled</p>
-                              <p className="text-sm font-heading font-bold text-white">{scheduledContent.length}</p>
-                            </div>
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Drafts</p>
-                              <p className="text-sm font-heading font-bold text-white">{draftContent.length}</p>
-                            </div>
-                          </div>
-                          {/* Compose action row */}
-                          <div className="px-3 pb-2">
+                          )}
+                          {/* Action rows */}
+                          <div className="px-3 pt-2.5 pb-2 flex flex-col gap-1.5">
                             <button
                               onClick={() => setComposeOpen(true)}
-                              className="w-full flex items-center justify-between px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
+                              className="flex items-center justify-between px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
                             >
                               <div className="flex items-center gap-2">
                                 <PenLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-white transition-colors" />
@@ -1121,21 +1162,39 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               </div>
                               <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
                             </button>
-                          </div>
-                          {/* Recent content */}
-                          <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
-                            {activityContent.slice(0, 5).map(c => (
-                              <div key={c.id} className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
-                                <div className="shrink-0">{platformIcon(c.platform)}</div>
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-[11px] text-white truncate">{c.title || c.hook || (c.body || "").slice(0, 40) || "Untitled"}</p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.35)] capitalize">{c.platform || "—"} · {c.content_type || "post"}</p>
-                                </div>
-                                <div className="shrink-0">{statusPill(c.status)}</div>
+                            <button
+                              onClick={() => setCalendarOpen(true)}
+                              className="flex items-center justify-between px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
+                            >
+                              <div className="flex items-center gap-2">
+                                <CalendarDays className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-white transition-colors" />
+                                <span className="text-[11px] text-[rgba(255,255,255,0.7)] font-body group-hover:text-white transition-colors">Content Calendar</span>
                               </div>
+                              <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
+                            </button>
+                          </div>
+                          {/* Recent posts — clickable */}
+                          <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
+                            {activityPosts.slice(0, 6).map(post => (
+                              <button
+                                key={post.id}
+                                onClick={() => setSelectedPost(post)}
+                                className="w-full flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.03)] transition-colors text-left"
+                              >
+                                <div className="shrink-0">{platformIcon(post.platforms)}</div>
+                                <div className="flex-1 min-w-0">
+                                  <p className="text-[11px] text-white truncate">
+                                    {post.title || (post.plain_text || "").slice(0, 50) || "Untitled"}
+                                  </p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.35)] truncate">
+                                    {post.platforms.join(", ") || "No platform"} · {post.scheduled_at ? new Date(post.scheduled_at).toLocaleDateString() : "—"}
+                                  </p>
+                                </div>
+                                {statusPill(post.status)}
+                              </button>
                             ))}
-                            {activityContent.length === 0 && (
-                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">No content yet</p>
+                            {activityPosts.length === 0 && (
+                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">No posts yet</p>
                             )}
                           </div>
                         </div>
@@ -1153,34 +1212,17 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Outreach</span>
                           <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activitySequences.length}</span>
                         </div>
-                        {activityOutreachOpen
-                          ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                          : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-                        }
+                        {activityOutreachOpen ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" /> : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />}
                       </button>
                       {activityOutreachOpen && (
                         <div className="border-t border-[rgba(255,255,255,0.05)]">
-                          {/* Metric grid */}
-                          <div className="grid grid-cols-2 gap-px bg-[rgba(255,255,255,0.04)] mx-3 mt-3 mb-2 rounded-lg overflow-hidden">
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Sequences</p>
-                              <p className="text-sm font-heading font-bold text-white">{activitySequences.length}</p>
-                            </div>
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Active</p>
-                              <p className="text-sm font-heading font-bold text-white">{activeSeq.length}</p>
-                            </div>
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Enrolled</p>
-                              <p className="text-sm font-heading font-bold text-white">{totalEmails}</p>
-                            </div>
-                            <div className="bg-[#0d0d0d] p-2.5">
-                              <p className="text-[9px] text-[rgba(255,255,255,0.5)] font-heading mb-0.5">Replies</p>
-                              <p className="text-sm font-heading font-bold text-white">{totalReplies}</p>
-                            </div>
+                          <div className="grid grid-cols-2 divide-x divide-y divide-[rgba(255,255,255,0.05)] mx-3 mt-3 mb-2 rounded-lg overflow-hidden border border-[rgba(255,255,255,0.05)]">
+                            <MetricCell label="Sequences" value={activitySequences.length} />
+                            <MetricCell label="Active" value={activeSeq.length} />
+                            <MetricCell label="Enrolled" value={totalEnrolled} />
+                            <MetricCell label="Replies" value={totalReplies} />
                           </div>
-                          {/* Reply rate bar */}
-                          {totalEmails > 0 && (
+                          {totalEnrolled > 0 && (
                             <div className="px-3 pb-3">
                               <div className="flex items-center justify-between mb-1">
                                 <span className="text-[9px] text-[rgba(255,255,255,0.4)] font-heading">Reply rate</span>
@@ -1191,7 +1233,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               </div>
                             </div>
                           )}
-                          {/* Sequence list */}
                           <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
                             {activitySequences.slice(0, 4).map(seq => (
                               <div key={seq.id} className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
@@ -1200,7 +1241,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                                   <p className="text-[11px] text-white truncate">{seq.name}</p>
                                   <p className="text-[9px] text-[rgba(255,255,255,0.35)]">{seq.enrolled_count || 0} enrolled · {seq.reply_count || 0} replies</p>
                                 </div>
-                                <div className="shrink-0">{statusPill(seq.status)}</div>
+                                {statusPill(seq.status)}
                               </div>
                             ))}
                             {activitySequences.length === 0 && (
@@ -1213,12 +1254,8 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
                     {/* Refresh */}
                     <div className="flex justify-center pb-2">
-                      <button
-                        onClick={fetchActivityData}
-                        className="flex items-center gap-1.5 text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors"
-                      >
-                        <RefreshCw className="w-3 h-3" />
-                        Refresh
+                      <button onClick={fetchActivityData} className="flex items-center gap-1.5 text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors">
+                        <RefreshCw className="w-3 h-3" />Refresh
                       </button>
                     </div>
                   </>
@@ -1226,84 +1263,52 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
               </div>
             </div>
 
-            {/* ── Compose Post Modal ── */}
+            {/* ── Compose Post Modal (using PostComposer) ── */}
             <Dialog open={composeOpen} onOpenChange={setComposeOpen}>
-              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[85vh] max-w-lg w-full">
-                {/* Header */}
-                <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-[rgba(255,255,255,0.08)] shrink-0">
-                  <p className="text-[13px] font-heading font-semibold text-white">Compose Post</p>
-                  <button
-                    onClick={() => setComposeOpen(false)}
-                    className="p-1 rounded-md text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
-                  >
+              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-2xl w-full p-0">
+                <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
+                  <PostComposer
+                    accounts={activityAccounts}
+                    onSave={handlePostSave}
+                    onCancel={() => setComposeOpen(false)}
+                  />
+                </Suspense>
+              </DialogContent>
+            </Dialog>
+
+            {/* ── Post Detail Modal (using PostDetailPanel) ── */}
+            <Dialog open={!!selectedPost} onOpenChange={open => { if (!open) setSelectedPost(null); }}>
+              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-2xl w-full p-0">
+                {selectedPost && (
+                  <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
+                    <PostDetailPanel
+                      post={selectedPost}
+                      onClose={() => setSelectedPost(null)}
+                      onUpdate={handlePostUpdate}
+                      onDelete={handlePostDelete}
+                    />
+                  </Suspense>
+                )}
+              </DialogContent>
+            </Dialog>
+
+            {/* ── Content Calendar Modal ── */}
+            <Dialog open={calendarOpen} onOpenChange={setCalendarOpen}>
+              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-5xl w-full p-0">
+                <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[rgba(255,255,255,0.07)] shrink-0">
+                  <p className="text-[13px] font-heading font-semibold text-white">Content Calendar</p>
+                  <button onClick={() => setCalendarOpen(false)} className="p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                {/* Body */}
-                <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4 min-h-0">
-                  {/* Platform picker */}
-                  <div>
-                    <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.5)] mb-2">Platform</p>
-                    <div className="flex gap-2">
-                      {(["linkedin", "twitter", "instagram"] as const).map(p => (
-                        <button
-                          key={p}
-                          onClick={() => setComposePlatform(p)}
-                          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-[11px] font-body transition-all capitalize ${
-                            composePlatform === p
-                              ? "border-[rgba(255,255,255,0.3)] text-white bg-[rgba(255,255,255,0.07)]"
-                              : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.45)] hover:text-white hover:border-[rgba(255,255,255,0.15)]"
-                          }`}
-                        >
-                          {p === "linkedin" && <Linkedin className="w-3 h-3" />}
-                          {p === "twitter" && <Twitter className="w-3 h-3" />}
-                          {p === "instagram" && <Instagram className="w-3 h-3" />}
-                          {p}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {/* Hook */}
-                  <div>
-                    <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.5)] mb-1.5">Hook (optional)</p>
-                    <input
-                      type="text"
-                      value={composeHook}
-                      onChange={e => setComposeHook(e.target.value)}
-                      placeholder="Opening line that stops the scroll..."
-                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] font-body text-white placeholder-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.2)] transition-colors"
+                <div className="flex-1 overflow-hidden min-h-0">
+                  <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
+                    <ContentCalendarView
+                      posts={activityPosts}
+                      onViewPost={post => { setCalendarOpen(false); setSelectedPost(post); }}
+                      onNewPost={() => { setCalendarOpen(false); setComposeOpen(true); }}
                     />
-                  </div>
-                  {/* Body */}
-                  <div>
-                    <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.5)] mb-1.5">Content</p>
-                    <textarea
-                      value={composeBody}
-                      onChange={e => setComposeBody(e.target.value)}
-                      placeholder="Write your post..."
-                      rows={8}
-                      className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2.5 text-[12px] font-body text-white placeholder-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.2)] transition-colors resize-none leading-relaxed"
-                    />
-                    <p className="text-[9px] text-[rgba(255,255,255,0.25)] mt-1 text-right">{composeBody.length} chars</p>
-                  </div>
-                </div>
-                {/* Footer */}
-                <div className="px-5 py-3 border-t border-[rgba(255,255,255,0.08)] flex items-center justify-between shrink-0">
-                  <p className="text-[10px] text-[rgba(255,255,255,0.35)] font-body">Saves as draft</p>
-                  <button
-                    onClick={handleComposePost}
-                    disabled={!composeBody.trim() || composeSaving}
-                    className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg border border-[rgba(255,255,255,0.15)] text-[11px] font-body text-white hover:bg-[rgba(255,255,255,0.07)] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    {composeSaving ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : composeSaved ? (
-                      <Check className="w-3.5 h-3.5 text-green-400" />
-                    ) : (
-                      <Save className="w-3.5 h-3.5" />
-                    )}
-                    {composeSaved ? "Saved!" : "Save Draft"}
-                  </button>
+                  </Suspense>
                 </div>
               </DialogContent>
             </Dialog>
