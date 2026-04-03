@@ -3,30 +3,12 @@
 import { useState, useCallback } from "react";
 import Image from "next/image";
 import {
-  Search, Crosshair, Mail, Activity, Target,
-  Brain, Eye, Zap, Shield, LayoutGrid, FolderOpen,
-  Globe, GitBranch, ChevronDown,
-  ChevronRight, Plus, ArrowUp, User, Briefcase,
-  Megaphone, X, Check,
+  Brain, Eye, Zap, Shield, Activity, Target,
+  Globe, GitBranch, Check, ArrowUp, X,
 } from "lucide-react";
+import ChatInterface from "@/components/ChatInterface";
 
-// ─── Static demo data ────────────────────────────────────────────────────────
-
-const AGENTS = [
-  { id: "cortex",   label: "Cortex",   slash: "/cortex",   desc: "Research & intelligence",    Icon: Brain,    color: "#A78BFA" },
-  { id: "specter",  label: "Specter",  slash: "/specter",  desc: "Outreach & lead generation", Icon: Eye,      color: "#60A5FA" },
-  { id: "striker",  label: "Striker",  slash: "/striker",  desc: "Sales & closing",             Icon: Zap,      color: "#F87171" },
-  { id: "pulse",    label: "Pulse",    slash: "/pulse",    desc: "Content & social media",      Icon: Activity, color: "#34D399" },
-  { id: "sentinel", label: "Sentinel", slash: "/sentinel", desc: "Infrastructure & monitoring", Icon: Shield,   color: "#FB923C" },
-];
-
-const PILLS = [
-  { Icon: Search,    label: "Research"   },
-  { Icon: Crosshair, label: "Prospect"   },
-  { Icon: Mail,      label: "Outreach"   },
-  { Icon: Activity,  label: "Content"    },
-  { Icon: Target,    label: "Strategize" },
-];
+// ─── Static data for text sections ───────────────────────────────────────────
 
 const FEATURES = [
   { Icon: Brain,     title: "Parallel agents.",           body: "Multiple AI agents execute simultaneously — research, outreach, content, and ops run without waiting for each other." },
@@ -79,195 +61,28 @@ function UnlockModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-// ─── Static chat UI ───────────────────────────────────────────────────────────
+// ─── Demo chat wrapper — real ChatInterface, click-intercepted ────────────────
 
-function StaticChatUI({ onInteract }: { onInteract: () => void }) {
-  const [configExpanded, setConfigExpanded] = useState(true);
-
-  const intercept = useCallback((e: React.MouseEvent | React.FocusEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    onInteract();
-  }, [onInteract]);
-
+function DemoChatWrapper({ onInteract }: { onInteract: () => void }) {
   return (
-    <div className="w-full max-w-2xl mx-auto">
-
-      {/* Session tab bar */}
-      <div className="flex items-center gap-1 px-4 py-2.5 border border-[rgba(255,255,255,0.08)] border-b-0 bg-[#1a1a1a] rounded-t-2xl">
-        <Image src="/logo.png" alt="Ultron" width={16} height={16} className="rounded flex-shrink-0 mr-1" />
-        <div className="w-px h-4 bg-[rgba(255,255,255,0.08)] mr-1" />
-        <button
-          onClick={intercept}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs bg-[rgba(255,255,255,0.08)] text-white relative select-none"
-        >
-          <span>New session</span>
-          <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
-          <span className="absolute bottom-0 left-2 right-2 h-[1.5px] bg-[#DA4E24] rounded-full" />
-        </button>
-        <button onClick={intercept} className="ml-1 flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs text-[rgba(255,255,255,0.35)] hover:text-white transition-all">
-          <Plus className="w-3 h-3" />
-        </button>
+    <div className="relative w-full max-w-3xl mx-auto rounded-2xl overflow-hidden shadow-[0_40px_120px_rgba(0,0,0,0.75)] border border-[rgba(255,255,255,0.07)]" style={{ height: 540 }}>
+      {/* Real ChatInterface — rendered visually, no pointer events so API failures are silent */}
+      <div className="w-full h-full" style={{ pointerEvents: "none" }}>
+        <ChatInterface
+          conversationId={null}
+          department="sales"
+          onConversationCreated={() => {}}
+          onDepartmentChange={() => {}}
+          onAgentDispatched={() => {}}
+          onEmptyStateChange={() => {}}
+        />
       </div>
-
-      {/* Chat body */}
-      <div className="border border-[rgba(255,255,255,0.08)] rounded-b-2xl bg-[#141414] overflow-hidden">
-
-        {/* Input card */}
-        <div className="mx-4 mt-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#1a1a1a] overflow-visible">
-
-          {/* Configurations header */}
-          <div className={configExpanded ? "border-b border-[rgba(255,255,255,0.07)]" : ""}>
-            <button
-              onClick={() => setConfigExpanded(v => !v)}
-              className="w-full flex items-center justify-between px-4 py-2.5 hover:bg-[rgba(255,255,255,0.02)] transition-colors rounded-t-xl"
-            >
-              <div className="flex items-center gap-2 text-[rgba(255,255,255,0.7)]">
-                {configExpanded
-                  ? <ChevronDown className="w-3.5 h-3.5" />
-                  : <ChevronRight className="w-3.5 h-3.5" />
-                }
-                <span className="text-sm font-medium">Configurations</span>
-              </div>
-              {configExpanded && (
-                <span
-                  onClick={intercept}
-                  className="text-xs text-[#DA4E24] font-medium hover:text-[#E8633D] transition-colors cursor-pointer"
-                >
-                  Edit Profile
-                </span>
-              )}
-            </button>
-
-            {configExpanded && (
-              <div className="px-4 pb-3">
-                {/* 2×2 profile grid */}
-                <div className="grid grid-cols-2 gap-x-8 gap-y-3 pb-3">
-                  <div>
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <User className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
-                      <span className="text-sm text-white font-medium">Growth-Stage SaaS GTM</span>
-                    </div>
-                    <span className="text-xs text-[rgba(255,255,255,0.42)] pl-5">VP Marketing, RevOps, Sales Director</span>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <Megaphone className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
-                      <span className="text-sm text-white font-medium">Operator</span>
-                    </div>
-                    <span className="text-xs text-[rgba(255,255,255,0.42)] pl-5">Practical, execution-first, systems-minded</span>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <Briefcase className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
-                      <span className="text-sm text-white font-medium">SaaS / Software</span>
-                    </div>
-                    <span className="text-xs text-[rgba(255,255,255,0.42)] pl-5">Cloud products, dev tools, platforms</span>
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-1.5 mb-0.5">
-                      <Target className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
-                      <span className="text-sm text-white font-medium">Multi-Channel Demand Engine</span>
-                    </div>
-                    <span className="text-xs text-[rgba(255,255,255,0.42)] pl-5">One core idea across LinkedIn, X, email</span>
-                  </div>
-                </div>
-
-                {/* Sales Copilot + Select repo */}
-                <div className="flex items-center gap-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
-                  <button onClick={intercept} className="flex items-center gap-2 select-none">
-                    <Target className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
-                    <span className="text-sm text-[rgba(255,255,255,0.5)]">Sales Copilot</span>
-                    <div className="w-7 h-4 rounded-full bg-[rgba(255,255,255,0.14)] relative flex-shrink-0">
-                      <div className="absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white" />
-                    </div>
-                  </button>
-                  <div className="w-px h-4 bg-[rgba(255,255,255,0.08)]" />
-                  <button onClick={intercept} className="flex items-center gap-1.5 text-sm text-[rgba(255,255,255,0.45)] hover:text-white transition-colors">
-                    <GitBranch className="w-3.5 h-3.5" />
-                    Select repo
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Agent picker */}
-          <div className="border-b border-[rgba(255,255,255,0.07)]">
-            <div className="px-4 py-2 border-b border-[rgba(255,255,255,0.05)]">
-              <span className="text-[10px] font-semibold text-[rgba(255,255,255,0.35)] uppercase tracking-widest">Assign to Agent</span>
-            </div>
-            {AGENTS.map((a, i) => {
-              const Icon = a.Icon;
-              return (
-                <button
-                  key={a.id}
-                  onClick={intercept}
-                  className={`w-full flex items-center gap-3.5 px-4 py-2.5 text-left transition-colors select-none ${i === 2 ? "bg-[rgba(255,255,255,0.05)]" : "hover:bg-[rgba(255,255,255,0.03)]"}`}
-                >
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.04)]">
-                    <Icon className="w-3.5 h-3.5" style={{ color: a.color }} />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-sm font-medium text-white">{a.label}</span>
-                      <span className="text-[10px] text-[rgba(255,255,255,0.3)] font-mono tracking-wide">{a.slash}</span>
-                    </div>
-                    <p className="text-xs text-[rgba(255,255,255,0.38)] mt-0.5">{a.desc}</p>
-                  </div>
-                  <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.18)] flex-shrink-0" />
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Input line */}
-          <div className="px-4 py-3">
-            <div
-              onClick={intercept}
-              className="w-full text-sm text-white cursor-text min-h-[24px] select-none"
-            >
-              /
-            </div>
-          </div>
-
-          {/* Bottom toolbar */}
-          <div className="flex items-center justify-between px-3 py-2 border-t border-[rgba(255,255,255,0.06)]">
-            <div className="flex items-center gap-2">
-              <button onClick={intercept} className="flex items-center justify-center w-7 h-7 rounded-lg text-[rgba(255,255,255,0.4)] hover:text-white border border-[rgba(255,255,255,0.09)] hover:border-[rgba(255,255,255,0.2)] transition-all">
-                <LayoutGrid className="w-3.5 h-3.5" />
-              </button>
-              <button onClick={intercept} className="flex items-center gap-1.5 text-xs text-[rgba(255,255,255,0.42)] hover:text-white transition-colors">
-                <FolderOpen className="w-3.5 h-3.5" />
-                Templates
-              </button>
-            </div>
-            <div className="flex items-center gap-2">
-              <button onClick={intercept} className="flex items-center gap-1 text-xs text-[rgba(255,255,255,0.42)] hover:text-white transition-colors">
-                All Projects
-                <ChevronDown className="w-3 h-3" />
-              </button>
-              <button onClick={intercept} className="flex items-center justify-center w-7 h-7 rounded-lg bg-[rgba(255,255,255,0.14)] hover:bg-[rgba(255,255,255,0.22)] transition-all">
-                <ArrowUp className="w-3.5 h-3.5 text-white" />
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Footer bar */}
-        <div className="flex items-center justify-between px-5 py-3">
-          <button onClick={intercept} className="flex items-center gap-2 text-xs text-[rgba(255,255,255,0.42)] hover:text-white transition-colors">
-            <div className="w-4 h-4 rounded-full bg-gradient-to-br from-blue-400 to-blue-600 flex items-center justify-center flex-shrink-0">
-              <Globe className="w-2.5 h-2.5 text-white" />
-            </div>
-            NXT Enterprises
-          </button>
-          <button onClick={intercept} className="flex items-center gap-1.5 text-xs text-[rgba(255,255,255,0.38)] hover:text-white transition-colors">
-            <Plus className="w-3.5 h-3.5" />
-            New session
-          </button>
-        </div>
-      </div>
+      {/* Transparent click interceptor on top */}
+      <div
+        className="absolute inset-0 z-20"
+        style={{ cursor: "pointer" }}
+        onClick={onInteract}
+      />
     </div>
   );
 }
@@ -327,7 +142,7 @@ export default function LandingPage() {
             alt="Ultron"
             width={72}
             height={72}
-            className="rounded-[18px] animate-logo-spin mx-auto shadow-[0_0_40px_rgba(218,78,36,0.25)]"
+            className="rounded-[18px] animate-logo-spin mx-auto shadow-[0_0_40px_rgba(218,78,36,0.2)]"
           />
         </div>
 
@@ -337,28 +152,12 @@ export default function LandingPage() {
         <p className="text-[rgba(255,255,255,0.48)] text-[17px] max-w-xl mb-3 leading-relaxed font-body">
           Hire AI employees, set goals, automate jobs — and your business runs itself.
         </p>
-        <p className="text-[rgba(255,255,255,0.3)] text-[14px] max-w-lg mb-10 leading-relaxed font-body">
+        <p className="text-[rgba(255,255,255,0.3)] text-[14px] max-w-lg mb-12 leading-relaxed font-body">
           Plug Ultron into your operations for coordinated, parallel execution across your entire business.
         </p>
 
-        {/* Pills */}
-        <div className="flex flex-wrap items-center justify-center gap-2 mb-12">
-          {PILLS.map(({ Icon, label }) => (
-            <button
-              key={label}
-              onClick={handleInteract}
-              className="flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[rgba(255,255,255,0.11)] text-[rgba(255,255,255,0.58)] text-[13px] hover:text-white hover:border-[rgba(255,255,255,0.22)] hover:bg-[rgba(255,255,255,0.04)] transition-all font-body"
-            >
-              <Icon className="w-3.5 h-3.5" />
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Chat UI */}
-        <div className="w-full max-w-2xl shadow-[0_40px_120px_rgba(0,0,0,0.75)]">
-          <StaticChatUI onInteract={handleInteract} />
-        </div>
+        {/* Real chat UI */}
+        <DemoChatWrapper onInteract={handleInteract} />
 
         <p className="mt-7 text-[11px] text-[rgba(255,255,255,0.25)] tracking-wide font-body">
           Watch multi-agent work unfold in real-time · Scale revenue without headcount
@@ -367,8 +166,6 @@ export default function LandingPage() {
 
       {/* Features */}
       <section className="px-6 pb-10 max-w-5xl mx-auto">
-
-        {/* 2-col bento */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <BentoCard
             title="Run every operation in parallel."
@@ -383,8 +180,6 @@ export default function LandingPage() {
             imgAlt="Real-time agent activity feed"
           />
         </div>
-
-        {/* 2-col row 2 */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-14">
           <BentoCard
             title="Plan at the speed of thought."
@@ -413,7 +208,7 @@ export default function LandingPage() {
           ))}
         </div>
 
-        {/* CTA block */}
+        {/* CTA */}
         <div className="relative rounded-2xl border border-[rgba(218,78,36,0.18)] bg-[rgba(218,78,36,0.03)] p-10 text-center overflow-hidden mb-4">
           <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(ellipse at 50% 100%, rgba(218,78,36,0.08) 0%, transparent 70%)" }} />
           <h2 className="font-heading font-semibold text-white text-[26px] md:text-[32px] mb-3 leading-[1.1] relative">
