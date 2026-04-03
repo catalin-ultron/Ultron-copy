@@ -936,7 +936,7 @@ export default function BrainGraph() {
 
       {/* ── Memory detail modal ── */}
       <Dialog open={!!modalMemory} onOpenChange={open => { if (!open) setModalMemory(null); }}>
-        <DialogContent className="max-w-xl !bg-[#141414] !border-[rgba(255,255,255,0.1)] flex flex-col max-h-[82vh] p-0 gap-0 rounded-2xl text-white font-body [&>button]:text-[rgba(255,255,255,0.4)] [&>button]:hover:text-white [&>button]:hover:bg-[rgba(255,255,255,0.07)]">
+        <DialogContent className="max-w-xl !bg-[#141414] !border-[rgba(255,255,255,0.1)] flex flex-col max-h-[82vh] overflow-hidden p-0 gap-0 rounded-2xl text-white font-body [&>button]:text-[rgba(255,255,255,0.4)] [&>button]:hover:text-white [&>button]:hover:bg-[rgba(255,255,255,0.07)]">
           {modalMemory && (
             <>
               <div className="flex items-center gap-2.5 px-5 py-4 border-b border-[rgba(255,255,255,0.07)] shrink-0 pr-12">
@@ -981,7 +981,7 @@ export default function BrainGraph() {
 
       {/* ── Add Note modal ── */}
       <Dialog open={addNoteOpen} onOpenChange={open => { if (!open) { setAddNoteOpen(false); setNoteText(""); setNoteTab("write"); } }}>
-        <DialogContent className="max-w-2xl !bg-[#141414] !border-[rgba(255,255,255,0.1)] flex flex-col p-0 gap-0 rounded-2xl text-white font-body [&>button]:text-[rgba(255,255,255,0.4)] [&>button]:hover:text-white [&>button]:hover:bg-[rgba(255,255,255,0.07)]" style={{ maxHeight: "min(80vh, 600px)" }}>
+        <DialogContent className="max-w-2xl !bg-[#141414] !border-[rgba(255,255,255,0.1)] flex flex-col overflow-hidden p-0 gap-0 rounded-2xl text-white font-body [&>button]:text-[rgba(255,255,255,0.4)] [&>button]:hover:text-white [&>button]:hover:bg-[rgba(255,255,255,0.07)]" style={{ maxHeight: "min(80vh, 600px)" }}>
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[rgba(255,255,255,0.07)] shrink-0 pr-12">
               <span className="text-[13px] text-white font-heading font-medium">Add Note</span>
@@ -1018,11 +1018,11 @@ export default function BrainGraph() {
                   value={noteText}
                   onChange={e => setNoteText(e.target.value)}
                   placeholder="Write your note in markdown..."
-                  className="w-full h-full min-h-[280px] bg-transparent px-5 py-4 text-[13px] text-white font-body placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none resize-none leading-relaxed"
+                  className="w-full h-full bg-transparent px-5 py-4 text-[13px] text-white font-body placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none resize-none leading-relaxed"
                   autoFocus
                 />
               ) : (
-                <div className="h-full min-h-[280px] overflow-y-auto bg-[#141414] px-5 py-4 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.15)] [&::-webkit-scrollbar-thumb]:rounded-full">
+                <div className="h-full overflow-y-auto bg-[#141414] px-5 py-4 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.15)] [&::-webkit-scrollbar-thumb]:rounded-full">
                   {noteText.trim() ? (
                     <div className="text-[13px] text-white font-body leading-relaxed [&_*]:text-white [&_p]:text-white [&_li]:text-white [&_h1]:text-white [&_h2]:text-white [&_h3]:text-white">
                       <MarkdownContent content={noteText} />
