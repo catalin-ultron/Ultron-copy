@@ -47,6 +47,20 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
     }
   }, [initialScroll]);
 
+  // Non-passive wheel listener so we can redirect vertical scroll to horizontal
+  useEffect(() => {
+    const el = carouselRef.current;
+    if (!el) return;
+    const handler = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    };
+    el.addEventListener("wheel", handler, { passive: false });
+    return () => el.removeEventListener("wheel", handler);
+  }, []);
+
   const checkScrollability = () => {
     if (carouselRef.current) {
       const { scrollLeft, scrollWidth, clientWidth } = carouselRef.current;
@@ -57,20 +71,18 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
 
   const scrollLeft = () => {
     if (carouselRef.current)
-      carouselRef.current.scrollBy({ left: -200, behavior: "smooth" });
+      carouselRef.current.scrollBy({ left: -210, behavior: "smooth" });
   };
 
   const scrollRight = () => {
     if (carouselRef.current)
-      carouselRef.current.scrollBy({ left: 200, behavior: "smooth" });
+      carouselRef.current.scrollBy({ left: 210, behavior: "smooth" });
   };
 
   const handleCardClose = (index: number) => {
     if (carouselRef.current) {
-      const cardWidth = 185;
-      const gap = 12;
       carouselRef.current.scrollTo({
-        left: (cardWidth + gap) * index,
+        left: (185 + 12) * index,
         behavior: "smooth",
       });
       setCurrentIndex(index);
@@ -80,25 +92,31 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
   return (
     <CarouselContext.Provider value={{ onCardClose: handleCardClose, currentIndex }}>
       <div className="relative w-full">
-        {/* Left blur edge — always visible */}
-        <div className="pointer-events-none absolute left-0 top-0 z-10 h-full w-16 bg-gradient-to-r from-[#0A0A0A] to-transparent" />
-        {/* Right blur edge */}
-        <div className="pointer-events-none absolute right-0 top-0 z-10 h-full w-16 bg-gradient-to-l from-[#0A0A0A] to-transparent" />
+        {/* Left fade */}
+        <div className="pointer-events-none absolute left-0 top-0 z-10 h-full w-12 bg-gradient-to-r from-[#0A0A0A] to-transparent" />
+        {/* Right fade */}
+        <div className="pointer-events-none absolute right-0 top-0 z-10 h-full w-12 bg-gradient-to-l from-[#0A0A0A] to-transparent" />
 
-        {/* Scroll container */}
+        {/* Scroll track */}
         <div
           ref={carouselRef}
           onScroll={checkScrollability}
-          className="flex overflow-x-scroll overscroll-x-auto scroll-smooth py-3 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+          className="flex overflow-x-auto overscroll-x-contain py-2 [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+          style={{ scrollBehavior: "auto" }}
         >
-          <div className="flex flex-row gap-3 pl-4 pr-16">
+          <div className="flex flex-row gap-3 px-4">
             {items.map((item, index) => (
               <motion.div
                 key={"card" + index}
-                initial={{ opacity: 0, y: 16 }}
+                initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.4, delay: 0.1 * index, ease: "easeOut" }}
-                className="rounded-2xl"
+                transition={{
+                  type: "spring",
+                  stiffness: 280,
+                  damping: 28,
+                  delay: 0.08 * index,
+                }}
+                className="flex-shrink-0"
               >
                 {item}
               </motion.div>
@@ -106,21 +124,21 @@ export const Carousel = ({ items, initialScroll = 0 }: CarouselProps) => {
           </div>
         </div>
 
-        {/* Nav buttons */}
-        <div className="flex justify-end gap-2 pr-2 pt-1">
+        {/* Nav */}
+        <div className="mt-1 flex justify-end gap-2 pr-3">
           <button
             onClick={scrollLeft}
             disabled={!canScrollLeft}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-white/60 transition-all hover:border-white/[0.14] hover:bg-white/[0.08] hover:text-white disabled:opacity-20"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-white/50 transition-all hover:border-white/[0.14] hover:bg-white/[0.07] hover:text-white disabled:opacity-20"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft className="h-3.5 w-3.5" />
           </button>
           <button
             onClick={scrollRight}
             disabled={!canScrollRight}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-white/60 transition-all hover:border-white/[0.14] hover:bg-white/[0.08] hover:text-white disabled:opacity-20"
+            className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-white/50 transition-all hover:border-white/[0.14] hover:bg-white/[0.07] hover:text-white disabled:opacity-20"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
@@ -162,59 +180,82 @@ export const Card = ({
     <>
       <AnimatePresence>
         {open && (
-          <div className="fixed inset-0 z-[200] flex items-center justify-center overflow-auto p-4">
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-6">
+            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/80 backdrop-blur-md"
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 bg-black/75 backdrop-blur-sm"
             />
+
+            {/* Modal */}
             <motion.div
               ref={containerRef}
-              layoutId={layout ? `card-${card.title}` : undefined}
-              initial={{ opacity: 0, scale: 0.96 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.96 }}
-              transition={{ duration: 0.25, ease: "easeOut" }}
-              className="relative z-10 w-full max-w-lg rounded-2xl border border-white/[0.08] bg-[#111111] p-6"
+              initial={{ opacity: 0, y: 24, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 380, damping: 30 }}
+              className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0F0F0F]"
             >
-              <button
-                onClick={handleClose}
-                className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] text-white/60 transition hover:bg-white/[0.1] hover:text-white"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-[#DA4E24]">
-                {card.category}
-              </p>
-              <h3 className="mt-2 text-lg font-semibold leading-snug text-white">
-                {card.title}
-              </h3>
-              <div className="mt-4">{card.content}</div>
+              {/* SVG graphic header */}
+              <div className="relative h-48 w-full overflow-hidden">
+                <div className="absolute inset-0 scale-110">
+                  {card.background ?? <div className="h-full bg-[#111]" />}
+                </div>
+                {/* gradient fade to modal body */}
+                <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-[#0F0F0F] to-transparent" />
+                {/* close */}
+                <button
+                  onClick={handleClose}
+                  className="absolute right-3 top-3 z-20 flex h-7 w-7 items-center justify-center rounded-full bg-black/40 text-white/60 backdrop-blur-sm transition hover:bg-black/60 hover:text-white"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+                {/* title block overlaid at bottom */}
+                <div className="absolute bottom-0 left-0 z-10 p-5">
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-[#DA4E24]">
+                    {card.category}
+                  </p>
+                  <h3 className="mt-1 max-w-xs text-[15px] font-semibold leading-snug text-white">
+                    {card.title}
+                  </h3>
+                </div>
+              </div>
+
+              {/* Body */}
+              <div className="px-5 pb-5 pt-1">
+                {card.content}
+              </div>
             </motion.div>
           </div>
         )}
       </AnimatePresence>
 
+      {/* Card face */}
       <motion.button
-        layoutId={layout ? `card-${card.title}` : undefined}
+        layoutId={layout ? `card-${index}` : undefined}
         onClick={() => setOpen(true)}
-        className="relative flex h-[250px] w-[185px] flex-col items-start justify-start overflow-hidden rounded-2xl"
+        whileHover={{ scale: 1.02 }}
+        whileTap={{ scale: 0.98 }}
+        transition={{ type: "spring", stiffness: 400, damping: 25 }}
+        className="relative flex h-[240px] w-[190px] flex-shrink-0 flex-col items-start justify-start overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0D0D0D]"
       >
-        {/* Text gradient overlay */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-2/3 bg-gradient-to-b from-black/60 via-black/20 to-transparent" />
+        {/* Top gradient so text reads over SVG */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[55%] bg-gradient-to-b from-black/50 to-transparent" />
 
         {/* Text */}
         <div className="relative z-30 p-4">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-white/70">
+          <p className="text-[9px] font-semibold uppercase tracking-widest text-[#DA4E24]/80">
             {card.category}
           </p>
-          <p className="mt-1.5 text-left text-[13px] font-semibold leading-snug text-white [text-wrap:balance]">
+          <p className="mt-1.5 text-left text-[12px] font-semibold leading-snug text-white/90 [text-wrap:balance]">
             {card.title}
           </p>
         </div>
 
-        {/* Background: SVG node or image */}
+        {/* Background */}
         {card.background ? (
           <div className="absolute inset-0 z-10">{card.background}</div>
         ) : card.src ? (
