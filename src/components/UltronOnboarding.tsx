@@ -1,50 +1,56 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
 import { Carousel, Card, CardData } from "@/components/ui/apple-cards-carousel";
 
 // ---------------------------------------------------------------------------
-// SVG backgrounds — pure geometric, no text, brand orange on dark
+// SVG backgrounds — transparent base, brand orange geometric elements + glow
 // ---------------------------------------------------------------------------
+
+/** Shared glow ellipse at bottom of every card */
+function Glow({ id, cx = 95, cy = 230 }: { id: string; cx?: number; cy?: number }) {
+  return (
+    <defs>
+      <radialGradient id={id} cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stopColor="#DA4E24" stopOpacity="0.18" />
+        <stop offset="100%" stopColor="#DA4E24" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+  );
+}
 
 /** Card 1: Agent swarm — orchestrator + spoke agents */
 function AgentNetworkBg() {
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
-      <defs>
-        <radialGradient id="an1" cx="50%" cy="85%" r="60%">
-          <stop offset="0%" stopColor="#220d00" />
-          <stop offset="100%" stopColor="#0D0D0D" />
-        </radialGradient>
-      </defs>
-      <rect width="190" height="240" fill="url(#an1)" />
+      <Glow id="an-glow" />
+      {/* Bottom glow */}
+      <ellipse cx="95" cy="220" rx="80" ry="50" fill="url(#an-glow)" />
       {/* Spokes */}
-      <line x1="95" y1="198" x2="32" y2="148" stroke="#DA4E24" strokeOpacity="0.22" strokeWidth="1" />
-      <line x1="95" y1="198" x2="158" y2="142" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
-      <line x1="95" y1="198" x2="55" y2="100" stroke="#DA4E24" strokeOpacity="0.14" strokeWidth="1" strokeDasharray="4 5" />
-      <line x1="95" y1="198" x2="142" y2="90" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="1" strokeDasharray="4 5" />
-      <line x1="95" y1="198" x2="92" y2="76" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
+      <line x1="95" y1="200" x2="32" y2="148" stroke="#DA4E24" strokeOpacity="0.3" strokeWidth="1" />
+      <line x1="95" y1="200" x2="158" y2="142" stroke="#DA4E24" strokeOpacity="0.24" strokeWidth="1" />
+      <line x1="95" y1="200" x2="55" y2="100" stroke="#DA4E24" strokeOpacity="0.16" strokeWidth="1" strokeDasharray="4 5" />
+      <line x1="95" y1="200" x2="142" y2="90" stroke="#DA4E24" strokeOpacity="0.14" strokeWidth="1" strokeDasharray="4 5" />
+      <line x1="95" y1="200" x2="92" y2="76" stroke="#DA4E24" strokeOpacity="0.22" strokeWidth="1" />
       {/* Cross-links */}
-      <line x1="32" y1="148" x2="55" y2="100" stroke="#DA4E24" strokeOpacity="0.06" strokeWidth="0.5" />
-      <line x1="158" y1="142" x2="142" y2="90" stroke="#DA4E24" strokeOpacity="0.06" strokeWidth="0.5" />
+      <line x1="32" y1="148" x2="55" y2="100" stroke="#DA4E24" strokeOpacity="0.08" strokeWidth="0.5" />
+      <line x1="158" y1="142" x2="142" y2="90" stroke="#DA4E24" strokeOpacity="0.08" strokeWidth="0.5" />
       {/* Agent nodes */}
       <circle cx="32" cy="148" r="5" fill="#DA4E24" fillOpacity="0.85" />
-      <circle cx="32" cy="148" r="11" fill="#DA4E24" fillOpacity="0.07" />
-      <circle cx="158" cy="142" r="5" fill="#DA4E24" fillOpacity="0.6" />
-      <circle cx="158" cy="142" r="11" fill="#DA4E24" fillOpacity="0.06" />
+      <circle cx="32" cy="148" r="11" fill="#DA4E24" fillOpacity="0.08" />
+      <circle cx="158" cy="142" r="5" fill="#DA4E24" fillOpacity="0.65" />
       <circle cx="55" cy="100" r="4" fill="#DA4E24" fillOpacity="0.5" />
       <circle cx="142" cy="90" r="4" fill="#DA4E24" fillOpacity="0.45" />
       <circle cx="92" cy="76" r="5" fill="#DA4E24" fillOpacity="0.6" />
       {/* Orchestrator */}
-      <circle cx="95" cy="198" r="12" fill="#DA4E24" fillOpacity="0.88" />
-      <circle cx="95" cy="198" r="21" fill="#DA4E24" fillOpacity="0.07" stroke="#DA4E24" strokeOpacity="0.15" strokeWidth="1" />
-      <circle cx="95" cy="198" r="30" fill="none" stroke="#DA4E24" strokeOpacity="0.05" strokeWidth="1" />
+      <circle cx="95" cy="200" r="13" fill="#DA4E24" fillOpacity="0.9" />
+      <circle cx="95" cy="200" r="22" fill="#DA4E24" fillOpacity="0.08" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
+      <circle cx="95" cy="200" r="32" fill="none" stroke="#DA4E24" strokeOpacity="0.06" strokeWidth="1" />
     </svg>
   );
 }
 
-/** Card 2: Parallel streams — horizontal lines with racing dots */
+/** Card 2: Parallel streams */
 function ParallelStreamsBg() {
   const streams = [
     { y: 108, dotX: 145, lineOp: 0.28, dotOp: 0.9 },
@@ -55,17 +61,12 @@ function ParallelStreamsBg() {
   ];
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
-      <defs>
-        <linearGradient id="ps1" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#150900" />
-          <stop offset="55%" stopColor="#0D0D0D" />
-        </linearGradient>
-      </defs>
-      <rect width="190" height="240" fill="url(#ps1)" />
+      <Glow id="ps-glow" cx={95} cy={210} />
+      <ellipse cx="95" cy="210" rx="90" ry="55" fill="url(#ps-glow)" />
       {/* Bracket */}
-      <line x1="4" y1="105" x2="4" y2="183" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
-      <line x1="4" y1="105" x2="9" y2="105" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
-      <line x1="4" y1="183" x2="9" y2="183" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
+      <line x1="4" y1="105" x2="4" y2="183" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="1" />
+      <line x1="4" y1="105" x2="9" y2="105" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="1" />
+      <line x1="4" y1="183" x2="9" y2="183" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="1" />
       {streams.map((s, i) => (
         <g key={i}>
           <line x1="10" y1={s.y} x2="180" y2={s.y} stroke="#DA4E24" strokeOpacity={s.lineOp} strokeWidth="0.75" />
@@ -77,19 +78,13 @@ function ParallelStreamsBg() {
   );
 }
 
-/** Card 3: Integration hub — 18 spokes radiating from a central core */
+/** Card 3: Integration hub */
 function IntegrationHubBg() {
-  const cx = 95, cy = 200, r1 = 26, r2 = 56;
-  const count = 18;
+  const cx = 95, cy = 200, r1 = 26, r2 = 56, count = 18;
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
-      <defs>
-        <radialGradient id="ih1" cx="50%" cy="88%" r="60%">
-          <stop offset="0%" stopColor="#1a0d00" />
-          <stop offset="100%" stopColor="#0D0D0D" />
-        </radialGradient>
-      </defs>
-      <rect width="190" height="240" fill="url(#ih1)" />
+      <Glow id="ih-glow" />
+      <ellipse cx="95" cy="220" rx="85" ry="55" fill="url(#ih-glow)" />
       {Array.from({ length: count }, (_, i) => {
         const deg = (i * 360) / count;
         const rad = (deg * Math.PI) / 180;
@@ -97,7 +92,7 @@ function IntegrationHubBg() {
         const y1 = cy + r1 * Math.sin(rad);
         const x2 = cx + r2 * Math.cos(rad);
         const y2 = cy + r2 * Math.sin(rad);
-        const op = 0.1 + (i % 3) * 0.06;
+        const op = 0.12 + (i % 3) * 0.06;
         return (
           <g key={i}>
             <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#DA4E24" strokeOpacity={op} strokeWidth="0.75" />
@@ -107,12 +102,12 @@ function IntegrationHubBg() {
       })}
       <circle cx={cx} cy={cy} r={r1} fill="none" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="0.75" />
       <circle cx={cx} cy={cy} r="13" fill="#DA4E24" fillOpacity="0.88" />
-      <circle cx={cx} cy={cy} r="20" fill="#DA4E24" fillOpacity="0.07" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
+      <circle cx={cx} cy={cy} r="20" fill="#DA4E24" fillOpacity="0.08" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />
     </svg>
   );
 }
 
-/** Card 4: Activity log — horizontal bars with orange highlights, no text */
+/** Card 4: Activity log */
 function ActivityLogBg() {
   const rows = [
     { y: 90,  w: 110, active: true  },
@@ -126,43 +121,37 @@ function ActivityLogBg() {
   ];
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
-      <rect width="190" height="240" fill="#0D0D0D" />
-      {/* Timeline spine */}
-      <line x1="16" y1="86" x2="16" y2="208" stroke="#DA4E24" strokeOpacity="0.1" strokeWidth="0.75" />
+      <Glow id="al-glow" cx={95} cy={215} />
+      <ellipse cx="95" cy="215" rx="90" ry="50" fill="url(#al-glow)" />
+      <line x1="16" y1="86" x2="16" y2="210" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="0.75" />
       {rows.map((r, i) => (
         <g key={i}>
-          <circle cx="16" cy={r.y} r="2.5" fill={r.active ? "#DA4E24" : "#ffffff"} fillOpacity={r.active ? 0.9 : 0.12} />
-          <rect x="26" y={r.y - 4.5} width={r.w} height="8" rx="2.5" fill={r.active ? "#DA4E24" : "#ffffff"} fillOpacity={r.active ? 0.16 : 0.04} />
+          <circle cx="16" cy={r.y} r="2.5" fill={r.active ? "#DA4E24" : "#ffffff"} fillOpacity={r.active ? 0.9 : 0.15} />
+          <rect x="26" y={r.y - 4.5} width={r.w} height="8" rx="2.5"
+            fill={r.active ? "#DA4E24" : "#ffffff"} fillOpacity={r.active ? 0.18 : 0.05} />
         </g>
       ))}
     </svg>
   );
 }
 
-/** Card 5: Revenue arc — lifecycle stages on a curved path */
+/** Card 5: Revenue lifecycle arc */
 function RevenueCycleBg() {
-  const stages = [0, 1, 2, 3, 4];
   const cx = 95, cy = 228, rx = 70, ry = 58;
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
-      <defs>
-        <radialGradient id="rc1" cx="50%" cy="95%" r="70%">
-          <stop offset="0%" stopColor="#180b00" />
-          <stop offset="100%" stopColor="#0D0D0D" />
-        </radialGradient>
-      </defs>
-      <rect width="190" height="240" fill="url(#rc1)" />
-      {/* Arc */}
-      <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke="#DA4E24" strokeOpacity="0.1" strokeWidth="0.75" strokeDasharray="4 4" />
-      {stages.map((i) => {
-        const angle = Math.PI + (i / (stages.length - 1)) * Math.PI;
+      <Glow id="rc-glow" cx={95} cy={225} />
+      <ellipse cx="95" cy="225" rx="88" ry="52" fill="url(#rc-glow)" />
+      <ellipse cx={cx} cy={cy} rx={rx} ry={ry} fill="none" stroke="#DA4E24" strokeOpacity="0.12" strokeWidth="0.75" strokeDasharray="4 4" />
+      {[0, 1, 2, 3, 4].map((i) => {
+        const angle = Math.PI + (i / 4) * Math.PI;
         const nx = cx + rx * Math.cos(angle);
         const ny = cy + ry * Math.sin(angle);
         const isActive = i === 2;
         return (
           <g key={i}>
-            {isActive && <circle cx={nx} cy={ny} r="11" fill="#DA4E24" fillOpacity="0.09" stroke="#DA4E24" strokeOpacity="0.18" strokeWidth="1" />}
-            <circle cx={nx} cy={ny} r={isActive ? 6 : 3.5} fill="#DA4E24" fillOpacity={isActive ? 0.9 : 0.35} />
+            {isActive && <circle cx={nx} cy={ny} r="12" fill="#DA4E24" fillOpacity="0.1" stroke="#DA4E24" strokeOpacity="0.2" strokeWidth="1" />}
+            <circle cx={nx} cy={ny} r={isActive ? 6 : 3.5} fill="#DA4E24" fillOpacity={isActive ? 0.9 : 0.4} />
           </g>
         );
       })}
@@ -170,7 +159,7 @@ function RevenueCycleBg() {
   );
 }
 
-/** Card 6: Company mesh — dense node network */
+/** Card 6: Company mesh */
 function CompanyMeshBg() {
   const nodes = [
     { x: 95,  y: 205, primary: true  },
@@ -190,23 +179,18 @@ function CompanyMeshBg() {
   const edges = [[0,1],[0,2],[0,5],[1,3],[2,4],[3,5],[4,5],[3,6],[4,7],[5,8],[5,9],[6,8],[7,9],[8,10],[9,11],[8,12],[9,12]];
   return (
     <svg viewBox="0 0 190 240" fill="none" xmlns="http://www.w3.org/2000/svg" className="h-full w-full">
-      <defs>
-        <radialGradient id="cm1" cx="50%" cy="88%" r="70%">
-          <stop offset="0%" stopColor="#1c0a00" />
-          <stop offset="100%" stopColor="#0D0D0D" />
-        </radialGradient>
-      </defs>
-      <rect width="190" height="240" fill="url(#cm1)" />
+      <Glow id="cm-glow" />
+      <ellipse cx="95" cy="220" rx="85" ry="52" fill="url(#cm-glow)" />
       {edges.map(([a, b], i) => (
         <line key={i} x1={nodes[a].x} y1={nodes[a].y} x2={nodes[b].x} y2={nodes[b].y}
-          stroke="#DA4E24" strokeOpacity={0.09 + (i % 4) * 0.04} strokeWidth="0.75" />
+          stroke="#DA4E24" strokeOpacity={0.1 + (i % 4) * 0.04} strokeWidth="0.75" />
       ))}
       {nodes.map((n, i) => (
         <g key={i}>
-          <circle cx={n.x} cy={n.y} r={n.primary ? 11 : 3.5 + (i % 3) * 0.5}
-            fill="#DA4E24" fillOpacity={n.primary ? 0.88 : 0.35 + (i % 3) * 0.1} />
+          <circle cx={n.x} cy={n.y} r={n.primary ? 12 : 3.5 + (i % 3) * 0.5}
+            fill="#DA4E24" fillOpacity={n.primary ? 0.9 : 0.38 + (i % 3) * 0.1} />
           {n.primary && (
-            <circle cx={n.x} cy={n.y} r="20" fill="#DA4E24" fillOpacity="0.07"
+            <circle cx={n.x} cy={n.y} r="21" fill="#DA4E24" fillOpacity="0.08"
               stroke="#DA4E24" strokeOpacity="0.14" strokeWidth="1" />
           )}
         </g>
@@ -216,7 +200,7 @@ function CompanyMeshBg() {
 }
 
 // ---------------------------------------------------------------------------
-// Expanded card body text
+// Expanded body
 // ---------------------------------------------------------------------------
 
 function SlideContent({ body }: { body: string }) {
@@ -250,7 +234,7 @@ const slides: CardData[] = [
     background: <ActivityLogBg />,
     category: "Full transparency",
     title: "Every conversation is traced and every decision is explained in plain language.",
-    content: <SlideContent body="Not a black box. A live command center. Watch agents work as they work. Understand exactly why each action was taken, why a lead got scored high-priority, why messaging shifted. Full visibility. Full control." />,
+    content: <SlideContent body="Not a black box. A live command center. Watch agents work as they work. Understand exactly why each action was taken, why a lead scored high-priority, why messaging shifted. Full visibility. Full control." />,
   },
   {
     background: <RevenueCycleBg />,
@@ -281,28 +265,18 @@ export default function UltronOnboarding({ firstName }: UltronOnboardingProps) {
 
   return (
     <div className="w-full">
-      {/* Header — logo inline with greeting, left-aligned */}
-      <div className="mb-3 flex items-center gap-3 px-1">
-        <Image
-          src="/logo.png"
-          alt="Ultron"
-          width={28}
-          height={28}
-          className="animate-logo-spin flex-shrink-0 rounded-lg"
-        />
-        <div>
-          <h1 className="text-xl font-semibold font-heading tracking-tight text-white leading-tight">
-            {firstName ? `${firstName}, what are you working on?` : "Meet Ultron."}
-          </h1>
-          {!firstName && (
-            <p className="mt-0.5 text-[12px] text-white/40">
-              Go from zero to autonomous company in one command.
-            </p>
-          )}
-        </div>
+      {/* Heading — left-aligned, no logo */}
+      <div className="mb-3 px-1">
+        <h1 className="text-xl font-semibold font-heading tracking-tight text-white leading-tight">
+          {firstName ? `${firstName}, what are you working on?` : "Meet Ultron."}
+        </h1>
+        {!firstName && (
+          <p className="mt-1 text-[12px] text-white/40">
+            Go from zero to autonomous company in one command.
+          </p>
+        )}
       </div>
 
-      {/* Carousel bleeds edge-to-edge of the chat column */}
       <div className="-mx-6">
         <Carousel items={cards} />
       </div>

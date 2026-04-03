@@ -240,7 +240,7 @@ export const Card = ({
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         transition={{ type: "spring", stiffness: 400, damping: 25 }}
-        className="relative flex h-[240px] w-[190px] flex-shrink-0 flex-col items-start justify-start overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0D0D0D]"
+        className="relative flex h-[240px] w-[190px] flex-shrink-0 flex-col items-start justify-start overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.04]"
       >
         {/* Top gradient so text reads over SVG */}
         <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[55%] bg-gradient-to-b from-black/50 to-transparent" />
