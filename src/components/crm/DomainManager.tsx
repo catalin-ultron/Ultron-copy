@@ -27,7 +27,7 @@ interface Domain {
 const labelClass =
   "text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold";
 const inputClass =
-  "w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm placeholder:text-[rgba(255,255,255,0.30)] focus:outline-none focus:border-[#DA4E24] focus:ring-1 focus:ring-[#DA4E24]/40 transition-colors";
+  "w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm placeholder:text-[rgba(255,255,255,0.30)] focus:outline-none focus:border-[rgba(255,255,255,0.25)] transition-colors";
 
 async function getAuthHeaders(): Promise<Record<string, string>> {
   const { data: { session } } = await supabase.auth.getSession();
@@ -158,7 +158,7 @@ export default function DomainManager() {
       </div>
 
       {/* Add domain form */}
-      <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A]">
+      <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[rgba(255,255,255,0.02)]">
         <label className={labelClass}>Add Sending Domain</label>
         <div className="flex items-center gap-3 mt-2">
           <input
@@ -172,7 +172,7 @@ export default function DomainManager() {
           <button
             onClick={handleAdd}
             disabled={adding || !newDomain.trim()}
-            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#DA4E24] hover:bg-[#E8622C] text-white text-xs font-heading font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
+            className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.1)] text-white text-xs font-heading font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors whitespace-nowrap"
           >
             {adding ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
             Add Domain
@@ -214,7 +214,7 @@ export default function DomainManager() {
             return (
               <div
                 key={d.id || d.domain}
-                className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[#0A0A0A] hover:border-[rgba(255,255,255,0.15)] transition-colors"
+                className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[rgba(255,255,255,0.02)] hover:border-[rgba(255,255,255,0.15)] transition-colors"
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">

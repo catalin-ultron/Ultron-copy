@@ -112,7 +112,7 @@ function ChatPageInner() {
 
       {/* Right sidebar — live agent activity, expands for builder */}
       <div
-        className="shrink-0 overflow-hidden transition-all duration-500 ease-in-out relative"
+        className="shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out relative"
         style={{
           width: chatIsEmpty || sidebarCollapsed ? 0 : builderActive ? "50%" : 350,
           opacity: chatIsEmpty || sidebarCollapsed ? 0 : 1,
@@ -128,7 +128,7 @@ function ChatPageInner() {
       {sidebarCollapsed && !chatIsEmpty && (
         <button
           onClick={() => setSidebarCollapsed(false)}
-          className="fixed right-3 top-1/2 -translate-y-1/2 z-50 flex items-center justify-center w-7 h-14 rounded-lg bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.4)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-all shadow-lg"
+          className="fixed right-3 top-4 z-50 flex items-center justify-center w-7 h-8 rounded-lg bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.4)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-all shadow-lg"
           title="Show panel"
         >
           <PanelRightOpen className="w-3.5 h-3.5" />

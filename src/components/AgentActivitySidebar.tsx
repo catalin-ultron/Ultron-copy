@@ -11,6 +11,8 @@ const PostComposer = lazy(() => import("@/components/content/PostComposer"));
 const PostDetailPanel = lazy(() => import("@/components/content/PostDetailPanel"));
 const ContentCalendarView = lazy(() => import("@/components/content/ContentCalendarView"));
 const DomainManager = lazy(() => import("@/components/crm/DomainManager"));
+const WorkflowBuilder = lazy(() => import("@/components/crm/WorkflowBuilder"));
+import { PlatformIcon } from "@/components/content/PlatformIcon";
 import { formatRelativeTime, formatCurrency } from "@/lib/utils";
 import { Deal, Profile, CreditTransaction, Lead, EmailSequence, SocialPost, SocialAccount, CrmWorkflow, AutomationRule } from "@/lib/supabase";
 import { AreaChart, Area, ResponsiveContainer, Tooltip, RadarChart, Radar as RechartsRadar, PolarGrid, PolarAngleAxis } from "recharts";
@@ -369,6 +371,9 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   const [domainsOpen, setDomainsOpen] = useState(false);
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
+  const [activityChannelsOpen, setActivityChannelsOpen] = useState(true);
+  const [workflowBuilderOpen, setWorkflowBuilderOpen] = useState(false);
+  const [editingWorkflow, setEditingWorkflow] = useState<CrmWorkflow | null>(null);
 
   const fetchActivityData = useCallback(async () => {
     if (!userId) return;
@@ -402,6 +407,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   useEffect(() => {
     if (panelTab === "activity") fetchActivityData();
   }, [panelTab, fetchActivityData]);
+
+  const handleDisconnectAccount = useCallback(async (id: string) => {
+    try {
+      await fetch(`/api/content/accounts/${id}`, { method: "DELETE" });
+      fetchActivityData();
+    } catch { /* ignore */ }
+  }, [fetchActivityData]);
 
   const handlePostSave = useCallback(async (post: {
     plain_text: string; platforms: string[]; scheduled_at: string | null;
@@ -454,6 +466,20 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   useEffect(() => {
     if (panelTab === "scheduled") fetchScheduledExtra();
   }, [panelTab, fetchScheduledExtra]);
+
+  const handleSaveWorkflow = useCallback(async (wf: Partial<CrmWorkflow>) => {
+    if (!userId) return;
+    try {
+      if (editingWorkflow) {
+        await supabase.from("crm_workflows").update(wf).eq("id", editingWorkflow.id);
+      } else {
+        await supabase.from("crm_workflows").insert({ ...wf, user_id: userId });
+      }
+      setWorkflowBuilderOpen(false);
+      setEditingWorkflow(null);
+      fetchScheduledExtra();
+    } catch { /* ignore */ }
+  }, [editingWorkflow, userId, fetchScheduledExtra]);
 
   // ── Scheduled tasks state ──
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTask[]>([]);
@@ -1319,14 +1345,16 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">{postsSearch ? "No results" : "No posts yet"}</p>
                             )}
                           </div>
-                          {/* Pagination */}
-                          {totalPostsPages > 1 && (
+                          {/* Pagination — always visible when posts exist */}
+                          {filteredPosts.length > 0 && (
                             <div className="flex items-center justify-between px-3 py-2 border-t border-[rgba(255,255,255,0.04)]">
-                              <button onClick={() => setPostsPage(p => Math.max(0, p - 1))} disabled={postsPage === 0} className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+                              <button onClick={() => setPostsPage(p => Math.max(0, p - 1))} disabled={postsPage === 0} className="p-1 rounded text-[rgba(255,255,255,0.3)] hover:text-white disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
                                 <ChevronDown className="w-3.5 h-3.5 rotate-90" />
                               </button>
-                              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading">Page {postsPage + 1} of {totalPostsPages}</span>
-                              <button onClick={() => setPostsPage(p => Math.min(totalPostsPages - 1, p + 1))} disabled={postsPage >= totalPostsPages - 1} className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
+                              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading tabular-nums">
+                                Page {postsPage + 1} of {totalPostsPages}
+                              </span>
+                              <button onClick={() => setPostsPage(p => Math.min(totalPostsPages - 1, p + 1))} disabled={postsPage >= totalPostsPages - 1} className="p-1 rounded text-[rgba(255,255,255,0.3)] hover:text-white disabled:opacity-20 disabled:cursor-not-allowed transition-colors">
                                 <ChevronDown className="w-3.5 h-3.5 -rotate-90" />
                               </button>
                             </div>
@@ -1400,35 +1428,69 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                       )}
                     </div>
 
-                    {/* ── Social Accounts ── */}
-                    {activityAccounts.length > 0 && (
-                      <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden">
-                        <div className="flex items-center gap-2 px-3 py-2.5">
-                          <Link2 className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
-                          <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Channels</span>
-                          <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activityAccounts.length}</span>
-                        </div>
-                        <div className="border-t border-[rgba(255,255,255,0.05)] divide-y divide-[rgba(255,255,255,0.04)]">
-                          {activityAccounts.map(acc => (
-                            <div key={acc.id} className="flex items-center gap-2.5 px-3 py-2">
-                              <div className="shrink-0">
-                                {acc.provider === "linkedin" && <Linkedin className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />}
-                                {(acc.provider === "twitter" || acc.provider === "x") && <Twitter className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />}
-                                {acc.provider === "instagram" && <Instagram className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />}
-                                {!["linkedin","twitter","x","instagram"].includes(acc.provider) && <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />}
-                              </div>
-                              <div className="flex-1 min-w-0">
-                                <p className="text-[11px] text-white truncate">{acc.display_name || acc.username || acc.provider}</p>
-                                {acc.username && <p className="text-[9px] text-[rgba(255,255,255,0.45)]">@{acc.username}</p>}
-                              </div>
-                              <span className={`text-[9px] px-1.5 py-0.5 rounded font-heading uppercase tracking-wide shrink-0 ${
-                                acc.status === "active" ? "text-green-400 bg-green-500/10" : "text-red-400/70 bg-red-500/10"
-                              }`}>{acc.status === "active" ? "Live" : acc.status}</span>
+                    {/* ── Social Channels ── */}
+                    {(() => {
+                      const ALL_CHANNELS = [
+                        { id: "linkedin", label: "LinkedIn" },
+                        { id: "x", label: "X / Twitter" },
+                        { id: "instagram", label: "Instagram" },
+                        { id: "tiktok", label: "TikTok" },
+                        { id: "facebook", label: "Facebook" },
+                      ];
+                      const connectedCount = activityAccounts.length;
+                      return (
+                        <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden">
+                          <button
+                            onClick={() => setActivityChannelsOpen(v => !v)}
+                            className="w-full flex items-center justify-between px-3 py-2.5 hover:bg-[rgba(255,255,255,0.02)] transition-colors"
+                          >
+                            <div className="flex items-center gap-2">
+                              <Link2 className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                              <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Channels</span>
+                              <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{connectedCount}/5</span>
                             </div>
-                          ))}
+                            {activityChannelsOpen ? <ChevronDown className="w-3 h-3 text-[rgba(255,255,255,0.3)]" /> : <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />}
+                          </button>
+                          {activityChannelsOpen && (
+                            <div className="border-t border-[rgba(255,255,255,0.05)] divide-y divide-[rgba(255,255,255,0.04)]">
+                              {ALL_CHANNELS.map(ch => {
+                                const acc = activityAccounts.find(a => a.provider === ch.id || (ch.id === "x" && (a.provider === "twitter" || a.provider === "x")));
+                                return (
+                                  <div key={ch.id} className="flex items-center gap-2.5 px-3 py-2">
+                                    <PlatformIcon provider={ch.id} size="xs" className="shrink-0" />
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-[11px] text-white truncate">{acc ? (acc.display_name || acc.username || ch.label) : ch.label}</p>
+                                      {acc?.username && <p className="text-[9px] text-[rgba(255,255,255,0.45)]">@{acc.username}</p>}
+                                    </div>
+                                    {acc ? (
+                                      <div className="flex items-center gap-1 shrink-0">
+                                        <span className={`text-[9px] px-1.5 py-0.5 rounded font-heading uppercase tracking-wide ${
+                                          acc.status === "active" ? "text-green-400 bg-green-500/10" : "text-amber-400 bg-amber-500/10"
+                                        }`}>{acc.status === "active" ? "Live" : acc.status}</span>
+                                        <button
+                                          onClick={() => handleDisconnectAccount(acc.id)}
+                                          className="p-1 rounded text-[rgba(255,255,255,0.2)] hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                                          title="Disconnect"
+                                        >
+                                          <X className="w-2.5 h-2.5" />
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <button
+                                        onClick={() => { window.location.href = `/api/auth/social/connect?provider=${ch.id}`; }}
+                                        className="text-[9px] px-2 py-1 rounded border border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.25)] transition-colors font-heading uppercase tracking-wide shrink-0"
+                                      >
+                                        Connect
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    )}
+                      );
+                    })()}
 
                     {/* Refresh */}
                     <div className="flex justify-center pb-2">
@@ -1580,6 +1642,28 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 )}
               </DialogContent>
             </Dialog>
+
+
+            {/* ── Workflow Builder Modal ── */}
+            <Dialog open={workflowBuilderOpen} onOpenChange={open => { if (!open) { setWorkflowBuilderOpen(false); setEditingWorkflow(null); } }}>
+              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-2xl w-full p-0">
+                <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[rgba(255,255,255,0.07)] shrink-0">
+                  <p className="text-[13px] font-heading font-semibold text-white">{editingWorkflow ? "Edit Workflow" : "New Workflow"}</p>
+                  <button onClick={() => { setWorkflowBuilderOpen(false); setEditingWorkflow(null); }} className="p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="flex-1 overflow-y-auto min-h-0">
+                  <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
+                    <WorkflowBuilder
+                      workflow={editingWorkflow || undefined}
+                      onSave={handleSaveWorkflow}
+                      onCancel={() => { setWorkflowBuilderOpen(false); setEditingWorkflow(null); }}
+                    />
+                  </Suspense>
+                </div>
+              </DialogContent>
+            </Dialog>
           </>
         );
       })()}
@@ -1607,26 +1691,26 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
       {/* ─── SCHEDULED VIEW ─── */}
       {panelTab === "scheduled" && (
         <div className="flex-1 flex flex-col overflow-hidden">
-          {/* Sub-tab bar — only when not in create/edit form */}
+          {/* Sub-tab bar — underline style, same visual weight as main tab bar */}
           {!showCreateTask && !editingTask && (
-            <div className="flex items-center gap-0 px-3 pt-2.5 pb-0 shrink-0">
-              <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] overflow-hidden w-full">
-                {(["tasks", "workflows", "automations"] as const).map((sub, i) => (
-                  <button
-                    key={sub}
-                    onClick={() => setScheduledSubTab(sub)}
-                    className={cn(
-                      "flex-1 px-2 py-1.5 text-[10px] font-heading uppercase tracking-wider transition-all",
-                      i > 0 && "border-l border-[rgba(255,255,255,0.08)]",
-                      scheduledSubTab === sub
-                        ? "bg-[rgba(255,255,255,0.1)] text-white"
-                        : "text-[rgba(255,255,255,0.45)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
-                    )}
-                  >
-                    {sub === "tasks" ? "Tasks" : sub === "workflows" ? "CRM" : "Content"}
-                  </button>
-                ))}
-              </div>
+            <div className="flex shrink-0 border-b border-[rgba(255,255,255,0.06)]">
+              {(["tasks", "workflows", "automations"] as const).map(sub => (
+                <button
+                  key={sub}
+                  onClick={() => setScheduledSubTab(sub)}
+                  className={cn(
+                    "flex-1 py-2 text-[10px] font-heading uppercase tracking-wider transition-all relative",
+                    scheduledSubTab === sub
+                      ? "text-white"
+                      : "text-[rgba(255,255,255,0.4)] hover:text-white"
+                  )}
+                >
+                  {sub === "tasks" ? "Tasks" : sub === "workflows" ? "CRM" : "Content"}
+                  {scheduledSubTab === sub && (
+                    <span className="absolute bottom-0 left-1/4 right-1/4 h-px bg-[rgba(255,255,255,0.5)] rounded-full" />
+                  )}
+                </button>
+              ))}
             </div>
           )}
           <div className="flex-1 overflow-y-auto">
@@ -1774,9 +1858,12 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           ) : scheduledSubTab === "workflows" ? (
             /* ── CRM Workflows ── */
             <div className="p-3 space-y-2">
-              <Link href="/dashboard/leads?tab=workflows" className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all">
+              <button
+                onClick={() => { setEditingWorkflow(null); setWorkflowBuilderOpen(true); }}
+                className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all"
+              >
                 <Plus className="w-3 h-3" />New workflow
-              </Link>
+              </button>
               {crmWorkflows.length === 0 ? (
                 <div className="text-center py-10">
                   <GitBranch className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.2)]" />
@@ -1801,8 +1888,8 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           ) : scheduledSubTab === "automations" ? (
             /* ── Content Automations ── */
             <div className="p-3 space-y-2">
-              <Link href="/dashboard/content?tab=automations" className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all">
-                <Plus className="w-3 h-3" />New automation
+              <Link href="/dashboard/content" target="_blank" className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all">
+                <Plus className="w-3 h-3" />New automation ↗
               </Link>
               {contentAutomations.length === 0 ? (
                 <div className="text-center py-10">
