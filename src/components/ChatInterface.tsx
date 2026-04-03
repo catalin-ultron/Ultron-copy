@@ -10,7 +10,6 @@ import { Department } from "@/lib/skills";
 import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Briefcase, Megaphone, Building2, UserCheck, Cloud, PlusCircle, User, Terminal, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, Copy, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import Link from "next/link";
 import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
 import ClaudeCodeMessage from "@/components/ClaudeCodeMessage";
 import type { ToolEvent } from "@/components/ClaudeCodeMessage";
