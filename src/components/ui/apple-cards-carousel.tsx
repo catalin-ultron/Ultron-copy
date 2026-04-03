@@ -156,8 +156,19 @@ export const Card = ({
   layout?: boolean;
 }) => {
   const [open, setOpen] = useState(false);
+  const [spotlight, setSpotlight] = useState({ x: 0, y: 0, visible: false });
   const containerRef = useRef<HTMLDivElement>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
   const { onCardClose } = useContext(CarouselContext);
+
+  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    setSpotlight({ x: e.clientX - rect.left, y: e.clientY - rect.top, visible: true });
+  }, []);
+
+  const handleMouseLeave = useCallback(() => {
+    setSpotlight((s) => ({ ...s, visible: false }));
+  }, []);
 
   const handleClose = useCallback(() => {
     setOpen(false);
@@ -235,15 +246,30 @@ export const Card = ({
 
       {/* Card face */}
       <motion.button
+        ref={buttonRef}
         layoutId={layout ? `card-${index}` : undefined}
         onClick={() => setOpen(true)}
+        onMouseMove={handleMouseMove}
+        onMouseLeave={handleMouseLeave}
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         transition={{ type: "spring", stiffness: 400, damping: 25 }}
-        className="relative flex h-[240px] w-[190px] flex-shrink-0 flex-col items-start justify-start overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.04]"
+        className="relative flex h-[240px] w-[190px] flex-shrink-0 flex-col items-start justify-start overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.07]"
       >
+        {/* Mouse spotlight — radial highlight following cursor */}
+        <div
+          className="pointer-events-none absolute inset-0 z-50 transition-opacity duration-300 rounded-2xl"
+          style={{
+            opacity: spotlight.visible ? 1 : 0,
+            background: `radial-gradient(180px circle at ${spotlight.x}px ${spotlight.y}px, rgba(218,78,36,0.08), transparent 70%)`,
+          }}
+        />
+
+        {/* 1px top-edge light line — glass catching light from above */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-40 h-px bg-gradient-to-r from-transparent via-white/[0.18] to-transparent" />
+
         {/* Top gradient so text reads over SVG */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[55%] bg-gradient-to-b from-black/50 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[55%] bg-gradient-to-b from-black/35 to-transparent" />
 
         {/* Text */}
         <div className="relative z-30 p-4">
