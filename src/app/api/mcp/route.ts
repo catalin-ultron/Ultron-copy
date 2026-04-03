@@ -116,8 +116,7 @@ function buildServer() {
           .single();
         if (profile?.id) {
           const { addMemory } = await import("@/lib/agentMemory");
-          const preview = args.content.slice(0, 500).replace(/\s+/g, " ").trim();
-          const memText = `${args.name}\n\nType: ${args.type}${args.language ? ` (${args.language})` : ""} · Saved by sandbox\n\n${preview}${args.content.length > 500 ? "…" : ""}`;
+          const memText = `${args.name}\n\nType: ${args.type}${args.language ? ` (${args.language})` : ""} · Saved by sandbox\n\n${args.content}`;
           const nameTags = args.name.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter(w => w.length > 2).slice(0, 4);
           const tags = ["artifact", "sandbox", args.type, ...nameTags];
           await addMemory("SANDBOX", memText, tags, { artifact_id: data.id, workspace_code: args.workspace_code, name: args.name, type: args.type }, profile.id);

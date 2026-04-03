@@ -3214,6 +3214,7 @@ RULES:
 3. Checkpoint — after every 5 tool calls write current findings to /tmp/progress.md.
 4. Finish partial — if time runs short, save what you have with save_artifact and return a summary.
 5. Save outputs — always save final work with the ultron MCP save_artifact tool.
+6. Output everything — always include the complete result (full code, full document, full data) in your final response. Never just say "saved" or "done". The user must be able to see the entire output in the chat.
 ${progressLine}`;
 
         // multi_agent gets Task tool; all others block it to prevent accidental sub-agent spawning

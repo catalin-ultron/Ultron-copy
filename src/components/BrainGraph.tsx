@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useMemo } from "react";
+import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { formatRelativeTime } from "@/lib/utils";
 import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
 import {
   Search, Plus, ChevronDown,
   Brain, HardDrive, X, Maximize2, Minimize2,
-  Database, Bookmark, Loader2, Clock,
+  Database, Bookmark, Loader2, Clock, Eye, PencilLine,
 } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import * as ScrollArea from "@radix-ui/react-scroll-area";
 
 // Dynamic import to avoid SSR issues with canvas
 const ForceGraph2D = dynamic(() => import("react-force-graph-2d"), { ssr: false });
@@ -419,6 +421,21 @@ interface Memory {
 
 type ViewMode = "graph" | "memories";
 
+function NoteTabButton({ active, onClick, icon, label }: { active: boolean; onClick: () => void; icon: React.ReactNode; label: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium transition-all ${
+        active ? "bg-[rgba(255,255,255,0.12)] text-white" : "text-[rgba(255,255,255,0.4)] hover:text-white"
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function BrainGraph() {
@@ -436,6 +453,7 @@ export default function BrainGraph() {
   const [modalMemory, setModalMemory] = useState<Memory | null>(null);
   const [addNoteOpen, setAddNoteOpen] = useState(false);
   const [noteText, setNoteText] = useState("");
+  const [noteTab, setNoteTab] = useState<"write" | "preview">("write");
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const graphRef = useRef<any>(null);
 
@@ -878,42 +896,48 @@ export default function BrainGraph() {
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 max-w-[1200px] mx-auto">
               {filteredMemories.map(memory => {
                 const isPinned = (memory.tags || []).includes("pinned");
+                const isArtifact = (memory.tags || []).includes("artifact");
+                const isNote = (memory.tags || []).includes("note");
                 const plainText = cleanTextForPreview(memory.text);
 
                 return (
                   <button
                     key={memory.id}
                     onClick={() => setModalMemory(memory)}
-                    className="group text-left bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.04)] hover:border-[rgba(255,255,255,0.1)] transition-all"
+                    className="group text-left bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.09)] rounded-xl p-4 hover:bg-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.16)] transition-all duration-150"
                   >
                     {/* Agent + time header */}
-                    <div className="flex items-center gap-2 mb-2">
+                    <div className="flex items-center gap-2 mb-2.5">
                       {isPinned ? (
                         <Bookmark className="w-3 h-3 text-[#DA4E24] fill-current shrink-0" />
+                      ) : isArtifact ? (
+                        <HardDrive className="w-3 h-3 text-[rgba(255,255,255,0.4)] shrink-0" />
+                      ) : isNote ? (
+                        <PencilLine className="w-3 h-3 text-[rgba(255,255,255,0.4)] shrink-0" />
                       ) : (
-                        <Database className="w-3 h-3 text-[rgba(255,255,255,0.2)] shrink-0" />
+                        <Database className="w-3 h-3 text-[rgba(255,255,255,0.3)] shrink-0" />
                       )}
-                      <span className="text-[10px] font-heading text-[#DA4E24] uppercase tracking-wide">
+                      <span className="text-[10px] font-medium text-[#DA4E24] uppercase tracking-wider">
                         {memory.agent}
                       </span>
-                      <span className="text-[10px] text-[rgba(255,255,255,0.25)] flex items-center gap-1">
+                      <span className="ml-auto text-[10px] text-[rgba(255,255,255,0.35)] flex items-center gap-1">
                         <Clock className="w-2.5 h-2.5" />
                         {formatRelativeTime(memory.created_at)}
                       </span>
                     </div>
 
-                    {/* Content preview — always clamped, click opens modal */}
-                    <p className="text-[12px] text-[rgba(255,255,255,0.55)] leading-relaxed line-clamp-4">
+                    {/* Content preview */}
+                    <p className="text-[12px] text-white leading-relaxed line-clamp-4 font-normal">
                       {plainText.slice(0, 300)}
                     </p>
 
                     {/* Tags */}
-                    {(memory.tags || []).length > 0 && (
+                    {(memory.tags || []).filter(t => t !== "pinned").length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-3">
-                        {memory.tags.map(tag => (
+                        {memory.tags.filter(t => t !== "pinned").slice(0, 5).map(tag => (
                           <span
                             key={tag}
-                            className="text-[9px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.35)]"
+                            className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.07)] border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.6)]"
                           >
                             {tag}
                           </span>
@@ -929,114 +953,151 @@ export default function BrainGraph() {
       </div>
 
       {/* ── Memory detail modal ── */}
-      {modalMemory && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setModalMemory(null)}>
-          <div className="w-full max-w-lg mx-4 max-h-[80vh] bg-[#1a1a1a] border border-[rgba(255,255,255,0.08)] rounded-2xl shadow-2xl flex flex-col" onClick={e => e.stopPropagation()}>
-            {/* Modal header */}
-            <div className="flex items-center gap-2 px-5 py-4 border-b border-[rgba(255,255,255,0.06)]">
-              {(modalMemory.tags || []).includes("pinned") ? (
-                <Bookmark className="w-3.5 h-3.5 text-[#DA4E24] fill-current shrink-0" />
-              ) : (
-                <Database className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] shrink-0" />
-              )}
-              <span className="text-[11px] font-heading text-[#DA4E24] uppercase tracking-wide">
-                {modalMemory.agent}
-              </span>
-              <span className="text-[10px] text-[rgba(255,255,255,0.3)] flex items-center gap-1">
-                <Clock className="w-2.5 h-2.5" />
-                {formatRelativeTime(modalMemory.created_at)}
-              </span>
-              <div className="flex-1" />
-              <button onClick={() => setModalMemory(null)} className="p-1 rounded-lg hover:bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Modal body */}
-            <div className="flex-1 overflow-y-auto px-5 py-4">
-              <div className="text-[13px] text-[rgba(255,255,255,0.65)] leading-relaxed">
-                <MarkdownContent content={modalMemory.text} />
-              </div>
-            </div>
-
-            {/* Modal footer — tags */}
-            {(modalMemory.tags || []).length > 0 && (
-              <div className="px-5 py-3 border-t border-[rgba(255,255,255,0.06)] flex flex-wrap gap-1.5">
-                {modalMemory.tags.map(tag => (
-                  <span key={tag} className="text-[9px] px-2 py-0.5 rounded-md bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)]">
-                    {tag}
+      <Dialog.Root open={!!modalMemory} onOpenChange={open => { if (!open) setModalMemory(null); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[201] -translate-x-1/2 -translate-y-1/2 w-full max-w-xl mx-4 max-h-[82vh] bg-[#141414] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-2xl flex flex-col outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95">
+            {modalMemory && (
+              <>
+                {/* Header */}
+                <div className="flex items-center gap-2 px-5 py-4 border-b border-[rgba(255,255,255,0.07)] shrink-0">
+                  {(modalMemory.tags || []).includes("pinned") ? (
+                    <Bookmark className="w-3.5 h-3.5 text-[#DA4E24] fill-current shrink-0" />
+                  ) : (modalMemory.tags || []).includes("artifact") ? (
+                    <HardDrive className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] shrink-0" />
+                  ) : (
+                    <Database className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)] shrink-0" />
+                  )}
+                  <span className="text-[11px] font-medium text-[#DA4E24] uppercase tracking-wider">
+                    {modalMemory.agent}
                   </span>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+                  <span className="text-[10px] text-[rgba(255,255,255,0.35)] flex items-center gap-1">
+                    <Clock className="w-2.5 h-2.5" />
+                    {formatRelativeTime(modalMemory.created_at)}
+                  </span>
+                  <div className="flex-1" />
+                  <Dialog.Close className="p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.07)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors">
+                    <X className="w-4 h-4" />
+                  </Dialog.Close>
+                </div>
 
-      {/* ── Add Note modal ── */}
-      {addNoteOpen && (
-        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => { setAddNoteOpen(false); setNoteText(""); }}>
-          <div className="w-full max-w-md mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.08)] rounded-2xl shadow-2xl" onClick={e => e.stopPropagation()}>
+                {/* Body — scrollable */}
+                <ScrollArea.Root className="flex-1 min-h-0">
+                  <ScrollArea.Viewport className="h-full px-5 py-4">
+                    <div className="text-[13px] text-white leading-relaxed">
+                      <MarkdownContent content={modalMemory.text} />
+                    </div>
+                  </ScrollArea.Viewport>
+                  <ScrollArea.Scrollbar orientation="vertical" className="flex w-1.5 touch-none select-none p-0.5 mr-0.5">
+                    <ScrollArea.Thumb className="relative flex-1 rounded-full bg-[rgba(255,255,255,0.15)]" />
+                  </ScrollArea.Scrollbar>
+                </ScrollArea.Root>
+
+                {/* Footer — tags */}
+                {(modalMemory.tags || []).filter(t => t !== "pinned").length > 0 && (
+                  <div className="px-5 py-3 border-t border-[rgba(255,255,255,0.07)] flex flex-wrap gap-1.5 shrink-0">
+                    {modalMemory.tags.filter(t => t !== "pinned").map(tag => (
+                      <span key={tag} className="text-[10px] px-2 py-0.5 rounded-full bg-[rgba(255,255,255,0.07)] border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.6)]">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </>
+            )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      {/* ── Add Note modal — Playground style ── */}
+      <Dialog.Root open={addNoteOpen} onOpenChange={open => { if (!open) { setAddNoteOpen(false); setNoteText(""); } }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-[200] bg-black/70 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+          <Dialog.Content className="fixed left-1/2 top-1/2 z-[201] -translate-x-1/2 -translate-y-1/2 w-full max-w-2xl mx-4 bg-[#141414] border border-[rgba(255,255,255,0.1)] rounded-2xl shadow-2xl flex flex-col outline-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95" style={{ maxHeight: "min(80vh, 600px)" }}>
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-[rgba(255,255,255,0.06)]">
-              <h3 className="text-[13px] text-white font-medium">Add Note</h3>
-              <button onClick={() => { setAddNoteOpen(false); setNoteText(""); }} className="p-1 rounded-lg hover:bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors">
+            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[rgba(255,255,255,0.07)] shrink-0">
+              <div className="flex items-center gap-3">
+                <PencilLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                <span className="text-[13px] text-white font-medium">Add Note</span>
+              </div>
+              {/* Write / Preview tabs */}
+              <div className="flex items-center gap-1 bg-[rgba(255,255,255,0.05)] rounded-lg p-0.5">
+                <NoteTabButton active={noteTab === "write"} onClick={() => setNoteTab("write")} icon={<PencilLine className="w-3 h-3" />} label="Write" />
+                <NoteTabButton active={noteTab === "preview"} onClick={() => setNoteTab("preview")} icon={<Eye className="w-3 h-3" />} label="Preview" />
+              </div>
+              <Dialog.Close className="p-1.5 rounded-lg hover:bg-[rgba(255,255,255,0.07)] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors">
                 <X className="w-4 h-4" />
-              </button>
+              </Dialog.Close>
             </div>
 
             {/* Body */}
-            <div className="px-5 py-4">
-              <textarea
-                value={noteText}
-                onChange={e => setNoteText(e.target.value)}
-                placeholder="Write your note..."
-                rows={6}
-                className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-xl px-4 py-3 text-[13px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.15)] resize-none leading-relaxed"
-                autoFocus
-              />
+            <div className="flex-1 min-h-0 overflow-hidden">
+              {noteTab === "write" ? (
+                <textarea
+                  value={noteText}
+                  onChange={e => setNoteText(e.target.value)}
+                  placeholder="Write your note in markdown..."
+                  className="w-full h-full min-h-[280px] bg-transparent px-5 py-4 text-[13px] text-white placeholder:text-[rgba(255,255,255,0.2)] focus:outline-none resize-none leading-relaxed font-mono"
+                  autoFocus
+                />
+              ) : (
+                <ScrollArea.Root className="h-full min-h-[280px]">
+                  <ScrollArea.Viewport className="h-full px-5 py-4">
+                    {noteText.trim() ? (
+                      <div className="text-[13px] text-white leading-relaxed">
+                        <MarkdownContent content={noteText} />
+                      </div>
+                    ) : (
+                      <p className="text-[13px] text-[rgba(255,255,255,0.2)] italic">Nothing to preview yet.</p>
+                    )}
+                  </ScrollArea.Viewport>
+                  <ScrollArea.Scrollbar orientation="vertical" className="flex w-1.5 touch-none select-none p-0.5 mr-0.5">
+                    <ScrollArea.Thumb className="relative flex-1 rounded-full bg-[rgba(255,255,255,0.15)]" />
+                  </ScrollArea.Scrollbar>
+                </ScrollArea.Root>
+              )}
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-end gap-2 px-5 py-3 border-t border-[rgba(255,255,255,0.06)]">
-              <button
-                onClick={() => { setAddNoteOpen(false); setNoteText(""); }}
-                className="px-4 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-all"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={async () => {
-                  if (!noteText.trim()) return;
-                  try {
-                    await fetch("/api/memory/browse", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ action: "add", text: noteText.trim(), agent: "ULTRON", tags: ["note", "user-added"] }),
-                    });
-                    setAddNoteOpen(false);
-                    setNoteText("");
-                    // Reload memories
-                    const res = await fetch("/api/memory/browse", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ action: "recent", days: 90, limit: 100 }),
-                    });
-                    if (res.ok) {
-                      const data = await res.json();
-                      setMemories(data.memories || []);
-                    }
-                  } catch { /* silent */ }
-                }}
-                disabled={!noteText.trim()}
-                className="px-4 py-1.5 rounded-lg text-[11px] bg-white text-black font-medium hover:bg-[rgba(255,255,255,0.9)] transition-all disabled:opacity-30 disabled:cursor-not-allowed"
-              >
-                Save
-              </button>
+            <div className="flex items-center justify-between px-5 py-3 border-t border-[rgba(255,255,255,0.07)] shrink-0">
+              <span className="text-[10px] text-[rgba(255,255,255,0.2)]">Markdown supported</span>
+              <div className="flex items-center gap-2">
+                <Dialog.Close className="px-4 py-1.5 rounded-lg text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.05)] transition-all">
+                  Cancel
+                </Dialog.Close>
+                <button
+                  onClick={async () => {
+                    if (!noteText.trim()) return;
+                    try {
+                      await fetch("/api/memory/browse", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "add", text: noteText.trim(), agent: "ULTRON", tags: ["note", "user-added"] }),
+                      });
+                      setAddNoteOpen(false);
+                      setNoteText("");
+                      setNoteTab("write");
+                      const res = await fetch("/api/memory/browse", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "recent", days: 90, limit: 100 }),
+                      });
+                      if (res.ok) {
+                        const data = await res.json();
+                        setMemories(data.memories || []);
+                      }
+                    } catch { /* silent */ }
+                  }}
+                  disabled={!noteText.trim()}
+                  className="px-4 py-1.5 rounded-lg text-[11px] bg-white text-black font-medium hover:bg-[rgba(255,255,255,0.9)] transition-all disabled:opacity-30 disabled:cursor-not-allowed"
+                >
+                  Save Note
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </div>
   );
 }
