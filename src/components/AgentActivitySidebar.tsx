@@ -13,7 +13,7 @@ const ContentCalendarView = lazy(() => import("@/components/content/ContentCalen
 const DomainManager = lazy(() => import("@/components/crm/DomainManager"));
 import { formatRelativeTime, formatCurrency } from "@/lib/utils";
 import { Deal, Profile, CreditTransaction, Lead, EmailSequence, SocialPost, SocialAccount, CrmWorkflow, AutomationRule } from "@/lib/supabase";
-import { AreaChart, Area, ResponsiveContainer, Tooltip } from "recharts";
+import { AreaChart, Area, ResponsiveContainer, Tooltip, RadarChart, Radar as RechartsRadar, PolarGrid, PolarAngleAxis } from "recharts";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import {
@@ -25,9 +25,9 @@ import {
   FileText, Download, ChevronRight, ChevronDown,
   Plus, Play, Pause, MoreHorizontal, Pencil, Maximize2, X,
   Settings, Loader2, Check, Crown, Coins, ChevronUp, User,
-  Users, PenLine, Hash, Send, RefreshCw,
+  Users, PenLine, Send, RefreshCw,
   Twitter, Linkedin, Instagram,
-  PanelRightClose, Upload,
+  PanelRightClose, Upload, PanelRightOpen, Link2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -854,7 +854,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   return (
     <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
       {/* ─── Top-level tab bar ─── */}
-      <div className="px-2 py-2 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1.5 shrink-0">
+      <div className="px-2 py-1.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0">
         {/* Minimize / collapse button */}
         <button
           onClick={() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ultron:collapse-sidebar")); }}
@@ -865,7 +865,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         </button>
 
         {/* Grouped tab buttons */}
-        <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] overflow-hidden shrink-0">
+        <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] overflow-hidden min-w-0">
           {(["activity", "canvas", "deals", "brain"] as PanelTab[]).map((tab, i) => {
             const isActive = panelTab === tab;
             const label = tab.charAt(0).toUpperCase() + tab.slice(1);
@@ -881,18 +881,17 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 key={tab}
                 onClick={() => setPanelTab(tab)}
                 className={cn(
-                  "flex items-center gap-1 px-2 sm:px-2.5 py-1.5 text-[10px] sm:text-[11px] font-heading uppercase tracking-wider transition-all whitespace-nowrap",
+                  "flex items-center gap-0.5 px-1.5 py-1.5 text-[10px] font-heading uppercase tracking-wide transition-all whitespace-nowrap",
                   i > 0 && "border-l border-[rgba(255,255,255,0.08)]",
                   isActive
                     ? "bg-[rgba(255,255,255,0.1)] text-white"
                     : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
                 )}
               >
-                {isActive && <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot} animate-pulse`} />}
-                <span className="hidden xs:inline sm:inline">{label}</span>
-                <span className="xs:hidden sm:hidden">{label.slice(0, 1)}</span>
+                {isActive && <span className={`w-1 h-1 rounded-full shrink-0 ${dot} animate-pulse`} />}
+                {label}
                 {badge !== null && (
-                  <span className="text-[9px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums">{badge}</span>
+                  <span className="text-[9px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums ml-0.5">{badge}</span>
                 )}
               </button>
             );
@@ -995,10 +994,10 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
         const platformIcon = (platforms: string[]) => {
           const p = platforms?.[0];
-          if (p === "linkedin") return <Linkedin className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
-          if (p === "twitter" || p === "x") return <Twitter className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
-          if (p === "instagram") return <Instagram className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
-          return <Hash className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
+          if (p === "linkedin") return <Linkedin className="w-3 h-3 text-[rgba(255,255,255,0.45)]" />;
+          if (p === "twitter" || p === "x") return <Twitter className="w-3 h-3 text-[rgba(255,255,255,0.45)]" />;
+          if (p === "instagram") return <Instagram className="w-3 h-3 text-[rgba(255,255,255,0.45)]" />;
+          return <FileText className="w-3 h-3 text-[rgba(255,255,255,0.35)]" />;
         };
 
         // Metric grid cell
@@ -1046,10 +1045,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           <button
                             onClick={e => {
                               e.stopPropagation();
-                              const blob = new Blob([JSON.stringify(activityLeads, null, 2)], { type: "application/json" });
+                              const headers = ["name","email","company","title","industry","location","score","status","linkedin_url","created_at"];
+                              const esc = (v: unknown) => { const s = v == null ? "" : String(v); return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s.replace(/"/g,'""')}"` : s; };
+                              const csv = [headers.join(","), ...activityLeads.map(l => headers.map(h => esc((l as Record<string,unknown>)[h])).join(","))].join("\n");
+                              const blob = new Blob([csv], { type: "text/csv" });
                               const url = URL.createObjectURL(blob);
                               const a = document.createElement("a");
-                              a.href = url; a.download = `leads-${new Date().toISOString().slice(0, 10)}.json`; a.click();
+                              a.href = url; a.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
                               URL.revokeObjectURL(url);
                             }}
                             className="p-1 rounded text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
@@ -1208,47 +1210,66 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           : activityPosts;
                         const totalPostsPages = Math.max(1, Math.ceil(filteredPosts.length / POSTS_PER_PAGE));
                         const pagedPosts = filteredPosts.slice(postsPage * POSTS_PER_PAGE, (postsPage + 1) * POSTS_PER_PAGE);
+                        const radarData = activityAnalytics ? [
+                          { m: "Reach", v: Math.min(100, Math.round((activityAnalytics.impressions / 5000) * 100)) },
+                          { m: "Engage", v: Math.min(100, Math.round(activityAnalytics.engagement * 100)) },
+                          { m: "Clicks", v: Math.min(100, Math.round((activityAnalytics.clicks / 500) * 100)) },
+                          { m: "Posts", v: Math.min(100, Math.round((activityAnalytics.published / 20) * 100)) },
+                        ] : [];
                         return (
                         <div className="border-t border-[rgba(255,255,255,0.05)]">
-                          {/* Analytics summary (if available) */}
-                          {activityAnalytics && (
-                            <div className="grid grid-cols-2 divide-x divide-y divide-[rgba(255,255,255,0.05)] mx-3 mt-3 rounded-lg overflow-hidden border border-[rgba(255,255,255,0.05)]">
-                              <MetricCell label="Impressions" value={activityAnalytics.impressions.toLocaleString()} />
-                              <MetricCell label="Engagement" value={`${(activityAnalytics.engagement * 100).toFixed(1)}%`} />
-                              <MetricCell label="Clicks" value={activityAnalytics.clicks.toLocaleString()} />
-                              <MetricCell label="Published" value={activityAnalytics.published} />
-                            </div>
-                          )}
                           {/* Post status grid */}
-                          {!activityAnalytics && (
-                            <div className="grid grid-cols-2 divide-x divide-y divide-[rgba(255,255,255,0.05)] mx-3 mt-3 rounded-lg overflow-hidden border border-[rgba(255,255,255,0.05)]">
-                              <MetricCell label="Total" value={activityPosts.length} />
-                              <MetricCell label="Published" value={publishedPosts.length} />
-                              <MetricCell label="Scheduled" value={scheduledPosts.length} />
-                              <MetricCell label="Drafts" value={draftPosts.length} />
+                          <div className="grid grid-cols-2 divide-x divide-y divide-[rgba(255,255,255,0.05)] mx-3 mt-3 rounded-lg overflow-hidden border border-[rgba(255,255,255,0.05)]">
+                            <MetricCell label="Total" value={activityPosts.length} />
+                            <MetricCell label="Published" value={publishedPosts.length} />
+                            <MetricCell label="Scheduled" value={scheduledPosts.length} />
+                            <MetricCell label="Drafts" value={draftPosts.length} />
+                          </div>
+                          {/* Analytics Radar chart */}
+                          {activityAnalytics && radarData.length > 0 && (
+                            <div className="mx-3 mt-3 rounded-lg border border-[rgba(255,255,255,0.05)] bg-[rgba(255,255,255,0.01)] p-2">
+                              <p className="text-[9px] text-[rgba(255,255,255,0.4)] font-heading uppercase tracking-wide mb-1.5 text-center">Performance (30d)</p>
+                              <div className="h-[100px]">
+                                <ResponsiveContainer width="100%" height="100%">
+                                  <RadarChart data={radarData} margin={{ top: 4, right: 16, bottom: 4, left: 16 }}>
+                                    <PolarGrid stroke="rgba(255,255,255,0.08)" />
+                                    <PolarAngleAxis dataKey="m" tick={{ fill: "rgba(255,255,255,0.45)", fontSize: 8 }} />
+                                    <RechartsRadar dataKey="v" stroke="rgba(255,255,255,0.4)" fill="rgba(255,255,255,0.07)" strokeWidth={1.5} dot={false} />
+                                  </RadarChart>
+                                </ResponsiveContainer>
+                              </div>
+                              <div className="grid grid-cols-2 gap-1 mt-1">
+                                <p className="text-[9px] text-[rgba(255,255,255,0.5)] text-center tabular-nums">{activityAnalytics.impressions.toLocaleString()} impr.</p>
+                                <p className="text-[9px] text-[rgba(255,255,255,0.5)] text-center tabular-nums">{(activityAnalytics.engagement * 100).toFixed(1)}% eng.</p>
+                              </div>
                             </div>
                           )}
-                          {/* Action rows */}
-                          <div className="px-3 pt-2.5 pb-2 flex flex-col gap-1.5">
+                          {/* Actions */}
+                          <div className="px-3 pt-2.5 pb-1.5 flex flex-col gap-1.5">
+                            {/* Content Calendar — prominent */}
+                            <button
+                              onClick={() => setCalendarOpen(true)}
+                              className="flex items-center gap-3 px-3 py-2.5 rounded-xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.1)] hover:bg-[rgba(255,255,255,0.07)] hover:border-[rgba(255,255,255,0.18)] transition-all group"
+                            >
+                              <div className="w-8 h-8 rounded-lg bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center shrink-0">
+                                <CalendarDays className="w-4 h-4 text-white/70" />
+                              </div>
+                              <div className="flex-1 text-left min-w-0">
+                                <p className="text-[12px] text-white font-medium font-heading">Content Calendar</p>
+                                <p className="text-[9px] text-[rgba(255,255,255,0.45)]">{activityPosts.length} post{activityPosts.length !== 1 ? "s" : ""} total</p>
+                              </div>
+                              <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.3)] group-hover:text-white transition-colors shrink-0" />
+                            </button>
+                            {/* Compose Post — compact */}
                             <button
                               onClick={() => setComposeOpen(true)}
-                              className="flex items-center justify-between px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
+                              className="flex items-center justify-between px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.07)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
                             >
                               <div className="flex items-center gap-2">
                                 <PenLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-white transition-colors" />
-                                <span className="text-[11px] text-[rgba(255,255,255,0.7)] font-body group-hover:text-white transition-colors">Compose Post</span>
+                                <span className="text-[11px] text-[rgba(255,255,255,0.65)] font-body group-hover:text-white transition-colors">Compose Post</span>
                               </div>
-                              <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
-                            </button>
-                            <button
-                              onClick={() => setCalendarOpen(true)}
-                              className="flex items-center justify-between px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
-                            >
-                              <div className="flex items-center gap-2">
-                                <CalendarDays className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-white transition-colors" />
-                                <span className="text-[11px] text-[rgba(255,255,255,0.7)] font-body group-hover:text-white transition-colors">Content Calendar</span>
-                              </div>
-                              <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
+                              <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.2)]" />
                             </button>
                           </div>
                           {/* Posts search bar */}
@@ -1274,7 +1295,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               />
                             </div>
                           )}
-                          {/* Posts list — clickable */}
+                          {/* Posts list */}
                           <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
                             {pagedPosts.map(post => (
                               <button
@@ -1285,7 +1306,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                                 <div className="shrink-0">{platformIcon(post.platforms)}</div>
                                 <div className="flex-1 min-w-0">
                                   <p className="text-[11px] text-white truncate">
-                                    {post.title || (post.plain_text || "").slice(0, 50) || "Untitled"}
+                                    {post.title || (post.plain_text || "").slice(0, 60) || "Untitled"}
                                   </p>
                                   <p className="text-[9px] text-[rgba(255,255,255,0.5)] truncate">
                                     {post.platforms.join(", ") || "No platform"} · {post.scheduled_at ? new Date(post.scheduled_at).toLocaleDateString() : "—"}
@@ -1301,21 +1322,11 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           {/* Pagination */}
                           {totalPostsPages > 1 && (
                             <div className="flex items-center justify-between px-3 py-2 border-t border-[rgba(255,255,255,0.04)]">
-                              <button
-                                onClick={() => setPostsPage(p => Math.max(0, p - 1))}
-                                disabled={postsPage === 0}
-                                className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                              >
+                              <button onClick={() => setPostsPage(p => Math.max(0, p - 1))} disabled={postsPage === 0} className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
                                 <ChevronDown className="w-3.5 h-3.5 rotate-90" />
                               </button>
-                              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading">
-                                Page {postsPage + 1} of {totalPostsPages}
-                              </span>
-                              <button
-                                onClick={() => setPostsPage(p => Math.min(totalPostsPages - 1, p + 1))}
-                                disabled={postsPage >= totalPostsPages - 1}
-                                className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                              >
+                              <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading">Page {postsPage + 1} of {totalPostsPages}</span>
+                              <button onClick={() => setPostsPage(p => Math.min(totalPostsPages - 1, p + 1))} disabled={postsPage >= totalPostsPages - 1} className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors">
                                 <ChevronDown className="w-3.5 h-3.5 -rotate-90" />
                               </button>
                             </div>
@@ -1389,6 +1400,36 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                       )}
                     </div>
 
+                    {/* ── Social Accounts ── */}
+                    {activityAccounts.length > 0 && (
+                      <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden">
+                        <div className="flex items-center gap-2 px-3 py-2.5">
+                          <Link2 className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)]" />
+                          <span className="text-[11px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.85)] font-semibold">Channels</span>
+                          <span className="text-[10px] text-[rgba(255,255,255,0.35)] tabular-nums">{activityAccounts.length}</span>
+                        </div>
+                        <div className="border-t border-[rgba(255,255,255,0.05)] divide-y divide-[rgba(255,255,255,0.04)]">
+                          {activityAccounts.map(acc => (
+                            <div key={acc.id} className="flex items-center gap-2.5 px-3 py-2">
+                              <div className="shrink-0">
+                                {acc.provider === "linkedin" && <Linkedin className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />}
+                                {(acc.provider === "twitter" || acc.provider === "x") && <Twitter className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />}
+                                {acc.provider === "instagram" && <Instagram className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />}
+                                {!["linkedin","twitter","x","instagram"].includes(acc.provider) && <Globe className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />}
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <p className="text-[11px] text-white truncate">{acc.display_name || acc.username || acc.provider}</p>
+                                {acc.username && <p className="text-[9px] text-[rgba(255,255,255,0.45)]">@{acc.username}</p>}
+                              </div>
+                              <span className={`text-[9px] px-1.5 py-0.5 rounded font-heading uppercase tracking-wide shrink-0 ${
+                                acc.status === "active" ? "text-green-400 bg-green-500/10" : "text-red-400/70 bg-red-500/10"
+                              }`}>{acc.status === "active" ? "Live" : acc.status}</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
                     {/* Refresh */}
                     <div className="flex justify-center pb-2">
                       <button onClick={fetchActivityData} className="flex items-center gap-1.5 text-[10px] text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors">
@@ -1413,25 +1454,21 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
               </DialogContent>
             </Dialog>
 
-            {/* ── Post Detail Modal (using PostDetailPanel) ── */}
-            <Dialog open={!!selectedPost} onOpenChange={open => { if (!open) setSelectedPost(null); }}>
-              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-2xl w-full p-0">
-                {selectedPost && (
-                  <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
-                    <PostDetailPanel
-                      post={selectedPost}
-                      onClose={() => setSelectedPost(null)}
-                      onUpdate={handlePostUpdate}
-                      onDelete={handlePostDelete}
-                    />
-                  </Suspense>
-                )}
-              </DialogContent>
-            </Dialog>
+            {/* ── Post Detail Panel (fixed overlay — renders itself, no Dialog wrapper needed) ── */}
+            {selectedPost && (
+              <Suspense fallback={null}>
+                <PostDetailPanel
+                  post={selectedPost}
+                  onClose={() => setSelectedPost(null)}
+                  onUpdate={handlePostUpdate}
+                  onDelete={handlePostDelete}
+                />
+              </Suspense>
+            )}
 
             {/* ── Content Calendar Modal ── */}
             <Dialog open={calendarOpen} onOpenChange={setCalendarOpen}>
-              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-5xl w-full p-0">
+              <DialogContent className="!bg-[#0d0d0d] !border-[rgba(255,255,255,0.08)] !text-white overflow-hidden flex flex-col !max-w-[96vw] !w-[96vw] !h-[92vh] !max-h-[92vh] p-0">
                 <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[rgba(255,255,255,0.07)] shrink-0">
                   <p className="text-[13px] font-heading font-semibold text-white">Content Calendar</p>
                   <button onClick={() => setCalendarOpen(false)} className="p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all">
@@ -1737,11 +1774,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           ) : scheduledSubTab === "workflows" ? (
             /* ── CRM Workflows ── */
             <div className="p-3 space-y-2">
+              <Link href="/dashboard/leads?tab=workflows" className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all">
+                <Plus className="w-3 h-3" />New workflow
+              </Link>
               {crmWorkflows.length === 0 ? (
-                <div className="text-center py-16">
-                  <GitBranch className="w-10 h-10 mx-auto mb-4 text-[rgba(255,255,255,0.25)]" />
-                  <p className="text-sm text-[rgba(255,255,255,0.7)] font-heading font-medium">No CRM workflows</p>
-                  <p className="text-xs text-[rgba(255,255,255,0.5)] mt-1.5">Create workflows in the CRM section.</p>
+                <div className="text-center py-10">
+                  <GitBranch className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.2)]" />
+                  <p className="text-sm text-[rgba(255,255,255,0.6)] font-heading font-medium">No CRM workflows</p>
                 </div>
               ) : (
                 crmWorkflows.map(wf => (
@@ -1762,11 +1801,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           ) : scheduledSubTab === "automations" ? (
             /* ── Content Automations ── */
             <div className="p-3 space-y-2">
+              <Link href="/dashboard/content?tab=automations" className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all">
+                <Plus className="w-3 h-3" />New automation
+              </Link>
               {contentAutomations.length === 0 ? (
-                <div className="text-center py-16">
-                  <Zap className="w-10 h-10 mx-auto mb-4 text-[rgba(255,255,255,0.25)]" />
-                  <p className="text-sm text-[rgba(255,255,255,0.7)] font-heading font-medium">No content automations</p>
-                  <p className="text-xs text-[rgba(255,255,255,0.5)] mt-1.5">Create automation rules in the Content section.</p>
+                <div className="text-center py-10">
+                  <Zap className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.2)]" />
+                  <p className="text-sm text-[rgba(255,255,255,0.6)] font-heading font-medium">No content automations</p>
                 </div>
               ) : (
                 contentAutomations.map(rule => (

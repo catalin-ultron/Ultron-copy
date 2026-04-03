@@ -7,6 +7,7 @@ import { Department } from "@/lib/skills";
 import { Conversation } from "@/lib/supabase";
 import ChatInterface from "@/components/ChatInterface";
 import AgentActivitySidebar from "@/components/AgentActivitySidebar";
+import { PanelRightOpen } from "lucide-react";
 
 function ChatPageInner() {
   const searchParams = useSearchParams();
@@ -19,6 +20,13 @@ function ChatPageInner() {
   const [dispatchedAgent, setDispatchedAgent] = useState<{ agent: string; time: number } | null>(null);
   const [chatIsEmpty, setChatIsEmpty] = useState(true);
   const [builderActive, setBuilderActive] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setSidebarCollapsed(true);
+    window.addEventListener("ultron:collapse-sidebar", handler);
+    return () => window.removeEventListener("ultron:collapse-sidebar", handler);
+  }, []);
 
   const loadConversations = useCallback(async (uid: string, autoSelect?: boolean) => {
     const { data } = await supabase
@@ -104,10 +112,10 @@ function ChatPageInner() {
 
       {/* Right sidebar — live agent activity, expands for builder */}
       <div
-        className="shrink-0 overflow-hidden transition-all duration-500 ease-in-out"
+        className="shrink-0 overflow-hidden transition-all duration-500 ease-in-out relative"
         style={{
-          width: chatIsEmpty ? 0 : builderActive ? "50%" : 350,
-          opacity: chatIsEmpty ? 0 : 1,
+          width: chatIsEmpty || sidebarCollapsed ? 0 : builderActive ? "50%" : 350,
+          opacity: chatIsEmpty || sidebarCollapsed ? 0 : 1,
         }}
       >
         <AgentActivitySidebar
@@ -115,6 +123,17 @@ function ChatPageInner() {
           onBuilderActiveChange={setBuilderActive}
         />
       </div>
+
+      {/* Expand button — shown when sidebar is collapsed but chat is active */}
+      {sidebarCollapsed && !chatIsEmpty && (
+        <button
+          onClick={() => setSidebarCollapsed(false)}
+          className="fixed right-3 top-1/2 -translate-y-1/2 z-50 flex items-center justify-center w-7 h-14 rounded-lg bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.4)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-all shadow-lg"
+          title="Show panel"
+        >
+          <PanelRightOpen className="w-3.5 h-3.5" />
+        </button>
+      )}
     </div>
   );
 }
