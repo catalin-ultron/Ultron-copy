@@ -254,22 +254,28 @@ export const Card = ({
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
         transition={{ type: "spring", stiffness: 400, damping: 25 }}
-        className="relative flex h-[280px] w-[220px] flex-shrink-0 flex-col items-start justify-start overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-white/[0.03] to-white/[0.07]"
+        className="relative flex h-[280px] w-[220px] flex-shrink-0 flex-col items-start justify-start overflow-hidden rounded-2xl border border-white/[0.08]"
+        style={{
+          background: "radial-gradient(ellipse at center, rgba(218,78,36,0.10) 0%, transparent 70%), linear-gradient(to bottom, rgba(255,255,255,0.025) 0%, rgba(255,255,255,0.06) 100%)",
+        }}
       >
-        {/* Mouse spotlight — radial highlight following cursor */}
+        {/* Mouse spotlight — radial highlight following cursor (Linear hover pattern) */}
         <div
           className="pointer-events-none absolute inset-0 z-50 transition-opacity duration-300 rounded-2xl"
           style={{
             opacity: spotlight.visible ? 1 : 0,
-            background: `radial-gradient(180px circle at ${spotlight.x}px ${spotlight.y}px, rgba(218,78,36,0.08), transparent 70%)`,
+            background: `radial-gradient(200px circle at ${spotlight.x}px ${spotlight.y}px, rgba(218,78,36,0.12), transparent 70%)`,
           }}
         />
 
-        {/* 1px top-edge light line — glass catching light from above */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-40 h-px bg-gradient-to-r from-transparent via-white/[0.18] to-transparent" />
+        {/* Glass gradient shimmer — Linear glass-gradient pattern */}
+        <div className="pointer-events-none absolute inset-0 z-30 bg-gradient-to-b from-white/[0.05] via-transparent to-transparent" />
+
+        {/* 1px top-edge light line — top-lit glass border (Linear MainFeature pattern) */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-40 h-px bg-gradient-to-r from-transparent via-white/[0.22] to-transparent" />
 
         {/* Top gradient so text reads over SVG */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[55%] bg-gradient-to-b from-black/35 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-[60%] bg-gradient-to-b from-black/40 to-transparent" />
 
         {/* Text */}
         <div className="relative z-30 p-4">
