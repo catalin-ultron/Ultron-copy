@@ -17,19 +17,19 @@ function getSupabase() {
 export async function GET(req: NextRequest) {
   const supabase = getSupabase();
   const { data: { session } } = await supabase.auth.getSession();
-  if (!session) return NextResponse.redirect(`${APP_URL}/dashboard/content?error=unauthorized`);
+  if (!session) return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=unauthorized`);
 
   const code = req.nextUrl.searchParams.get("code");
   const state = req.nextUrl.searchParams.get("state");
-  if (!code || !state) return NextResponse.redirect(`${APP_URL}/dashboard/content?error=missing_params`);
+  if (!code || !state) return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=missing_params`);
 
   // Verify state
   const cookieStore = cookies();
   const oauthCookie = cookieStore.get("oauth_state");
-  if (!oauthCookie) return NextResponse.redirect(`${APP_URL}/dashboard/content?error=expired`);
+  if (!oauthCookie) return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=expired`);
   const saved = JSON.parse(oauthCookie.value);
   if (saved.state !== state || saved.provider !== "facebook") {
-    return NextResponse.redirect(`${APP_URL}/dashboard/content?error=state_mismatch`);
+    return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=state_mismatch`);
   }
   cookieStore.delete("oauth_state");
 
@@ -48,7 +48,7 @@ export async function GET(req: NextRequest) {
     if (!tokenRes.ok) {
       const err = await tokenRes.text();
       console.error("[Facebook OAuth] Token exchange failed:", err);
-      return NextResponse.redirect(`${APP_URL}/dashboard/content?error=token_failed`);
+      return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=token_failed`);
     }
     const tokens = await tokenRes.json();
 
@@ -85,9 +85,9 @@ export async function GET(req: NextRequest) {
       scopes: ["pages_manage_posts", "pages_read_engagement", "pages_read_user_content", "pages_show_list"],
     });
 
-    return NextResponse.redirect(`${APP_URL}/dashboard/content?connected=facebook`);
+    return NextResponse.redirect(`${APP_URL}/dashboard/chat?connected=facebook`);
   } catch (err) {
     console.error("[Facebook OAuth] Error:", err);
-    return NextResponse.redirect(`${APP_URL}/dashboard/content?error=facebook_failed`);
+    return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=facebook_failed`);
   }
 }

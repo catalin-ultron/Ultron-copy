@@ -111,28 +111,31 @@ function ChatPageInner() {
       </div>
 
       {/* Right sidebar — live agent activity, expands for builder */}
-      <div
-        className="shrink-0 overflow-hidden transition-[width,opacity] duration-300 ease-out relative"
-        style={{
-          width: chatIsEmpty || sidebarCollapsed ? 0 : builderActive ? "50%" : 350,
-          opacity: chatIsEmpty || sidebarCollapsed ? 0 : 1,
-        }}
-      >
-        <AgentActivitySidebar
-          dispatchedAgent={dispatchedAgent as { agent: "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE"; time: number } | null}
-          onBuilderActiveChange={setBuilderActive}
-        />
-      </div>
-
-      {/* Expand button — shown when sidebar is collapsed but chat is active */}
-      {sidebarCollapsed && !chatIsEmpty && (
-        <button
-          onClick={() => setSidebarCollapsed(false)}
-          className="fixed right-3 top-4 z-50 flex items-center justify-center w-7 h-8 rounded-lg bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.4)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-all shadow-lg"
-          title="Show panel"
+      {!chatIsEmpty && (
+        <div
+          className="shrink-0 border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] transition-[width] duration-300 ease-out relative overflow-hidden"
+          style={{
+            width: sidebarCollapsed ? 36 : builderActive ? "50%" : 350,
+          }}
         >
-          <PanelRightOpen className="w-3.5 h-3.5" />
-        </button>
+          {sidebarCollapsed ? (
+            /* Collapsed strip — just the expand button at the top */
+            <div className="flex flex-col items-center pt-[9px]">
+              <button
+                onClick={() => setSidebarCollapsed(false)}
+                className="flex items-center justify-center p-1.5 rounded-md text-[rgba(255,255,255,0.35)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
+                title="Show panel"
+              >
+                <PanelRightOpen className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <AgentActivitySidebar
+              dispatchedAgent={dispatchedAgent as { agent: "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE"; time: number } | null}
+              onBuilderActiveChange={setBuilderActive}
+            />
+          )}
+        </div>
       )}
     </div>
   );

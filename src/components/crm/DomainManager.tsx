@@ -25,7 +25,7 @@ interface Domain {
 }
 
 const labelClass =
-  "text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold";
+  "text-[10px] text-[rgba(255,255,255,0.6)] uppercase tracking-wider font-heading font-semibold";
 const inputClass =
   "w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm placeholder:text-[rgba(255,255,255,0.30)] focus:outline-none focus:border-[rgba(255,255,255,0.25)] transition-colors";
 
@@ -147,20 +147,16 @@ export default function DomainManager() {
   }, [fetchDomains]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <p className="text-sm text-[rgba(255,255,255,0.60)]">
-            Verify your sending domains to send emails from your own address via Brevo.
-          </p>
-        </div>
-      </div>
+      <p className="text-[12px] text-[rgba(255,255,255,0.50)] leading-relaxed">
+        Verify your sending domains to send emails from your own address via Brevo.
+      </p>
 
       {/* Add domain form */}
       <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[rgba(255,255,255,0.02)]">
         <label className={labelClass}>Add Sending Domain</label>
-        <div className="flex items-center gap-3 mt-2">
+        <div className="flex items-center gap-2 mt-2">
           <input
             type="text"
             value={newDomain}
@@ -200,11 +196,11 @@ export default function DomainManager() {
           <Loader2 className="w-5 h-5 animate-spin text-[rgba(255,255,255,0.60)]" />
         </div>
       ) : domains.length === 0 ? (
-        <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
-          <Globe className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
-          <h2 className="text-lg font-heading font-semibold text-white mb-2">No domains configured</h2>
-          <p className="text-[rgba(255,255,255,0.60)] text-sm max-w-md mx-auto">
-            Add your sending domain to start sending emails from your own address. DNS verification is required.
+        <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-8 text-center">
+          <Globe className="w-7 h-7 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
+          <p className="text-[13px] font-heading font-semibold text-white mb-1.5">No domains configured</p>
+          <p className="text-[12px] text-[rgba(255,255,255,0.45)] max-w-xs mx-auto">
+            Add a sending domain above to start. DNS verification is required.
           </p>
         </div>
       ) : (

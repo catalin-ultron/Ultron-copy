@@ -789,7 +789,7 @@ export default function BrainGraph() {
           {ultronDropdownOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setUltronDropdownOpen(false)} />
-              <div className="absolute top-full left-0 mt-1 w-56 bg-[#1e1e1e] border border-[rgba(255,255,255,0.08)] rounded-xl shadow-2xl z-30 py-2">
+              <div className="absolute top-full left-0 mt-1 w-56 bg-[#1e1e1e] border border-[rgba(255,255,255,0.08)] rounded-xl shadow-2xl z-[200] py-2">
                 <p className="px-3 pb-1.5 text-[9px] uppercase tracking-widest text-[rgba(255,255,255,0.25)] font-heading">
                   Knowledge Base
                 </p>

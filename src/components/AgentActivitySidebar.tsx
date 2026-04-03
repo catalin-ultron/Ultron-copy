@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
-import Link from "next/link";
 import { supabase } from "@/lib/supabase";
 
 const BuilderCanvas = lazy(() => import("@/components/BuilderCanvas"));
@@ -372,7 +371,10 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [activityChannelsOpen, setActivityChannelsOpen] = useState(true);
-  const [workflowBuilderOpen, setWorkflowBuilderOpen] = useState(false);
+  const [showCreateWorkflow, setShowCreateWorkflow] = useState(false);
+  const [showCreateAutomation, setShowCreateAutomation] = useState(false);
+  const [newAutomation, setNewAutomation] = useState({ name: "", trigger_type: "post_published", action_type: "send_report" });
+  const [automationSaving, setAutomationSaving] = useState(false);
   const [editingWorkflow, setEditingWorkflow] = useState<CrmWorkflow | null>(null);
 
   const fetchActivityData = useCallback(async () => {
@@ -475,7 +477,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
       } else {
         await supabase.from("crm_workflows").insert({ ...wf, user_id: userId });
       }
-      setWorkflowBuilderOpen(false);
+      setShowCreateWorkflow(false);
       setEditingWorkflow(null);
       fetchScheduledExtra();
     } catch { /* ignore */ }
@@ -880,7 +882,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   return (
     <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
       {/* ─── Top-level tab bar ─── */}
-      <div className="px-2 py-1.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0">
+      <div className="px-2 py-2 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0">
         {/* Minimize / collapse button */}
         <button
           onClick={() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ultron:collapse-sidebar")); }}
@@ -1644,26 +1646,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             </Dialog>
 
 
-            {/* ── Workflow Builder Modal ── */}
-            <Dialog open={workflowBuilderOpen} onOpenChange={open => { if (!open) { setWorkflowBuilderOpen(false); setEditingWorkflow(null); } }}>
-              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-2xl w-full p-0">
-                <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[rgba(255,255,255,0.07)] shrink-0">
-                  <p className="text-[13px] font-heading font-semibold text-white">{editingWorkflow ? "Edit Workflow" : "New Workflow"}</p>
-                  <button onClick={() => { setWorkflowBuilderOpen(false); setEditingWorkflow(null); }} className="p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all">
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                <div className="flex-1 overflow-y-auto min-h-0">
-                  <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
-                    <WorkflowBuilder
-                      workflow={editingWorkflow || undefined}
-                      onSave={handleSaveWorkflow}
-                      onCancel={() => { setWorkflowBuilderOpen(false); setEditingWorkflow(null); }}
-                    />
-                  </Suspense>
-                </div>
-              </DialogContent>
-            </Dialog>
           </>
         );
       })()}
@@ -1692,7 +1674,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
       {panelTab === "scheduled" && (
         <div className="flex-1 flex flex-col overflow-hidden">
           {/* Sub-tab bar — underline style, same visual weight as main tab bar */}
-          {!showCreateTask && !editingTask && (
+          {!showCreateTask && !editingTask && !showCreateWorkflow && !showCreateAutomation && (
             <div className="flex shrink-0 border-b border-[rgba(255,255,255,0.06)]">
               {(["tasks", "workflows", "automations"] as const).map(sub => (
                 <button
@@ -1714,7 +1696,84 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             </div>
           )}
           <div className="flex-1 overflow-y-auto">
-          {showCreateTask || editingTask ? (
+          {showCreateWorkflow ? (
+            /* ── Workflow Builder (inline) ── */
+            <div className="flex flex-col h-full">
+              <div className="flex items-center gap-2 px-3 py-2 border-b border-[rgba(255,255,255,0.05)] shrink-0">
+                <button
+                  onClick={() => { setShowCreateWorkflow(false); setEditingWorkflow(null); }}
+                  className="flex items-center gap-1 text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+                >
+                  <ChevronRight className="w-3 h-3 rotate-180" />
+                  Back to workflows
+                </button>
+              </div>
+              <div className="flex-1 overflow-y-auto min-h-0">
+                <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-5 h-5 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
+                  <WorkflowBuilder
+                    workflow={editingWorkflow || undefined}
+                    onSave={handleSaveWorkflow}
+                    onCancel={() => { setShowCreateWorkflow(false); setEditingWorkflow(null); }}
+                  />
+                </Suspense>
+              </div>
+            </div>
+          ) : showCreateAutomation ? (
+            /* ── New Automation (inline) ── */
+            <div className="p-4 space-y-4">
+              <div className="flex items-center justify-between">
+                <button
+                  onClick={() => { setShowCreateAutomation(false); setNewAutomation({ name: "", trigger_type: "post_published", action_type: "send_report" }); }}
+                  className="flex items-center gap-1 text-[11px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+                >
+                  <ChevronRight className="w-3 h-3 rotate-180" />
+                  All automations
+                </button>
+              </div>
+              <h3 className="text-[13px] font-heading font-semibold text-white">New automation</h3>
+              <div>
+                <label className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold block mb-1.5">Name</label>
+                <input type="text" value={newAutomation.name} onChange={e => setNewAutomation(p => ({ ...p, name: e.target.value }))} placeholder="e.g., Auto-schedule on publish" className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.15)]" />
+              </div>
+              <div>
+                <label className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold block mb-1.5">When</label>
+                <select value={newAutomation.trigger_type} onChange={e => setNewAutomation(p => ({ ...p, trigger_type: e.target.value }))} className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white focus:outline-none focus:border-[rgba(255,255,255,0.15)] appearance-none">
+                  <option value="post_created">Post created</option>
+                  <option value="post_published">Post published</option>
+                  <option value="post_scheduled">Post scheduled</option>
+                  <option value="engagement_threshold">Engagement threshold reached</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold block mb-1.5">Then</label>
+                <select value={newAutomation.action_type} onChange={e => setNewAutomation(p => ({ ...p, action_type: e.target.value }))} className="w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[12px] text-white focus:outline-none focus:border-[rgba(255,255,255,0.15)] appearance-none">
+                  <option value="send_report">Send performance report</option>
+                  <option value="auto_reschedule">Auto-reschedule post</option>
+                  <option value="notify_slack">Send Slack notification</option>
+                  <option value="archive_post">Archive post</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-2 pt-2">
+                <button onClick={() => { setShowCreateAutomation(false); setNewAutomation({ name: "", trigger_type: "post_published", action_type: "send_report" }); }} className="px-3 py-1.5 text-[11px] text-[rgba(255,255,255,0.6)] hover:text-white rounded-lg border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.15)] transition-all">Cancel</button>
+                <button
+                  disabled={automationSaving || !newAutomation.name.trim()}
+                  onClick={async () => {
+                    setAutomationSaving(true);
+                    try {
+                      await fetch("/api/content/automations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newAutomation) });
+                      setShowCreateAutomation(false);
+                      setNewAutomation({ name: "", trigger_type: "post_published", action_type: "send_report" });
+                      fetchScheduledExtra();
+                    } catch { /* ignore */ }
+                    setAutomationSaving(false);
+                  }}
+                  className="px-4 py-1.5 text-[11px] font-medium text-white bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] rounded-lg border border-[rgba(255,255,255,0.1)] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {automationSaving ? "Saving..." : "Create"}
+                </button>
+              </div>
+            </div>
+          ) : showCreateTask || editingTask ? (
             /* ── Create / Edit form ── */
             <div className="p-4 space-y-4">
               <div className="flex items-center justify-between">
@@ -1859,15 +1918,19 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             /* ── CRM Workflows ── */
             <div className="p-3 space-y-2">
               <button
-                onClick={() => { setEditingWorkflow(null); setWorkflowBuilderOpen(true); }}
+                onClick={() => { setEditingWorkflow(null); setShowCreateWorkflow(true); }}
                 className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all"
               >
                 <Plus className="w-3 h-3" />New workflow
               </button>
               {crmWorkflows.length === 0 ? (
-                <div className="text-center py-10">
+                <div className="text-center py-12">
                   <GitBranch className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.2)]" />
-                  <p className="text-sm text-[rgba(255,255,255,0.6)] font-heading font-medium">No CRM workflows</p>
+                  <p className="text-sm text-[rgba(255,255,255,0.7)] font-heading font-medium">No CRM workflows</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] mt-1.5 mb-4">Automate your lead and deal pipeline.</p>
+                  <button onClick={() => { setEditingWorkflow(null); setShowCreateWorkflow(true); }} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] text-[rgba(255,255,255,0.6)] border border-[rgba(255,255,255,0.1)] rounded-lg hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-all">
+                    <Plus className="w-3 h-3" />Create workflow
+                  </button>
                 </div>
               ) : (
                 crmWorkflows.map(wf => (
@@ -1888,13 +1951,20 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           ) : scheduledSubTab === "automations" ? (
             /* ── Content Automations ── */
             <div className="p-3 space-y-2">
-              <Link href="/dashboard/content" target="_blank" className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all">
-                <Plus className="w-3 h-3" />New automation ↗
-              </Link>
+              <button
+                onClick={() => setShowCreateAutomation(true)}
+                className="w-full flex items-center gap-1.5 px-3 py-2 text-[11px] text-[rgba(255,255,255,0.5)] border border-dashed border-[rgba(255,255,255,0.08)] rounded-lg hover:bg-[rgba(255,255,255,0.03)] hover:text-white hover:border-[rgba(255,255,255,0.15)] transition-all"
+              >
+                <Plus className="w-3 h-3" />New automation
+              </button>
               {contentAutomations.length === 0 ? (
-                <div className="text-center py-10">
+                <div className="text-center py-12">
                   <Zap className="w-8 h-8 mx-auto mb-3 text-[rgba(255,255,255,0.2)]" />
-                  <p className="text-sm text-[rgba(255,255,255,0.6)] font-heading font-medium">No content automations</p>
+                  <p className="text-sm text-[rgba(255,255,255,0.7)] font-heading font-medium">No content automations</p>
+                  <p className="text-xs text-[rgba(255,255,255,0.45)] mt-1.5 mb-4">Auto-trigger actions based on your posts.</p>
+                  <button onClick={() => setShowCreateAutomation(true)} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] text-[rgba(255,255,255,0.6)] border border-[rgba(255,255,255,0.1)] rounded-lg hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-all">
+                    <Plus className="w-3 h-3" />Create automation
+                  </button>
                 </div>
               ) : (
                 contentAutomations.map(rule => (
@@ -2099,15 +2169,9 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
               <p className="text-sm text-[rgba(255,255,255,0.7)] font-heading font-medium">
                 No canvases yet
               </p>
-              <p className="text-xs text-[rgba(255,255,255,0.5)] mt-1.5 mb-5">
+              <p className="text-xs text-[rgba(255,255,255,0.5)] mt-1.5">
                 Visual canvases generated by Ultron will render here.
               </p>
-              <Link
-                href="/canvas-demo"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] text-[rgba(255,255,255,0.6)] border border-[rgba(255,255,255,0.1)] rounded-lg hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-all"
-              >
-                See Examples
-              </Link>
             </div>
           ) : (
             <div className="p-4 space-y-6">
@@ -2117,12 +2181,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                   {deliverables.length} canvas{deliverables.length !== 1 ? "es" : ""}
                 </span>
                 <div className="flex items-center gap-3">
-                  <Link
-                    href="/canvas-demo"
-                    className="text-xs text-[#DA4E24] hover:text-[#E8633D] transition-colors font-medium"
-                  >
-                    See Examples
-                  </Link>
                   <button
                     onClick={() => setCanvasFullscreen(true)}
                     className="flex items-center gap-1.5 text-xs text-[rgba(255,255,255,0.7)] hover:text-white transition-colors font-medium"
