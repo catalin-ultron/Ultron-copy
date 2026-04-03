@@ -7,7 +7,7 @@ import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownConte
 import {
   Search, Plus, ChevronDown,
   Brain, HardDrive, X, Maximize2, Minimize2,
-  Database, Bookmark, Loader2, Clock, Eye, PencilLine,
+  Database, Bookmark, Loader2, Eye, PencilLine,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
