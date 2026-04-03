@@ -12,7 +12,6 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
-import UltronOnboarding from "@/components/UltronOnboarding";
 import ClaudeCodeMessage from "@/components/ClaudeCodeMessage";
 import type { ToolEvent } from "@/components/ClaudeCodeMessage";
 import TemplatePicker, { substituteVariables, TemplateVariable } from "@/components/TemplatePicker";
@@ -908,6 +907,43 @@ const STREAMING_MESSAGES = [
 ];
 
 // ── Category pills for empty state (Claude-style) ────────────────────────────
+const CATEGORY_PILLS: { icon: React.ComponentType<{ className?: string }>; label: string; prompt: string; suggestions: { label: string; prompt: string }[] }[] = [
+  { icon: Search, label: "Research", prompt: "Research ", suggestions: [
+    { label: "Research competitors in my industry", prompt: "Research my top competitors. Identify their positioning, pricing models, key differentiators, recent funding, and any weaknesses I can exploit. Present findings in a comparison table." },
+    { label: "Find market trends for my niche", prompt: "Analyze current market trends in my industry. Include emerging technologies, shifting buyer behaviors, regulatory changes, and growth opportunities I should capitalize on. Back it up with data." },
+    { label: "Analyze a company before outreach", prompt: "I want to research a specific company before reaching out. Help me find their tech stack, recent news, hiring patterns, leadership changes, and potential pain points so I can personalize my approach." },
+    { label: "Research buying signals for my ICP", prompt: "Identify the top buying signals that indicate my ideal customer is ready to purchase. Include digital signals (job postings, tech adoption, funding rounds) and behavioral signals (content engagement, event attendance)." },
+    { label: "Find industry reports and data", prompt: "Find the most relevant and recent industry reports, market research, and data sources for my niche. Summarize key takeaways and link to sources I can reference in my content and sales conversations." },
+  ]},
+  { icon: Crosshair, label: "Prospect", prompt: "Find leads ", suggestions: [
+    { label: "Find decision-makers at target companies", prompt: "Help me identify the right decision-makers and stakeholders at my target companies. I need names, titles, LinkedIn profiles, and the best channels to reach them based on my ICP." },
+    { label: "Build a lead list for my ICP", prompt: "Build a qualified lead list of 20 companies that match my ideal customer profile. For each, include company name, industry, size, key contact, and why they're a good fit." },
+    { label: "Identify high-intent prospects", prompt: "Analyze signals to find prospects that are most likely to buy right now. Look for companies showing intent through hiring, tech changes, funding events, or content engagement patterns." },
+    { label: "Find companies hiring for roles I sell to", prompt: "Find companies actively hiring for roles related to my product or service. These hiring signals indicate budget allocation and pain points I can address. List companies with job posting details." },
+    { label: "Score and prioritize my existing leads", prompt: "Help me score and prioritize my current leads based on fit, intent, and engagement. Create a tiered ranking system so I know exactly who to focus on first and why." },
+  ]},
+  { icon: Mail, label: "Outreach", prompt: "Draft an outreach sequence ", suggestions: [
+    { label: "Write a cold email sequence", prompt: "Write a 3-step cold email sequence for my ICP. Each email should be under 120 words, personalized, and focused on a specific pain point. Include subject lines with high open-rate potential." },
+    { label: "Create a LinkedIn connection message", prompt: "Draft 3 LinkedIn connection request messages and follow-up sequences. Keep them conversational, non-salesy, and focused on starting a genuine dialogue. Include variations for different buyer personas." },
+    { label: "Draft a follow-up after no response", prompt: "Write 3 creative follow-up emails for prospects who haven't responded. Each should take a different angle — add value, create urgency, or try a pattern interrupt. Keep them short and human." },
+    { label: "Write a re-engagement email for cold leads", prompt: "Create a re-engagement email sequence for leads that went cold. Use a mix of value-add content, new developments, and soft CTAs to restart the conversation without being pushy." },
+    { label: "Create a multi-channel outreach cadence", prompt: "Design a 2-week multi-channel outreach cadence combining email, LinkedIn, and phone. Map out the exact sequence, timing, and messaging for each touchpoint with my ICP in mind." },
+  ]},
+  { icon: Activity, label: "Content", prompt: "Write a LinkedIn post ", suggestions: [
+    { label: "Write a thought leadership post", prompt: "Write a LinkedIn post that positions me as a thought leader in my space. Pick a contrarian take or insight from my industry and craft it into an engaging, scroll-stopping post with a strong hook." },
+    { label: "Create a content calendar for this month", prompt: "Build a 4-week content calendar for my brand. Include post topics, formats (carousel, text, video), target audience for each, and key CTAs. Align everything with my business goals and ICP." },
+    { label: "Draft a case study from a recent win", prompt: "Help me write a compelling case study. Structure it as: challenge the client faced, solution we provided, specific results with numbers, and a quotable takeaway. Make it concise enough for LinkedIn and detailed enough for the website." },
+    { label: "Write an engaging newsletter intro", prompt: "Draft 3 newsletter intro variations for my next send. Each should hook the reader in the first line, preview the value inside, and feel personal — not corporate. Match my brand voice." },
+    { label: "Create a carousel post outline", prompt: "Outline a 10-slide LinkedIn carousel on a topic relevant to my ICP. Include the hook slide, key points per slide, and a strong CTA on the final slide. Make it educational and shareable." },
+  ]},
+  { icon: Target, label: "Strategize", prompt: "Help me build a strategy ", suggestions: [
+    { label: "Build a go-to-market strategy", prompt: "Help me build a comprehensive go-to-market strategy. Cover target market definition, positioning, channel strategy, pricing approach, launch timeline, and key metrics to track. Be specific to my business context." },
+    { label: "Create a quarterly sales plan", prompt: "Create a detailed 90-day sales plan with weekly milestones. Include pipeline targets, outreach volume, conversion benchmarks, and specific actions I need to take each week to hit my revenue goal." },
+    { label: "Design my ideal customer profile", prompt: "Help me define and refine my ideal customer profile from scratch. Walk me through firmographics, demographics, psychographics, buying triggers, objections, and the channels where they spend time." },
+    { label: "Plan a product launch campaign", prompt: "Design a product launch campaign plan covering pre-launch buzz, launch day execution, and post-launch follow-up. Include email sequences, social content, partner activations, and PR angles." },
+    { label: "Develop a competitive positioning strategy", prompt: "Help me craft a competitive positioning strategy. Analyze where I sit vs. competitors, identify my unique wedge, and create messaging frameworks that highlight my advantages for each buyer persona." },
+  ]},
+];
 
 // ── Markdown renderer for assistant messages ────────────────────────────────
 
@@ -1307,6 +1343,7 @@ export default function ChatInterface({
   /** Tool context menu (right-click on connected tool) */
   const [toolContextMenu, setToolContextMenu] = useState<string | null>(null);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
+  const [activePill, setActivePill] = useState<string | null>(null);
   const [canvasOpen, setCanvasOpen] = useState(false);
   const [showAssessment, setShowAssessment] = useState(false);
   const [usedChipMsgIds, setUsedChipMsgIds] = useState<Set<string>>(new Set());
@@ -2724,7 +2761,87 @@ export default function ChatInterface({
       <div ref={scrollContainerRef} className={cn("flex-1 min-h-0 overflow-y-auto px-6", isEmpty ? "flex flex-col justify-end" : "py-8")}>
         {isEmpty ? (
           <div className="max-w-3xl mx-auto w-full pb-4">
-            <UltronOnboarding firstName={firstName} />
+            {/* Spinning Ultron logo */}
+            <div className="flex justify-center mb-8">
+              <Image
+                src="/logo.png"
+                alt="Ultron"
+                width={80}
+                height={80}
+                className="animate-logo-spin rounded-2xl"
+              />
+            </div>
+
+            <h1 className="text-3xl font-heading font-semibold text-white tracking-tight mb-4 text-center">
+              {firstName ? `${firstName}, what are you working on?` : "What are you working on?"}
+            </h1>
+
+            {/* Pills row */}
+            <div className="flex items-center justify-center gap-2 mb-3">
+              {CATEGORY_PILLS.map(pill => {
+                const Icon = pill.icon;
+                const isActive = activePill === pill.label;
+                return (
+                  <button
+                    key={pill.label}
+                    onClick={() => setActivePill(isActive ? null : pill.label)}
+                    className={cn(
+                      "flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-all text-xs",
+                      isActive
+                        ? "border-[rgba(255,255,255,0.25)] text-white bg-[rgba(255,255,255,0.08)]"
+                        : "border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.6)] hover:text-white hover:border-[rgba(255,255,255,0.2)] hover:bg-[rgba(255,255,255,0.04)]"
+                    )}
+                  >
+                    <Icon className="w-3 h-3" />
+                    {pill.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Suggestion dropdown — appears when a pill is active */}
+            {activePill && (() => {
+              const pill = CATEGORY_PILLS.find(p => p.label === activePill);
+              if (!pill) return null;
+              const Icon = pill.icon;
+              return (
+                <div className="mb-3 border border-[rgba(255,255,255,0.08)] rounded-xl bg-[rgba(255,255,255,0.02)] overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-2.5">
+                    <div className="flex items-center gap-2 text-[rgba(255,255,255,0.4)]">
+                      <Icon className="w-3.5 h-3.5" />
+                      <span className="text-xs font-medium">{pill.label}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setActivePill(null)}
+                      className="text-[rgba(255,255,255,0.3)] hover:text-[rgba(255,255,255,0.6)] transition-colors"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="border-t border-[rgba(255,255,255,0.06)]">
+                    {pill.suggestions.map((suggestion, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => {
+                          setInput(suggestion.prompt);
+                          setActivePill(null);
+                          setTimeout(() => {
+                            textareaRef.current?.focus();
+                            autoResizeTextarea();
+                          }, 0);
+                        }}
+                        className="w-full flex items-center justify-between px-4 py-2.5 text-left text-sm text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
+                      >
+                        <span>{suggestion.label}</span>
+                        <ArrowRight className="w-3.5 h-3.5 opacity-0 group-hover:opacity-100 transition-opacity text-[rgba(255,255,255,0.3)]" />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Onboarding wizard trigger — only show if not dismissed */}
             {!profileData?.onboarding_wizard_dismissed && (
