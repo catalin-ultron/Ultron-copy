@@ -14,6 +14,7 @@
  *   TASK_TIMEOUT_MS    (default: 300000 = 5 min)
  *   MCP_TIMEOUT_MS     (default: 30000, passed as MCP_TIMEOUT to sandbox)
  *   SCENARIO           (simple | medium | complex, default: medium)
+ *   ENABLE_TOOL_SEARCH (true | auto | auto:N — bypasses third-party disable gate)
  */
 
 import { Sandbox } from "@e2b/code-interpreter";
@@ -24,6 +25,7 @@ const TEMPLATE = process.env.E2B_TEMPLATE_ID || "ultron-claude-code";
 const TASK_TIMEOUT = parseInt(process.env.TASK_TIMEOUT_MS || "300000", 10); // 5 min
 const MCP_TIMEOUT = process.env.MCP_TIMEOUT_MS || "10000"; // 10s for MCP connections
 const SCENARIO = process.env.SCENARIO || "medium";
+const TOOL_SEARCH = process.env.ENABLE_TOOL_SEARCH || ""; // empty = auto-disabled for third-party
 
 if (!E2B_API_KEY || !KIMI_API_KEY) {
   console.error("Missing E2B_API_KEY or KIMI_API_KEY");
@@ -89,6 +91,7 @@ async function main() {
   console.log(`Scenario:    ${SCENARIO}`);
   console.log(`Task:        ${TASK.slice(0, 80)}...`);
   console.log(`Timeout:     ${TASK_TIMEOUT / 1000}s (task) / ${MCP_TIMEOUT / 1000}s (MCP connect)`);
+  console.log(`Tool search: ${TOOL_SEARCH || "disabled (default for third-party)"}`);
   console.log(`MCPs:        ${Object.keys(mcpServers).join(", ")}`);
   console.log(`Max turns:   15`);
   console.log();
@@ -123,6 +126,7 @@ async function main() {
       `CI=1 IS_SANDBOX=1`,
       `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`,
       `MCP_TIMEOUT=${MCP_TIMEOUT}`,
+      ...(TOOL_SEARCH ? [`ENABLE_TOOL_SEARCH=${TOOL_SEARCH}`] : []),
       `claude --print --verbose --dangerously-skip-permissions`,
       `--output-format stream-json --max-turns 15`,
       `"$(cat /tmp/task.txt)" < /dev/null 2>&1`,
