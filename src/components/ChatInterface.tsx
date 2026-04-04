@@ -1363,9 +1363,27 @@ export default function ChatInterface({
       localStorage.setItem("ultron:connected-integrations", JSON.stringify(toStore));
     } catch { /* ignore */ }
   }, [connectedIntegrations]);
-  /** Active branch created by sandbox for current task */
-  const [activeBranch, setActiveBranch] = useState<{ branch: string; baseBranch: string; repo: string } | null>(null);
-  const [diffStats, setDiffStats] = useState<{ added: number; removed: number } | null>(null);
+  /** Active branch created by sandbox for current task — persisted to sessionStorage */
+  const [activeBranch, setActiveBranch] = useState<{ branch: string; baseBranch: string; repo: string } | null>(() => {
+    if (typeof window === "undefined") return null;
+    try { const s = sessionStorage.getItem("ultron:active-branch"); return s ? JSON.parse(s) : null; } catch { return null; }
+  });
+  const [diffStats, setDiffStats] = useState<{ added: number; removed: number } | null>(() => {
+    if (typeof window === "undefined") return null;
+    try { const s = sessionStorage.getItem("ultron:diff-stats"); return s ? JSON.parse(s) : null; } catch { return null; }
+  });
+  useEffect(() => {
+    try {
+      if (activeBranch) sessionStorage.setItem("ultron:active-branch", JSON.stringify(activeBranch));
+      else sessionStorage.removeItem("ultron:active-branch");
+    } catch { /* ignore */ }
+  }, [activeBranch]);
+  useEffect(() => {
+    try {
+      if (diffStats) sessionStorage.setItem("ultron:diff-stats", JSON.stringify(diffStats));
+      else sessionStorage.removeItem("ultron:diff-stats");
+    } catch { /* ignore */ }
+  }, [diffStats]);
   /** Preview URL for Builder View iframe — state kept for potential future use */
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [sandboxPreviewUrl, setSandboxPreviewUrl] = useState<string | null>(null);
@@ -3296,83 +3314,90 @@ export default function ChatInterface({
                   {/* GitHub repo picker trigger */}
                   {connectedIntegrations.has("github") ? (
                     <div className="flex items-center gap-2 flex-1 min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => { setRepoPickerOpen(p => !p); setRepoSearch(""); setCreatePrOpen(false); }}
-                        className={cn(
-                          "flex items-center gap-1.5 text-sm transition-colors",
-                          repoPickerOpen ? "text-white" : selectedRepo ? "text-white" : "text-[rgba(255,255,255,0.5)] hover:text-white"
-                        )}
-                      >
-                        <GitBranch className="w-3.5 h-3.5" />
-                        {selectedRepo
-                          ? <><span className="font-medium">{selectedRepo.split("/")[1]}</span>{selectedBranch && selectedBranch !== githubRepos.find(r => r.full_name === selectedRepo)?.default_branch && <span className="text-[rgba(255,255,255,0.4)] font-normal">:{selectedBranch}</span>}</>
-                          : githubRepos.length === 0
-                            ? <span>Loading repos...</span>
-                            : <span>Select repo</span>
-                        }
-                      </button>
-                      {selectedRepo && (
+                      {/* When active branch exists: show ONLY branch info (like Claude Code web) */}
+                      {activeBranch ? (
                         <>
+                          <GitBranch className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] shrink-0" />
+                          <span className="text-sm font-medium text-[rgba(255,255,255,0.5)]">{activeBranch.baseBranch}</span>
+                          <span className="text-sm text-[rgba(255,255,255,0.3)]">←</span>
+                          <span className="text-sm font-medium text-white">{activeBranch.branch}</span>
+                          {diffStats && (
+                            <button
+                              type="button"
+                              onClick={() => window.open(`https://github.com/${activeBranch.repo}/compare/${activeBranch.baseBranch}...${activeBranch.branch}`, "_blank")}
+                              className="flex items-center gap-1 px-2 py-0.5 rounded-md text-sm font-medium bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.18)] transition-colors"
+                              title="View diff on GitHub"
+                            >
+                              <span className="text-green-400">+{diffStats.added}</span>
+                              <span className="text-[rgba(255,255,255,0.2)] mx-0.5"> </span>
+                              <span className="text-red-400">-{diffStats.removed}</span>
+                            </button>
+                          )}
                           <button
                             type="button"
-                            onClick={() => { setSelectedRepo(null); setSelectedBranch(null); setActiveBranch(null); setDiffStats(null); }}
-                            className="text-[rgba(255,255,255,0.25)] hover:text-white transition-colors text-base leading-none"
+                            onClick={() => { setActiveBranch(null); setDiffStats(null); }}
+                            className="text-[rgba(255,255,255,0.2)] hover:text-white transition-colors text-base leading-none"
                           >
                             &times;
                           </button>
-
-                          {/* Branch + diff pill — inline in configs row */}
-                          {activeBranch && (
-                            <>
-                              <span className="text-[rgba(255,255,255,0.2)] text-sm">·</span>
-                              <div className="flex items-center gap-1.5 text-sm font-medium">
-                                <span className="text-[rgba(255,255,255,0.45)]">{activeBranch.baseBranch}</span>
-                                <span className="text-[rgba(255,255,255,0.25)]">←</span>
-                                <span className="text-white">{activeBranch.branch}</span>
-                              </div>
-                              {diffStats && (
-                                <button
-                                  type="button"
-                                  onClick={() => window.open(`https://github.com/${activeBranch.repo}/compare/${activeBranch.baseBranch}...${activeBranch.branch}`, "_blank")}
-                                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-mono bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.18)] transition-colors"
-                                  title="View diff on GitHub"
-                                >
-                                  <span className="text-green-400">+{diffStats.added}</span>
-                                  <span className="text-[rgba(255,255,255,0.2)] mx-0.5"> </span>
-                                  <span className="text-red-400">-{diffStats.removed}</span>
-                                </button>
-                              )}
-                            </>
-                          )}
-
-                          <div className="flex-1" />
-
-                          <div className="relative">
+                        </>
+                      ) : (
+                        /* No active branch: show repo picker */
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => { setRepoPickerOpen(p => !p); setRepoSearch(""); setCreatePrOpen(false); setBranchPickerRepo(null); }}
+                            className={cn(
+                              "flex items-center gap-1.5 text-sm font-medium transition-colors",
+                              repoPickerOpen ? "text-white" : selectedRepo ? "text-white" : "text-[rgba(255,255,255,0.5)] hover:text-white"
+                            )}
+                          >
+                            <GitBranch className="w-3.5 h-3.5" />
+                            {selectedRepo
+                              ? <span>{selectedRepo.split("/")[1]}{selectedBranch && selectedBranch !== githubRepos.find(r => r.full_name === selectedRepo)?.default_branch ? <span className="text-[rgba(255,255,255,0.45)] font-normal"> :{selectedBranch}</span> : null}</span>
+                              : <span className="font-normal">{githubRepos.length === 0 ? "Loading repos..." : "Select repo"}</span>
+                            }
+                          </button>
+                          {selectedRepo && (
                             <button
                               type="button"
-                              onClick={() => { setCreatePrOpen(p => !p); setRepoPickerOpen(false); }}
-                              className="flex items-center gap-1 text-xs px-2 py-1 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.7)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                              onClick={() => { setSelectedRepo(null); setSelectedBranch(null); setActiveBranch(null); setDiffStats(null); }}
+                              className="text-[rgba(255,255,255,0.25)] hover:text-white transition-colors text-base leading-none"
                             >
-                              Create PR
-                              <ChevronDown className={cn("w-3 h-3 transition-transform", createPrOpen && "rotate-180")} />
+                              &times;
                             </button>
-                            {createPrOpen && (
-                              <div className="absolute bottom-full right-0 mb-1 w-52 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden py-1">
-                                {["Create PR", "Create draft PR", "Manually create PR"].map(label => (
-                                  <button
-                                    key={label}
-                                    type="button"
-                                    onClick={() => setCreatePrOpen(false)}
-                                    className="w-full text-left px-4 py-2.5 text-sm text-[rgba(255,255,255,0.8)] hover:bg-[rgba(255,255,255,0.06)] hover:text-white transition-colors"
-                                  >
-                                    {label}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
+                          )}
                         </>
+                      )}
+
+                      <div className="flex-1" />
+
+                      {/* Create PR — always right-aligned when repo is selected */}
+                      {selectedRepo && (
+                        <div className="relative">
+                          <button
+                            type="button"
+                            onClick={() => { setCreatePrOpen(p => !p); setRepoPickerOpen(false); }}
+                            className="flex items-center gap-1 text-sm font-medium px-2.5 py-1 rounded-md bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.7)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-colors"
+                          >
+                            Create PR
+                            <ChevronDown className={cn("w-3 h-3 transition-transform", createPrOpen && "rotate-180")} />
+                          </button>
+                          {createPrOpen && (
+                            <div className="absolute bottom-full right-0 mb-1 w-52 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden py-1">
+                              {["Create PR", "Create draft PR", "Manually create PR"].map(label => (
+                                <button
+                                  key={label}
+                                  type="button"
+                                  onClick={() => setCreatePrOpen(false)}
+                                  className="w-full text-left px-4 py-2.5 text-sm text-[rgba(255,255,255,0.8)] hover:bg-[rgba(255,255,255,0.06)] hover:text-white transition-colors"
+                                >
+                                  {label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
                       )}
                     </div>
                   ) : (
@@ -3428,62 +3453,60 @@ export default function ChatInterface({
               {/* GitHub repo picker panel */}
               {repoPickerOpen && githubRepos.length > 0 && (
                 <div className="absolute bottom-full left-0 right-0 mb-2 mx-4 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden">
+
+                  {/* Header — changes between repo search and branch filter */}
                   <div className="px-4 py-3 border-b border-[rgba(255,255,255,0.08)] flex items-center gap-3">
-                    <div className="flex items-center gap-2 flex-1 bg-[rgba(255,255,255,0.04)] rounded-lg px-3 py-1.5">
-                      <Search className="w-3.5 h-3.5 text-[rgba(255,255,255,0.25)] shrink-0" />
-                      <input
-                        autoFocus
-                        type="text"
-                        placeholder="Search repositories..."
-                        value={repoSearch}
-                        onChange={e => setRepoSearch(e.target.value)}
-                        className="bg-transparent text-sm text-white placeholder-[rgba(255,255,255,0.3)] outline-none flex-1 min-w-0"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setRepoPickerOpen(false)}
-                      className="text-[rgba(255,255,255,0.25)] hover:text-white transition-colors text-lg leading-none"
-                    >
-                      &times;
-                    </button>
+                    {branchPickerRepo ? (
+                      <>
+                        <button type="button" onClick={() => setBranchPickerRepo(null)} className="text-[rgba(255,255,255,0.4)] hover:text-white transition-colors text-sm shrink-0">← back</button>
+                        <span className="text-sm text-[rgba(255,255,255,0.5)] flex-1">Branches for <span className="text-white font-medium">{branchPickerRepo.split("/")[1]}</span></span>
+                        <input autoFocus type="text" placeholder="Filter..." value={branchSearch} onChange={e => setBranchSearch(e.target.value)}
+                          className="bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded px-2 py-1 text-sm text-white placeholder-[rgba(255,255,255,0.25)] outline-none w-28" />
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center gap-2 flex-1 bg-[rgba(255,255,255,0.04)] rounded-lg px-3 py-1.5">
+                          <Search className="w-3.5 h-3.5 text-[rgba(255,255,255,0.25)] shrink-0" />
+                          <input autoFocus type="text" placeholder="Search repositories..." value={repoSearch} onChange={e => setRepoSearch(e.target.value)}
+                            className="bg-transparent text-sm text-white placeholder-[rgba(255,255,255,0.3)] outline-none flex-1 min-w-0" />
+                        </div>
+                        <button type="button" onClick={() => { setRepoPickerOpen(false); setBranchPickerRepo(null); }} className="text-[rgba(255,255,255,0.25)] hover:text-white transition-colors text-lg leading-none">&times;</button>
+                      </>
+                    )}
                   </div>
-                  <div className="max-h-72 overflow-y-auto">
-                    {githubRepos
-                      .filter(r => r.full_name.toLowerCase().includes(repoSearch.toLowerCase()))
-                      .map((r, i) => (
-                        <button
-                          key={r.full_name}
-                          type="button"
-                          onClick={async () => {
-                          // Fetch branches for this repo, then show branch picker
-                          setBranchPickerRepo(r.full_name);
-                          setRepoBranches([r.default_branch]);
-                          setBranchSearch("");
-                          try {
-                            const { data: { session } } = await supabase.auth.getSession();
-                            if (session?.access_token) {
-                              const res = await fetch(`/api/integrations/github/branches?repo=${encodeURIComponent(r.full_name)}`, {
-                                headers: { Authorization: `Bearer ${session.access_token}` },
-                              });
-                              if (res.ok) {
-                                const json = await res.json();
-                                setRepoBranches(json.branches || [r.default_branch]);
-                              }
-                            }
-                          } catch { /* keep default */ }
-                        }}
-                          className={cn(
-                            "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors",
-                            selectedRepo === r.full_name ? "bg-[rgba(218,78,36,0.08)]" : i === 0 ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]"
-                          )}
+
+                  {/* Body — repos OR branches, never both */}
+                  {branchPickerRepo ? (
+                    <div className="max-h-64 overflow-y-auto">
+                      {repoBranches.filter(b => b.toLowerCase().includes(branchSearch.toLowerCase())).map(b => (
+                        <button key={b} type="button"
+                          onClick={() => { setSelectedRepo(branchPickerRepo); setSelectedBranch(b); setBranchPickerRepo(null); setRepoPickerOpen(false); }}
+                          className="w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors"
                         >
-                          <div className={cn(
-                            "w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 border",
-                            selectedRepo === r.full_name
-                              ? "bg-[rgba(218,78,36,0.15)] border-[rgba(218,78,36,0.3)]"
-                              : "bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.1)]"
-                          )}>
+                          <GitBranch className="w-4 h-4 text-[rgba(255,255,255,0.35)] shrink-0" />
+                          <span className="text-sm text-white">{b}</span>
+                        </button>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="max-h-72 overflow-y-auto">
+                      {githubRepos.filter(r => r.full_name.toLowerCase().includes(repoSearch.toLowerCase())).map((r, i) => (
+                        <button key={r.full_name} type="button"
+                          onClick={async () => {
+                            setBranchPickerRepo(r.full_name);
+                            setRepoBranches([r.default_branch]);
+                            setBranchSearch("");
+                            try {
+                              const { data: { session } } = await supabase.auth.getSession();
+                              if (session?.access_token) {
+                                const res = await fetch(`/api/integrations/github/branches?repo=${encodeURIComponent(r.full_name)}`, { headers: { Authorization: `Bearer ${session.access_token}` } });
+                                if (res.ok) { const json = await res.json(); setRepoBranches(json.branches || [r.default_branch]); }
+                              }
+                            } catch { /* keep default */ }
+                          }}
+                          className={cn("w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors", selectedRepo === r.full_name ? "bg-[rgba(218,78,36,0.08)]" : i === 0 ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]")}
+                        >
+                          <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 border", selectedRepo === r.full_name ? "bg-[rgba(218,78,36,0.15)] border-[rgba(218,78,36,0.3)]" : "bg-[rgba(255,255,255,0.06)] border-[rgba(255,255,255,0.1)]")}>
                             <GitBranch className={cn("w-4 h-4", selectedRepo === r.full_name ? "text-[#DA4E24]" : "text-[rgba(255,255,255,0.7)]")} />
                           </div>
                           <div className="flex-1 min-w-0">
@@ -3496,51 +3519,9 @@ export default function ChatInterface({
                           <ChevronRight className="w-3.5 h-3.5 text-[rgba(255,255,255,0.2)] flex-shrink-0" />
                         </button>
                       ))}
-                    {githubRepos.filter(r => r.full_name.toLowerCase().includes(repoSearch.toLowerCase())).length === 0 && (
-                      <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No repositories found</div>
-                    )}
-                  </div>
-
-                  {/* Branch picker step */}
-                  {branchPickerRepo && (
-                    <div className="border-t border-[rgba(255,255,255,0.08)]">
-                      <div className="px-4 py-2.5 flex items-center gap-2 border-b border-[rgba(255,255,255,0.06)]">
-                        <button
-                          type="button"
-                          onClick={() => setBranchPickerRepo(null)}
-                          className="text-[rgba(255,255,255,0.4)] hover:text-white transition-colors text-xs"
-                        >
-                          ← back
-                        </button>
-                        <span className="text-xs text-[rgba(255,255,255,0.5)]">Select branch for <span className="text-white">{branchPickerRepo.split("/")[1]}</span></span>
-                        <input
-                          type="text"
-                          placeholder="Filter branches..."
-                          value={branchSearch}
-                          onChange={e => setBranchSearch(e.target.value)}
-                          className="ml-auto bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded px-2 py-1 text-xs text-white placeholder-[rgba(255,255,255,0.25)] outline-none w-32"
-                        />
-                      </div>
-                      <div className="max-h-48 overflow-y-auto">
-                        {repoBranches
-                          .filter(b => b.toLowerCase().includes(branchSearch.toLowerCase()))
-                          .map(b => (
-                            <button
-                              key={b}
-                              type="button"
-                              onClick={() => {
-                                setSelectedRepo(branchPickerRepo);
-                                setSelectedBranch(b);
-                                setBranchPickerRepo(null);
-                                setRepoPickerOpen(false);
-                              }}
-                              className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors"
-                            >
-                              <GitBranch className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] shrink-0" />
-                              <span className="text-sm text-white">{b}</span>
-                            </button>
-                          ))}
-                      </div>
+                      {githubRepos.filter(r => r.full_name.toLowerCase().includes(repoSearch.toLowerCase())).length === 0 && (
+                        <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No repositories found</div>
+                      )}
                     </div>
                   )}
                 </div>
