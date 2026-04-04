@@ -3,7 +3,7 @@
 import { useState, useCallback } from "react";
 import Image from "next/image";
 import {
-  Brain, Eye, Zap, Shield, Activity, Target,
+  Brain, Eye, Zap,
   Globe, GitBranch, Check, ArrowUp, X,
 } from "lucide-react";
 import ChatInterface from "@/components/ChatInterface";

@@ -7,7 +7,6 @@ import {
   WorkflowAction,
 } from "@/lib/supabase";
 import {
-  X,
   Plus,
   Save,
   Zap,

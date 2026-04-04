@@ -1337,7 +1337,8 @@ export default function ChatInterface({
   /** Active branch created by sandbox for current task */
   const [activeBranch, setActiveBranch] = useState<{ branch: string; baseBranch: string; repo: string } | null>(null);
   const [diffStats, setDiffStats] = useState<{ added: number; removed: number } | null>(null);
-  /** Preview URL for Builder View iframe */
+  /** Preview URL for Builder View iframe — state kept for potential future use */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [sandboxPreviewUrl, setSandboxPreviewUrl] = useState<string | null>(null);
   /** API key connect modal */
   const [connectModal, setConnectModal] = useState<{ provider: string; label: string } | null>(null);
