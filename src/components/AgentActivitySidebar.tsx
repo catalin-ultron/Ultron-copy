@@ -946,21 +946,19 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           })}
         </div>
 
-        {/* Builder tab — only shows when content exists, icon only */}
-        {builderContent && (
-          <button
-            onClick={() => setPanelTab("builder")}
-            className={cn(
-              "flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
-              panelTab === "builder"
-                ? "text-white bg-[rgba(255,255,255,0.08)]"
-                : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
-            )}
-            title="Builder View"
-          >
-            <Code2 className="w-3.5 h-3.5" />
-          </button>
-        )}
+        {/* Builder tab — always visible */}
+        <button
+          onClick={() => setPanelTab("builder")}
+          className={cn(
+            "flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
+            panelTab === "builder"
+              ? "text-white bg-[rgba(255,255,255,0.08)]"
+              : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
+          )}
+          title="Builder View"
+        >
+          <Code2 className="w-3.5 h-3.5" />
+        </button>
 
         {sandboxPreviewUrl && (
           <button
@@ -1688,21 +1686,33 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
       })()}
 
       {/* ─── BUILDER VIEW ─── */}
-      {panelTab === "builder" && builderContent && (
-        builderContent.code ? (
-          <Suspense fallback={<div className="flex-1 flex items-center justify-center"><div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" /></div>}>
-            <BuilderCanvas
-              code={builderContent.code}
-              title={builderContent.title}
-              onClose={() => {
-                setPanelTab("activity");
-              }}
-            />
-          </Suspense>
+      {panelTab === "builder" && (
+        builderContent ? (
+          builderContent.code ? (
+            <Suspense fallback={<div className="flex-1 flex items-center justify-center"><div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" /></div>}>
+              <BuilderCanvas
+                code={builderContent.code}
+                title={builderContent.title}
+                onClose={() => {
+                  setPanelTab("activity");
+                }}
+              />
+            </Suspense>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center gap-3">
+              <div className="w-6 h-6 border-2 border-[rgba(255,255,255,0.15)] border-t-[#DA4E24] rounded-full animate-spin" />
+              <p className="text-xs text-[rgba(255,255,255,0.5)]">Building {builderContent.title}...</p>
+            </div>
+          )
         ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-3">
-            <div className="w-6 h-6 border-2 border-[rgba(255,255,255,0.15)] border-t-[#DA4E24] rounded-full animate-spin" />
-            <p className="text-xs text-[rgba(255,255,255,0.5)]">Building {builderContent.title}...</p>
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6">
+            <div className="w-12 h-12 rounded-2xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.07)] flex items-center justify-center">
+              <Code2 className="w-5 h-5 text-[rgba(255,255,255,0.2)]" />
+            </div>
+            <div className="text-center">
+              <p className="text-sm font-medium text-[rgba(255,255,255,0.4)]">No build yet</p>
+              <p className="text-xs text-[rgba(255,255,255,0.2)] mt-1">Ask Ultron to build a component, dashboard, or tool — it will appear here.</p>
+            </div>
           </div>
         )
       )}

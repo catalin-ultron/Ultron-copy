@@ -104,20 +104,25 @@ export async function GET(req: NextRequest) {
       codeVerifierLength: saved.codeVerifier?.length,
     });
 
+    // Twitter confidential clients require Basic auth; public clients use body-only
+    const tokenHeaders: Record<string, string> = { "Content-Type": "application/x-www-form-urlencoded" };
+    const tokenBody: Record<string, string> = {
+      code,
+      grant_type: "authorization_code",
+      redirect_uri: redirectUri,
+      code_verifier: saved.codeVerifier,
+      client_id: clientId,
+    };
+    if (clientSecret) {
+      tokenHeaders["Authorization"] = "Basic " + Buffer.from(`${clientId}:${clientSecret}`).toString("base64");
+    }
+    console.log(`${LOG} Using ${clientSecret ? "Basic auth (confidential client)" : "body-only (public client)"}`);
+
     const tokenStart = Date.now();
     const tokenRes = await fetch(tokenUrl, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-      },
-      body: new URLSearchParams({
-        code,
-        grant_type: "authorization_code",
-        redirect_uri: redirectUri,
-        code_verifier: saved.codeVerifier,
-        client_id: clientId,
-        ...(clientSecret ? { client_secret: clientSecret } : {}),
-      }),
+      headers: tokenHeaders,
+      body: new URLSearchParams(tokenBody),
     });
     const tokenElapsed = Date.now() - tokenStart;
 

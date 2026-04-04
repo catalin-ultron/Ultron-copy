@@ -1363,25 +1363,25 @@ export default function ChatInterface({
       localStorage.setItem("ultron:connected-integrations", JSON.stringify(toStore));
     } catch { /* ignore */ }
   }, [connectedIntegrations]);
-  /** Active branch created by sandbox for current task — persisted to sessionStorage */
+  /** Active branch created by sandbox for current task — persisted to localStorage */
   const [activeBranch, setActiveBranch] = useState<{ branch: string; baseBranch: string; repo: string } | null>(() => {
     if (typeof window === "undefined") return null;
-    try { const s = sessionStorage.getItem("ultron:active-branch"); return s ? JSON.parse(s) : null; } catch { return null; }
+    try { const s = localStorage.getItem("ultron:active-branch"); return s ? JSON.parse(s) : null; } catch { return null; }
   });
   const [diffStats, setDiffStats] = useState<{ added: number; removed: number } | null>(() => {
     if (typeof window === "undefined") return null;
-    try { const s = sessionStorage.getItem("ultron:diff-stats"); return s ? JSON.parse(s) : null; } catch { return null; }
+    try { const s = localStorage.getItem("ultron:diff-stats"); return s ? JSON.parse(s) : null; } catch { return null; }
   });
   useEffect(() => {
     try {
-      if (activeBranch) sessionStorage.setItem("ultron:active-branch", JSON.stringify(activeBranch));
-      else sessionStorage.removeItem("ultron:active-branch");
+      if (activeBranch) localStorage.setItem("ultron:active-branch", JSON.stringify(activeBranch));
+      else localStorage.removeItem("ultron:active-branch");
     } catch { /* ignore */ }
   }, [activeBranch]);
   useEffect(() => {
     try {
-      if (diffStats) sessionStorage.setItem("ultron:diff-stats", JSON.stringify(diffStats));
-      else sessionStorage.removeItem("ultron:diff-stats");
+      if (diffStats) localStorage.setItem("ultron:diff-stats", JSON.stringify(diffStats));
+      else localStorage.removeItem("ultron:diff-stats");
     } catch { /* ignore */ }
   }, [diffStats]);
   /** Preview URL for Builder View iframe — state kept for potential future use */
