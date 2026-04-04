@@ -869,27 +869,43 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   }, []);
 
   // Fallback fetch: load recent artifacts from DB on mount (catches anything Realtime missed)
-  useEffect(() => {
-    if (!workspaceCode) return;
-    supabase
+  const fetchArtifacts = useCallback(async (wc: string) => {
+    const { data } = await supabase
       .from("sandbox_artifacts")
       .select("id, name, type, content, url, language, created_at")
-      .eq("workspace_code", workspaceCode)
+      .eq("workspace_code", wc)
       .order("created_at", { ascending: false })
-      .limit(30)
-      .then(({ data }) => {
-        if (!data || data.length === 0) return;
-        setSandboxArtifacts(prev => {
-          const existingIds = new Set(prev.map(a => a.id));
-          const incoming = (data as SandboxArtifact[]).filter(a => !existingIds.has(a.id));
-          if (incoming.length === 0) return prev;
-          const merged = [...incoming, ...prev].slice(0, 30);
-          if (!selectedArtifactId && merged.length > 0) setSelectedArtifactId(merged[0].id);
-          return merged;
-        });
-      });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [workspaceCode]);
+      .limit(30);
+    if (!data || data.length === 0) return;
+    setSandboxArtifacts(prev => {
+      const existingIds = new Set(prev.map(a => a.id));
+      const incoming = (data as SandboxArtifact[]).filter(a => !existingIds.has(a.id));
+      if (incoming.length === 0) return prev;
+      const merged = [...incoming, ...prev].slice(0, 30);
+      return merged;
+    });
+    setSelectedArtifactId(prev => prev ?? (data[0]?.id ?? null));
+  }, []);
+
+  useEffect(() => {
+    if (!workspaceCode) return;
+    fetchArtifacts(workspaceCode);
+  }, [workspaceCode, fetchArtifacts]);
+
+  // Re-fetch artifacts whenever a sandbox task tool ends (covers Realtime gaps)
+  useEffect(() => {
+    if (!workspaceCode) return;
+    const SANDBOX_TOOLS = new Set(["code_task", "research_task", "data_task", "deploy_task", "multi_agent_task", "complex_execution"]);
+    function onToolEvent(e: Event) {
+      const event = (e as CustomEvent).detail as ChatToolEvent;
+      if (event.phase === "end" && SANDBOX_TOOLS.has(event.name)) {
+        // Short delay so the DB write propagates before we fetch
+        setTimeout(() => fetchArtifacts(workspaceCode), 2000);
+      }
+    }
+    window.addEventListener("ultron:chat-tool-event", onToolEvent);
+    return () => window.removeEventListener("ultron:chat-tool-event", onToolEvent);
+  }, [workspaceCode, fetchArtifacts]);
 
   // Persist sandbox artifacts to localStorage (keep last 30)
   useEffect(() => {
