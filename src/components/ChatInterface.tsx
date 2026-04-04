@@ -1330,10 +1330,20 @@ export default function ChatInterface({
   const [connectedIntegrations, setConnectedIntegrations] = useState<Set<string>>(new Set());
   /** GitHub repos for the connected account */
   const [githubRepos, setGithubRepos] = useState<Array<{ full_name: string; default_branch: string; private: boolean }>>([]);
-  const [selectedRepo, setSelectedRepo] = useState<string | null>(null);
+  const [selectedRepo, setSelectedRepo] = useState<string | null>(() => {
+    if (typeof window === "undefined") return null;
+    try { return localStorage.getItem("ultron:selected-repo") || null; } catch { return null; }
+  });
   const [repoPickerOpen, setRepoPickerOpen] = useState(false);
   const [repoSearch, setRepoSearch] = useState("");
   const [createPrOpen, setCreatePrOpen] = useState(false);
+  // Persist selected repo across sessions
+  useEffect(() => {
+    try {
+      if (selectedRepo) localStorage.setItem("ultron:selected-repo", selectedRepo);
+      else localStorage.removeItem("ultron:selected-repo");
+    } catch { /* ignore */ }
+  }, [selectedRepo]);
   /** Active branch created by sandbox for current task */
   const [activeBranch, setActiveBranch] = useState<{ branch: string; baseBranch: string; repo: string } | null>(null);
   const [diffStats, setDiffStats] = useState<{ added: number; removed: number } | null>(null);

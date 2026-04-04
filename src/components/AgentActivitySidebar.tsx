@@ -28,7 +28,7 @@ import {
   Settings, Loader2, Check, Crown, Coins, ChevronUp, User,
   Users, PenLine, Send, RefreshCw,
   Twitter, Linkedin, Instagram,
-  PanelRightClose, Upload, Link2,
+  PanelRightClose, Upload, Link2, LogOut,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -693,8 +693,19 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   // (Chat tool events removed — no longer shown in Activity tab)
 
 
-  // Deliverables state
-  const [deliverables, setDeliverables] = useState<Deliverable[]>([]);
+  // Deliverables state — restored from sessionStorage to survive sidebar collapse/remount
+  const [deliverables, setDeliverables] = useState<Deliverable[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const stored = sessionStorage.getItem("ultron:deliverables");
+      return stored ? (JSON.parse(stored) as Deliverable[]) : [];
+    } catch { return []; }
+  });
+
+  // Persist deliverables to sessionStorage whenever they change
+  useEffect(() => {
+    try { sessionStorage.setItem("ultron:deliverables", JSON.stringify(deliverables)); } catch { /* ignore */ }
+  }, [deliverables]);
 
   // Listen for deliverable events from ChatInterface
   useEffect(() => {
@@ -707,6 +718,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     }
     function onClearDeliverables() {
       setDeliverables([]);
+      sessionStorage.removeItem("ultron:deliverables");
       // Also clear builder content and reset tab when conversation changes
       setBuilderContent(null);
       setPanelTab("activity");
@@ -890,7 +902,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   return (
     <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
       {/* ─── Top-level tab bar ─── */}
-      <div className="px-2 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0">
+      <div className="px-2 py-[9px] border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0 overflow-x-auto scrollbar-none">
         {/* Minimize / collapse button */}
         <button
           onClick={() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ultron:collapse-sidebar")); }}
@@ -901,7 +913,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         </button>
 
         {/* Grouped tab buttons */}
-        <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] overflow-hidden min-w-0">
+        <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] overflow-hidden shrink-0">
           {(["activity", "canvas", "deals", "brain"] as PanelTab[]).map((tab, i) => {
             const isActive = panelTab === tab;
             const label = tab.charAt(0).toUpperCase() + tab.slice(1);
@@ -934,19 +946,18 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           })}
         </div>
 
-        {builderContent && (
-          <button
-            onClick={() => setPanelTab("builder")}
-            className={cn(
-              "px-2 py-1.5 text-[10px] font-heading uppercase tracking-wider rounded-md border transition-all shrink-0",
-              panelTab === "builder"
-                ? "text-white bg-[rgba(255,255,255,0.08)] border-[rgba(255,255,255,0.15)]"
-                : "text-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.08)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
-            )}
-          >
-            Build
-          </button>
-        )}
+        {/* Builder / Preview tabs — always visible so user can find them */}
+        <button
+          onClick={() => setPanelTab("builder")}
+          className={cn(
+            "px-2 py-1.5 text-[10px] font-heading uppercase tracking-wider rounded-md border transition-all shrink-0",
+            panelTab === "builder"
+              ? "text-white bg-[rgba(255,255,255,0.08)] border-[rgba(255,255,255,0.15)]"
+              : "text-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.08)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
+          )}
+        >
+          Build
+        </button>
 
         {sandboxPreviewUrl && (
           <button
@@ -959,11 +970,11 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             )}
           >
             <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-            Builder View
+            View
           </button>
         )}
 
-        <div className="flex-1" />
+        <div className="flex-1 min-w-[4px]" />
 
         {/* Scheduled icon */}
         <button
@@ -2794,6 +2805,15 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                   </div>
                 );
               })()}
+
+              {/* ── Log Out ── */}
+              <button
+                onClick={async () => { await supabase.auth.signOut(); window.location.href = "/login"; }}
+                className="w-full flex items-center gap-2.5 px-4 py-3 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] hover:bg-[rgba(255,255,255,0.05)] hover:border-[rgba(255,255,255,0.15)] transition-all text-[rgba(255,255,255,0.7)] hover:text-white"
+              >
+                <LogOut className="w-3.5 h-3.5 shrink-0" />
+                <span className="text-[11px] font-heading font-semibold uppercase tracking-wider">Log Out</span>
+              </button>
 
             </div>
           )}

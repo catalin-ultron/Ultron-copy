@@ -166,8 +166,8 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
 
       case "lead_status_changed":
         return (
-          <div className="flex items-end gap-3">
-            <div className="space-y-1.5 flex-1">
+          <div className="space-y-2">
+            <div className="space-y-1.5">
               <label className={labelClass}>From Status</label>
               <select
                 value={(conditions.from_status as string) ?? ""}
@@ -176,14 +176,14 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
               >
                 <option value="">Any</option>
                 {LEAD_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
-                  </option>
+                  <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
                 ))}
               </select>
             </div>
-            <ChevronDown size={16} className="text-[rgba(255,255,255,0.60)] mb-3 rotate-[-90deg]" />
-            <div className="space-y-1.5 flex-1">
+            <div className="flex justify-center">
+              <ChevronDown size={12} className="text-[rgba(255,255,255,0.30)]" />
+            </div>
+            <div className="space-y-1.5">
               <label className={labelClass}>To Status</label>
               <select
                 value={(conditions.to_status as string) ?? ""}
@@ -192,9 +192,7 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
               >
                 <option value="">Any</option>
                 {LEAD_STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
-                  </option>
+                  <option key={s} value={s}>{s.charAt(0).toUpperCase() + s.slice(1)}</option>
                 ))}
               </select>
             </div>
@@ -203,8 +201,8 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
 
       case "deal_stage_changed":
         return (
-          <div className="flex items-end gap-3">
-            <div className="space-y-1.5 flex-1">
+          <div className="space-y-2">
+            <div className="space-y-1.5">
               <label className={labelClass}>From Stage</label>
               <select
                 value={(conditions.from_stage as string) ?? ""}
@@ -213,14 +211,14 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
               >
                 <option value="">Any</option>
                 {DEAL_STAGES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}
-                  </option>
+                  <option key={s} value={s}>{s.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}</option>
                 ))}
               </select>
             </div>
-            <ChevronDown size={16} className="text-[rgba(255,255,255,0.60)] mb-3 rotate-[-90deg]" />
-            <div className="space-y-1.5 flex-1">
+            <div className="flex justify-center">
+              <ChevronDown size={12} className="text-[rgba(255,255,255,0.30)]" />
+            </div>
+            <div className="space-y-1.5">
               <label className={labelClass}>To Stage</label>
               <select
                 value={(conditions.to_stage as string) ?? ""}
@@ -229,9 +227,7 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
               >
                 <option value="">Any</option>
                 {DEAL_STAGES.map((s) => (
-                  <option key={s} value={s}>
-                    {s.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}
-                  </option>
+                  <option key={s} value={s}>{s.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase())}</option>
                 ))}
               </select>
             </div>
@@ -469,8 +465,9 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
         </div>
 
         {/* Connector */}
-        <div className="flex justify-center">
-          <div className="w-px h-4 bg-[rgba(255,255,255,0.06)]" />
+        <div className="flex flex-col items-center gap-0">
+          <div className="w-px h-3 bg-[rgba(255,255,255,0.10)]" />
+          <ChevronDown size={12} className="text-[rgba(255,255,255,0.20)]" />
         </div>
 
         {/* ACTIONS */}
