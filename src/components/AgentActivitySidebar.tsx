@@ -292,8 +292,6 @@ export interface SandboxArtifact {
 
 export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveChange }: AgentActivitySidebarProps & { onBuilderActiveChange?: (active: boolean) => void }) {
   const [panelTab, setPanelTab] = useState<PanelTab>("activity");
-  // Legacy single-item builder content (generate_deck SSE path) — kept for compat
-  const [builderContent, setBuilderContent] = useState<BuilderContent | null>(null);
   // Artifact list: sandbox save_artifact + builder_code SSE, persisted to localStorage
   const [sandboxArtifacts, setSandboxArtifacts] = useState<SandboxArtifact[]>(() => {
     if (typeof window === "undefined") return [];
@@ -741,7 +739,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     function onClearDeliverables() {
       setDeliverables([]);
       sessionStorage.removeItem("ultron:deliverables");
-      setBuilderContent(null);
       setSandboxArtifacts([]);
       setSelectedArtifactId(null);
       try { localStorage.removeItem("ultron:sandbox-artifacts"); } catch { /* ignore */ }
@@ -773,7 +770,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         return [artifact, ...filtered].slice(0, 30);
       });
       setSelectedArtifactId(artifact.id);
-      setBuilderContent(detail);
       setPanelTab("builder");
     }
     // Auto-switch to builder tab when generate_deck tool starts
@@ -789,7 +785,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         };
         setSandboxArtifacts(prev => [placeholder, ...prev.filter(a => a.name !== "Generating...")].slice(0, 30));
         setSelectedArtifactId(placeholder.id);
-        setBuilderContent(prev => prev || { code: "", title: "Generating..." });
         setPanelTab("builder");
       }
     }
@@ -1833,6 +1828,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             const src = artifact.url || artifact.content;
             return src ? (
               <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={src} alt={artifact.name} className="max-w-full max-h-full object-contain rounded-lg" />
               </div>
             ) : <div className="flex-1 flex items-center justify-center"><p className="text-xs text-[rgba(255,255,255,0.3)]">No image URL</p></div>;
