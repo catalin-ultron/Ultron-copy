@@ -1341,6 +1341,10 @@ export default function ChatInterface({
     if (typeof window === "undefined") return null;
     try { return localStorage.getItem("ultron:selected-repo") || null; } catch { return null; }
   });
+  const [selectedBranch, setSelectedBranch] = useState<string | null>(null);
+  const [branchPickerRepo, setBranchPickerRepo] = useState<string | null>(null);
+  const [repoBranches, setRepoBranches] = useState<string[]>([]);
+  const [branchSearch, setBranchSearch] = useState("");
   const [repoPickerOpen, setRepoPickerOpen] = useState(false);
   const [repoSearch, setRepoSearch] = useState("");
   const [createPrOpen, setCreatePrOpen] = useState(false);
@@ -3302,7 +3306,7 @@ export default function ChatInterface({
                       >
                         <GitBranch className="w-3.5 h-3.5" />
                         {selectedRepo
-                          ? <span className="font-medium">{selectedRepo.split("/")[1]}</span>
+                          ? <><span className="font-medium">{selectedRepo.split("/")[1]}</span>{selectedBranch && selectedBranch !== githubRepos.find(r => r.full_name === selectedRepo)?.default_branch && <span className="text-[rgba(255,255,255,0.4)] font-normal">:{selectedBranch}</span>}</>
                           : githubRepos.length === 0
                             ? <span>Loading repos...</span>
                             : <span>Select repo</span>
@@ -3312,7 +3316,7 @@ export default function ChatInterface({
                         <>
                           <button
                             type="button"
-                            onClick={() => { setSelectedRepo(null); setActiveBranch(null); setDiffStats(null); }}
+                            onClick={() => { setSelectedRepo(null); setSelectedBranch(null); setActiveBranch(null); setDiffStats(null); }}
                             className="text-[rgba(255,255,255,0.25)] hover:text-white transition-colors text-base leading-none"
                           >
                             &times;
@@ -3321,10 +3325,10 @@ export default function ChatInterface({
                           {/* Branch + diff pill — inline in configs row */}
                           {activeBranch && (
                             <>
-                              <span className="text-[rgba(255,255,255,0.15)] font-mono text-[11px]">·</span>
-                              <div className="flex items-center gap-1 text-[11px] font-mono text-[rgba(255,255,255,0.4)]">
-                                <span className="text-[rgba(255,255,255,0.25)]">{activeBranch.baseBranch}</span>
-                                <span className="text-[rgba(255,255,255,0.15)]">←</span>
+                              <span className="text-[rgba(255,255,255,0.2)] text-sm">·</span>
+                              <div className="flex items-center gap-1.5 text-sm font-medium">
+                                <span className="text-[rgba(255,255,255,0.45)]">{activeBranch.baseBranch}</span>
+                                <span className="text-[rgba(255,255,255,0.25)]">←</span>
                                 <span className="text-white">{activeBranch.branch}</span>
                               </div>
                               {diffStats && (
@@ -3451,7 +3455,24 @@ export default function ChatInterface({
                         <button
                           key={r.full_name}
                           type="button"
-                          onClick={() => { setSelectedRepo(r.full_name); setRepoPickerOpen(false); }}
+                          onClick={async () => {
+                          // Fetch branches for this repo, then show branch picker
+                          setBranchPickerRepo(r.full_name);
+                          setRepoBranches([r.default_branch]);
+                          setBranchSearch("");
+                          try {
+                            const { data: { session } } = await supabase.auth.getSession();
+                            if (session?.access_token) {
+                              const res = await fetch(`/api/integrations/github/branches?repo=${encodeURIComponent(r.full_name)}`, {
+                                headers: { Authorization: `Bearer ${session.access_token}` },
+                              });
+                              if (res.ok) {
+                                const json = await res.json();
+                                setRepoBranches(json.branches || [r.default_branch]);
+                              }
+                            }
+                          } catch { /* keep default */ }
+                        }}
                           className={cn(
                             "w-full flex items-center gap-3.5 px-4 py-3.5 text-left transition-colors",
                             selectedRepo === r.full_name ? "bg-[rgba(218,78,36,0.08)]" : i === 0 ? "bg-[rgba(255,255,255,0.06)]" : "hover:bg-[rgba(255,255,255,0.03)]"
@@ -3479,6 +3500,49 @@ export default function ChatInterface({
                       <div className="text-center py-8 text-sm text-[rgba(255,255,255,0.3)]">No repositories found</div>
                     )}
                   </div>
+
+                  {/* Branch picker step */}
+                  {branchPickerRepo && (
+                    <div className="border-t border-[rgba(255,255,255,0.08)]">
+                      <div className="px-4 py-2.5 flex items-center gap-2 border-b border-[rgba(255,255,255,0.06)]">
+                        <button
+                          type="button"
+                          onClick={() => setBranchPickerRepo(null)}
+                          className="text-[rgba(255,255,255,0.4)] hover:text-white transition-colors text-xs"
+                        >
+                          ← back
+                        </button>
+                        <span className="text-xs text-[rgba(255,255,255,0.5)]">Select branch for <span className="text-white">{branchPickerRepo.split("/")[1]}</span></span>
+                        <input
+                          type="text"
+                          placeholder="Filter branches..."
+                          value={branchSearch}
+                          onChange={e => setBranchSearch(e.target.value)}
+                          className="ml-auto bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded px-2 py-1 text-xs text-white placeholder-[rgba(255,255,255,0.25)] outline-none w-32"
+                        />
+                      </div>
+                      <div className="max-h-48 overflow-y-auto">
+                        {repoBranches
+                          .filter(b => b.toLowerCase().includes(branchSearch.toLowerCase()))
+                          .map(b => (
+                            <button
+                              key={b}
+                              type="button"
+                              onClick={() => {
+                                setSelectedRepo(branchPickerRepo);
+                                setSelectedBranch(b);
+                                setBranchPickerRepo(null);
+                                setRepoPickerOpen(false);
+                              }}
+                              className="w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-[rgba(255,255,255,0.04)] transition-colors"
+                            >
+                              <GitBranch className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] shrink-0" />
+                              <span className="text-sm text-white">{b}</span>
+                            </button>
+                          ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
 

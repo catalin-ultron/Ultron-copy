@@ -62,7 +62,7 @@ const inputClass =
   "w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm placeholder:text-[rgba(255,255,255,0.30)] focus:outline-none focus:border-[rgba(255,255,255,0.25)] transition-colors";
 
 const selectClass =
-  "bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm focus:outline-none focus:border-[rgba(255,255,255,0.25)] transition-colors";
+  "bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm focus:outline-none focus:border-[rgba(255,255,255,0.25)] transition-colors appearance-none";
 
 const emptyTrigger: WorkflowTrigger = { type: "lead_created", conditions: {} };
 

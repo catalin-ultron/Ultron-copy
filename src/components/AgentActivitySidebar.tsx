@@ -28,7 +28,7 @@ import {
   Settings, Loader2, Check, Crown, Coins, ChevronUp, User,
   Users, PenLine, Send, RefreshCw,
   Twitter, Linkedin, Instagram,
-  PanelRightClose, Upload, Link2, LogOut,
+  PanelRightClose, Upload, Link2, LogOut, Code2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -902,7 +902,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   return (
     <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
       {/* ─── Top-level tab bar ─── */}
-      <div className="px-2 py-[9px] border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0 overflow-x-auto scrollbar-none">
+      <div className="px-2 py-[9px] border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0">
         {/* Minimize / collapse button */}
         <button
           onClick={() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ultron:collapse-sidebar")); }}
@@ -946,18 +946,21 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           })}
         </div>
 
-        {/* Builder / Preview tabs — always visible so user can find them */}
-        <button
-          onClick={() => setPanelTab("builder")}
-          className={cn(
-            "px-2 py-1.5 text-[10px] font-heading uppercase tracking-wider rounded-md border transition-all shrink-0",
-            panelTab === "builder"
-              ? "text-white bg-[rgba(255,255,255,0.08)] border-[rgba(255,255,255,0.15)]"
-              : "text-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.08)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
-          )}
-        >
-          Build
-        </button>
+        {/* Builder tab — only shows when content exists, icon only */}
+        {builderContent && (
+          <button
+            onClick={() => setPanelTab("builder")}
+            className={cn(
+              "flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
+              panelTab === "builder"
+                ? "text-white bg-[rgba(255,255,255,0.08)]"
+                : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
+            )}
+            title="Builder View"
+          >
+            <Code2 className="w-3.5 h-3.5" />
+          </button>
+        )}
 
         {sandboxPreviewUrl && (
           <button
@@ -974,7 +977,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           </button>
         )}
 
-        <div className="flex-1 min-w-[4px]" />
+        <div className="flex-1" />
 
         {/* Scheduled icon */}
         <button
