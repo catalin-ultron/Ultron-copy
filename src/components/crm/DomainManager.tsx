@@ -147,7 +147,7 @@ export default function DomainManager() {
   }, [fetchDomains]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 px-5 py-4">
       {/* Header */}
       <p className="text-[12px] text-[rgba(255,255,255,0.50)] leading-relaxed">
         Verify your sending domains to send emails from your own address via Brevo.
@@ -212,30 +212,30 @@ export default function DomainManager() {
                 key={d.id || d.domain}
                 className="border border-[rgba(255,255,255,0.08)] rounded-xl p-4 bg-[rgba(255,255,255,0.02)] hover:border-[rgba(255,255,255,0.15)] transition-colors"
               >
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <Globe className="w-4 h-4 text-[rgba(255,255,255,0.60)]" />
-                    <span className="text-sm font-heading font-semibold text-[rgba(255,255,255,0.85)]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-2.5 flex-1 min-w-0">
+                    <Globe className="w-4 h-4 text-[rgba(255,255,255,0.40)] shrink-0" />
+                    <span className="text-sm font-heading font-semibold text-[rgba(255,255,255,0.85)] truncate">
                       {d.domain}
                     </span>
                     {isVerified ? (
-                      <span className="flex items-center gap-1 text-[10px] font-heading font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full text-emerald-400 bg-emerald-500/10">
+                      <span className="flex items-center gap-1 text-[10px] font-heading font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full text-emerald-400 bg-emerald-500/10 shrink-0">
                         <CheckCircle2 className="w-3 h-3" /> Verified
                       </span>
                     ) : (
-                      <span className="flex items-center gap-1 text-[10px] font-heading font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full text-amber-400 bg-amber-500/10">
+                      <span className="flex items-center gap-1 text-[10px] font-heading font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full text-amber-400 bg-amber-500/10 shrink-0">
                         <Clock className="w-3 h-3" /> Pending
                       </span>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1.5 shrink-0">
                     {!isVerified && (
                       <>
                         <button
                           onClick={() => handleAutoDns(d.domain)}
                           disabled={!!actionLoading}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#DA4E24]/10 hover:bg-[#DA4E24]/20 text-[#DA4E24] text-xs font-heading font-semibold transition-colors disabled:opacity-40"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.10)] border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.70)] text-xs font-heading font-semibold transition-colors disabled:opacity-40 whitespace-nowrap"
                           title="Auto-setup DNS via Cloudflare"
                         >
                           {actionLoading === d.domain + "-dns" ? (
@@ -248,7 +248,7 @@ export default function DomainManager() {
                         <button
                           onClick={() => handleVerify(d.domain)}
                           disabled={!!actionLoading}
-                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[rgba(255,255,255,0.60)] hover:text-white text-xs font-body transition-colors disabled:opacity-40"
+                          className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.10)] border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.70)] hover:text-white text-xs font-heading font-semibold transition-colors disabled:opacity-40 whitespace-nowrap"
                         >
                           {actionLoading === d.domain + "-verify" ? (
                             <Loader2 className="w-3 h-3 animate-spin" />
@@ -262,7 +262,7 @@ export default function DomainManager() {
                     <button
                       onClick={() => handleRemove(d.domain)}
                       disabled={!!actionLoading}
-                      className="p-1.5 rounded-lg hover:bg-red-500/10 text-[rgba(255,255,255,0.40)] hover:text-red-400 transition-colors disabled:opacity-40"
+                      className="p-1.5 rounded-lg hover:bg-red-500/10 text-[rgba(255,255,255,0.30)] hover:text-red-400 transition-colors disabled:opacity-40"
                     >
                       {actionLoading === d.domain + "-remove" ? (
                         <Loader2 className="w-3 h-3 animate-spin" />

@@ -49,7 +49,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
   const days = [];
   for (let i = 0; i < startDay; i++) {
     days.push(
-      <div key={`e-${i}`} className="min-h-[120px] border border-[rgba(255,255,255,0.04)] rounded-lg bg-[rgba(255,255,255,0.01)]" />,
+      <div key={`e-${i}`} className="min-h-[100px] border border-[rgba(255,255,255,0.04)] rounded-lg bg-[rgba(255,255,255,0.01)]" />,
     );
   }
 
@@ -61,7 +61,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
       <div
         key={d}
         className={cn(
-          "min-h-[120px] border rounded-lg p-2 transition-colors group cursor-pointer hover:border-[rgba(255,255,255,0.12)]",
+          "min-h-[100px] border rounded-lg p-2.5 transition-colors group cursor-pointer hover:border-[rgba(255,255,255,0.12)]",
           isToday ? "border-[#DA4E24]/40 bg-[#DA4E24]/5" : "border-[rgba(255,255,255,0.06)] bg-[rgba(255,255,255,0.02)]",
         )}
         onClick={() => {
@@ -69,16 +69,16 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
           onNewPost(clickDate);
         }}
       >
-        <div className="flex items-center justify-between mb-1.5">
+        <div className="flex items-center justify-between mb-2">
           <span
             className={cn(
-              "text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full",
-              isToday ? "bg-[#DA4E24] text-white" : "text-white/80",
+              "text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full shrink-0",
+              isToday ? "bg-[#DA4E24] text-white" : "text-white/60",
             )}
           >
             {d}
           </span>
-          <Plus className="w-3.5 h-3.5 text-white/20 opacity-0 group-hover:opacity-100 transition-opacity" />
+          <Plus className="w-3 h-3 text-white/20 opacity-0 group-hover:opacity-100 transition-opacity shrink-0" />
         </div>
         <div className="space-y-1">
           {dayPosts.slice(0, 3).map((p) => (
@@ -89,15 +89,15 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
                 onViewPost(p);
               }}
               className={cn(
-                "w-full text-left px-1.5 py-1 rounded text-[10px] truncate font-medium transition-colors hover:brightness-110",
+                "w-full text-left px-2 py-1 rounded text-[10px] truncate font-medium transition-colors hover:brightness-110",
                 STATUS_COLORS[p.status] || STATUS_COLORS.draft,
               )}
             >
-              {p.plain_text?.slice(0, 40) || p.title || "Untitled"}
+              {p.plain_text?.slice(0, 35) || p.title || "Untitled"}
             </button>
           ))}
           {dayPosts.length > 3 && (
-            <span className="text-[10px] text-[rgba(255,255,255,0.85)] pl-1.5">+{dayPosts.length - 3} more</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.40)] pl-2">+{dayPosts.length - 3}</span>
           )}
         </div>
       </div>,
@@ -105,8 +105,9 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-col h-full overflow-hidden">
+      {/* Header */}
+      <div className="flex items-center justify-between px-5 py-3 shrink-0">
         <div className="flex items-center gap-3">
           <button
             onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
@@ -126,24 +127,30 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
         </div>
         <button
           onClick={() => setCurrentDate(new Date())}
-          className="text-xs text-[rgba(255,255,255,0.85)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
+          className="text-xs text-[rgba(255,255,255,0.50)] hover:text-white transition-colors"
         >
           Today
         </button>
       </div>
 
       {/* Day headers */}
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-1.5 px-5 shrink-0">
         {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-          <div key={d} className="text-[10px] font-heading font-semibold uppercase tracking-wider text-[rgba(255,255,255,0.85)] text-center py-1">
+          <div key={d} className="text-[10px] font-heading font-semibold uppercase tracking-wider text-[rgba(255,255,255,0.40)] text-center py-1.5">
             {d}
           </div>
         ))}
-        {days}
+      </div>
+
+      {/* Calendar grid — scrollable */}
+      <div className="flex-1 overflow-y-auto px-5 pb-4">
+        <div className="grid grid-cols-7 gap-1.5">
+          {days}
+        </div>
       </div>
 
       {/* Legend */}
-      <div className="flex items-center gap-4 pt-2">
+      <div className="flex items-center gap-4 px-5 py-2.5 border-t border-[rgba(255,255,255,0.06)] shrink-0">
         {[
           { label: "Draft", color: "bg-white/10" },
           { label: "Scheduled", color: "bg-blue-500/20" },
@@ -152,7 +159,7 @@ export default function ContentCalendarView({ posts, onNewPost, onViewPost }: Pr
         ].map((s) => (
           <div key={s.label} className="flex items-center gap-1.5">
             <span className={cn("w-2 h-2 rounded-full", s.color)} />
-            <span className="text-[10px] text-[rgba(255,255,255,0.85)]">{s.label}</span>
+            <span className="text-[10px] text-[rgba(255,255,255,0.50)]">{s.label}</span>
           </div>
         ))}
       </div>

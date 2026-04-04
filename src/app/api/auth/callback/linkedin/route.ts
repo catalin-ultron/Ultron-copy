@@ -38,14 +38,14 @@ export async function GET(req: NextRequest) {
   });
   if (!session) {
     console.log(`${LOG} REDIRECT: unauthorized — no session`);
-    return NextResponse.redirect(`${APP_URL}/dashboard/content?error=unauthorized`);
+    return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=unauthorized`);
   }
 
   const code = req.nextUrl.searchParams.get("code");
   const state = req.nextUrl.searchParams.get("state");
   if (!code || !state) {
     console.log(`${LOG} REDIRECT: missing_params`, { hasCode: !!code, hasState: !!state });
-    return NextResponse.redirect(`${APP_URL}/dashboard/content?error=missing_params`);
+    return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=missing_params`);
   }
 
   const cookieStore = cookies();
@@ -56,7 +56,7 @@ export async function GET(req: NextRequest) {
   });
   if (!oauthCookie) {
     console.log(`${LOG} REDIRECT: expired — oauth_state cookie missing`);
-    return NextResponse.redirect(`${APP_URL}/dashboard/content?error=expired`);
+    return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=expired`);
   }
 
   let saved: { state: string; codeVerifier?: string; provider: string };
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
     saved = JSON.parse(oauthCookie.value);
   } catch (parseErr) {
     console.error(`${LOG} Failed to parse oauth_state cookie`, { value: oauthCookie.value?.slice(0, 20), parseErr });
-    return NextResponse.redirect(`${APP_URL}/dashboard/content?error=expired`);
+    return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=expired`);
   }
 
   console.log(`${LOG} State validation`, {
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
   });
   if (saved.state !== state || saved.provider !== "linkedin") {
     console.log(`${LOG} REDIRECT: state_mismatch`);
-    return NextResponse.redirect(`${APP_URL}/dashboard/content?error=state_mismatch`);
+    return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=state_mismatch`);
   }
   cookieStore.delete("oauth_state");
 
@@ -124,7 +124,7 @@ export async function GET(req: NextRequest) {
     if (!tokenRes.ok) {
       const err = await tokenRes.text();
       console.error(`${LOG} Token exchange FAILED`, { status: tokenRes.status, body: err, elapsed: tokenElapsed });
-      return NextResponse.redirect(`${APP_URL}/dashboard/content?error=token_failed`);
+      return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=token_failed`);
     }
 
     const tokens = await tokenRes.json();
@@ -186,7 +186,7 @@ export async function GET(req: NextRequest) {
     const upsertElapsed = Date.now() - upsertStart;
     console.log(`${LOG} Upsert success`, { elapsed: upsertElapsed });
 
-    const redirectUrl = `${APP_URL}/dashboard/content?connected=linkedin`;
+    const redirectUrl = `${APP_URL}/dashboard/chat?connected=linkedin`;
     const totalElapsed = Date.now() - startTime;
     console.log(`${LOG} SUCCESS — redirecting`, { redirectUrl, totalElapsed });
     return NextResponse.redirect(redirectUrl);
@@ -197,6 +197,6 @@ export async function GET(req: NextRequest) {
       stack: err instanceof Error ? err.stack : undefined,
       totalElapsed,
     });
-    return NextResponse.redirect(`${APP_URL}/dashboard/content?error=linkedin_failed`);
+    return NextResponse.redirect(`${APP_URL}/dashboard/chat?error=linkedin_failed`);
   }
 }

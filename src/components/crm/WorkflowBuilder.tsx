@@ -60,10 +60,10 @@ const labelClass =
   "text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold";
 
 const inputClass =
-  "w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm placeholder:text-[rgba(255,255,255,0.30)] focus:outline-none focus:border-[#DA4E24] focus:ring-1 focus:ring-[#DA4E24]/40 transition-colors";
+  "w-full bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm placeholder:text-[rgba(255,255,255,0.30)] focus:outline-none focus:border-[rgba(255,255,255,0.25)] transition-colors";
 
 const selectClass =
-  "bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm focus:outline-none focus:border-[#DA4E24] transition-colors";
+  "bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] rounded-lg px-3 py-2 text-[rgba(255,255,255,0.80)] font-body text-sm focus:outline-none focus:border-[rgba(255,255,255,0.25)] transition-colors";
 
 const emptyTrigger: WorkflowTrigger = { type: "lead_created", conditions: {} };
 
@@ -404,26 +404,13 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#0A0A0A]">
-      {/* Header */}
-      <div className="flex items-center justify-between px-6 py-4 border-b border-[rgba(255,255,255,0.08)]">
-        <h2 className="text-lg font-heading font-semibold text-[rgba(255,255,255,0.85)]">
-          {workflow ? "Edit Workflow" : "New Workflow"}
-        </h2>
-        <button
-          onClick={onCancel}
-          className="p-1.5 rounded-lg hover:bg-white/5 text-[rgba(255,255,255,0.60)] hover:text-[rgba(255,255,255,0.85)] transition-colors"
-        >
-          <X size={18} />
-        </button>
-      </div>
-
+    <div className="flex flex-col h-full">
       {/* Body */}
-      <div className="flex-1 overflow-y-auto px-6 py-5 space-y-6">
+      <div className="flex-1 overflow-y-auto px-4 py-4 space-y-5">
         {/* Name + Status */}
-        <div className="flex items-end gap-4">
-          <div className="flex-1 space-y-2">
-            <label className={labelClass}>Workflow Name</label>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <label className={labelClass}>Name</label>
             <input
               type="text"
               value={name}
@@ -432,9 +419,9 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
               className={inputClass}
             />
           </div>
-          <div className="space-y-2">
+          <div className="space-y-1.5">
             <label className={labelClass}>Status</label>
-            <div className="flex items-center rounded-lg border border-[rgba(255,255,255,0.08)] overflow-hidden">
+            <div className="flex items-center rounded-lg border border-[rgba(255,255,255,0.08)] overflow-hidden w-fit">
               {STATUS_OPTIONS.map((opt) => {
                 const Icon = opt.icon;
                 const active = status === opt.value;
@@ -442,13 +429,13 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
                   <button
                     key={opt.value}
                     onClick={() => setStatus(opt.value)}
-                    className={`flex items-center gap-1.5 px-3 py-2 text-sm font-body transition-colors ${
+                    className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-heading font-semibold transition-colors ${
                       active
-                        ? "bg-[#DA4E24]/15 text-[#DA4E24]"
-                        : "text-[rgba(255,255,255,0.60)] hover:text-[rgba(255,255,255,0.80)] hover:bg-white/5"
+                        ? "bg-[rgba(255,255,255,0.1)] text-white"
+                        : "text-[rgba(255,255,255,0.40)] hover:text-[rgba(255,255,255,0.70)] hover:bg-[rgba(255,255,255,0.04)]"
                     }`}
                   >
-                    <Icon size={14} />
+                    <Icon size={12} />
                     {opt.label}
                   </button>
                 );
@@ -458,13 +445,12 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
         </div>
 
         {/* TRIGGER */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Zap size={14} className="text-[#DA4E24]" />
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5">
+            <Zap size={12} className="text-[rgba(255,255,255,0.40)]" />
             <label className={labelClass}>Trigger</label>
           </div>
-
-          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[rgba(255,255,255,0.02)] p-4 space-y-4">
+          <div className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[rgba(255,255,255,0.02)] p-3.5 space-y-3">
             <div className="space-y-1.5">
               <label className={labelClass}>When</label>
               <select
@@ -479,35 +465,28 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
                 ))}
               </select>
             </div>
-
             {renderTriggerConditions()}
           </div>
         </div>
 
-        {/* Connector line */}
+        {/* Connector */}
         <div className="flex justify-center">
-          <div className="w-px h-6 bg-[rgba(255,255,255,0.08)]" />
+          <div className="w-px h-4 bg-[rgba(255,255,255,0.06)]" />
         </div>
 
         {/* ACTIONS */}
-        <div className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Play size={14} className="text-[#DA4E24]" />
+        <div className="space-y-2">
+          <div className="flex items-center gap-1.5">
+            <Play size={12} className="text-[rgba(255,255,255,0.40)]" />
             <label className={labelClass}>Actions</label>
           </div>
-
-          <div className="space-y-3">
+          <div className="space-y-2">
             {actions.map((action, idx) => (
-              <div
-                key={idx}
-                className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[rgba(255,255,255,0.02)] overflow-hidden"
-              >
-                {/* Action header */}
-                <div className="flex items-center gap-3 px-4 py-3 border-b border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]">
-                  <span className="flex items-center justify-center w-6 h-6 rounded-full bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.80)] text-xs font-heading font-bold shrink-0">
+              <div key={idx} className="border border-[rgba(255,255,255,0.08)] rounded-xl bg-[rgba(255,255,255,0.02)] overflow-hidden">
+                <div className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-[rgba(255,255,255,0.06)]">
+                  <span className="flex items-center justify-center w-5 h-5 rounded-full bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.50)] text-[10px] font-heading font-bold shrink-0">
                     {idx + 1}
                   </span>
-
                   <select
                     value={action.type}
                     onChange={(e) => updateActionType(idx, e.target.value as WorkflowAction["type"])}
@@ -519,46 +498,42 @@ export default function WorkflowBuilder({ workflow, onSave, onCancel }: Props) {
                       </option>
                     ))}
                   </select>
-
                   <button
                     onClick={() => removeAction(idx)}
                     disabled={actions.length === 1}
-                    className="p-1 rounded hover:bg-red-500/10 text-[rgba(255,255,255,0.60)] hover:text-red-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                    className="p-1 rounded hover:bg-red-500/10 text-[rgba(255,255,255,0.30)] hover:text-red-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={13} />
                   </button>
                 </div>
-
-                {/* Action config */}
-                <div className="px-4 py-4">{renderActionConfig(action, idx)}</div>
+                <div className="px-3.5 py-3">{renderActionConfig(action, idx)}</div>
               </div>
             ))}
           </div>
-
           <button
             onClick={addAction}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[rgba(255,255,255,0.08)] hover:border-[#DA4E24]/50 hover:bg-[#DA4E24]/5 text-[rgba(255,255,255,0.60)] hover:text-[#DA4E24] text-sm font-body transition-colors"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-dashed border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.18)] hover:bg-[rgba(255,255,255,0.03)] text-[rgba(255,255,255,0.40)] hover:text-[rgba(255,255,255,0.70)] text-xs font-heading font-semibold transition-colors"
           >
-            <Plus size={14} />
+            <Plus size={13} />
             Add Action
           </button>
         </div>
       </div>
 
       {/* Footer */}
-      <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[rgba(255,255,255,0.08)]">
+      <div className="flex items-center justify-end gap-2 px-4 py-3 border-t border-[rgba(255,255,255,0.06)]">
         <button
           onClick={onCancel}
-          className="px-4 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.60)] hover:text-[rgba(255,255,255,0.85)] hover:bg-white/5 text-sm font-body transition-colors"
+          className="px-3.5 py-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.50)] hover:text-white hover:bg-[rgba(255,255,255,0.06)] text-xs font-heading font-semibold transition-colors"
         >
           Cancel
         </button>
         <button
           onClick={handleSave}
           disabled={saving || !name.trim()}
-          className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#DA4E24] hover:bg-[#DA4E24]/90 text-white text-sm font-heading font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+          className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.12)] border border-[rgba(255,255,255,0.1)] text-white text-xs font-heading font-semibold disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
         >
-          <Save size={14} />
+          <Save size={12} />
           {saving ? "Saving..." : "Save Workflow"}
         </button>
       </div>
