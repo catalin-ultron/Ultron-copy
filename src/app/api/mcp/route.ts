@@ -82,14 +82,15 @@ function buildServer() {
   // ── save_artifact ──────────────────────────────────────────────────────────
   server.tool(
     "save_artifact",
-    "Save a file, code snippet, or document output back to the user's Ultron workspace.",
+    "Save any output (HTML, code, document, image, PDF) to the user's Ultron workspace. HTML artifacts render live in the Builder View tab. Use type='html' for any UI output, 'markdown' for reports/docs, 'code' for scripts (set language), 'image'/'pdf' for binary outputs (set url field).",
     {
       workspace_code: z.string(),
       task_id: z.string().optional(),
-      name: z.string(),
-      type: z.enum(["code", "file", "data", "markdown", "url"]),
-      content: z.string(),
-      language: z.string().optional(),
+      name: z.string().describe("Short descriptive name for the artifact"),
+      type: z.enum(["code", "file", "data", "markdown", "url", "html", "image", "pdf"]),
+      content: z.string().optional().describe("Text/HTML content. Omit for binary types (use url instead)."),
+      url: z.string().optional().describe("Public URL for binary artifacts (image, pdf)."),
+      language: z.string().optional().describe("Programming language for code type (e.g. python, typescript)."),
     },
     async (args) => {
       const supabase = getSupabase();
@@ -100,14 +101,15 @@ function buildServer() {
           task_id: args.task_id ?? null,
           name: args.name,
           type: args.type,
-          content: args.content,
+          content: args.content ?? null,
+          url: args.url ?? null,
           language: args.language ?? null,
         })
         .select("id")
         .single();
       if (error) return { content: [{ type: "text" as const, text: `Error saving artifact: ${error.message}` }] };
 
-      // Mirror to agent_memories so it shows in the Brain tab
+      // Mirror to agent_memories (Brain tab) — cap content to avoid huge memory entries
       try {
         const { data: profile } = await supabase
           .from("profiles")
@@ -116,7 +118,8 @@ function buildServer() {
           .single();
         if (profile?.id) {
           const { addMemory } = await import("@/lib/agentMemory");
-          const memText = `${args.name}\n\nType: ${args.type}${args.language ? ` (${args.language})` : ""} · Saved by sandbox\n\n${args.content}`;
+          const contentPreview = (args.content || args.url || "").slice(0, 1500);
+          const memText = `${args.name}\n\nType: ${args.type}${args.language ? ` (${args.language})` : ""} · Saved by sandbox\n\n${contentPreview}`;
           const nameTags = args.name.toLowerCase().replace(/[^a-z0-9 ]/g, "").split(/\s+/).filter(w => w.length > 2).slice(0, 4);
           const tags = ["artifact", "sandbox", args.type, ...nameTags];
           await addMemory("SANDBOX", memText, tags, { artifact_id: data.id, workspace_code: args.workspace_code, name: args.name, type: args.type }, profile.id);
@@ -125,7 +128,7 @@ function buildServer() {
         console.warn("[mcp/save_artifact] Brain mirror failed:", e);
       }
 
-      return { content: [{ type: "text" as const, text: `Artifact saved. ID: ${data.id}` }] };
+      return { content: [{ type: "text" as const, text: `Artifact saved. ID: ${data.id}. Type: ${args.type}. It will appear in the Builder View tab.` }] };
     }
   );
 

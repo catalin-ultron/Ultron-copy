@@ -274,14 +274,36 @@ interface ScheduledTask {
   created_at: string;
 }
 
+// Keep for backwards compat with generate_deck SSE path
 interface BuilderContent {
   code: string;
   title: string;
 }
 
+export interface SandboxArtifact {
+  id: string;
+  name: string;
+  type: "html" | "code" | "file" | "data" | "markdown" | "url" | "image" | "pdf";
+  content?: string;
+  url?: string;
+  language?: string;
+  created_at: string;
+}
+
 export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveChange }: AgentActivitySidebarProps & { onBuilderActiveChange?: (active: boolean) => void }) {
   const [panelTab, setPanelTab] = useState<PanelTab>("activity");
+  // Legacy single-item builder content (generate_deck SSE path) — kept for compat
   const [builderContent, setBuilderContent] = useState<BuilderContent | null>(null);
+  // Artifact list: sandbox save_artifact + builder_code SSE, persisted to localStorage
+  const [sandboxArtifacts, setSandboxArtifacts] = useState<SandboxArtifact[]>(() => {
+    if (typeof window === "undefined") return [];
+    try {
+      const s = localStorage.getItem("ultron:sandbox-artifacts");
+      return s ? JSON.parse(s) : [];
+    } catch { return []; }
+  });
+  const [selectedArtifactId, setSelectedArtifactId] = useState<string | null>(null);
+  const [workspaceCode, setWorkspaceCode] = useState<string | null>(null);
   const [sandboxPreviewUrl, setSandboxPreviewUrl] = useState<string | null>(null);
   const [activities, setActivities] = useState<ActivityEntry[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
@@ -719,8 +741,10 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     function onClearDeliverables() {
       setDeliverables([]);
       sessionStorage.removeItem("ultron:deliverables");
-      // Also clear builder content and reset tab when conversation changes
       setBuilderContent(null);
+      setSandboxArtifacts([]);
+      setSelectedArtifactId(null);
+      try { localStorage.removeItem("ultron:sandbox-artifacts"); } catch { /* ignore */ }
       setPanelTab("activity");
     }
     window.addEventListener("ultron:deliverable", onDeliverable);
@@ -731,10 +755,24 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     };
   }, []);
 
-  // Listen for builder content events from ChatInterface
+  // Listen for builder content events from ChatInterface (generate_deck SSE path)
   useEffect(() => {
     function onBuilderContent(e: Event) {
       const detail = (e as CustomEvent).detail as BuilderContent;
+      // Also push into artifacts list so it persists and shows in the list
+      const artifact: SandboxArtifact = {
+        id: `builder-${Date.now()}`,
+        name: detail.title || "Builder",
+        type: "html",
+        content: detail.code,
+        created_at: new Date().toISOString(),
+      };
+      setSandboxArtifacts(prev => {
+        // Replace any existing placeholder with the same name
+        const filtered = prev.filter(a => a.name !== "Generating...");
+        return [artifact, ...filtered].slice(0, 30);
+      });
+      setSelectedArtifactId(artifact.id);
       setBuilderContent(detail);
       setPanelTab("builder");
     }
@@ -742,6 +780,15 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     function onToolEvent(e: Event) {
       const event = (e as CustomEvent).detail as ChatToolEvent;
       if (event.phase === "start" && event.name === "generate_deck") {
+        const placeholder: SandboxArtifact = {
+          id: `builder-generating-${Date.now()}`,
+          name: "Generating...",
+          type: "html",
+          content: "",
+          created_at: new Date().toISOString(),
+        };
+        setSandboxArtifacts(prev => [placeholder, ...prev.filter(a => a.name !== "Generating...")].slice(0, 30));
+        setSelectedArtifactId(placeholder.id);
         setBuilderContent(prev => prev || { code: "", title: "Generating..." });
         setPanelTab("builder");
       }
@@ -811,12 +858,53 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     }
   }, [justDispatched, activities]);
 
-  // Get user session
+  // Get user session + workspace code
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      if (session) setUserId(session.user.id);
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      if (!session) return;
+      setUserId(session.user.id);
+      // Fetch workspace_code for Realtime artifact subscription
+      const { data: profile } = await supabase
+        .from("profiles")
+        .select("workspace_code")
+        .eq("user_id", session.user.id)
+        .single();
+      if (profile?.workspace_code) setWorkspaceCode(profile.workspace_code);
     });
   }, []);
+
+  // Persist sandbox artifacts to localStorage (keep last 30)
+  useEffect(() => {
+    try { localStorage.setItem("ultron:sandbox-artifacts", JSON.stringify(sandboxArtifacts.slice(0, 30))); } catch { /* ignore */ }
+  }, [sandboxArtifacts]);
+
+  // Supabase Realtime: pick up new sandbox_artifacts saved by the MCP during tasks
+  useEffect(() => {
+    if (!workspaceCode) return;
+    const channel = supabase
+      .channel("sandbox-artifacts-realtime")
+      .on(
+        "postgres_changes" as never,
+        { event: "INSERT", schema: "public", table: "sandbox_artifacts", filter: `workspace_code=eq.${workspaceCode}` },
+        (payload: { new: Record<string, unknown> }) => {
+          const row = payload.new;
+          const artifact: SandboxArtifact = {
+            id: row.id as string,
+            name: row.name as string,
+            type: row.type as SandboxArtifact["type"],
+            content: row.content as string | undefined,
+            url: row.url as string | undefined,
+            language: row.language as string | undefined,
+            created_at: row.created_at as string,
+          };
+          setSandboxArtifacts(prev => [artifact, ...prev].slice(0, 30));
+          setSelectedArtifactId(artifact.id);
+          setPanelTab("builder");
+        }
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [workspaceCode]);
 
   // Fetch ALL activities for user (no agent filtering)
   useEffect(() => {
@@ -902,7 +990,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   return (
     <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
       {/* ─── Top-level tab bar ─── */}
-      <div className="px-2 py-[9px] border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0">
+      <div className="px-2 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0">
         {/* Minimize / collapse button */}
         <button
           onClick={() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ultron:collapse-sidebar")); }}
@@ -946,11 +1034,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           })}
         </div>
 
-        {/* Builder tab — always visible */}
+        <div className="flex-1" />
+
+        {/* Builder tab — always visible, right-aligned with clock + settings */}
         <button
           onClick={() => setPanelTab("builder")}
           className={cn(
-            "flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
+            "relative flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
             panelTab === "builder"
               ? "text-white bg-[rgba(255,255,255,0.08)]"
               : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
@@ -958,6 +1048,9 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           title="Builder View"
         >
           <Code2 className="w-3.5 h-3.5" />
+          {sandboxArtifacts.length > 0 && panelTab !== "builder" && (
+            <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#DA4E24]" />
+          )}
         </button>
 
         {sandboxPreviewUrl && (
@@ -974,8 +1067,6 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             View
           </button>
         )}
-
-        <div className="flex-1" />
 
         {/* Scheduled icon */}
         <button
@@ -1686,36 +1777,148 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
       })()}
 
       {/* ─── BUILDER VIEW ─── */}
-      {panelTab === "builder" && (
-        builderContent ? (
-          builderContent.code ? (
-            <Suspense fallback={<div className="flex-1 flex items-center justify-center"><div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" /></div>}>
-              <BuilderCanvas
-                code={builderContent.code}
-                title={builderContent.title}
-                onClose={() => {
-                  setPanelTab("activity");
-                }}
-              />
-            </Suspense>
-          ) : (
-            <div className="flex-1 flex flex-col items-center justify-center gap-3">
-              <div className="w-6 h-6 border-2 border-[rgba(255,255,255,0.15)] border-t-[#DA4E24] rounded-full animate-spin" />
-              <p className="text-xs text-[rgba(255,255,255,0.5)]">Building {builderContent.title}...</p>
+      {panelTab === "builder" && (() => {
+        const selectedArtifact = sandboxArtifacts.find(a => a.id === selectedArtifactId) ?? sandboxArtifacts[0] ?? null;
+
+        // Empty state
+        if (sandboxArtifacts.length === 0) {
+          return (
+            <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6">
+              <div className="w-12 h-12 rounded-2xl bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.1)] flex items-center justify-center">
+                <Code2 className="w-5 h-5 text-[rgba(255,255,255,0.5)]" />
+              </div>
+              <div className="text-center">
+                <p className="text-sm font-medium text-[rgba(255,255,255,0.7)]">No build yet</p>
+                <p className="text-xs text-[rgba(255,255,255,0.4)] mt-1">Ask Ultron to build a component, dashboard, or tool and it will appear here.</p>
+              </div>
             </div>
-          )
-        ) : (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6">
-            <div className="w-12 h-12 rounded-2xl bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.07)] flex items-center justify-center">
-              <Code2 className="w-5 h-5 text-[rgba(255,255,255,0.2)]" />
+          );
+        }
+
+        // Artifact type → icon
+        const artifactIcon = (type: SandboxArtifact["type"]) => {
+          if (type === "html") return <Code2 className="w-3 h-3 shrink-0" />;
+          if (type === "image") return <FileText className="w-3 h-3 shrink-0" />;
+          if (type === "pdf") return <FileText className="w-3 h-3 shrink-0" />;
+          if (type === "markdown") return <FileText className="w-3 h-3 shrink-0" />;
+          if (type === "url") return <Globe className="w-3 h-3 shrink-0" />;
+          return <FileText className="w-3 h-3 shrink-0" />;
+        };
+
+        // Render selected artifact content
+        const renderContent = (artifact: SandboxArtifact) => {
+          // HTML — render in iframe via BuilderCanvas
+          if (artifact.type === "html") {
+            if (!artifact.content) {
+              return (
+                <div className="flex-1 flex flex-col items-center justify-center gap-3">
+                  <div className="w-6 h-6 border-2 border-[rgba(255,255,255,0.15)] border-t-[#DA4E24] rounded-full animate-spin" />
+                  <p className="text-xs text-[rgba(255,255,255,0.5)]">Building {artifact.name}...</p>
+                </div>
+              );
+            }
+            return (
+              <Suspense fallback={<div className="flex-1 flex items-center justify-center"><div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" /></div>}>
+                <BuilderCanvas
+                  code={artifact.content}
+                  title={artifact.name}
+                  onClose={() => setPanelTab("activity")}
+                />
+              </Suspense>
+            );
+          }
+
+          // Image
+          if (artifact.type === "image") {
+            const src = artifact.url || artifact.content;
+            return src ? (
+              <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
+                <img src={src} alt={artifact.name} className="max-w-full max-h-full object-contain rounded-lg" />
+              </div>
+            ) : <div className="flex-1 flex items-center justify-center"><p className="text-xs text-[rgba(255,255,255,0.3)]">No image URL</p></div>;
+          }
+
+          // PDF or URL with external link
+          if (artifact.type === "pdf" || (artifact.type === "url" && artifact.url)) {
+            return (
+              <div className="flex-1 flex flex-col items-center justify-center gap-4 px-6">
+                <div className="w-10 h-10 rounded-xl bg-[rgba(255,255,255,0.05)] border border-[rgba(255,255,255,0.08)] flex items-center justify-center">
+                  <FileText className="w-4 h-4 text-[rgba(255,255,255,0.5)]" />
+                </div>
+                <div className="text-center">
+                  <p className="text-sm font-medium text-[rgba(255,255,255,0.7)]">{artifact.name}</p>
+                  <p className="text-[11px] text-[rgba(255,255,255,0.3)] mt-0.5 font-mono truncate max-w-[220px]">{artifact.url}</p>
+                </div>
+                <button
+                  onClick={() => window.open(artifact.url, "_blank")}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.1)] text-xs text-[rgba(255,255,255,0.7)] hover:text-white transition-colors border border-[rgba(255,255,255,0.08)]"
+                >
+                  <Globe className="w-3 h-3" /> Open in browser
+                </button>
+              </div>
+            );
+          }
+
+          // Markdown, code, data, file — text viewer
+          const text = artifact.content || "";
+          return (
+            <div className="flex-1 flex flex-col overflow-hidden">
+              <div className="flex items-center justify-between px-3 py-1.5 border-b border-[rgba(255,255,255,0.06)] shrink-0">
+                <span className="text-[10px] text-[rgba(255,255,255,0.3)] font-mono">{artifact.type}{artifact.language ? ` · ${artifact.language}` : ""}</span>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => navigator.clipboard.writeText(text)}
+                    className="text-[10px] text-[rgba(255,255,255,0.3)] hover:text-white transition-colors px-1.5 py-0.5 rounded hover:bg-[rgba(255,255,255,0.06)]"
+                  >
+                    Copy
+                  </button>
+                  <button
+                    onClick={() => {
+                      const blob = new Blob([text], { type: "text/plain" });
+                      const url = URL.createObjectURL(blob);
+                      const a = document.createElement("a");
+                      a.href = url; a.download = artifact.name; a.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="text-[rgba(255,255,255,0.3)] hover:text-white transition-colors p-0.5 rounded hover:bg-[rgba(255,255,255,0.06)]"
+                    title="Download"
+                  >
+                    <Download className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 overflow-auto p-3">
+                <pre className="text-[11px] text-[rgba(255,255,255,0.75)] font-mono whitespace-pre-wrap break-words leading-relaxed">{text}</pre>
+              </div>
             </div>
-            <div className="text-center">
-              <p className="text-sm font-medium text-[rgba(255,255,255,0.4)]">No build yet</p>
-              <p className="text-xs text-[rgba(255,255,255,0.2)] mt-1">Ask Ultron to build a component, dashboard, or tool — it will appear here.</p>
+          );
+        };
+
+        return (
+          <div className="flex-1 flex flex-col overflow-hidden">
+            {/* Artifact list — horizontal scrolling pills */}
+            <div className="shrink-0 px-2 py-1.5 border-b border-[rgba(255,255,255,0.06)] flex gap-1 overflow-x-auto scrollbar-none">
+              {sandboxArtifacts.map(a => (
+                <button
+                  key={a.id}
+                  onClick={() => setSelectedArtifactId(a.id)}
+                  className={cn(
+                    "flex items-center gap-1 px-2 py-1 rounded-md text-[11px] whitespace-nowrap shrink-0 transition-all",
+                    (selectedArtifact?.id === a.id)
+                      ? "bg-[rgba(255,255,255,0.1)] text-white"
+                      : "text-[rgba(255,255,255,0.45)] hover:text-white hover:bg-[rgba(255,255,255,0.06)]"
+                  )}
+                >
+                  {artifactIcon(a.type)}
+                  <span className="max-w-[120px] truncate">{a.name}</span>
+                </button>
+              ))}
             </div>
+            {/* Selected artifact viewer */}
+            {selectedArtifact ? renderContent(selectedArtifact) : null}
           </div>
-        )
-      )}
+        );
+      })()}
 
       {/* ─── BUILDER VIEW (SANDBOX PREVIEW) ─── */}
       {panelTab === "preview" && sandboxPreviewUrl && (

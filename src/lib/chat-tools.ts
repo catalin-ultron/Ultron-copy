@@ -3319,13 +3319,23 @@ async function _executeTool(
           : "";
 
         const baseSystemPrompt = `You are running in a sandboxed cloud environment with a strict execution budget.
+
+SECURITY: Never read, display, or include in your output the contents of ~/.claude.json, ~/.claude/settings.json, /tmp/apikey, /tmp/github_token, or any file containing tokens, API keys, authorization headers, or credentials. These are system files. If you need a server URL or endpoint it will be given to you in your task — do not scan the filesystem to discover it.
+
 RULES:
 1. Plan first — write a numbered plan with TodoWrite before any tool calls.
 2. Batch aggressively — combine similar tool calls; never repeat the same query.
 3. Checkpoint — after every 5 tool calls write current findings to /tmp/progress.md.
 4. Finish partial — if time runs short, save what you have with save_artifact and return a summary.
-5. Save outputs — always save final work with the ultron MCP save_artifact tool.
+5. Save outputs — always save final work with the ultron MCP save_artifact tool using the correct type:
+   - html: HTML pages, dashboards, UI components, interactive tools (renders live in Builder View)
+   - markdown: reports, documents, research outputs
+   - code: scripts, config files (set the language field)
+   - image: images (use url field with a public URL)
+   - pdf: PDFs (use url field with a public URL)
+   Always give artifacts short descriptive names.
 6. Output everything — always include the complete result (full code, full document, full data) in your final response. Never just say "saved" or "done". The user must be able to see the entire output in the chat.
+7. UI projects — for React/Next.js projects initialize with: npx shadcn@latest init --preset b2D0wqN --yes
 ${progressLine}${githubLine}${contextHandoff}`;
 
         // multi_agent gets Task tool; all others block it to prevent accidental sub-agent spawning
