@@ -1206,6 +1206,21 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                       id: `skill-${event.skillId}-error-${Date.now()}`,
                     }));
                     break;
+                  case "git_branch":
+                    if (event.gitBranch) {
+                      controller.enqueue(sse({ git_branch: event.gitBranch }));
+                    }
+                    break;
+                  case "git_diff":
+                    if (event.gitDiff) {
+                      controller.enqueue(sse({ git_diff: event.gitDiff }));
+                    }
+                    break;
+                  case "preview_url":
+                    if (event.previewUrl) {
+                      controller.enqueue(sse({ preview_url: event.previewUrl }));
+                    }
+                    break;
                 }
               };
 
@@ -1218,6 +1233,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                 }
                 if (["code_task", "research_task", "data_task", "multi_agent_task", "deploy_task", "complex_execution"].includes(tb.name!)) {
                   args._workspace_code = profile?.workspace_code || "";
+                  if (githubRepo) args._github_repo = githubRepo;
                 }
                 const statusLabel = isMcpTool(tb.name!)
                   ? getMcpToolStatusLabel(tb.name!, args)
@@ -1236,6 +1252,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   }
                   if (["code_task", "research_task", "data_task", "multi_agent_task", "deploy_task", "complex_execution"].includes(tb.name!)) {
                     args._workspace_code = profile?.workspace_code || "";
+                    if (githubRepo) args._github_repo = githubRepo;
                   }
 
                   console.log(`[Chat v2] Executing: ${tb.name}(${JSON.stringify(args).slice(0, 200)})`);

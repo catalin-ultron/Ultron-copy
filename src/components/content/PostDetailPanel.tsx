@@ -83,6 +83,7 @@ function PlatformPreview({ platform, text, mediaUrls }: { platform: string; text
               <p className="text-sm text-white/90 mt-1 whitespace-pre-wrap leading-relaxed">{text?.slice(0, 280) || "Your post content..."}</p>
               {firstImage && (
                 <div className="mt-2.5 rounded-xl overflow-hidden border border-[rgba(255,255,255,0.1)]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={firstImage} alt="" className="w-full max-h-[200px] object-cover" />
                 </div>
               )}
@@ -124,6 +125,7 @@ function PlatformPreview({ platform, text, mediaUrls }: { platform: string; text
         </div>
         {firstImage && (
           <div className="border-t border-[rgba(255,255,255,0.06)]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={firstImage} alt="" className="w-full max-h-[220px] object-cover" />
           </div>
         )}
@@ -157,6 +159,7 @@ function PlatformPreview({ platform, text, mediaUrls }: { platform: string; text
           <span className="text-xs font-semibold text-white">yourbrand</span>
         </div>
         {firstImage ? (
+          // eslint-disable-next-line @next/next/no-img-element
           <img src={firstImage} alt="" className="w-full aspect-square object-cover" />
         ) : (
           <div className="w-full aspect-square bg-[rgba(255,255,255,0.03)] flex items-center justify-center">
@@ -192,6 +195,7 @@ function PlatformPreview({ platform, text, mediaUrls }: { platform: string; text
       <p className="text-sm text-white/80 whitespace-pre-wrap leading-relaxed">{text?.slice(0, 500) || "Your post content..."}</p>
       {firstImage && (
         <div className="mt-3 rounded-lg overflow-hidden">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={firstImage} alt="" className="w-full max-h-[200px] object-cover" />
         </div>
       )}
@@ -552,6 +556,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
                             </a>
                           </div>
                         ) : (
+                          // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={post.media_urls[mediaPreviewIndex]}
                             alt=""
@@ -611,6 +616,7 @@ export default function PostDetailPanel({ post, onClose, onUpdate, onDelete }: P
                                   <FileText className="w-4 h-4 text-white/40" />
                                 </div>
                               ) : (
+                                // eslint-disable-next-line @next/next/no-img-element
                                 <img src={url} alt="" className="w-full h-full object-cover" />
                               )}
                             </button>

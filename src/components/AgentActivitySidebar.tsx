@@ -244,7 +244,7 @@ interface AgentActivitySidebarProps {
 
 // ── Top-level panel tabs ──────────────────────────────────────────────────
 
-type PanelTab = "activity" | "canvas" | "builder" | "scheduled" | "deals" | "settings" | "brain";
+type PanelTab = "activity" | "canvas" | "builder" | "preview" | "scheduled" | "deals" | "settings" | "brain";
 
 type RevenueMetrics = {
   mrr: number;
@@ -282,6 +282,7 @@ interface BuilderContent {
 export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveChange }: AgentActivitySidebarProps & { onBuilderActiveChange?: (active: boolean) => void }) {
   const [panelTab, setPanelTab] = useState<PanelTab>("activity");
   const [builderContent, setBuilderContent] = useState<BuilderContent | null>(null);
+  const [sandboxPreviewUrl, setSandboxPreviewUrl] = useState<string | null>(null);
   const [activities, setActivities] = useState<ActivityEntry[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [justDispatched, setJustDispatched] = useState(false);
@@ -737,19 +738,26 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     function onShowCanvas() {
       setPanelTab("canvas");
     }
+    function onSandboxPreview(e: Event) {
+      const { url } = (e as CustomEvent).detail as { url: string };
+      setSandboxPreviewUrl(url);
+      setPanelTab("preview" as PanelTab);
+    }
     window.addEventListener("ultron:builder-content", onBuilderContent);
     window.addEventListener("ultron:chat-tool-event", onToolEvent);
     window.addEventListener("ultron:show-canvas-tab", onShowCanvas);
+    window.addEventListener("ultron:sandbox-preview", onSandboxPreview);
     return () => {
       window.removeEventListener("ultron:builder-content", onBuilderContent);
       window.removeEventListener("ultron:chat-tool-event", onToolEvent);
       window.removeEventListener("ultron:show-canvas-tab", onShowCanvas);
+      window.removeEventListener("ultron:sandbox-preview", onSandboxPreview);
     };
   }, []);
 
   // Notify parent when canvas, builder, or brain tab is active (for layout expansion)
   useEffect(() => {
-    onBuilderActiveChange?.(panelTab === "canvas" || panelTab === "builder" || panelTab === "brain");
+    onBuilderActiveChange?.(panelTab === "canvas" || panelTab === "builder" || panelTab === "preview" || panelTab === "brain");
   }, [panelTab, onBuilderActiveChange]);
 
   // Listen for "Go to Memory" event from ChatInterface
@@ -937,6 +945,21 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             )}
           >
             Build
+          </button>
+        )}
+
+        {sandboxPreviewUrl && (
+          <button
+            onClick={() => setPanelTab("preview")}
+            className={cn(
+              "flex items-center gap-1 px-2 py-1.5 text-[10px] font-heading uppercase tracking-wider rounded-md border transition-all shrink-0",
+              panelTab === "preview"
+                ? "text-white bg-[rgba(255,255,255,0.08)] border-[rgba(255,255,255,0.15)]"
+                : "text-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.08)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
+            )}
+          >
+            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+            Builder View
           </button>
         )}
 
@@ -1668,6 +1691,34 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             <p className="text-xs text-[rgba(255,255,255,0.5)]">Building {builderContent.title}...</p>
           </div>
         )
+      )}
+
+      {/* ─── BUILDER VIEW (SANDBOX PREVIEW) ─── */}
+      {panelTab === "preview" && sandboxPreviewUrl && (
+        <div className="flex-1 flex flex-col overflow-hidden">
+          <div className="flex items-center gap-2 px-3 py-2 border-b border-[rgba(255,255,255,0.06)] shrink-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+            <span className="text-[11px] text-[rgba(255,255,255,0.5)] font-mono truncate flex-1">{sandboxPreviewUrl}</span>
+            <button
+              onClick={() => window.open(sandboxPreviewUrl, "_blank")}
+              className="text-[10px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors px-1.5 py-0.5 rounded border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.2)]"
+            >
+              Open
+            </button>
+            <button
+              onClick={() => { setSandboxPreviewUrl(null); setPanelTab("activity"); }}
+              className="text-[rgba(255,255,255,0.25)] hover:text-white transition-colors text-base leading-none"
+            >
+              &times;
+            </button>
+          </div>
+          <iframe
+            src={sandboxPreviewUrl}
+            className="flex-1 w-full border-0 bg-white"
+            title="Builder View"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+          />
+        </div>
       )}
 
       {/* ─── SCHEDULED VIEW ─── */}

@@ -53,7 +53,7 @@ export interface MissionResult {
 export type SkillProgressCallback = (event: SkillProgressEvent) => void;
 
 export interface SkillProgressEvent {
-  type: "status" | "tool_start" | "tool_end" | "turn" | "error";
+  type: "status" | "tool_start" | "tool_end" | "turn" | "error" | "git_branch" | "git_diff" | "preview_url";
   skillId: string;
   message: string;
   /** Tool name, if this is a tool event */
@@ -61,6 +61,12 @@ export interface SkillProgressEvent {
   /** Turn number within the skill loop */
   turn?: number;
   maxTurns?: number;
+  /** git_branch event payload */
+  gitBranch?: { branch: string; baseBranch: string; repo: string };
+  /** git_diff event payload */
+  gitDiff?: { added: number; removed: number };
+  /** preview_url event payload */
+  previewUrl?: string;
 }
 
 // ─── Concurrency Semaphore ───────────────────────────────────────────────────

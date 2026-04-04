@@ -257,7 +257,7 @@ export default function ContentCalendar({
   insights,
   recommendations,
 }: ContentCalendarProps) {
-  const safeDays = days ?? [];
+  const safeDays = React.useMemo(() => days ?? [], [days]);
   const totalPosts = safeDays.reduce((sum, d) => sum + (d.posts?.length ?? 0), 0);
 
   // Status counts

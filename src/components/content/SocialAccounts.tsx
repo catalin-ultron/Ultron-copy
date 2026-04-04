@@ -61,6 +61,7 @@ export default function SocialAccounts({ accounts, onConnect, onDisconnect, onRe
                 >
                   <div className="flex items-start gap-3">
                     {account.avatar_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
                       <img
                         src={account.avatar_url}
                         alt={account.display_name || ""}

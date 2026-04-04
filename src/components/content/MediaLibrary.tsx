@@ -5,7 +5,7 @@ import { MediaItem } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import {
   Upload,
-  Image,
+  Image as ImageIcon,
   Film,
   FileText,
   Trash2,
@@ -128,7 +128,7 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
       {/* Content */}
       {filtered.length === 0 ? (
         <div className="border border-[rgba(255,255,255,0.08)] rounded-xl p-12 text-center">
-          <Image className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
+          <ImageIcon className="w-8 h-8 text-[rgba(255,255,255,0.15)] mx-auto mb-3" />
           <h3 className="text-sm font-heading font-semibold text-white mb-1">
             {search ? "No results" : "No media yet"}
           </h3>
@@ -154,6 +154,7 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
               >
                 <div className="aspect-square bg-white/[0.02] flex items-center justify-center overflow-hidden">
                   {item.file_type === "image" || item.file_type === "gif" ? (
+                    // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={item.thumbnail_url || item.file_url}
                       alt={item.file_name}
@@ -227,6 +228,7 @@ export default function MediaLibrary({ items, onUpload, onDelete, selectable, on
                       <div className="flex items-center gap-2.5">
                         <div className="w-8 h-8 rounded bg-white/[0.03] flex items-center justify-center overflow-hidden shrink-0">
                           {item.file_type === "image" || item.file_type === "gif" ? (
+                            // eslint-disable-next-line @next/next/no-img-element
                             <img
                               src={item.thumbnail_url || item.file_url}
                               alt=""

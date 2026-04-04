@@ -233,6 +233,7 @@ export default function PostComposer({ accounts, initialDate, onSave, onCancel }
             {mediaFiles.map((f, i) => (
               <div key={i} className="relative group">
                 {f.type === "image" ? (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={f.url} alt="" className="w-16 h-16 rounded-lg object-cover border border-[rgba(255,255,255,0.08)]" />
                 ) : (
                   <video

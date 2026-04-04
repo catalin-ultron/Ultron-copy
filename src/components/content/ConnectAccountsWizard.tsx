@@ -78,6 +78,7 @@ export default function ConnectAccountsWizard({ accounts, onConnect, onDisconnec
                 className="flex items-center gap-3 px-4 py-3.5 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)]"
               >
                 {account.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img src={account.avatar_url} alt="" className="w-9 h-9 rounded-full object-cover" />
                 ) : (
                   <PlatformIcon provider={provider} size="md" />

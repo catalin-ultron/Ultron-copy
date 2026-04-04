@@ -313,6 +313,7 @@ export const BlurImage = ({
 }) => {
   const [isLoading, setIsLoading] = useState(true);
   return (
+    // eslint-disable-next-line @next/next/no-img-element
     <img
       src={src}
       alt={alt}

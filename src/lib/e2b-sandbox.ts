@@ -39,6 +39,8 @@ export interface SandboxOptions {
   maxTurns?: number;
   /** Tool names to disallow, e.g. ["Task"] */
   disallowedTools?: string[];
+  /** User's GitHub personal access token — injected as GITHUB_TOKEN env var */
+  githubToken?: string;
 }
 
 /** stdio MCP server config */
@@ -329,14 +331,13 @@ export async function* runSandbox(
       env: { PUPPETEER_EXECUTABLE_PATH: "/usr/bin/chromium" },
     };
 
-    // GitHub — direct MCP access when a personal access token is available.
-    // Also available via call_integration (Ultron MCP) using the user's stored OAuth token.
-    if (process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN) {
-      const ghToken = (process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN)!;
+    // GitHub — prefer user's personal token (passed from integrations), fall back to server env.
+    const effectiveGhToken = opts.githubToken || process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN;
+    if (effectiveGhToken) {
       mcpServers.github = {
         command: "npx",
         args: ["-y", "@modelcontextprotocol/server-github"],
-        env: { GITHUB_PERSONAL_ACCESS_TOKEN: ghToken },
+        env: { GITHUB_PERSONAL_ACCESS_TOKEN: effectiveGhToken },
       };
     }
 
@@ -382,10 +383,21 @@ export async function* runSandbox(
       await sandbox.files.write("/tmp/system.txt", opts.appendSystemPrompt);
     }
 
+    // Inject user GitHub token into sandbox filesystem for git operations
+    if (opts.githubToken) {
+      await sandbox.files.write("/tmp/github_token", opts.githubToken);
+      // Configure git to use token for HTTPS auth globally
+      await sandbox.commands.run(
+        `git config --global credential.helper store && echo "https://x-token:${opts.githubToken.replace(/"/g, "")}@github.com" > /home/user/.git-credentials && git config --global url."https://x-token:${opts.githubToken.replace(/"/g, "")}@github.com/".insteadOf "https://github.com/"`,
+        { timeoutMs: 5000 }
+      ).catch(() => {});
+    }
+
     // Build env prefix for the command (provider-aware)
+    const ghEnv = opts.githubToken ? ` GITHUB_TOKEN=${opts.githubToken.replace(/\s/g, "")}` : "";
     const envPrefix = opts.provider === "moonshot"
-      ? `ANTHROPIC_API_KEY=$(cat /tmp/apikey) ANTHROPIC_BASE_URL=https://api.moonshot.ai/anthropic`
-      : `ANTHROPIC_API_KEY=$(cat /tmp/apikey)`;
+      ? `ANTHROPIC_API_KEY=$(cat /tmp/apikey) ANTHROPIC_BASE_URL=https://api.moonshot.ai/anthropic${ghEnv}`
+      : `ANTHROPIC_API_KEY=$(cat /tmp/apikey)${ghEnv}`;
 
     // Build optional CLI flags
     const maxTurns = opts.maxTurns ?? 50;

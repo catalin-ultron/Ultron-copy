@@ -3192,6 +3192,110 @@ async function _executeTool(
           ? `${process.env.NEXT_PUBLIC_APP_URL}/api/mcp`
           : undefined;
 
+        // ── Fetch user GitHub token from integrations ─────────────────────────
+        const githubRepo = (args._github_repo as string) || "";
+        let githubToken = "";
+        let activeBranch = "";
+        let baseBranch = "";
+        if (githubRepo && ctx) {
+          try {
+            const { decrypt } = await import("@/lib/encryption");
+            const { data: ghIntegration } = await ctx.supabase
+              .from("integrations")
+              .select("api_key_encrypted")
+              .eq("user_id", ctx.userId)
+              .eq("provider", "github")
+              .eq("status", "active")
+              .single();
+            if (ghIntegration?.api_key_encrypted) {
+              githubToken = decrypt(ghIntegration.api_key_encrypted);
+            }
+          } catch {
+            console.warn("[sandbox] Could not fetch GitHub token");
+          }
+        }
+
+        // ── Auto-create branch ultron/<shortid> ───────────────────────────────
+        if (githubRepo && githubToken) {
+          try {
+            // Get default branch
+            const repoRes = await fetch(`https://api.github.com/repos/${githubRepo}`, {
+              headers: {
+                Authorization: `Bearer ${githubToken}`,
+                Accept: "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28",
+                "User-Agent": "Ultron",
+              },
+            });
+            if (repoRes.ok) {
+              const repoData = await repoRes.json();
+              baseBranch = repoData.default_branch || "main";
+
+              // Get SHA of default branch
+              const refRes = await fetch(`https://api.github.com/repos/${githubRepo}/git/ref/heads/${baseBranch}`, {
+                headers: {
+                  Authorization: `Bearer ${githubToken}`,
+                  Accept: "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "Ultron",
+                },
+              });
+              if (refRes.ok) {
+                const refData = await refRes.json();
+                const sha = refData.object?.sha;
+                if (sha) {
+                  // Generate short branch name
+                  const shortId = Math.random().toString(36).slice(2, 8);
+                  activeBranch = `ultron/${shortId}`;
+                  const createBranchRes = await fetch(`https://api.github.com/repos/${githubRepo}/git/refs`, {
+                    method: "POST",
+                    headers: {
+                      Authorization: `Bearer ${githubToken}`,
+                      Accept: "application/vnd.github+json",
+                      "Content-Type": "application/json",
+                      "X-GitHub-Api-Version": "2022-11-28",
+                      "User-Agent": "Ultron",
+                    },
+                    body: JSON.stringify({ ref: `refs/heads/${activeBranch}`, sha }),
+                  });
+                  if (!createBranchRes.ok) {
+                    console.warn("[sandbox] Failed to create branch:", await createBranchRes.text());
+                    activeBranch = "";
+                  } else {
+                    _onSkillProgress?.({
+                      type: "git_branch",
+                      skillId: name,
+                      message: `Created branch ${activeBranch}`,
+                      gitBranch: { branch: activeBranch, baseBranch, repo: githubRepo },
+                    });
+                  }
+                }
+              }
+            }
+          } catch (err) {
+            console.warn("[sandbox] Branch creation failed:", err instanceof Error ? err.message : String(err));
+          }
+        }
+
+        // ── Context handoff: inject prior agent_memory ────────────────────────
+        let contextHandoff = "";
+        if (workspaceCode && ctx) {
+          try {
+            const { data: memories } = await ctx.supabase
+              .from("agent_memory")
+              .select("key, value, category")
+              .eq("workspace_code", workspaceCode)
+              .order("updated_at", { ascending: false })
+              .limit(8);
+            if (memories && memories.length > 0) {
+              const lines = memories.map((m: { key: string; value: string; category?: string }) => `- [${m.category || "general"}] ${m.key}: ${m.value}`).join("\n");
+              contextHandoff = `\n\n## Prior Context (from memory)\n${lines}`;
+            }
+          } catch {
+            // silent — don't block execution
+          }
+        }
+
         // ── Per-task role preamble (goes in the user task argument) ──────────
         const rolePreambles: Record<string, string> = {
           code_task: "You are a senior software engineer. Write clean, tested, production-ready code.",
@@ -3207,6 +3311,13 @@ async function _executeTool(
           ? `Call report_progress(workspace_code="${workspaceCode}", message="...") before and after every major step so the user sees live updates.`
           : "";
 
+        // ── GitHub repo + branch context ──────────────────────────────────────
+        const githubLine = githubRepo && githubToken
+          ? `\n\n## GITHUB REPOSITORY\nRepo: ${githubRepo}\nBranch: ${activeBranch || baseBranch || "main"}\nToken: available as GITHUB_TOKEN env var\nClone with: git clone https://$GITHUB_TOKEN@github.com/${githubRepo}.git\nAfter making changes: git add -A && git commit -m "<description>" && git push origin ${activeBranch || "HEAD"}`
+          : githubRepo
+          ? `\n\n## GITHUB REPOSITORY\nRepo: ${githubRepo}\nBranch: ${activeBranch || "main"}`
+          : "";
+
         const baseSystemPrompt = `You are running in a sandboxed cloud environment with a strict execution budget.
 RULES:
 1. Plan first — write a numbered plan with TodoWrite before any tool calls.
@@ -3215,7 +3326,7 @@ RULES:
 4. Finish partial — if time runs short, save what you have with save_artifact and return a summary.
 5. Save outputs — always save final work with the ultron MCP save_artifact tool.
 6. Output everything — always include the complete result (full code, full document, full data) in your final response. Never just say "saved" or "done". The user must be able to see the entire output in the chat.
-${progressLine}`;
+${progressLine}${githubLine}${contextHandoff}`;
 
         // multi_agent gets Task tool; all others block it to prevent accidental sub-agent spawning
         const disallowedTools = name === "multi_agent_task" ? [] : ["Task"];
@@ -3251,6 +3362,7 @@ ${progressLine}`;
           maxTurns,
           disallowedTools,
           timeoutMs: taskTimeouts[name] ?? 20 * 60 * 1000,
+          githubToken: githubToken || undefined,
         })) {
           switch (event.type) {
             case "status":
@@ -3311,6 +3423,39 @@ ${progressLine}`;
         }
 
         const text = textParts.join("\n");
+
+        // ── Post-run: fetch diff stats and emit to frontend ───────────────────
+        if (githubRepo && githubToken && activeBranch && baseBranch) {
+          try {
+            const diffRes = await fetch(
+              `https://api.github.com/repos/${githubRepo}/compare/${baseBranch}...${activeBranch}`,
+              {
+                headers: {
+                  Authorization: `Bearer ${githubToken}`,
+                  Accept: "application/vnd.github+json",
+                  "X-GitHub-Api-Version": "2022-11-28",
+                  "User-Agent": "Ultron",
+                },
+                signal: AbortSignal.timeout(8000),
+              }
+            );
+            if (diffRes.ok) {
+              const diffData = await diffRes.json();
+              const added = (diffData.files || []).reduce((sum: number, f: { additions?: number }) => sum + (f.additions || 0), 0);
+              const removed = (diffData.files || []).reduce((sum: number, f: { deletions?: number }) => sum + (f.deletions || 0), 0);
+              if (added > 0 || removed > 0) {
+                _onSkillProgress?.({
+                  type: "git_diff",
+                  skillId: name,
+                  message: `+${added} -${removed}`,
+                  gitDiff: { added, removed },
+                });
+              }
+            }
+          } catch {
+            // silent — diff stats are non-critical
+          }
+        }
 
         // ── Partial result fallback: surface progress events on timeout ───────
         if (errorMsg && !text.trim() && workspaceCode) {

@@ -1334,6 +1334,11 @@ export default function ChatInterface({
   const [repoPickerOpen, setRepoPickerOpen] = useState(false);
   const [repoSearch, setRepoSearch] = useState("");
   const [createPrOpen, setCreatePrOpen] = useState(false);
+  /** Active branch created by sandbox for current task */
+  const [activeBranch, setActiveBranch] = useState<{ branch: string; baseBranch: string; repo: string } | null>(null);
+  const [diffStats, setDiffStats] = useState<{ added: number; removed: number } | null>(null);
+  /** Preview URL for Builder View iframe */
+  const [sandboxPreviewUrl, setSandboxPreviewUrl] = useState<string | null>(null);
   /** API key connect modal */
   const [connectModal, setConnectModal] = useState<{ provider: string; label: string } | null>(null);
   const [connectApiKey, setConnectApiKey] = useState("");
@@ -2334,6 +2339,23 @@ export default function ChatInterface({
                 }));
               }
 
+              // Git branch created by sandbox
+              if (parsed.git_branch) {
+                setActiveBranch(parsed.git_branch);
+                setDiffStats(null);
+              }
+
+              // Git diff stats after sandbox completes
+              if (parsed.git_diff) {
+                setDiffStats(parsed.git_diff);
+              }
+
+              // Builder View preview URL
+              if (parsed.preview_url) {
+                setSandboxPreviewUrl(parsed.preview_url);
+                window.dispatchEvent(new CustomEvent("ultron:sandbox-preview", { detail: { url: parsed.preview_url } }));
+              }
+
               // Errors
               if (parsed.error) {
                 fullContent += "\n\nError: " + parsed.error;
@@ -3153,6 +3175,38 @@ export default function ChatInterface({
             </div>
           )}
 
+          {/* Branch bar — shown when sandbox creates a branch */}
+          {activeBranch && (
+            <div className="flex items-center gap-2 px-1 pb-1.5">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] text-[11px] text-[rgba(255,255,255,0.5)] font-mono">
+                <GitBranch className="w-3 h-3 shrink-0" />
+                <span className="text-[rgba(255,255,255,0.35)]">{activeBranch.baseBranch}</span>
+                <span className="text-[rgba(255,255,255,0.2)]">←</span>
+                <span className="text-white">{activeBranch.branch}</span>
+              </div>
+              {diffStats && (
+                <button
+                  type="button"
+                  onClick={() => window.open(`https://github.com/${activeBranch.repo}/compare/${activeBranch.baseBranch}...${activeBranch.branch}`, "_blank")}
+                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] text-[11px] font-mono hover:border-[rgba(255,255,255,0.15)] transition-colors"
+                  title="View diff on GitHub"
+                >
+                  <span className="text-green-400">+{diffStats.added}</span>
+                  <span className="text-[rgba(255,255,255,0.2)]"> </span>
+                  <span className="text-red-400">-{diffStats.removed}</span>
+                </button>
+              )}
+              <div className="flex-1" />
+              <button
+                type="button"
+                onClick={() => { setActiveBranch(null); setDiffStats(null); }}
+                className="text-[rgba(255,255,255,0.2)] hover:text-white transition-colors text-base leading-none px-1"
+              >
+                &times;
+              </button>
+            </div>
+          )}
+
           {/* Unified chatbox — single rounded box */}
           <div className={cn(
             "border rounded-2xl transition-colors relative",
@@ -3264,7 +3318,7 @@ export default function ChatInterface({
                         <>
                           <button
                             type="button"
-                            onClick={() => setSelectedRepo(null)}
+                            onClick={() => { setSelectedRepo(null); setActiveBranch(null); setDiffStats(null); }}
                             className="text-[rgba(255,255,255,0.25)] hover:text-white transition-colors text-base leading-none"
                           >
                             &times;
