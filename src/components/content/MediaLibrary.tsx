@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import React, { useState, useCallback, useRef } from "react";
 import { MediaItem } from "@/lib/supabase";
 import { cn } from "@/lib/utils";
 import {
@@ -24,10 +24,10 @@ type Props = {
   onSelect?: (item: MediaItem) => void;
 };
 
-const TYPE_ICON: Record<string, typeof Image> = {
-  image: Image,
+const TYPE_ICON: Record<string, React.ElementType> = {
+  image: ImageIcon,
   video: Film,
-  gif: Image,
+  gif: ImageIcon,
   document: FileText,
 };
 
