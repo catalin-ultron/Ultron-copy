@@ -1327,7 +1327,14 @@ export default function ChatInterface({
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [selectedIntegrations, setSelectedIntegrations] = useState<Set<string>>(new Set());
   /** Set of provider IDs that the user has connected (from integrations table) */
-  const [connectedIntegrations, setConnectedIntegrations] = useState<Set<string>>(new Set());
+  const [connectedIntegrations, setConnectedIntegrations] = useState<Set<string>>(() => {
+    // Pre-populate from localStorage so GitHub shows immediately on page load
+    if (typeof window === "undefined") return new Set<string>();
+    try {
+      const stored = localStorage.getItem("ultron:connected-integrations");
+      return stored ? new Set<string>(JSON.parse(stored)) : new Set<string>();
+    } catch { return new Set<string>(); }
+  });
   /** GitHub repos for the connected account */
   const [githubRepos, setGithubRepos] = useState<Array<{ full_name: string; default_branch: string; private: boolean }>>([]);
   const [selectedRepo, setSelectedRepo] = useState<string | null>(() => {
@@ -1344,6 +1351,14 @@ export default function ChatInterface({
       else localStorage.removeItem("ultron:selected-repo");
     } catch { /* ignore */ }
   }, [selectedRepo]);
+
+  // Persist connected integrations so GitHub shows immediately on next load
+  useEffect(() => {
+    try {
+      const toStore = Array.from(connectedIntegrations).filter(id => id !== "none");
+      localStorage.setItem("ultron:connected-integrations", JSON.stringify(toStore));
+    } catch { /* ignore */ }
+  }, [connectedIntegrations]);
   /** Active branch created by sandbox for current task */
   const [activeBranch, setActiveBranch] = useState<{ branch: string; baseBranch: string; repo: string } | null>(null);
   const [diffStats, setDiffStats] = useState<{ added: number; removed: number } | null>(null);
@@ -3186,38 +3201,6 @@ export default function ChatInterface({
             </div>
           )}
 
-          {/* Branch bar — shown when sandbox creates a branch */}
-          {activeBranch && (
-            <div className="flex items-center gap-2 px-1 pb-1.5">
-              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] text-[11px] text-[rgba(255,255,255,0.5)] font-mono">
-                <GitBranch className="w-3 h-3 shrink-0" />
-                <span className="text-[rgba(255,255,255,0.35)]">{activeBranch.baseBranch}</span>
-                <span className="text-[rgba(255,255,255,0.2)]">←</span>
-                <span className="text-white">{activeBranch.branch}</span>
-              </div>
-              {diffStats && (
-                <button
-                  type="button"
-                  onClick={() => window.open(`https://github.com/${activeBranch.repo}/compare/${activeBranch.baseBranch}...${activeBranch.branch}`, "_blank")}
-                  className="flex items-center gap-1 px-2 py-1 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] text-[11px] font-mono hover:border-[rgba(255,255,255,0.15)] transition-colors"
-                  title="View diff on GitHub"
-                >
-                  <span className="text-green-400">+{diffStats.added}</span>
-                  <span className="text-[rgba(255,255,255,0.2)]"> </span>
-                  <span className="text-red-400">-{diffStats.removed}</span>
-                </button>
-              )}
-              <div className="flex-1" />
-              <button
-                type="button"
-                onClick={() => { setActiveBranch(null); setDiffStats(null); }}
-                className="text-[rgba(255,255,255,0.2)] hover:text-white transition-colors text-base leading-none px-1"
-              >
-                &times;
-              </button>
-            </div>
-          )}
-
           {/* Unified chatbox — single rounded box */}
           <div className={cn(
             "border rounded-2xl transition-colors relative",
@@ -3308,7 +3291,7 @@ export default function ChatInterface({
                   <div className="w-px h-4 bg-[rgba(255,255,255,0.08)] mx-1" />
                   {/* GitHub repo picker trigger */}
                   {connectedIntegrations.has("github") ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-1 min-w-0">
                       <button
                         type="button"
                         onClick={() => { setRepoPickerOpen(p => !p); setRepoSearch(""); setCreatePrOpen(false); }}
@@ -3334,6 +3317,33 @@ export default function ChatInterface({
                           >
                             &times;
                           </button>
+
+                          {/* Branch + diff pill — inline in configs row */}
+                          {activeBranch && (
+                            <>
+                              <span className="text-[rgba(255,255,255,0.15)] font-mono text-[11px]">·</span>
+                              <div className="flex items-center gap-1 text-[11px] font-mono text-[rgba(255,255,255,0.4)]">
+                                <span className="text-[rgba(255,255,255,0.25)]">{activeBranch.baseBranch}</span>
+                                <span className="text-[rgba(255,255,255,0.15)]">←</span>
+                                <span className="text-white">{activeBranch.branch}</span>
+                              </div>
+                              {diffStats && (
+                                <button
+                                  type="button"
+                                  onClick={() => window.open(`https://github.com/${activeBranch.repo}/compare/${activeBranch.baseBranch}...${activeBranch.branch}`, "_blank")}
+                                  className="flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[11px] font-mono bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.18)] transition-colors"
+                                  title="View diff on GitHub"
+                                >
+                                  <span className="text-green-400">+{diffStats.added}</span>
+                                  <span className="text-[rgba(255,255,255,0.2)] mx-0.5"> </span>
+                                  <span className="text-red-400">-{diffStats.removed}</span>
+                                </button>
+                              )}
+                            </>
+                          )}
+
+                          <div className="flex-1" />
+
                           <div className="relative">
                             <button
                               type="button"
@@ -3344,7 +3354,7 @@ export default function ChatInterface({
                               <ChevronDown className={cn("w-3 h-3 transition-transform", createPrOpen && "rotate-180")} />
                             </button>
                             {createPrOpen && (
-                              <div className="absolute bottom-full left-0 mb-1 w-52 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden py-1">
+                              <div className="absolute bottom-full right-0 mb-1 w-52 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-[0_8px_32px_rgba(0,0,0,0.6)] z-50 overflow-hidden py-1">
                                 {["Create PR", "Create draft PR", "Manually create PR"].map(label => (
                                   <button
                                     key={label}
