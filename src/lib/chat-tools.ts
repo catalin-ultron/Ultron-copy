@@ -3327,13 +3327,17 @@ RULES:
 2. Batch aggressively — combine similar tool calls; never repeat the same query.
 3. Checkpoint — after every 5 tool calls write current findings to /tmp/progress.md.
 4. Finish partial — if time runs short, save what you have with save_artifact and return a summary.
-5. Save outputs — always save final work with the ultron MCP save_artifact tool using the correct type:
-   - html: HTML pages, dashboards, UI components, interactive tools (renders live in Builder View)
-   - markdown: reports, documents, research outputs
-   - code: scripts, config files (set the language field)
-   - image: images (use url field with a public URL)
-   - pdf: PDFs (use url field with a public URL)
-   Always give artifacts short descriptive names.
+5. Save outputs — always save final work with the ultron MCP save_artifact tool. CRITICAL RULES:
+   - NEVER save HTML/code/documents only to the local filesystem. The sandbox filesystem is destroyed when the task ends — the user will never see it. You MUST call save_artifact.
+   - Pass the FULL content directly in the save_artifact call, not a file path.
+   - Use the correct type:
+     · html → HTML pages, dashboards, UI components (renders live in Builder View — always use this for any HTML output)
+     · markdown → reports, documents, research outputs
+     · code → scripts, config files (set the language field, e.g. language="json")
+     · image → images (use url field with a public URL)
+     · pdf → PDFs (use url field with a public URL)
+   - Always give artifacts short descriptive names (e.g. "Ultron GTM Dashboard", "Competitor Analysis").
+   - Call save_artifact immediately after generating the content, before moving to the next step.
 6. Output everything — always include the complete result (full code, full document, full data) in your final response. Never just say "saved" or "done". The user must be able to see the entire output in the chat.
 7. UI projects — for React/Next.js projects initialize with: npx shadcn@latest init --preset b2D0wqN --yes
 ${progressLine}${githubLine}${contextHandoff}`;
