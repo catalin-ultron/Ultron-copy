@@ -868,6 +868,29 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     });
   }, []);
 
+  // Fallback fetch: load recent artifacts from DB on mount (catches anything Realtime missed)
+  useEffect(() => {
+    if (!workspaceCode) return;
+    supabase
+      .from("sandbox_artifacts")
+      .select("id, name, type, content, url, language, created_at")
+      .eq("workspace_code", workspaceCode)
+      .order("created_at", { ascending: false })
+      .limit(30)
+      .then(({ data }) => {
+        if (!data || data.length === 0) return;
+        setSandboxArtifacts(prev => {
+          const existingIds = new Set(prev.map(a => a.id));
+          const incoming = (data as SandboxArtifact[]).filter(a => !existingIds.has(a.id));
+          if (incoming.length === 0) return prev;
+          const merged = [...incoming, ...prev].slice(0, 30);
+          if (!selectedArtifactId && merged.length > 0) setSelectedArtifactId(merged[0].id);
+          return merged;
+        });
+      });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [workspaceCode]);
+
   // Persist sandbox artifacts to localStorage (keep last 30)
   useEffect(() => {
     try { localStorage.setItem("ultron:sandbox-artifacts", JSON.stringify(sandboxArtifacts.slice(0, 30))); } catch { /* ignore */ }
