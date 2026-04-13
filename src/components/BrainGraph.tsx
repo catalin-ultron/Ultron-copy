@@ -4,10 +4,14 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import dynamic from "next/dynamic";
 import { formatRelativeTime } from "@/lib/utils";
 import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
+import NotionEditor from "@/components/NotionEditor";
+import BrainFileUpload from "@/components/BrainFileUpload";
+import BrainDocumentViewer from "@/components/BrainDocumentViewer";
 import {
   Search, Plus, ChevronDown,
   Brain, HardDrive, X, Maximize2, Minimize2,
   Database, Bookmark, Loader2, Eye, PencilLine,
+  FileText, Upload, FolderOpen,
 } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
@@ -418,7 +422,30 @@ interface Memory {
   created_at: string;
 }
 
-type ViewMode = "graph" | "memories";
+type ViewMode = "graph" | "memories" | "files" | "documents";
+
+interface BrainFile {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  uploadedAt: string;
+  url?: string;
+}
+
+type DocumentStatus = "draft" | "pending" | "signed" | "completed" | "expired";
+
+interface BrainDocument {
+  id: string;
+  title: string;
+  fileName: string;
+  fileSize: number;
+  status: DocumentStatus;
+  createdAt: string;
+  updatedAt: string;
+  signers?: { name: string; email: string; signed: boolean }[];
+  url?: string;
+}
 
 // ── Component ──────────────────────────────────────────────────────────────
 
@@ -435,9 +462,13 @@ export default function BrainGraph() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [memoriesLoading, setMemoriesLoading] = useState(false);
   const [modalMemory, setModalMemory] = useState<Memory | null>(null);
-  const [addNoteOpen, setAddNoteOpen] = useState(false);
-  const [noteText, setNoteText] = useState("");
-  const [noteTab, setNoteTab] = useState<"write" | "preview">("write");
+  const [noteEditorOpen, setNoteEditorOpen] = useState(false);
+  const [noteEditorHtml, setNoteEditorHtml] = useState("");
+  const [noteEditorText, setNoteEditorText] = useState("");
+  const [brainFiles, setBrainFiles] = useState<BrainFile[]>([]);
+  const [brainDocuments, setBrainDocuments] = useState<BrainDocument[]>([]);
+  const [fileUploading, setFileUploading] = useState(false);
+  const [docUploading, setDocUploading] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const graphRef = useRef<any>(null);
 
@@ -838,11 +869,43 @@ export default function BrainGraph() {
           )}
         </button>
 
+        {/* Files button */}
+        <button
+          onClick={() => { setViewMode("files"); setUltronDropdownOpen(false); }}
+          className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] transition-all shrink-0 whitespace-nowrap ${
+            viewMode === "files"
+              ? "bg-[rgba(255,255,255,0.08)] text-white"
+              : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
+          }`}
+        >
+          <FolderOpen className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden sm:inline">Files</span>
+          {brainFiles.length > 0 && (
+            <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">{brainFiles.length}</span>
+          )}
+        </button>
+
+        {/* Documents button */}
+        <button
+          onClick={() => { setViewMode("documents"); setUltronDropdownOpen(false); }}
+          className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] transition-all shrink-0 whitespace-nowrap ${
+            viewMode === "documents"
+              ? "bg-[rgba(255,255,255,0.08)] text-white"
+              : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"
+          }`}
+        >
+          <FileText className="w-3.5 h-3.5 shrink-0" />
+          <span className="hidden sm:inline">Documents</span>
+          {brainDocuments.length > 0 && (
+            <span className="text-[10px] text-[rgba(255,255,255,0.3)] tabular-nums">{brainDocuments.length}</span>
+          )}
+        </button>
+
         <div className="flex-1 min-w-[4px]" />
 
         {/* Add Note */}
         <button
-          onClick={() => setAddNoteOpen(true)}
+          onClick={() => setNoteEditorOpen(true)}
           className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-lg text-[11px] font-medium font-heading border border-[rgba(255,255,255,0.15)] text-white hover:bg-[rgba(255,255,255,0.07)] hover:border-[rgba(255,255,255,0.25)] transition-all shrink-0"
         >
           <Plus className="w-3.5 h-3.5 shrink-0" />
@@ -858,6 +921,58 @@ export default function BrainGraph() {
           style={{ opacity: viewMode === "graph" ? 1 : 0, pointerEvents: viewMode === "graph" ? "auto" : "none" }}
         >
           {graphContent}
+        </div>
+
+        {/* Files view */}
+        <div
+          className="absolute inset-0 transition-opacity duration-300 ease-in-out"
+          style={{ opacity: viewMode === "files" ? 1 : 0, pointerEvents: viewMode === "files" ? "auto" : "none" }}
+        >
+          <BrainFileUpload
+            files={brainFiles}
+            onUpload={async (files) => {
+              setFileUploading(true);
+              // TODO: wire to backend — for now, add to local state
+              const newFiles: BrainFile[] = files.map((f, i) => ({
+                id: `file-${Date.now()}-${i}`,
+                name: f.name,
+                size: f.size,
+                type: f.type,
+                uploadedAt: new Date().toISOString(),
+              }));
+              setBrainFiles((prev) => [...newFiles, ...prev]);
+              setFileUploading(false);
+            }}
+            onDelete={(fileId) => setBrainFiles((prev) => prev.filter((f) => f.id !== fileId))}
+            uploading={fileUploading}
+          />
+        </div>
+
+        {/* Documents view */}
+        <div
+          className="absolute inset-0 transition-opacity duration-300 ease-in-out"
+          style={{ opacity: viewMode === "documents" ? 1 : 0, pointerEvents: viewMode === "documents" ? "auto" : "none" }}
+        >
+          <BrainDocumentViewer
+            documents={brainDocuments}
+            onUpload={async (files) => {
+              setDocUploading(true);
+              // TODO: wire to backend — for now, add to local state
+              const newDocs: BrainDocument[] = files.map((f, i) => ({
+                id: `doc-${Date.now()}-${i}`,
+                title: f.name.replace(/\.pdf$/i, ""),
+                fileName: f.name,
+                fileSize: f.size,
+                status: "draft" as DocumentStatus,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              }));
+              setBrainDocuments((prev) => [...newDocs, ...prev]);
+              setDocUploading(false);
+            }}
+            onDelete={(docId) => setBrainDocuments((prev) => prev.filter((d) => d.id !== docId))}
+            uploading={docUploading}
+          />
         </div>
 
         {/* Memories view */}
@@ -979,105 +1094,72 @@ export default function BrainGraph() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Add Note modal ── */}
-      <Dialog open={addNoteOpen} onOpenChange={open => { if (!open) { setAddNoteOpen(false); setNoteText(""); setNoteTab("write"); } }}>
-        <DialogContent className="max-w-2xl !bg-[#141414] !border-[rgba(255,255,255,0.1)] flex flex-col overflow-hidden p-0 gap-0 rounded-2xl text-white font-body [&>button]:text-[rgba(255,255,255,0.4)] [&>button]:hover:text-white [&>button]:hover:bg-[rgba(255,255,255,0.07)]" style={{ maxHeight: "min(80vh, 600px)" }}>
-            {/* Header */}
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[rgba(255,255,255,0.07)] shrink-0 pr-12">
+      {/* ── Full-screen Notion Editor overlay ── */}
+      {noteEditorOpen && (
+        <div className="fixed inset-0 z-[300] flex flex-col bg-[#0d0d0d]">
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-2.5 border-b border-[rgba(255,255,255,0.07)] bg-[#1a1a1a] shrink-0">
+            <div className="flex items-center gap-2">
+              <PencilLine className="w-4 h-4 text-[rgba(255,255,255,0.5)]" />
               <span className="text-[13px] text-white font-heading font-medium">Add Note</span>
-
-              {/* Write / Preview tabs */}
-              <div className="flex items-center gap-0">
-                <button
-                  type="button"
-                  onClick={() => setNoteTab("write")}
-                  className={`flex items-center gap-1.5 px-3 py-1 text-[11px] font-heading font-medium transition-all border-b-2 ${
-                    noteTab === "write" ? "text-white border-white" : "text-[rgba(255,255,255,0.4)] border-transparent hover:text-white"
-                  }`}
-                >
-                  <PencilLine className="w-3 h-3" />
-                  Write
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNoteTab("preview")}
-                  className={`flex items-center gap-1.5 px-3 py-1 text-[11px] font-heading font-medium transition-all border-b-2 ${
-                    noteTab === "preview" ? "text-white border-white" : "text-[rgba(255,255,255,0.4)] border-transparent hover:text-white"
-                  }`}
-                >
-                  <Eye className="w-3 h-3" />
-                  Preview
-                </button>
-              </div>
             </div>
-
-            {/* Body */}
-            <div className="flex-1 min-h-0 overflow-hidden bg-[#141414]">
-              {noteTab === "write" ? (
-                <textarea
-                  value={noteText}
-                  onChange={e => setNoteText(e.target.value)}
-                  placeholder="Write your note in markdown..."
-                  className="w-full h-full bg-transparent px-5 py-4 text-[13px] text-white font-body placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none resize-none leading-relaxed"
-                  autoFocus
-                />
-              ) : (
-                <div className="h-full overflow-y-auto bg-[#141414] px-5 py-4 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.15)] [&::-webkit-scrollbar-thumb]:rounded-full">
-                  {noteText.trim() ? (
-                    <div className="text-[13px] text-white font-body leading-relaxed [&_*]:text-white [&_p]:text-white [&_li]:text-white [&_h1]:text-white [&_h2]:text-white [&_h3]:text-white">
-                      <MarkdownContent content={noteText} />
-                    </div>
-                  ) : (
-                    <p className="text-[13px] text-[rgba(255,255,255,0.25)] font-body italic">Nothing to preview yet.</p>
-                  )}
-                </div>
-              )}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { setNoteEditorOpen(false); setNoteEditorHtml(""); setNoteEditorText(""); }}
+                className="px-3 py-1.5 text-[11px] font-heading text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!noteEditorText.trim()}
+                onClick={async () => {
+                  if (!noteEditorText.trim()) return;
+                  try {
+                    await fetch("/api/memory/browse", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "add", text: noteEditorText.trim(), agent: "ULTRON", tags: ["note", "user-added"] }),
+                    });
+                    setNoteEditorOpen(false);
+                    setNoteEditorHtml("");
+                    setNoteEditorText("");
+                    const res = await fetch("/api/memory/browse", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "recent", days: 90, limit: 100 }),
+                    });
+                    if (res.ok) {
+                      const data = await res.json();
+                      setMemories(data.memories || []);
+                    }
+                  } catch { /* silent */ }
+                }}
+                className="px-4 py-1.5 text-[11px] font-heading font-medium rounded-lg border border-[rgba(255,255,255,0.2)] text-white hover:bg-[rgba(255,255,255,0.07)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+              >
+                Save Note
+              </button>
+              <button
+                type="button"
+                onClick={() => { setNoteEditorOpen(false); setNoteEditorHtml(""); setNoteEditorText(""); }}
+                className="p-1.5 rounded-lg text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
+              >
+                <X className="w-4 h-4" />
+              </button>
             </div>
+          </div>
 
-            {/* Footer */}
-            <div className="flex items-center justify-between px-5 py-3 border-t border-[rgba(255,255,255,0.07)] shrink-0 bg-[#141414]">
-              <span className="text-[10px] text-[rgba(255,255,255,0.25)] font-body">Markdown supported</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => { setAddNoteOpen(false); setNoteText(""); setNoteTab("write"); }}
-                  className="px-3 py-1.5 text-[11px] font-heading text-[rgba(255,255,255,0.5)] hover:text-white transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={!noteText.trim()}
-                  onClick={async () => {
-                    if (!noteText.trim()) return;
-                    try {
-                      await fetch("/api/memory/browse", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ action: "add", text: noteText.trim(), agent: "ULTRON", tags: ["note", "user-added"] }),
-                      });
-                      setAddNoteOpen(false);
-                      setNoteText("");
-                      setNoteTab("write");
-                      const res = await fetch("/api/memory/browse", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ action: "recent", days: 90, limit: 100 }),
-                      });
-                      if (res.ok) {
-                        const data = await res.json();
-                        setMemories(data.memories || []);
-                      }
-                    } catch { /* silent */ }
-                  }}
-                  className="px-4 py-1.5 text-[11px] font-heading font-medium rounded-lg border border-[rgba(255,255,255,0.2)] text-white hover:bg-[rgba(255,255,255,0.07)] transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                >
-                  Save Note
-                </button>
-              </div>
-            </div>
-        </DialogContent>
-      </Dialog>
+          {/* Editor */}
+          <div className="flex-1 min-h-0">
+            <NotionEditor
+              onUpdate={(html, text) => { setNoteEditorHtml(html); setNoteEditorText(text); }}
+              placeholder="Start writing your note... Use the toolbar above or '/' for commands"
+              autoFocus
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
