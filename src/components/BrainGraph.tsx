@@ -10,6 +10,7 @@ import {
   Search, Plus, ChevronDown, ChevronLeft, ArrowRight,
   X, Database, Bookmark, Loader2, PencilLine,
   FileText, FolderOpen, HardDrive, Upload, FilePlus, PenTool,
+  File, Image, Music, Video, Code, Table2, FileSpreadsheet,
 } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
@@ -65,6 +66,17 @@ function getFileExtension(name: string): string {
   return ext.length <= 5 ? ext : "";
 }
 
+function getFileIcon(type: string, name: string) {
+  if (type.startsWith("image/")) return Image;
+  if (type.startsWith("audio/")) return Music;
+  if (type.startsWith("video/")) return Video;
+  if (type.includes("spreadsheet") || name.endsWith(".csv") || name.endsWith(".xlsx")) return FileSpreadsheet;
+  if (type.includes("json") || type.includes("javascript") || name.endsWith(".md") || name.endsWith(".ts")) return Code;
+  if (type.includes("pdf")) return FileText;
+  if (type.includes("word") || type.includes("document")) return File;
+  return File;
+}
+
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function BrainGraph() {
@@ -114,35 +126,13 @@ export default function BrainGraph() {
   // Document detail modal
   const [selectedDocument, setSelectedDocument] = useState<BrainDocument | null>(null);
 
-  // Carousel drag state
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStartX, setDragStartX] = useState(0);
-  const [dragScrollLeft, setDragScrollLeft] = useState(0);
-  const dragRef = useRef<HTMLDivElement | null>(null);
-
-  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    const el = e.currentTarget;
-    setIsDragging(true);
-    setDragStartX(e.pageX - el.offsetLeft);
-    setDragScrollLeft(el.scrollLeft);
-    dragRef.current = el;
+  // Horizontal scroll helper — converts vertical wheel to horizontal scroll
+  const handleWheelScroll = useCallback((e: React.WheelEvent<HTMLDivElement>) => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.currentTarget.scrollLeft += e.deltaY;
+      e.preventDefault();
+    }
   }, []);
-
-  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDragging || !dragRef.current) return;
-    e.preventDefault();
-    const x = e.pageX - dragRef.current.offsetLeft;
-    const walk = (x - dragStartX) * 1.5;
-    dragRef.current.scrollLeft = dragScrollLeft - walk;
-  }, [isDragging, dragStartX, dragScrollLeft]);
-
-  const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
-    dragRef.current = null;
-  }, []);
-
-  const carouselClasses = "flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] select-none";
-  const cardSnapClass = "snap-start shrink-0";
 
   // Fetch memories on mount
   useEffect(() => {
@@ -205,7 +195,7 @@ export default function BrainGraph() {
 
     return (
       <div onClick={onClick}
-        className={`${cardSnapClass} w-[220px] cursor-pointer p-5 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-h-[160px] flex flex-col`}>
+        className="snap-start shrink-0 w-[220px] cursor-pointer p-5 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-h-[160px] flex flex-col">
         <p className="text-[10px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 font-heading">
           {memory.agent}
         </p>
@@ -216,56 +206,75 @@ export default function BrainGraph() {
     );
   };
 
-  // ── Card: Files ──
+  // ── Card: Files (richer visual) ──
   const FileCard = ({ file, onClick }: { file: BrainFile; onClick?: () => void }) => {
     const ext = getFileExtension(file.name);
+    const IconComponent = getFileIcon(file.type, file.name);
     return (
       <div onClick={onClick}
-        className={`${cardSnapClass} w-[220px] cursor-pointer p-5 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-h-[160px] flex flex-col`}>
-        <div className="w-8 h-8 rounded-lg border border-[rgba(255,255,255,0.1)] flex items-center justify-center mb-3">
-          <FolderOpen className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
+        className="snap-start shrink-0 w-[220px] cursor-pointer rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-h-[160px] flex flex-col overflow-hidden">
+        {/* File preview area */}
+        <div className="h-[72px] bg-[rgba(255,255,255,0.03)] border-b border-[rgba(255,255,255,0.06)] flex items-center justify-center relative">
+          <IconComponent className="w-7 h-7 text-[rgba(255,255,255,0.2)]" />
+          {ext && (
+            <span className="absolute top-2.5 right-2.5 text-[8px] px-1.5 py-0.5 rounded border border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-medium">{ext}</span>
+          )}
         </div>
-        <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1.5 flex-1">{file.name}</p>
-        <p className="text-[11px] text-[rgba(255,255,255,0.4)] mb-3">{formatFileSize(file.size)} · {formatRelativeTime(file.uploadedAt)}</p>
-        {ext && (
-          <div className="flex">
-            <span className="text-[9px] px-1.5 py-0.5 rounded border border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.45)] uppercase tracking-wider">{ext}</span>
-          </div>
-        )}
+        {/* File info */}
+        <div className="p-4 flex flex-col flex-1">
+          <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-auto">{file.name}</p>
+          <p className="text-[10px] text-[rgba(255,255,255,0.4)] mt-2">{formatFileSize(file.size)} · {formatRelativeTime(file.uploadedAt)}</p>
+        </div>
       </div>
     );
   };
 
-  // ── Card: Documents ──
+  // ── Card: Documents (richer visual) ──
   const DocCard = ({ doc, onClick }: { doc: BrainDocument; onClick?: () => void }) => {
     const signedCount = doc.signers?.filter(s => s.signed).length || 0;
     const totalSigners = doc.signers?.length || 0;
+    const progress = totalSigners > 0 ? (signedCount / totalSigners) * 100 : 0;
     return (
       <div onClick={onClick}
-        className={`${cardSnapClass} w-[220px] cursor-pointer p-5 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-h-[160px] flex flex-col`}>
-        <p className="text-[10px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 capitalize">{doc.status}</p>
-        <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1.5 flex-1">{doc.title}</p>
-        <div className="flex items-center gap-2 text-[10px] text-[rgba(255,255,255,0.4)]">
+        className="snap-start shrink-0 w-[220px] cursor-pointer rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-h-[160px] flex flex-col overflow-hidden">
+        {/* Status bar top */}
+        <div className="h-[72px] bg-[rgba(255,255,255,0.03)] border-b border-[rgba(255,255,255,0.06)] flex flex-col items-center justify-center gap-2 px-4">
+          <FileText className="w-5 h-5 text-[rgba(255,255,255,0.2)]" />
+          <p className="text-[9px] text-[rgba(255,255,255,0.5)] uppercase tracking-widest font-medium">{doc.status}</p>
+        </div>
+        {/* Doc info */}
+        <div className="p-4 flex flex-col flex-1">
+          <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-auto">{doc.title}</p>
+          {/* Progress bar */}
           {totalSigners > 0 && (
-            <>
-              <div className="flex -space-x-1">
-                {doc.signers!.slice(0, 3).map((s, i) => (
-                  <div key={i} className="w-4 h-4 rounded-full border border-[#1a1a1a] bg-[rgba(255,255,255,0.1)] flex items-center justify-center text-[7px] text-[rgba(255,255,255,0.6)]">
-                    {s.name.charAt(0).toUpperCase()}
-                  </div>
-                ))}
+            <div className="mt-3 mb-2">
+              <div className="w-full h-[3px] rounded-full bg-[rgba(255,255,255,0.08)]">
+                <div className="h-full rounded-full bg-[rgba(255,255,255,0.35)] transition-all" style={{ width: `${progress}%` }} />
               </div>
-              <span>{signedCount}/{totalSigners}</span>
-              <span>·</span>
-            </>
+            </div>
           )}
-          <span>{formatRelativeTime(doc.updatedAt)}</span>
+          <div className="flex items-center gap-2 text-[10px] text-[rgba(255,255,255,0.4)]">
+            {totalSigners > 0 && (
+              <>
+                <div className="flex -space-x-1">
+                  {doc.signers!.slice(0, 3).map((s, i) => (
+                    <div key={i} className="w-4 h-4 rounded-full border border-[#1a1a1a] bg-[rgba(255,255,255,0.1)] flex items-center justify-center text-[7px] text-[rgba(255,255,255,0.6)]">
+                      {s.name.charAt(0).toUpperCase()}
+                    </div>
+                  ))}
+                </div>
+                <span>{signedCount}/{totalSigners}</span>
+                <span>·</span>
+              </>
+            )}
+            <span>{formatRelativeTime(doc.updatedAt)}</span>
+          </div>
         </div>
       </div>
     );
   };
 
-  // ── Section header (no action buttons — unified add) ──
+  // ── Section header ──
   const SectionHeader = ({ title, onSeeAll, hasItems }: { title: string; onSeeAll?: () => void; hasItems?: boolean }) => (
     <div className="flex items-center justify-between mb-3">
       <h2 className="text-[14px] text-white font-medium">{title}</h2>
@@ -489,9 +498,9 @@ export default function BrainGraph() {
                 onClick={() => setNoteEditorOpen(true)}
               />
             ) : (
-              <div className={carouselClasses}
-                onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
-                {notes.map(m => <MemoryCard key={m.id} memory={m} onClick={() => { if (!isDragging) setModalMemory(m); }} />)}
+              <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                onWheel={handleWheelScroll}>
+                {notes.map(m => <MemoryCard key={m.id} memory={m} onClick={() => setModalMemory(m)} />)}
               </div>
             )}
           </div>
@@ -510,9 +519,9 @@ export default function BrainGraph() {
                 sublabel="Chat with Ultron to build your memory"
               />
             ) : (
-              <div className={carouselClasses}
-                onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
-                {filteredMemories.map(m => <MemoryCard key={m.id} memory={m} onClick={() => { if (!isDragging) setModalMemory(m); }} />)}
+              <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                onWheel={handleWheelScroll}>
+                {filteredMemories.map(m => <MemoryCard key={m.id} memory={m} onClick={() => setModalMemory(m)} />)}
               </div>
             )}
           </div>
@@ -530,8 +539,8 @@ export default function BrainGraph() {
                 onClick={() => fileInputRef.current?.click()}
               />
             ) : (
-              <div className={carouselClasses}
-                onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+              <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                onWheel={handleWheelScroll}>
                 {brainFiles.map(f => <FileCard key={f.id} file={f} />)}
               </div>
             )}
@@ -550,9 +559,9 @@ export default function BrainGraph() {
                 onClick={() => docInputRef.current?.click()}
               />
             ) : (
-              <div className={carouselClasses}
-                onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
-                {brainDocuments.map(d => <DocCard key={d.id} doc={d} onClick={() => { if (!isDragging) setSelectedDocument(d); }} />)}
+              <div className="flex gap-3 overflow-x-auto pb-2 snap-x snap-mandatory [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]"
+                onWheel={handleWheelScroll}>
+                {brainDocuments.map(d => <DocCard key={d.id} doc={d} onClick={() => setSelectedDocument(d)} />)}
               </div>
             )}
           </div>
@@ -652,7 +661,7 @@ export default function BrainGraph() {
   );
 }
 
-// ── Lazy-load DocumentDetailModal to avoid circular imports ──
+// ── Lazy-load DocumentDetailModal ──
 function DocumentDetailModalWrapper({ document, onClose, onUpdate }: {
   document: any;
   onClose: () => void;
