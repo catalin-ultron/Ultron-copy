@@ -9,7 +9,7 @@ import BrainDocumentViewer from "@/components/BrainDocumentViewer";
 import {
   Search, Plus, ChevronDown, ChevronLeft, ArrowRight,
   X, Database, Bookmark, Loader2, PencilLine,
-  FileText, FolderOpen, HardDrive,
+  FileText, FolderOpen, HardDrive, Upload, FilePlus, PenTool,
 } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 
@@ -167,41 +167,41 @@ export default function BrainGraph() {
     return (
       <div onClick={onClick}
         className="cursor-pointer p-4 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-w-0">
-        <p className="text-[10px] text-[rgba(255,255,255,0.35)] uppercase tracking-wider mb-2 font-heading">
+        <p className="text-[10px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 font-heading">
           {memory.agent}
         </p>
         {title && <p className="text-[13px] text-white font-medium leading-snug line-clamp-1 mb-1">{title}</p>}
-        {body && <p className="text-[12px] text-[rgba(255,255,255,0.45)] leading-relaxed line-clamp-2 mb-3">{body}</p>}
-        <p className="text-[10px] text-[rgba(255,255,255,0.25)]">{formatRelativeTime(memory.created_at)}</p>
+        {body && <p className="text-[12px] text-[rgba(255,255,255,0.55)] leading-relaxed line-clamp-2 mb-3">{body}</p>}
+        <p className="text-[10px] text-[rgba(255,255,255,0.4)]">{formatRelativeTime(memory.created_at)}</p>
       </div>
     );
   };
 
   // ── Card for files ──
-  const FileCard = ({ file }: { file: BrainFile }) => (
-    <div className="p-4 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all cursor-pointer min-w-0">
+  const FileCard = ({ file, onClick }: { file: BrainFile; onClick?: () => void }) => (
+    <div onClick={onClick} className="p-4 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all cursor-pointer min-w-0">
       <div className="w-8 h-8 rounded-lg border border-[rgba(255,255,255,0.1)] flex items-center justify-center mb-3">
-        <FolderOpen className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
+        <FolderOpen className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
       </div>
       <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1">{file.name}</p>
-      <p className="text-[10px] text-[rgba(255,255,255,0.25)]">{formatFileSize(file.size)} · {formatRelativeTime(file.uploadedAt)}</p>
+      <p className="text-[10px] text-[rgba(255,255,255,0.4)]">{formatFileSize(file.size)} · {formatRelativeTime(file.uploadedAt)}</p>
     </div>
   );
 
   // ── Card for documents ──
-  const DocCard = ({ doc }: { doc: BrainDocument }) => {
+  const DocCard = ({ doc, onClick }: { doc: BrainDocument; onClick?: () => void }) => {
     const signedCount = doc.signers?.filter(s => s.signed).length || 0;
     const totalSigners = doc.signers?.length || 0;
     return (
-      <div className="p-4 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all cursor-pointer min-w-0">
-        <p className="text-[10px] text-[rgba(255,255,255,0.35)] uppercase tracking-wider mb-2 capitalize">{doc.status}</p>
+      <div onClick={onClick} className="p-4 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all cursor-pointer min-w-0">
+        <p className="text-[10px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 capitalize">{doc.status}</p>
         <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1">{doc.title}</p>
-        <div className="flex items-center gap-2 text-[10px] text-[rgba(255,255,255,0.25)]">
+        <div className="flex items-center gap-2 text-[10px] text-[rgba(255,255,255,0.4)]">
           {totalSigners > 0 && (
             <>
               <div className="flex -space-x-1">
                 {doc.signers!.slice(0, 3).map((s, i) => (
-                  <div key={i} className="w-4 h-4 rounded-full border border-[#0d0d0d] bg-[rgba(255,255,255,0.1)] flex items-center justify-center text-[7px] text-[rgba(255,255,255,0.5)]">
+                  <div key={i} className="w-4 h-4 rounded-full border border-[#1a1a1a] bg-[rgba(255,255,255,0.1)] flex items-center justify-center text-[7px] text-[rgba(255,255,255,0.6)]">
                     {s.name.charAt(0).toUpperCase()}
                   </div>
                 ))}
@@ -217,16 +217,42 @@ export default function BrainGraph() {
   };
 
   // ── Section header ──
-  const SectionHeader = ({ title, onSeeAll, action }: { title: string; onSeeAll?: () => void; action?: React.ReactNode }) => (
+  const SectionHeader = ({ title, onSeeAll, action, hasItems }: { title: string; onSeeAll?: () => void; action?: React.ReactNode; hasItems?: boolean }) => (
     <div className="flex items-center justify-between mb-3">
-      <h2 className="text-[14px] text-white font-medium">{title}</h2>
-      <div className="flex items-center gap-3">
-        {onSeeAll && (
-          <button onClick={onSeeAll} className="flex items-center gap-1 text-[11px] text-[rgba(255,255,255,0.35)] hover:text-white transition-colors">
-            See all <ArrowRight className="w-3 h-3" />
-          </button>
-        )}
+      <div className="flex items-center gap-2.5">
+        <h2 className="text-[14px] text-white font-medium">{title}</h2>
         {action}
+      </div>
+      {hasItems && onSeeAll && (
+        <button onClick={onSeeAll} className="flex items-center gap-1 text-[12px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">
+          See all <ArrowRight className="w-3 h-3" />
+        </button>
+      )}
+    </div>
+  );
+
+  // ── 3-card empty state ──
+  const EmptyState = ({ icon, label, sublabel, onClick }: { icon: React.ReactNode; label: string; sublabel: string; onClick?: () => void }) => (
+    <div onClick={onClick}
+      className={`flex flex-col items-center justify-center gap-4 py-10 rounded-xl border border-[rgba(255,255,255,0.06)] ${onClick ? "cursor-pointer group" : ""}`}>
+      <div className="flex items-center gap-6">
+        <div className="w-16 h-20 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] -rotate-[12deg] flex flex-col items-center justify-center gap-1.5 group-hover:border-[rgba(255,255,255,0.15)] transition-all">
+          <div className="w-8 h-0.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
+          <div className="w-6 h-0.5 rounded-full bg-[rgba(255,255,255,0.08)]" />
+          <div className="w-7 h-0.5 rounded-full bg-[rgba(255,255,255,0.06)]" />
+        </div>
+        <div className="w-20 h-24 rounded-xl border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.04)] flex items-center justify-center z-10 group-hover:border-[rgba(255,255,255,0.2)] transition-all">
+          {icon}
+        </div>
+        <div className="w-16 h-20 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.03)] rotate-[12deg] flex flex-col items-center justify-center gap-1.5 group-hover:border-[rgba(255,255,255,0.15)] transition-all">
+          <div className="w-8 h-0.5 rounded-full bg-[rgba(255,255,255,0.1)]" />
+          <div className="w-6 h-0.5 rounded-full bg-[rgba(255,255,255,0.08)]" />
+          <div className="w-7 h-0.5 rounded-full bg-[rgba(255,255,255,0.06)]" />
+        </div>
+      </div>
+      <div className="text-center">
+        <p className="text-[13px] text-white font-medium mb-1">{label}</p>
+        <p className="text-[11px] text-[rgba(255,255,255,0.4)]">{sublabel}</p>
       </div>
     </div>
   );
@@ -237,7 +263,7 @@ export default function BrainGraph() {
 
     if (drillView === "files") {
       return (
-        <div className="flex flex-col h-full bg-[#0d0d0d]">
+        <div className="flex flex-col h-full bg-[#1a1a1a]">
           <div className="px-6 pt-6 pb-4 shrink-0">
             <button onClick={() => setDrillView(null)} className="flex items-center gap-1.5 text-[13px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors mb-1">
               <ChevronLeft className="w-3.5 h-3.5" /> {drillTitle}
@@ -262,7 +288,7 @@ export default function BrainGraph() {
 
     if (drillView === "documents") {
       return (
-        <div className="flex flex-col h-full bg-[#0d0d0d]">
+        <div className="flex flex-col h-full bg-[#1a1a1a]">
           <div className="px-6 pt-6 pb-4 shrink-0">
             <button onClick={() => setDrillView(null)} className="flex items-center gap-1.5 text-[13px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors mb-1">
               <ChevronLeft className="w-3.5 h-3.5" /> {drillTitle}
@@ -289,23 +315,23 @@ export default function BrainGraph() {
     // Notes or Memories drill-down
     const items = drillView === "notes" ? notes : filteredMemories;
     return (
-      <div className="flex flex-col h-full bg-[#0d0d0d]">
+      <div className="flex flex-col h-full bg-[#1a1a1a]">
         <div className="px-6 pt-6 pb-2 shrink-0">
           <button onClick={() => setDrillView(null)} className="flex items-center gap-1.5 text-[13px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors mb-4">
             <ChevronLeft className="w-3.5 h-3.5" /> {drillTitle}
           </button>
           <div className="relative mb-4">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[rgba(255,255,255,0.25)]" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[rgba(255,255,255,0.3)]" />
             <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
               placeholder={`Search ${drillTitle.toLowerCase()}...`}
-              className="w-full bg-transparent border border-[rgba(255,255,255,0.1)] rounded-xl pl-10 pr-4 py-2.5 text-[13px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.2)]" />
+              className="w-full bg-transparent border border-[rgba(255,255,255,0.1)] rounded-xl pl-10 pr-4 py-2.5 text-[13px] text-white placeholder:text-[rgba(255,255,255,0.3)] focus:outline-none focus:border-[rgba(255,255,255,0.2)]" />
           </div>
         </div>
         <div className="flex-1 min-h-0 overflow-y-auto px-6 pb-6">
           {memoriesLoading ? (
-            <div className="flex items-center justify-center h-32"><Loader2 className="w-5 h-5 text-[rgba(255,255,255,0.2)] animate-spin" /></div>
+            <div className="flex items-center justify-center h-32"><Loader2 className="w-5 h-5 text-[rgba(255,255,255,0.3)] animate-spin" /></div>
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center h-32 text-[rgba(255,255,255,0.25)]">
+            <div className="flex flex-col items-center justify-center h-32 text-[rgba(255,255,255,0.4)]">
               <p className="text-[12px]">No {drillTitle.toLowerCase()} found</p>
             </div>
           ) : (
@@ -320,7 +346,7 @@ export default function BrainGraph() {
 
   // ── Main dashboard ──
   return (
-    <div className="flex flex-col h-full bg-[#0d0d0d]">
+    <div className="flex flex-col h-full bg-[#1a1a1a]">
       {/* Hidden file inputs */}
       <input ref={fileInputRef} type="file" className="hidden" multiple onChange={e => {
         const files = Array.from(e.target.files || []);
@@ -351,15 +377,15 @@ export default function BrainGraph() {
 
         {/* Search */}
         <div className="relative mb-3">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[rgba(255,255,255,0.25)]" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[rgba(255,255,255,0.3)]" />
           <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
             placeholder="Search brain..."
-            className="w-full bg-transparent border border-[rgba(255,255,255,0.1)] rounded-xl pl-10 pr-4 py-2.5 text-[13px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.2)]" />
+            className="w-full bg-transparent border border-[rgba(255,255,255,0.1)] rounded-xl pl-10 pr-4 py-2.5 text-[13px] text-white placeholder:text-[rgba(255,255,255,0.3)] focus:outline-none focus:border-[rgba(255,255,255,0.2)]" />
         </div>
 
         {/* Sort by */}
         <div className="flex items-center justify-end gap-2 mb-4 relative">
-          <span className="text-[12px] text-[rgba(255,255,255,0.35)]">Sort by</span>
+          <span className="text-[12px] text-[rgba(255,255,255,0.5)]">Sort by</span>
           <button onClick={() => setSortDropdownOpen(!sortDropdownOpen)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.12)] text-[12px] text-white hover:border-[rgba(255,255,255,0.2)] transition-all">
             {SORT_OPTIONS.find(o => o.id === sortFilter)?.label}
@@ -368,7 +394,7 @@ export default function BrainGraph() {
           {sortDropdownOpen && (
             <>
               <div className="fixed inset-0 z-20" onClick={() => setSortDropdownOpen(false)} />
-              <div className="absolute top-full right-0 mt-1 w-40 bg-[#1e1e1e] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-2xl z-30 py-1.5">
+              <div className="absolute top-full right-0 mt-1 w-40 bg-[#252525] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-2xl z-30 py-1.5">
                 {SORT_OPTIONS.map(opt => (
                   <button key={opt.id} onClick={() => { setSortFilter(opt.id); setSortDropdownOpen(false); }}
                     className={`w-full text-left px-3 py-2 text-[12px] transition-colors ${sortFilter === opt.id ? "text-white" : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.04)]"}`}>
@@ -387,11 +413,14 @@ export default function BrainGraph() {
         {/* Recent Notes */}
         {showNotes && (
           <div className="mb-8">
-            <SectionHeader title="Recent Notes" onSeeAll={() => setDrillView("notes")} />
+            <SectionHeader title="Recent Notes" onSeeAll={() => setDrillView("notes")} hasItems={notes.length > 0} />
             {notes.length === 0 ? (
-              <div className="p-6 rounded-xl border border-[rgba(255,255,255,0.08)] text-center">
-                <p className="text-[12px] text-[rgba(255,255,255,0.25)]">No notes yet. Click Add Note to create one.</p>
-              </div>
+              <EmptyState
+                icon={<PencilLine className="w-6 h-6 text-[rgba(255,255,255,0.25)] group-hover:text-white transition-colors" />}
+                label="Create your first note"
+                sublabel="Click to start writing"
+                onClick={() => setNoteEditorOpen(true)}
+              />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {notes.slice(0, 3).map(m => <MemoryCard key={m.id} memory={m} onClick={() => setModalMemory(m)} />)}
@@ -403,13 +432,15 @@ export default function BrainGraph() {
         {/* Memories */}
         {showMemories && (
           <div className="mb-8">
-            <SectionHeader title="Memories" onSeeAll={() => setDrillView("memories")} />
+            <SectionHeader title="Memories" onSeeAll={() => setDrillView("memories")} hasItems={filteredMemories.length > 0} />
             {memoriesLoading ? (
-              <div className="flex items-center justify-center h-20"><Loader2 className="w-5 h-5 text-[rgba(255,255,255,0.2)] animate-spin" /></div>
+              <div className="flex items-center justify-center h-20"><Loader2 className="w-5 h-5 text-[rgba(255,255,255,0.3)] animate-spin" /></div>
             ) : filteredMemories.length === 0 ? (
-              <div className="p-6 rounded-xl border border-[rgba(255,255,255,0.08)] text-center">
-                <p className="text-[12px] text-[rgba(255,255,255,0.25)]">No memories yet. Chat with Ultron to build your memory.</p>
-              </div>
+              <EmptyState
+                icon={<Database className="w-6 h-6 text-[rgba(255,255,255,0.25)]" />}
+                label="No memories yet"
+                sublabel="Chat with Ultron to build your memory"
+              />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
                 {filteredMemories.slice(0, 3).map(m => <MemoryCard key={m.id} memory={m} onClick={() => setModalMemory(m)} />)}
@@ -421,22 +452,24 @@ export default function BrainGraph() {
         {/* Files */}
         {showFiles && (
           <div className="mb-8">
-            <SectionHeader title="Files" onSeeAll={() => setDrillView("files")}
+            <SectionHeader title="Files" onSeeAll={() => setDrillView("files")} hasItems={brainFiles.length > 0}
               action={
                 <button onClick={() => fileInputRef.current?.click()}
-                  className="w-7 h-7 rounded-lg border border-[rgba(255,255,255,0.12)] flex items-center justify-center text-[rgba(255,255,255,0.35)] hover:text-white hover:border-[rgba(255,255,255,0.25)] transition-all">
-                  <Plus className="w-3.5 h-3.5" />
+                  className="w-6 h-6 rounded-md border border-[rgba(255,255,255,0.15)] flex items-center justify-center text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.3)] transition-all">
+                  <Plus className="w-3 h-3" />
                 </button>
               }
             />
             {brainFiles.length === 0 ? (
-              <div className="p-6 rounded-xl border border-[rgba(255,255,255,0.08)] text-center cursor-pointer hover:border-[rgba(255,255,255,0.15)] transition-all"
-                onClick={() => fileInputRef.current?.click()}>
-                <p className="text-[12px] text-[rgba(255,255,255,0.25)]">No files yet. Click to upload.</p>
-              </div>
+              <EmptyState
+                icon={<Upload className="w-6 h-6 text-[rgba(255,255,255,0.25)] group-hover:text-white transition-colors" />}
+                label="Upload files"
+                sublabel="Drag & drop or click to browse"
+                onClick={() => fileInputRef.current?.click()}
+              />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {brainFiles.slice(0, 3).map(f => <FileCard key={f.id} file={f} />)}
+                {brainFiles.slice(0, 3).map(f => <FileCard key={f.id} file={f} onClick={() => setDrillView("files")} />)}
               </div>
             )}
           </div>
@@ -445,22 +478,24 @@ export default function BrainGraph() {
         {/* Documents */}
         {showDocuments && (
           <div className="mb-8">
-            <SectionHeader title="Documents" onSeeAll={() => setDrillView("documents")}
+            <SectionHeader title="Documents" onSeeAll={() => setDrillView("documents")} hasItems={brainDocuments.length > 0}
               action={
                 <button onClick={() => docInputRef.current?.click()}
-                  className="w-7 h-7 rounded-lg border border-[rgba(255,255,255,0.12)] flex items-center justify-center text-[rgba(255,255,255,0.35)] hover:text-white hover:border-[rgba(255,255,255,0.25)] transition-all">
-                  <Plus className="w-3.5 h-3.5" />
+                  className="w-6 h-6 rounded-md border border-[rgba(255,255,255,0.15)] flex items-center justify-center text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.3)] transition-all">
+                  <Plus className="w-3 h-3" />
                 </button>
               }
             />
             {brainDocuments.length === 0 ? (
-              <div className="p-6 rounded-xl border border-[rgba(255,255,255,0.08)] text-center cursor-pointer hover:border-[rgba(255,255,255,0.15)] transition-all"
-                onClick={() => docInputRef.current?.click()}>
-                <p className="text-[12px] text-[rgba(255,255,255,0.25)]">No documents yet. Click to upload a PDF.</p>
-              </div>
+              <EmptyState
+                icon={<FilePlus className="w-7 h-7 text-[rgba(255,255,255,0.25)] group-hover:text-white transition-colors" />}
+                label="Upload documents"
+                sublabel="PDF files for signing and management"
+                onClick={() => docInputRef.current?.click()}
+              />
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {brainDocuments.slice(0, 3).map(d => <DocCard key={d.id} doc={d} />)}
+                {brainDocuments.slice(0, 3).map(d => <DocCard key={d.id} doc={d} onClick={() => setDrillView("documents")} />)}
               </div>
             )}
           </div>
@@ -474,8 +509,8 @@ export default function BrainGraph() {
             <>
               <div className="flex items-center gap-2.5 px-5 py-4 border-b border-[rgba(255,255,255,0.07)] shrink-0 pr-12">
                 <div>
-                  <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.4)]">{modalMemory.agent}</p>
-                  <p className="text-[10px] text-[rgba(255,255,255,0.3)]">{formatRelativeTime(modalMemory.created_at)}</p>
+                  <p className="text-[10px] font-heading uppercase tracking-wider text-[rgba(255,255,255,0.5)]">{modalMemory.agent}</p>
+                  <p className="text-[10px] text-[rgba(255,255,255,0.4)]">{formatRelativeTime(modalMemory.created_at)}</p>
                 </div>
               </div>
               <div className="flex-1 min-h-0 overflow-y-auto bg-[#141414] px-5 py-4 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.15)] [&::-webkit-scrollbar-thumb]:rounded-full">
@@ -498,16 +533,16 @@ export default function BrainGraph() {
       {/* ── Notion Editor overlay (Content Calendar style) ── */}
       {noteEditorOpen && (
         <div className="fixed inset-0 z-[300] flex items-center justify-center bg-black/60 backdrop-blur-sm p-6">
-          <div className="w-full h-full max-w-[1200px] max-h-[calc(100vh-48px)] bg-[#0d0d0d] border border-[rgba(255,255,255,0.1)] rounded-2xl flex flex-col overflow-hidden shadow-2xl">
+          <div className="w-full h-full max-w-[1200px] max-h-[calc(100vh-48px)] bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-2xl flex flex-col overflow-hidden shadow-2xl">
             {/* Header */}
             <div className="flex items-center justify-between px-5 py-3 border-b border-[rgba(255,255,255,0.07)] shrink-0">
               <div className="flex items-center gap-2">
-                <PencilLine className="w-4 h-4 text-[rgba(255,255,255,0.4)]" />
+                <PencilLine className="w-4 h-4 text-[rgba(255,255,255,0.5)]" />
                 <span className="text-[14px] text-white font-medium">Add Note</span>
               </div>
               <div className="flex items-center gap-2">
                 <button type="button" onClick={() => { setNoteEditorOpen(false); setNoteEditorHtml(""); setNoteEditorText(""); }}
-                  className="px-3 py-1.5 text-[12px] text-[rgba(255,255,255,0.4)] hover:text-white transition-colors">Cancel</button>
+                  className="px-3 py-1.5 text-[12px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">Cancel</button>
                 <button type="button" disabled={!noteEditorText.trim()}
                   onClick={async () => {
                     if (!noteEditorText.trim()) return;
@@ -528,7 +563,7 @@ export default function BrainGraph() {
                   Save Note
                 </button>
                 <button type="button" onClick={() => { setNoteEditorOpen(false); setNoteEditorHtml(""); setNoteEditorText(""); }}
-                  className="p-1.5 rounded-lg text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.05)] transition-all">
+                  className="p-1.5 rounded-lg text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.05)] transition-all">
                   <X className="w-4 h-4" />
                 </button>
               </div>
