@@ -465,8 +465,25 @@ export default function BrainGraph() {
   const [noteEditorOpen, setNoteEditorOpen] = useState(false);
   const [noteEditorHtml, setNoteEditorHtml] = useState("");
   const [noteEditorText, setNoteEditorText] = useState("");
-  const [brainFiles, setBrainFiles] = useState<BrainFile[]>([]);
-  const [brainDocuments, setBrainDocuments] = useState<BrainDocument[]>([]);
+  const [brainFiles, setBrainFiles] = useState<BrainFile[]>([
+    { id: "f1", name: "Q1 Revenue Report.pdf", size: 2458000, type: "application/pdf", uploadedAt: "2026-04-12T14:30:00Z" },
+    { id: "f2", name: "Brand Guidelines v3.docx", size: 5120000, type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", uploadedAt: "2026-04-11T09:15:00Z" },
+    { id: "f3", name: "Pipeline Forecast.xlsx", size: 890000, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", uploadedAt: "2026-04-10T16:45:00Z" },
+    { id: "f4", name: "Product Roadmap.png", size: 3200000, type: "image/png", uploadedAt: "2026-04-09T11:20:00Z" },
+    { id: "f5", name: "Customer Interview Recording.mp3", size: 18500000, type: "audio/mpeg", uploadedAt: "2026-04-08T13:00:00Z" },
+    { id: "f6", name: "Onboarding Flow Demo.mp4", size: 45000000, type: "video/mp4", uploadedAt: "2026-04-07T10:30:00Z" },
+    { id: "f7", name: "API Integration Notes.md", size: 12400, type: "text/markdown", uploadedAt: "2026-04-06T17:00:00Z" },
+    { id: "f8", name: "Competitor Analysis.csv", size: 340000, type: "text/csv", uploadedAt: "2026-04-05T08:45:00Z" },
+    { id: "f9", name: "Architecture Diagram.json", size: 28000, type: "application/json", uploadedAt: "2026-04-04T14:10:00Z" },
+  ]);
+  const [brainDocuments, setBrainDocuments] = useState<BrainDocument[]>([
+    { id: "d1", title: "Series A Term Sheet", fileName: "series-a-term-sheet.pdf", fileSize: 1240000, status: "completed", createdAt: "2026-03-15T10:00:00Z", updatedAt: "2026-04-10T16:30:00Z", signers: [{ name: "Alex Chen", email: "alex@nexity.com", signed: true }, { name: "Sarah Kim", email: "sarah@investor.vc", signed: true }] },
+    { id: "d2", title: "NDA — Strategic Partner", fileName: "nda-strategic-partner.pdf", fileSize: 450000, status: "pending", createdAt: "2026-04-08T09:00:00Z", updatedAt: "2026-04-12T11:20:00Z", signers: [{ name: "Alex Chen", email: "alex@nexity.com", signed: true }, { name: "Mark Johnson", email: "mark@partner.co", signed: false }] },
+    { id: "d3", title: "Employment Contract — Senior Engineer", fileName: "employment-contract-engineer.pdf", fileSize: 890000, status: "signed", createdAt: "2026-04-05T14:00:00Z", updatedAt: "2026-04-11T09:45:00Z", signers: [{ name: "HR Team", email: "hr@nexity.com", signed: true }, { name: "David Lee", email: "david@gmail.com", signed: true }, { name: "Alex Chen", email: "alex@nexity.com", signed: false }] },
+    { id: "d4", title: "Vendor Service Agreement", fileName: "vendor-service-agreement.pdf", fileSize: 2100000, status: "draft", createdAt: "2026-04-12T16:00:00Z", updatedAt: "2026-04-12T16:00:00Z" },
+    { id: "d5", title: "Board Resolution — Q1 2026", fileName: "board-resolution-q1.pdf", fileSize: 560000, status: "completed", createdAt: "2026-03-28T11:00:00Z", updatedAt: "2026-04-01T14:30:00Z", signers: [{ name: "Alex Chen", email: "alex@nexity.com", signed: true }, { name: "Board Member 1", email: "bm1@nexity.com", signed: true }, { name: "Board Member 2", email: "bm2@nexity.com", signed: true }] },
+    { id: "d6", title: "Office Lease Amendment", fileName: "office-lease-amendment.pdf", fileSize: 780000, status: "expired", createdAt: "2026-02-10T10:00:00Z", updatedAt: "2026-03-10T10:00:00Z", signers: [{ name: "Alex Chen", email: "alex@nexity.com", signed: true }, { name: "Landlord", email: "landlord@property.com", signed: false }] },
+  ]);
   const [fileUploading, setFileUploading] = useState(false);
   const [docUploading, setDocUploading] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

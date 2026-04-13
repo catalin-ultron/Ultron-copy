@@ -103,7 +103,7 @@ export default function NotionEditor({
       Highlight.configure({ multicolor: true }),
       Underline,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
-      Table.configure({ resizable: true }),
+      Table,
       TableRow,
       TableCell,
       TableHeader,
