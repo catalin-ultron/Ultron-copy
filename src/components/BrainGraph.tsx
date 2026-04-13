@@ -60,12 +60,18 @@ function formatFileSize(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
 }
 
+function getFileExtension(name: string): string {
+  const ext = name.split(".").pop()?.toUpperCase() || "";
+  return ext.length <= 5 ? ext : "";
+}
+
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function BrainGraph() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortFilter, setSortFilter] = useState<SortFilter>("all");
   const [sortDropdownOpen, setSortDropdownOpen] = useState(false);
+  const [addDropdownOpen, setAddDropdownOpen] = useState(false);
   const [drillView, setDrillView] = useState<DrillView>(null);
 
   // Memories
@@ -104,6 +110,39 @@ export default function BrainGraph() {
   ]);
   const [docUploading, setDocUploading] = useState(false);
   const docInputRef = useRef<HTMLInputElement>(null);
+
+  // Document detail modal
+  const [selectedDocument, setSelectedDocument] = useState<BrainDocument | null>(null);
+
+  // Carousel drag state
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStartX, setDragStartX] = useState(0);
+  const [dragScrollLeft, setDragScrollLeft] = useState(0);
+  const dragRef = useRef<HTMLDivElement | null>(null);
+
+  const handleMouseDown = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    setIsDragging(true);
+    setDragStartX(e.pageX - el.offsetLeft);
+    setDragScrollLeft(el.scrollLeft);
+    dragRef.current = el;
+  }, []);
+
+  const handleMouseMove = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDragging || !dragRef.current) return;
+    e.preventDefault();
+    const x = e.pageX - dragRef.current.offsetLeft;
+    const walk = (x - dragStartX) * 1.5;
+    dragRef.current.scrollLeft = dragScrollLeft - walk;
+  }, [isDragging, dragStartX, dragScrollLeft]);
+
+  const handleMouseUp = useCallback(() => {
+    setIsDragging(false);
+    dragRef.current = null;
+  }, []);
+
+  const carouselClasses = "flex gap-3 overflow-x-auto snap-x snap-mandatory pb-2 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] select-none";
+  const cardSnapClass = "snap-start shrink-0";
 
   // Fetch memories on mount
   useEffect(() => {
@@ -153,7 +192,7 @@ export default function BrainGraph() {
     { id: "documents", label: "Documents" },
   ];
 
-  // ── Card component for notes/memories ──
+  // ── Card: Notes/Memories ──
   const MemoryCard = ({ memory, onClick }: { memory: Memory; onClick: () => void }) => {
     const plainText = cleanTextForPreview(memory.text);
     const trimmed = plainText.trim();
@@ -161,41 +200,51 @@ export default function BrainGraph() {
     const rawTitle = nlIdx > 0 ? trimmed.slice(0, nlIdx).trim() : trimmed.slice(0, 72);
     const title = rawTitle.length > 72 ? rawTitle.slice(0, 72) + "..." : rawTitle;
     const body = nlIdx > 0
-      ? trimmed.slice(nlIdx).trim().replace(/\n+/g, " ").slice(0, 120)
-      : trimmed.slice(rawTitle.length, 160).trim();
+      ? trimmed.slice(nlIdx).trim().replace(/\n+/g, " ").slice(0, 160)
+      : trimmed.slice(rawTitle.length, 200).trim();
 
     return (
       <div onClick={onClick}
-        className="cursor-pointer p-4 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-w-0">
+        className={`${cardSnapClass} w-[220px] cursor-pointer p-5 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-h-[160px] flex flex-col`}>
         <p className="text-[10px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 font-heading">
           {memory.agent}
         </p>
-        {title && <p className="text-[13px] text-white font-medium leading-snug line-clamp-1 mb-1">{title}</p>}
-        {body && <p className="text-[12px] text-[rgba(255,255,255,0.55)] leading-relaxed line-clamp-2 mb-3">{body}</p>}
-        <p className="text-[10px] text-[rgba(255,255,255,0.4)]">{formatRelativeTime(memory.created_at)}</p>
+        {title && <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1.5">{title}</p>}
+        {body && <p className="text-[12px] text-[rgba(255,255,255,0.5)] leading-relaxed line-clamp-3 flex-1">{body}</p>}
+        <p className="text-[10px] text-[rgba(255,255,255,0.4)] mt-3">{formatRelativeTime(memory.created_at)}</p>
       </div>
     );
   };
 
-  // ── Card for files ──
-  const FileCard = ({ file, onClick }: { file: BrainFile; onClick?: () => void }) => (
-    <div onClick={onClick} className="p-4 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all cursor-pointer min-w-0">
-      <div className="w-8 h-8 rounded-lg border border-[rgba(255,255,255,0.1)] flex items-center justify-center mb-3">
-        <FolderOpen className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
+  // ── Card: Files ──
+  const FileCard = ({ file, onClick }: { file: BrainFile; onClick?: () => void }) => {
+    const ext = getFileExtension(file.name);
+    return (
+      <div onClick={onClick}
+        className={`${cardSnapClass} w-[220px] cursor-pointer p-5 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-h-[160px] flex flex-col`}>
+        <div className="w-8 h-8 rounded-lg border border-[rgba(255,255,255,0.1)] flex items-center justify-center mb-3">
+          <FolderOpen className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)]" />
+        </div>
+        <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1.5 flex-1">{file.name}</p>
+        <p className="text-[11px] text-[rgba(255,255,255,0.4)] mb-3">{formatFileSize(file.size)} · {formatRelativeTime(file.uploadedAt)}</p>
+        {ext && (
+          <div className="flex">
+            <span className="text-[9px] px-1.5 py-0.5 rounded border border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.45)] uppercase tracking-wider">{ext}</span>
+          </div>
+        )}
       </div>
-      <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1">{file.name}</p>
-      <p className="text-[10px] text-[rgba(255,255,255,0.4)]">{formatFileSize(file.size)} · {formatRelativeTime(file.uploadedAt)}</p>
-    </div>
-  );
+    );
+  };
 
-  // ── Card for documents ──
+  // ── Card: Documents ──
   const DocCard = ({ doc, onClick }: { doc: BrainDocument; onClick?: () => void }) => {
     const signedCount = doc.signers?.filter(s => s.signed).length || 0;
     const totalSigners = doc.signers?.length || 0;
     return (
-      <div onClick={onClick} className="p-4 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all cursor-pointer min-w-0">
+      <div onClick={onClick}
+        className={`${cardSnapClass} w-[220px] cursor-pointer p-5 rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all min-h-[160px] flex flex-col`}>
         <p className="text-[10px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 capitalize">{doc.status}</p>
-        <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1">{doc.title}</p>
+        <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1.5 flex-1">{doc.title}</p>
         <div className="flex items-center gap-2 text-[10px] text-[rgba(255,255,255,0.4)]">
           {totalSigners > 0 && (
             <>
@@ -216,13 +265,10 @@ export default function BrainGraph() {
     );
   };
 
-  // ── Section header ──
-  const SectionHeader = ({ title, onSeeAll, action, hasItems }: { title: string; onSeeAll?: () => void; action?: React.ReactNode; hasItems?: boolean }) => (
+  // ── Section header (no action buttons — unified add) ──
+  const SectionHeader = ({ title, onSeeAll, hasItems }: { title: string; onSeeAll?: () => void; hasItems?: boolean }) => (
     <div className="flex items-center justify-between mb-3">
-      <div className="flex items-center gap-2.5">
-        <h2 className="text-[14px] text-white font-medium">{title}</h2>
-        {action}
-      </div>
+      <h2 className="text-[14px] text-white font-medium">{title}</h2>
       {hasItems && onSeeAll && (
         <button onClick={onSeeAll} className="flex items-center gap-1 text-[12px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">
           See all <ArrowRight className="w-3 h-3" />
@@ -369,10 +415,31 @@ export default function BrainGraph() {
       <div className="px-6 pt-6 pb-0 shrink-0">
         <div className="flex items-center justify-between mb-4">
           <h1 className="text-[22px] text-white font-bold font-heading">Brain</h1>
-          <button onClick={() => setNoteEditorOpen(true)}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[rgba(255,255,255,0.15)] text-[13px] text-white hover:bg-[rgba(255,255,255,0.05)] transition-all">
-            <Plus className="w-3.5 h-3.5" /> Add Note
-          </button>
+          <div className="relative">
+            <button onClick={() => setAddDropdownOpen(!addDropdownOpen)}
+              className="w-9 h-9 rounded-xl border border-[rgba(255,255,255,0.15)] flex items-center justify-center text-white hover:bg-[rgba(255,255,255,0.05)] transition-all">
+              <Plus className="w-4 h-4" />
+            </button>
+            {addDropdownOpen && (
+              <>
+                <div className="fixed inset-0 z-20" onClick={() => setAddDropdownOpen(false)} />
+                <div className="absolute top-full right-0 mt-1.5 w-48 bg-[#252525] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-2xl z-30 py-1.5">
+                  <button onClick={() => { setAddDropdownOpen(false); setNoteEditorOpen(true); }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[12px] text-[rgba(255,255,255,0.7)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors">
+                    <PencilLine className="w-3.5 h-3.5" /> Note
+                  </button>
+                  <button onClick={() => { setAddDropdownOpen(false); fileInputRef.current?.click(); }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[12px] text-[rgba(255,255,255,0.7)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors">
+                    <Upload className="w-3.5 h-3.5" /> File
+                  </button>
+                  <button onClick={() => { setAddDropdownOpen(false); docInputRef.current?.click(); }}
+                    className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-[12px] text-[rgba(255,255,255,0.7)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors">
+                    <FileText className="w-3.5 h-3.5" /> Document
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Search */}
@@ -422,8 +489,9 @@ export default function BrainGraph() {
                 onClick={() => setNoteEditorOpen(true)}
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {notes.slice(0, 3).map(m => <MemoryCard key={m.id} memory={m} onClick={() => setModalMemory(m)} />)}
+              <div className={carouselClasses}
+                onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+                {notes.map(m => <MemoryCard key={m.id} memory={m} onClick={() => { if (!isDragging) setModalMemory(m); }} />)}
               </div>
             )}
           </div>
@@ -442,8 +510,9 @@ export default function BrainGraph() {
                 sublabel="Chat with Ultron to build your memory"
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {filteredMemories.slice(0, 3).map(m => <MemoryCard key={m.id} memory={m} onClick={() => setModalMemory(m)} />)}
+              <div className={carouselClasses}
+                onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+                {filteredMemories.map(m => <MemoryCard key={m.id} memory={m} onClick={() => { if (!isDragging) setModalMemory(m); }} />)}
               </div>
             )}
           </div>
@@ -452,14 +521,7 @@ export default function BrainGraph() {
         {/* Files */}
         {showFiles && (
           <div className="mb-8">
-            <SectionHeader title="Files" onSeeAll={() => setDrillView("files")} hasItems={brainFiles.length > 0}
-              action={
-                <button onClick={() => fileInputRef.current?.click()}
-                  className="w-6 h-6 rounded-md border border-[rgba(255,255,255,0.15)] flex items-center justify-center text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.3)] transition-all">
-                  <Plus className="w-3 h-3" />
-                </button>
-              }
-            />
+            <SectionHeader title="Files" onSeeAll={() => setDrillView("files")} hasItems={brainFiles.length > 0} />
             {brainFiles.length === 0 ? (
               <EmptyState
                 icon={<Upload className="w-6 h-6 text-[rgba(255,255,255,0.25)] group-hover:text-white transition-colors" />}
@@ -468,8 +530,9 @@ export default function BrainGraph() {
                 onClick={() => fileInputRef.current?.click()}
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {brainFiles.slice(0, 3).map(f => <FileCard key={f.id} file={f} onClick={() => setDrillView("files")} />)}
+              <div className={carouselClasses}
+                onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+                {brainFiles.map(f => <FileCard key={f.id} file={f} />)}
               </div>
             )}
           </div>
@@ -478,14 +541,7 @@ export default function BrainGraph() {
         {/* Documents */}
         {showDocuments && (
           <div className="mb-8">
-            <SectionHeader title="Documents" onSeeAll={() => setDrillView("documents")} hasItems={brainDocuments.length > 0}
-              action={
-                <button onClick={() => docInputRef.current?.click()}
-                  className="w-6 h-6 rounded-md border border-[rgba(255,255,255,0.15)] flex items-center justify-center text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.3)] transition-all">
-                  <Plus className="w-3 h-3" />
-                </button>
-              }
-            />
+            <SectionHeader title="Documents" onSeeAll={() => setDrillView("documents")} hasItems={brainDocuments.length > 0} />
             {brainDocuments.length === 0 ? (
               <EmptyState
                 icon={<FilePlus className="w-7 h-7 text-[rgba(255,255,255,0.25)] group-hover:text-white transition-colors" />}
@@ -494,8 +550,9 @@ export default function BrainGraph() {
                 onClick={() => docInputRef.current?.click()}
               />
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                {brainDocuments.slice(0, 3).map(d => <DocCard key={d.id} doc={d} onClick={() => setDrillView("documents")} />)}
+              <div className={carouselClasses}
+                onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}>
+                {brainDocuments.map(d => <DocCard key={d.id} doc={d} onClick={() => { if (!isDragging) setSelectedDocument(d); }} />)}
               </div>
             )}
           </div>
@@ -529,6 +586,18 @@ export default function BrainGraph() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* ── Document detail modal ── */}
+      {selectedDocument && (
+        <DocumentDetailModalWrapper
+          document={selectedDocument}
+          onClose={() => setSelectedDocument(null)}
+          onUpdate={(updated) => {
+            setBrainDocuments(prev => prev.map(d => d.id === updated.id ? updated : d));
+            setSelectedDocument(updated);
+          }}
+        />
+      )}
 
       {/* ── Notion Editor overlay (Content Calendar style) ── */}
       {noteEditorOpen && (
@@ -580,5 +649,31 @@ export default function BrainGraph() {
         </div>
       )}
     </div>
+  );
+}
+
+// ── Lazy-load DocumentDetailModal to avoid circular imports ──
+function DocumentDetailModalWrapper({ document, onClose, onUpdate }: {
+  document: any;
+  onClose: () => void;
+  onUpdate: (doc: any) => void;
+}) {
+  const [DocumentDetailModal, setDDM] = useState<React.ComponentType<any> | null>(null);
+
+  useEffect(() => {
+    import("@/components/DocumentDetailModal").then(mod => {
+      setDDM(() => mod.default);
+    });
+  }, []);
+
+  if (!DocumentDetailModal) return null;
+
+  return (
+    <DocumentDetailModal
+      document={document}
+      open={true}
+      onClose={onClose}
+      onUpdateDocument={onUpdate}
+    />
   );
 }
