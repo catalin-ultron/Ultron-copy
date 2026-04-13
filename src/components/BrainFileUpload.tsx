@@ -372,7 +372,7 @@ export default function BrainFileUpload({
           <div className="fixed inset-0 z-[100]" onClick={() => setContextMenu(null)} />
           <div
             className="fixed z-[101] w-44 bg-[#1e1e1e] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-2xl py-1.5 overflow-hidden"
-            style={{ left: contextMenu.x, top: contextMenu.y }}
+            style={{ left: Math.min(contextMenu.x, (typeof window !== "undefined" ? window.innerWidth : 1000) - 200), top: Math.min(contextMenu.y, (typeof window !== "undefined" ? window.innerHeight : 800) - 160) }}
           >
             <button
               onClick={() => { onPreview?.(contextMenu.file); setContextMenu(null); }}

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useCallback, useMemo } from "react";
+import DocumentDetailModal from "@/components/DocumentDetailModal";
 import {
   Upload, Search, FileText, Eye, Download, Trash2, MoreVertical,
   Loader2, Clock, CheckCircle2, AlertCircle, PenTool,
@@ -28,6 +29,7 @@ interface BrainDocumentViewerProps {
   onUpload: (files: File[]) => Promise<void>;
   onDelete?: (docId: string) => void;
   onView?: (doc: BrainDocument) => void;
+  onUpdateDocument?: (doc: BrainDocument) => void;
   onSend?: (doc: BrainDocument) => void;
   uploading?: boolean;
   className?: string;
@@ -73,6 +75,7 @@ export default function BrainDocumentViewer({
   onDelete,
   onView,
   onSend,
+  onUpdateDocument,
   uploading = false,
   className = "",
 }: BrainDocumentViewerProps) {
@@ -81,6 +84,7 @@ export default function BrainDocumentViewer({
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<FilterStatus>("all");
   const [contextMenu, setContextMenu] = useState<{ doc: BrainDocument; x: number; y: number } | null>(null);
+  const [detailDoc, setDetailDoc] = useState<BrainDocument | null>(null);
 
   // ── Drag & Drop ─────────────────────────────────────────────────────
   const handleDrop = useCallback(
@@ -250,7 +254,7 @@ export default function BrainDocumentViewer({
               return (
                 <div
                   key={doc.id}
-                  onClick={() => onView?.(doc)}
+                  onClick={() => { setDetailDoc(doc); onView?.(doc); }}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     setContextMenu({ doc, x: e.clientX, y: e.clientY });
@@ -329,10 +333,10 @@ export default function BrainDocumentViewer({
           <div className="fixed inset-0 z-[100]" onClick={() => setContextMenu(null)} />
           <div
             className="fixed z-[101] w-44 bg-[#1e1e1e] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-2xl py-1.5 overflow-hidden"
-            style={{ left: contextMenu.x, top: contextMenu.y }}
+            style={{ left: Math.min(contextMenu.x, (typeof window !== "undefined" ? window.innerWidth : 1000) - 200), top: Math.min(contextMenu.y, (typeof window !== "undefined" ? window.innerHeight : 800) - 200) }}
           >
             <button
-              onClick={() => { onView?.(contextMenu.doc); setContextMenu(null); }}
+              onClick={() => { setDetailDoc(contextMenu.doc); onView?.(contextMenu.doc); setContextMenu(null); }}
               className="w-full flex items-center gap-2.5 px-3 py-2 text-[12px] text-[rgba(255,255,255,0.7)] hover:text-white hover:bg-[rgba(255,255,255,0.05)] transition-all"
             >
               <Eye className="w-3.5 h-3.5" /> View
@@ -354,6 +358,19 @@ export default function BrainDocumentViewer({
             </button>
           </div>
         </>
+      )}
+
+      {/* ── Document Detail Modal ── */}
+      {detailDoc && (
+        <DocumentDetailModal
+          document={detailDoc}
+          open={!!detailDoc}
+          onClose={() => setDetailDoc(null)}
+          onUpdateDocument={(updated) => {
+            setDetailDoc(updated);
+            onUpdateDocument?.(updated);
+          }}
+        />
       )}
 
       {/* ── Footer ── */}

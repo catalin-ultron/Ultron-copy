@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback } from "react";
-import { useEditor, EditorContent, BubbleMenu, FloatingMenu } from "@tiptap/react";
+import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Link from "@tiptap/extension-link";
@@ -289,77 +289,6 @@ export default function NotionEditor({
             <Redo2 className="w-3.5 h-3.5" />
           </ToolbarBtn>
         </div>
-      )}
-
-      {/* ── Bubble Menu (appears on text selection) ── */}
-      {editable && editor && (
-        <BubbleMenu
-          editor={editor}
-          tippyOptions={{ duration: 150 }}
-          className="flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-[#252525] border border-[rgba(255,255,255,0.12)] shadow-xl"
-        >
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")} title="Bold">
-            <Bold className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive("italic")} title="Italic">
-            <Italic className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive("underline")} title="Underline">
-            <UnderlineIcon className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleStrike().run()} active={editor.isActive("strike")} title="Strike">
-            <Strikethrough className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleCode().run()} active={editor.isActive("code")} title="Code">
-            <Code className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleHighlight().run()} active={editor.isActive("highlight")} title="Highlight">
-            <Highlighter className="w-3 h-3" />
-          </ToolbarBtn>
-          <div className="w-px h-4 bg-[rgba(255,255,255,0.1)] mx-0.5" />
-          <ToolbarBtn onClick={setLink} active={editor.isActive("link")} title="Link">
-            <LinkIcon className="w-3 h-3" />
-          </ToolbarBtn>
-        </BubbleMenu>
-      )}
-
-      {/* ── Floating Menu (appears on empty lines) ── */}
-      {editable && editor && (
-        <FloatingMenu
-          editor={editor}
-          tippyOptions={{ duration: 150, placement: "left" }}
-          className="flex items-center gap-0.5 px-1.5 py-1 rounded-lg bg-[#252525] border border-[rgba(255,255,255,0.12)] shadow-xl"
-        >
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleHeading({ level: 1 }).run()} title="Heading 1">
-            <Heading1 className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleHeading({ level: 2 }).run()} title="Heading 2">
-            <Heading2 className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleBulletList().run()} title="Bullet list">
-            <List className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleTaskList().run()} title="Task list">
-            <CheckSquare className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleBlockquote().run()} title="Quote">
-            <Quote className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={() => editor.chain().focus().toggleCodeBlock().run()} title="Code block">
-            <Code2 className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn onClick={addImage} title="Image">
-            <ImageIcon className="w-3 h-3" />
-          </ToolbarBtn>
-          <ToolbarBtn
-            onClick={() =>
-              editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-            }
-            title="Table"
-          >
-            <TableIcon className="w-3 h-3" />
-          </ToolbarBtn>
-        </FloatingMenu>
       )}
 
       {/* ── Editor Content ── */}
