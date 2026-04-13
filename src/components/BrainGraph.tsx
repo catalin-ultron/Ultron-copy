@@ -988,6 +988,7 @@ export default function BrainGraph() {
               setDocUploading(false);
             }}
             onDelete={(docId) => setBrainDocuments((prev) => prev.filter((d) => d.id !== docId))}
+            onUpdateDocument={(updated) => setBrainDocuments((prev) => prev.map((d) => d.id === updated.id ? updated : d))}
             uploading={docUploading}
           />
         </div>
