@@ -198,3 +198,314 @@ function timeAgo(utcSeconds: number): string {
   if (diff < 2592000) return `${Math.floor(diff / 86400)}d ago`;
   return `${Math.floor(diff / 2592000)}mo ago`;
 }
+
+// ─── URL interception ────────────────────────────────────────────────────────
+// Any scraper that receives a reddit.com URL should route through these helpers
+// instead of a real browser. The JSON endpoint returns complete post + comment
+// data without auth, Browserbase/Playwright is pure waste here.
+
+const REDDIT_HOST_RX = /(^|\.)reddit\.com$/i;
+
+export function isRedditUrl(input: string): boolean {
+  if (!input) return false;
+  try {
+    const u = new URL(input.trim());
+    return REDDIT_HOST_RX.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Rewrite a reddit.com URL to its public .json endpoint per the interception
+ * rules. Leaves the .json ending and query params consistent with the shape
+ * of the source URL:
+ *   - /r/<sub>             -> /r/<sub>.json?limit=100&sort=top
+ *   - /r/<sub>/<sort>      -> /r/<sub>/<sort>.json?limit=100 (preserves ?t=…)
+ *   - /r/<sub>/comments/.. -> .../...json (thread endpoint, leave limits alone)
+ *   - /search              -> /search.json (all original query params kept)
+ *   - /u/<user> or /user/  -> .../<user>.json?limit=100
+ *   - anything else on reddit.com -> append .json with no params added
+ * Returns the input unchanged if it doesn't parse as a URL.
+ */
+export function rewriteRedditUrl(input: string): string {
+  let u: URL;
+  try {
+    u = new URL(input.trim());
+  } catch {
+    return input;
+  }
+  if (!REDDIT_HOST_RX.test(u.hostname)) return input;
+
+  // Always route through www for consistent caching / fewer 301s.
+  u.hostname = "www.reddit.com";
+
+  // Strip trailing slash from pathname (but leave root "/" alone).
+  if (u.pathname.length > 1 && u.pathname.endsWith("/")) {
+    u.pathname = u.pathname.replace(/\/+$/, "");
+  }
+
+  // Already points at .json — nothing to do.
+  if (u.pathname.endsWith(".json")) return u.toString();
+
+  const segments = u.pathname.split("/").filter(Boolean);
+  // Detect shape.
+  const isCommentThread = segments.includes("comments");
+  const isSearch = segments[0] === "search";
+  const isSubredditListing =
+    segments[0] === "r" &&
+    segments.length >= 2 &&
+    !isCommentThread; // /r/<sub>, /r/<sub>/hot, /r/<sub>/top, etc.
+  const isUserListing =
+    (segments[0] === "u" || segments[0] === "user") && segments.length >= 2;
+
+  u.pathname += ".json";
+
+  if (isCommentThread || isSearch) {
+    // Thread: keep whatever limits the caller provided.
+    // Search: preserve original query params (q, sort, t, restrict_sr, etc.).
+    return u.toString();
+  }
+
+  if (isSubredditListing || isUserListing) {
+    // Default to a generous listing. Don't clobber params the caller set.
+    if (!u.searchParams.has("limit")) u.searchParams.set("limit", "100");
+    // Only the base /r/<sub> gets a default sort=top; /r/<sub>/<sort> already
+    // encodes the sort in the path.
+    const hasExplicitSort = segments.length >= 3 && segments[0] === "r";
+    if (!hasExplicitSort && !u.searchParams.has("sort")) {
+      u.searchParams.set("sort", "top");
+    }
+    return u.toString();
+  }
+
+  // Fallback: just .json, no param mutations.
+  return u.toString();
+}
+
+/**
+ * Fetch any reddit URL (subreddit, thread, search, user) and return it as
+ * clean structured text the agent can reason over — no raw JSON dumps.
+ *
+ * This is the interception target: when a generic scraper (Browserbase,
+ * fetch-based) receives a reddit.com URL, call this instead.
+ */
+export async function fetchAndFormatRedditUrl(input: string): Promise<string> {
+  const rewritten = rewriteRedditUrl(input);
+  if (!rewritten.endsWith(".json") && !/\.json\?/i.test(rewritten)) {
+    return `Reddit URL interception skipped — not a recognized reddit.com shape: ${input}`;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rewritten);
+  } catch {
+    return `Invalid Reddit URL: ${input}`;
+  }
+
+  try {
+    const raw = await redditFetch(rewritten);
+    const segments = parsed.pathname.replace(/\.json$/, "").split("/").filter(Boolean);
+    const isCommentThread = segments.includes("comments");
+
+    if (isCommentThread) {
+      return formatThreadPayload(raw);
+    }
+    return formatListingPayload(raw, parsed);
+  } catch (err) {
+    return `Failed to fetch Reddit URL (${rewritten}): ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
+function formatListingPayload(raw: unknown, parsed: URL): string {
+  const data = raw as { data?: { children?: Array<{ data: RedditPost }> } };
+  const posts = data?.data?.children?.map((c) => c.data) || [];
+  if (posts.length === 0) return `No Reddit posts found at ${parsed.pathname}.`;
+
+  const header =
+    parsed.pathname.startsWith("/r/")
+      ? `${parsed.pathname.split("/")[2] ? `r/${parsed.pathname.split("/")[2]}` : "Reddit"} (${posts.length} posts):`
+      : `Reddit (${posts.length} posts):`;
+
+  return `${header}\n\n` + posts
+    .map((p, i) => {
+      const age = timeAgo(p.created_utc);
+      const text = p.selftext ? p.selftext.slice(0, 300) + (p.selftext.length > 300 ? "..." : "") : "";
+      const parts = [
+        `${i + 1}. [${p.score} pts, ${p.num_comments} comments] ${p.title}`,
+        `   r/${p.subreddit} • u/${p.author} • ${age}`,
+        p.link_flair_text ? `   Flair: ${p.link_flair_text}` : null,
+        text ? `   ${text}` : null,
+        `   https://reddit.com${p.permalink}`,
+      ].filter(Boolean);
+      return parts.join("\n");
+    })
+    .join("\n\n");
+}
+
+interface RedditCommentRaw {
+  author?: string;
+  body?: string;
+  score?: number;
+  created_utc?: number;
+  stickied?: boolean;
+  replies?: unknown;
+}
+
+function formatThreadPayload(raw: unknown): string {
+  const data = raw as Array<{
+    data?: { children?: Array<{ kind: string; data: RedditPost & RedditCommentRaw }> };
+  }>;
+  const post = data?.[0]?.data?.children?.[0]?.data as RedditPost | undefined;
+  const comments = (data?.[1]?.data?.children || [])
+    .filter((c) => c.kind === "t1")
+    .map((c) => c.data as RedditCommentRaw);
+
+  const lines: string[] = [];
+  if (post) {
+    lines.push(`Post: ${post.title}`);
+    lines.push(
+      `r/${post.subreddit} • u/${post.author} • ${post.score} pts • ${post.num_comments} comments • ${timeAgo(post.created_utc)}`
+    );
+    if (post.link_flair_text) lines.push(`Flair: ${post.link_flair_text}`);
+    if (post.selftext) {
+      lines.push("");
+      lines.push(post.selftext.slice(0, 800) + (post.selftext.length > 800 ? "..." : ""));
+    }
+    lines.push("---");
+  }
+
+  if (comments.length === 0) {
+    lines.push("No comments found.");
+  } else {
+    lines.push(`Top ${comments.length} comments:\n`);
+    for (let i = 0; i < comments.length; i++) {
+      const c = comments[i];
+      if (c.stickied || !c.body) continue;
+      const body = c.body.slice(0, 400) + (c.body.length > 400 ? "..." : "");
+      lines.push(`${i + 1}. [${c.score ?? 0} pts] u/${c.author ?? "[deleted]"}:\n   ${body}`);
+    }
+  }
+
+  return lines.join("\n");
+}
+
+// ─── scrape_reddit: subreddit snapshot with top 3 comments per post ─────────
+
+export async function scrapeReddit(options: {
+  subreddit: string;
+  query?: string;
+  sort?: "hot" | "top" | "new" | "rising";
+  time?: "day" | "week" | "month" | "year";
+  limit?: number;
+  commentsPerPost?: number;
+}): Promise<string> {
+  const {
+    subreddit,
+    query,
+    sort = "top",
+    time = "week",
+    limit = 10,
+    commentsPerPost = 3,
+  } = options;
+
+  if (!subreddit) return "Error: subreddit is required for scrape_reddit.";
+  const safeLimit = Math.min(Math.max(limit, 1), 25);
+  const safeCommentsPerPost = Math.min(Math.max(commentsPerPost, 0), 5);
+
+  // Build the listing URL. Search flavor is different from pure listing.
+  let listingUrl: string;
+  if (query && query.trim()) {
+    const params = new URLSearchParams({
+      q: query.trim(),
+      restrict_sr: "true",
+      sort: sort === "rising" ? "hot" : sort, // /search doesn't support 'rising'
+      t: time,
+      limit: String(safeLimit),
+    });
+    listingUrl = `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/search.json?${params}`;
+  } else {
+    const params = new URLSearchParams({ t: time, limit: String(safeLimit) });
+    listingUrl = `https://www.reddit.com/r/${encodeURIComponent(subreddit)}/${sort}.json?${params}`;
+  }
+
+  let posts: RedditPost[] = [];
+  try {
+    const data = (await redditFetch(listingUrl)) as {
+      data?: { children?: Array<{ data: RedditPost }> };
+    };
+    posts = data?.data?.children?.map((c) => c.data) || [];
+  } catch (err) {
+    return `Failed to list r/${subreddit}: ${err instanceof Error ? err.message : String(err)}`;
+  }
+
+  if (posts.length === 0) {
+    return query
+      ? `No posts in r/${subreddit} matching "${query}".`
+      : `No posts in r/${subreddit} (${sort}, ${time}).`;
+  }
+
+  // Fetch top N comments per post — in parallel but bounded to avoid rate limits.
+  const commentLookups = safeCommentsPerPost > 0
+    ? await runBounded(
+        posts,
+        3,
+        async (p) => {
+          try {
+            const url = `https://www.reddit.com${p.permalink.replace(/\/$/, "")}.json?limit=${safeCommentsPerPost}&sort=top`;
+            const raw = (await redditFetch(url)) as Array<{
+              data?: { children?: Array<{ kind: string; data: RedditCommentRaw }> };
+            }>;
+            const cs = (raw?.[1]?.data?.children || [])
+              .filter((c) => c.kind === "t1")
+              .map((c) => c.data)
+              .filter((c) => !c.stickied && c.body)
+              .slice(0, safeCommentsPerPost);
+            return cs;
+          } catch {
+            return [] as RedditCommentRaw[];
+          }
+        }
+      )
+    : posts.map(() => [] as RedditCommentRaw[]);
+
+  const header = query
+    ? `r/${subreddit} — search "${query}" (${sort}, ${time}, ${posts.length} posts):`
+    : `r/${subreddit} — ${sort} (${time}, ${posts.length} posts):`;
+
+  const sections = posts.map((p, i) => {
+    const age = timeAgo(p.created_utc);
+    const text = p.selftext ? p.selftext.slice(0, 300) + (p.selftext.length > 300 ? "..." : "") : "";
+    const head = [
+      `${i + 1}. [${p.score} pts, ${p.num_comments} comments] ${p.title}`,
+      `   u/${p.author} • ${age}${p.link_flair_text ? ` • ${p.link_flair_text}` : ""}`,
+      text ? `   ${text}` : null,
+      `   https://reddit.com${p.permalink}`,
+    ].filter(Boolean);
+
+    const cs = commentLookups[i];
+    if (cs && cs.length > 0) {
+      head.push(`   Top comments:`);
+      for (const c of cs) {
+        const body = (c.body || "").slice(0, 250).replace(/\n+/g, " ");
+        head.push(`     - [${c.score ?? 0} pts] u/${c.author ?? "[deleted]"}: ${body}${(c.body || "").length > 250 ? "..." : ""}`);
+      }
+    }
+    return head.join("\n");
+  });
+
+  return `${header}\n\n${sections.join("\n\n")}`;
+}
+
+async function runBounded<T, R>(items: T[], concurrency: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let cursor = 0;
+  const workers = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (cursor < items.length) {
+      const i = cursor++;
+      results[i] = await fn(items[i]);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}

@@ -350,7 +350,7 @@ export const CHAT_TOOLS = [
     function: {
       name: "scrape_website",
       description:
-        "Browse a URL with a real Chromium browser (Browserbase). Renders JavaScript, handles SPAs, dynamic content. Extracts page content, can take screenshots. Use for: researching company websites, reading pricing pages, extracting data from any URL.",
+        "Browse a URL with a real Chromium browser (Browserbase). Renders JavaScript, handles SPAs, dynamic content. Extracts page content, can take screenshots. Use for: researching company websites, reading pricing pages, extracting data from any URL.\n\nReddit: if you pass a reddit.com URL here, it is automatically routed through Reddit's public .json endpoints (no browser, no auth) and you get clean structured post/comment data back. For structured subreddit research, prefer the dedicated scrape_reddit tool — it returns posts with top comments in a single call.",
       parameters: {
         type: "object",
         properties: {
@@ -1218,6 +1218,46 @@ export const CHAT_TOOLS = [
           },
         },
         required: ["permalink"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "scrape_reddit",
+      description:
+        "One-shot Reddit snapshot: given a subreddit (and optional search query), returns the top N posts with metadata AND the top 3 comments per post, all in one call. Hits Reddit's public .json endpoints — no auth, no API key, no browser. Prefer this over scrape_website/browser_action whenever the target is reddit.com. Ideal for market research, sentiment analysis, community pulse checks.",
+      parameters: {
+        type: "object",
+        properties: {
+          subreddit: {
+            type: "string",
+            description: "Subreddit name without 'r/' prefix (e.g. 'SaaS', 'startups', 'entrepreneur').",
+          },
+          query: {
+            type: "string",
+            description: "Optional search query scoped to the subreddit. Omit for a pure top/hot listing.",
+          },
+          sort: {
+            type: "string",
+            enum: ["hot", "top", "new", "rising"],
+            description: "Sort method (default 'top'). 'rising' is ignored when a query is provided.",
+          },
+          time: {
+            type: "string",
+            enum: ["day", "week", "month", "year"],
+            description: "Time window (default 'week').",
+          },
+          limit: {
+            type: "number",
+            description: "Number of posts to pull (default 10, max 25).",
+          },
+          comments_per_post: {
+            type: "number",
+            description: "Top comments to include per post (default 3, max 5, 0 to skip).",
+          },
+        },
+        required: ["subreddit"],
       },
     },
   },
@@ -2094,6 +2134,11 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Browsing r/${(args.subreddit as string || "").slice(0, 30)}`;
     case "get_reddit_comments":
       return "Reading Reddit comments";
+    case "scrape_reddit": {
+      const sub = (args.subreddit as string || "").slice(0, 30);
+      const q = (args.query as string || "").slice(0, 40);
+      return q ? `Scraping r/${sub} for "${q}"` : `Scraping r/${sub} (top posts + comments)`;
+    }
     // ── Content Hub ──
     case "content_create_post":
       return `Creating ${(args.status as string) === "scheduled" ? "scheduled" : "draft"} post for ${((args.platforms as string[]) || []).join(", ") || "Content Hub"}`;
@@ -3115,6 +3160,17 @@ async function _executeTool(
         (args.permalink as string) || "",
         (args.limit as number) || 15
       );
+    }
+    case "scrape_reddit": {
+      const { scrapeReddit } = await import("@/lib/reddit");
+      return scrapeReddit({
+        subreddit: (args.subreddit as string) || "",
+        query: args.query as string | undefined,
+        sort: args.sort as "hot" | "top" | "new" | "rising" | undefined,
+        time: args.time as "day" | "week" | "month" | "year" | undefined,
+        limit: (args.limit as number) || 10,
+        commentsPerPost: typeof args.comments_per_post === "number" ? (args.comments_per_post as number) : 3,
+      });
     }
     // ── Document generation ──
     case "generate_document": {
@@ -4200,6 +4256,22 @@ async function scrapeWebsiteTool(
 
   const screenshot = args.screenshot as boolean | undefined;
   const waitFor = args.wait_for as string | undefined;
+
+  // ── Reddit interception ────────────────────────────────────────────────
+  // Hitting reddit.com with a real browser is pure waste — Reddit exposes
+  // the full thread + comment tree as unauthenticated JSON. Route any
+  // reddit.com URL through the JSON endpoint and return clean structured
+  // text. Falls through to Browserbase only for non-Reddit URLs.
+  try {
+    const { isRedditUrl, fetchAndFormatRedditUrl } = await import("@/lib/reddit");
+    if (isRedditUrl(url)) {
+      console.log(`[scrapeWebsiteTool] Reddit URL intercepted, using .json endpoint: ${url}`);
+      return fetchAndFormatRedditUrl(url);
+    }
+  } catch {
+    // If the interception helper somehow fails, fall through to the normal
+    // Browserbase path rather than blocking the scrape.
+  }
 
   try {
     console.log(`[scrapeWebsiteTool] browsing: ${url}`);

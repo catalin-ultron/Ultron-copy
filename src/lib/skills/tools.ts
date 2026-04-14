@@ -637,6 +637,23 @@ const TOOL_DEFINITIONS: Record<ToolName, ToolDefinition> = {
       required: ["subreddit"],
     },
   },
+  scrape_reddit: {
+    name: "scrape_reddit",
+    description:
+      "One-shot Reddit snapshot: top N posts from a subreddit (optionally filtered by a search query) AND top 3 comments per post, all in one call. Uses Reddit's public .json endpoints — no API key, no OAuth. Prefer this over scrape_url for any reddit.com target. Ideal for market research, competitor mentions, sentiment analysis.",
+    input_schema: {
+      type: "object",
+      properties: {
+        subreddit: { type: "string", description: "Subreddit name without 'r/' prefix (e.g. 'SaaS', 'startups')" },
+        query: { type: "string", description: "Optional search query scoped to the subreddit. Omit for a pure listing." },
+        sort: { type: "string", description: "Sort: 'hot', 'top', 'new', 'rising' (default 'top'). 'rising' is ignored when a query is set." },
+        time: { type: "string", description: "Time window: 'day', 'week', 'month', 'year' (default 'week')" },
+        limit: { type: "number", description: "Number of posts (default 10, max 25)" },
+        comments_per_post: { type: "number", description: "Top comments per post (default 3, max 5, 0 to skip)" },
+      },
+      required: ["subreddit"],
+    },
+  },
   render_slides: {
     name: "render_slides",
     description:
@@ -947,6 +964,18 @@ const TOOL_EXECUTORS: Record<
       sort: input.sort as "hot" | "top" | "new" | "rising" | undefined,
       time: input.time as "hour" | "day" | "week" | "month" | "year" | "all" | undefined,
       limit: (input.limit as number) || 10,
+    });
+  },
+
+  scrape_reddit: async (input) => {
+    const { scrapeReddit } = await import("@/lib/reddit");
+    return scrapeReddit({
+      subreddit: (input.subreddit as string) || "",
+      query: input.query as string | undefined,
+      sort: input.sort as "hot" | "top" | "new" | "rising" | undefined,
+      time: input.time as "day" | "week" | "month" | "year" | undefined,
+      limit: (input.limit as number) || 10,
+      commentsPerPost: typeof input.comments_per_post === "number" ? (input.comments_per_post as number) : 3,
     });
   },
 

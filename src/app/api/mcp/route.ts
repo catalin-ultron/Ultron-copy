@@ -301,15 +301,28 @@ function buildServer() {
 
   // ── scrape_website ─────────────────────────────────────────────────────────
   // Browserbase-powered: navigates to a URL, extracts content via CSS selectors.
+  // Reddit URLs are intercepted and routed through Reddit's public .json
+  // endpoints instead — no Browserbase, no auth, faster + richer data.
   server.tool(
     "scrape_website",
-    "Scrape a website using a real Chromium browser (Browserbase). Renders JavaScript/SPAs. Extracts text content and optionally specific elements via CSS selectors. Paid plan only.",
+    "Scrape a website using a real Chromium browser (Browserbase). Renders JavaScript/SPAs. Extracts text content and optionally specific elements via CSS selectors. Paid plan only.\n\nReddit: reddit.com URLs are auto-intercepted and routed through the public .json endpoints — you get the full post + comment data back as clean structured text with no auth required. For targeted subreddit research (top posts + top comments in one call), use the dedicated scrape_reddit tool instead.",
     {
       workspace_code: z.string().describe("The workspace code identifying the user"),
       url: z.string().describe("The URL to scrape"),
       selectors: z.record(z.string(), z.string()).optional().describe("CSS selectors to extract specific elements, e.g. { headline: 'h1', price: '.price-tag' }"),
     },
     async ({ workspace_code, url, selectors }) => {
+      // Reddit interception — short-circuit Browserbase for reddit.com URLs.
+      try {
+        const { isRedditUrl, fetchAndFormatRedditUrl } = await import("@/lib/reddit");
+        if (isRedditUrl(url)) {
+          const text = await fetchAndFormatRedditUrl(url);
+          return { content: [{ type: "text" as const, text }] };
+        }
+      } catch (err) {
+        console.warn("[mcp/scrape_website] Reddit interception failed, falling through to Browserbase:", err);
+      }
+
       const baseUrl = process.env.NEXT_PUBLIC_APP_URL;
       if (!baseUrl) return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: "NEXT_PUBLIC_APP_URL not configured" }) }] };
       try {
@@ -323,6 +336,44 @@ function buildServer() {
         return { content: [{ type: "text" as const, text: JSON.stringify(data, null, 2) }] };
       } catch (err) {
         return { content: [{ type: "text" as const, text: JSON.stringify({ ok: false, error: err instanceof Error ? err.message : String(err) }) }] };
+      }
+    }
+  );
+
+  // ── scrape_reddit ─────────────────────────────────────────────────────────
+  // Public Reddit .json endpoints. No auth, no browser, no API key. Returns
+  // top posts in the requested subreddit (optionally filtered by a search
+  // query) together with the top N comments per post, as clean structured
+  // text. Use this over scrape_website whenever the target is Reddit.
+  server.tool(
+    "scrape_reddit",
+    "Pull top posts + top 3 comments per post from a subreddit in one call. Uses Reddit's public .json endpoints — no API key, no OAuth, no app registration. Ideal for market research, competitor mentions, community sentiment, trend analysis. Returns clean structured text with titles, scores, upvote counts, comment counts, flair, timestamps, and top comment excerpts.",
+    {
+      subreddit: z.string().describe("Subreddit name without 'r/' prefix (e.g. 'SaaS', 'startups', 'entrepreneur')"),
+      query: z.string().optional().describe("Optional search query scoped to the subreddit. Omit for pure top/hot/new/rising listing."),
+      sort: z.enum(["hot", "top", "new", "rising"]).optional().describe("Sort method (default 'top'). 'rising' is ignored when a query is provided."),
+      time: z.enum(["day", "week", "month", "year"]).optional().describe("Time window (default 'week')"),
+      limit: z.number().optional().describe("Number of posts (default 10, max 25)"),
+      comments_per_post: z.number().optional().describe("Top comments per post (default 3, max 5, 0 to skip)"),
+    },
+    async ({ subreddit, query, sort, time, limit, comments_per_post }) => {
+      try {
+        const { scrapeReddit } = await import("@/lib/reddit");
+        const text = await scrapeReddit({
+          subreddit,
+          query,
+          sort,
+          time,
+          limit: limit ?? 10,
+          commentsPerPost: typeof comments_per_post === "number" ? comments_per_post : 3,
+        });
+        return { content: [{ type: "text" as const, text }] };
+      } catch (err) {
+        return {
+          content: [
+            { type: "text" as const, text: `scrape_reddit failed: ${err instanceof Error ? err.message : String(err)}` },
+          ],
+        };
       }
     }
   );

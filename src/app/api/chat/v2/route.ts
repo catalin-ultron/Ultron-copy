@@ -234,7 +234,17 @@ WORKFLOW HINTS:
 - When the user first references an uploaded file, call brain_search_files BEFORE answering from memory or guessing.
 - If brain_search_files returns zero results but you expected matches, call brain_list_files to confirm the file is "ready" — it may be stuck in "error" or "processing".
 - If a file is in "error" state with a transient-looking message (embed/rate limit/timeout), offer to run brain_reprocess_file. Don't silently retry without telling the user.
-- Embeddings run on OpenAI (text-embedding-3-small, 1536 dims). Chat completions (you) run on Anthropic. These are separate keys and separate quotas — a Brain ingestion failure does NOT mean the chat is down.`;
+- Embeddings run on OpenAI (text-embedding-3-small, 1536 dims). Chat completions (you) run on Anthropic. These are separate keys and separate quotas — a Brain ingestion failure does NOT mean the chat is down.
+
+## REDDIT — never render the HTML
+When you encounter a reddit.com URL (in web_search results, a user-pasted link, or a research target), NEVER call scrape_website or browser_action to load the HTML. Reddit publishes every page as unauthenticated JSON — append \`.json\` to any URL and you get the full post + comment tree back with no auth, no rate pain, no missing-DOM issues.
+
+Preferred approaches, in order:
+1. scrape_reddit(subreddit, [query], [sort], [time]) — one call returns top posts PLUS top 3 comments per post. Use for market research, competitor mentions, sentiment, community pulse.
+2. search_reddit(query, [subreddit]) / get_subreddit_posts(subreddit) / get_reddit_comments(permalink) — narrower, single-purpose calls.
+3. If all you have is a raw reddit.com URL, pass it to scrape_website — it auto-intercepts and routes through the .json endpoint internally. You do NOT need to rewrite the URL yourself.
+
+No Reddit API key, no OAuth, no app registration is required anywhere in Ultron.`;
 
   // Canvas capabilities
   if (!canvasType) {
@@ -834,7 +844,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     const TOOL_CATEGORIES: Record<string, string[]> = {
       email: ["gmail_send_email", "gmail_read_emails", "brevo_send_email", "brevo_manage_domain", "brevo_dns_setup"],
       crm: ["crm_save_lead", "crm_log_activity", "crm_manage_tasks", "crm_email_sequences", "crm_segments", "crm_workflows", "crm_deduplicate", "crm_pipeline_velocity", "crm_manage_deals", "crm_manage_agreements", "enrich_lead", "search_people", "search_companies"],
-      social: ["content_create_post", "content_list_posts", "content_update_post", "content_delete_post", "content_get_analytics", "content_get_calendar", "content_list_accounts", "content_create_automation", "content_list_automations", "search_reddit", "get_subreddit_posts", "get_reddit_comments"],
+      social: ["content_create_post", "content_list_posts", "content_update_post", "content_delete_post", "content_get_analytics", "content_get_calendar", "content_list_accounts", "content_create_automation", "content_list_automations", "search_reddit", "get_subreddit_posts", "get_reddit_comments", "scrape_reddit"],
       stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
       slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
       hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
@@ -860,7 +870,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     const INTEGRATION_TOOL_MAP: Record<string, string[]> = {
       apollo: ["enrich_lead", "search_people", "search_companies"],
       brave: ["web_search", "web_search_multiple"],
-      reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments"],
+      reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments", "scrape_reddit"],
       slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
       stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
       hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
