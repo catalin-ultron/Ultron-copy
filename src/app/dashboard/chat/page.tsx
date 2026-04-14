@@ -97,9 +97,10 @@ function ChatPageInner() {
   }, [conversations, activeConversation, userId, loadConversations]);
 
   return (
-    <div className="flex h-full">
+    // Page wrapper bg matches both panes so right-panel margins don't expose a darker color.
+    <div className="flex h-full bg-[#1a1a1a]">
       {/* Chat area */}
-      <div className="flex-1 flex flex-col">
+      <div className="flex-1 flex flex-col min-w-0">
         <ChatInterface
           conversationId={activeConversation}
           department={department}
@@ -110,10 +111,11 @@ function ChatPageInner() {
         />
       </div>
 
-      {/* Right sidebar — floating card, live agent activity, expands for builder */}
+      {/* Right sidebar — floating card. No bg-color change around it: wrapper is #1a1a1a too,
+          so the float effect comes purely from the brighter border + rounded corners. */}
       {!chatIsEmpty && (
         <div
-          className="shrink-0 my-2 mr-2 ml-2 rounded-xl border border-[rgba(255,255,255,0.14)] bg-[#1a1a1a] transition-[width] duration-300 ease-out relative overflow-hidden"
+          className="shrink-0 mt-2 mb-2 mr-3 ml-2 rounded-xl border border-[rgba(255,255,255,0.18)] bg-[#1a1a1a] transition-[width] duration-300 ease-out relative overflow-hidden"
           style={{
             width: sidebarCollapsed ? 36 : builderActive ? "50%" : 350,
           }}

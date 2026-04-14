@@ -7,7 +7,7 @@ import { INDUSTRIES, ICPS, TONES, STRATEGIES, COMPANY_SIZES, COMPANY_STAGES, PLA
 import { cn } from "@/lib/utils";
 // Demo data removed — deals now shown in sidebar Deals tab
 import { Department } from "@/lib/skills";
-import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Briefcase, Megaphone, Building2, UserCheck, Cloud, PlusCircle, User, Terminal, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, Copy, type LucideIcon } from "lucide-react";
+import { StopCircle, AlertCircle, ChevronRight, ArrowRight, ArrowLeft, ArrowUp, X, ChevronDown, ChevronUp, Globe, Plus, FileText, Brain, Users, LayoutGrid, Search, Check, MessageSquare, Table2, Columns3, Gauge, CalendarDays, Mail, CreditCard, BarChart3, Clock, Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar, Crosshair, Swords, Activity, Shield, Briefcase, Megaphone, Building2, UserCheck, Cloud, PlusCircle, User, Terminal, DollarSign, Rocket, PenTool, TrendingUp, Compass, Filter, Tag, PieChart, Calculator, Flame, Anchor, Layout, Layers, GitMerge, Pencil, Trash2, FolderOpen, Bookmark, Zap, MessageCircle, Newspaper, Paperclip, Copy, Code2, Settings, PanelRightClose, type LucideIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownContent";
@@ -1485,6 +1485,37 @@ export default function ChatInterface({
   // Session tabs state — max 4 open tabs
   const [openTabs, setOpenTabs] = useState<{id: string; title: string | null}[]>([]);
   const [activeTabId, setActiveTabId] = useState<string | null>(null);
+  // ── Right-panel tab state mirror (panel state lives in AgentActivitySidebar; bridged via events) ──
+  type RightPanelTab = "activity" | "canvas" | "builder" | "preview" | "scheduled" | "deals" | "settings" | "brain";
+  const [panelTab, setPanelTab] = useState<RightPanelTab>("activity");
+  const [panelBadges, setPanelBadges] = useState({
+    deliverables: 0,
+    deals: 0,
+    sandboxArtifacts: 0,
+    scheduledEnabled: 0,
+    sandboxPreviewUrl: null as string | null,
+  });
+  useEffect(() => {
+    function onPanelState(e: Event) {
+      const d = (e as CustomEvent).detail || {};
+      if (d.panelTab) setPanelTab(d.panelTab as RightPanelTab);
+      setPanelBadges({
+        deliverables: d.deliverablesCount ?? 0,
+        deals: d.dealsCount ?? 0,
+        sandboxArtifacts: d.sandboxArtifactsCount ?? 0,
+        scheduledEnabled: d.scheduledEnabledCount ?? 0,
+        sandboxPreviewUrl: d.sandboxPreviewUrl ?? null,
+      });
+    }
+    window.addEventListener("ultron:panel-state", onPanelState);
+    return () => window.removeEventListener("ultron:panel-state", onPanelState);
+  }, []);
+  const dispatchPanelTab = useCallback((tab: RightPanelTab) => {
+    setPanelTab(tab); // optimistic
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("ultron:set-panel-tab", { detail: { tab } }));
+    }
+  }, []);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   // Legacy ref — kept for handleSubmit reset; now aliased to scrollLockedRef below
@@ -2906,6 +2937,124 @@ export default function ChatInterface({
             </button>
           )}
         </div>
+
+        {/* ── Right-panel tab cluster — moved here from AgentActivitySidebar ── */}
+        {!isEmpty && (
+          <div className="flex items-center gap-1 ml-2 shrink-0">
+            {/* Grouped panel tabs */}
+            <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] overflow-hidden shrink-0">
+              {(["activity", "canvas", "deals", "brain"] as RightPanelTab[]).map((tab, i) => {
+                const isActive = panelTab === tab;
+                const label = tab.charAt(0).toUpperCase() + tab.slice(1);
+                const dot = tab === "activity" ? "bg-green-500"
+                  : tab === "canvas" ? "bg-[#DA4E24]"
+                  : tab === "deals" ? "bg-[#DA4E24]"
+                  : "bg-purple-500";
+                const badge = tab === "canvas" && panelBadges.deliverables > 0 ? panelBadges.deliverables
+                  : tab === "deals" && panelBadges.deals > 0 && !isActive ? panelBadges.deals
+                  : null;
+                return (
+                  <button
+                    key={tab}
+                    type="button"
+                    onClick={() => dispatchPanelTab(tab)}
+                    className={cn(
+                      "flex items-center gap-0.5 px-1.5 py-1.5 text-[10px] font-heading uppercase tracking-wide transition-all whitespace-nowrap",
+                      i > 0 && "border-l border-[rgba(255,255,255,0.08)]",
+                      isActive
+                        ? "bg-[rgba(255,255,255,0.1)] text-white"
+                        : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
+                    )}
+                  >
+                    {isActive && <span className={`w-1 h-1 rounded-full shrink-0 ${dot} animate-pulse`} />}
+                    {label}
+                    {badge !== null && (
+                      <span className="text-[9px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums ml-0.5">{badge}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Builder */}
+            <button
+              type="button"
+              onClick={() => dispatchPanelTab("builder")}
+              className={cn(
+                "relative flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
+                panelTab === "builder"
+                  ? "text-white bg-[rgba(255,255,255,0.08)]"
+                  : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
+              )}
+              title="Builder View"
+            >
+              <Code2 className="w-3.5 h-3.5" />
+              {panelBadges.sandboxArtifacts > 0 && panelTab !== "builder" && (
+                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#DA4E24]" />
+              )}
+            </button>
+
+            {/* Sandbox preview "View" pill — only when a preview URL exists */}
+            {panelBadges.sandboxPreviewUrl && (
+              <button
+                type="button"
+                onClick={() => dispatchPanelTab("preview")}
+                className={cn(
+                  "flex items-center gap-1 px-2 py-1.5 text-[10px] font-heading uppercase tracking-wider rounded-md border transition-all shrink-0",
+                  panelTab === "preview"
+                    ? "text-white bg-[rgba(255,255,255,0.08)] border-[rgba(255,255,255,0.15)]"
+                    : "text-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.08)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
+                )}
+              >
+                <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
+                View
+              </button>
+            )}
+
+            {/* Scheduled */}
+            <button
+              type="button"
+              onClick={() => dispatchPanelTab("scheduled")}
+              className={cn(
+                "relative flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
+                panelTab === "scheduled"
+                  ? "text-white bg-[rgba(255,255,255,0.08)]"
+                  : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
+              )}
+              title="Scheduled"
+            >
+              <Clock className="w-3.5 h-3.5" />
+              {panelBadges.scheduledEnabled > 0 && panelTab !== "scheduled" && (
+                <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-blue-500" />
+              )}
+            </button>
+
+            {/* Settings */}
+            <button
+              type="button"
+              onClick={() => dispatchPanelTab("settings")}
+              className={cn(
+                "flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
+                panelTab === "settings"
+                  ? "text-white bg-[rgba(255,255,255,0.08)]"
+                  : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
+              )}
+              title="Settings"
+            >
+              <Settings className="w-3.5 h-3.5" />
+            </button>
+
+            {/* Minimize panel */}
+            <button
+              type="button"
+              onClick={() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ultron:collapse-sidebar")); }}
+              className="flex items-center justify-center p-1.5 rounded-md text-[rgba(255,255,255,0.35)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all shrink-0"
+              title="Minimize panel"
+            >
+              <PanelRightClose className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Messages or Empty State */}
