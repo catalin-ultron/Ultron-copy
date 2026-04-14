@@ -281,11 +281,30 @@ export default function BrainGraph() {
     const plainText = cleanTextForPreview(memory.text);
     const trimmed = plainText.trim();
     const nlIdx = trimmed.indexOf("\n");
-    const rawTitle = nlIdx > 0 ? trimmed.slice(0, nlIdx).trim() : trimmed.slice(0, 72);
-    const title = rawTitle.length > 72 ? rawTitle.slice(0, 72) + "..." : rawTitle;
-    const body = nlIdx > 0
-      ? trimmed.slice(nlIdx).trim().replace(/\n+/g, " ").slice(0, 160)
-      : trimmed.slice(rawTitle.length, 200).trim();
+
+    // Split title/body on the first newline. If there is no newline and the
+    // text is long, break on the last whitespace before char 72 so we never
+    // chop a word in half (was previously producing bodies like "r a fix was
+    // applied" where the title stole "afte" from "after").
+    let title: string;
+    let body: string;
+    if (nlIdx > 0) {
+      const rawTitle = trimmed.slice(0, nlIdx).trim();
+      title = rawTitle.length > 72 ? rawTitle.slice(0, 72).trimEnd() + "…" : rawTitle;
+      body = trimmed.slice(nlIdx).trim().replace(/\n+/g, " ").slice(0, 160);
+    } else if (trimmed.length <= 72) {
+      title = trimmed;
+      body = "";
+    } else {
+      // Find the last whitespace at or before char 72; fall back to 72 if the
+      // first 72 chars contain no whitespace.
+      const cutoff = 72;
+      const head = trimmed.slice(0, cutoff);
+      const lastSpace = head.lastIndexOf(" ");
+      const splitAt = lastSpace > 40 ? lastSpace : cutoff;
+      title = trimmed.slice(0, splitAt).trimEnd() + "…";
+      body = trimmed.slice(splitAt, splitAt + 200).trim().replace(/\n+/g, " ");
+    }
 
     return (
       <div onClick={() => safeClick(onClick)}
@@ -293,7 +312,7 @@ export default function BrainGraph() {
         <div className="p-5 flex flex-col flex-1 min-h-0">
           <p className="text-[10px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 font-heading">{memory.agent}</p>
           {title && <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1.5">{title}</p>}
-          {body && <p className="text-[12px] text-[rgba(255,255,255,0.5)] leading-relaxed line-clamp-3 flex-1">{body}</p>}
+          {body && <p className="text-[12px] text-[rgba(255,255,255,0.5)] leading-snug line-clamp-2 flex-1 overflow-hidden">{body}</p>}
           <p className="text-[10px] text-[rgba(255,255,255,0.4)] mt-auto pt-2">{formatRelativeTime(memory.created_at)}</p>
         </div>
       </div>
@@ -815,9 +834,20 @@ export default function BrainGraph() {
     return (
       <div className="flex flex-col h-full bg-[#1a1a1a]">
         <div className="px-6 pt-6 pb-2 shrink-0">
-          <button onClick={() => setDrillView(null)} className="flex items-center gap-1.5 text-[13px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors mb-4">
-            <ChevronLeft className="w-3.5 h-3.5" /> {drillTitle}
-          </button>
+          <div className="flex items-center justify-between mb-4">
+            <button onClick={() => setDrillView(null)} className="flex items-center gap-1.5 text-[13px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">
+              <ChevronLeft className="w-3.5 h-3.5" /> {drillTitle}
+            </button>
+            {drillView === "notes" && (
+              <button
+                onClick={() => setActiveView({ type: "newNote" })}
+                className="w-9 h-9 rounded-xl border border-[rgba(255,255,255,0.15)] flex items-center justify-center text-white hover:bg-[rgba(255,255,255,0.05)] transition-all"
+                title="New note"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            )}
+          </div>
           <div className="relative mb-4">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[rgba(255,255,255,0.3)]" />
             <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
