@@ -111,13 +111,13 @@ function ChatPageInner() {
         />
       </div>
 
-      {/* Right sidebar — floating card. No bg-color change around it: wrapper is #1a1a1a too,
-          so the float effect comes purely from the brighter border + rounded corners. */}
+      {/* Right sidebar — floating card. Starts BELOW the topbar (mt-14) so the
+          topbar visually extends across the full width (both columns share #1a1a1a). */}
       {!chatIsEmpty && (
         <div
-          className="shrink-0 mt-2 mb-4 mr-4 ml-2 rounded-xl border border-[rgba(255,255,255,0.18)] bg-[#1a1a1a] transition-[width] duration-300 ease-out relative overflow-hidden"
+          className="shrink-0 mt-14 mb-4 mr-4 ml-2 rounded-xl border border-[rgba(255,255,255,0.18)] bg-[#1a1a1a] transition-[width] duration-300 ease-out relative overflow-hidden"
           style={{
-            width: sidebarCollapsed ? 36 : builderActive ? "50%" : 300,
+            width: sidebarCollapsed ? 36 : builderActive ? "50%" : 350,
           }}
         >
           {sidebarCollapsed ? (
