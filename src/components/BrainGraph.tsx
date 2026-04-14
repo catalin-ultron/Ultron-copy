@@ -15,7 +15,7 @@ import {
   X, Database, Loader2, PencilLine, CheckCircle2,
   FileText, FolderOpen, Upload, FilePlus, PenTool,
   File, Image, Music, Video, Code, FileSpreadsheet,
-  Send, UserPlus, Trash2, Link, Copy,
+  Send, UserPlus, Trash2, Link, Copy, MoreHorizontal, Files,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -264,6 +264,52 @@ export default function BrainGraph() {
 
   const notes = useMemo(() => memories.filter(m => (m.tags || []).includes("note")), [memories]);
 
+  const filteredNotes = useMemo(() => {
+    if (!searchQuery) return notes;
+    const q = searchQuery.toLowerCase();
+    return notes.filter(m => m.text.toLowerCase().includes(q));
+  }, [notes, searchQuery]);
+
+  // ── Note quick-action handlers ──
+  const duplicateNote = useCallback(async (memory: Memory) => {
+    try {
+      const res = await fetch("/api/memory/browse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "add",
+          text: memory.text,
+          agent: memory.agent || "ULTRON",
+          tags: Array.from(new Set([...(memory.tags || []), "note", "user-added"])),
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.memory) setMemories(prev => [data.memory, ...prev]);
+      }
+    } catch { /* silent */ }
+  }, []);
+
+  const copyNoteText = useCallback(async (memory: Memory) => {
+    try {
+      await navigator.clipboard.writeText(cleanTextForPreview(memory.text).trim());
+    } catch { /* silent */ }
+  }, []);
+
+  const deleteNote = useCallback(async (memory: Memory) => {
+    if (!confirm("Delete this note? This cannot be undone.")) return;
+    const prev = memories;
+    setMemories(cur => cur.filter(m => m.id !== memory.id));
+    try {
+      const res = await fetch("/api/memory/browse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", id: memory.id }),
+      });
+      if (!res.ok) setMemories(prev); // roll back on failure
+    } catch { setMemories(prev); }
+  }, [memories]);
+
   const showNotes = sortFilter === "all" || sortFilter === "notes";
   const showMemories = sortFilter === "all";
   const showFiles = sortFilter === "all" || sortFilter === "files";
@@ -315,6 +361,64 @@ export default function BrainGraph() {
           {body && <p className="text-[12px] text-[rgba(255,255,255,0.5)] leading-snug line-clamp-2 flex-1 overflow-hidden">{body}</p>}
           <p className="text-[10px] text-[rgba(255,255,255,0.4)] mt-auto pt-2">{formatRelativeTime(memory.created_at)}</p>
         </div>
+      </div>
+    );
+  };
+
+  // ── Row: Note (list view with hover quick actions) ──
+  const NoteListRow = ({ memory }: { memory: Memory }) => {
+    const [menuOpen, setMenuOpen] = useState(false);
+    const plainText = cleanTextForPreview(memory.text).trim();
+    const nlIdx = plainText.indexOf("\n");
+    const raw = nlIdx > 0 ? plainText.slice(0, nlIdx).trim() : plainText;
+    const title = raw.length > 60 ? raw.slice(0, 60).trimEnd() + "…" : (raw || "Untitled");
+
+    return (
+      <div
+        onClick={() => safeClick(() => setActiveView({ type: "editNote", memory }))}
+        className="group relative flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-[rgba(255,255,255,0.03)] cursor-pointer"
+      >
+        <PencilLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)] shrink-0" />
+        <p className="text-[13px] text-white flex-1 min-w-0 truncate">{title}</p>
+        <p className="text-[11px] text-[rgba(255,255,255,0.4)] shrink-0 tabular-nums">
+          {formatRelativeTime(memory.created_at)}
+        </p>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setMenuOpen(v => !v); }}
+          className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.08)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+          aria-label="Note actions"
+        >
+          <MoreHorizontal className="w-4 h-4" />
+        </button>
+        {menuOpen && (
+          <>
+            <div className="fixed inset-0 z-20" onClick={(e) => { e.stopPropagation(); setMenuOpen(false); }} />
+            <div
+              className="absolute top-full right-2 mt-1 w-40 bg-[#252525] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-2xl z-30 py-1.5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => { setMenuOpen(false); copyNoteText(memory); }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[12px] text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" /> Copy text
+              </button>
+              <button
+                onClick={() => { setMenuOpen(false); duplicateNote(memory); }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[12px] text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors"
+              >
+                <Files className="w-3.5 h-3.5" /> Duplicate
+              </button>
+              <button
+                onClick={() => { setMenuOpen(false); deleteNote(memory); }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[12px] text-[#f87171] hover:bg-[rgba(248,113,113,0.08)] transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete
+              </button>
+            </div>
+          </>
+        )}
       </div>
     );
   };
@@ -830,7 +934,7 @@ export default function BrainGraph() {
     }
 
     // Notes or Memories drill-down
-    const items = drillView === "notes" ? notes : filteredMemories;
+    const items = drillView === "notes" ? filteredNotes : filteredMemories;
     return (
       <div className="flex flex-col h-full bg-[#1a1a1a]">
         <div className="px-6 pt-6 pb-2 shrink-0">
@@ -862,14 +966,15 @@ export default function BrainGraph() {
             <div className="flex flex-col items-center justify-center h-32 text-[rgba(255,255,255,0.4)]">
               <p className="text-[12px]">No {drillTitle.toLowerCase()} found</p>
             </div>
+          ) : drillView === "notes" ? (
+            <div className="flex flex-col">
+              {items.map(m => <NoteListRow key={m.id} memory={m} />)}
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               {items.map(m => (
                 <MemoryCard key={m.id} memory={m}
-                  onClick={() => drillView === "notes"
-                    ? setActiveView({ type: "editNote", memory: m })
-                    : setActiveView({ type: "memory", memory: m })
-                  }
+                  onClick={() => setActiveView({ type: "memory", memory: m })}
                 />
               ))}
             </div>
