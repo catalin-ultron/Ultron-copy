@@ -6,9 +6,10 @@ import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownConte
 import NotionEditor from "@/components/NotionEditor";
 import BrainFileUpload from "@/components/BrainFileUpload";
 import BrainDocumentViewer from "@/components/BrainDocumentViewer";
+import { createBrowserClient } from "@supabase/ssr";
 import {
   Search, Plus, ChevronDown, ChevronLeft, ArrowRight,
-  X, Database, Loader2, PencilLine,
+  X, Database, Loader2, PencilLine, CheckCircle2,
   FileText, FolderOpen, Upload, FilePlus, PenTool,
   File, Image, Music, Video, Code, FileSpreadsheet,
   Send, UserPlus, Trash2,
@@ -44,7 +45,8 @@ interface BrainDocument {
   status: DocumentStatus;
   createdAt: string;
   updatedAt: string;
-  signers?: { name: string; email: string; signed: boolean }[];
+  signers?: { id?: string; name: string; email: string; signed: boolean }[];
+  filePath?: string;
   url?: string;
 }
 
@@ -95,6 +97,7 @@ function mapAgreement(ag: any): BrainDocument {
     status: ag.status as DocumentStatus,
     createdAt: ag.created_at,
     updatedAt: ag.updated_at,
+    filePath: ag.file_path || undefined,
     signers: (ag.agreement_recipients || []).map((r: any) => ({
       id: r.id,
       name: r.name || "",
@@ -103,6 +106,8 @@ function mapAgreement(ag: any): BrainDocument {
     })),
   };
 }
+
+const STORAGE_BUCKET = "canvas-exports";
 
 // ── Component ──────────────────────────────────────────────────────────────
 
@@ -142,9 +147,18 @@ export default function BrainGraph() {
   const [docUploading, setDocUploading] = useState(false);
   const docInputRef = useRef<HTMLInputElement>(null);
 
+  // Supabase browser client for storage
+  const supabase = useMemo(() => createBrowserClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+  ), []);
+
   // Add signer form
   const [newSignerName, setNewSignerName] = useState("");
   const [newSignerEmail, setNewSignerEmail] = useState("");
+  const [sendingAgreement, setSendingAgreement] = useState(false);
+  const [sendResult, setSendResult] = useState<string | null>(null);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
   // ── Carousel drag-to-scroll (using refs, no state re-renders) ──
   const dragState = useRef({ isDown: false, startX: 0, scrollLeft: 0, wasDragged: false });
@@ -211,6 +225,20 @@ export default function BrainGraph() {
   }, []);
 
   useEffect(() => { fetchAgreements(); }, [fetchAgreements]);
+
+  // Load PDF signed URL when viewing an agreement
+  useEffect(() => {
+    if (activeView?.type === "agreement" && activeView.doc.filePath) {
+      setPdfUrl(null);
+      supabase.storage
+        .from(STORAGE_BUCKET)
+        .createSignedUrl(activeView.doc.filePath, 3600)
+        .then(({ data }) => { if (data?.signedUrl) setPdfUrl(data.signedUrl); });
+    } else {
+      setPdfUrl(null);
+    }
+    setSendResult(null);
+  }, [activeView, supabase]);
 
   useEffect(() => {
     const handler = () => setDrillView("memories");
@@ -451,12 +479,24 @@ export default function BrainGraph() {
     };
 
     const sendForSigning = async () => {
+      if (sendingAgreement) return;
+      setSendingAgreement(true);
+      setSendResult(null);
       try {
         const res = await fetch("/api/agreements/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agreement_id: doc.id }) });
         if (res.ok) {
+          const data = await res.json();
           setBrainDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, status: "pending" as DocumentStatus, updatedAt: new Date().toISOString() } : d));
+          setSendResult(`Sent to ${data.sent}/${data.total} signer${data.total > 1 ? "s" : ""}`);
+        } else {
+          const err = await res.json().catch(() => ({ error: "Failed to send" }));
+          setSendResult(`Error: ${err.error || "Failed to send"}`);
         }
-      } catch { /* silent */ }
+      } catch {
+        setSendResult("Error: Network failure");
+      } finally {
+        setSendingAgreement(false);
+      }
     };
 
     const statusFlow: Record<DocumentStatus, DocumentStatus[]> = {
@@ -480,11 +520,24 @@ export default function BrainGraph() {
         </div>
 
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.15)] [&::-webkit-scrollbar-thumb]:rounded-full">
-          {/* Document preview placeholder */}
-          <div className="h-[200px] rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] flex flex-col items-center justify-center gap-3">
-            <FileText className="w-10 h-10 text-[rgba(255,255,255,0.15)]" />
-            <p className="text-[12px] text-[rgba(255,255,255,0.3)]">PDF viewer coming soon</p>
-          </div>
+          {/* Document preview */}
+          {pdfUrl ? (
+            <div className="h-[300px] rounded-xl border border-[rgba(255,255,255,0.08)] overflow-hidden">
+              <object data={pdfUrl} type="application/pdf" className="w-full h-full">
+                <iframe src={pdfUrl} className="w-full h-full border-0" title={doc.fileName} />
+              </object>
+            </div>
+          ) : doc.filePath ? (
+            <div className="h-[200px] rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] flex flex-col items-center justify-center gap-3">
+              <Loader2 className="w-6 h-6 text-[rgba(255,255,255,0.2)] animate-spin" />
+              <p className="text-[12px] text-[rgba(255,255,255,0.3)]">Loading document...</p>
+            </div>
+          ) : (
+            <div className="h-[200px] rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] flex flex-col items-center justify-center gap-3">
+              <FileText className="w-10 h-10 text-[rgba(255,255,255,0.15)]" />
+              <p className="text-[12px] text-[rgba(255,255,255,0.3)]">No PDF uploaded</p>
+            </div>
+          )}
 
           {/* Status */}
           <div>
@@ -492,11 +545,19 @@ export default function BrainGraph() {
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[12px] px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.15)] text-white capitalize">{doc.status}</span>
               {nextStatuses.map(s => (
-                <button key={s} onClick={() => s === "pending" ? sendForSigning() : updateDoc({ status: s })}
-                  className="text-[12px] px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-all capitalize">
+                <button key={s} disabled={s === "pending" && sendingAgreement}
+                  onClick={() => s === "pending" ? sendForSigning() : updateDoc({ status: s })}
+                  className="text-[12px] px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-all capitalize disabled:opacity-50 flex items-center gap-1.5">
+                  {s === "pending" && sendingAgreement && <Loader2 className="w-3 h-3 animate-spin" />}
                   {s === "pending" ? "Send for signing" : s}
                 </button>
               ))}
+              {sendResult && (
+                <span className={`text-[11px] flex items-center gap-1.5 ${sendResult.startsWith("Error") ? "text-red-400" : "text-green-400"}`}>
+                  {!sendResult.startsWith("Error") && <CheckCircle2 className="w-3.5 h-3.5" />}
+                  {sendResult}
+                </span>
+              )}
             </div>
           </div>
 
@@ -636,13 +697,16 @@ export default function BrainGraph() {
                 setDocUploading(true);
                 for (const f of files) {
                   try {
+                    const storagePath = `agreements/${Date.now()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+                    const { error: upErr } = await supabase.storage.from(STORAGE_BUCKET).upload(storagePath, f, { contentType: "application/pdf" });
+                    if (upErr) { console.error("Storage upload error:", upErr); continue; }
                     const res = await fetch("/api/agreements", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ title: f.name.replace(/\.pdf$/i, ""), file_name: f.name, file_size: f.size }),
+                      body: JSON.stringify({ title: f.name.replace(/\.pdf$/i, ""), file_name: f.name, file_size: f.size, file_path: storagePath }),
                     });
                     if (res.ok) { const { agreement } = await res.json(); setBrainDocuments(prev => [mapAgreement(agreement), ...prev]); }
-                  } catch { /* silent */ }
+                  } catch (err) { console.error("Agreement create error:", err); }
                 }
                 setDocUploading(false);
               }}
@@ -714,13 +778,18 @@ export default function BrainGraph() {
         const files = Array.from(e.target.files || []);
         for (const f of files) {
           try {
+            // Upload PDF to Supabase Storage
+            const storagePath = `agreements/${Date.now()}_${f.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+            const { error: upErr } = await supabase.storage.from(STORAGE_BUCKET).upload(storagePath, f, { contentType: "application/pdf" });
+            if (upErr) { console.error("Storage upload error:", upErr); continue; }
+            // Create agreement with file_path
             const res = await fetch("/api/agreements", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ title: f.name.replace(/\.pdf$/i, ""), file_name: f.name, file_size: f.size }),
+              body: JSON.stringify({ title: f.name.replace(/\.pdf$/i, ""), file_name: f.name, file_size: f.size, file_path: storagePath }),
             });
             if (res.ok) { const { agreement } = await res.json(); setBrainDocuments(prev => [mapAgreement(agreement), ...prev]); }
-          } catch { /* silent */ }
+          } catch (err) { console.error("Agreement create error:", err); }
         }
         if (docInputRef.current) docInputRef.current.value = "";
       }} />
