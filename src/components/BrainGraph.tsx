@@ -6,13 +6,14 @@ import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownConte
 import NotionEditor from "@/components/NotionEditor";
 import BrainFileUpload from "@/components/BrainFileUpload";
 import BrainDocumentViewer from "@/components/BrainDocumentViewer";
+import SignaturePad from "@/components/SignaturePad";
 import { createBrowserClient } from "@supabase/ssr";
 import {
   Search, Plus, ChevronDown, ChevronLeft, ArrowRight,
   X, Database, Loader2, PencilLine, CheckCircle2,
   FileText, FolderOpen, Upload, FilePlus, PenTool,
   File, Image, Music, Video, Code, FileSpreadsheet,
-  Send, UserPlus, Trash2,
+  Send, UserPlus, Trash2, Link, Copy,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -45,7 +46,7 @@ interface BrainDocument {
   status: DocumentStatus;
   createdAt: string;
   updatedAt: string;
-  signers?: { id?: string; name: string; email: string; signed: boolean }[];
+  signers?: { id?: string; name: string; email: string; signed: boolean; token?: string }[];
   filePath?: string;
   url?: string;
 }
@@ -103,6 +104,7 @@ function mapAgreement(ag: any): BrainDocument {
       name: r.name || "",
       email: r.email,
       signed: r.signing_status === "signed",
+      token: r.token || undefined,
     })),
   };
 }
@@ -159,6 +161,10 @@ export default function BrainGraph() {
   const [sendingAgreement, setSendingAgreement] = useState(false);
   const [sendResult, setSendResult] = useState<string | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  const [currentUserEmail, setCurrentUserEmail] = useState<string | null>(null);
+  const [selfSignature, setSelfSignature] = useState<{ type: string; value: string } | null>(null);
+  const [selfSigning, setSelfSigning] = useState(false);
+  const [linkCopied, setLinkCopied] = useState<string | null>(null);
 
   // ── Carousel drag-to-scroll (using refs, no state re-renders) ──
   const dragState = useRef({ isDown: false, startX: 0, scrollLeft: 0, wasDragged: false });
@@ -226,6 +232,13 @@ export default function BrainGraph() {
 
   useEffect(() => { fetchAgreements(); }, [fetchAgreements]);
 
+  // Fetch current user email for self-sign
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (data?.user?.email) setCurrentUserEmail(data.user.email);
+    });
+  }, [supabase]);
+
   // Load PDF signed URL when viewing an agreement
   useEffect(() => {
     if (activeView?.type === "agreement" && activeView.doc.filePath) {
@@ -238,6 +251,8 @@ export default function BrainGraph() {
       setPdfUrl(null);
     }
     setSendResult(null);
+    setSelfSignature(null);
+    setSelfSigning(false);
   }, [activeView, supabase]);
 
   useEffect(() => {
@@ -522,7 +537,7 @@ export default function BrainGraph() {
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.15)] [&::-webkit-scrollbar-thumb]:rounded-full">
           {/* Document preview */}
           {pdfUrl ? (
-            <div className="h-[300px] rounded-xl border border-[rgba(255,255,255,0.08)] overflow-hidden">
+            <div className="h-[60vh] rounded-xl border border-[rgba(255,255,255,0.08)] overflow-hidden">
               <object data={pdfUrl} type="application/pdf" className="w-full h-full">
                 <iframe src={pdfUrl} className="w-full h-full border-0" title={doc.fileName} />
               </object>
@@ -591,6 +606,17 @@ export default function BrainGraph() {
                     <span className={`text-[10px] px-2 py-0.5 rounded-full border ${s.signed ? "border-[rgba(255,255,255,0.2)] text-white" : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.35)]"}`}>
                       {s.signed ? "Signed" : "Pending"}
                     </span>
+                    {s.token && (
+                      <button onClick={() => {
+                        const url = `${window.location.origin}/sign/${s.token}`;
+                        navigator.clipboard.writeText(url).then(() => {
+                          setLinkCopied(s.id || null);
+                          setTimeout(() => setLinkCopied(null), 2000);
+                        });
+                      }} className="p-1 text-[rgba(255,255,255,0.2)] hover:text-white transition-colors" title="Copy signing link">
+                        {linkCopied === s.id ? <CheckCircle2 className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
+                      </button>
+                    )}
                     <button onClick={async () => {
                       const signer = doc.signers![i];
                       const newSigners = [...(doc.signers || [])];
@@ -626,7 +652,7 @@ export default function BrainGraph() {
                       if (res.ok) {
                         const { recipient } = await res.json();
                         setBrainDocuments(prev => prev.map(d => d.id === doc.id ? {
-                          ...d, signers: [...(d.signers || []), { id: recipient.id, name, email, signed: false }]
+                          ...d, signers: [...(d.signers || []), { id: recipient.id, name, email, signed: false, token: recipient.token || undefined }]
                         } : d));
                       }
                     } catch { /* silent */ }
@@ -637,6 +663,63 @@ export default function BrainGraph() {
               </div>
             </div>
           </div>
+
+          {/* Self-sign */}
+          {(() => {
+            const mySigner = currentUserEmail
+              ? (doc.signers || []).find(s => s.email.toLowerCase() === currentUserEmail.toLowerCase() && !s.signed)
+              : null;
+            if (!mySigner || doc.status !== "pending") return null;
+            return (
+              <div>
+                <h3 className="text-[12px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-3">Sign as {mySigner.name || currentUserEmail}</h3>
+                <SignaturePad
+                  onChange={setSelfSignature}
+                  defaultName={mySigner.name || currentUserEmail || undefined}
+                />
+                <button
+                  disabled={!selfSignature || selfSigning}
+                  onClick={async () => {
+                    if (!selfSignature || !mySigner.token || selfSigning) return;
+                    setSelfSigning(true);
+                    try {
+                      const signatures = [{
+                        field_id: null,
+                        signature_image: selfSignature.type === "draw" || selfSignature.type === "upload" ? selfSignature.value : null,
+                        typed_signature: selfSignature.type === "type" ? selfSignature.value : null,
+                      }];
+                      const res = await fetch("/api/agreements/sign", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ token: mySigner.token, signatures }),
+                      });
+                      if (res.ok) {
+                        const result = await res.json();
+                        setBrainDocuments(prev => prev.map(d => d.id === doc.id ? {
+                          ...d,
+                          signers: (d.signers || []).map(s => s.id === mySigner.id ? { ...s, signed: true } : s),
+                          ...(result.completed ? { status: "completed" as DocumentStatus } : {}),
+                        } : d));
+                        setSelfSignature(null);
+                        setSendResult(result.completed ? "All parties signed — agreement complete!" : "Your signature has been recorded.");
+                      } else {
+                        const err = await res.json().catch(() => ({ error: "Failed" }));
+                        setSendResult(`Error: ${err.error}`);
+                      }
+                    } catch {
+                      setSendResult("Error: Network failure");
+                    } finally {
+                      setSelfSigning(false);
+                    }
+                  }}
+                  className="mt-3 w-full py-3 rounded-xl bg-white text-[#0a0a0a] text-[13px] font-semibold hover:bg-[rgba(255,255,255,0.9)] transition-all disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  {selfSigning && <Loader2 className="w-4 h-4 animate-spin" />}
+                  {selfSigning ? "Signing..." : "Sign Agreement"}
+                </button>
+              </div>
+            );
+          })()}
 
           {/* Info */}
           <div>
