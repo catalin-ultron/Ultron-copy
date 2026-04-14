@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import { useEditor, EditorContent, BubbleMenu } from "@tiptap/react";
+import { useEditor, EditorContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Link from "@tiptap/extension-link";
@@ -26,8 +26,8 @@ import {
   Heading1, Heading2, Heading3, List, ListOrdered, CheckSquare,
   Quote, Minus, Link as LinkIcon, Image as ImageIcon,
   Table as TableIcon, Highlighter, Code2, Type,
-  Sparkles, Wand2, AlignLeft, AlignCenter, AlignRight,
-  Loader2, ChevronRight, Pilcrow,
+  Sparkles, AlignLeft, AlignCenter, AlignRight,
+  Loader2, ChevronRight,
 } from "lucide-react";
 
 const lowlight = createLowlight(common);
@@ -120,7 +120,7 @@ const SLASH_ITEMS: SlashItem[] = [
   {
     title: "Ask Ultron", description: "AI-generate content here", category: "AI",
     icon: <Sparkles className="w-4 h-4" />,
-    command: () => {}, // handled specially
+    command: () => {},
   },
 ];
 
@@ -143,9 +143,7 @@ const SlashCommandExtension = Extension.create({
               const textBefore = editor.state.doc.textBetween(
                 Math.max(0, from - 1), from, "\n"
               );
-              // Only trigger at start of line or after whitespace
               if (from === 1 || textBefore === "" || textBefore === " " || textBefore === "\n") {
-                // Dispatch custom event for React to catch
                 setTimeout(() => {
                   window.dispatchEvent(new CustomEvent("slash-command-open", {
                     detail: { from },
@@ -160,6 +158,105 @@ const SlashCommandExtension = Extension.create({
     ];
   },
 });
+
+// ── Selection Toolbar (custom bubble menu) ──────────────────────────────────
+
+function SelectionToolbar({
+  editor,
+  onAI,
+  onLink,
+}: {
+  editor: any;
+  onAI: () => void;
+  onLink: () => void;
+}) {
+  const toolbarRef = useRef<HTMLDivElement>(null);
+  const [coords, setCoords] = useState<{ top: number; left: number } | null>(null);
+
+  useEffect(() => {
+    if (!editor) return;
+
+    const update = () => {
+      const { from, to, empty } = editor.state.selection;
+      if (empty || from === to) {
+        setCoords(null);
+        return;
+      }
+      const domSel = window.getSelection();
+      if (!domSel || domSel.rangeCount === 0) {
+        setCoords(null);
+        return;
+      }
+      const range = domSel.getRangeAt(0);
+      const rect = range.getBoundingClientRect();
+      const rootEl = editor.view.dom.closest(".notion-editor-root");
+      if (!rootEl) return;
+      const rootRect = rootEl.getBoundingClientRect();
+      const toolbarW = 380;
+      let left = rect.left + rect.width / 2 - rootRect.left - toolbarW / 2;
+      left = Math.max(4, Math.min(left, rootRect.width - toolbarW - 4));
+      setCoords({
+        top: rect.top - rootRect.top - 44,
+        left,
+      });
+    };
+
+    editor.on("selectionUpdate", update);
+    editor.on("blur", () => setCoords(null));
+    return () => {
+      editor.off("selectionUpdate", update);
+      editor.off("blur", () => setCoords(null));
+    };
+  }, [editor]);
+
+  if (!coords) return null;
+
+  return (
+    <div
+      ref={toolbarRef}
+      className="absolute z-50 flex items-center gap-0.5 px-1.5 py-1 rounded-lg border border-[rgba(255,255,255,0.12)] bg-[#1a1a1a] shadow-2xl"
+      style={{ top: coords.top, left: coords.left }}
+      onMouseDown={(e) => e.preventDefault()}
+    >
+      <BubbleBtn onClick={() => editor.chain().focus().toggleBold().run()} active={editor.isActive("bold")} title="Bold">
+        <Bold className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <BubbleBtn onClick={() => editor.chain().focus().toggleItalic().run()} active={editor.isActive("italic")} title="Italic">
+        <Italic className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <BubbleBtn onClick={() => editor.chain().focus().toggleUnderline().run()} active={editor.isActive("underline")} title="Underline">
+        <UnderlineIcon className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <BubbleBtn onClick={() => editor.chain().focus().toggleStrike().run()} active={editor.isActive("strike")} title="Strikethrough">
+        <Strikethrough className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <BubbleBtn onClick={() => editor.chain().focus().toggleCode().run()} active={editor.isActive("code")} title="Inline code">
+        <Code className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <BubbleBtn onClick={() => editor.chain().focus().toggleHighlight().run()} active={editor.isActive("highlight")} title="Highlight">
+        <Highlighter className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <div className="w-px h-4 bg-[rgba(255,255,255,0.1)] mx-0.5" />
+      <BubbleBtn onClick={onLink} active={editor.isActive("link")} title="Link">
+        <LinkIcon className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <div className="w-px h-4 bg-[rgba(255,255,255,0.1)] mx-0.5" />
+      <BubbleBtn onClick={() => editor.chain().focus().setTextAlign("left").run()} active={editor.isActive({ textAlign: "left" })} title="Align left">
+        <AlignLeft className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <BubbleBtn onClick={() => editor.chain().focus().setTextAlign("center").run()} active={editor.isActive({ textAlign: "center" })} title="Align center">
+        <AlignCenter className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <BubbleBtn onClick={() => editor.chain().focus().setTextAlign("right").run()} active={editor.isActive({ textAlign: "right" })} title="Align right">
+        <AlignRight className="w-3.5 h-3.5" />
+      </BubbleBtn>
+      <div className="w-px h-4 bg-[rgba(255,255,255,0.1)] mx-0.5" />
+      <BubbleBtn onClick={onAI} active={false} title="Ask Ultron" highlight>
+        <Sparkles className="w-3.5 h-3.5" />
+      </BubbleBtn>
+    </div>
+  );
+}
 
 // ── Slash Command Menu Component ─────────────────────────────────────────────
 
@@ -185,7 +282,6 @@ function SlashCommandMenu({
       item.description.toLowerCase().includes(query.toLowerCase())
   );
 
-  // Position the menu near the cursor
   useEffect(() => {
     if (!isOpen || !editor) return;
     const { view } = editor;
@@ -200,12 +296,10 @@ function SlashCommandMenu({
     }
   }, [isOpen, editor]);
 
-  // Track typing after /
   useEffect(() => {
     if (!isOpen || !editor) return;
     const handler = () => {
       const { from } = editor.state.selection;
-      // Find the / character backwards
       const text = editor.state.doc.textBetween(1, from, "\n");
       const lastSlash = text.lastIndexOf("/");
       if (lastSlash === -1) { onClose(); return; }
@@ -218,7 +312,6 @@ function SlashCommandMenu({
     return () => editor.off("update", handler);
   }, [isOpen, editor, onClose]);
 
-  // Keyboard nav
   useEffect(() => {
     if (!isOpen) return;
     const handler = (e: KeyboardEvent) => {
@@ -244,7 +337,6 @@ function SlashCommandMenu({
   }, [isOpen, filtered, selectedIndex]);
 
   const selectItem = (item: SlashItem) => {
-    // Delete the /query text
     const { from } = editor.state.selection;
     const text = editor.state.doc.textBetween(1, from, "\n");
     const lastSlash = text.lastIndexOf("/");
@@ -342,10 +434,7 @@ function AIInlineEditor({
         text = editor.state.doc.textBetween(from, to, "\n");
       }
 
-      const body: Record<string, string> = {
-        text: text || " ",
-        action,
-      };
+      const body: Record<string, string> = { text: text || " ", action };
       if (instruction) body.instruction = instruction;
       if (action === "translate") body.language = instruction || "Spanish";
 
@@ -360,22 +449,15 @@ function AIInlineEditor({
       if (!data.result) throw new Error("Empty response");
 
       if (mode === "selection") {
-        // Replace selected text
         const { from, to } = editor.state.selection;
-        editor.chain().focus()
-          .deleteRange({ from, to })
-          .insertContentAt(from, data.result)
-          .run();
+        editor.chain().focus().deleteRange({ from, to }).insertContentAt(from, data.result).run();
       } else {
-        // Insert at cursor
-        editor.chain().focus()
-          .insertContent(data.result)
-          .run();
+        editor.chain().focus().insertContent(data.result).run();
       }
 
       onClose();
     } catch {
-      // Silently fail, user sees loading stop
+      // user sees loading stop
     } finally {
       setLoading(false);
       setQuickAction(null);
@@ -402,7 +484,6 @@ function AIInlineEditor({
 
   return (
     <div className="rounded-xl border border-[rgba(139,92,246,0.3)] bg-[#1a1a1a] shadow-2xl overflow-hidden my-2 mx-1">
-      {/* Quick actions for selection mode */}
       {quickActions.length > 0 && (
         <div className="flex items-center gap-1 px-3 py-2 border-b border-[rgba(255,255,255,0.06)] overflow-x-auto">
           {quickActions.map((qa) => (
@@ -421,8 +502,6 @@ function AIInlineEditor({
           ))}
         </div>
       )}
-
-      {/* Custom prompt input */}
       <form onSubmit={handleSubmit} className="flex items-center gap-2 px-3 py-2.5">
         <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />
         <input
@@ -432,18 +511,12 @@ function AIInlineEditor({
           placeholder={mode === "selection" ? "Tell Ultron how to edit..." : "Tell Ultron what to write..."}
           disabled={loading}
           className="flex-1 bg-transparent text-[13px] text-white placeholder:text-[rgba(255,255,255,0.3)] outline-none disabled:opacity-50"
-          onKeyDown={(e) => {
-            if (e.key === "Escape") { onClose(); e.preventDefault(); }
-          }}
+          onKeyDown={(e) => { if (e.key === "Escape") { onClose(); e.preventDefault(); } }}
         />
         {loading ? (
           <Loader2 className="w-4 h-4 text-violet-400 animate-spin shrink-0" />
         ) : (
-          <button
-            type="submit"
-            disabled={!prompt.trim()}
-            className="px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 text-[11px] font-medium hover:bg-violet-500/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-          >
+          <button type="submit" disabled={!prompt.trim()} className="px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 text-[11px] font-medium hover:bg-violet-500/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
             Generate
           </button>
         )}
@@ -500,35 +573,24 @@ export default function NotionEditor({
       attributes: {
         class: [
           "prose prose-invert prose-sm max-w-none focus:outline-none min-h-[300px] px-10 py-6",
-          // Typography
           "[&_h1]:text-[28px] [&_h1]:font-bold [&_h1]:text-white [&_h1]:mt-8 [&_h1]:mb-2 [&_h1]:leading-tight",
           "[&_h2]:text-[22px] [&_h2]:font-semibold [&_h2]:text-white [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:leading-tight",
           "[&_h3]:text-[18px] [&_h3]:font-semibold [&_h3]:text-[rgba(255,255,255,0.9)] [&_h3]:mt-5 [&_h3]:mb-1",
           "[&_p]:text-[15px] [&_p]:leading-[1.7] [&_p]:text-[rgba(255,255,255,0.8)] [&_p]:my-1",
-          // Lists
           "[&_ul]:my-1 [&_ol]:my-1 [&_li]:text-[15px] [&_li]:text-[rgba(255,255,255,0.8)] [&_li]:leading-[1.7]",
           "[&_ul[data-type=taskList]]:pl-0 [&_ul[data-type=taskList]_li]:flex [&_ul[data-type=taskList]_li]:items-start [&_ul[data-type=taskList]_li]:gap-2",
           "[&_ul[data-type=taskList]_li_label]:mt-0.5",
-          // Blockquote
           "[&_blockquote]:border-l-[3px] [&_blockquote]:border-[rgba(255,255,255,0.2)] [&_blockquote]:pl-4 [&_blockquote]:text-[rgba(255,255,255,0.6)] [&_blockquote]:italic [&_blockquote]:my-3",
-          // Code
           "[&_code]:bg-[rgba(255,255,255,0.08)] [&_code]:text-[#e06c75] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[13px] [&_code]:font-mono",
           "[&_pre]:bg-[#1e1e2e] [&_pre]:rounded-lg [&_pre]:p-4 [&_pre]:my-3 [&_pre_code]:bg-transparent [&_pre_code]:text-[rgba(255,255,255,0.85)] [&_pre_code]:p-0",
-          // Table
           "[&_table]:border-collapse [&_table]:w-full [&_table]:my-3",
           "[&_th]:bg-[rgba(255,255,255,0.06)] [&_th]:border [&_th]:border-[rgba(255,255,255,0.1)] [&_th]:px-3 [&_th]:py-2 [&_th]:text-[13px] [&_th]:text-left [&_th]:font-medium",
           "[&_td]:border [&_td]:border-[rgba(255,255,255,0.08)] [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px]",
-          // Image
           "[&_img]:rounded-lg [&_img]:max-w-full [&_img]:my-3",
-          // HR
           "[&_hr]:border-[rgba(255,255,255,0.08)] [&_hr]:my-6",
-          // Links
           "[&_a]:text-blue-400 [&_a]:no-underline [&_a]:hover:underline",
-          // Placeholder
           "[&_.is-empty::before]:text-[rgba(255,255,255,0.25)] [&_.is-empty::before]:float-left [&_.is-empty::before]:h-0 [&_.is-empty::before]:pointer-events-none",
-          // Selection
           "[&_.ProseMirror-selectednode]:outline [&_.ProseMirror-selectednode]:outline-2 [&_.ProseMirror-selectednode]:outline-blue-500/50 [&_.ProseMirror-selectednode]:rounded",
-          // Scrollbar
           "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.1)] [&::-webkit-scrollbar-thumb]:rounded-full",
         ].join(" "),
       },
@@ -538,21 +600,17 @@ export default function NotionEditor({
     },
   });
 
-  // Listen for slash command events
   useEffect(() => {
     const handler = () => setSlashOpen(true);
     window.addEventListener("slash-command-open", handler);
     return () => window.removeEventListener("slash-command-open", handler);
   }, []);
 
-  // Close slash menu on click outside
   useEffect(() => {
     if (!slashOpen) return;
     const handler = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
-      if (!target.closest(".slash-menu-container")) {
-        setSlashOpen(false);
-      }
+      if (!target.closest(".slash-menu-container")) setSlashOpen(false);
     };
     document.addEventListener("mousedown", handler);
     return () => document.removeEventListener("mousedown", handler);
@@ -583,102 +641,18 @@ export default function NotionEditor({
 
   return (
     <div className={`notion-editor-root flex flex-col h-full bg-[#0f0f0f] relative ${className}`}>
-      {/* ── Bubble Menu (appears on text selection) ── */}
+      {/* Selection toolbar - appears on text selection like Notion */}
       {editable && (
-        <BubbleMenu
+        <SelectionToolbar
           editor={editor}
-          tippyOptions={{
-            duration: 150,
-            placement: "top",
-            appendTo: "parent",
-          }}
-          className="flex items-center gap-0.5 px-1.5 py-1 rounded-lg border border-[rgba(255,255,255,0.12)] bg-[#1a1a1a] shadow-2xl"
-        >
-          <BubbleBtn
-            onClick={() => editor.chain().focus().toggleBold().run()}
-            active={editor.isActive("bold")}
-            title="Bold"
-          >
-            <Bold className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <BubbleBtn
-            onClick={() => editor.chain().focus().toggleItalic().run()}
-            active={editor.isActive("italic")}
-            title="Italic"
-          >
-            <Italic className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <BubbleBtn
-            onClick={() => editor.chain().focus().toggleUnderline().run()}
-            active={editor.isActive("underline")}
-            title="Underline"
-          >
-            <UnderlineIcon className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <BubbleBtn
-            onClick={() => editor.chain().focus().toggleStrike().run()}
-            active={editor.isActive("strike")}
-            title="Strikethrough"
-          >
-            <Strikethrough className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <BubbleBtn
-            onClick={() => editor.chain().focus().toggleCode().run()}
-            active={editor.isActive("code")}
-            title="Inline code"
-          >
-            <Code className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <BubbleBtn
-            onClick={() => editor.chain().focus().toggleHighlight().run()}
-            active={editor.isActive("highlight")}
-            title="Highlight"
-          >
-            <Highlighter className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <div className="w-px h-4 bg-[rgba(255,255,255,0.1)] mx-0.5" />
-          <BubbleBtn onClick={setLink} active={editor.isActive("link")} title="Link">
-            <LinkIcon className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <div className="w-px h-4 bg-[rgba(255,255,255,0.1)] mx-0.5" />
-          <BubbleBtn
-            onClick={() => editor.chain().focus().setTextAlign("left").run()}
-            active={editor.isActive({ textAlign: "left" })}
-            title="Align left"
-          >
-            <AlignLeft className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <BubbleBtn
-            onClick={() => editor.chain().focus().setTextAlign("center").run()}
-            active={editor.isActive({ textAlign: "center" })}
-            title="Align center"
-          >
-            <AlignCenter className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <BubbleBtn
-            onClick={() => editor.chain().focus().setTextAlign("right").run()}
-            active={editor.isActive({ textAlign: "right" })}
-            title="Align right"
-          >
-            <AlignRight className="w-3.5 h-3.5" />
-          </BubbleBtn>
-          <div className="w-px h-4 bg-[rgba(255,255,255,0.1)] mx-0.5" />
-          <BubbleBtn
-            onClick={() => openAI("selection")}
-            active={false}
-            title="Ask Ultron"
-            highlight
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-          </BubbleBtn>
-        </BubbleMenu>
+          onAI={() => openAI("selection")}
+          onLink={setLink}
+        />
       )}
 
-      {/* ── Editor Content ── */}
+      {/* Editor Content */}
       <div className="flex-1 min-h-0 overflow-y-auto">
         <EditorContent editor={editor} className="h-full" />
-
-        {/* AI Inline Editor */}
         {aiOpen && (
           <div className="px-10">
             <AIInlineEditor
@@ -691,7 +665,7 @@ export default function NotionEditor({
         )}
       </div>
 
-      {/* ── Slash Command Menu ── */}
+      {/* Slash Command Menu */}
       <div className="slash-menu-container">
         <SlashCommandMenu
           editor={editor}
@@ -701,7 +675,7 @@ export default function NotionEditor({
         />
       </div>
 
-      {/* ── Status Bar ── */}
+      {/* Status Bar */}
       <div className="flex items-center justify-between px-4 py-1.5 border-t border-[rgba(255,255,255,0.06)] shrink-0">
         <span className="text-[10px] text-[rgba(255,255,255,0.2)]">
           {words} words · {chars} chars
