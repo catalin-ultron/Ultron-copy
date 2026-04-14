@@ -7,7 +7,7 @@ import { Department } from "@/lib/skills";
 import { Conversation } from "@/lib/supabase";
 import ChatInterface from "@/components/ChatInterface";
 import AgentActivitySidebar from "@/components/AgentActivitySidebar";
-import { PanelRightOpen } from "lucide-react";
+import { Activity, LayoutGrid, DollarSign, Brain, Code2, Clock, Settings } from "lucide-react";
 
 function ChatPageInner() {
   const searchParams = useSearchParams();
@@ -121,15 +121,30 @@ function ChatPageInner() {
           }}
         >
           {sidebarCollapsed ? (
-            /* Collapsed strip — just the expand button at the top */
-            <div className="flex flex-col items-center pt-[9px]">
-              <button
-                onClick={() => setSidebarCollapsed(false)}
-                className="flex items-center justify-center p-1.5 rounded-md text-[rgba(255,255,255,0.35)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
-                title="Show panel"
-              >
-                <PanelRightOpen className="w-3.5 h-3.5" />
-              </button>
+            /* Collapsed rail — vertical icon-only tab list. Click any icon to
+               expand the panel and switch directly to that view. */
+            <div className="flex flex-col items-center gap-0.5 pt-2">
+              {([
+                { id: "activity",  icon: Activity,    label: "Activity" },
+                { id: "canvas",    icon: LayoutGrid,  label: "Canvas" },
+                { id: "deals",     icon: DollarSign,  label: "Deals" },
+                { id: "brain",     icon: Brain,       label: "Brain" },
+                { id: "builder",   icon: Code2,       label: "Coding" },
+                { id: "scheduled", icon: Clock,       label: "Scheduled" },
+                { id: "settings",  icon: Settings,    label: "Settings" },
+              ] as const).map(({ id, icon: Icon, label }) => (
+                <button
+                  key={id}
+                  onClick={() => {
+                    setSidebarCollapsed(false);
+                    window.dispatchEvent(new CustomEvent("ultron:set-panel-tab", { detail: { tab: id } }));
+                  }}
+                  className="flex items-center justify-center w-8 h-8 rounded-md text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
+                  title={label}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                </button>
+              ))}
             </div>
           ) : (
             <AgentActivitySidebar
