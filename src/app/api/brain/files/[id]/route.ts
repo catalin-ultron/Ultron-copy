@@ -71,8 +71,8 @@ export async function GET(
 
     return new Response(new Uint8Array(buffer), {
       headers: {
-        "Content-Type": file.type || "application/octet-stream",
-        "Content-Disposition": `attachment; filename="${encodeURIComponent(file.name)}"`,
+        "Content-Type": file.file_type || "application/octet-stream",
+        "Content-Disposition": `attachment; filename="${encodeURIComponent(file.file_name)}"`,
         "Content-Length": String(buffer.length),
       },
     });
@@ -109,7 +109,7 @@ export async function DELETE(
       .from("file_embeddings")
       .delete()
       .eq("user_id", userId)
-      .eq("file_name", file.name);
+      .eq("file_name", file.file_name);
 
     // 2. Delete from storage
     await admin.storage.from("brain-files").remove([file.storage_path]);

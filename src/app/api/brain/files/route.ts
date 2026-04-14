@@ -75,9 +75,9 @@ export async function POST(req: Request) {
       .from("brain_files")
       .insert({
         user_id: userId,
-        name: file.name,
-        size: file.size,
-        type: file.type,
+        file_name: file.name,
+        file_size: file.size,
+        file_type: file.type,
         storage_path: storagePath,
         status: "processing",
       })
@@ -160,7 +160,7 @@ export async function GET(req: Request) {
     const admin = getAdmin();
     const { data, error } = await admin
       .from("brain_files")
-      .select("id, name, size, type, storage_path, status, chunks_count, error_message, created_at, updated_at")
+      .select("id, file_name, file_size, file_type, storage_path, status, chunks_count, error_message, created_at, updated_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
@@ -171,9 +171,9 @@ export async function GET(req: Request) {
 
     const files = (data || []).map((f) => ({
       id: f.id,
-      name: f.name,
-      size: f.size,
-      type: f.type,
+      name: f.file_name,
+      size: f.file_size,
+      type: f.file_type,
       uploadedAt: f.created_at,
       status: f.status,
       chunksCount: f.chunks_count,
