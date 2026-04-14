@@ -31,6 +31,7 @@ interface BrainDocumentViewerProps {
   onView?: (doc: BrainDocument) => void;
   onUpdateDocument?: (doc: BrainDocument) => void;
   onSend?: (doc: BrainDocument) => void;
+  onDocumentClick?: (doc: BrainDocument) => void;
   uploading?: boolean;
   className?: string;
 }
@@ -76,6 +77,7 @@ export default function BrainDocumentViewer({
   onView,
   onSend,
   onUpdateDocument,
+  onDocumentClick,
   uploading = false,
   className = "",
 }: BrainDocumentViewerProps) {
@@ -254,7 +256,7 @@ export default function BrainDocumentViewer({
               return (
                 <div
                   key={doc.id}
-                  onClick={() => { setDetailDoc(doc); onView?.(doc); }}
+                  onClick={() => { if (onDocumentClick) { onDocumentClick(doc); } else { setDetailDoc(doc); } onView?.(doc); }}
                   onContextMenu={(e) => {
                     e.preventDefault();
                     setContextMenu({ doc, x: e.clientX, y: e.clientY });
@@ -336,7 +338,7 @@ export default function BrainDocumentViewer({
             style={{ left: Math.min(contextMenu.x, (typeof window !== "undefined" ? window.innerWidth : 1000) - 200), top: Math.min(contextMenu.y, (typeof window !== "undefined" ? window.innerHeight : 800) - 200) }}
           >
             <button
-              onClick={() => { setDetailDoc(contextMenu.doc); onView?.(contextMenu.doc); setContextMenu(null); }}
+              onClick={() => { if (onDocumentClick) { onDocumentClick(contextMenu.doc); } else { setDetailDoc(contextMenu.doc); } onView?.(contextMenu.doc); setContextMenu(null); }}
               className="w-full flex items-center gap-2.5 px-3 py-2 text-[12px] text-[rgba(255,255,255,0.7)] hover:text-white hover:bg-[rgba(255,255,255,0.05)] transition-all"
             >
               <Eye className="w-3.5 h-3.5" /> View
@@ -361,7 +363,7 @@ export default function BrainDocumentViewer({
       )}
 
       {/* ── Document Detail Modal ── */}
-      {detailDoc && (
+      {!onDocumentClick && detailDoc && (
         <DocumentDetailModal
           document={detailDoc}
           open={!!detailDoc}
