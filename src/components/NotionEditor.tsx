@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import { useEditor, EditorContent } from "@tiptap/react";
+import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import Link from "@tiptap/extension-link";
@@ -22,8 +22,7 @@ import {
   Heading1, Heading2, Heading3, List, ListOrdered, CheckSquare,
   Quote, Minus, Link as LinkIcon, Image as ImageIcon,
   Highlighter, Code2, Type,
-  Sparkles, AlignLeft, AlignCenter, AlignRight,
-  ChevronRight,
+  AlignLeft, AlignCenter, AlignRight,
 } from "lucide-react";
 
 const lowlight = createLowlight(common);
@@ -45,7 +44,7 @@ interface SlashItem {
   title: string;
   description: string;
   icon: React.ReactNode;
-  command: (editor: any) => void;
+  command: (editor: Editor) => void;
   category: string;
 }
 
@@ -166,7 +165,7 @@ function SelectionToolbar({
   editor,
   onLink,
 }: {
-  editor: any;
+  editor: Editor;
   onLink: () => void;
 }) {
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -261,7 +260,7 @@ function SlashCommandMenu({
   isOpen,
   onClose,
 }: {
-  editor: any;
+  editor: Editor;
   isOpen: boolean;
   onClose: () => void;
 }) {
@@ -303,7 +302,7 @@ function SlashCommandMenu({
       setSelectedIndex(0);
     };
     editor.on("update", handler);
-    return () => editor.off("update", handler);
+    return () => { editor.off("update", handler); };
   }, [isOpen, editor, onClose]);
 
   useEffect(() => {

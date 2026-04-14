@@ -208,7 +208,7 @@ export async function searchFileEmbeddings(
     console.error("[FileProcessor] Search error:", error.message);
     throw error;
   }
-  return (data || []).map((row: any) => ({
+  return (data || []).map((row: { content: string; file_name: string; file_type: string; similarity: number; metadata?: Record<string, unknown> }) => ({
     content: row.content,
     fileName: row.file_name,
     fileType: row.file_type,

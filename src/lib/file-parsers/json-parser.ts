@@ -37,11 +37,11 @@ export async function parseJSONBuffer(buffer: Buffer): Promise<FileParseResult> 
   }
 }
 
-function getJsonDepth(obj: any): number {
+function getJsonDepth(obj: unknown): number {
   if (obj === null || typeof obj !== 'object') return 0
   if (Array.isArray(obj)) {
     return obj.length > 0 ? 1 + Math.max(...obj.map(getJsonDepth)) : 1
   }
-  const depths = Object.values(obj).map(getJsonDepth)
+  const depths = Object.values(obj as Record<string, unknown>).map(getJsonDepth)
   return depths.length > 0 ? 1 + Math.max(...depths) : 1
 }

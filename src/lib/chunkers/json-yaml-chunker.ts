@@ -48,7 +48,7 @@ export class JsonYamlChunker {
       const totalTokens = tokenCounts.reduce((a, b) => a + b, 0)
       logger.info(`JSON chunking complete: ${chunks.length} chunks, ${totalTokens} total tokens`)
       return chunks
-    } catch (error) {
+    } catch {
       logger.info('JSON parsing failed, falling back to text chunking')
       return this.chunkAsText(content)
     }

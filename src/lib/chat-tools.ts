@@ -3792,7 +3792,7 @@ async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>)
         return "No notes found. You can create one with the create action.";
       }
 
-      return `Found ${data.length} notes:\n` + data.map((n: any, i: number) => {
+      return `Found ${data.length} notes:\n` + data.map((n: { id: string; text?: string; tags?: string[]; created_at: string }, i: number) => {
         const preview = (n.text || "").slice(0, 120).replace(/\n/g, " ");
         const tagStr = n.tags?.length ? ` [${n.tags.join(", ")}]` : "";
         return `${i + 1}. **${n.id}** (${n.created_at})${tagStr}\n   ${preview}`;
@@ -6023,6 +6023,35 @@ async function crmManageDeals(ctx: ToolContext, args: Record<string, unknown>): 
 
 // ─── Agreement Management ─────────────────────────────────────────────────────
 
+type AgreementRecipientRow = {
+  id: string;
+  name?: string | null;
+  email: string;
+  role: string;
+  token?: string | null;
+  signing_status?: string;
+  signed_at?: string | null;
+};
+
+type AgreementRow = {
+  id: string;
+  title: string;
+  file_name?: string;
+  status: string;
+  deal_id?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  completed_at?: string | null;
+  agreement_recipients?: AgreementRecipientRow[];
+};
+
+type RecipientInput = {
+  name?: string;
+  email: string;
+  role?: string;
+  company?: string;
+};
+
 async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
   const action = (args.action as string) || "list";
 
@@ -6044,9 +6073,9 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (error) return `Error listing agreements: ${error.message}`;
     if (!data || data.length === 0) return "No agreements found.";
 
-    const lines = data.map((a: any) => {
-      const signers = (a.agreement_recipients || []).filter((r: any) => r.role === "signer");
-      const signed = signers.filter((r: any) => r.signing_status === "signed").length;
+    const lines = data.map((a: AgreementRow) => {
+      const signers = (a.agreement_recipients || []).filter((r: AgreementRecipientRow) => r.role === "signer");
+      const signed = signers.filter((r: AgreementRecipientRow) => r.signing_status === "signed").length;
       const signerInfo = signers.length > 0 ? ` — ${signed}/${signers.length} signed` : "";
       const dealInfo = a.deal_id ? ` [deal:${a.deal_id.slice(0, 8)}]` : "";
       return `• "${a.title}" (${a.status})${signerInfo}${dealInfo} — ID: ${a.id}`;
@@ -6060,7 +6089,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     const filePath = (args.file_path as string) || null;
     const dealId = (args.deal_id as string) || null;
 
-    let recipients: any[] = [];
+    let recipients: RecipientInput[] = [];
     if (args.recipients) {
       try { recipients = JSON.parse(args.recipients as string); } catch { /* ignore */ }
     }
@@ -6078,7 +6107,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
       }
     }
 
-    const insertData: Record<string, any> = {
+    const insertData: Record<string, unknown> = {
       user_id: ctx.userId,
       title,
       file_name: fileName,
@@ -6097,7 +6126,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (error) return `Error creating agreement: ${error.message}`;
 
     if (recipients.length > 0) {
-      const rows = recipients.map((r: any, i: number) => ({
+      const rows = recipients.map((r: RecipientInput, i: number) => ({
         agreement_id: agreement.id,
         email: (r.email || "").toLowerCase().trim(),
         name: r.name || "",
@@ -6115,7 +6144,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     });
 
     const recipientInfo = recipients.length > 0
-      ? ` with ${recipients.length} recipient(s): ${recipients.map((r: any) => r.email).join(", ")}`
+      ? ` with ${recipients.length} recipient(s): ${recipients.map((r: RecipientInput) => r.email).join(", ")}`
       : "";
     const dealInfo = dealId ? ` linked to deal ${dealId.slice(0, 8)}` : "";
     return `Agreement "${title}" created as draft${dealInfo}${recipientInfo}. ID: ${agreement.id}\n\nNext step: Upload a PDF and use action "send" to send for signing.`;
@@ -6135,7 +6164,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (!agreement) return "Error: Agreement not found.";
     if (agreement.status !== "draft") return `Error: Agreement is "${agreement.status}", only drafts can be sent.`;
 
-    const signers = (agreement.agreement_recipients || []).filter((r: any) => r.role === "signer");
+    const signers = (agreement.agreement_recipients || []).filter((r: AgreementRecipientRow) => r.role === "signer");
     if (signers.length === 0) return "Error: No signers added. Add recipients first.";
 
     // Update status to pending
@@ -6143,7 +6172,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
 
     // Get signing URLs for reference
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
-    const signerLines = signers.map((s: any) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
+    const signerLines = signers.map((s: AgreementRecipientRow) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
 
     await ctx.supabase.from("agreement_audit_logs").insert({
       agreement_id: agreementId,
@@ -6176,21 +6205,21 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (error) return `Error: ${error.message}`;
     if (!data || data.length === 0) return "No agreement found.";
 
-    const lines = data.map((a: any) => {
+    const lines = data.map((a: AgreementRow) => {
       const recipients = a.agreement_recipients || [];
-      const signers = recipients.filter((r: any) => r.role === "signer");
-      const signed = signers.filter((r: any) => r.signing_status === "signed");
-      const pending = signers.filter((r: any) => r.signing_status !== "signed");
+      const signers = recipients.filter((r: AgreementRecipientRow) => r.role === "signer");
+      const signed = signers.filter((r: AgreementRecipientRow) => r.signing_status === "signed");
+      const pending = signers.filter((r: AgreementRecipientRow) => r.signing_status !== "signed");
 
       let status = `📄 "${a.title}" — Status: ${a.status.toUpperCase()}`;
       if (a.deal_id) status += ` (Deal: ${a.deal_id.slice(0, 8)})`;
       status += `\n   Signers: ${signed.length}/${signers.length} complete`;
 
       if (signed.length > 0) {
-        status += `\n   ✅ Signed: ${signed.map((s: any) => `${s.name || s.email} (${new Date(s.signed_at).toLocaleDateString()})`).join(", ")}`;
+        status += `\n   ✅ Signed: ${signed.map((s: AgreementRecipientRow) => `${s.name || s.email} (${s.signed_at ? new Date(s.signed_at).toLocaleDateString() : ""})`).join(", ")}`;
       }
       if (pending.length > 0) {
-        status += `\n   ⏳ Pending: ${pending.map((s: any) => s.name || s.email).join(", ")}`;
+        status += `\n   ⏳ Pending: ${pending.map((s: AgreementRecipientRow) => s.name || s.email).join(", ")}`;
       }
       if (a.completed_at) {
         status += `\n   Completed: ${new Date(a.completed_at).toLocaleDateString()}`;
@@ -6228,7 +6257,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     }
 
     // Parse recipients
-    let recipients: any[] = [];
+    let recipients: RecipientInput[] = [];
     if (args.recipients) {
       try { recipients = JSON.parse(args.recipients as string); } catch { /* ignore */ }
     }
@@ -6247,8 +6276,8 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     }
 
     const signerNames = recipients
-      .filter((r: any) => r.role === "signer" || !r.role)
-      .map((r: any) => r.name || r.email);
+      .filter((r: RecipientInput) => r.role === "signer" || !r.role)
+      .map((r: RecipientInput) => r.name || r.email);
 
     // Set effective date in variables
     if (!variables.effective_date) {
@@ -6267,8 +6296,8 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
         signerNames,
         companyName,
       });
-    } catch (err: any) {
-      return `Error generating PDF: ${err.message}`;
+    } catch (err: unknown) {
+      return `Error generating PDF: ${err instanceof Error ? err.message : String(err)}`;
     }
 
     // Upload to Supabase Storage
@@ -6303,7 +6332,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
 
     // Add recipients
     if (recipients.length > 0) {
-      const rows = recipients.map((r: any, i: number) => ({
+      const rows = recipients.map((r: RecipientInput, i: number) => ({
         agreement_id: agreement.id,
         email: (r.email || "").toLowerCase().trim(),
         name: r.name || "",
@@ -6329,7 +6358,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
         .select("id, name, email, role, token, signing_status")
         .eq("agreement_id", agreement.id);
 
-      const signers = (createdRecipients || []).filter((r: any) => r.role === "signer");
+      const signers = (createdRecipients || []).filter((r: AgreementRecipientRow) => r.role === "signer");
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
 
       // Send emails via Brevo
@@ -6361,13 +6390,13 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
         }
       }
 
-      const signerLines = signers.map((s: any) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
+      const signerLines = signers.map((s: AgreementRecipientRow) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
 
       return `Agreement "${title}" generated, created, and sent for signing!\n\nPDF: ${fileName} (${(pdfBuffer.length / 1024).toFixed(1)} KB)\nTemplate: ${templateName || "custom content"}\nRecipients: ${signers.length} signer(s)\nEmails sent: ${emailsSent}/${signers.length}\n\nSigning links:\n${signerLines.join("\n")}\n\nAgreement ID: ${agreement.id}`;
     }
 
     const recipientInfo = recipients.length > 0
-      ? `\nRecipients: ${recipients.map((r: any) => r.email).join(", ")}`
+      ? `\nRecipients: ${recipients.map((r: RecipientInput) => r.email).join(", ")}`
       : "\nNo recipients added yet.";
     const dealInfo = dealId ? `\nLinked to deal: ${dealId.slice(0, 8)}` : "";
 
@@ -6390,7 +6419,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (agreement.status !== "pending") return `Error: Agreement is "${agreement.status}". Reminders can only be sent for pending agreements.`;
 
     const unsigned = (agreement.agreement_recipients || []).filter(
-      (r: any) => r.role === "signer" && r.signing_status !== "signed"
+      (r: AgreementRecipientRow) => r.role === "signer" && r.signing_status !== "signed"
     );
 
     if (unsigned.length === 0) return "All signers have already signed this agreement.";
@@ -6426,7 +6455,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
       user_id: ctx.userId,
     });
 
-    return `Reminder sent to ${sent}/${unsigned.length} unsigned signer(s) for "${agreement.title}":\n${unsigned.map((s: any) => `• ${s.name || s.email}`).join("\n")}`;
+    return `Reminder sent to ${sent}/${unsigned.length} unsigned signer(s) for "${agreement.title}":\n${unsigned.map((s: AgreementRecipientRow) => `• ${s.name || s.email}`).join("\n")}`;
   }
 
   // ── Void: cancel / expire agreement ──
@@ -6466,7 +6495,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
       const brevoKey = process.env.BREVO_API_KEY;
       if (brevoKey) {
         const recipients = (agreement.agreement_recipients || []).filter(
-          (r: any) => r.signing_status !== "signed"
+          (r: AgreementRecipientRow) => r.signing_status !== "signed"
         );
         for (const r of recipients) {
           try {
@@ -6501,7 +6530,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
       try { variables = JSON.parse(args.variables as string); } catch { /* ignore */ }
     }
 
-    let recipients: any[] = [];
+    let recipients: RecipientInput[] = [];
     if (args.recipients) {
       try { recipients = JSON.parse(args.recipients as string); } catch { /* ignore */ }
     }

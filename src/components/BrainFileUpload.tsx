@@ -3,8 +3,8 @@
 import React, { useState, useRef, useCallback, useMemo } from "react";
 import {
   Upload, Search, FileText, FileSpreadsheet, FileImage, Film, Music,
-  File, Trash2, Download, Eye, MoreVertical, X, Loader2,
-  ArrowUpDown, Filter, Grid3X3, List as ListIcon,
+  File, Trash2, Download, Eye, MoreVertical, Loader2,
+  Grid3X3, List as ListIcon,
   FileCode, FileArchive,
 } from "lucide-react";
 
@@ -63,7 +63,7 @@ function formatFileSize(bytes: number): string {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + " " + sizes[i];
 }
 
-function getFileIcon(type: string, name: string) {
+function getFileIcon(type: string) {
   if (type.includes("pdf")) return FileText;
   if (type.includes("spreadsheet") || type.includes("excel") || type.includes("csv")) return FileSpreadsheet;
   if (type.startsWith("image/")) return FileImage;
@@ -304,7 +304,7 @@ export default function BrainFileUpload({
 
             {/* File rows */}
             {filteredFiles.map((file) => {
-              const Icon = getFileIcon(file.type, file.name);
+              const Icon = getFileIcon(file.type);
               return (
                 <div
                   key={file.id}
@@ -339,7 +339,7 @@ export default function BrainFileUpload({
           /* ── Grid View ── */
           <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-2 p-3">
             {filteredFiles.map((file) => {
-              const Icon = getFileIcon(file.type, file.name);
+              const Icon = getFileIcon(file.type);
               return (
                 <div
                   key={file.id}

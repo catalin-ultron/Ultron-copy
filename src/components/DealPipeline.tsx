@@ -11,6 +11,24 @@ type DealPipelineProps = {
   onUpdate: () => void;
 };
 
+type AgreementRecipient = {
+  id: string;
+  name?: string | null;
+  email: string;
+  role: string;
+  signing_status?: string;
+  token?: string | null;
+};
+
+type AgreementWithRecipients = {
+  id: string;
+  title?: string;
+  status: string;
+  file_name: string;
+  agreement_recipients?: AgreementRecipient[];
+  [key: string]: unknown;
+};
+
 const stageLabels: Record<string, string> = {
   discovery: "Discovery",
   proposal: "Proposal",
@@ -30,7 +48,7 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
   const [stripeResult, setStripeResult] = useState<{ url?: string; message?: string; error?: string } | null>(null);
 
   // Agreement integration
-  const [linkedAgreement, setLinkedAgreement] = useState<any>(null);
+  const [linkedAgreement, setLinkedAgreement] = useState<AgreementWithRecipients | null>(null);
   const [agreementLoading, setAgreementLoading] = useState(false);
   const [creatingAgreement, setCreatingAgreement] = useState(false);
   const [sendingAgreement, setSendingAgreement] = useState(false);
@@ -339,8 +357,8 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                     {/* Signing progress */}
                     {(() => {
                       const recipients = linkedAgreement.agreement_recipients || [];
-                      const signers = recipients.filter((r: any) => r.role === "signer");
-                      const signed = signers.filter((r: any) => r.signing_status === "signed").length;
+                      const signers = recipients.filter((r: AgreementRecipient) => r.role === "signer");
+                      const signed = signers.filter((r: AgreementRecipient) => r.signing_status === "signed").length;
                       if (signers.length === 0) return null;
                       const pct = (signed / signers.length) * 100;
                       return (
@@ -354,7 +372,7 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                     })()}
 
                     {/* Signer list with copy link */}
-                    {(linkedAgreement.agreement_recipients || []).filter((r: any) => r.role === "signer").map((r: any) => (
+                    {(linkedAgreement.agreement_recipients || []).filter((r: AgreementRecipient) => r.role === "signer").map((r: AgreementRecipient) => (
                       <div key={r.id} className="flex items-center justify-between py-1">
                         <div className="flex items-center gap-2">
                           <div className="w-5 h-5 rounded-full bg-[rgba(255,255,255,0.08)] flex items-center justify-center text-[8px] text-[rgba(255,255,255,0.5)]">
@@ -462,8 +480,8 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                           const err = await res.json().catch(() => ({}));
                           setAgreementResult(`Error: ${err.error || "Failed"}`);
                         }
-                      } catch (err: any) {
-                        setAgreementResult(`Error: ${err.message}`);
+                      } catch (err: unknown) {
+                        setAgreementResult(`Error: ${err instanceof Error ? err.message : String(err)}`);
                       } finally {
                         setCreatingAgreement(false);
                         if (agreementFileRef.current) agreementFileRef.current.value = "";

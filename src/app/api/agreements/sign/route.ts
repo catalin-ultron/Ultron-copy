@@ -85,8 +85,9 @@ export async function GET(req: NextRequest) {
       },
       fields: fields || [],
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -182,8 +183,8 @@ export async function POST(req: NextRequest) {
       .select("id, name, email, role, signing_status")
       .eq("agreement_id", agreement.id);
 
-    const signers = (allRecipients || []).filter((r: any) => r.role === "signer");
-    const allSigned = signers.length > 0 && signers.every((r: any) => r.signing_status === "signed");
+    const signers = (allRecipients || []).filter((r: { role?: string }) => r.role === "signer");
+    const allSigned = signers.length > 0 && signers.every((r: { signing_status?: string }) => r.signing_status === "signed");
 
     if (allSigned) {
       await admin
@@ -206,7 +207,7 @@ export async function POST(req: NextRequest) {
 
         const emailRecipients = [
           ...(ownerEmail ? [{ email: ownerEmail, name: ownerName }] : []),
-          ...allParties.map((r: any) => ({ email: r.email, name: r.name || r.email })),
+          ...allParties.map((r: { email: string; name?: string }) => ({ email: r.email, name: r.name || r.email })),
         ];
 
         const seen = new Set<string>();
@@ -265,7 +266,7 @@ export async function POST(req: NextRequest) {
                 signerName: recipient.name || recipient.email,
                 signerEmail: recipient.email,
                 documentTitle: agreement.title,
-                signedCount: signers.filter((r: any) => r.signing_status === "signed").length,
+                signedCount: signers.filter((r: { signing_status?: string }) => r.signing_status === "signed").length,
                 totalSigners: signers.length,
               }),
               tags: ["agreement", "signer-notification"],
@@ -282,8 +283,9 @@ export async function POST(req: NextRequest) {
       completed: allSigned,
       redirect_url: allSigned ? agreement.redirect_url : undefined,
     });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

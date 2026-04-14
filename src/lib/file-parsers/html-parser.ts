@@ -5,6 +5,7 @@ const createLogger = (name: string) => ({
   error: (...args: unknown[]) => console.error(`[${name}]`, ...args),
 });
 import * as cheerio from 'cheerio'
+import type { AnyNode } from 'domhandler'
 import type { FileParseResult, FileParser } from './types'
 import { sanitizeTextForUTF8 } from './utils'
 
@@ -65,7 +66,7 @@ export class HtmlParser implements FileParser {
     return contentParts.join('\n').trim()
   }
 
-  private processElement($: cheerio.CheerioAPI, element: cheerio.Cheerio<any>, contentParts: string[], depth: number): void {
+  private processElement($: cheerio.CheerioAPI, element: cheerio.Cheerio<AnyNode>, contentParts: string[], depth: number): void {
     element.contents().each((_, node) => {
       if (node.type === 'text') {
         const text = $(node).text().trim()
@@ -133,7 +134,7 @@ export class HtmlParser implements FileParser {
     })
   }
 
-  private processTable($: cheerio.CheerioAPI, table: cheerio.Cheerio<any>, contentParts: string[]): void {
+  private processTable($: cheerio.CheerioAPI, table: cheerio.Cheerio<AnyNode>, contentParts: string[]): void {
     contentParts.push('\n[Table]')
     table.find('tr').each((_, row) => {
       const $row = $(row)

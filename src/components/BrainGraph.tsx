@@ -12,10 +12,10 @@ import AgreementPDFViewer from "@/components/AgreementPDFViewer";
 import { createBrowserClient } from "@supabase/ssr";
 import {
   Search, Plus, ChevronDown, ChevronLeft, ArrowRight,
-  X, Database, Loader2, PencilLine, CheckCircle2,
-  FileText, FolderOpen, Upload, FilePlus, PenTool,
+  Database, Loader2, PencilLine, CheckCircle2,
+  FileText, Upload, FilePlus,
   File, Image, Music, Video, Code, FileSpreadsheet,
-  Send, UserPlus, Trash2, Link, Copy, MoreHorizontal, Files,
+  UserPlus, Trash2, Copy, MoreHorizontal, Files,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -91,7 +91,25 @@ function textToHtml(text: string): string {
   return text.split("\n\n").map(p => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 }
 
-function mapAgreement(ag: any): BrainDocument {
+interface AgreementRow {
+  id: string;
+  title: string;
+  file_name: string;
+  file_size?: number;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  file_path?: string | null;
+  agreement_recipients?: Array<{
+    id: string;
+    name?: string | null;
+    email: string;
+    signing_status?: string;
+    token?: string | null;
+  }>;
+}
+
+function mapAgreement(ag: AgreementRow): BrainDocument {
   return {
     id: ag.id,
     title: ag.title,
@@ -101,7 +119,7 @@ function mapAgreement(ag: any): BrainDocument {
     createdAt: ag.created_at,
     updatedAt: ag.updated_at,
     filePath: ag.file_path || undefined,
-    signers: (ag.agreement_recipients || []).map((r: any) => ({
+    signers: (ag.agreement_recipients || []).map((r) => ({
       id: r.id,
       name: r.name || "",
       email: r.email,
@@ -128,7 +146,7 @@ export default function BrainGraph() {
   const [memoriesLoading, setMemoriesLoading] = useState(false);
 
   // Note editor state (for inline editing)
-  const [noteHtml, setNoteHtml] = useState("");
+  const [, setNoteHtml] = useState("");
   const [noteText, setNoteText] = useState("");
 
   // Files — wired to real API via useBrainFiles hook
@@ -516,7 +534,7 @@ export default function BrainGraph() {
   // ── Inline: Note Editor (new or edit) ──
   if (activeView?.type === "newNote" || activeView?.type === "editNote") {
     const isEdit = activeView.type === "editNote";
-    const initialContent = isEdit ? textToHtml((activeView as any).memory.text) : "";
+    const initialContent = isEdit && activeView.type === "editNote" ? textToHtml(activeView.memory.text) : "";
     return (
       <div className="flex flex-col h-full bg-[#1a1a1a]">
         <div className="flex items-center justify-between px-6 pt-6 pb-3 shrink-0">
@@ -600,7 +618,7 @@ export default function BrainGraph() {
       setBrainDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, ...updates, updatedAt: new Date().toISOString() } : d));
       // Persist to API
       try {
-        const apiUpdates: Record<string, any> = { id: doc.id };
+        const apiUpdates: Record<string, unknown> = { id: doc.id };
         if (updates.status) apiUpdates.status = updates.status;
         if (updates.title) apiUpdates.title = updates.title;
         await fetch("/api/agreements", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(apiUpdates) });
@@ -733,7 +751,7 @@ export default function BrainGraph() {
                       newSigners.splice(i, 1);
                       setBrainDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, signers: newSigners } : d));
                       try {
-                        await fetch(`/api/agreements/recipients?id=${(signer as any).id}&agreement_id=${doc.id}`, { method: "DELETE" });
+                        await fetch(`/api/agreements/recipients?id=${signer.id}&agreement_id=${doc.id}`, { method: "DELETE" });
                       } catch { /* optimistic */ }
                     }} className="p-1 text-[rgba(255,255,255,0.2)] hover:text-white transition-colors">
                       <Trash2 className="w-3 h-3" />

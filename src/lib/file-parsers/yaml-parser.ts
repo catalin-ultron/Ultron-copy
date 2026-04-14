@@ -38,11 +38,11 @@ export async function parseYAMLBuffer(buffer: Buffer): Promise<FileParseResult> 
   }
 }
 
-function getYamlDepth(obj: any): number {
+function getYamlDepth(obj: unknown): number {
   if (obj === null || typeof obj !== 'object') return 0
   if (Array.isArray(obj)) {
     return obj.length > 0 ? 1 + Math.max(...obj.map(getYamlDepth)) : 1
   }
-  const depths = Object.values(obj).map(getYamlDepth)
+  const depths = Object.values(obj as Record<string, unknown>).map(getYamlDepth)
   return depths.length > 0 ? 1 + Math.max(...depths) : 1
 }

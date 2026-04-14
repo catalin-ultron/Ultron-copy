@@ -36,7 +36,7 @@ function getStroke(
   points: number[][],
   options: { size?: number; thinning?: number; smoothing?: number; streamline?: number } = {}
 ): number[][] {
-  const { size = 8, thinning = 0.5, smoothing = 0.5, streamline = 0.5 } = options;
+  const { size = 8, thinning = 0.5, streamline = 0.5 } = options;
   if (points.length < 2) return [];
 
   // Smooth the input points

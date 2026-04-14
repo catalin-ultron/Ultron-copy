@@ -32,7 +32,7 @@ export class PptxParser implements FileParser {
       try {
         const officeParser = await import('officeparser')
         parseOfficeAsync = officeParser.parseOfficeAsync
-      } catch (importError) {
+      } catch {
         logger.warn('officeparser not available, using fallback extraction')
         return this.fallbackExtraction(buffer)
       }

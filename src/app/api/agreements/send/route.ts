@@ -47,7 +47,7 @@ export async function POST(req: NextRequest) {
     }
 
     const recipients = agreement.agreement_recipients || [];
-    const signers = recipients.filter((r: any) => r.role === "signer");
+    const signers = recipients.filter((r: { role?: string }) => r.role === "signer");
 
     if (signers.length === 0) {
       return NextResponse.json({ error: "Add at least one signer before sending" }, { status: 400 });
@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Also notify viewers (CC recipients)
-    const viewers = recipients.filter((r: any) => r.role === "viewer");
+    const viewers = recipients.filter((r: { role?: string }) => r.role === "viewer");
     for (const viewer of viewers) {
       try {
         await fetch("https://api.brevo.com/v3/smtp/email", {
@@ -145,8 +145,9 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json({ ok: true, sent, total: signers.length });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

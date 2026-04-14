@@ -3,9 +3,9 @@
 import React, { useState, useRef, useCallback, useMemo } from "react";
 import DocumentDetailModal from "@/components/DocumentDetailModal";
 import {
-  Upload, Search, FileText, Eye, Download, Trash2, MoreVertical,
+  Upload, Search, FileText, Eye, Trash2, MoreVertical,
   Loader2, Clock, CheckCircle2, AlertCircle, PenTool,
-  FileCheck, FilePlus, Send, X, ExternalLink,
+  FilePlus, Send,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────

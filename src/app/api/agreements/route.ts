@@ -41,8 +41,9 @@ export async function GET(req: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ agreements: agreements || [] });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -79,7 +80,7 @@ export async function POST(req: NextRequest) {
     if (agError) return NextResponse.json({ error: agError.message }, { status: 500 });
 
     if (recipients && recipients.length > 0) {
-      const recipientRows = recipients.map((r: any, i: number) => ({
+      const recipientRows = recipients.map((r: { email?: string; name?: string; role?: string; signing_order?: number }, i: number) => ({
         agreement_id: agreement.id,
         email: (r.email || "").toLowerCase().trim(),
         name: r.name || "",
@@ -112,8 +113,9 @@ export async function POST(req: NextRequest) {
       .single();
 
     return NextResponse.json({ agreement: full }, { status: 201 });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -140,7 +142,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ error: "Not found" }, { status: 404 });
     }
 
-    const allowed: Record<string, any> = {};
+    const allowed: Record<string, unknown> = {};
     const keys = ["title", "status", "subject", "message", "signing_order", "redirect_url", "deal_id"];
     for (const key of keys) {
       if (updates[key] !== undefined) allowed[key] = updates[key];
@@ -165,8 +167,9 @@ export async function PATCH(req: NextRequest) {
     });
 
     return NextResponse.json({ agreement: updated });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 
@@ -189,7 +192,8 @@ export async function DELETE(req: NextRequest) {
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ ok: true });
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 });
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
