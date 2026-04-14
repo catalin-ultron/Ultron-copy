@@ -870,7 +870,6 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     const INTEGRATION_TOOL_MAP: Record<string, string[]> = {
       apollo: ["enrich_lead", "search_people", "search_companies"],
       brave: ["web_search", "web_search_multiple"],
-      reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments", "scrape_reddit"],
       slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
       stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
       hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
