@@ -3719,7 +3719,7 @@ async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>)
     // ── List recent notes ──
     case "list": {
       const { data, error } = await ctx.supabase
-        .from("memories")
+        .from("agent_memories")
         .select("id, text, tags, agent, created_at")
         .eq("user_id", ctx.userId)
         .order("created_at", { ascending: false })
@@ -3750,7 +3750,7 @@ async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>)
       const noteTags = ["note", "user-added", ...(tags || [])];
 
       const { data, error } = await ctx.supabase
-        .from("memories")
+        .from("agent_memories")
         .insert({
           user_id: ctx.userId,
           text: noteText,
@@ -3775,7 +3775,7 @@ async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>)
       }
 
       const { data, error } = await ctx.supabase
-        .from("memories")
+        .from("agent_memories")
         .select("id, text, tags, agent, created_at")
         .eq("id", noteId)
         .eq("user_id", ctx.userId)
@@ -3808,7 +3808,7 @@ async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>)
       }
 
       const { error } = await ctx.supabase
-        .from("memories")
+        .from("agent_memories")
         .update(updatePayload)
         .eq("id", noteId)
         .eq("user_id", ctx.userId);
@@ -3828,7 +3828,7 @@ async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>)
       }
 
       const { error } = await ctx.supabase
-        .from("memories")
+        .from("agent_memories")
         .delete()
         .eq("id", noteId)
         .eq("user_id", ctx.userId);
@@ -3852,7 +3852,7 @@ async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>)
 
       // 1. Read the existing note
       const { data: existing, error: readErr } = await ctx.supabase
-        .from("memories")
+        .from("agent_memories")
         .select("id, text, tags")
         .eq("id", noteId)
         .eq("user_id", ctx.userId)
@@ -3924,7 +3924,7 @@ async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>)
 
       // 3. Save the edited version back
       const { error: saveErr } = await ctx.supabase
-        .from("memories")
+        .from("agent_memories")
         .update({ text: editedText })
         .eq("id", noteId)
         .eq("user_id", ctx.userId);

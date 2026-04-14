@@ -111,7 +111,7 @@ export async function executeBrainFileTool(
         return `Found ${filtered.length} results for "${query}":\n\n${formatted}`;
       } catch (err) {
         console.error("[BrainSearch] Error:", err);
-        return `Search failed: ${err instanceof Error ? err.message : String(err)}`;
+        return `Search failed: ${serializeErr(err)}`;
       }
     }
 
@@ -131,7 +131,12 @@ export async function executeBrainFileTool(
 
         const { data, error } = await query;
 
-        if (error) throw error;
+        if (error) {
+          // Supabase PostgrestError isn't an Error instance — extract message explicitly
+          const msg = error.message || JSON.stringify(error);
+          console.error("[BrainList] Supabase error:", error);
+          return `Failed to list files: ${msg}${error.code ? ` (code ${error.code})` : ""}`;
+        }
         if (!data || data.length === 0) {
           return (
             "No files found in Brain." +
@@ -153,11 +158,30 @@ export async function executeBrainFileTool(
         return `Brain files (${data.length}):\n${lines.join("\n")}`;
       } catch (err) {
         console.error("[BrainList] Error:", err);
-        return `Failed to list files: ${err instanceof Error ? err.message : String(err)}`;
+        return `Failed to list files: ${serializeErr(err)}`;
       }
     }
 
     default:
       return `Unknown brain tool: ${name}`;
   }
+}
+
+// Supabase PostgrestError and other plain-object errors don't stringify well.
+// This returns a human-readable string for any thrown value.
+function serializeErr(err: unknown): string {
+  if (!err) return "Unknown error";
+  if (err instanceof Error) return err.message;
+  if (typeof err === "string") return err;
+  if (typeof err === "object") {
+    const e = err as { message?: string; code?: string; details?: string; hint?: string };
+    if (e.message) {
+      const bits = [e.message];
+      if (e.code) bits.push(`(code ${e.code})`);
+      if (e.details) bits.push(`— ${e.details}`);
+      return bits.join(" ");
+    }
+    try { return JSON.stringify(err); } catch { return String(err); }
+  }
+  return String(err);
 }
