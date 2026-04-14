@@ -2748,7 +2748,7 @@ export default function ChatInterface({
   return (
     <div className="flex flex-col h-full bg-[#1a1a1a]">
       {/* Top bar with session tabs */}
-      <div className="flex items-center gap-1 px-4 py-2.5 border-b border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex-shrink-0">
+      <div className="flex items-center gap-1 px-4 py-2.5 bg-[#1a1a1a] flex-shrink-0">
         <div className="flex items-center gap-2 mr-1">
           <Image src="/logo.png" alt="Ultron" width={18} height={18} className="flex-shrink-0" />
         </div>
@@ -4441,20 +4441,8 @@ export default function ChatInterface({
                           title="When on, documents you drop into chat are also saved to your Brain for future semantic search. Images are never saved."
                         >
                           <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
-                          <span className="flex-1">Save dropped files to Brain</span>
-                          <span
-                            className={cn(
-                              "inline-block w-7 h-4 rounded-full relative transition-colors",
-                              saveToBrain ? "bg-[#DA4E24]" : "bg-[rgba(255,255,255,0.12)]"
-                            )}
-                          >
-                            <span
-                              className={cn(
-                                "absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all",
-                                saveToBrain ? "left-3.5" : "left-0.5"
-                              )}
-                            />
-                          </span>
+                          <span className="flex-1">Save files to brain</span>
+                          {saveToBrain && <Check className="w-3.5 h-3.5 text-white flex-shrink-0" />}
                         </button>
                       </div>
                     )}
