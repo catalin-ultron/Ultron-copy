@@ -121,7 +121,7 @@ export async function executeBrainFileTool(
       try {
         let query = ctx.supabase
           .from("brain_files")
-          .select("id, name, size, type, status, chunks_count, created_at")
+          .select("id, file_name, file_size, file_type, status, chunks_count, created_at")
           .eq("user_id", ctx.userId)
           .order("created_at", { ascending: false });
 
@@ -147,7 +147,7 @@ export async function executeBrainFileTool(
 
         const lines = data.map(
           (f) =>
-            `\u2022 ${f.name} (${f.type?.split("/").pop() || "unknown"}, ${formatSize(f.size)}) \u2014 ${f.status}${f.chunks_count ? ` (${f.chunks_count} chunks)` : ""}`
+            `\u2022 ${f.file_name} (${f.file_type?.split("/").pop() || "unknown"}, ${formatSize(f.file_size)}) \u2014 ${f.status}${f.chunks_count ? ` (${f.chunks_count} chunks)` : ""}`
         );
 
         return `Brain files (${data.length}):\n${lines.join("\n")}`;

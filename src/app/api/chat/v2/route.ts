@@ -704,6 +704,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       // Brain knowledge base — universally useful, user may reference "my files",
       // "uploaded docs", "notes", "knowledge base" without specific keywords
       "brain_search_files", "brain_list_files", "brain_manage_notes",
+      // Sharing — user may say "share this" / "send a link" on any resource
+      "share_create", "share_list", "share_revoke", "share_stats",
     ]);
 
     // Category → tool names mapping for context-based inclusion

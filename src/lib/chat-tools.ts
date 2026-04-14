@@ -18,6 +18,7 @@ import { refreshGoogleToken } from "@/lib/google";
 import { generateAgreementPDF, getTemplateContent, listTemplates } from "@/lib/agreement-pdf";
 import type { TemplateVariables } from "@/lib/agreement-pdf";
 import { BRAIN_FILE_TOOLS, executeBrainFileTool } from "@/lib/brain-tools";
+import { SHARING_TOOLS, executeSharingTool } from "@/lib/sharing-tools";
 // Content rendering uses dynamic import: @/lib/content-renderer
 
 // ─── Context passed to tool executors ────────────────────────────────────────
@@ -1922,6 +1923,8 @@ export const CHAT_TOOLS = [
   },
   // ── Brain File Search ──
   ...BRAIN_FILE_TOOLS,
+  // ── Sharing ──
+  ...SHARING_TOOLS,
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -2198,6 +2201,14 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Searching files: "${((args.query as string) || "").slice(0, 50)}"`;
     case "brain_list_files":
       return "Listing uploaded files";
+    case "share_create":
+      return `Creating share link for ${(args.resource_type as string) || "resource"}`;
+    case "share_list":
+      return "Listing shared links";
+    case "share_revoke":
+      return "Revoking share link";
+    case "share_stats":
+      return "Fetching share analytics";
     default:
       return name;
   }
@@ -3651,6 +3662,12 @@ ${progressLine}${githubLine}${contextHandoff}`;
     case "brain_search_files":
     case "brain_list_files": {
       return executeBrainFileTool(name, args, ctx);
+    }
+    case "share_create":
+    case "share_list":
+    case "share_revoke":
+    case "share_stats": {
+      return executeSharingTool(name, args, ctx);
     }
     default:
       return `Unknown tool: ${name}`;
