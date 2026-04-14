@@ -1794,6 +1794,38 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Agreement Management ──
+  {
+    type: "function" as const,
+    function: {
+      name: "crm_manage_agreements",
+      description:
+        "Create, list, send, and manage agreements/contracts. Links to deals for full pipeline lifecycle. Use this to send documents for e-signature, check signing status, or create agreements from deal context.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          action: {
+            type: "string",
+            enum: ["list", "create", "send", "status", "create_for_deal"],
+            description:
+              "Action: list (all agreements), create (new draft), send (send for signing), status (check signing progress), create_for_deal (create linked to a deal)",
+          },
+          agreement_id: { type: "string", description: "Agreement ID (for send, status)" },
+          deal_id: { type: "string", description: "Deal ID to link agreement to" },
+          title: { type: "string", description: "Agreement title" },
+          file_name: { type: "string", description: "File name for the agreement" },
+          file_path: { type: "string", description: "Storage path of uploaded PDF" },
+          recipients: {
+            type: "string",
+            description:
+              'JSON array of recipients, e.g. [{"name":"John","email":"john@example.com","role":"signer"}]',
+          },
+          filter_status: { type: "string", description: "Filter by status: draft, pending, completed" },
+        },
+        required: ["action"],
+      },
+    },
+  },
   // ── Complex Execution Engine (generic fallback) ──
   {
     type: "function" as const,
@@ -2046,6 +2078,13 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       if (action === "create") return `Creating deal: ${((args.company as string) || "").slice(0, 40)}`;
       if (action === "update") return "Updating deal";
       return "Listing deals";
+    }
+    case "crm_manage_agreements": {
+      const action = args.action as string || "list";
+      if (action === "create" || action === "create_for_deal") return "Creating agreement";
+      if (action === "send") return "Sending agreement for signing";
+      if (action === "status") return "Checking agreement status";
+      return "Listing agreements";
     }
     case "code_task":
       return `Coding: "${((args.task as string) || "").slice(0, 50)}..."`;
@@ -3160,6 +3199,10 @@ async function _executeTool(
     case "crm_manage_deals": {
       if (!ctx) return "Internal error: no database context.";
       return crmManageDeals(ctx, args);
+    }
+    case "crm_manage_agreements": {
+      if (!ctx) return "Internal error: no database context.";
+      return crmManageAgreements(ctx, args);
     }
     case "code_task":
     case "research_task":
@@ -5509,6 +5552,189 @@ async function crmManageDeals(ctx: ToolContext, args: Record<string, unknown>): 
   }
 
   return `Unknown action: ${action}. Use list, create, update, or convert_lead.`;
+}
+
+// ─── Agreement Management ─────────────────────────────────────────────────────
+
+async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const action = (args.action as string) || "list";
+
+  if (action === "list") {
+    let query = ctx.supabase
+      .from("agreements")
+      .select("id, title, file_name, status, deal_id, created_at, updated_at, agreement_recipients(id, name, email, role, signing_status)")
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false })
+      .limit(25);
+
+    const filterStatus = args.filter_status as string;
+    if (filterStatus) query = query.eq("status", filterStatus);
+
+    const dealId = args.deal_id as string;
+    if (dealId) query = query.eq("deal_id", dealId);
+
+    const { data, error } = await query;
+    if (error) return `Error listing agreements: ${error.message}`;
+    if (!data || data.length === 0) return "No agreements found.";
+
+    const lines = data.map((a: any) => {
+      const signers = (a.agreement_recipients || []).filter((r: any) => r.role === "signer");
+      const signed = signers.filter((r: any) => r.signing_status === "signed").length;
+      const signerInfo = signers.length > 0 ? ` — ${signed}/${signers.length} signed` : "";
+      const dealInfo = a.deal_id ? ` [deal:${a.deal_id.slice(0, 8)}]` : "";
+      return `• "${a.title}" (${a.status})${signerInfo}${dealInfo} — ID: ${a.id}`;
+    });
+    return `Found ${data.length} agreement(s):\n${lines.join("\n")}`;
+  }
+
+  if (action === "create" || action === "create_for_deal") {
+    const title = (args.title as string) || "Untitled Agreement";
+    const fileName = (args.file_name as string) || "document.pdf";
+    const filePath = (args.file_path as string) || null;
+    const dealId = (args.deal_id as string) || null;
+
+    let recipients: any[] = [];
+    if (args.recipients) {
+      try { recipients = JSON.parse(args.recipients as string); } catch { /* ignore */ }
+    }
+
+    // If creating for a deal and no recipients specified, use deal contact
+    if (action === "create_for_deal" && dealId && recipients.length === 0) {
+      const { data: deal } = await ctx.supabase
+        .from("deals")
+        .select("company, contact_name, contact_email")
+        .eq("id", dealId)
+        .eq("user_id", ctx.userId)
+        .single();
+      if (deal?.contact_email) {
+        recipients = [{ name: deal.contact_name || "", email: deal.contact_email, role: "signer" }];
+      }
+    }
+
+    const insertData: Record<string, any> = {
+      user_id: ctx.userId,
+      title,
+      file_name: fileName,
+      file_path: filePath,
+      file_size: 0,
+      deal_id: dealId,
+      status: "draft",
+    };
+
+    const { data: agreement, error } = await ctx.supabase
+      .from("agreements")
+      .insert(insertData)
+      .select()
+      .single();
+
+    if (error) return `Error creating agreement: ${error.message}`;
+
+    if (recipients.length > 0) {
+      const rows = recipients.map((r: any, i: number) => ({
+        agreement_id: agreement.id,
+        email: (r.email || "").toLowerCase().trim(),
+        name: r.name || "",
+        role: r.role || "signer",
+        signing_order: i,
+      }));
+      await ctx.supabase.from("agreement_recipients").insert(rows);
+    }
+
+    await ctx.supabase.from("agreement_audit_logs").insert({
+      agreement_id: agreement.id,
+      event_type: "CREATED",
+      data: { title, deal_id: dealId },
+      user_id: ctx.userId,
+    });
+
+    const recipientInfo = recipients.length > 0
+      ? ` with ${recipients.length} recipient(s): ${recipients.map((r: any) => r.email).join(", ")}`
+      : "";
+    const dealInfo = dealId ? ` linked to deal ${dealId.slice(0, 8)}` : "";
+    return `Agreement "${title}" created as draft${dealInfo}${recipientInfo}. ID: ${agreement.id}\n\nNext step: Upload a PDF and use action "send" to send for signing.`;
+  }
+
+  if (action === "send") {
+    const agreementId = args.agreement_id as string;
+    if (!agreementId) return "Error: agreement_id is required for send action.";
+
+    const { data: agreement } = await ctx.supabase
+      .from("agreements")
+      .select("id, title, status, user_id, agreement_recipients(id, name, email, role, token, signing_status)")
+      .eq("id", agreementId)
+      .eq("user_id", ctx.userId)
+      .single();
+
+    if (!agreement) return "Error: Agreement not found.";
+    if (agreement.status !== "draft") return `Error: Agreement is "${agreement.status}", only drafts can be sent.`;
+
+    const signers = (agreement.agreement_recipients || []).filter((r: any) => r.role === "signer");
+    if (signers.length === 0) return "Error: No signers added. Add recipients first.";
+
+    // Update status to pending
+    await ctx.supabase.from("agreements").update({ status: "pending" }).eq("id", agreementId);
+
+    // Get signing URLs for reference
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
+    const signerLines = signers.map((s: any) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
+
+    await ctx.supabase.from("agreement_audit_logs").insert({
+      agreement_id: agreementId,
+      event_type: "SENT",
+      data: { total_signers: signers.length },
+      user_id: ctx.userId,
+    });
+
+    return `Agreement "${agreement.title}" sent for signing to ${signers.length} signer(s):\n${signerLines.join("\n")}\n\nSigning emails will be delivered via the /api/agreements/send endpoint. Signing links are above for reference.`;
+  }
+
+  if (action === "status") {
+    const agreementId = args.agreement_id as string;
+    const dealId = args.deal_id as string;
+
+    let query = ctx.supabase
+      .from("agreements")
+      .select("id, title, status, deal_id, created_at, completed_at, agreement_recipients(id, name, email, role, signing_status, signed_at)")
+      .eq("user_id", ctx.userId);
+
+    if (agreementId) {
+      query = query.eq("id", agreementId);
+    } else if (dealId) {
+      query = query.eq("deal_id", dealId);
+    } else {
+      return "Error: Provide agreement_id or deal_id for status check.";
+    }
+
+    const { data, error } = await query;
+    if (error) return `Error: ${error.message}`;
+    if (!data || data.length === 0) return "No agreement found.";
+
+    const lines = data.map((a: any) => {
+      const recipients = a.agreement_recipients || [];
+      const signers = recipients.filter((r: any) => r.role === "signer");
+      const signed = signers.filter((r: any) => r.signing_status === "signed");
+      const pending = signers.filter((r: any) => r.signing_status !== "signed");
+
+      let status = `📄 "${a.title}" — Status: ${a.status.toUpperCase()}`;
+      if (a.deal_id) status += ` (Deal: ${a.deal_id.slice(0, 8)})`;
+      status += `\n   Signers: ${signed.length}/${signers.length} complete`;
+
+      if (signed.length > 0) {
+        status += `\n   ✅ Signed: ${signed.map((s: any) => `${s.name || s.email} (${new Date(s.signed_at).toLocaleDateString()})`).join(", ")}`;
+      }
+      if (pending.length > 0) {
+        status += `\n   ⏳ Pending: ${pending.map((s: any) => s.name || s.email).join(", ")}`;
+      }
+      if (a.completed_at) {
+        status += `\n   Completed: ${new Date(a.completed_at).toLocaleDateString()}`;
+      }
+      return status;
+    });
+
+    return lines.join("\n\n");
+  }
+
+  return `Unknown action: ${action}. Available: list, create, create_for_deal, send, status.`;
 }
 
 // ─── n8n Tool Helper ──────────────────────────────────────────────────────────
