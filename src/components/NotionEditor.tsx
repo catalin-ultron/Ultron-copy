@@ -11,10 +11,6 @@ import TaskItem from "@tiptap/extension-task-item";
 import Highlight from "@tiptap/extension-highlight";
 import Underline from "@tiptap/extension-underline";
 import TextAlign from "@tiptap/extension-text-align";
-import Table from "@tiptap/extension-table";
-import TableRow from "@tiptap/extension-table-row";
-import TableCell from "@tiptap/extension-table-cell";
-import TableHeader from "@tiptap/extension-table-header";
 import Image from "@tiptap/extension-image";
 import Typography from "@tiptap/extension-typography";
 import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
@@ -25,9 +21,9 @@ import {
   Bold, Italic, Underline as UnderlineIcon, Strikethrough, Code,
   Heading1, Heading2, Heading3, List, ListOrdered, CheckSquare,
   Quote, Minus, Link as LinkIcon, Image as ImageIcon,
-  Table as TableIcon, Highlighter, Code2, Type,
+  Highlighter, Code2, Type,
   Sparkles, AlignLeft, AlignCenter, AlignRight,
-  Loader2, ChevronRight,
+  ChevronRight,
 } from "lucide-react";
 
 const lowlight = createLowlight(common);
@@ -105,22 +101,27 @@ const SLASH_ITEMS: SlashItem[] = [
     command: (e) => e.chain().focus().setHorizontalRule().run(),
   },
   {
-    title: "Table", description: "Insert a table", category: "Blocks",
-    icon: <TableIcon className="w-4 h-4" />,
-    command: (e) => e.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
-  },
-  {
     title: "Image", description: "Embed an image from URL", category: "Blocks",
     icon: <ImageIcon className="w-4 h-4" />,
     command: (e) => {
-      const url = window.prompt("Image URL");
-      if (url) e.chain().focus().setImage({ src: url }).run();
+      const url = window.prompt("Enter image URL");
+      if (url && url.trim()) {
+        e.chain().focus().setImage({ src: url.trim() }).run();
+      }
     },
   },
   {
-    title: "Ask Ultron", description: "AI-generate content here", category: "AI",
-    icon: <Sparkles className="w-4 h-4" />,
-    command: () => {},
+    title: "Link", description: "Insert a hyperlink", category: "Blocks",
+    icon: <LinkIcon className="w-4 h-4" />,
+    command: (e) => {
+      const url = window.prompt("Enter URL", "https://");
+      if (url && url.trim() && url !== "https://") {
+        const text = window.prompt("Link text", url.trim());
+        e.chain().focus()
+          .insertContent(`<a href="${url.trim()}">${text || url.trim()}</a>`)
+          .run();
+      }
+    },
   },
 ];
 
@@ -159,15 +160,13 @@ const SlashCommandExtension = Extension.create({
   },
 });
 
-// ── Selection Toolbar (custom bubble menu) ──────────────────────────────────
+// ── Selection Toolbar ───────────────────────────────────────────────────────
 
 function SelectionToolbar({
   editor,
-  onAI,
   onLink,
 }: {
   editor: any;
-  onAI: () => void;
   onLink: () => void;
 }) {
   const toolbarRef = useRef<HTMLDivElement>(null);
@@ -192,7 +191,7 @@ function SelectionToolbar({
       const rootEl = editor.view.dom.closest(".notion-editor-root");
       if (!rootEl) return;
       const rootRect = rootEl.getBoundingClientRect();
-      const toolbarW = 380;
+      const toolbarW = 340;
       let left = rect.left + rect.width / 2 - rootRect.left - toolbarW / 2;
       left = Math.max(4, Math.min(left, rootRect.width - toolbarW - 4));
       setCoords({
@@ -202,10 +201,11 @@ function SelectionToolbar({
     };
 
     editor.on("selectionUpdate", update);
-    editor.on("blur", () => setCoords(null));
+    const onBlur = () => setCoords(null);
+    editor.on("blur", onBlur);
     return () => {
       editor.off("selectionUpdate", update);
-      editor.off("blur", () => setCoords(null));
+      editor.off("blur", onBlur);
     };
   }, [editor]);
 
@@ -250,26 +250,20 @@ function SelectionToolbar({
       <BubbleBtn onClick={() => editor.chain().focus().setTextAlign("right").run()} active={editor.isActive({ textAlign: "right" })} title="Align right">
         <AlignRight className="w-3.5 h-3.5" />
       </BubbleBtn>
-      <div className="w-px h-4 bg-[rgba(255,255,255,0.1)] mx-0.5" />
-      <BubbleBtn onClick={onAI} active={false} title="Ask Ultron" highlight>
-        <Sparkles className="w-3.5 h-3.5" />
-      </BubbleBtn>
     </div>
   );
 }
 
-// ── Slash Command Menu Component ─────────────────────────────────────────────
+// ── Slash Command Menu ──────────────────────────────────────────────────────
 
 function SlashCommandMenu({
   editor,
   isOpen,
   onClose,
-  onAIPrompt,
 }: {
   editor: any;
   isOpen: boolean;
   onClose: () => void;
-  onAIPrompt: (fromSlash: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -346,12 +340,7 @@ function SlashCommandMenu({
         .run();
     }
     onClose();
-
-    if (item.title === "Ask Ultron") {
-      onAIPrompt(true);
-    } else {
-      item.command(editor);
-    }
+    item.command(editor);
   };
 
   if (!isOpen || filtered.length === 0) return null;
@@ -376,151 +365,15 @@ function SlashCommandMenu({
               : "hover:bg-[rgba(255,255,255,0.04)]"
           }`}
         >
-          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-            item.category === "AI"
-              ? "bg-[rgba(139,92,246,0.15)] text-violet-400"
-              : "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.5)]"
-          }`}>
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.5)]">
             {item.icon}
           </div>
           <div className="min-w-0">
             <div className="text-[13px] text-white font-medium">{item.title}</div>
             <div className="text-[11px] text-[rgba(255,255,255,0.35)]">{item.description}</div>
           </div>
-          {item.category === "AI" && (
-            <ChevronRight className="w-3.5 h-3.5 text-violet-400 ml-auto shrink-0" />
-          )}
         </button>
       ))}
-    </div>
-  );
-}
-
-// ── AI Inline Editor ─────────────────────────────────────────────────────────
-
-function AIInlineEditor({
-  editor,
-  isOpen,
-  onClose,
-  mode,
-}: {
-  editor: any;
-  isOpen: boolean;
-  onClose: () => void;
-  mode: "selection" | "generate";
-}) {
-  const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [quickAction, setQuickAction] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (isOpen) {
-      setPrompt("");
-      setQuickAction(null);
-      setTimeout(() => inputRef.current?.focus(), 50);
-    }
-  }, [isOpen]);
-
-  const runAction = async (action: string, instruction?: string) => {
-    if (loading) return;
-    setLoading(true);
-    setQuickAction(action);
-
-    try {
-      let text = "";
-      if (mode === "selection") {
-        const { from, to } = editor.state.selection;
-        text = editor.state.doc.textBetween(from, to, "\n");
-      }
-
-      const body: Record<string, string> = { text: text || " ", action };
-      if (instruction) body.instruction = instruction;
-      if (action === "translate") body.language = instruction || "Spanish";
-
-      const res = await fetch("/api/ai/editor", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-
-      if (!res.ok) throw new Error("AI request failed");
-      const data = await res.json();
-      if (!data.result) throw new Error("Empty response");
-
-      if (mode === "selection") {
-        const { from, to } = editor.state.selection;
-        editor.chain().focus().deleteRange({ from, to }).insertContentAt(from, data.result).run();
-      } else {
-        editor.chain().focus().insertContent(data.result).run();
-      }
-
-      onClose();
-    } catch {
-      // user sees loading stop
-    } finally {
-      setLoading(false);
-      setQuickAction(null);
-    }
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!prompt.trim()) return;
-    runAction("custom", prompt.trim());
-  };
-
-  if (!isOpen) return null;
-
-  const quickActions = mode === "selection"
-    ? [
-        { label: "Improve", action: "improve" },
-        { label: "Simplify", action: "simplify" },
-        { label: "Fix grammar", action: "fix_grammar" },
-        { label: "Expand", action: "expand" },
-        { label: "Summarize", action: "summarize" },
-      ]
-    : [];
-
-  return (
-    <div className="rounded-xl border border-[rgba(139,92,246,0.3)] bg-[#1a1a1a] shadow-2xl overflow-hidden my-2 mx-1">
-      {quickActions.length > 0 && (
-        <div className="flex items-center gap-1 px-3 py-2 border-b border-[rgba(255,255,255,0.06)] overflow-x-auto">
-          {quickActions.map((qa) => (
-            <button
-              key={qa.action}
-              onClick={() => runAction(qa.action)}
-              disabled={loading}
-              className="px-2.5 py-1 rounded-lg text-[11px] font-medium text-[rgba(255,255,255,0.6)] hover:text-white hover:bg-[rgba(255,255,255,0.08)] transition-colors whitespace-nowrap disabled:opacity-30"
-            >
-              {loading && quickAction === qa.action ? (
-                <Loader2 className="w-3 h-3 animate-spin inline" />
-              ) : (
-                qa.label
-              )}
-            </button>
-          ))}
-        </div>
-      )}
-      <form onSubmit={handleSubmit} className="flex items-center gap-2 px-3 py-2.5">
-        <Sparkles className="w-4 h-4 text-violet-400 shrink-0" />
-        <input
-          ref={inputRef}
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-          placeholder={mode === "selection" ? "Tell Ultron how to edit..." : "Tell Ultron what to write..."}
-          disabled={loading}
-          className="flex-1 bg-transparent text-[13px] text-white placeholder:text-[rgba(255,255,255,0.3)] outline-none disabled:opacity-50"
-          onKeyDown={(e) => { if (e.key === "Escape") { onClose(); e.preventDefault(); } }}
-        />
-        {loading ? (
-          <Loader2 className="w-4 h-4 text-violet-400 animate-spin shrink-0" />
-        ) : (
-          <button type="submit" disabled={!prompt.trim()} className="px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 text-[11px] font-medium hover:bg-violet-500/30 transition-colors disabled:opacity-30 disabled:cursor-not-allowed">
-            Generate
-          </button>
-        )}
-      </form>
     </div>
   );
 }
@@ -530,14 +383,12 @@ function AIInlineEditor({
 export default function NotionEditor({
   content = "",
   onUpdate,
-  placeholder = "Type '/' for commands...",
+  placeholder = "Start writing your note...",
   editable = true,
   className = "",
   autoFocus = true,
 }: NotionEditorProps) {
   const [slashOpen, setSlashOpen] = useState(false);
-  const [aiOpen, setAiOpen] = useState(false);
-  const [aiMode, setAiMode] = useState<"selection" | "generate">("generate");
 
   const editor = useEditor({
     immediatelyRender: false,
@@ -546,7 +397,12 @@ export default function NotionEditor({
         codeBlock: false,
         heading: { levels: [1, 2, 3] },
       }),
-      Placeholder.configure({ placeholder }),
+      Placeholder.configure({
+        placeholder: ({ node }) => {
+          if (node.type.name === "heading") return "Heading";
+          return placeholder;
+        },
+      }),
       Link.configure({
         openOnClick: false,
         HTMLAttributes: { class: "text-blue-400 underline cursor-pointer hover:text-blue-300" },
@@ -557,10 +413,6 @@ export default function NotionEditor({
       Highlight.configure({ multicolor: true }),
       Underline,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
-      Table,
-      TableRow,
-      TableCell,
-      TableHeader,
       Image.configure({ inline: false, allowBase64: true }),
       Typography,
       CodeBlockLowlight.configure({ lowlight }),
@@ -573,24 +425,37 @@ export default function NotionEditor({
       attributes: {
         class: [
           "prose prose-invert prose-sm max-w-none focus:outline-none min-h-[300px] px-10 py-6",
+          // Typography
           "[&_h1]:text-[28px] [&_h1]:font-bold [&_h1]:text-white [&_h1]:mt-8 [&_h1]:mb-2 [&_h1]:leading-tight",
           "[&_h2]:text-[22px] [&_h2]:font-semibold [&_h2]:text-white [&_h2]:mt-6 [&_h2]:mb-2 [&_h2]:leading-tight",
           "[&_h3]:text-[18px] [&_h3]:font-semibold [&_h3]:text-[rgba(255,255,255,0.9)] [&_h3]:mt-5 [&_h3]:mb-1",
           "[&_p]:text-[15px] [&_p]:leading-[1.7] [&_p]:text-[rgba(255,255,255,0.8)] [&_p]:my-1",
+          // Lists
           "[&_ul]:my-1 [&_ol]:my-1 [&_li]:text-[15px] [&_li]:text-[rgba(255,255,255,0.8)] [&_li]:leading-[1.7]",
-          "[&_ul[data-type=taskList]]:pl-0 [&_ul[data-type=taskList]_li]:flex [&_ul[data-type=taskList]_li]:items-start [&_ul[data-type=taskList]_li]:gap-2",
-          "[&_ul[data-type=taskList]_li_label]:mt-0.5",
+          // Task list - Notion-style checkboxes
+          "[&_ul[data-type=taskList]]:list-none [&_ul[data-type=taskList]]:pl-0",
+          "[&_ul[data-type=taskList]_li]:flex [&_ul[data-type=taskList]_li]:items-baseline [&_ul[data-type=taskList]_li]:gap-2",
+          "[&_ul[data-type=taskList]_li_label]:flex [&_ul[data-type=taskList]_li_label]:items-center [&_ul[data-type=taskList]_li_label]:mr-1",
+          "[&_ul[data-type=taskList]_li_label_input]:appearance-none [&_ul[data-type=taskList]_li_label_input]:w-4 [&_ul[data-type=taskList]_li_label_input]:h-4 [&_ul[data-type=taskList]_li_label_input]:border [&_ul[data-type=taskList]_li_label_input]:border-[rgba(255,255,255,0.3)] [&_ul[data-type=taskList]_li_label_input]:rounded [&_ul[data-type=taskList]_li_label_input]:bg-transparent [&_ul[data-type=taskList]_li_label_input]:cursor-pointer [&_ul[data-type=taskList]_li_label_input]:checked:bg-blue-500 [&_ul[data-type=taskList]_li_label_input]:checked:border-blue-500",
+          "[&_ul[data-type=taskList]_li[data-checked=true]_div_p]:line-through [&_ul[data-type=taskList]_li[data-checked=true]_div_p]:text-[rgba(255,255,255,0.35)]",
+          // Blockquote
           "[&_blockquote]:border-l-[3px] [&_blockquote]:border-[rgba(255,255,255,0.2)] [&_blockquote]:pl-4 [&_blockquote]:text-[rgba(255,255,255,0.6)] [&_blockquote]:italic [&_blockquote]:my-3",
+          // Code
           "[&_code]:bg-[rgba(255,255,255,0.08)] [&_code]:text-[#e06c75] [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:rounded [&_code]:text-[13px] [&_code]:font-mono",
           "[&_pre]:bg-[#1e1e2e] [&_pre]:rounded-lg [&_pre]:p-4 [&_pre]:my-3 [&_pre_code]:bg-transparent [&_pre_code]:text-[rgba(255,255,255,0.85)] [&_pre_code]:p-0",
-          "[&_table]:border-collapse [&_table]:w-full [&_table]:my-3",
-          "[&_th]:bg-[rgba(255,255,255,0.06)] [&_th]:border [&_th]:border-[rgba(255,255,255,0.1)] [&_th]:px-3 [&_th]:py-2 [&_th]:text-[13px] [&_th]:text-left [&_th]:font-medium",
-          "[&_td]:border [&_td]:border-[rgba(255,255,255,0.08)] [&_td]:px-3 [&_td]:py-2 [&_td]:text-[13px]",
+          // Image
           "[&_img]:rounded-lg [&_img]:max-w-full [&_img]:my-3",
+          // HR
           "[&_hr]:border-[rgba(255,255,255,0.08)] [&_hr]:my-6",
+          // Links
           "[&_a]:text-blue-400 [&_a]:no-underline [&_a]:hover:underline",
-          "[&_.is-empty::before]:text-[rgba(255,255,255,0.25)] [&_.is-empty::before]:float-left [&_.is-empty::before]:h-0 [&_.is-empty::before]:pointer-events-none",
+          // Mark / highlight
+          "[&_mark]:bg-yellow-500/30 [&_mark]:text-white",
+          // Placeholder
+          "[&_p.is-editor-empty:first-child::before]:text-[rgba(255,255,255,0.25)] [&_p.is-editor-empty:first-child::before]:float-left [&_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)] [&_p.is-editor-empty:first-child::before]:pointer-events-none [&_p.is-editor-empty:first-child::before]:h-0",
+          // Selection
           "[&_.ProseMirror-selectednode]:outline [&_.ProseMirror-selectednode]:outline-2 [&_.ProseMirror-selectednode]:outline-blue-500/50 [&_.ProseMirror-selectednode]:rounded",
+          // Scrollbar
           "[&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.1)] [&::-webkit-scrollbar-thumb]:rounded-full",
         ].join(" "),
       },
@@ -628,39 +493,27 @@ export default function NotionEditor({
     editor.chain().focus().extendMarkRange("link").setLink({ href: url }).run();
   }, [editor]);
 
-  const openAI = useCallback((mode: "selection" | "generate") => {
-    setAiMode(mode);
-    setAiOpen(true);
-    setSlashOpen(false);
-  }, []);
-
   if (!editor) return null;
 
   const chars = editor.storage.characterCount.characters();
   const words = editor.storage.characterCount.words();
+  const isEmpty = editor.isEmpty;
 
   return (
     <div className={`notion-editor-root flex flex-col h-full bg-[#0f0f0f] relative ${className}`}>
-      {/* Selection toolbar - appears on text selection like Notion */}
-      {editable && (
-        <SelectionToolbar
-          editor={editor}
-          onAI={() => openAI("selection")}
-          onLink={setLink}
-        />
-      )}
+      {/* Selection toolbar - appears on text selection */}
+      {editable && <SelectionToolbar editor={editor} onLink={setLink} />}
 
       {/* Editor Content */}
-      <div className="flex-1 min-h-0 overflow-y-auto">
+      <div className="flex-1 min-h-0 overflow-y-auto relative">
         <EditorContent editor={editor} className="h-full" />
-        {aiOpen && (
-          <div className="px-10">
-            <AIInlineEditor
-              editor={editor}
-              isOpen={aiOpen}
-              onClose={() => setAiOpen(false)}
-              mode={aiMode}
-            />
+
+        {/* Empty state hint */}
+        {isEmpty && editable && (
+          <div className="absolute bottom-6 left-0 right-0 flex justify-center pointer-events-none">
+            <span className="text-[12px] text-[rgba(255,255,255,0.15)]">
+              Press <kbd className="px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.3)] font-mono text-[11px]">/</kbd> for block commands
+            </span>
           </div>
         )}
       </div>
@@ -671,26 +524,14 @@ export default function NotionEditor({
           editor={editor}
           isOpen={slashOpen}
           onClose={() => setSlashOpen(false)}
-          onAIPrompt={() => openAI("generate")}
         />
       </div>
 
-      {/* Status Bar */}
+      {/* Status Bar - minimal */}
       <div className="flex items-center justify-between px-4 py-1.5 border-t border-[rgba(255,255,255,0.06)] shrink-0">
         <span className="text-[10px] text-[rgba(255,255,255,0.2)]">
           {words} words · {chars} chars
         </span>
-        <div className="flex items-center gap-3">
-          {editable && (
-            <button
-              onClick={() => openAI("generate")}
-              className="flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[10px] text-violet-400/70 hover:text-violet-300 hover:bg-violet-500/10 transition-colors"
-            >
-              <Sparkles className="w-3 h-3" />
-              Ask Ultron
-            </button>
-          )}
-        </div>
       </div>
     </div>
   );
@@ -702,13 +543,11 @@ function BubbleBtn({
   onClick,
   active,
   title,
-  highlight,
   children,
 }: {
   onClick: () => void;
   active: boolean;
   title: string;
-  highlight?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -717,11 +556,9 @@ function BubbleBtn({
       onClick={onClick}
       title={title}
       className={`p-1.5 rounded-md transition-all ${
-        highlight
-          ? "text-violet-400 hover:text-violet-300 hover:bg-violet-500/15"
-          : active
-            ? "bg-[rgba(255,255,255,0.12)] text-white"
-            : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.06)]"
+        active
+          ? "bg-[rgba(255,255,255,0.12)] text-white"
+          : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.06)]"
       }`}
     >
       {children}
