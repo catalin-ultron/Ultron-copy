@@ -290,8 +290,8 @@ export interface SandboxArtifact {
   created_at: string;
 }
 
-export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveChange }: AgentActivitySidebarProps & { onBuilderActiveChange?: (active: boolean) => void }) {
-  const [panelTab, setPanelTab] = useState<PanelTab>("activity");
+export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveChange, initialPanelTab }: AgentActivitySidebarProps & { onBuilderActiveChange?: (active: boolean) => void; initialPanelTab?: PanelTab }) {
+  const [panelTab, setPanelTab] = useState<PanelTab>(initialPanelTab || "activity");
   // Artifact list: sandbox save_artifact + builder_code SSE, persisted to localStorage
   const [sandboxArtifacts, setSandboxArtifacts] = useState<SandboxArtifact[]>(() => {
     if (typeof window === "undefined") return [];

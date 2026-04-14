@@ -21,6 +21,12 @@ function ChatPageInner() {
   const [chatIsEmpty, setChatIsEmpty] = useState(true);
   const [builderActive, setBuilderActive] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // Which tab the user clicked in the collapsed rail — used as initial state when the
+  // panel re-mounts, since AgentActivitySidebar is unmounted while collapsed (so
+  // dispatching ultron:set-panel-tab before mount has no listener).
+  const [pendingPanelTab, setPendingPanelTab] = useState<
+    "activity" | "canvas" | "builder" | "preview" | "scheduled" | "deals" | "settings" | "brain"
+  >("activity");
 
   useEffect(() => {
     const handler = () => setSidebarCollapsed(true);
@@ -136,8 +142,8 @@ function ChatPageInner() {
                 <button
                   key={id}
                   onClick={() => {
+                    setPendingPanelTab(id);
                     setSidebarCollapsed(false);
-                    window.dispatchEvent(new CustomEvent("ultron:set-panel-tab", { detail: { tab: id } }));
                   }}
                   className="flex items-center justify-center w-8 h-8 rounded-md text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all"
                   title={label}
@@ -150,6 +156,7 @@ function ChatPageInner() {
             <AgentActivitySidebar
               dispatchedAgent={dispatchedAgent as { agent: "SENTINEL" | "CORTEX" | "SPECTER" | "STRIKER" | "PULSE"; time: number } | null}
               onBuilderActiveChange={setBuilderActive}
+              initialPanelTab={pendingPanelTab}
             />
           )}
         </div>
