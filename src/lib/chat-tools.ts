@@ -1876,6 +1876,49 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Brain Notes ──
+  {
+    type: "function" as const,
+    function: {
+      name: "brain_manage_notes",
+      description:
+        "Create, read, update, delete, and AI-edit personal notes and memories. Use this to help the user manage their saved notes, jot down ideas, or refine existing content with AI assistance.",
+      parameters: {
+        type: "object" as const,
+        properties: {
+          action: {
+            type: "string",
+            enum: ["list", "create", "read", "update", "delete", "ai_edit"],
+            description:
+              "Action to perform: list = recent notes, create = new note, read = get by ID, update = replace content, delete = remove, ai_edit = AI-assisted rewrite.",
+          },
+          note_id: {
+            type: "string",
+            description: "Note ID (required for read, update, delete, ai_edit).",
+          },
+          content: {
+            type: "string",
+            description: "HTML content for the note (used by create and update).",
+          },
+          title: {
+            type: "string",
+            description: "Optional title or summary for the note (used by create).",
+          },
+          instruction: {
+            type: "string",
+            description:
+              "Editing instruction for ai_edit (e.g. 'make paragraph 2 more concise', 'add a conclusion').",
+          },
+          tags: {
+            type: "array",
+            items: { type: "string" },
+            description: 'Optional tags to categorize the note (e.g. ["meeting", "product"]).',
+          },
+        },
+        required: ["action"],
+      },
+    },
+  },
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -2129,6 +2172,25 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Deploying: "${((args.task as string) || "").slice(0, 50)}..."`;
     case "complex_execution":
       return `Running in sandbox: "${((args.task as string) || "").slice(0, 50)}..."`;
+    case "brain_manage_notes": {
+      const action_ = (args.action as string) || "list";
+      switch (action_) {
+        case "list":
+          return "Fetching recent notes";
+        case "create":
+          return `Creating note${args.title ? `: "${(args.title as string).slice(0, 40)}"` : ""}`;
+        case "read":
+          return `Reading note ${(args.note_id as string || "").slice(0, 12)}`;
+        case "update":
+          return `Updating note ${(args.note_id as string || "").slice(0, 12)}`;
+        case "delete":
+          return `Deleting note ${(args.note_id as string || "").slice(0, 12)}`;
+        case "ai_edit":
+          return `AI editing note: "${(args.instruction as string || "").slice(0, 40)}"`;
+        default:
+          return "Managing notes";
+      }
+    }
     default:
       return name;
   }
@@ -3576,8 +3638,249 @@ ${progressLine}${githubLine}${contextHandoff}`;
         return `Sandbox execution failed: ${err instanceof Error ? err.message : String(err)}`;
       }
     }
+    case "brain_manage_notes": {
+      return brainManageNotes(ctx, args);
+    }
     default:
       return `Unknown tool: ${name}`;
+  }
+}
+
+
+// ─── Brain Notes Executor ────────────────────────────────────────────────────
+
+async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const action = (args.action as string) || "list";
+  const noteId = args.note_id as string | undefined;
+  const content_ = args.content as string | undefined;
+  const title = args.title as string | undefined;
+  const instruction = args.instruction as string | undefined;
+  const tags = args.tags as string[] | undefined;
+
+  switch (action) {
+    // ── List recent notes ──
+    case "list": {
+      const { data, error } = await ctx.supabase
+        .from("memories")
+        .select("id, text, tags, agent, created_at")
+        .eq("user_id", ctx.userId)
+        .order("created_at", { ascending: false })
+        .limit(25);
+
+      if (error) {
+        console.error("[brainManageNotes] list error:", error.message);
+        return `Error listing notes: ${error.message}`;
+      }
+      if (!data || data.length === 0) {
+        return "No notes found. You can create one with the create action.";
+      }
+
+      return `Found ${data.length} notes:\n` + data.map((n: any, i: number) => {
+        const preview = (n.text || "").slice(0, 120).replace(/\n/g, " ");
+        const tagStr = n.tags?.length ? ` [${n.tags.join(", ")}]` : "";
+        return `${i + 1}. **${n.id}** (${n.created_at})${tagStr}\n   ${preview}`;
+      }).join("\n");
+    }
+
+    // ── Create a new note ──
+    case "create": {
+      if (!content_) {
+        return "Error: content is required to create a note.";
+      }
+
+      const noteText = title ? `# ${title}\n\n${content_}` : content_;
+      const noteTags = ["note", "user-added", ...(tags || [])];
+
+      const { data, error } = await ctx.supabase
+        .from("memories")
+        .insert({
+          user_id: ctx.userId,
+          text: noteText,
+          agent: "ULTRON",
+          tags: noteTags,
+        })
+        .select("id, created_at")
+        .single();
+
+      if (error) {
+        console.error("[brainManageNotes] create error:", error.message);
+        return `Error creating note: ${error.message}`;
+      }
+
+      return `Note created successfully.\nID: ${data.id}\nCreated: ${data.created_at}`;
+    }
+
+    // ── Read a specific note ──
+    case "read": {
+      if (!noteId) {
+        return "Error: note_id is required to read a note.";
+      }
+
+      const { data, error } = await ctx.supabase
+        .from("memories")
+        .select("id, text, tags, agent, created_at")
+        .eq("id", noteId)
+        .eq("user_id", ctx.userId)
+        .single();
+
+      if (error) {
+        console.error("[brainManageNotes] read error:", error.message);
+        return `Error reading note: ${error.message}`;
+      }
+      if (!data) {
+        return `Note ${noteId} not found.`;
+      }
+
+      const tagStr = data.tags?.length ? `\nTags: ${data.tags.join(", ")}` : "";
+      return `**Note ${data.id}** (${data.created_at})${tagStr}\nAgent: ${data.agent || "\u2014"}\n\n${data.text}`;
+    }
+
+    // ── Update a note ──
+    case "update": {
+      if (!noteId) {
+        return "Error: note_id is required to update a note.";
+      }
+      if (!content_) {
+        return "Error: content is required to update a note.";
+      }
+
+      const updatePayload: Record<string, unknown> = { text: content_ };
+      if (tags) {
+        updatePayload.tags = tags;
+      }
+
+      const { error } = await ctx.supabase
+        .from("memories")
+        .update(updatePayload)
+        .eq("id", noteId)
+        .eq("user_id", ctx.userId);
+
+      if (error) {
+        console.error("[brainManageNotes] update error:", error.message);
+        return `Error updating note: ${error.message}`;
+      }
+
+      return `Note ${noteId} updated successfully.`;
+    }
+
+    // ── Delete a note ──
+    case "delete": {
+      if (!noteId) {
+        return "Error: note_id is required to delete a note.";
+      }
+
+      const { error } = await ctx.supabase
+        .from("memories")
+        .delete()
+        .eq("id", noteId)
+        .eq("user_id", ctx.userId);
+
+      if (error) {
+        console.error("[brainManageNotes] delete error:", error.message);
+        return `Error deleting note: ${error.message}`;
+      }
+
+      return `Note ${noteId} deleted successfully.`;
+    }
+
+    // ── AI-assisted edit ──
+    case "ai_edit": {
+      if (!noteId) {
+        return "Error: note_id is required for ai_edit.";
+      }
+      if (!instruction) {
+        return "Error: instruction is required for ai_edit (e.g. 'make paragraph 2 more concise').";
+      }
+
+      // 1. Read the existing note
+      const { data: existing, error: readErr } = await ctx.supabase
+        .from("memories")
+        .select("id, text, tags")
+        .eq("id", noteId)
+        .eq("user_id", ctx.userId)
+        .single();
+
+      if (readErr) {
+        console.error("[brainManageNotes] ai_edit read error:", readErr.message);
+        return `Error reading note for AI edit: ${readErr.message}`;
+      }
+      if (!existing) {
+        return `Note ${noteId} not found.`;
+      }
+
+      const noteText = existing.text || "";
+
+      // 2. Call OpenClaw API to apply the edit
+      const openclawUrl = process.env.OPENCLAW_API_URL;
+      const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
+      const openclawModel = process.env.OPENCLAW_MODEL || "anthropic/claude-3.5-sonnet";
+
+      if (!openclawUrl || !openclawToken) {
+        return "Error: OpenClaw API is not configured (OPENCLAW_API_URL / OPENCLAW_AUTH_TOKEN).";
+      }
+
+      let editedText: string;
+      try {
+        const res = await fetch(openclawUrl + "/chat/completions", {
+          method: "POST",
+          headers: {
+            "Authorization": "Bearer " + openclawToken,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            model: openclawModel,
+            messages: [
+              {
+                role: "system",
+                content:
+                  "You are a writing assistant. Modify the given note according to the instruction. Return ONLY the modified text.",
+              },
+              {
+                role: "user",
+                content: `Note content:\n${noteText}\n\nInstruction: ${instruction}`,
+              },
+            ],
+            stream: false,
+            max_tokens: 4096,
+            temperature: 0.3,
+          }),
+          signal: AbortSignal.timeout(30_000),
+        });
+
+        if (!res.ok) {
+          const body = await res.text().catch(() => "");
+          console.error("[brainManageNotes] ai_edit API error:", res.status, body);
+          return `Error: AI editing failed (HTTP ${res.status}).`;
+        }
+
+        const json = await res.json();
+        editedText = json.choices?.[0]?.message?.content?.trim();
+
+        if (!editedText) {
+          return "Error: AI returned an empty response. The note was not modified.";
+        }
+      } catch (err) {
+        console.error("[brainManageNotes] ai_edit fetch error:", err);
+        return `Error: AI editing request failed \u2014 ${err instanceof Error ? err.message : "unknown error"}.`;
+      }
+
+      // 3. Save the edited version back
+      const { error: saveErr } = await ctx.supabase
+        .from("memories")
+        .update({ text: editedText })
+        .eq("id", noteId)
+        .eq("user_id", ctx.userId);
+
+      if (saveErr) {
+        console.error("[brainManageNotes] ai_edit save error:", saveErr.message);
+        return `AI edit succeeded but failed to save: ${saveErr.message}\n\nEdited content:\n${editedText}`;
+      }
+
+      return `Note ${noteId} updated via AI edit.\n\n**Instruction applied:** ${instruction}\n\n**Updated content:**\n${editedText}`;
+    }
+
+    default:
+      return `Unknown action: "${action}". Valid actions: list, create, read, update, delete, ai_edit.`;
   }
 }
 
