@@ -1116,7 +1116,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
         return (
           <>
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto scrollbar-hide">
               <div className="p-3 space-y-2.5">
                 {activityLoading && (
                   <div className="space-y-2">

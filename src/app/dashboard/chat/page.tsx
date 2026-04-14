@@ -115,9 +115,9 @@ function ChatPageInner() {
           so the float effect comes purely from the brighter border + rounded corners. */}
       {!chatIsEmpty && (
         <div
-          className="shrink-0 mt-2 mb-2 mr-3 ml-2 rounded-xl border border-[rgba(255,255,255,0.18)] bg-[#1a1a1a] transition-[width] duration-300 ease-out relative overflow-hidden"
+          className="shrink-0 mt-2 mb-4 mr-4 ml-2 rounded-xl border border-[rgba(255,255,255,0.18)] bg-[#1a1a1a] transition-[width] duration-300 ease-out relative overflow-hidden"
           style={{
-            width: sidebarCollapsed ? 36 : builderActive ? "50%" : 350,
+            width: sidebarCollapsed ? 36 : builderActive ? "50%" : 300,
           }}
         >
           {sidebarCollapsed ? (

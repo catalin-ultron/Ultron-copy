@@ -31,6 +31,10 @@ h1, h2, h3, h4, h5, h6 {
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
 
+/* Hide scrollbar utility — content still scrolls, just no visible track/thumb */
+.scrollbar-hide { scrollbar-width: none; -ms-overflow-style: none; }
+.scrollbar-hide::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
 @layer components {
 
   /* --- Cards --- */
