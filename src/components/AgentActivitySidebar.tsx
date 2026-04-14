@@ -920,12 +920,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   // Re-fetch artifacts whenever a sandbox task tool ends (covers Realtime gaps)
   useEffect(() => {
     if (!workspaceCode) return;
+    const wc = workspaceCode; // capture narrowed non-null for the closure
     const SANDBOX_TOOLS = new Set(["code_task", "research_task", "data_task", "deploy_task", "multi_agent_task", "complex_execution"]);
     function onToolEvent(e: Event) {
       const event = (e as CustomEvent).detail as ChatToolEvent;
       if (event.phase === "end" && SANDBOX_TOOLS.has(event.name)) {
         // Short delay so the DB write propagates before we fetch
-        setTimeout(() => fetchArtifacts(workspaceCode), 2000);
+        setTimeout(() => fetchArtifacts(wc), 2000);
       }
     }
     window.addEventListener("ultron:chat-tool-event", onToolEvent);

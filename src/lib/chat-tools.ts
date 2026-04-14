@@ -3740,6 +3740,7 @@ ${progressLine}${githubLine}${contextHandoff}`;
       }
     }
     case "brain_manage_notes": {
+      if (!ctx) return "Internal error: no database context for brain notes.";
       return brainManageNotes(ctx, args);
     }
     case "brain_search_files":

@@ -159,7 +159,7 @@ export async function listSenderGroups(
     .order("created_at", { ascending: false });
   if (error) throw new Error(`Failed to list groups: ${error.message}`);
   return (data || []).map((g: Record<string, unknown>) => ({
-    ...(g as SenderGroup),
+    ...(g as unknown as SenderGroup),
     item_count:
       (g.sender_group_items as { count: number }[] | undefined)?.[0]?.count ?? 0,
   }));
@@ -288,9 +288,9 @@ export async function matchSenderToGroups(
   }
 
   const result: GroupMatch[] = [];
-  for (const b of byGroup.values()) {
+  byGroup.forEach((b) => {
     if (b.match && !b.excluded) result.push(b.match);
-  }
+  });
   return result;
 }
 
