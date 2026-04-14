@@ -254,7 +254,7 @@ export default function BrainGraph() {
         className="snap-start shrink-0 w-[220px] h-[180px] cursor-pointer rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all flex flex-col overflow-hidden">
         <div className="h-[72px] bg-[rgba(255,255,255,0.03)] border-b border-[rgba(255,255,255,0.06)] flex items-center justify-center relative shrink-0">
           <IconComponent className="w-7 h-7 text-[rgba(255,255,255,0.2)]" />
-          {ext && <span className="absolute top-2.5 right-2.5 text-[8px] px-1.5 py-0.5 rounded border border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-medium">{ext}</span>}
+          {ext && <span className="absolute top-2.5 right-2.5 text-[10px] px-1.5 py-0.5 rounded border border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-medium">{ext}</span>}
         </div>
         <div className="p-4 flex flex-col flex-1 min-h-0">
           <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 flex-1">{file.name}</p>
@@ -274,7 +274,7 @@ export default function BrainGraph() {
         className="snap-start shrink-0 w-[220px] h-[180px] cursor-pointer rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all flex flex-col overflow-hidden">
         <div className="h-[72px] bg-[rgba(255,255,255,0.03)] border-b border-[rgba(255,255,255,0.06)] flex flex-col items-center justify-center gap-2 px-4 shrink-0">
           <FileText className="w-5 h-5 text-[rgba(255,255,255,0.2)]" />
-          <p className="text-[9px] text-[rgba(255,255,255,0.5)] uppercase tracking-widest font-medium">{doc.status}</p>
+          <p className="text-[10px] text-[rgba(255,255,255,0.5)] uppercase tracking-widest font-medium">{doc.status}</p>
         </div>
         <div className="p-4 flex flex-col flex-1 min-h-0">
           <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 flex-1">{doc.title}</p>
@@ -584,6 +584,7 @@ export default function BrainGraph() {
               }}
               onDelete={(docId) => setBrainDocuments(prev => prev.filter(d => d.id !== docId))}
               onUpdateDocument={(updated) => setBrainDocuments(prev => prev.map(d => d.id === updated.id ? updated : d))}
+              onDocumentClick={(doc) => { setDrillView(null); setActiveView({ type: "agreement", doc }); }}
               uploading={docUploading}
             />
           </div>
@@ -719,7 +720,7 @@ export default function BrainGraph() {
 
         {/* Recent Notes */}
         {showNotes && (
-          <div className="mb-8">
+          <div className="mb-8 min-w-0">
             <SectionHeader title="Recent Notes" onSeeAll={() => setDrillView("notes")} hasItems={notes.length > 0} />
             {notes.length === 0 ? (
               <EmptyState icon={<PencilLine className="w-6 h-6 text-[rgba(255,255,255,0.25)] group-hover:text-white transition-colors" />}
@@ -736,7 +737,7 @@ export default function BrainGraph() {
 
         {/* Memories */}
         {showMemories && (
-          <div className="mb-8">
+          <div className="mb-8 min-w-0">
             <SectionHeader title="Memories" onSeeAll={() => setDrillView("memories")} hasItems={filteredMemories.length > 0} />
             {memoriesLoading ? (
               <div className="flex items-center justify-center h-20"><Loader2 className="w-5 h-5 text-[rgba(255,255,255,0.3)] animate-spin" /></div>
@@ -754,7 +755,7 @@ export default function BrainGraph() {
 
         {/* Files */}
         {showFiles && (
-          <div className="mb-8">
+          <div className="mb-8 min-w-0">
             <SectionHeader title="Files" onSeeAll={() => setDrillView("files")} hasItems={brainFiles.length > 0} />
             {brainFiles.length === 0 ? (
               <EmptyState icon={<Upload className="w-6 h-6 text-[rgba(255,255,255,0.25)] group-hover:text-white transition-colors" />}
@@ -771,7 +772,7 @@ export default function BrainGraph() {
 
         {/* Agreements */}
         {showDocuments && (
-          <div className="mb-8">
+          <div className="mb-8 min-w-0">
             <SectionHeader title="Agreements" onSeeAll={() => setDrillView("documents")} hasItems={brainDocuments.length > 0} />
             {brainDocuments.length === 0 ? (
               <EmptyState icon={<FilePlus className="w-7 h-7 text-[rgba(255,255,255,0.25)] group-hover:text-white transition-colors" />}
