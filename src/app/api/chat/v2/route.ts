@@ -706,6 +706,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "brain_search_files", "brain_list_files", "brain_manage_notes",
       // Sharing — user may say "share this" / "send a link" on any resource
       "share_create", "share_list", "share_revoke", "share_stats",
+      // Email automation — sender groups + history + pending queue
+      "email_groups_manage", "email_automation_history", "email_pending_actions",
     ]);
 
     // Category → tool names mapping for context-based inclusion

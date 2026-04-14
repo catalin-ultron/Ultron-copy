@@ -19,6 +19,10 @@ import { generateAgreementPDF, getTemplateContent, listTemplates } from "@/lib/a
 import type { TemplateVariables } from "@/lib/agreement-pdf";
 import { BRAIN_FILE_TOOLS, executeBrainFileTool } from "@/lib/brain-tools";
 import { SHARING_TOOLS, executeSharingTool } from "@/lib/sharing-tools";
+import {
+  EMAIL_AUTOMATION_TOOLS,
+  executeEmailAutomationTool,
+} from "@/lib/email-automation-tools";
 // Content rendering uses dynamic import: @/lib/content-renderer
 
 // ─── Context passed to tool executors ────────────────────────────────────────
@@ -1925,6 +1929,8 @@ export const CHAT_TOOLS = [
   ...BRAIN_FILE_TOOLS,
   // ── Sharing ──
   ...SHARING_TOOLS,
+  // ── Email automation (sender groups, history log, pending queue) ──
+  ...EMAIL_AUTOMATION_TOOLS,
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -2209,6 +2215,25 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return "Revoking share link";
     case "share_stats":
       return "Fetching share analytics";
+    case "email_groups_manage": {
+      const a = (args.action as string) || "list";
+      if (a === "list") return "Listing sender groups";
+      if (a === "create") return `Creating sender group "${(args.name as string) || ""}"`;
+      if (a === "add_sender") return `Adding sender to group`;
+      if (a === "remove_sender") return "Removing sender from group";
+      if (a === "delete_group") return "Deleting sender group";
+      if (a === "test_sender") return `Testing sender "${(args.from as string) || ""}"`;
+      return "Managing sender groups";
+    }
+    case "email_automation_history":
+      return "Reviewing automation history";
+    case "email_pending_actions": {
+      const a = (args.action as string) || "list";
+      if (a === "list") return "Listing pending email actions";
+      if (a === "approve") return "Approving pending action";
+      if (a === "cancel") return "Cancelling pending action";
+      return "Managing pending actions";
+    }
     default:
       return name;
   }
@@ -3668,6 +3693,11 @@ ${progressLine}${githubLine}${contextHandoff}`;
     case "share_revoke":
     case "share_stats": {
       return executeSharingTool(name, args, ctx);
+    }
+    case "email_groups_manage":
+    case "email_automation_history":
+    case "email_pending_actions": {
+      return executeEmailAutomationTool(name, args, ctx);
     }
     default:
       return `Unknown tool: ${name}`;
