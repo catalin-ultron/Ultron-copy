@@ -492,9 +492,21 @@ export async function POST(req: Request) {
             .order("created_at", { ascending: true })
         : historyResultRaw;
 
-    const [integrationsResult, googleTokenResult] = await Promise.all([
+    const [integrationsResult, googleTokenResult, brainInventory] = await Promise.all([
       adminDb.from("integrations").select("provider, status, metadata").eq("user_id", userId),
       adminDb.from("google_tokens").select("google_email").eq("user_id", userId).order("updated_at", { ascending: false }).limit(1),
+      // Lightweight Brain inventory (counts only, ~40 tokens) so Ultron knows
+      // the corpus exists without us pre-loading filenames or note bodies.
+      // Best-effort: never fails the chat turn if it errors.
+      (async () => {
+        try {
+          const { getBrainInventorySummary } = await import("@/lib/knowledge/brain-inventory");
+          return await getBrainInventorySummary(adminDb, userId);
+        } catch (err) {
+          console.warn("[Chat v2] Brain inventory summary failed (non-fatal):", err);
+          return { files: null, notes: null };
+        }
+      })(),
     ]);
 
     // Collect brain_file_ids referenced across the whole conversation so we
@@ -617,6 +629,14 @@ export async function POST(req: Request) {
     // Files dropped into this conversation (auto-ingested to Brain)
     if (brainFilesContext) {
       systemPrompt += brainFilesContext;
+    }
+
+    // Brain inventory (counts only) — tells Ultron the corpus exists so it
+    // knows to reach for brain_search_files / search_memories proactively.
+    // Skipped entirely for new users with empty Brain to avoid noise.
+    if (brainInventory && (brainInventory.files || brainInventory.notes)) {
+      const { formatBrainInventoryBlock } = await import("@/lib/knowledge/brain-inventory");
+      systemPrompt += formatBrainInventoryBlock(brainInventory);
     }
 
     // Inject selected GitHub repo context
