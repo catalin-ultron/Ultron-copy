@@ -46,11 +46,105 @@ async function redditFetchOnce(url: string): Promise<Response> {
   });
 }
 
+/**
+ * Fetch a Reddit .json URL through a Browserbase session with residential
+ * proxies enabled. This is the workaround for datacenter IP blocks: we open
+ * the URL inside a real browser on a residential IP, grab the <pre> body
+ * (which is raw JSON when you hit /...json), and parse it.
+ */
+async function redditFetchViaBrowserbase(url: string): Promise<unknown> {
+  if (!process.env.BROWSERBASE_API_KEY || !process.env.BROWSERBASE_PROJECT_ID) {
+    throw new Error(
+      "Reddit blocked the direct request and Browserbase credentials are not configured " +
+        "(BROWSERBASE_API_KEY / BROWSERBASE_PROJECT_ID). Cannot fall back to proxy fetch."
+    );
+  }
+
+  const { default: Browserbase } = await import("@browserbasehq/sdk");
+  const { chromium } = await import(/* webpackIgnore: true */ "playwright-core");
+
+  const bb = new Browserbase({ apiKey: process.env.BROWSERBASE_API_KEY! });
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const session = (await bb.sessions.create({
+    projectId: process.env.BROWSERBASE_PROJECT_ID!,
+    timeout: 60,
+    proxies: true, // residential proxy — routes around Reddit's datacenter IP blocks
+    browserSettings: {
+      blockAds: true,
+      solveCaptchas: true,
+    },
+    userMetadata: {
+      source: "ultron-reddit-fallback",
+    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } as any)) as unknown as { id: string; connectUrl: string };
+
+  const browser = await chromium.connectOverCDP(session.connectUrl);
+  try {
+    const context = browser.contexts()[0] || (await browser.newContext());
+    const page = context.pages()[0] || (await context.newPage());
+
+    const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30000 });
+    const status = resp?.status() ?? 0;
+
+    if (status === 403 || status === 429) {
+      throw new Error(
+        `Reddit blocked even the residential-proxy request (HTTP ${status}). ` +
+          `Try again in a moment — the proxy IP may have been rate-limited.`
+      );
+    }
+    if (status >= 400) {
+      throw new Error(`Reddit proxy fetch error: HTTP ${status}`);
+    }
+
+    // Chrome renders .json endpoints as raw text inside a <pre>. innerText of
+    // body is the full JSON string.
+    const raw = await page.evaluate(() => {
+      const pre = document.querySelector("pre");
+      if (pre) return (pre as HTMLElement).innerText || pre.textContent || "";
+      return document.body.innerText || document.body.textContent || "";
+    });
+
+    const trimmed = (raw || "").trim();
+    if (!trimmed) {
+      throw new Error("Reddit proxy fetch returned empty body");
+    }
+
+    try {
+      return JSON.parse(trimmed);
+    } catch (err) {
+      // If we got HTML back (login wall etc.), surface that explicitly.
+      if (trimmed.startsWith("<")) {
+        throw new Error(
+          "Reddit returned HTML (login wall or block page) instead of JSON via proxy"
+        );
+      }
+      throw new Error(
+        `Reddit proxy fetch returned non-JSON body: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  } finally {
+    await browser.close().catch(() => {});
+    try {
+      await bb.sessions.update(session.id, {
+        projectId: process.env.BROWSERBASE_PROJECT_ID!,
+        status: "REQUEST_RELEASE",
+      });
+    } catch {
+      // non-fatal
+    }
+  }
+}
+
 async function redditFetch(url: string): Promise<unknown> {
-  let res: Response;
+  let res: Response | null = null;
+  let networkErr: unknown = null;
+
   try {
     res = await redditFetchOnce(url);
   } catch (err) {
+    networkErr = err;
     // Network error / timeout — try old.reddit.com once before giving up.
     const fallback = url.replace(
       /^https?:\/\/(?:www\.)?reddit\.com/i,
@@ -59,22 +153,17 @@ async function redditFetch(url: string): Promise<unknown> {
     if (fallback !== url) {
       try {
         res = await redditFetchOnce(fallback);
-      } catch (err2) {
-        throw new Error(
-          `Reddit request failed (network): ${err2 instanceof Error ? err2.message : String(err2)}`
-        );
+        networkErr = null;
+      } catch {
+        // keep networkErr for potential Browserbase fallback below
       }
-    } else {
-      throw new Error(
-        `Reddit request failed (network): ${err instanceof Error ? err.message : String(err)}`
-      );
     }
   }
 
   // On 403/429 from www.reddit.com, retry once against old.reddit.com — it
   // historically rate-limits less aggressively and accepts traffic that www
   // rejects from datacenter IPs.
-  if ((res.status === 403 || res.status === 429) && /\/\/(?:www\.)?reddit\.com/i.test(url)) {
+  if (res && (res.status === 403 || res.status === 429) && /\/\/(?:www\.)?reddit\.com/i.test(url)) {
     const fallback = url.replace(
       /^https?:\/\/(?:www\.)?reddit\.com/i,
       "https://old.reddit.com"
@@ -90,16 +179,37 @@ async function redditFetch(url: string): Promise<unknown> {
     }
   }
 
-  if (!res.ok) {
-    if (res.status === 429) {
-      throw new Error("Reddit rate limit hit (HTTP 429). Try again in a minute.");
-    }
-    if (res.status === 403) {
+  // Direct + old.reddit.com both failed with a block or network error:
+  // fall through to Browserbase residential-proxy fetch. This is the
+  // reliable workaround when our egress IP is on Reddit's blocklist.
+  const isBlocked = res && (res.status === 403 || res.status === 429);
+  const isNetworkError = !res && networkErr;
+  if (isBlocked || isNetworkError) {
+    try {
+      return await redditFetchViaBrowserbase(url);
+    } catch (bbErr) {
+      if (isBlocked && res) {
+        throw new Error(
+          `Reddit blocked the request (HTTP ${res.status}) and Browserbase fallback failed: ${
+            bbErr instanceof Error ? bbErr.message : String(bbErr)
+          }`
+        );
+      }
       throw new Error(
-        "Reddit blocked the request (HTTP 403) — our server IP is likely flagged. " +
-          "Authenticated API access or a proxy is required to fetch this content."
+        `Reddit request failed (network) and Browserbase fallback failed: ${
+          bbErr instanceof Error ? bbErr.message : String(bbErr)
+        }`
       );
     }
+  }
+
+  if (!res) {
+    throw new Error(
+      `Reddit request failed (network): ${networkErr instanceof Error ? networkErr.message : String(networkErr)}`
+    );
+  }
+
+  if (!res.ok) {
     if (res.status === 404) {
       throw new Error(`Reddit: not found (HTTP 404) at ${res.url}`);
     }
