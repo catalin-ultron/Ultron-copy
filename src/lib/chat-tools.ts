@@ -15,6 +15,8 @@ import { runSkillMission } from "@/lib/skills/engine";
 import type { SkillProgressCallback } from "@/lib/skills/engine";
 import { getSkillRoutes } from "@/lib/skills/registry";
 import { refreshGoogleToken } from "@/lib/google";
+import { generateAgreementPDF, getTemplateContent, listTemplates } from "@/lib/agreement-pdf";
+import type { TemplateVariables } from "@/lib/agreement-pdf";
 // Content rendering uses dynamic import: @/lib/content-renderer
 
 // ─── Context passed to tool executors ────────────────────────────────────────
@@ -1806,11 +1808,15 @@ export const CHAT_TOOLS = [
         properties: {
           action: {
             type: "string",
-            enum: ["list", "create", "send", "status", "create_for_deal"],
+            enum: [
+              "list", "create", "send", "status", "create_for_deal",
+              "generate", "generate_and_send", "remind", "void",
+              "bulk_send", "download",
+            ],
             description:
-              "Action: list (all agreements), create (new draft), send (send for signing), status (check signing progress), create_for_deal (create linked to a deal)",
+              "Action: list (all agreements), create (new draft), send (send for signing), status (check signing progress), create_for_deal (create linked to a deal), generate (create PDF from content/template + create agreement), generate_and_send (generate + create + send in one step), remind (send reminder to unsigned signers), void (cancel/expire agreement), bulk_send (create agreements for multiple recipients), download (get signed document URL)",
           },
-          agreement_id: { type: "string", description: "Agreement ID (for send, status)" },
+          agreement_id: { type: "string", description: "Agreement ID (for send, status, remind, void, download)" },
           deal_id: { type: "string", description: "Deal ID to link agreement to" },
           title: { type: "string", description: "Agreement title" },
           file_name: { type: "string", description: "File name for the agreement" },
@@ -1820,7 +1826,26 @@ export const CHAT_TOOLS = [
             description:
               'JSON array of recipients, e.g. [{"name":"John","email":"john@example.com","role":"signer"}]',
           },
-          filter_status: { type: "string", description: "Filter by status: draft, pending, completed" },
+          filter_status: { type: "string", description: "Filter by status: draft, pending, completed, expired" },
+          content: {
+            type: "string",
+            description:
+              "Full agreement text content for PDF generation (for generate/generate_and_send). Sections separated by double newlines. Section headers in ALL CAPS.",
+          },
+          template: {
+            type: "string",
+            enum: ["nda", "consulting", "service", "freelance"],
+            description:
+              "Built-in template name. If provided, content is generated from this template with variables filled in. Available: nda, consulting, service, freelance.",
+          },
+          variables: {
+            type: "string",
+            description:
+              'JSON object of template variables: party_a, party_b, company_a, company_b, effective_date, duration, amount, scope, jurisdiction, payment_terms. E.g. {"party_a":"John Doe","company_a":"Acme Inc","amount":"$5,000"}',
+          },
+          company_name: { type: "string", description: "Company name for PDF branding/footer" },
+          void_reason: { type: "string", description: "Reason for voiding (optional, for void action)" },
+          notify: { type: "string", enum: ["true", "false"], description: "Whether to notify recipients (for void/remind). Defaults to true." },
         },
         required: ["action"],
       },
@@ -2082,8 +2107,14 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
     case "crm_manage_agreements": {
       const action = args.action as string || "list";
       if (action === "create" || action === "create_for_deal") return "Creating agreement";
+      if (action === "generate") return "Generating agreement PDF";
+      if (action === "generate_and_send") return "Generating & sending agreement";
       if (action === "send") return "Sending agreement for signing";
       if (action === "status") return "Checking agreement status";
+      if (action === "remind") return "Sending signing reminder";
+      if (action === "void") return "Voiding agreement";
+      if (action === "bulk_send") return "Creating bulk agreements";
+      if (action === "download") return "Getting agreement document";
       return "Listing agreements";
     }
     case "code_task":
@@ -5734,7 +5765,526 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     return lines.join("\n\n");
   }
 
-  return `Unknown action: ${action}. Available: list, create, create_for_deal, send, status.`;
+  // ── Generate: create PDF from content or template, upload, create agreement ──
+  if (action === "generate" || action === "generate_and_send") {
+    const title = (args.title as string) || "Untitled Agreement";
+    const dealId = (args.deal_id as string) || null;
+    const companyName = (args.company_name as string) || undefined;
+    const templateName = args.template as string;
+
+    // Parse template variables if provided
+    let variables: TemplateVariables = {};
+    if (args.variables) {
+      try { variables = JSON.parse(args.variables as string); } catch { /* ignore */ }
+    }
+
+    // Get content: from template or from direct content param
+    let content = args.content as string;
+    if (templateName) {
+      const tmpl = getTemplateContent(templateName, variables);
+      if (!tmpl) {
+        return `Error: Unknown template "${templateName}". Available templates: ${listTemplates().join(", ")}`;
+      }
+      content = tmpl;
+    }
+    if (!content) {
+      return `Error: Provide either "content" (the full agreement text) or "template" (one of: ${listTemplates().join(", ")}).`;
+    }
+
+    // Parse recipients
+    let recipients: any[] = [];
+    if (args.recipients) {
+      try { recipients = JSON.parse(args.recipients as string); } catch { /* ignore */ }
+    }
+
+    // If for a deal and no recipients, use deal contact
+    if (dealId && recipients.length === 0) {
+      const { data: deal } = await ctx.supabase
+        .from("deals")
+        .select("company, contact_name, contact_email")
+        .eq("id", dealId)
+        .eq("user_id", ctx.userId)
+        .single();
+      if (deal?.contact_email) {
+        recipients = [{ name: deal.contact_name || "", email: deal.contact_email, role: "signer" }];
+      }
+    }
+
+    const signerNames = recipients
+      .filter((r: any) => r.role === "signer" || !r.role)
+      .map((r: any) => r.name || r.email);
+
+    // Set effective date in variables
+    if (!variables.effective_date) {
+      variables.effective_date = new Date().toLocaleDateString("en-US", {
+        year: "numeric", month: "long", day: "numeric",
+      });
+    }
+
+    // Generate PDF
+    let pdfBuffer: Buffer;
+    try {
+      pdfBuffer = await generateAgreementPDF({
+        title,
+        content,
+        date: variables.effective_date,
+        signerNames,
+        companyName,
+      });
+    } catch (err: any) {
+      return `Error generating PDF: ${err.message}`;
+    }
+
+    // Upload to Supabase Storage
+    const fileName = (args.file_name as string) || `${title.replace(/[^a-zA-Z0-9]/g, "_")}.pdf`;
+    const storagePath = `agreements/${ctx.userId}/${Date.now()}_${fileName}`;
+
+    const { error: uploadErr } = await ctx.supabase.storage
+      .from("canvas-exports")
+      .upload(storagePath, pdfBuffer, {
+        contentType: "application/pdf",
+        upsert: false,
+      });
+
+    if (uploadErr) return `Error uploading PDF: ${uploadErr.message}`;
+
+    // Create agreement record
+    const { data: agreement, error: createErr } = await ctx.supabase
+      .from("agreements")
+      .insert({
+        user_id: ctx.userId,
+        title,
+        file_name: fileName,
+        file_path: storagePath,
+        file_size: pdfBuffer.length,
+        deal_id: dealId,
+        status: action === "generate_and_send" ? "pending" : "draft",
+      })
+      .select()
+      .single();
+
+    if (createErr) return `Error creating agreement: ${createErr.message}`;
+
+    // Add recipients
+    if (recipients.length > 0) {
+      const rows = recipients.map((r: any, i: number) => ({
+        agreement_id: agreement.id,
+        email: (r.email || "").toLowerCase().trim(),
+        name: r.name || "",
+        role: r.role || "signer",
+        signing_order: i,
+      }));
+      await ctx.supabase.from("agreement_recipients").insert(rows);
+    }
+
+    // Audit log
+    await ctx.supabase.from("agreement_audit_logs").insert({
+      agreement_id: agreement.id,
+      event_type: action === "generate_and_send" ? "GENERATED_AND_SENT" : "GENERATED",
+      data: { title, template: templateName || "custom", deal_id: dealId, pdf_size: pdfBuffer.length },
+      user_id: ctx.userId,
+    });
+
+    // For generate_and_send, also trigger the send API to deliver emails
+    if (action === "generate_and_send" && recipients.length > 0) {
+      // Fetch the created recipients to get their tokens for signing URLs
+      const { data: createdRecipients } = await ctx.supabase
+        .from("agreement_recipients")
+        .select("id, name, email, role, token, signing_status")
+        .eq("agreement_id", agreement.id);
+
+      const signers = (createdRecipients || []).filter((r: any) => r.role === "signer");
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
+
+      // Send emails via Brevo
+      let emailsSent = 0;
+      const brevoKey = process.env.BREVO_API_KEY;
+      if (brevoKey) {
+        for (const signer of signers) {
+          const signingUrl = `${appUrl}/sign/${signer.token}`;
+          try {
+            const emailRes = await fetch("https://api.brevo.com/v3/smtp/email", {
+              method: "POST",
+              headers: { "api-key": brevoKey, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                sender: { name: "Ultron", email: "noreply@51ultron.com" },
+                to: [{ email: signer.email, name: signer.name || signer.email }],
+                subject: `Signature requested: ${title}`,
+                htmlContent: buildAgreementEmail(signer.name || signer.email, title, signingUrl),
+                tags: ["agreement", "signing-request", "auto-generated"],
+              }),
+            });
+            if (emailRes.ok) {
+              emailsSent++;
+              await ctx.supabase
+                .from("agreement_recipients")
+                .update({ send_status: "sent" })
+                .eq("id", signer.id);
+            }
+          } catch { /* continue */ }
+        }
+      }
+
+      const signerLines = signers.map((s: any) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
+
+      return `Agreement "${title}" generated, created, and sent for signing!\n\nPDF: ${fileName} (${(pdfBuffer.length / 1024).toFixed(1)} KB)\nTemplate: ${templateName || "custom content"}\nRecipients: ${signers.length} signer(s)\nEmails sent: ${emailsSent}/${signers.length}\n\nSigning links:\n${signerLines.join("\n")}\n\nAgreement ID: ${agreement.id}`;
+    }
+
+    const recipientInfo = recipients.length > 0
+      ? `\nRecipients: ${recipients.map((r: any) => r.email).join(", ")}`
+      : "\nNo recipients added yet.";
+    const dealInfo = dealId ? `\nLinked to deal: ${dealId.slice(0, 8)}` : "";
+
+    return `Agreement "${title}" generated and created as draft!\n\nPDF: ${fileName} (${(pdfBuffer.length / 1024).toFixed(1)} KB)\nTemplate: ${templateName || "custom content"}${recipientInfo}${dealInfo}\n\nAgreement ID: ${agreement.id}\nNext: Use action "send" to send for signing, or "generate_and_send" to do it all at once.`;
+  }
+
+  // ── Remind: send reminder email to unsigned signers ──
+  if (action === "remind") {
+    const agreementId = args.agreement_id as string;
+    if (!agreementId) return "Error: agreement_id is required for remind action.";
+
+    const { data: agreement } = await ctx.supabase
+      .from("agreements")
+      .select("id, title, status, agreement_recipients(id, name, email, role, token, signing_status)")
+      .eq("id", agreementId)
+      .eq("user_id", ctx.userId)
+      .single();
+
+    if (!agreement) return "Error: Agreement not found.";
+    if (agreement.status !== "pending") return `Error: Agreement is "${agreement.status}". Reminders can only be sent for pending agreements.`;
+
+    const unsigned = (agreement.agreement_recipients || []).filter(
+      (r: any) => r.role === "signer" && r.signing_status !== "signed"
+    );
+
+    if (unsigned.length === 0) return "All signers have already signed this agreement.";
+
+    const brevoKey = process.env.BREVO_API_KEY;
+    if (!brevoKey) return "Error: Email service not configured (BREVO_API_KEY missing).";
+
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
+    let sent = 0;
+
+    for (const signer of unsigned) {
+      const signingUrl = `${appUrl}/sign/${signer.token}`;
+      try {
+        const res = await fetch("https://api.brevo.com/v3/smtp/email", {
+          method: "POST",
+          headers: { "api-key": brevoKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sender: { name: "Ultron", email: "noreply@51ultron.com" },
+            to: [{ email: signer.email, name: signer.name || signer.email }],
+            subject: `Reminder: Please sign "${agreement.title}"`,
+            htmlContent: buildReminderEmail(signer.name || signer.email, agreement.title, signingUrl),
+            tags: ["agreement", "signing-reminder"],
+          }),
+        });
+        if (res.ok) sent++;
+      } catch { /* continue */ }
+    }
+
+    await ctx.supabase.from("agreement_audit_logs").insert({
+      agreement_id: agreementId,
+      event_type: "REMINDER_SENT",
+      data: { unsigned_count: unsigned.length, emails_sent: sent },
+      user_id: ctx.userId,
+    });
+
+    return `Reminder sent to ${sent}/${unsigned.length} unsigned signer(s) for "${agreement.title}":\n${unsigned.map((s: any) => `• ${s.name || s.email}`).join("\n")}`;
+  }
+
+  // ── Void: cancel / expire agreement ──
+  if (action === "void") {
+    const agreementId = args.agreement_id as string;
+    if (!agreementId) return "Error: agreement_id is required for void action.";
+
+    const { data: agreement } = await ctx.supabase
+      .from("agreements")
+      .select("id, title, status, agreement_recipients(id, name, email, role, token, signing_status)")
+      .eq("id", agreementId)
+      .eq("user_id", ctx.userId)
+      .single();
+
+    if (!agreement) return "Error: Agreement not found.";
+    if (agreement.status === "expired") return "This agreement is already voided/expired.";
+    if (agreement.status === "completed") return "Cannot void a completed agreement — all parties have already signed.";
+
+    const voidReason = (args.void_reason as string) || "Voided by sender";
+    const shouldNotify = (args.notify as string) !== "false";
+
+    // Update status to expired
+    await ctx.supabase
+      .from("agreements")
+      .update({ status: "expired" })
+      .eq("id", agreementId);
+
+    await ctx.supabase.from("agreement_audit_logs").insert({
+      agreement_id: agreementId,
+      event_type: "VOIDED",
+      data: { reason: voidReason, previous_status: agreement.status },
+      user_id: ctx.userId,
+    });
+
+    // Notify recipients if requested
+    if (shouldNotify) {
+      const brevoKey = process.env.BREVO_API_KEY;
+      if (brevoKey) {
+        const recipients = (agreement.agreement_recipients || []).filter(
+          (r: any) => r.signing_status !== "signed"
+        );
+        for (const r of recipients) {
+          try {
+            await fetch("https://api.brevo.com/v3/smtp/email", {
+              method: "POST",
+              headers: { "api-key": brevoKey, "Content-Type": "application/json" },
+              body: JSON.stringify({
+                sender: { name: "Ultron", email: "noreply@51ultron.com" },
+                to: [{ email: r.email, name: r.name || r.email }],
+                subject: `Agreement "${agreement.title}" has been cancelled`,
+                htmlContent: buildVoidEmail(r.name || r.email, agreement.title, voidReason),
+                tags: ["agreement", "voided"],
+              }),
+            });
+          } catch { /* continue */ }
+        }
+      }
+    }
+
+    return `Agreement "${agreement.title}" has been voided.\nReason: ${voidReason}\nPrevious status: ${agreement.status}\n${shouldNotify ? "Recipients have been notified." : "Recipients were NOT notified."}`;
+  }
+
+  // ── Bulk send: create individual agreements for multiple recipients ──
+  if (action === "bulk_send") {
+    const title = (args.title as string) || "Untitled Agreement";
+    const templateName = args.template as string;
+    const companyName = (args.company_name as string) || undefined;
+    const content = args.content as string;
+
+    let variables: TemplateVariables = {};
+    if (args.variables) {
+      try { variables = JSON.parse(args.variables as string); } catch { /* ignore */ }
+    }
+
+    let recipients: any[] = [];
+    if (args.recipients) {
+      try { recipients = JSON.parse(args.recipients as string); } catch { /* ignore */ }
+    }
+
+    if (recipients.length === 0) return "Error: recipients array is required for bulk_send.";
+    if (recipients.length > 50) return "Error: Maximum 50 recipients for bulk send.";
+
+    // Determine agreement content
+    let agreementContent = content;
+    if (templateName) {
+      const tmpl = getTemplateContent(templateName, variables);
+      if (!tmpl) return `Error: Unknown template "${templateName}". Available: ${listTemplates().join(", ")}`;
+      agreementContent = tmpl;
+    }
+    if (!agreementContent) {
+      return `Error: Provide "content" or "template" for bulk_send.`;
+    }
+
+    if (!variables.effective_date) {
+      variables.effective_date = new Date().toLocaleDateString("en-US", {
+        year: "numeric", month: "long", day: "numeric",
+      });
+    }
+
+    const results: string[] = [];
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
+    const brevoKey = process.env.BREVO_API_KEY;
+
+    for (const r of recipients) {
+      // Personalize variables for each recipient
+      const personalVars = { ...variables, party_b: r.name || r.email, company_b: r.company || "" };
+      let personalContent = agreementContent;
+      if (templateName) {
+        personalContent = getTemplateContent(templateName, personalVars) || agreementContent;
+      }
+
+      // Generate PDF
+      let pdfBuffer: Buffer;
+      try {
+        pdfBuffer = await generateAgreementPDF({
+          title,
+          content: personalContent,
+          date: personalVars.effective_date,
+          signerNames: [r.name || r.email],
+          companyName,
+        });
+      } catch { results.push(`✗ ${r.email} — PDF generation failed`); continue; }
+
+      // Upload
+      const fileName = `${title.replace(/[^a-zA-Z0-9]/g, "_")}_${r.email.split("@")[0]}.pdf`;
+      const storagePath = `agreements/${ctx.userId}/${Date.now()}_${fileName}`;
+      const { error: upErr } = await ctx.supabase.storage
+        .from("canvas-exports")
+        .upload(storagePath, pdfBuffer, { contentType: "application/pdf" });
+      if (upErr) { results.push(`✗ ${r.email} — Upload failed`); continue; }
+
+      // Create agreement
+      const { data: agr, error: crErr } = await ctx.supabase
+        .from("agreements")
+        .insert({
+          user_id: ctx.userId, title: `${title} — ${r.name || r.email}`,
+          file_name: fileName, file_path: storagePath,
+          file_size: pdfBuffer.length, status: "pending",
+        })
+        .select().single();
+      if (crErr) { results.push(`✗ ${r.email} — DB error`); continue; }
+
+      // Add recipient
+      await ctx.supabase.from("agreement_recipients").insert({
+        agreement_id: agr.id,
+        email: (r.email || "").toLowerCase().trim(),
+        name: r.name || "",
+        role: "signer",
+        signing_order: 0,
+      });
+
+      // Get token for signing URL
+      const { data: recip } = await ctx.supabase
+        .from("agreement_recipients")
+        .select("token")
+        .eq("agreement_id", agr.id)
+        .single();
+
+      // Send email
+      if (brevoKey && recip?.token) {
+        const signingUrl = `${appUrl}/sign/${recip.token}`;
+        try {
+          await fetch("https://api.brevo.com/v3/smtp/email", {
+            method: "POST",
+            headers: { "api-key": brevoKey, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              sender: { name: "Ultron", email: "noreply@51ultron.com" },
+              to: [{ email: r.email, name: r.name || r.email }],
+              subject: `Signature requested: ${title}`,
+              htmlContent: buildAgreementEmail(r.name || r.email, title, signingUrl),
+              tags: ["agreement", "signing-request", "bulk"],
+            }),
+          });
+          await ctx.supabase
+            .from("agreement_recipients")
+            .update({ send_status: "sent" })
+            .eq("agreement_id", agr.id);
+        } catch { /* email failed but agreement exists */ }
+      }
+
+      await ctx.supabase.from("agreement_audit_logs").insert({
+        agreement_id: agr.id,
+        event_type: "BULK_GENERATED_AND_SENT",
+        data: { template: templateName || "custom" },
+        user_id: ctx.userId,
+      });
+
+      results.push(`✓ ${r.name || r.email} (${r.email}) — Agreement ID: ${agr.id}`);
+    }
+
+    return `Bulk send complete: ${results.filter((r) => r.startsWith("✓")).length}/${recipients.length} agreements created and sent.\n\n${results.join("\n")}`;
+  }
+
+  // ── Download: get signed document URL ──
+  if (action === "download") {
+    const agreementId = args.agreement_id as string;
+    if (!agreementId) return "Error: agreement_id is required for download action.";
+
+    const { data: agreement } = await ctx.supabase
+      .from("agreements")
+      .select("id, title, file_path, file_name, status")
+      .eq("id", agreementId)
+      .eq("user_id", ctx.userId)
+      .single();
+
+    if (!agreement) return "Error: Agreement not found.";
+    if (!agreement.file_path) return "Error: No document file associated with this agreement.";
+
+    const { data: urlData } = await ctx.supabase.storage
+      .from("canvas-exports")
+      .createSignedUrl(agreement.file_path, 3600);
+
+    if (!urlData?.signedUrl) return "Error: Could not generate download URL.";
+
+    return `Document: "${agreement.title}" (${agreement.file_name})\nStatus: ${agreement.status}\nDownload URL (valid for 1 hour):\n${urlData.signedUrl}`;
+  }
+
+  return `Unknown action: ${action}. Available: list, create, create_for_deal, send, status, generate, generate_and_send, remind, void, bulk_send, download.`;
+}
+
+// ── Agreement email helpers (used by tool executor) ──────────────────────────
+
+function buildAgreementEmail(recipientName: string, documentTitle: string, signingUrl: string): string {
+  return `<!DOCTYPE html>
+<html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+<div style="max-width:520px;margin:40px auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e4e4e7;">
+<div style="padding:32px 32px 0;text-align:center;">
+<div style="width:56px;height:56px;border-radius:12px;background:#18181b;margin:0 auto 20px;display:inline-block;line-height:56px;">
+<span style="color:#fff;font-size:20px;font-weight:700;">U</span>
+</div>
+</div>
+<div style="padding:0 32px 32px;">
+<h1 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#18181b;text-align:center;">Document Ready to Sign</h1>
+<p style="margin:0 0 24px;font-size:14px;color:#71717a;text-align:center;line-height:1.5;">
+Hello <strong style="color:#3f3f46;">${recipientName}</strong>, you have been sent <strong style="color:#3f3f46;">&ldquo;${documentTitle}&rdquo;</strong> for your signature.
+</p>
+<div style="text-align:center;margin:24px 0;">
+<a href="${signingUrl}" style="display:inline-block;padding:14px 40px;background:#18181b;color:#fff;font-size:15px;font-weight:600;text-decoration:none;border-radius:10px;">Review &amp; Sign</a>
+</div>
+<p style="margin:20px 0 0;font-size:11px;color:#d4d4d8;text-align:center;">This link is unique to you. Do not share it.</p>
+</div>
+<div style="padding:16px 32px;background:#fafafa;border-top:1px solid #f4f4f5;text-align:center;">
+<p style="margin:0;font-size:11px;color:#a1a1aa;">Secured by <strong>Ultron</strong> &middot; Electronic signatures are legally binding</p>
+</div>
+</div>
+</body></html>`;
+}
+
+function buildReminderEmail(recipientName: string, documentTitle: string, signingUrl: string): string {
+  return `<!DOCTYPE html>
+<html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+<div style="max-width:520px;margin:40px auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e4e4e7;">
+<div style="padding:32px 32px 0;text-align:center;">
+<div style="width:56px;height:56px;border-radius:12px;background:#f59e0b;margin:0 auto 20px;display:inline-block;line-height:56px;">
+<span style="color:#fff;font-size:22px;">⏰</span>
+</div>
+</div>
+<div style="padding:0 32px 32px;">
+<h1 style="margin:0 0 8px;font-size:20px;font-weight:600;color:#18181b;text-align:center;">Friendly Reminder</h1>
+<p style="margin:0 0 24px;font-size:14px;color:#71717a;text-align:center;line-height:1.5;">
+Hi <strong style="color:#3f3f46;">${recipientName}</strong>, this is a reminder that <strong style="color:#3f3f46;">&ldquo;${documentTitle}&rdquo;</strong> is still waiting for your signature.
+</p>
+<div style="text-align:center;margin:24px 0;">
+<a href="${signingUrl}" style="display:inline-block;padding:14px 40px;background:#18181b;color:#fff;font-size:15px;font-weight:600;text-decoration:none;border-radius:10px;">Review &amp; Sign Now</a>
+</div>
+<p style="margin:20px 0 0;font-size:11px;color:#d4d4d8;text-align:center;">This link is unique to you. Do not share it.</p>
+</div>
+<div style="padding:16px 32px;background:#fafafa;border-top:1px solid #f4f4f5;text-align:center;">
+<p style="margin:0;font-size:11px;color:#a1a1aa;">Secured by <strong>Ultron</strong></p>
+</div>
+</div>
+</body></html>`;
+}
+
+function buildVoidEmail(recipientName: string, documentTitle: string, reason: string): string {
+  return `<!DOCTYPE html>
+<html><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/></head>
+<body style="margin:0;padding:0;background:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+<div style="max-width:520px;margin:40px auto;background:#fff;border-radius:12px;overflow:hidden;border:1px solid #e4e4e7;">
+<div style="padding:32px;">
+<h1 style="margin:0 0 8px;font-size:18px;font-weight:600;color:#18181b;">Agreement Cancelled</h1>
+<p style="margin:0 0 16px;font-size:14px;color:#71717a;line-height:1.5;">
+Hi <strong style="color:#3f3f46;">${recipientName}</strong>, the agreement <strong style="color:#3f3f46;">&ldquo;${documentTitle}&rdquo;</strong> has been cancelled by the sender.
+</p>
+<p style="margin:0 0 8px;font-size:12px;color:#a1a1aa;">Reason: ${reason}</p>
+<p style="margin:0;font-size:12px;color:#a1a1aa;">No further action is required from you.</p>
+</div>
+<div style="padding:12px 32px;background:#fafafa;border-top:1px solid #f4f4f5;">
+<p style="margin:0;font-size:11px;color:#a1a1aa;">Powered by Ultron</p>
+</div>
+</div>
+</body></html>`;
 }
 
 // ─── n8n Tool Helper ──────────────────────────────────────────────────────────
