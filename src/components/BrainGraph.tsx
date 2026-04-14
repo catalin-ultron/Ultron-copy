@@ -7,6 +7,7 @@ import NotionEditor from "@/components/NotionEditor";
 import BrainFileUpload from "@/components/BrainFileUpload";
 import BrainDocumentViewer from "@/components/BrainDocumentViewer";
 import SignaturePad from "@/components/SignaturePad";
+import AgreementPDFViewer from "@/components/AgreementPDFViewer";
 import { createBrowserClient } from "@supabase/ssr";
 import {
   Search, Plus, ChevronDown, ChevronLeft, ArrowRight,
@@ -537,11 +538,7 @@ export default function BrainGraph() {
         <div className="flex-1 min-h-0 overflow-y-auto px-6 py-5 space-y-6 [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-[rgba(255,255,255,0.15)] [&::-webkit-scrollbar-thumb]:rounded-full">
           {/* Document preview */}
           {pdfUrl ? (
-            <div className="h-[60vh] rounded-xl border border-[rgba(255,255,255,0.08)] overflow-hidden">
-              <object data={pdfUrl} type="application/pdf" className="w-full h-full">
-                <iframe src={pdfUrl} className="w-full h-full border-0" title={doc.fileName} />
-              </object>
-            </div>
+            <AgreementPDFViewer url={pdfUrl} fileName={doc.fileName} maxHeight="50vh" />
           ) : doc.filePath ? (
             <div className="h-[200px] rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] flex flex-col items-center justify-center gap-3">
               <Loader2 className="w-6 h-6 text-[rgba(255,255,255,0.2)] animate-spin" />

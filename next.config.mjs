@@ -3,6 +3,12 @@ const nextConfig = {
   experimental: {
     serverComponentsExternalPackages: ["playwright-core", "@e2b/code-interpreter"],
   },
+  webpack: (config) => {
+    // Required for react-pdf (pdfjs-dist uses optional canvas/encoding modules)
+    config.resolve.alias.canvas = false;
+    config.resolve.alias.encoding = false;
+    return config;
+  },
   async headers() {
     return [
       {

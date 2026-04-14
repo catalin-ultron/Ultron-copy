@@ -4,6 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import SignaturePad from "@/components/SignaturePad";
+import AgreementPDFViewer from "@/components/AgreementPDFViewer";
 import {
   FileText, Loader2, CheckCircle2, AlertCircle,
   ChevronDown, Shield, Clock,
@@ -258,19 +259,7 @@ export default function SigningPage() {
             Document
           </h2>
           {pdfUrl ? (
-            <div className="h-[500px] rounded-xl border border-[rgba(255,255,255,0.08)] overflow-hidden bg-white">
-              <object
-                data={pdfUrl}
-                type="application/pdf"
-                className="w-full h-full"
-              >
-                <iframe
-                  src={pdfUrl}
-                  className="w-full h-full border-0"
-                  title={agreement?.file_name}
-                />
-              </object>
-            </div>
+            <AgreementPDFViewer url={pdfUrl} fileName={agreement?.file_name} maxHeight="60vh" />
           ) : (
             <div className="h-[300px] rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] flex flex-col items-center justify-center gap-3">
               <FileText className="w-10 h-10 text-[rgba(255,255,255,0.15)]" />
