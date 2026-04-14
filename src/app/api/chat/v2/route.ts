@@ -815,7 +815,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
 
     // ── Prepare tools (Anthropic format + MCP dynamic tools) ───────────
     const useTools = !canvasType && !copilotQuick;
-    const mcpTools = useTools ? await getMcpTools() : [];
+    const mcpCtx = { workspaceCode: profile?.workspace_code || undefined };
+    const mcpTools = useTools ? await getMcpTools(mcpCtx) : [];
     const allTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
 
     // ── Smart tool filtering (A+C approach) ────────────────────────────
@@ -1372,7 +1373,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   if (githubRepo) args._github_repo = githubRepo;
                 }
                 const statusLabel = isMcpTool(tb.name!)
-                  ? getMcpToolStatusLabel(tb.name!, args)
+                  ? getMcpToolStatusLabel(tb.name!, args, mcpCtx)
                   : getToolStatusLabel(tb.name!, args);
                 controller.enqueue(sse({ status: `${statusLabel}...` }));
               }
@@ -1394,7 +1395,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   console.log(`[Chat v2] Executing: ${tb.name}(${JSON.stringify(args).slice(0, 200)})`);
 
                   if (isMcpTool(tb.name!)) {
-                    const result = await executeMcpTool(tb.name!, args);
+                    const result = await executeMcpTool(tb.name!, args, mcpCtx);
                     return { tb, result, sideChannel: {} };
                   }
 

@@ -9,13 +9,29 @@
  * Spec: https://modelcontextprotocol.io
  *
  * Integration points (3 lines in chat v2 route):
- *   const mcpTools = await getMcpTools();
+ *   const mcpTools = await getMcpTools(ctx);
  *   const tools = [...toAnthropicTools(), ...mcpTools];
  *   // In tool execution:
- *   isMcpTool(name) ? await executeMcpTool(name, args) : await executeTool(...)
+ *   isMcpTool(name) ? await executeMcpTool(name, args, ctx) : await executeTool(...)
+ *
+ * Per-user scoping: pass an McpContext with { workspaceCode } so servers
+ * like Composio that embed user identity in their URL (and expose different
+ * tool sets per user based on which apps the user has connected) work
+ * correctly in a multi-tenant deployment. Each (server, workspaceCode)
+ * pair gets its own cache entry / MCP session.
  */
 
 // ─── Types ───────────────────────────────────────────────────────────────────
+
+export interface McpContext {
+  /**
+   * Workspace code for per-user MCP server scoping. Used by servers like
+   * Composio where the URL embeds a user_id and the exposed tool set depends
+   * on which apps the user has connected. Optional — servers that don't
+   * care about per-user scoping (e.g. Puppeteer) simply ignore it.
+   */
+  workspaceCode?: string;
+}
 
 export interface McpServerConfig {
   /** Unique name for this server (e.g. "puppeteer", "whatsapp") */
@@ -78,8 +94,12 @@ interface McpJsonRpcResponse {
  *
  * Servers are only activated if their env var is set (when auth is required)
  * or if they have no auth requirement.
+ *
+ * The `ctx` argument lets a server inject per-user data (e.g. workspaceCode)
+ * into its URL. Servers that don't care about ctx just ignore it and share
+ * a single cache entry across all callers.
  */
-function getServerRegistry(): McpServerConfig[] {
+function getServerRegistry(ctx?: McpContext): McpServerConfig[] {
   const servers: McpServerConfig[] = [];
 
   // ── Puppeteer MCP — free local browser automation ──
@@ -90,6 +110,22 @@ function getServerRegistry(): McpServerConfig[] {
       enabled: true,
       description: "Browser automation — navigate, screenshot, scrape JS-heavy pages",
       toolPrefix: "puppeteer_",
+      timeout: 60000,
+    });
+  }
+
+  // ── Composio MCP — 250+ SaaS integrations (Gmail, Slack, HubSpot, Notion, etc.) ──
+  // Per-user: URL embeds user_id so each workspace sees only the apps that user
+  // has connected in Composio. Auth is x-api-key header (not Bearer).
+  if (process.env.COMPOSIO_API_KEY && process.env.COMPOSIO_MCP_SERVER_ID) {
+    const composioUserId = ctx?.workspaceCode || process.env.COMPOSIO_USER_ID || "default";
+    servers.push({
+      name: "composio",
+      url: `https://backend.composio.dev/v3/mcp/${process.env.COMPOSIO_MCP_SERVER_ID}?user_id=${encodeURIComponent(composioUserId)}`,
+      auth: { type: "header", envVar: "COMPOSIO_API_KEY", headerName: "x-api-key" },
+      enabled: true,
+      description: "250+ SaaS integrations (Gmail, Slack, HubSpot, Notion, Airtable, Linear, etc.)",
+      toolPrefix: "composio_",
       timeout: 60000,
     });
   }
@@ -113,6 +149,11 @@ function getServerRegistry(): McpServerConfig[] {
   }
 
   return servers;
+}
+
+/** Build the cache key for a (server, context) pair. */
+function cacheKey(serverName: string, ctx?: McpContext): string {
+  return `${serverName}:${ctx?.workspaceCode || "_default"}`;
 }
 
 // ─── Tool Cache ──────────────────────────────────────────────────────────────
@@ -205,7 +246,7 @@ async function rpcCall(
 
 // ─── Server Initialization ──────────────────────────────────────────────────
 
-async function initializeServer(config: McpServerConfig): Promise<CachedServer | null> {
+async function initializeServer(config: McpServerConfig, ctx?: McpContext): Promise<CachedServer | null> {
   try {
     const headers = buildHeaders(config);
 
@@ -246,7 +287,7 @@ async function initializeServer(config: McpServerConfig): Promise<CachedServer |
     );
 
     const tools = toolsResponse.result?.tools || [];
-    console.log(`[mcp-client] ${config.name}: discovered ${tools.length} tools`);
+    console.log(`[mcp-client] ${config.name} (${ctx?.workspaceCode || "_default"}): discovered ${tools.length} tools`);
 
     const cached: CachedServer = {
       config,
@@ -255,7 +296,9 @@ async function initializeServer(config: McpServerConfig): Promise<CachedServer |
       discoveredAt: Date.now(),
     };
 
-    // Register tools in lookup map
+    // Register tools in lookup map. The map is global (tool name → server
+    // name) because prefixed tool names don't collide across users; each
+    // caller only sees the tools their own getMcpTools() pass returned.
     for (const tool of tools) {
       const prefixedName = config.toolPrefix
         ? `${config.toolPrefix}${tool.name}`
@@ -263,7 +306,7 @@ async function initializeServer(config: McpServerConfig): Promise<CachedServer |
       toolToServer.set(prefixedName, config.name);
     }
 
-    serverCache.set(config.name, cached);
+    serverCache.set(cacheKey(config.name, ctx), cached);
     return cached;
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -277,9 +320,12 @@ async function initializeServer(config: McpServerConfig): Promise<CachedServer |
 /**
  * Get all MCP tools in Anthropic API format.
  * Auto-discovers tools from registered servers on first call / cache expiry.
+ *
+ * Pass `ctx.workspaceCode` to scope per-user servers (e.g. Composio). Each
+ * (server, workspaceCode) pair keeps its own cached tool list + session.
  */
-export async function getMcpTools(): Promise<AnthropicTool[]> {
-  const registry = getServerRegistry();
+export async function getMcpTools(ctx?: McpContext): Promise<AnthropicTool[]> {
+  const registry = getServerRegistry(ctx);
   if (registry.length === 0) return [];
 
   const tools: AnthropicTool[] = [];
@@ -292,10 +338,11 @@ export async function getMcpTools(): Promise<AnthropicTool[]> {
       continue;
     }
 
-    // Check cache
-    let cached = serverCache.get(config.name);
+    // Check cache (keyed per-user so Composio etc. stay scoped)
+    const key = cacheKey(config.name, ctx);
+    let cached = serverCache.get(key);
     if (!cached || Date.now() - cached.discoveredAt > CACHE_TTL_MS) {
-      cached = await initializeServer(config) || undefined;
+      cached = await initializeServer(config, ctx) || undefined;
     }
 
     if (!cached) continue;
@@ -327,17 +374,21 @@ export function isMcpTool(toolName: string): boolean {
 /**
  * Execute an MCP tool call.
  * Routes the call to the correct server and returns the result string.
+ *
+ * Pass the same `ctx` used for getMcpTools so per-user servers resolve to
+ * the caller's cached session (e.g. hit the right Composio user_id).
  */
 export async function executeMcpTool(
   toolName: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  ctx?: McpContext
 ): Promise<string> {
   const serverName = toolToServer.get(toolName);
   if (!serverName) {
     return `Unknown MCP tool: ${toolName}`;
   }
 
-  const cached = serverCache.get(serverName);
+  const cached = serverCache.get(cacheKey(serverName, ctx));
   if (!cached) {
     return `MCP server "${serverName}" is not connected.`;
   }
@@ -379,12 +430,19 @@ export async function executeMcpTool(
 /**
  * Get a status label for an MCP tool call (for SSE progress events).
  */
-export function getMcpToolStatusLabel(toolName: string, args: Record<string, unknown>): string {
+export function getMcpToolStatusLabel(toolName: string, args: Record<string, unknown>, ctx?: McpContext): string {
   const serverName = toolToServer.get(toolName);
   if (!serverName) return toolName;
 
-  // Strip prefix for cleaner display
-  const cached = serverCache.get(serverName);
+  // Strip prefix for cleaner display. Prefix is config-level (same across
+  // all cached (server, workspaceCode) pairs), so we try the ctx-scoped
+  // entry first and fall back to any entry for this server.
+  let cached = serverCache.get(cacheKey(serverName, ctx));
+  if (!cached) {
+    serverCache.forEach((entry, key) => {
+      if (!cached && key.startsWith(`${serverName}:`)) cached = entry;
+    });
+  }
   const displayName = cached?.config.toolPrefix
     ? toolName.replace(cached.config.toolPrefix, "")
     : toolName;
@@ -403,16 +461,16 @@ export function getMcpToolStatusLabel(toolName: string, args: Record<string, unk
  * List all currently registered and connected MCP servers.
  * Useful for debugging and admin endpoints.
  */
-export function listMcpServers(): Array<{
+export function listMcpServers(ctx?: McpContext): Array<{
   name: string;
   url: string;
   connected: boolean;
   toolCount: number;
   description?: string;
 }> {
-  const registry = getServerRegistry();
+  const registry = getServerRegistry(ctx);
   return registry.map((config) => {
-    const cached = serverCache.get(config.name);
+    const cached = serverCache.get(cacheKey(config.name, ctx));
     return {
       name: config.name,
       url: config.url,
