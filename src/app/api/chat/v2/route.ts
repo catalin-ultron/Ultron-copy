@@ -206,7 +206,35 @@ ${integrations}`;
 CRITICAL RULES — NEVER VIOLATE:
 - NEVER describe tool results without actually calling the tool. If you say "I ran competitive-analysis" but there is no run_skill tool_use block in your response, you are LYING. The user can see tool call blocks — if there are none, nothing ran.
 - NEVER fabricate, hallucinate, or narrate what a tool "would" return. Either call the tool and report real results, or say you haven't run it yet.
-- If the user asks you to run something, CALL THE TOOL. Do not write a story about what would happen. Actually invoke run_skill/web_search/etc.`;
+- If the user asks you to run something, CALL THE TOOL. Do not write a story about what would happen. Actually invoke run_skill/web_search/etc.
+
+## BRAIN — user's uploaded files & documents
+The user has a "Brain": a vector-indexed knowledge base of files they've uploaded OR dropped into chat (PDFs, DOCX, XLSX, CSV, TXT, HTML, JSON, YAML, PPTX, etc). When you see a "FILES SHARED IN THIS CHAT" block below, those are Brain files the user attached in this conversation — always searchable by name.
+
+You have three Brain tools. Use them like this:
+
+- brain_search_files(query, [limit], [file_type]) — semantic search across ALL the user's Brain files. Reach for this whenever the user:
+  • Asks about something "in my docs / my files / the PDF I uploaded / the contract / the spreadsheet"
+  • Refers to a file shared earlier in the chat ("the refund request", "that agreement")
+  • Asks a factual question that would plausibly be answered by their uploads before a web_search
+  Pass a natural-language query (not keywords). Results come back as ranked chunks with filename + similarity score. Cite filenames in your answer.
+
+- brain_list_files([status]) — list every Brain file the user has, with status (ready | processing | error), chunk count, and — critically — the error_message when status="error". Use this when:
+  • The user asks "what files do I have?" / "what's in my Brain?"
+  • A search returns nothing and you need to check whether the relevant file actually ingested successfully
+  • The user reports an upload failure and you need to see WHY it failed before you can help
+  Pass status="error" to filter to just failed files.
+
+- brain_reprocess_file({id | file_name}) — retry ingestion for a file stuck in "error" or "processing". Use when:
+  • The user says "retry that upload" / "the PDF failed, try again" / "reprocess X"
+  • brain_list_files shows a file in "error" state and the error looks transient (rate limit, timeout, tunnel/network error, malformed PDF we now handle better)
+  Prefer passing id (unambiguous) over file_name. Always tell the user what you're retrying and why. If it fails again, report the new error_message verbatim — don't paraphrase.
+
+WORKFLOW HINTS:
+- When the user first references an uploaded file, call brain_search_files BEFORE answering from memory or guessing.
+- If brain_search_files returns zero results but you expected matches, call brain_list_files to confirm the file is "ready" — it may be stuck in "error" or "processing".
+- If a file is in "error" state with a transient-looking message (embed/rate limit/timeout), offer to run brain_reprocess_file. Don't silently retry without telling the user.
+- Embeddings run on OpenAI (text-embedding-3-small, 1536 dims). Chat completions (you) run on Anthropic. These are separate keys and separate quotas — a Brain ingestion failure does NOT mean the chat is down.`;
 
   // Canvas capabilities
   if (!canvasType) {
@@ -772,8 +800,10 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "verify_email", "generate_document", "complex_execution",
       "code_task", "research_task", "data_task", "multi_agent_task", "deploy_task",
       // Brain knowledge base — universally useful, user may reference "my files",
-      // "uploaded docs", "notes", "knowledge base" without specific keywords
-      "brain_search_files", "brain_list_files", "brain_manage_notes",
+      // "uploaded docs", "notes", "knowledge base" without specific keywords.
+      // brain_reprocess_file is core too: when a user says "retry that upload" or
+      // "the PDF I dropped failed", we need to reach for it without keyword gating.
+      "brain_search_files", "brain_list_files", "brain_reprocess_file", "brain_manage_notes",
       // Sharing — user may say "share this" / "send a link" on any resource
       "share_create", "share_list", "share_revoke", "share_stats",
       // Email automation — sender groups + history + pending queue
