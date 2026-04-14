@@ -110,10 +110,10 @@ function ChatPageInner() {
         />
       </div>
 
-      {/* Right sidebar — live agent activity, expands for builder */}
+      {/* Right sidebar — floating card, live agent activity, expands for builder */}
       {!chatIsEmpty && (
         <div
-          className="shrink-0 border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] transition-[width] duration-300 ease-out relative overflow-hidden"
+          className="shrink-0 my-2 mr-2 ml-2 rounded-xl border border-[rgba(255,255,255,0.14)] bg-[#1a1a1a] transition-[width] duration-300 ease-out relative overflow-hidden"
           style={{
             width: sidebarCollapsed ? 36 : builderActive ? "50%" : 350,
           }}
