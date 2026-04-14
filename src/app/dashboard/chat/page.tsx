@@ -154,11 +154,18 @@ function ChatPageInner() {
         />
       </div>
 
+      {/* Extend the chat topbar's bottom border fully across the right area. */}
+      {!chatIsEmpty && (
+        <div className="pointer-events-none absolute left-0 right-0 top-[44px] h-px bg-[rgba(255,255,255,0.06)] z-10" />
+      )}
+
       {/* ── Static top-right panel-tab cluster ──
           Pinned to the viewport's top-right corner. Does NOT resize or move
           when the activity/builder panel width changes — it's absolutely
-          positioned at the page wrapper level, not inside the chat column. */}
-      {!chatIsEmpty && (
+          positioned at the page wrapper level, not inside the chat column.
+          Hidden when collapsed: the vertical rail inside the collapsed card
+          takes over as the navigation in that state. */}
+      {!chatIsEmpty && !sidebarCollapsed && (
         <div className="absolute top-2 right-3 z-30 flex items-center gap-1">
           {/* Grouped panel tabs */}
           <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] bg-[#1a1a1a] overflow-hidden shrink-0">
