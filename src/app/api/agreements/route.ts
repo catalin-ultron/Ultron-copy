@@ -27,11 +27,17 @@ export async function GET(req: NextRequest) {
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const admin = getAdmin();
-    const { data: agreements, error } = await admin
+    const dealId = new URL(req.url).searchParams.get("deal_id");
+
+    let query = admin
       .from("agreements")
       .select("*, agreement_recipients(*)")
       .eq("user_id", session.user.id)
       .order("created_at", { ascending: false });
+
+    if (dealId) query = query.eq("deal_id", dealId);
+
+    const { data: agreements, error } = await query;
 
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     return NextResponse.json({ agreements: agreements || [] });
@@ -48,7 +54,7 @@ export async function POST(req: NextRequest) {
     if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const body = await req.json();
-    const { title, file_name, file_path, file_size, recipients } = body;
+    const { title, file_name, file_path, file_size, recipients, deal_id } = body;
 
     if (!title || !file_name) {
       return NextResponse.json({ error: "title and file_name are required" }, { status: 400 });
@@ -64,6 +70,7 @@ export async function POST(req: NextRequest) {
         file_name,
         file_path: file_path || null,
         file_size: file_size || 0,
+        deal_id: deal_id || null,
         status: "draft",
       })
       .select()
@@ -134,7 +141,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     const allowed: Record<string, any> = {};
-    const keys = ["title", "status", "subject", "message", "signing_order", "redirect_url"];
+    const keys = ["title", "status", "subject", "message", "signing_order", "redirect_url", "deal_id"];
     for (const key of keys) {
       if (updates[key] !== undefined) allowed[key] = updates[key];
     }

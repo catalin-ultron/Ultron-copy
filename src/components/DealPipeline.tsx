@@ -1,10 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Deal } from "@/lib/supabase";
 import { supabase } from "@/lib/supabase";
 import { cn, formatCurrency, stageOrder } from "@/lib/utils";
-import { X, DollarSign, Mail, Calendar, FileText, AlertTriangle, ArrowRight, User, Link2, Receipt, Repeat, ExternalLink, Loader2 } from "lucide-react";
+import { X, DollarSign, Mail, Calendar, FileText, AlertTriangle, ArrowRight, User, Link2, Receipt, Repeat, ExternalLink, Loader2, PenTool, CheckCircle2, Upload, Send, Copy } from "lucide-react";
 
 type DealPipelineProps = {
   deals: Deal[];
@@ -28,6 +28,16 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
   const [stripeAction, setStripeAction] = useState<string | null>(null);
   const [stripeLoading, setStripeLoading] = useState(false);
   const [stripeResult, setStripeResult] = useState<{ url?: string; message?: string; error?: string } | null>(null);
+
+  // Agreement integration
+  const [linkedAgreement, setLinkedAgreement] = useState<any>(null);
+  const [agreementLoading, setAgreementLoading] = useState(false);
+  const [creatingAgreement, setCreatingAgreement] = useState(false);
+  const [sendingAgreement, setSendingAgreement] = useState(false);
+  const [agreementResult, setAgreementResult] = useState<string | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const agreementFileRef = useRef<HTMLInputElement>(null);
+  const STORAGE_BUCKET = "canvas-exports";
 
   const handleStripeAction = async (action: string, deal: Deal) => {
     if (!deal.contact_email && action !== "payment_link") {
@@ -92,6 +102,18 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
     if (!selectedDeal?.lead_id) { setLinkedLead(null); return; }
     supabase.from("leads").select("name, email, company, title, score, status").eq("id", selectedDeal.lead_id).single()
       .then(({ data }) => setLinkedLead(data));
+  }, [selectedDeal]);
+
+  // Fetch linked agreement when deal is selected
+  useEffect(() => {
+    if (!selectedDeal) { setLinkedAgreement(null); setAgreementResult(null); return; }
+    setAgreementLoading(true);
+    setAgreementResult(null);
+    fetch(`/api/agreements?deal_id=${selectedDeal.id}`)
+      .then(r => r.ok ? r.json() : { agreements: [] })
+      .then(data => setLinkedAgreement(data.agreements?.[0] || null))
+      .catch(() => {})
+      .finally(() => setAgreementLoading(false));
   }, [selectedDeal]);
 
   function getDealsForStage(stage: string): Deal[] {
@@ -285,6 +307,189 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                   </div>
                 </div>
               )}
+
+              {/* Agreement section */}
+              <div className="mt-5 pt-4 border-t border-[rgba(255,255,255,0.06)]">
+                <div className="flex items-center gap-2 mb-3">
+                  <PenTool className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)]" />
+                  <h3 className="text-[11px] text-[rgba(255,255,255,0.85)] uppercase tracking-wider font-heading font-semibold">Agreement</h3>
+                  {linkedAgreement?.status === "completed" && (
+                    <span className="ml-auto text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full flex items-center gap-1">
+                      <CheckCircle2 className="w-3 h-3" /> Signed
+                    </span>
+                  )}
+                </div>
+
+                {agreementLoading ? (
+                  <div className="flex items-center gap-2 text-xs text-[rgba(255,255,255,0.4)]">
+                    <Loader2 className="w-3 h-3 animate-spin" /> Loading...
+                  </div>
+                ) : linkedAgreement ? (
+                  <div className="bg-[rgba(255,255,255,0.03)] rounded-lg p-3 border border-[rgba(255,255,255,0.06)]">
+                    <div className="flex items-center justify-between mb-1">
+                      <span className="text-sm font-medium text-white truncate">{linkedAgreement.title}</span>
+                      <span className={cn("text-[10px] px-2 py-0.5 rounded-full capitalize",
+                        linkedAgreement.status === "completed" ? "text-emerald-400 bg-emerald-500/10" :
+                        linkedAgreement.status === "pending" ? "text-amber-400 bg-amber-500/10" :
+                        "text-[rgba(255,255,255,0.5)] bg-[rgba(255,255,255,0.05)]"
+                      )}>{linkedAgreement.status}</span>
+                    </div>
+                    <p className="text-[10px] text-[rgba(255,255,255,0.4)] mb-2">{linkedAgreement.file_name}</p>
+
+                    {/* Signing progress */}
+                    {(() => {
+                      const recipients = linkedAgreement.agreement_recipients || [];
+                      const signers = recipients.filter((r: any) => r.role === "signer");
+                      const signed = signers.filter((r: any) => r.signing_status === "signed").length;
+                      if (signers.length === 0) return null;
+                      const pct = (signed / signers.length) * 100;
+                      return (
+                        <div className="mb-2">
+                          <div className="w-full h-[3px] rounded-full bg-[rgba(255,255,255,0.08)] mb-1">
+                            <div className="h-full rounded-full bg-emerald-500/60 transition-all" style={{ width: `${pct}%` }} />
+                          </div>
+                          <p className="text-[10px] text-[rgba(255,255,255,0.4)]">{signed}/{signers.length} signed</p>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Signer list with copy link */}
+                    {(linkedAgreement.agreement_recipients || []).filter((r: any) => r.role === "signer").map((r: any) => (
+                      <div key={r.id} className="flex items-center justify-between py-1">
+                        <div className="flex items-center gap-2">
+                          <div className="w-5 h-5 rounded-full bg-[rgba(255,255,255,0.08)] flex items-center justify-center text-[8px] text-[rgba(255,255,255,0.5)]">
+                            {(r.name || r.email).charAt(0).toUpperCase()}
+                          </div>
+                          <span className="text-[11px] text-[rgba(255,255,255,0.7)]">{r.name || r.email}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <span className={cn("text-[9px] px-1.5 py-0.5 rounded-full",
+                            r.signing_status === "signed" ? "text-emerald-400 bg-emerald-500/10" : "text-[rgba(255,255,255,0.35)] bg-[rgba(255,255,255,0.05)]"
+                          )}>{r.signing_status === "signed" ? "Signed" : "Pending"}</span>
+                          {r.token && (
+                            <button onClick={() => {
+                              navigator.clipboard.writeText(`${window.location.origin}/sign/${r.token}`);
+                              setLinkCopied(true);
+                              setTimeout(() => setLinkCopied(false), 2000);
+                            }} className="p-0.5 text-[rgba(255,255,255,0.2)] hover:text-white transition-colors" title="Copy signing link">
+                              {linkCopied ? <CheckCircle2 className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Actions */}
+                    <div className="flex gap-2 mt-2">
+                      {linkedAgreement.status === "draft" && (
+                        <button
+                          disabled={sendingAgreement}
+                          onClick={async () => {
+                            setSendingAgreement(true);
+                            setAgreementResult(null);
+                            try {
+                              const res = await fetch("/api/agreements/send", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ agreement_id: linkedAgreement.id }),
+                              });
+                              if (res.ok) {
+                                const data = await res.json();
+                                setAgreementResult(`Sent to ${data.sent}/${data.total} signers`);
+                                setLinkedAgreement({ ...linkedAgreement, status: "pending" });
+                              } else {
+                                const err = await res.json().catch(() => ({}));
+                                setAgreementResult(`Error: ${err.error || "Failed"}`);
+                              }
+                            } catch { setAgreementResult("Error: Network failure"); }
+                            finally { setSendingAgreement(false); }
+                          }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-white text-[#0a0a0a] hover:bg-[rgba(255,255,255,0.9)] transition-all disabled:opacity-30"
+                        >
+                          {sendingAgreement ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+                          Send for Signing
+                        </button>
+                      )}
+                      {linkedAgreement.status === "completed" && selectedDeal.stage !== "won" && (
+                        <button
+                          onClick={async () => {
+                            await supabase.from("deals").update({ stage: "won", probability: 100 }).eq("id", selectedDeal.id);
+                            onUpdate();
+                            setSelectedDeal({ ...selectedDeal, stage: "won", probability: 100 });
+                          }}
+                          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/30 transition-all"
+                        >
+                          <CheckCircle2 className="w-3 h-3" /> Mark as Won
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div>
+                    <input ref={agreementFileRef} type="file" accept="application/pdf" className="hidden" onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file || !selectedDeal) return;
+                      setCreatingAgreement(true);
+                      setAgreementResult(null);
+                      try {
+                        const storagePath = `agreements/${Date.now()}_${file.name.replace(/[^a-zA-Z0-9._-]/g, "_")}`;
+                        const { error: upErr } = await supabase.storage.from(STORAGE_BUCKET).upload(storagePath, file, { contentType: "application/pdf" });
+                        if (upErr) throw new Error(upErr.message);
+
+                        const recipients = selectedDeal.contact_email ? [{
+                          name: selectedDeal.contact_name || "",
+                          email: selectedDeal.contact_email,
+                          role: "signer",
+                        }] : [];
+
+                        const res = await fetch("/api/agreements", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            title: `${selectedDeal.company || "Deal"} Agreement`,
+                            file_name: file.name,
+                            file_size: file.size,
+                            file_path: storagePath,
+                            deal_id: selectedDeal.id,
+                            recipients,
+                          }),
+                        });
+                        if (res.ok) {
+                          const { agreement } = await res.json();
+                          setLinkedAgreement(agreement);
+                          setAgreementResult("Agreement created" + (recipients.length > 0 ? ` with ${selectedDeal.contact_name || selectedDeal.contact_email} as signer` : ""));
+                        } else {
+                          const err = await res.json().catch(() => ({}));
+                          setAgreementResult(`Error: ${err.error || "Failed"}`);
+                        }
+                      } catch (err: any) {
+                        setAgreementResult(`Error: ${err.message}`);
+                      } finally {
+                        setCreatingAgreement(false);
+                        if (agreementFileRef.current) agreementFileRef.current.value = "";
+                      }
+                    }} />
+                    <button
+                      onClick={() => agreementFileRef.current?.click()}
+                      disabled={creatingAgreement}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-medium bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.15)] transition-all disabled:opacity-30"
+                    >
+                      {creatingAgreement ? <Loader2 className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
+                      {creatingAgreement ? "Creating..." : "Attach Agreement (PDF)"}
+                    </button>
+                    <p className="text-[10px] text-[rgba(255,255,255,0.3)] mt-1.5">
+                      Upload a PDF to create an agreement linked to this deal.
+                      {selectedDeal.contact_email && ` ${selectedDeal.contact_name || selectedDeal.contact_email} will be added as signer.`}
+                    </p>
+                  </div>
+                )}
+
+                {agreementResult && (
+                  <div className={cn("mt-2 rounded-lg p-2 text-xs", agreementResult.startsWith("Error") ? "bg-red-500/10 border border-red-500/20 text-red-400" : "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400")}>
+                    {agreementResult}
+                  </div>
+                )}
+              </div>
 
               {/* Stripe actions */}
               <div className="mt-5 pt-4 border-t border-[rgba(255,255,255,0.06)]">
