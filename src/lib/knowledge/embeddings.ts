@@ -37,23 +37,23 @@ interface EmbeddingAPIResponse {
   usage: { prompt_tokens: number; total_tokens: number };
 }
 
-function getEmbeddingConfig(): EmbeddingConfig {
+function getOpenClawConfig(): EmbeddingConfig | null {
   const openclawUrl = process.env.OPENCLAW_API_URL;
   const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-  if (openclawUrl && openclawToken) {
-    return {
-      apiUrl: openclawUrl + "/embeddings",
-      headers: {
-        Authorization: "Bearer " + openclawToken,
-        "Content-Type": "application/json",
-      },
-      modelName: "text-embedding-3-small",
-    };
-  }
+  if (!openclawUrl || !openclawToken) return null;
+  return {
+    apiUrl: openclawUrl.replace(/\/+$/, "") + "/embeddings",
+    headers: {
+      Authorization: "Bearer " + openclawToken,
+      "Content-Type": "application/json",
+    },
+    modelName: "text-embedding-3-small",
+  };
+}
+
+function getOpenAIConfig(): EmbeddingConfig | null {
   const openaiKey = process.env.OPENAI_API_KEY;
-  if (!openaiKey) {
-    throw new Error("Either OPENCLAW_API_URL+TOKEN or OPENAI_API_KEY must be configured for embeddings");
-  }
+  if (!openaiKey) return null;
   return {
     apiUrl: "https://api.openai.com/v1/embeddings",
     headers: {
@@ -62,6 +62,30 @@ function getEmbeddingConfig(): EmbeddingConfig {
     },
     modelName: "text-embedding-3-small",
   };
+}
+
+/**
+ * Provider list in priority order. We try OpenClaw first (cheaper, self-hosted)
+ * and fall back to OpenAI on upstream/tunnel failures (e.g. Cloudflare 530
+ * when api.51ultron.com origin is unreachable). Exactly matching dims (1536)
+ * across both providers keeps stored vectors compatible.
+ */
+function getEmbeddingProviders(): Array<{ name: string; config: EmbeddingConfig }> {
+  const providers: Array<{ name: string; config: EmbeddingConfig }> = [];
+  const openclaw = getOpenClawConfig();
+  if (openclaw) providers.push({ name: "openclaw", config: openclaw });
+  const openai = getOpenAIConfig();
+  if (openai) providers.push({ name: "openai", config: openai });
+  if (providers.length === 0) {
+    throw new Error("Either OPENCLAW_API_URL+TOKEN or OPENAI_API_KEY must be configured for embeddings");
+  }
+  return providers;
+}
+
+function getEmbeddingConfig(): EmbeddingConfig {
+  // Primary only, used for the single-query search path where we don't want
+  // to eat OpenAI quota just because OpenClaw is slow.
+  return getEmbeddingProviders()[0].config;
 }
 
 function estimateTokens(text: string): number {
@@ -121,7 +145,15 @@ function isRetriableStatus(status: number): boolean {
   return status === 408 || status === 429 || (status >= 500 && status < 600);
 }
 
-async function callEmbeddingAPI(inputs: string[], config: EmbeddingConfig): Promise<number[][]> {
+// Cloudflare origin/tunnel errors — the provider is effectively unreachable
+// and retrying on the same provider won't help. Fail over to the next one.
+function isProviderDownStatus(status: number): boolean {
+  // 502 Bad Gateway, 503 Service Unavailable, 504 Gateway Timeout,
+  // 520-530 are Cloudflare tunnel/origin errors.
+  return status === 502 || status === 503 || status === 504 || (status >= 520 && status <= 530);
+}
+
+async function callEmbeddingAPIWithRetry(inputs: string[], config: EmbeddingConfig): Promise<number[][]> {
   let lastErr: unknown = null;
   for (let attempt = 0; attempt <= EMBEDDING_MAX_RETRIES; attempt++) {
     try {
@@ -129,10 +161,12 @@ async function callEmbeddingAPI(inputs: string[], config: EmbeddingConfig): Prom
     } catch (err) {
       lastErr = err;
       const isApiErr = err instanceof EmbeddingAPIError;
-      // Retry on transient HTTP errors and network aborts
+      const status = isApiErr ? (err as EmbeddingAPIError).status : 0;
+      // Don't waste retries on provider-down errors — caller will fail over.
+      if (isApiErr && isProviderDownStatus(status)) throw err;
       const retriable =
-        (isApiErr && isRetriableStatus((err as EmbeddingAPIError).status)) ||
-        (!isApiErr && (err as Error)?.name !== "EmbeddingAPIError");
+        (isApiErr && isRetriableStatus(status)) ||
+        !isApiErr; // network aborts, fetch errors, etc.
       if (!retriable || attempt === EMBEDDING_MAX_RETRIES) throw err;
       const backoffMs = Math.min(500 * 2 ** attempt, 8000) + Math.floor(Math.random() * 250);
       console.warn(
@@ -142,7 +176,39 @@ async function callEmbeddingAPI(inputs: string[], config: EmbeddingConfig): Prom
       await new Promise((r) => setTimeout(r, backoffMs));
     }
   }
-  // Unreachable, but TS needs it
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
+}
+
+/**
+ * Try each configured provider in order, failing over on provider-down errors
+ * (Cloudflare 530 tunnel errors, 502/503/504 gateway, network errors).
+ * Returns embeddings from the first provider that succeeds.
+ */
+async function callEmbeddingAPI(inputs: string[], _primary: EmbeddingConfig): Promise<number[][]> {
+  const providers = getEmbeddingProviders();
+  let lastErr: unknown = null;
+  for (let i = 0; i < providers.length; i++) {
+    const { name, config } = providers[i];
+    try {
+      return await callEmbeddingAPIWithRetry(inputs, config);
+    } catch (err) {
+      lastErr = err;
+      const isApiErr = err instanceof EmbeddingAPIError;
+      const status = isApiErr ? (err as EmbeddingAPIError).status : 0;
+      const shouldFailover =
+        !isApiErr || // network error / abort / DNS failure
+        isProviderDownStatus(status);
+      const hasNext = i < providers.length - 1;
+      if (shouldFailover && hasNext) {
+        console.warn(
+          `[Embeddings] Provider "${name}" unavailable (${isApiErr ? status : "network error"}), failing over to "${providers[i + 1].name}":`,
+          err instanceof Error ? err.message : String(err)
+        );
+        continue;
+      }
+      throw err;
+    }
+  }
   throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
 
