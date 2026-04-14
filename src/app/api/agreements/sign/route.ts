@@ -32,8 +32,17 @@ export async function GET(req: NextRequest) {
       .eq("id", recipient.agreement_id)
       .single();
 
-    if (!agreement || agreement.status !== "pending") {
-      return NextResponse.json({ error: "Agreement is not available for signing" }, { status: 400 });
+    if (!agreement) {
+      return NextResponse.json({ error: "Agreement not found" }, { status: 404 });
+    }
+    if (agreement.status === "completed") {
+      return NextResponse.json({ error: "This agreement has already been completed. All parties have signed." }, { status: 400 });
+    }
+    if (agreement.status === "draft") {
+      return NextResponse.json({ error: "This agreement has not been sent for signing yet. The sender needs to send it first." }, { status: 400 });
+    }
+    if (agreement.status !== "pending") {
+      return NextResponse.json({ error: `Agreement is not available for signing (status: ${agreement.status})` }, { status: 400 });
     }
 
     // Mark as opened on first view

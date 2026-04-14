@@ -516,9 +516,9 @@ export default function BrainGraph() {
 
     const statusFlow: Record<DocumentStatus, DocumentStatus[]> = {
       draft: ["pending"],
-      pending: ["signed", "draft"],
+      pending: ["draft"],
       signed: ["completed", "pending"],
-      completed: [],
+      completed: ["pending"],
       expired: ["draft"],
     };
     const nextStatuses = statusFlow[doc.status] || [];
@@ -669,7 +669,20 @@ export default function BrainGraph() {
             const mySigner = currentUserEmail
               ? (doc.signers || []).find(s => s.email.toLowerCase() === currentUserEmail.toLowerCase() && !s.signed)
               : null;
-            if (!mySigner || doc.status !== "pending") return null;
+            // Show self-sign for pending and draft agreements when user is an unsigned signer
+            if (!mySigner || !["pending", "draft"].includes(doc.status)) {
+              // Show helper message when user has signers but isn't one of them
+              if (currentUserEmail && (doc.signers || []).length > 0 && !doc.signers?.find(s => s.email.toLowerCase() === currentUserEmail?.toLowerCase()) && ["pending", "draft"].includes(doc.status)) {
+                return (
+                  <div className="rounded-xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.02)] p-4">
+                    <p className="text-[12px] text-[rgba(255,255,255,0.4)]">
+                      Want to sign this yourself? Add <strong className="text-[rgba(255,255,255,0.6)]">{currentUserEmail}</strong> as a signer above.
+                    </p>
+                  </div>
+                );
+              }
+              return null;
+            }
             return (
               <div>
                 <h3 className="text-[12px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-3">Sign as {mySigner.name || currentUserEmail}</h3>
@@ -683,6 +696,14 @@ export default function BrainGraph() {
                     if (!selfSignature || !mySigner.token || selfSigning) return;
                     setSelfSigning(true);
                     try {
+                      // If agreement is still draft, transition to pending first
+                      if (doc.status === "draft") {
+                        await fetch("/api/agreements", {
+                          method: "PATCH",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ id: doc.id, status: "pending" }),
+                        });
+                      }
                       const signatures = [{
                         field_id: null,
                         signature_image: selfSignature.type === "draw" || selfSignature.type === "upload" ? selfSignature.value : null,
