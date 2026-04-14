@@ -1,29 +1,34 @@
 export const dynamic = "force-dynamic";
 
 import { createClient } from "@supabase/supabase-js";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY!;
 
-async function getUser(req: Request) {
+async function getUser(req: Request): Promise<string | null> {
   const authHeader = req.headers.get("authorization");
   const accessToken = authHeader?.replace("Bearer ", "");
-  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
-    global: { headers: authHeader ? { Authorization: authHeader } : {} },
-  });
+
   if (accessToken) {
-    const { data: { user }, error } = await supabase.auth.getUser(accessToken);
-    if (user && !error) return user.id;
-  }
-  const cookieHeader = req.headers.get("cookie");
-  if (cookieHeader) {
-    const cookieClient = createClient(supabaseUrl, supabaseAnonKey, {
-      global: { headers: { Cookie: cookieHeader } },
+    const client = createClient(supabaseUrl, supabaseAnonKey, {
+      global: { headers: { Authorization: `Bearer ${accessToken}` } },
     });
-    const { data: { user }, error } = await cookieClient.auth.getUser();
+    const { data: { user }, error } = await client.auth.getUser(accessToken);
     if (user && !error) return user.id;
   }
+
+  const cookieStore = await cookies();
+  const client = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() { return cookieStore.getAll(); },
+      setAll() {},
+    },
+  });
+  const { data: { user }, error } = await client.auth.getUser();
+  if (user && !error) return user.id;
   return null;
 }
 
