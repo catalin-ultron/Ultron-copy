@@ -650,6 +650,7 @@ function CanvasRefCard({ block }: { block: CanvasBlockData }) {
 
 function DocDownloadButton({ payload }: { payload: string }) {
   const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   let parsed: { type: string; title: string; content: Record<string, unknown> };
   try {
@@ -666,6 +667,7 @@ function DocDownloadButton({ payload }: { payload: string }) {
 
   async function handleDownload() {
     setDownloading(true);
+    setError(null);
     try {
       const res = await fetch("/api/generate-doc", {
         method: "POST",
@@ -673,8 +675,12 @@ function DocDownloadButton({ payload }: { payload: string }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(parsed),
       });
-      if (!res.ok) throw new Error(`Generation failed (${res.status})`);
+      if (!res.ok) {
+        const errorText = await res.text().catch(() => "");
+        throw new Error(errorText || `Generation failed (${res.status})`);
+      }
       const blob = await res.blob();
+      if (blob.size === 0) throw new Error("Empty file received");
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -686,22 +692,28 @@ function DocDownloadButton({ payload }: { payload: string }) {
       URL.revokeObjectURL(url);
     } catch (err) {
       console.error("[DocDownload]", err);
+      setError(err instanceof Error ? err.message : "Download failed");
     } finally {
       setDownloading(false);
     }
   }
 
   return (
-    <button
-      onClick={handleDownload}
-      disabled={downloading}
-      className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] hover:bg-[rgba(218,78,36,0.15)] transition-colors text-sm text-white group"
-    >
-      {downloading ? <Loader2 className="w-4 h-4 animate-spin text-[#DA4E24]" /> : icon}
-      <span className="font-medium">{parsed.title}</span>
-      <span className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.5)]">{label}</span>
-      <Download className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-[#DA4E24] transition-colors" />
-    </button>
+    <div className="inline-flex flex-col gap-1">
+      <button
+        onClick={handleDownload}
+        disabled={downloading}
+        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] hover:bg-[rgba(218,78,36,0.15)] transition-colors text-sm text-white group"
+      >
+        {downloading ? <Loader2 className="w-4 h-4 animate-spin text-[#DA4E24]" /> : icon}
+        <span className="font-medium">{error ? "Retry download" : parsed.title}</span>
+        <span className="text-[10px] px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.5)]">{label}</span>
+        <Download className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-[#DA4E24] transition-colors" />
+      </button>
+      {error && (
+        <span className="text-[11px] text-red-400 px-1">Failed: {error.slice(0, 80)}</span>
+      )}
+    </div>
   );
 }
 

@@ -17,6 +17,7 @@ import { getSkillRoutes } from "@/lib/skills/registry";
 import { refreshGoogleToken } from "@/lib/google";
 import { generateAgreementPDF, getTemplateContent, listTemplates } from "@/lib/agreement-pdf";
 import type { TemplateVariables } from "@/lib/agreement-pdf";
+import { BRAIN_FILE_TOOLS, executeBrainFileTool } from "@/lib/brain-tools";
 // Content rendering uses dynamic import: @/lib/content-renderer
 
 // ─── Context passed to tool executors ────────────────────────────────────────
@@ -1919,6 +1920,8 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Brain File Search ──
+  ...BRAIN_FILE_TOOLS,
 ];
 
 // Friendly labels shown to the user while tools execute — includes dynamic variants
@@ -2191,6 +2194,10 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
           return "Managing notes";
       }
     }
+    case "brain_search_files":
+      return `Searching files: "${((args.query as string) || "").slice(0, 50)}"`;
+    case "brain_list_files":
+      return "Listing uploaded files";
     default:
       return name;
   }
@@ -3640,6 +3647,10 @@ ${progressLine}${githubLine}${contextHandoff}`;
     }
     case "brain_manage_notes": {
       return brainManageNotes(ctx, args);
+    }
+    case "brain_search_files":
+    case "brain_list_files": {
+      return executeBrainFileTool(name, args, ctx);
     }
     default:
       return `Unknown tool: ${name}`;

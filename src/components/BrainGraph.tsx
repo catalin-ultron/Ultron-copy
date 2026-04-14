@@ -6,6 +6,7 @@ import MarkdownContent, { cleanTextForPreview } from "@/components/MarkdownConte
 import NotionEditor from "@/components/NotionEditor";
 import BrainFileUpload from "@/components/BrainFileUpload";
 import BrainDocumentViewer from "@/components/BrainDocumentViewer";
+import { useBrainFiles } from "@/hooks/useBrainFiles";
 import SignaturePad from "@/components/SignaturePad";
 import AgreementPDFViewer from "@/components/AgreementPDFViewer";
 import { createBrowserClient } from "@supabase/ssr";
@@ -130,19 +131,8 @@ export default function BrainGraph() {
   const [noteHtml, setNoteHtml] = useState("");
   const [noteText, setNoteText] = useState("");
 
-  // Files
-  const [brainFiles, setBrainFiles] = useState<BrainFile[]>([
-    { id: "f1", name: "Q1 Revenue Report.pdf", size: 2458000, type: "application/pdf", uploadedAt: "2026-04-12T14:30:00Z" },
-    { id: "f2", name: "Brand Guidelines v3.docx", size: 5120000, type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", uploadedAt: "2026-04-11T09:15:00Z" },
-    { id: "f3", name: "Pipeline Forecast.xlsx", size: 890000, type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", uploadedAt: "2026-04-10T16:45:00Z" },
-    { id: "f4", name: "Product Roadmap.png", size: 3200000, type: "image/png", uploadedAt: "2026-04-09T11:20:00Z" },
-    { id: "f5", name: "Customer Interview Recording.mp3", size: 18500000, type: "audio/mpeg", uploadedAt: "2026-04-08T13:00:00Z" },
-    { id: "f6", name: "Onboarding Flow Demo.mp4", size: 45000000, type: "video/mp4", uploadedAt: "2026-04-07T10:30:00Z" },
-    { id: "f7", name: "API Integration Notes.md", size: 12400, type: "text/markdown", uploadedAt: "2026-04-06T17:00:00Z" },
-    { id: "f8", name: "Competitor Analysis.csv", size: 340000, type: "text/csv", uploadedAt: "2026-04-05T08:45:00Z" },
-    { id: "f9", name: "Architecture Diagram.json", size: 28000, type: "application/json", uploadedAt: "2026-04-04T14:10:00Z" },
-  ]);
-  const [fileUploading, setFileUploading] = useState(false);
+  // Files — wired to real API via useBrainFiles hook
+  const { files: brainFiles, uploading: fileUploading, uploadFiles: uploadBrainFiles, deleteFile: deleteBrainFile, downloadFile: downloadBrainFile } = useBrainFiles();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Agreements (documents) — fetched from API
@@ -769,13 +759,9 @@ export default function BrainGraph() {
           <div className="flex-1 min-h-0">
             <BrainFileUpload
               files={brainFiles}
-              onUpload={async (files) => {
-                setFileUploading(true);
-                const newFiles: BrainFile[] = files.map((f, i) => ({ id: `file-${Date.now()}-${i}`, name: f.name, size: f.size, type: f.type, uploadedAt: new Date().toISOString() }));
-                setBrainFiles(prev => [...newFiles, ...prev]);
-                setFileUploading(false);
-              }}
-              onDelete={(fileId) => setBrainFiles(prev => prev.filter(f => f.id !== fileId))}
+              onUpload={uploadBrainFiles}
+              onDelete={deleteBrainFile}
+              onDownload={downloadBrainFile}
               uploading={fileUploading}
             />
           </div>
@@ -870,8 +856,7 @@ export default function BrainGraph() {
       <input ref={fileInputRef} type="file" className="hidden" multiple onChange={e => {
         const files = Array.from(e.target.files || []);
         if (files.length > 0) {
-          const newFiles: BrainFile[] = files.map((f, i) => ({ id: `file-${Date.now()}-${i}`, name: f.name, size: f.size, type: f.type, uploadedAt: new Date().toISOString() }));
-          setBrainFiles(prev => [...newFiles, ...prev]);
+          uploadBrainFiles(files).catch(console.error);
         }
         if (fileInputRef.current) fileInputRef.current.value = "";
       }} />
