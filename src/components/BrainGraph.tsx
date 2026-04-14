@@ -86,6 +86,24 @@ function textToHtml(text: string): string {
   return text.split("\n\n").map(p => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 }
 
+function mapAgreement(ag: any): BrainDocument {
+  return {
+    id: ag.id,
+    title: ag.title,
+    fileName: ag.file_name,
+    fileSize: ag.file_size || 0,
+    status: ag.status as DocumentStatus,
+    createdAt: ag.created_at,
+    updatedAt: ag.updated_at,
+    signers: (ag.agreement_recipients || []).map((r: any) => ({
+      id: r.id,
+      name: r.name || "",
+      email: r.email,
+      signed: r.signing_status === "signed",
+    })),
+  };
+}
+
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function BrainGraph() {
@@ -119,15 +137,8 @@ export default function BrainGraph() {
   const [fileUploading, setFileUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Agreements (documents)
-  const [brainDocuments, setBrainDocuments] = useState<BrainDocument[]>([
-    { id: "d1", title: "Series A Term Sheet", fileName: "series-a-term-sheet.pdf", fileSize: 1240000, status: "completed", createdAt: "2026-03-15T10:00:00Z", updatedAt: "2026-04-10T16:30:00Z", signers: [{ name: "Alex Chen", email: "alex@nexity.com", signed: true }, { name: "Sarah Kim", email: "sarah@investor.vc", signed: true }] },
-    { id: "d2", title: "NDA — Strategic Partner", fileName: "nda-strategic-partner.pdf", fileSize: 450000, status: "pending", createdAt: "2026-04-08T09:00:00Z", updatedAt: "2026-04-12T11:20:00Z", signers: [{ name: "Alex Chen", email: "alex@nexity.com", signed: true }, { name: "Mark Johnson", email: "mark@partner.co", signed: false }] },
-    { id: "d3", title: "Employment Contract — Senior Engineer", fileName: "employment-contract-engineer.pdf", fileSize: 890000, status: "signed", createdAt: "2026-04-05T14:00:00Z", updatedAt: "2026-04-11T09:45:00Z", signers: [{ name: "HR Team", email: "hr@nexity.com", signed: true }, { name: "David Lee", email: "david@gmail.com", signed: true }, { name: "Alex Chen", email: "alex@nexity.com", signed: false }] },
-    { id: "d4", title: "Vendor Service Agreement", fileName: "vendor-service-agreement.pdf", fileSize: 2100000, status: "draft", createdAt: "2026-04-12T16:00:00Z", updatedAt: "2026-04-12T16:00:00Z" },
-    { id: "d5", title: "Board Resolution — Q1 2026", fileName: "board-resolution-q1.pdf", fileSize: 560000, status: "completed", createdAt: "2026-03-28T11:00:00Z", updatedAt: "2026-04-01T14:30:00Z", signers: [{ name: "Alex Chen", email: "alex@nexity.com", signed: true }, { name: "Board Member 1", email: "bm1@nexity.com", signed: true }, { name: "Board Member 2", email: "bm2@nexity.com", signed: true }] },
-    { id: "d6", title: "Office Lease Amendment", fileName: "office-lease-amendment.pdf", fileSize: 780000, status: "expired", createdAt: "2026-02-10T10:00:00Z", updatedAt: "2026-03-10T10:00:00Z", signers: [{ name: "Alex Chen", email: "alex@nexity.com", signed: true }, { name: "Landlord", email: "landlord@property.com", signed: false }] },
-  ]);
+  // Agreements (documents) — fetched from API
+  const [brainDocuments, setBrainDocuments] = useState<BrainDocument[]>([]);
   const [docUploading, setDocUploading] = useState(false);
   const docInputRef = useRef<HTMLInputElement>(null);
 
@@ -190,6 +201,16 @@ export default function BrainGraph() {
       .catch(() => {})
       .finally(() => setMemoriesLoading(false));
   }, []);
+
+  // Fetch agreements on mount
+  const fetchAgreements = useCallback(() => {
+    fetch("/api/agreements")
+      .then(r => r.ok ? r.json() : { agreements: [] })
+      .then(data => setBrainDocuments((data.agreements || []).map(mapAgreement)))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => { fetchAgreements(); }, [fetchAgreements]);
 
   useEffect(() => {
     const handler = () => setDrillView("memories");
@@ -417,8 +438,25 @@ export default function BrainGraph() {
     const totalSigners = doc.signers?.length || 0;
     const progress = totalSigners > 0 ? (signedCount / totalSigners) * 100 : 0;
 
-    const updateDoc = (updates: Partial<BrainDocument>) => {
+    const updateDoc = async (updates: Partial<BrainDocument>) => {
+      // Optimistic local update
       setBrainDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, ...updates, updatedAt: new Date().toISOString() } : d));
+      // Persist to API
+      try {
+        const apiUpdates: Record<string, any> = { id: doc.id };
+        if (updates.status) apiUpdates.status = updates.status;
+        if (updates.title) apiUpdates.title = updates.title;
+        await fetch("/api/agreements", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(apiUpdates) });
+      } catch { /* optimistic update stays */ }
+    };
+
+    const sendForSigning = async () => {
+      try {
+        const res = await fetch("/api/agreements/send", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ agreement_id: doc.id }) });
+        if (res.ok) {
+          setBrainDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, status: "pending" as DocumentStatus, updatedAt: new Date().toISOString() } : d));
+        }
+      } catch { /* silent */ }
     };
 
     const statusFlow: Record<DocumentStatus, DocumentStatus[]> = {
@@ -454,7 +492,7 @@ export default function BrainGraph() {
             <div className="flex items-center gap-2 flex-wrap">
               <span className="text-[12px] px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.15)] text-white capitalize">{doc.status}</span>
               {nextStatuses.map(s => (
-                <button key={s} onClick={() => updateDoc({ status: s })}
+                <button key={s} onClick={() => s === "pending" ? sendForSigning() : updateDoc({ status: s })}
                   className="text-[12px] px-3 py-1.5 rounded-lg border border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-all capitalize">
                   {s === "pending" ? "Send for signing" : s}
                 </button>
@@ -492,10 +530,14 @@ export default function BrainGraph() {
                     <span className={`text-[10px] px-2 py-0.5 rounded-full border ${s.signed ? "border-[rgba(255,255,255,0.2)] text-white" : "border-[rgba(255,255,255,0.08)] text-[rgba(255,255,255,0.35)]"}`}>
                       {s.signed ? "Signed" : "Pending"}
                     </span>
-                    <button onClick={() => {
+                    <button onClick={async () => {
+                      const signer = doc.signers![i];
                       const newSigners = [...(doc.signers || [])];
                       newSigners.splice(i, 1);
-                      updateDoc({ signers: newSigners });
+                      setBrainDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, signers: newSigners } : d));
+                      try {
+                        await fetch(`/api/agreements/recipients?id=${(signer as any).id}&agreement_id=${doc.id}`, { method: "DELETE" });
+                      } catch { /* optimistic */ }
                     }} className="p-1 text-[rgba(255,255,255,0.2)] hover:text-white transition-colors">
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -510,9 +552,23 @@ export default function BrainGraph() {
                 <input type="email" placeholder="Email" value={newSignerEmail} onChange={e => setNewSignerEmail(e.target.value)}
                   className="flex-1 bg-transparent border border-[rgba(255,255,255,0.1)] rounded-lg px-3 py-2 text-[12px] text-white placeholder:text-[rgba(255,255,255,0.25)] focus:outline-none focus:border-[rgba(255,255,255,0.2)]" />
                 <button disabled={!newSignerName.trim() || !newSignerEmail.trim()}
-                  onClick={() => {
-                    updateDoc({ signers: [...(doc.signers || []), { name: newSignerName.trim(), email: newSignerEmail.trim(), signed: false }] });
+                  onClick={async () => {
+                    const name = newSignerName.trim();
+                    const email = newSignerEmail.trim();
                     setNewSignerName(""); setNewSignerEmail("");
+                    try {
+                      const res = await fetch("/api/agreements/recipients", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ agreement_id: doc.id, name, email }),
+                      });
+                      if (res.ok) {
+                        const { recipient } = await res.json();
+                        setBrainDocuments(prev => prev.map(d => d.id === doc.id ? {
+                          ...d, signers: [...(d.signers || []), { id: recipient.id, name, email, signed: false }]
+                        } : d));
+                      }
+                    } catch { /* silent */ }
                   }}
                   className="p-2 rounded-lg border border-[rgba(255,255,255,0.1)] text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.2)] transition-all disabled:opacity-30">
                   <UserPlus className="w-3.5 h-3.5" />
@@ -578,11 +634,22 @@ export default function BrainGraph() {
               documents={brainDocuments}
               onUpload={async (files) => {
                 setDocUploading(true);
-                const newDocs: BrainDocument[] = files.map((f, i) => ({ id: `doc-${Date.now()}-${i}`, title: f.name.replace(/\.pdf$/i, ""), fileName: f.name, fileSize: f.size, status: "draft" as DocumentStatus, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }));
-                setBrainDocuments(prev => [...newDocs, ...prev]);
+                for (const f of files) {
+                  try {
+                    const res = await fetch("/api/agreements", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ title: f.name.replace(/\.pdf$/i, ""), file_name: f.name, file_size: f.size }),
+                    });
+                    if (res.ok) { const { agreement } = await res.json(); setBrainDocuments(prev => [mapAgreement(agreement), ...prev]); }
+                  } catch { /* silent */ }
+                }
                 setDocUploading(false);
               }}
-              onDelete={(docId) => setBrainDocuments(prev => prev.filter(d => d.id !== docId))}
+              onDelete={async (docId) => {
+                setBrainDocuments(prev => prev.filter(d => d.id !== docId));
+                try { await fetch(`/api/agreements?id=${docId}`, { method: "DELETE" }); } catch { /* silent */ }
+              }}
               onUpdateDocument={(updated) => setBrainDocuments(prev => prev.map(d => d.id === updated.id ? updated : d))}
               onDocumentClick={(doc) => { setDrillView(null); setActiveView({ type: "agreement", doc }); }}
               uploading={docUploading}
@@ -643,11 +710,17 @@ export default function BrainGraph() {
         }
         if (fileInputRef.current) fileInputRef.current.value = "";
       }} />
-      <input ref={docInputRef} type="file" className="hidden" accept="application/pdf" multiple onChange={e => {
+      <input ref={docInputRef} type="file" className="hidden" accept="application/pdf" multiple onChange={async e => {
         const files = Array.from(e.target.files || []);
-        if (files.length > 0) {
-          const newDocs: BrainDocument[] = files.map((f, i) => ({ id: `doc-${Date.now()}-${i}`, title: f.name.replace(/\.pdf$/i, ""), fileName: f.name, fileSize: f.size, status: "draft" as DocumentStatus, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }));
-          setBrainDocuments(prev => [...newDocs, ...prev]);
+        for (const f of files) {
+          try {
+            const res = await fetch("/api/agreements", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ title: f.name.replace(/\.pdf$/i, ""), file_name: f.name, file_size: f.size }),
+            });
+            if (res.ok) { const { agreement } = await res.json(); setBrainDocuments(prev => [mapAgreement(agreement), ...prev]); }
+          } catch { /* silent */ }
         }
         if (docInputRef.current) docInputRef.current.value = "";
       }} />
