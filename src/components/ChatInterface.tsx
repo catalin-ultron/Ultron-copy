@@ -1421,7 +1421,23 @@ export default function ChatInterface({
   const [selectedMemories, setSelectedMemories] = useState<MemoryItem[]>([]);
   const [selectedLeads, setSelectedLeads] = useState<Lead[]>([]);
   const [selectedContentPosts, setSelectedContentPosts] = useState<Array<{ id: string; plain_text: string; status: string; platforms: string[]; scheduled_at: string | null }>>([]);
-  const [attachedFiles, setAttachedFiles] = useState<Array<{ id: string; name: string; type: string; mediaType: string; data?: string; textContent?: string; size: number; preview?: string }>>([]);
+  const [attachedFiles, setAttachedFiles] = useState<Array<{
+    id: string;
+    name: string;
+    type: string;
+    mediaType: string;
+    data?: string;
+    textContent?: string;
+    size: number;
+    preview?: string;
+    // Brain ingestion state (set when saveToBrain === true)
+    brainFileId?: string | null;
+    brainStatus?: "idle" | "saving" | "saved" | "duplicate" | "skipped" | "error";
+    brainError?: string;
+  }>>([]);
+  // Session-level toggle: save dropped files to Brain. Default true.
+  // Not persisted — resets every page load so "just for this message" is easy.
+  const [saveToBrain, setSaveToBrain] = useState(true);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [memoryItems, setMemoryItems] = useState<MemoryItem[]>([]);
   const [leadsItems, setLeadsItems] = useState<Lead[]>([]);
@@ -2155,17 +2171,80 @@ export default function ChatInterface({
         const headers: Record<string, string> = {};
         if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
 
-        const res = await fetch("/api/upload", { method: "POST", headers, body: formData });
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({ error: "Upload failed" }));
+        // Fire /api/upload (inline-context) and /api/brain/files (persistent ingestion)
+        // in parallel. /api/upload is needed synchronously (Anthropic needs the
+        // bytes for this turn); /api/brain/files can complete in the background.
+        const isImage = file.type.startsWith("image/");
+        const shouldIngest = saveToBrain && !isImage;
+
+        const uploadPromise = fetch("/api/upload", { method: "POST", headers, body: formData });
+        const brainPromise = shouldIngest
+          ? (async () => {
+              const fd = new FormData();
+              fd.append("file", file);
+              const r = await fetch("/api/brain/files", { method: "POST", headers, body: fd });
+              if (!r.ok) {
+                const err = await r.json().catch(() => ({ error: "Brain ingestion failed" }));
+                throw new Error(err.error || "Brain ingestion failed");
+              }
+              return r.json() as Promise<{
+                id: string;
+                status: string;
+                duplicate?: boolean;
+                errorMessage?: string | null;
+              }>;
+            })().catch((err) => ({ _error: err instanceof Error ? err.message : String(err) }))
+          : Promise.resolve(null);
+
+        const uploadRes = await uploadPromise;
+        if (!uploadRes.ok) {
+          const err = await uploadRes.json().catch(() => ({ error: "Upload failed" }));
           console.error("[FileUpload]", err.error);
           continue;
         }
-        const uploaded = await res.json();
+        const uploaded = await uploadRes.json();
         if (uploaded.type === "image" && uploaded.data) {
           uploaded.preview = `data:${uploaded.mediaType};base64,${uploaded.data}`;
         }
-        setAttachedFiles(prev => [...prev, uploaded]);
+
+        const initial = {
+          ...uploaded,
+          brainStatus: (shouldIngest ? "saving" : "skipped") as
+            | "idle" | "saving" | "saved" | "duplicate" | "skipped" | "error",
+          brainFileId: null as string | null,
+        };
+        setAttachedFiles((prev) => [...prev, initial]);
+
+        // Update brain state when the parallel call settles.
+        brainPromise.then((result) => {
+          if (!result) return;
+          setAttachedFiles((prev) =>
+            prev.map((f) => {
+              if (f.id !== uploaded.id) return f;
+              if ("_error" in result && result._error) {
+                return { ...f, brainStatus: "error", brainError: result._error };
+              }
+              const r = result as {
+                id: string;
+                status: string;
+                duplicate?: boolean;
+                errorMessage?: string | null;
+              };
+              const brainStatus: "saved" | "duplicate" | "error" =
+                r.status === "error"
+                  ? "error"
+                  : r.duplicate
+                    ? "duplicate"
+                    : "saved";
+              return {
+                ...f,
+                brainFileId: r.id,
+                brainStatus,
+                brainError: r.errorMessage || undefined,
+              };
+            })
+          );
+        });
       } catch (err) {
         console.error("[FileUpload] Error:", err);
       }
@@ -2256,6 +2335,9 @@ export default function ChatInterface({
           attachedLeads: currentLeads.length > 0 ? currentLeads.map(l => ({ id: l.id, name: l.name, company: l.company, title: l.title, email: l.email, score: l.score, status: l.status })) : undefined,
           attachedContent: currentContentPosts.length > 0 ? currentContentPosts : undefined,
           attachedFiles: currentFiles.length > 0 ? currentFiles : undefined,
+          brainFileIds: currentFiles
+            .map((f) => f.brainFileId)
+            .filter((v): v is string => typeof v === "string" && v.length > 0),
           enabledIntegrations: selectedIntegrations.size > 0 ? Array.from(selectedIntegrations) : undefined,
           copilotQuick: isCopilotQuick || undefined,
           githubRepo: selectedRepo || undefined,
@@ -3585,19 +3667,44 @@ export default function ChatInterface({
               {/* Attachment chips (Files + Memory + Leads + Content) */}
               {(attachedFiles.length > 0 || selectedMemories.length > 0 || selectedLeads.length > 0 || selectedContentPosts.length > 0) && (
                 <div className="flex flex-wrap gap-1.5 px-4 pb-2">
-                  {attachedFiles.map(file => (
-                    <span key={file.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] text-[10px] text-[#DA4E24] font-medium">
-                      {file.preview ? (
-                        <img src={file.preview} alt="" className="w-4 h-4 rounded object-cover" />
-                      ) : (
-                        <FileText className="w-2.5 h-2.5" />
-                      )}
-                      <span className="max-w-[120px] truncate">{file.name}</span>
-                      <button type="button" onClick={() => setAttachedFiles(prev => prev.filter(f => f.id !== file.id))} className="ml-0.5 hover:text-white transition-colors">
-                        <X className="w-2.5 h-2.5" />
-                      </button>
-                    </span>
-                  ))}
+                  {attachedFiles.map(file => {
+                    const brainLabel =
+                      file.brainStatus === "saving" ? "Saving to Brain…" :
+                      file.brainStatus === "saved" ? "✓ Added to Brain" :
+                      file.brainStatus === "duplicate" ? "✓ Already in Brain" :
+                      file.brainStatus === "error" ? "! Brain save failed" :
+                      file.brainStatus === "skipped" ? "Not saved to Brain" :
+                      null;
+                    const brainTitle = file.brainError || brainLabel || "";
+                    return (
+                      <span
+                        key={file.id}
+                        title={brainTitle}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(218,78,36,0.1)] border border-[rgba(218,78,36,0.2)] text-[10px] text-[#DA4E24] font-medium"
+                      >
+                        {file.preview ? (
+                          <img src={file.preview} alt="" className="w-4 h-4 rounded object-cover" />
+                        ) : (
+                          <FileText className="w-2.5 h-2.5" />
+                        )}
+                        <span className="max-w-[120px] truncate">{file.name}</span>
+                        {brainLabel && (
+                          <span
+                            className={cn(
+                              "ml-0.5 text-[9px] font-normal opacity-80",
+                              file.brainStatus === "error" && "text-red-400",
+                              file.brainStatus === "saving" && "text-[#A78BFA]"
+                            )}
+                          >
+                            {brainLabel}
+                          </span>
+                        )}
+                        <button type="button" onClick={() => setAttachedFiles(prev => prev.filter(f => f.id !== file.id))} className="ml-0.5 hover:text-white transition-colors">
+                          <X className="w-2.5 h-2.5" />
+                        </button>
+                      </span>
+                    );
+                  })}
                   {selectedMemories.map(mem => (
                     <span key={mem.id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[rgba(139,92,246,0.1)] border border-[rgba(139,92,246,0.2)] text-[10px] text-[#A78BFA] font-medium">
                       <Brain className="w-2.5 h-2.5" />
@@ -4321,9 +4428,33 @@ export default function ChatInterface({
                         </button>
 
                         {/* 7. Add photos or files */}
-                        <button type="button" onClick={() => { fileInputRef.current?.click(); setPlusMenuOpen(false); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl">
+                        <button type="button" onClick={() => { fileInputRef.current?.click(); setPlusMenuOpen(false); }} className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left border-b border-[rgba(255,255,255,0.04)]">
                           <Paperclip className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
                           Add photos or files
+                        </button>
+
+                        {/* 8. Session toggle: save dropped files to Brain */}
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setSaveToBrain((v) => !v); }}
+                          className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-xs text-[rgba(255,255,255,0.85)] hover:bg-[rgba(255,255,255,0.04)] hover:text-white transition-colors text-left rounded-b-xl"
+                          title="When on, documents you drop into chat are also saved to your Brain for future semantic search. Images are never saved."
+                        >
+                          <Brain className="w-3.5 h-3.5 text-[rgba(255,255,255,0.5)] flex-shrink-0" />
+                          <span className="flex-1">Save dropped files to Brain</span>
+                          <span
+                            className={cn(
+                              "inline-block w-7 h-4 rounded-full relative transition-colors",
+                              saveToBrain ? "bg-[#DA4E24]" : "bg-[rgba(255,255,255,0.12)]"
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                "absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all",
+                                saveToBrain ? "left-3.5" : "left-0.5"
+                              )}
+                            />
+                          </span>
                         </button>
                       </div>
                     )}

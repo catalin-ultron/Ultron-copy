@@ -1,6 +1,10 @@
 /**
  * File processing pipeline: parse -> chunk -> embed -> store
  * Processes uploaded files and stores embeddings for semantic search.
+ *
+ * Errors are tagged with a phase prefix so operators can tell at a glance
+ * whether the failure was in parsing, chunking, embedding, or the DB insert:
+ *   [parse] / [chunk] / [embed] / [db] / [empty]
  */
 
 import { parseBuffer } from "@/lib/file-parsers";
@@ -23,6 +27,8 @@ interface ProcessResult {
   success: boolean;
   chunksStored: number;
   error?: string;
+  phase?: "parse" | "chunk" | "embed" | "db" | "empty";
+  pageCount?: number;
 }
 
 function getSupabaseAdmin() {
@@ -32,29 +38,100 @@ function getSupabaseAdmin() {
   );
 }
 
+function serializeErr(err: unknown): string {
+  if (!err) return "Unknown error";
+  if (err instanceof Error) return err.message;
+  if (typeof err === "string") return err;
+  if (typeof err === "object") {
+    const e = err as { message?: string; code?: string; details?: string; hint?: string };
+    if (e.message) {
+      const bits = [e.message];
+      if (e.code) bits.push(`(code ${e.code})`);
+      if (e.details) bits.push(`— ${e.details}`);
+      if (e.hint) bits.push(`hint: ${e.hint}`);
+      return bits.join(" ");
+    }
+    try { return JSON.stringify(err); } catch { return String(err); }
+  }
+  return String(err);
+}
+
 export async function processFile(opts: ProcessFileOptions): Promise<ProcessResult> {
   const { fileName, fileBuffer, fileType, fileSize, userId } = opts;
+  const started = Date.now();
+
+  // ── 1. Parse ──────────────────────────────────────────────────────────
+  let parsed: { content: string; metadata?: Record<string, unknown> };
   try {
     console.log(`[FileProcessor] Parsing ${fileName} (${fileType}, ${fileSize} bytes)`);
-    const parsed = await parseBuffer(fileBuffer, fileType);
-    if (!parsed.content || parsed.content.trim().length === 0) {
-      return { success: false, chunksStored: 0, error: "No text content extracted from file" };
-    }
-    console.log(`[FileProcessor] Extracted ${parsed.content.length} chars from ${fileName}`);
-    const chunks = await chunkContent(parsed.content, fileType);
-    console.log(`[FileProcessor] Created ${chunks.length} chunks from ${fileName}`);
-    if (chunks.length === 0) {
-      return { success: false, chunksStored: 0, error: "No chunks created from file content" };
-    }
-    const chunkTexts = chunks.map((c) => c.text);
-    console.log(`[FileProcessor] Generating embeddings for ${chunkTexts.length} chunks...`);
-    const embeddings = await generateEmbeddings(chunkTexts);
+    parsed = await parseBuffer(fileBuffer, fileType);
+  } catch (error) {
+    const msg = serializeErr(error);
+    console.error(`[FileProcessor] [parse] ${fileName}:`, error);
+    return { success: false, chunksStored: 0, phase: "parse", error: `[parse] ${msg}` };
+  }
+
+  const pageCount = (parsed.metadata?.pageCount as number | undefined) ?? undefined;
+
+  if (!parsed.content || parsed.content.trim().length === 0) {
+    const hint =
+      fileType === "pdf"
+        ? " (PDF may be image-only/scanned — OCR is not supported yet)"
+        : "";
+    return {
+      success: false,
+      chunksStored: 0,
+      phase: "empty",
+      pageCount,
+      error: `[empty] No text content extracted from file${hint}`,
+    };
+  }
+  console.log(`[FileProcessor] Extracted ${parsed.content.length} chars from ${fileName}${pageCount ? ` (${pageCount} pages)` : ""}`);
+
+  // ── 2. Chunk ──────────────────────────────────────────────────────────
+  let chunks: Array<{ text: string; tokenCount: number; metadata: Record<string, unknown> }>;
+  try {
+    chunks = await chunkContent(parsed.content, fileType);
+  } catch (error) {
+    console.error(`[FileProcessor] [chunk] ${fileName}:`, error);
+    return { success: false, chunksStored: 0, phase: "chunk", error: `[chunk] ${serializeErr(error)}` };
+  }
+  console.log(`[FileProcessor] Created ${chunks.length} chunks from ${fileName}`);
+  if (chunks.length === 0) {
+    return { success: false, chunksStored: 0, phase: "chunk", error: "[chunk] No chunks created from file content" };
+  }
+
+  // ── 3. Embed ──────────────────────────────────────────────────────────
+  const chunkTexts = chunks.map((c) => c.text);
+  console.log(`[FileProcessor] Generating embeddings for ${chunkTexts.length} chunks...`);
+  let embeddings: number[][];
+  try {
+    embeddings = await generateEmbeddings(chunkTexts);
+  } catch (error) {
+    console.error(`[FileProcessor] [embed] ${fileName}:`, error);
+    return { success: false, chunksStored: 0, phase: "embed", error: `[embed] ${serializeErr(error)}` };
+  }
+  if (embeddings.length !== chunks.length) {
+    return {
+      success: false,
+      chunksStored: 0,
+      phase: "embed",
+      error: `[embed] Embedding count mismatch: got ${embeddings.length}, expected ${chunks.length}`,
+    };
+  }
+
+  // ── 4. DB insert ──────────────────────────────────────────────────────
+  try {
     const supabase = getSupabaseAdmin();
-    await supabase
+    const { error: delErr } = await supabase
       .from("file_embeddings")
       .delete()
       .eq("user_id", userId)
       .eq("file_name", fileName);
+    if (delErr) {
+      console.warn(`[FileProcessor] [db] non-fatal delete error for ${fileName}:`, delErr.message);
+    }
+
     const rows = chunks.map((chunk, i) => ({
       user_id: userId,
       file_name: fileName,
@@ -65,29 +142,34 @@ export async function processFile(opts: ProcessFileOptions): Promise<ProcessResu
       content: chunk.text,
       content_length: chunk.text.length,
       token_count: chunk.tokenCount,
+      // pgvector accepts '[1,2,3]' string form via supabase-js
       embedding: JSON.stringify(embeddings[i]),
       metadata: chunk.metadata || {},
     }));
+
     const BATCH_SIZE = 50;
     let stored = 0;
     for (let i = 0; i < rows.length; i += BATCH_SIZE) {
       const batch = rows.slice(i, i + BATCH_SIZE);
       const { error } = await supabase.from("file_embeddings").insert(batch);
       if (error) {
-        console.error(`[FileProcessor] Error inserting batch ${i}:`, error.message);
-        throw error;
+        console.error(`[FileProcessor] [db] Error inserting batch ${i}:`, error.message);
+        return {
+          success: false,
+          chunksStored: stored,
+          phase: "db",
+          error: `[db] ${serializeErr(error)} (batch offset ${i}, inserted ${stored}/${rows.length})`,
+        };
       }
       stored += batch.length;
     }
-    console.log(`[FileProcessor] Stored ${stored} embeddings for ${fileName}`);
-    return { success: true, chunksStored: stored };
+    console.log(
+      `[FileProcessor] Stored ${stored} embeddings for ${fileName} in ${Date.now() - started}ms`
+    );
+    return { success: true, chunksStored: stored, pageCount };
   } catch (error) {
-    console.error(`[FileProcessor] Failed to process ${fileName}:`, error);
-    return {
-      success: false,
-      chunksStored: 0,
-      error: error instanceof Error ? error.message : String(error),
-    };
+    console.error(`[FileProcessor] [db] ${fileName}:`, error);
+    return { success: false, chunksStored: 0, phase: "db", error: `[db] ${serializeErr(error)}` };
   }
 }
 

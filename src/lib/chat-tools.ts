@@ -2207,6 +2207,8 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Searching files: "${((args.query as string) || "").slice(0, 50)}"`;
     case "brain_list_files":
       return "Listing uploaded files";
+    case "brain_reprocess_file":
+      return `Reprocessing file: ${(args.file_name as string) || (args.id as string) || ""}`;
     case "share_create":
       return `Creating share link for ${(args.resource_type as string) || "resource"}`;
     case "share_list":
@@ -3685,7 +3687,8 @@ ${progressLine}${githubLine}${contextHandoff}`;
       return brainManageNotes(ctx, args);
     }
     case "brain_search_files":
-    case "brain_list_files": {
+    case "brain_list_files":
+    case "brain_reprocess_file": {
       return executeBrainFileTool(name, args, ctx);
     }
     case "share_create":

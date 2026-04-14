@@ -331,7 +331,7 @@ interface ContentBlock {
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedContent, attachedFiles, enabledIntegrations, copilotQuick, githubRepo } = await req.json();
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedContent, attachedFiles, brainFileIds, enabledIntegrations, copilotQuick, githubRepo } = await req.json();
 
     if (!message || !department) {
       return Response.json({ error: "Message and department are required" }, { status: 400 });
@@ -420,19 +420,84 @@ export async function POST(req: Request) {
       convId = newConv?.id;
     }
 
-    await supabase.from("messages").insert({
+    // Persist brain_file_ids on the user turn so downstream tool calls
+    // (e.g. brain_search_files) can scope to files explicitly shared in this
+    // conversation, and the "the PDF I shared earlier" affordance works.
+    const sanitizedBrainFileIds = Array.isArray(brainFileIds)
+      ? brainFileIds.filter((v: unknown): v is string => typeof v === "string" && v.length > 0)
+      : [];
+
+    const userMsgPayload: Record<string, unknown> = {
       conversation_id: convId,
       role: "user",
       content: message,
       channel: "web",
-    });
+    };
+    if (sanitizedBrainFileIds.length > 0) {
+      userMsgPayload.metadata = { brain_file_ids: sanitizedBrainFileIds };
+    }
+
+    {
+      const { error: msgErr } = await supabase.from("messages").insert(userMsgPayload);
+      // If the metadata column hasn't been migrated yet, retry without it so
+      // chat keeps working. The brain link is best-effort.
+      if (msgErr && /metadata/i.test(msgErr.message) && "metadata" in userMsgPayload) {
+        delete userMsgPayload.metadata;
+        await supabase.from("messages").insert(userMsgPayload);
+      }
+    }
 
     // ── Load history & integrations in parallel ─────────────────────────
-    const [historyResult, integrationsResult, googleTokenResult] = await Promise.all([
-      supabase.from("messages").select("role, content").eq("conversation_id", convId).order("created_at", { ascending: true }),
+    const historyPromise = supabase
+      .from("messages")
+      .select("role, content, metadata")
+      .eq("conversation_id", convId)
+      .order("created_at", { ascending: true });
+    // Fall back if metadata column doesn't exist yet (pre-migration deploys).
+    const historyResultRaw = await historyPromise;
+    const historyResult =
+      historyResultRaw.error && /metadata/i.test(historyResultRaw.error.message)
+        ? await supabase
+            .from("messages")
+            .select("role, content")
+            .eq("conversation_id", convId)
+            .order("created_at", { ascending: true })
+        : historyResultRaw;
+
+    const [integrationsResult, googleTokenResult] = await Promise.all([
       adminDb.from("integrations").select("provider, status, metadata").eq("user_id", userId),
       adminDb.from("google_tokens").select("google_email").eq("user_id", userId).order("updated_at", { ascending: false }).limit(1),
     ]);
+
+    // Collect brain_file_ids referenced across the whole conversation so we
+    // can surface them in the system prompt ("files shared in this chat").
+    const conversationBrainFileIds = new Set<string>();
+    for (const m of historyResult.data || []) {
+      const md = (m as { metadata?: { brain_file_ids?: unknown } }).metadata;
+      const ids = md && Array.isArray(md.brain_file_ids) ? md.brain_file_ids : null;
+      if (ids) {
+        for (const id of ids) {
+          if (typeof id === "string" && id.length > 0) conversationBrainFileIds.add(id);
+        }
+      }
+    }
+    for (const id of sanitizedBrainFileIds) conversationBrainFileIds.add(id);
+
+    let brainFilesContext = "";
+    if (conversationBrainFileIds.size > 0) {
+      const { data: brainFilesData } = await adminDb
+        .from("brain_files")
+        .select("id, file_name, file_type, file_size, status, chunks_count")
+        .in("id", Array.from(conversationBrainFileIds))
+        .eq("user_id", userId);
+      if (brainFilesData && brainFilesData.length > 0) {
+        brainFilesContext = "\n\n## FILES SHARED IN THIS CHAT\nThe user has dropped these files into this conversation. They are indexed in Brain — use brain_search_files to pull specific passages, referencing them by name:\n";
+        for (const bf of brainFilesData) {
+          const sizeKb = bf.file_size ? `, ${(bf.file_size / 1024).toFixed(0)}KB` : "";
+          brainFilesContext += `- "${bf.file_name}" (${bf.file_type}${sizeKb}, ${bf.status}${bf.chunks_count ? `, ${bf.chunks_count} chunks` : ""}) [brain_file_id=${bf.id}]\n`;
+        }
+      }
+    }
 
     // ── Build integrations context ──────────────────────────────────────
     const connectedIntegrations = (integrationsResult.data || []).filter((i) => i.status === "active" || i.status === "connected");
@@ -520,6 +585,11 @@ export async function POST(req: Request) {
 
     // ── Build system prompt ─────────────────────────────────────────────
     let systemPrompt = buildSystemPrompt(profile, integrationContext, isFreeUser, templateData, canvasType);
+
+    // Files dropped into this conversation (auto-ingested to Brain)
+    if (brainFilesContext) {
+      systemPrompt += brainFilesContext;
+    }
 
     // Inject selected GitHub repo context
     if (githubRepo) {

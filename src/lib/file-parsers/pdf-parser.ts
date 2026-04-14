@@ -30,15 +30,38 @@ export class PdfParser implements FileParser {
       logger.info('Starting to parse buffer, size:', dataBuffer.length)
       const { extractText, getDocumentProxy } = await import('unpdf')
       const uint8Array = new Uint8Array(dataBuffer)
-      const pdf = await getDocumentProxy(uint8Array)
+
+      let pdf: Awaited<ReturnType<typeof getDocumentProxy>>
+      try {
+        pdf = await getDocumentProxy(uint8Array)
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        // unpdf / pdfjs error for encrypted or malformed PDFs
+        if (/password|encrypted/i.test(msg)) {
+          throw new Error('PDF is password-protected and cannot be processed')
+        }
+        if (/Invalid PDF|Invalid header|not a PDF/i.test(msg)) {
+          throw new Error('File is not a valid PDF (malformed or wrong content-type)')
+        }
+        throw err
+      }
+
       const { totalPages, text } = await extractText(pdf, { mergePages: true })
-      logger.info('PDF parsed successfully, pages:', totalPages, 'text length:', text.length)
-      const cleanContent = text.replace(/\u0000/g, '')
+      // `text` is a string when mergePages:true, but defend against array just in case
+      const textStr = Array.isArray(text) ? text.join('\n') : (text ?? '')
+      const cleanContent = textStr.replace(/\u0000/g, '').trim()
+
+      logger.info(
+        'PDF parsed successfully, pages:', totalPages,
+        'text length:', cleanContent.length
+      )
+
       return {
         content: cleanContent,
         metadata: {
           pageCount: totalPages,
           source: 'unpdf',
+          characterCount: cleanContent.length,
         },
       }
     } catch (error) {
