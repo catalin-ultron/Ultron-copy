@@ -60,8 +60,12 @@ async function redditFetchViaBrowserbase(url: string): Promise<unknown> {
     );
   }
 
+  // Both packages are marked `serverComponentsExternalPackages` + traced via
+  // `outputFileTracingIncludes` in next.config.mjs so they resolve at runtime
+  // in serverless (Vercel/Railway). Do NOT add /* webpackIgnore: true */ here:
+  // that hides the import from Next's file tracer → MODULE_NOT_FOUND in prod.
   const { default: Browserbase } = await import("@browserbasehq/sdk");
-  const { chromium } = await import(/* webpackIgnore: true */ "playwright-core");
+  const { chromium } = await import("playwright-core");
 
   const bb = new Browserbase({ apiKey: process.env.BROWSERBASE_API_KEY! });
 

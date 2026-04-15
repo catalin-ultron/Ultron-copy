@@ -6,6 +6,7 @@
  * route.ts handles execution and feeds results back to the model.
  */
 
+import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BrowserAction } from "@/lib/browserbase";
 import { searchMemories } from "@/lib/agentMemory";
@@ -916,13 +917,13 @@ export const CHAT_TOOLS = [
     type: "function" as const,
     function: {
       name: "gmail_send_email",
-      description: "Send an email from the user's connected Gmail account. Use for personal 1:1 emails. Supports attachments. For bulk/campaign emails, use brevo_send_email instead. Requires Gmail integration.",
+      description: "Send an email from the user's connected Gmail account. Use for personal 1:1 emails. Supports attachments. For bulk/campaign emails, use brevo_send_email instead. Requires Gmail integration.\n\nIMPORTANT for agreements/contracts: do NOT compose the agreement email by hand with this tool. Use crm_manage_agreements with action='generate' first (which creates the PDF + signing tokens + agreement record), then either let it send the signing email itself (preferred) or, if the user explicitly wants it sent from their Gmail, attach the generated PDF to this tool via the `attachments` field and include the signing URL returned by `generate` in the body.\n\nBody formatting: the `body` field is rendered as HTML. If you pass plain text with newlines, we preserve line breaks automatically (via white-space:pre-wrap), so your formatting will NOT collapse — but for anything richer than paragraphs (lists, links, bold), emit real HTML tags.",
       parameters: {
         type: "object" as const,
         properties: {
           to: { type: "string", description: "Recipient email address." },
           subject: { type: "string", description: "Email subject line." },
-          body: { type: "string", description: "Email body (plain text or HTML)." },
+          body: { type: "string", description: "Email body. Either HTML (use <p>, <br>, <a>, <strong>, etc.) or plain text with \\n newlines — both render correctly." },
           cc: { type: "string", description: "CC recipients (comma-separated, optional)." },
           bcc: { type: "string", description: "BCC recipients (comma-separated, optional)." },
           attachments: {
@@ -4956,8 +4957,20 @@ async function stripeCreateInvoice(_ctx: ToolContext, args: Record<string, unkno
 
   if (!email || !items?.length) return "Error: email and items are required.";
 
+  // ── Stripe idempotency ──
+  // Derive a stable key from (email, deal, items, days). If the model retries
+  // or the chat loop re-runs (which caused our double-NXT-0028/NXT-0029
+  // embarrassment), Stripe will short-circuit and return the SAME invoice
+  // instead of creating a new one. Key lives for 24h in Stripe's cache.
+  const dealId = (args.deal_id as string) || "";
+  const itemsSig = items
+    .map((i) => `${i.description}|${Math.round(i.amount * 100)}`)
+    .join("~");
+  const idemSeed = `invoice|${email}|${dealId}|${itemsSig}|${daysUntilDue}|${shouldSend ? 1 : 0}`;
+  const idemKey = "ultron_" + crypto.createHash("sha256").update(idemSeed).digest("hex").slice(0, 48);
+
   try {
-    // Find or create customer
+    // Find or create customer (search is GET — idempotent by nature)
     const searchRes = await fetch(`https://api.stripe.com/v1/customers?email=${encodeURIComponent(email)}&limit=1`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -4971,7 +4984,11 @@ async function stripeCreateInvoice(_ctx: ToolContext, args: Record<string, unkno
       if (name) createParams.set("name", name);
       const createRes = await fetch("https://api.stripe.com/v1/customers", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Idempotency-Key": `${idemKey}_cust`,
+        },
         body: createParams,
       });
       const customer = await createRes.json();
@@ -4979,11 +4996,16 @@ async function stripeCreateInvoice(_ctx: ToolContext, args: Record<string, unkno
       customerId = customer.id;
     }
 
-    // Create invoice items
-    for (const item of items) {
+    // Create invoice items (each gets its own stable idempotency key)
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
       await fetch("https://api.stripe.com/v1/invoiceitems", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Idempotency-Key": `${idemKey}_item_${idx}`,
+        },
         body: new URLSearchParams({
           customer: customerId,
           amount: String(Math.round(item.amount * 100)),
@@ -4996,30 +5018,41 @@ async function stripeCreateInvoice(_ctx: ToolContext, args: Record<string, unkno
     // Create invoice
     const invRes = await fetch("https://api.stripe.com/v1/invoices", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Idempotency-Key": `${idemKey}_inv`,
+      },
       body: new URLSearchParams({
         customer: customerId,
         collection_method: "send_invoice",
         days_until_due: String(daysUntilDue),
         auto_advance: "true",
         "metadata[source]": "ultron_deals",
-        "metadata[deal_id]": (args.deal_id as string) || "",
+        "metadata[deal_id]": dealId,
+        "metadata[ultron_idempotency]": idemKey,
       }),
     });
     const invoice = await invRes.json();
     if (invoice.error) return `Stripe error creating invoice: ${invoice.error.message}`;
 
-    // Finalize
+    // Finalize (idempotent by Stripe — safe to retry)
     await fetch(`https://api.stripe.com/v1/invoices/${invoice.id}/finalize`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Idempotency-Key": `${idemKey}_final`,
+      },
     });
 
     // Send if requested
     if (shouldSend) {
       await fetch(`https://api.stripe.com/v1/invoices/${invoice.id}/send`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Idempotency-Key": `${idemKey}_send`,
+        },
       });
     }
 
@@ -7031,10 +7064,44 @@ async function gmailTool(
       const bcc = args.bcc as string | undefined;
       const attachments = args.attachments as Array<{ content: string; name: string; contentType: string }> | undefined;
 
+      // ── Idempotency guard ──
+      // If the model retries after a transient error (or we get double-
+      // scheduled by the chat loop), don't re-send the same message. We key
+      // on (user, to, subject, body) hash and block exact duplicates sent
+      // within the last 5 minutes. Returns the prior message_id as if fresh.
+      const idemHash = crypto
+        .createHash("sha256")
+        .update(`${ctx.userId}|${to}|${subject}|${body}`)
+        .digest("hex");
+      try {
+        const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+        const { data: recent } = await ctx.supabase
+          .from("email_sends")
+          .select("message_id, created_at")
+          .eq("user_id", ctx.userId)
+          .eq("idempotency_key", idemHash)
+          .eq("status", "sent")
+          .gte("created_at", fiveMinAgo)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (recent && recent.length > 0) {
+          return `Email to ${to} was already sent in the last 5 minutes (duplicate send prevented). Prior message ID: ${recent[0].message_id || "n/a"}. If you intended a different email, change the subject or body.`;
+        }
+      } catch { /* table may not have idempotency_key column yet — proceed */ }
+
+      // Wrap plain text in a pre-wrap div so \n line breaks render. If the
+      // body already contains block HTML we pass it through unchanged.
+      const looksLikeHtml = /<(p|br|div|html|body|table|tr|td|span|a|strong|em|ul|ol|li|h[1-6]|hr|blockquote)\b/i.test(body);
+      const escapeHtml = (s: string) =>
+        s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const htmlBody = looksLikeHtml
+        ? body
+        : `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:#18181b;white-space:pre-wrap;">${escapeHtml(body)}</div>`;
+
       const result = await sendViaGmail(token, {
         to,
         subject,
-        html: body,
+        html: htmlBody,
         cc,
         bcc,
         attachments,
@@ -7051,6 +7118,7 @@ async function gmailTool(
           subject,
           message_id: result.messageId,
           status: "sent",
+          idempotency_key: idemHash,
         });
       } catch { /* don't fail the send */ }
 

@@ -1378,7 +1378,15 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                 controller.enqueue(sse({ status: `${statusLabel}...` }));
               }
 
-              // Execute ALL tools in parallel
+              // Execute ALL tools in parallel.
+              // CRITICAL: every per-tool path is wrapped in try/catch so a
+              // throw from one tool NEVER rejects the Promise.all. If a tool
+              // throws, we turn the error into a normal tool_result string
+              // (with a clear "Error: ..." prefix and isError=true flag). The
+              // model then sees the failure in the next round and can recover
+              // — instead of the whole stream terminating and the next user
+              // message starting from scratch (which caused "restarts
+              // instead of continuing" and silently duplicated invoices).
               console.log(`[Chat v2] Executing ${toolUseBlocks.length} tool(s) in parallel`);
               const execResults = await Promise.all(
                 toolUseBlocks.map(async (tb) => {
@@ -1394,19 +1402,29 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
 
                   console.log(`[Chat v2] Executing: ${tb.name}(${JSON.stringify(args).slice(0, 200)})`);
 
-                  if (isMcpTool(tb.name!)) {
-                    const result = await executeMcpTool(tb.name!, args, mcpCtx);
-                    return { tb, result, sideChannel: {} };
+                  try {
+                    if (isMcpTool(tb.name!)) {
+                      const result = await executeMcpTool(tb.name!, args, mcpCtx);
+                      return { tb, result, sideChannel: {}, isError: false };
+                    }
+                    const { result, sideChannel } = await executeToolFull(tb.name!, args, toolCtx, onSkillProgress);
+                    return { tb, result, sideChannel, isError: false };
+                  } catch (err) {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    console.error(`[Chat v2] Tool threw (${tb.name}):`, msg);
+                    return {
+                      tb,
+                      result: `Error: ${msg}\n\nThis tool call failed. Do NOT retry it automatically — acknowledge the failure to the user, explain briefly what went wrong, and ask how they'd like to proceed. If you have partial results from earlier tool calls in this turn, use them.`,
+                      sideChannel: {},
+                      isError: true,
+                    };
                   }
-
-                  const { result, sideChannel } = await executeToolFull(tb.name!, args, toolCtx, onSkillProgress);
-                  return { tb, result, sideChannel };
                 })
               );
 
               // Process results sequentially for SSE events (order matters for frontend)
-              const toolResults: Array<{ type: string; tool_use_id: string; content: string }> = [];
-              for (const { tb, result, sideChannel } of execResults) {
+              const toolResults: Array<{ type: string; tool_use_id: string; content: string; is_error?: boolean }> = [];
+              for (const { tb, result, sideChannel, isError } of execResults) {
                 console.log(`[Chat v2] Result: ${result.slice(0, 300)}`);
 
                 // Extract frontend markers (__DOC_DOWNLOAD__, __DECK_CAROUSEL__)
@@ -1478,6 +1496,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   type: "tool_result",
                   tool_use_id: tb.id!,
                   content: truncatedResult,
+                  ...(isError ? { is_error: true } : {}),
                 });
 
                 // Emit tool end event
@@ -1486,6 +1505,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   id: tb.id,
                   phase: "end",
                   result: toolResultForModel.slice(0, 2000),
+                  ...(isError ? { error: true } : {}),
                 }));
               }
 
@@ -1717,13 +1737,21 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Stream error";
           console.error("[Chat v2] Stream error:", msg);
-          // Save whatever was accumulated before the error
-          if (fullResponse && convId) {
+          // Persist SOMETHING as the assistant turn, even on failure, so the
+          // next user message doesn't see an empty assistant slot and start
+          // the whole plan over. If we had partial text, save it with an
+          // error suffix. Otherwise save a short recovery note so the
+          // conversation stays coherent and the user can say "continue" /
+          // "what happened?" without triggering a full replan.
+          if (convId) {
+            const persisted = fullResponse
+              ? `${fullResponse}\n\n_[Interrupted by an error: ${msg}. The steps above were completed — any further steps were NOT attempted. Tell me how you'd like to proceed.]_`
+              : `_I hit an error before I could respond: ${msg}. Nothing was sent or changed. Let me know if you want me to try again or do something different — I won't restart the previous plan automatically._`;
             try {
               await supabase.from("messages").insert({
                 conversation_id: convId,
                 role: "assistant",
-                content: fullResponse,
+                content: persisted,
                 channel: "web",
               });
             } catch { /* ignore save failure */ }
