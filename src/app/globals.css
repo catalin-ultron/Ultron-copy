@@ -4,6 +4,15 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --landing-bg: #1c1c1c;
+  --landing-bg-elevated: #2a2a2a;
+  --landing-text: #ececec;
+  --landing-text-subtle: #f6f6f6;
+  --white: #ffffff;
+  --font-season: system-ui, 'Segoe UI', Roboto, sans-serif;
+}
+
 * {
   margin: 0;
   padding: 0;
@@ -30,10 +39,6 @@ h1, h2, h3, h4, h5, h6 {
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.08); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.15); }
-
-/* Hide scrollbar utility — content still scrolls, just no visible track/thumb */
-.scrollbar-hide { scrollbar-width: none; -ms-overflow-style: none; }
-.scrollbar-hide::-webkit-scrollbar { width: 0; height: 0; display: none; }
 
 @layer components {
 
