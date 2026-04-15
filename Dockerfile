@@ -33,7 +33,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json* ./
-RUN npm ci --no-audit --no-fund
+# npm ci is strict: exits non-zero on peer dep conflicts or any lockfile
+# mismatch. Our tree (React 18 + Radix + Tiptap 3 + many others) frequently
+# trips peer-dep validation under npm 10. --legacy-peer-deps matches how
+# older npm handled peers (skip strict verification). If ci still fails
+# (e.g. lockfile drift), fall back to npm install so the build proceeds.
+RUN npm ci --legacy-peer-deps --no-audit --no-fund \
+    || npm install --legacy-peer-deps --no-audit --no-fund
 
 # ─── build ─────────────────────────────────────────────────────────────────
 FROM node:20-slim AS build
