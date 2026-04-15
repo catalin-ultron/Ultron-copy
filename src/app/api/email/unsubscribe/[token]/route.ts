@@ -3,56 +3,15 @@
  *
  *   GET /api/email/unsubscribe/:token
  *
- * The token is an HMAC over `{user_id}:{category}` signed with WEBHOOK_SECRET.
- * Presenting a valid token writes a row to email_suppressions so future
- * marketing emails are filtered out at send time. Transactional emails
- * (invoices, agreements, share OTPs) are never suppressed.
- *
- * Tokens are opaque and include the user id + category, so the unsubscribe
- * link is bearer-grade but scoped: someone who intercepts it can only
- * unsubscribe that specific user from that specific category.
+ * Token is verified via HMAC (see src/lib/email/unsubscribe-token.ts). A valid
+ * token writes a row to email_suppressions so future marketing emails are
+ * filtered out at send time. Transactional emails (invoices, agreements,
+ * share OTPs) are never suppressed.
  */
 export const dynamic = "force-dynamic";
 
-import { createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-
-const SECRET = process.env.WEBHOOK_SECRET || "";
-
-export function signUnsubscribeToken(
-  userId: string,
-  category: "marketing" | "all" = "marketing"
-): string {
-  const payload = Buffer.from(`${userId}:${category}`).toString("base64url");
-  const sig = createHmac("sha256", SECRET)
-    .update(payload)
-    .digest("base64url");
-  return `${payload}.${sig}`;
-}
-
-function verify(token: string): {
-  ok: boolean;
-  userId?: string;
-  category?: string;
-} {
-  if (!SECRET || !token.includes(".")) return { ok: false };
-  const [payload, sig] = token.split(".");
-  const expected = createHmac("sha256", SECRET)
-    .update(payload)
-    .digest("base64url");
-  try {
-    const a = Buffer.from(sig);
-    const b = Buffer.from(expected);
-    if (a.length !== b.length) return { ok: false };
-    if (!timingSafeEqual(a, b)) return { ok: false };
-  } catch {
-    return { ok: false };
-  }
-  const decoded = Buffer.from(payload, "base64url").toString("utf-8");
-  const [userId, category] = decoded.split(":");
-  if (!userId) return { ok: false };
-  return { ok: true, userId, category: category || "marketing" };
-}
+import { verifyUnsubscribeToken } from "@/lib/email/unsubscribe-token";
 
 function renderPage(title: string, body: string): Response {
   return new Response(
@@ -72,7 +31,7 @@ export async function GET(
   _req: Request,
   { params }: { params: { token: string } }
 ) {
-  const result = verify(params.token);
+  const result = verifyUnsubscribeToken(params.token);
   if (!result.ok) {
     return renderPage(
       "Invalid link",
