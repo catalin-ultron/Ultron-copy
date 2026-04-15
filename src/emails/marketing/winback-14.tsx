@@ -34,7 +34,7 @@ export default function Winback14({
         title="Pick up where you left off"
         body="Your workflows, integrations, and data are exactly where you left them. One click wakes it all up."
         footer={
-          <EmailButton href={`${appUrl}/dashboard`}>Resume Ultron</EmailButton>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>Resume Ultron</EmailButton>
         }
       />
       <Spacer />

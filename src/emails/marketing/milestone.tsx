@@ -33,7 +33,7 @@ export default function Milestone({
         title={milestoneTitle}
         body={milestoneDetail}
         footer={
-          <EmailButton href={`${appUrl}/dashboard`}>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>
             Open dashboard
           </EmailButton>
         }

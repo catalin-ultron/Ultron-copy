@@ -65,7 +65,7 @@ export default function WeeklyDigest({
           title="Inbox zero on approvals"
           body="Ultron cleared everything it could handle autonomously. Your move this week is strategy."
           footer={
-            <EmailButton href={`${appUrl}/dashboard`}>
+            <EmailButton href={`${appUrl}/dashboard/chat`}>
               Open dashboard
             </EmailButton>
           }

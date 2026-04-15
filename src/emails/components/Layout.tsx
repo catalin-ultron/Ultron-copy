@@ -124,7 +124,7 @@ export function Layout({
               }}
             >
               <Link
-                href={`${appUrl}/dashboard`}
+                href={`${appUrl}/dashboard/chat`}
                 style={{ color: brand.muted, textDecoration: "underline" }}
               >
                 Open app

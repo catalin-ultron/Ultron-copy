@@ -39,7 +39,7 @@ export default function Winback30({
         title="Pick the next 30 days back up"
         body="Your account is intact. Your workflows are paused, not deleted. Turn them on and the operator goes back to work tonight."
         footer={
-          <EmailButton href={`${appUrl}/dashboard`}>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>
             Restart my operator
           </EmailButton>
         }

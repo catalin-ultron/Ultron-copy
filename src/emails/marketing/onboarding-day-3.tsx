@@ -43,7 +43,7 @@ export default function OnboardingDay3({
         title="One automation. One afternoon. Real output."
         body="Activate your first workflow and Ultron ships its first result before dinner."
         footer={
-          <EmailButton href={`${appUrl}/dashboard`}>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>
             Activate a workflow
           </EmailButton>
         }

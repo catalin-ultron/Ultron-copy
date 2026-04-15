@@ -145,7 +145,7 @@ export const emails = {
       resourceType: "document",
       viewer: "Sarah Chen",
       viewedAt: new Date().toISOString(),
-      dashboardUrl: "https://app.51ultron.com/dashboard",
+      dashboardUrl: "https://app.51ultron.com/dashboard/chat",
     },
   }),
   "share-otp": def<ShareOtpProps>({

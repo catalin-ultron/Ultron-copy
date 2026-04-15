@@ -35,7 +35,7 @@ export default function Winback60({
         title="One last shot"
         body={offerText}
         footer={
-          <EmailButton href={`${appUrl}/dashboard`}>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>
             Reactivate my account
           </EmailButton>
         }

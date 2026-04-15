@@ -50,7 +50,7 @@ export default function OnboardingDay7({
         title="Double your operator surface area"
         body="Founders who activate 2 plus workflows in week 2 stay on Ultron 4x longer than those who stop at 1."
         footer={
-          <EmailButton href={`${appUrl}/dashboard`}>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>
             Expand your setup
           </EmailButton>
         }
