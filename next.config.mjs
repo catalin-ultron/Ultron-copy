@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Produces .next/standalone with a self-contained server.js + minimal
+  // node_modules — required by the Cloud Run Dockerfile so the runtime image
+  // stays small (~200 MB) instead of shipping the full node_modules tree.
+  output: "standalone",
   experimental: {
     // These packages read data from node_modules at runtime; keeping them
     // external preserves the directory layout so resolution works correctly.
