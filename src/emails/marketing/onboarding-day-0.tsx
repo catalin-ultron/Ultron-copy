@@ -34,7 +34,7 @@ export default function OnboardingDay0({
         title="Finish the 90 second brief"
         body="Describe your business, your ideal customer, and your goal for the next 30 days. Ultron turns that into an operating plan automatically."
         footer={
-          <EmailButton href={`${appUrl}/onboarding`}>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>
             Finish setup
           </EmailButton>
         }

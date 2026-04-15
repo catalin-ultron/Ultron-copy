@@ -55,7 +55,7 @@ export default function WeeklyDigest({
           title={`${pendingApprovals} action${pendingApprovals === 1 ? "" : "s"} need your call`}
           body="Ultron queued the work but wants your sign off before it ships. Approve in one click."
           footer={
-            <EmailButton href={`${appUrl}/approvals`}>
+            <EmailButton href={`${appUrl}/dashboard/chat`}>
               Review approvals
             </EmailButton>
           }

@@ -35,7 +35,7 @@ export default function Welcome({
         title="Step 1 takes 90 seconds"
         body="Tell Ultron what your business does and who you sell to. It builds a full operating plan from that single brief."
         footer={
-          <EmailButton href={`${appUrl}/onboarding`}>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>
             Start onboarding
           </EmailButton>
         }

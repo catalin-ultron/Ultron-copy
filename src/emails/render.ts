@@ -98,7 +98,7 @@ export const emails = {
       agreementName: "Nexity Network Master Services Agreement",
       recipientEmail: "client@example.com",
       sentAt: new Date().toISOString(),
-      viewUrl: "https://app.51ultron.com/agreements/demo",
+      viewUrl: "https://app.51ultron.com/dashboard/chat",
     },
   }),
   "agreement-signed": def<AgreementSignedProps>({
@@ -114,7 +114,7 @@ export const emails = {
       signerEmail: "sarah@acme.com",
       amount: "$12,000",
       signedAt: new Date().toISOString(),
-      viewUrl: "https://app.51ultron.com/agreements/demo",
+      viewUrl: "https://app.51ultron.com/dashboard/chat",
     },
   }),
   "invoice-paid": def<InvoicePaidProps>({
@@ -129,8 +129,8 @@ export const emails = {
       amount: "$4,800",
       invoiceNumber: "INV-2026-0042",
       paidAt: new Date().toISOString(),
-      receiptUrl: "https://stripe.com/receipt/demo",
-      dashboardUrl: "https://app.51ultron.com/revenue",
+      receiptUrl: "https://app.51ultron.com/dashboard/chat",
+      dashboardUrl: "https://app.51ultron.com/dashboard/chat",
     },
   }),
   "share-viewed": def<ShareViewedProps>({
@@ -235,7 +235,7 @@ export const emails = {
       limitReached: "monthly outbound volume",
       currentPlan: "Starter",
       suggestedPlan: "Operator",
-      upgradeUrl: "https://app.51ultron.com/billing",
+      upgradeUrl: "https://app.51ultron.com/dashboard/chat",
     },
   }),
   milestone: def<MilestoneProps>({
@@ -287,8 +287,8 @@ export const emails = {
       accessUntil: new Date(
         Date.now() + 1000 * 60 * 60 * 24 * 12
       ).toISOString(),
-      pauseUrl: "https://app.51ultron.com/billing/pause",
-      downgradeUrl: "https://app.51ultron.com/billing",
+      pauseUrl: "https://app.51ultron.com/dashboard/chat",
+      downgradeUrl: "https://app.51ultron.com/dashboard/chat",
     },
   }),
 } as const;

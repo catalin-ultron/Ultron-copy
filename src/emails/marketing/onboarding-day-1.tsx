@@ -39,7 +39,7 @@ export default function OnboardingDay1({
         title="One click, one integration, one operator"
         body="Connect your first tool and watch Ultron start filling your pipeline tonight."
         footer={
-          <EmailButton href={`${appUrl}/integrations`}>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>
             Connect integrations
           </EmailButton>
         }

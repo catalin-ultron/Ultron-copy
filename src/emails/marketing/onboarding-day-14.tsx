@@ -40,7 +40,7 @@ export default function OnboardingDay14({
         title="Lock in the operator"
         body="Upgrade now and Ultron scales with every workflow you add. Pause, and the pipeline goes quiet the moment the trial ends."
         footer={
-          <EmailButton href={`${appUrl}/billing`}>Upgrade your plan</EmailButton>
+          <EmailButton href={`${appUrl}/dashboard/chat`}>Upgrade your plan</EmailButton>
         }
       />
       <Spacer />
