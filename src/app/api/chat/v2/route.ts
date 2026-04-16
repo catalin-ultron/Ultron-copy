@@ -731,7 +731,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     // Category → tool names mapping for context-based inclusion
     const TOOL_CATEGORIES: Record<string, string[]> = {
       email: ["gmail_send_email", "gmail_read_emails", "brevo_send_email", "brevo_manage_domain", "brevo_dns_setup"],
-      crm: ["crm_save_lead", "crm_log_activity", "crm_manage_tasks", "crm_email_sequences", "crm_segments", "crm_workflows", "crm_deduplicate", "crm_pipeline_velocity", "crm_manage_deals", "crm_manage_agreements", "enrich_lead", "search_people", "search_companies"],
+      crm: ["crm_save_lead", "crm_log_activity", "crm_manage_tasks", "crm_email_sequences", "crm_segments", "crm_workflows", "crm_deduplicate", "crm_pipeline_velocity", "crm_manage_deals", "crm_manage_agreements", "enrich_lead", "search_people", "search_companies", "outreach_pipeline"],
       social: ["content_create_post", "content_list_posts", "content_update_post", "content_delete_post", "content_get_analytics", "content_get_calendar", "content_list_accounts", "content_create_automation", "content_list_automations", "search_reddit", "get_subreddit_posts", "get_reddit_comments"],
       stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
       slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
@@ -744,7 +744,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     // Category trigger keywords — if message contains any, include that category
     const CATEGORY_TRIGGERS: Record<string, RegExp> = {
       email: /email|gmail|send.*message|outreach|cold.*email|newsletter|brevo|inbox|compose/i,
-      crm: /crm|lead|pipeline|deal|contact|prospect|enrich|segment|sequence|deduplic|agreement|contract|e[- ]?sign|signer|nda|msa|proposal|quote/i,
+      crm: /crm|lead|pipeline|deal|contact|prospect|enrich|segment|sequence|deduplic|agreement|contract|e[- ]?sign|signer|nda|msa|proposal|quote|outreach|campaign|dossier|icp/i,
       social: /post|content|social|linkedin|twitter|instagram|reddit|blog|calendar.*content|schedul.*post|automat/i,
       stripe: /stripe|payment|invoice|subscription|revenue|billing|customer.*charge|mrr/i,
       slack: /slack|channel|workspace.*message/i,
