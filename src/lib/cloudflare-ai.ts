@@ -1,0 +1,287 @@
+/**
+ * Cloudflare Workers AI Client
+ *
+ * Uses the REST API to call Gemma 4 26B for bulk text processing:
+ *   - EXTRACT: Parse raw research data into structured dossiers
+ *   - GENERATE: Create personalized outreach content from dossiers
+ *   - SCORE: Evaluate lead quality from research data
+ *
+ * Gemma is the background grunt — cheap, fast, 256K context.
+ * Claude (chat v2) stays the interactive brain for complex tasks.
+ */
+
+const CF_ACCOUNT_ID = process.env.CLOUDFLARE_ACCOUNT_ID || "";
+const CF_AI_TOKEN = process.env.CLOUDFLARE_AI_TOKEN || "";
+const GEMMA_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+
+interface CfAiMessage {
+  role: "system" | "user" | "assistant" | "tool";
+  content: string;
+}
+
+interface CfAiTool {
+  type: "function";
+  function: {
+    name: string;
+    description: string;
+    parameters: Record<string, unknown>;
+  };
+}
+
+interface CfAiResponse {
+  result?: {
+    response?: string;
+    tool_calls?: Array<{
+      name: string;
+      arguments: Record<string, unknown>;
+    }>;
+  };
+  success: boolean;
+  errors: Array<{ message: string }>;
+}
+
+export interface GemmaCallParams {
+  messages: CfAiMessage[];
+  tools?: CfAiTool[];
+  max_tokens?: number;
+  temperature?: number;
+}
+
+export interface GemmaResult {
+  ok: boolean;
+  response?: string;
+  tool_calls?: Array<{
+    name: string;
+    arguments: Record<string, unknown>;
+  }>;
+  error?: string;
+  input_tokens?: number;
+  output_tokens?: number;
+  latency_ms?: number;
+}
+
+/**
+ * Call Gemma 4 26B via Cloudflare Workers AI REST API
+ */
+export async function callGemma(params: GemmaCallParams): Promise<GemmaResult> {
+  if (!CF_ACCOUNT_ID || !CF_AI_TOKEN) {
+    return { ok: false, error: "CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_AI_TOKEN not configured" };
+  }
+
+  const url = `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/run/${GEMMA_MODEL}`;
+  const start = Date.now();
+
+  const body: Record<string, unknown> = {
+    messages: params.messages,
+    max_tokens: params.max_tokens || 4096,
+    temperature: params.temperature ?? 0.3,
+  };
+
+  if (params.tools?.length) {
+    body.tools = params.tools;
+  }
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${CF_AI_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+
+    const data = (await res.json()) as CfAiResponse;
+    const latency = Date.now() - start;
+
+    if (!data.success || !data.result) {
+      const errMsg = data.errors?.[0]?.message || `CF AI returned ${res.status}`;
+      return { ok: false, error: errMsg, latency_ms: latency };
+    }
+
+    return {
+      ok: true,
+      response: data.result.response || undefined,
+      tool_calls: data.result.tool_calls || undefined,
+      latency_ms: latency,
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      latency_ms: Date.now() - start,
+    };
+  }
+}
+
+// ─── Pipeline-Specific Prompts ──────────────────────────────────────────────
+
+/**
+ * EXTRACT: Parse raw Apify research into a structured lead dossier
+ */
+export async function extractDossier(
+  companyName: string,
+  rawResearch: string
+): Promise<GemmaResult> {
+  return callGemma({
+    messages: [
+      {
+        role: "system",
+        content: `You are a business intelligence analyst. Extract a structured dossier from raw research data.
+
+Output ONLY valid JSON with this exact schema:
+{
+  "company": "string",
+  "website": "string",
+  "industry": "string",
+  "employee_count": "string (range like 50-200)",
+  "revenue_estimate": "string",
+  "tech_stack": ["string"],
+  "social_presence": {
+    "linkedin": "string (URL or null)",
+    "twitter": "string (URL or null)",
+    "facebook": "string (URL or null)"
+  },
+  "key_people": [{"name": "string", "title": "string", "linkedin": "string or null"}],
+  "pain_signals": ["string - specific business challenges or needs identified"],
+  "growth_signals": ["string - hiring, funding, expansion indicators"],
+  "competitor_landscape": ["string"],
+  "seo_metrics": {"domain_authority": "number or null", "monthly_traffic": "string or null"},
+  "hooks": ["string - specific angles for outreach based on the data"],
+  "tier": "A|B|C (A = high-value target, B = good fit, C = marginal)"
+}
+
+Be precise. Extract only what the data supports. Do not invent information.`,
+      },
+      {
+        role: "user",
+        content: `Extract dossier for: ${companyName}\n\nRaw research data:\n${rawResearch}`,
+      },
+    ],
+    max_tokens: 4096,
+    temperature: 0.1,
+  });
+}
+
+/**
+ * GENERATE: Create personalized outreach content from a dossier
+ */
+export async function generateOutreach(
+  dossier: string,
+  senderContext: string
+): Promise<GemmaResult> {
+  return callGemma({
+    messages: [
+      {
+        role: "system",
+        content: `You are an elite B2B copywriter. Generate personalized outreach content from the lead dossier.
+
+Output ONLY valid JSON:
+{
+  "emails": [
+    {
+      "type": "cold_intro",
+      "subject": "string",
+      "body": "string (HTML)",
+      "delay_days": 0
+    },
+    {
+      "type": "follow_up_1",
+      "subject": "string",
+      "body": "string (HTML)",
+      "delay_days": 3
+    },
+    {
+      "type": "follow_up_2",
+      "subject": "string",
+      "body": "string (HTML)",
+      "delay_days": 7
+    }
+  ],
+  "linkedin_note": "string (under 300 chars)",
+  "talking_points": ["string - key points for a call"],
+  "objection_handlers": [
+    {"objection": "string", "response": "string"}
+  ]
+}
+
+Rules:
+- Reference specific details from the dossier (tech stack, pain signals, growth signals)
+- Keep emails concise (under 150 words each)
+- Use the sender's context to position the value prop
+- No generic templates — every line should feel researched
+- Use {{first_name}} and {{company}} merge fields`,
+      },
+      {
+        role: "user",
+        content: `Sender context:\n${senderContext}\n\nLead dossier:\n${dossier}`,
+      },
+    ],
+    max_tokens: 4096,
+    temperature: 0.5,
+  });
+}
+
+/**
+ * SCORE: Evaluate lead quality based on research + ICP criteria
+ */
+export async function scoreLead(
+  rawResearch: string,
+  icpCriteria: string
+): Promise<GemmaResult> {
+  return callGemma({
+    messages: [
+      {
+        role: "system",
+        content: `You are a lead scoring engine. Score this lead against the ICP (Ideal Customer Profile) criteria.
+
+Output ONLY valid JSON:
+{
+  "score": 0-100,
+  "tier": "A|B|C|D",
+  "fit_breakdown": {
+    "industry_fit": 0-25,
+    "size_fit": 0-25,
+    "tech_fit": 0-25,
+    "intent_signals": 0-25
+  },
+  "reasons": ["string - why this score"],
+  "disqualifiers": ["string - reasons to skip, if any"],
+  "recommended_approach": "string - best outreach channel and angle"
+}
+
+Scoring guide:
+- A (80-100): Perfect ICP match, strong intent signals
+- B (60-79): Good fit, some signals
+- C (40-59): Partial fit, worth nurturing
+- D (0-39): Poor fit, skip`,
+      },
+      {
+        role: "user",
+        content: `ICP Criteria:\n${icpCriteria}\n\nResearch Data:\n${rawResearch}`,
+      },
+    ],
+    max_tokens: 1024,
+    temperature: 0.1,
+  });
+}
+
+/**
+ * Generic Gemma call for content generation (social posts, blog intros, etc.)
+ */
+export async function generateContent(
+  prompt: string,
+  systemPrompt?: string
+): Promise<GemmaResult> {
+  return callGemma({
+    messages: [
+      {
+        role: "system",
+        content: systemPrompt || "You are a professional content writer. Follow the user's instructions precisely.",
+      },
+      { role: "user", content: prompt },
+    ],
+    max_tokens: 2048,
+    temperature: 0.7,
+  });
+}

@@ -1925,6 +1925,54 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Outreach Pipeline ──
+  {
+    type: "function" as const,
+    function: {
+      name: "outreach_pipeline",
+      description:
+        "Manage outreach campaigns and the intelligence pipeline (SOURCE → FILTER → RESEARCH → SYNTHESIZE → ACTIVATE). Create campaigns with ICP criteria, add leads, run pipeline phases, and view results.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: ["list", "create", "add_leads", "run", "status", "results"],
+            description: "Action to perform",
+          },
+          campaign_id: { type: "string", description: "Campaign UUID (for add_leads/run/status/results)" },
+          name: { type: "string", description: "Campaign name (for create)" },
+          icp_criteria: {
+            type: "object",
+            description: "Ideal Customer Profile criteria (for create): { industry, employee_range, revenue_range, tech_stack, geo, keywords, exclusions, blocklist_domains }",
+          },
+          sender_context: { type: "string", description: "Your company pitch / value proposition for outreach generation (for create)" },
+          sequence_id: { type: "string", description: "Existing sequence UUID to auto-enroll activated leads (for create)" },
+          leads: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                company_name: { type: "string" },
+                company_url: { type: "string" },
+                contact_name: { type: "string" },
+                contact_email: { type: "string" },
+                contact_title: { type: "string" },
+                contact_linkedin: { type: "string" },
+              },
+            },
+            description: "Leads to add to the campaign (for add_leads)",
+          },
+          phase: {
+            type: "string",
+            enum: ["all", "filter", "research", "synthesize", "activate"],
+            description: "Pipeline phase to run (for run). 'all' runs the full pipeline.",
+          },
+        },
+        required: ["action"],
+      },
+    },
+  },
   // ── Brain File Search ──
   ...BRAIN_FILE_TOOLS,
   // ── Sharing ──
@@ -2233,6 +2281,15 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       if (a === "approve") return "Approving pending action";
       if (a === "cancel") return "Cancelling pending action";
       return "Managing pending actions";
+    }
+    case "outreach_pipeline": {
+      const a = (args.action as string) || "list";
+      if (a === "create") return "Creating outreach campaign";
+      if (a === "add_leads") return "Adding leads to campaign";
+      if (a === "run") return "Running pipeline";
+      if (a === "status") return "Checking campaign status";
+      if (a === "results") return "Fetching pipeline results";
+      return "Listing outreach campaigns";
     }
     default:
       return name;
@@ -3698,6 +3755,10 @@ ${progressLine}${githubLine}${contextHandoff}`;
     case "email_automation_history":
     case "email_pending_actions": {
       return executeEmailAutomationTool(name, args, ctx);
+    }
+    case "outreach_pipeline": {
+      if (!ctx) return "Internal error: no database context.";
+      return outreachPipelineTool(ctx, args);
     }
     default:
       return `Unknown tool: ${name}`;
@@ -5445,6 +5506,7 @@ async function crmEmailSequences(
       lead_id: lid,
       status: "active",
       current_step: 0,
+      next_send_at: new Date().toISOString(),
     }));
 
     const { data, error } = await ctx.supabase
@@ -7308,5 +7370,200 @@ async function gcalTool(
   } catch (err) {
     console.error("[gcalTool]", err);
     return "Google Calendar request failed. The token may have expired — ask the user to reconnect.";
+  }
+}
+
+// ─── Outreach Pipeline Tool ─────────────────────────────────────────────────
+
+async function outreachPipelineTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const action = (args.action as string) || "list";
+
+  switch (action) {
+    case "list": {
+      const { data, error } = await ctx.supabase
+        .from("outreach_campaigns")
+        .select("id, name, status, stats, created_at, updated_at")
+        .eq("user_id", ctx.userId)
+        .order("created_at", { ascending: false })
+        .limit(20);
+
+      if (error) return `Error listing campaigns: ${error.message}`;
+      if (!data?.length) return "No outreach campaigns found. Use action='create' to start one.";
+
+      return data.map((c) => {
+        const stats = c.stats || {};
+        return `**${c.name}** (${c.status})\nID: ${c.id}\nSourced: ${stats.sourced || 0} | Filtered: ${stats.filtered || 0} | Researched: ${stats.researched || 0} | Scored: ${stats.scored || 0} | Activated: ${stats.activated || 0}\nCreated: ${c.created_at}`;
+      }).join("\n\n");
+    }
+
+    case "create": {
+      const name = (args.name as string) || "New Campaign";
+      const icpCriteria = (args.icp_criteria as Record<string, unknown>) || {};
+      const senderContext = (args.sender_context as string) || null;
+      const sequenceId = (args.sequence_id as string) || null;
+
+      const { data, error } = await ctx.supabase
+        .from("outreach_campaigns")
+        .insert({
+          user_id: ctx.userId,
+          name,
+          status: "draft",
+          icp_criteria: icpCriteria,
+          sender_context: senderContext,
+          sequence_id: sequenceId,
+        })
+        .select()
+        .single();
+
+      if (error) return `Error creating campaign: ${error.message}`;
+      return `Campaign created: **${data.name}** (ID: ${data.id})\nStatus: draft\n\nNext: use action='add_leads' to add leads, then action='run' to process them through the pipeline.`;
+    }
+
+    case "add_leads": {
+      const campaignId = args.campaign_id as string;
+      if (!campaignId) return "Error: campaign_id is required";
+
+      const leads = args.leads as Array<Record<string, string>> | undefined;
+      if (!leads?.length) return "Error: leads array is required (non-empty)";
+
+      // Verify campaign ownership
+      const { data: campaign, error: campErr } = await ctx.supabase
+        .from("outreach_campaigns")
+        .select("id, user_id, name, status, icp_criteria, source_config, sender_context, sequence_id, stats")
+        .eq("id", campaignId)
+        .eq("user_id", ctx.userId)
+        .single();
+
+      if (campErr || !campaign) return "Campaign not found or not owned by you.";
+
+      const { phaseSource } = await import("@/lib/outreach/pipeline");
+      const result = await phaseSource(ctx.supabase, campaign, leads);
+
+      // Update campaign status
+      await ctx.supabase
+        .from("outreach_campaigns")
+        .update({ status: "sourcing", updated_at: new Date().toISOString() })
+        .eq("id", campaignId);
+
+      return `Added ${result.succeeded} leads to campaign "${campaign.name}".\nFailed: ${result.failed}${result.errors.length ? `\nErrors: ${result.errors.join(", ")}` : ""}\n\nUse action='run' with phase='all' to process them through the pipeline.`;
+    }
+
+    case "run": {
+      const campaignId = args.campaign_id as string;
+      if (!campaignId) return "Error: campaign_id is required";
+
+      const phase = (args.phase as string) || "all";
+
+      const { data: campaign, error: campErr } = await ctx.supabase
+        .from("outreach_campaigns")
+        .select("id, user_id, name, status, icp_criteria, source_config, sender_context, sequence_id, stats")
+        .eq("id", campaignId)
+        .eq("user_id", ctx.userId)
+        .single();
+
+      if (campErr || !campaign) return "Campaign not found or not owned by you.";
+
+      const pipeline = await import("@/lib/outreach/pipeline");
+
+      if (phase === "all") {
+        const { phases, summary } = await pipeline.runPipeline(ctx.supabase, campaign);
+        return `Pipeline run complete for "${campaign.name}":\n${summary}\n\nDetails:\n${Object.entries(phases).map(([p, r]) => `- ${p}: ${r.succeeded}/${r.processed} succeeded, ${r.failed} failed${r.errors.length ? ` (${r.errors[0]})` : ""}`).join("\n")}`;
+      }
+
+      let result;
+      switch (phase) {
+        case "filter":
+          result = await pipeline.phaseFilter(ctx.supabase, campaign);
+          break;
+        case "research":
+          result = await pipeline.phaseResearch(ctx.supabase, campaign);
+          break;
+        case "synthesize":
+          result = await pipeline.phaseSynthesize(ctx.supabase, campaign);
+          break;
+        case "activate":
+          result = await pipeline.phaseActivate(ctx.supabase, campaign);
+          break;
+        default:
+          return `Unknown phase: ${phase}. Use: all, filter, research, synthesize, activate.`;
+      }
+
+      return `Phase "${phase}" complete for "${campaign.name}":\n- Processed: ${result.processed}\n- Succeeded: ${result.succeeded}\n- Failed: ${result.failed}${result.errors.length ? `\n- Errors: ${result.errors.join(", ")}` : ""}`;
+    }
+
+    case "status": {
+      const campaignId = args.campaign_id as string;
+      if (!campaignId) return "Error: campaign_id is required";
+
+      const { data: campaign, error } = await ctx.supabase
+        .from("outreach_campaigns")
+        .select("*")
+        .eq("id", campaignId)
+        .eq("user_id", ctx.userId)
+        .single();
+
+      if (error || !campaign) return "Campaign not found.";
+
+      // Count leads by stage
+      const { data: stageCounts } = await ctx.supabase
+        .from("outreach_pipeline_leads")
+        .select("stage")
+        .eq("campaign_id", campaignId);
+
+      const counts: Record<string, number> = {};
+      for (const row of stageCounts || []) {
+        counts[row.stage] = (counts[row.stage] || 0) + 1;
+      }
+
+      // Recent runs
+      const { data: runs } = await ctx.supabase
+        .from("outreach_pipeline_runs")
+        .select("phase, status, input_count, output_count, error_count, started_at, completed_at")
+        .eq("campaign_id", campaignId)
+        .order("started_at", { ascending: false })
+        .limit(5);
+
+      let out = `**${campaign.name}** — ${campaign.status}\n\n`;
+      out += `**Pipeline stages:**\n`;
+      for (const stage of ["sourced", "filtered", "researching", "researched", "scored", "ready", "activated", "skipped"]) {
+        if (counts[stage]) out += `- ${stage}: ${counts[stage]}\n`;
+      }
+
+      if (runs?.length) {
+        out += `\n**Recent runs:**\n`;
+        for (const r of runs) {
+          out += `- ${r.phase} (${r.status}): ${r.output_count}/${r.input_count} ok, ${r.error_count} errors — ${r.started_at}\n`;
+        }
+      }
+
+      return out;
+    }
+
+    case "results": {
+      const campaignId = args.campaign_id as string;
+      if (!campaignId) return "Error: campaign_id is required";
+
+      const { data: leads, error } = await ctx.supabase
+        .from("outreach_pipeline_leads")
+        .select("company_name, contact_name, contact_email, stage, score, tier, error")
+        .eq("campaign_id", campaignId)
+        .eq("user_id", ctx.userId)
+        .in("stage", ["ready", "activated"])
+        .order("score", { ascending: false })
+        .limit(50);
+
+      if (error) return `Error: ${error.message}`;
+      if (!leads?.length) return "No ready/activated leads yet. Run the pipeline first.";
+
+      return leads.map((l, i) => {
+        return `${i + 1}. **${l.company_name || "Unknown"}** — ${l.contact_name || "?"} (${l.contact_email || "no email"})\n   Score: ${l.score || "?"}/100, Tier: ${l.tier || "?"}, Stage: ${l.stage}`;
+      }).join("\n");
+    }
+
+    default:
+      return `Unknown action: "${action}". Valid: list, create, add_leads, run, status, results.`;
   }
 }

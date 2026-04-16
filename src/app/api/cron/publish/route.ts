@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { publishToplatform } from "@/lib/social-publish";
 
 // Use service role key for cron jobs (no user session)
 function getServiceSupabase() {
@@ -65,11 +66,17 @@ export async function GET(req: NextRequest) {
 
       for (const platform of post.platforms) {
         try {
-          // TODO: Replace with actual platform API calls
-          // For now, simulate successful publishing
+          const result = await publishToplatform(
+            supabase,
+            post.user_id as string,
+            platform as string,
+            (post.plain_text as string) || "",
+            (post.media_urls as string[]) || undefined
+          );
           publishResults[platform] = {
-            success: true,
-            post_id: `${platform}-${Date.now()}`,
+            success: result.success,
+            post_id: result.post_id,
+            error: result.error,
           };
         } catch (platformError: unknown) {
           const errorMessage = platformError instanceof Error ? platformError.message : "Unknown error";

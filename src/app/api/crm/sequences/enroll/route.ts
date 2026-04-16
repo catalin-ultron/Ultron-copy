@@ -46,12 +46,14 @@ export async function POST(req: NextRequest) {
   }
 
   // Create enrollment records for each lead
+  // Set next_send_at to now so the cron processor picks them up immediately
   const enrollments = lead_ids.map((lead_id: string) => ({
     user_id: session.user.id,
     sequence_id,
     lead_id,
     status: "active",
     current_step: 0,
+    next_send_at: new Date().toISOString(),
   }));
 
   const { data, error } = await admin

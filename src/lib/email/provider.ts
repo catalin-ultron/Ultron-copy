@@ -79,6 +79,7 @@ export async function sendViaBrevo(params: SendEmailParams): Promise<SendEmailRe
     body.attachment = params.attachments.map((a) => ({
       content: a.content,
       name: a.name,
+      contentType: a.contentType,
     }));
   }
 

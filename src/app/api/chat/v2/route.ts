@@ -353,7 +353,25 @@ export async function POST(req: Request) {
     let userId: string | null = null;
     let userMetadata: { full_name?: string | null } = {};
 
-    if (accessToken) {
+    // Service-key auth for scheduled tasks / internal cron calls
+    const serviceKey = req.headers.get("x-service-key");
+    const scheduledTaskId = req.headers.get("x-scheduled-task");
+    if (serviceKey && serviceKey === supabaseServiceKey && scheduledTaskId) {
+      // Trusted internal call — resolve user from the scheduled task
+      const adminForTask = createClient(supabaseUrl, supabaseServiceKey);
+      const { data: task } = await adminForTask
+        .from("scheduled_tasks")
+        .select("user_id")
+        .eq("id", scheduledTaskId)
+        .single();
+      if (task?.user_id) {
+        userId = task.user_id;
+        const { data: userData } = await adminForTask.auth.admin.getUserById(task.user_id);
+        userMetadata = { full_name: userData?.user?.user_metadata?.full_name };
+      }
+    }
+
+    if (!userId && accessToken) {
       const { data: { user }, error } = await supabase.auth.getUser(accessToken);
       if (user && !error) {
         userId = user.id;
