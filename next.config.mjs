@@ -4,6 +4,14 @@ const nextConfig = {
   // node_modules — required by the Cloud Run Dockerfile so the runtime image
   // stays small (~200 MB) instead of shipping the full node_modules tree.
   output: "standalone",
+  // Disable next/image optimization. Optimized URLs go through /_next/image
+  // which needs `sharp` in the runtime container; sharp isn't reliable inside
+  // the slim Cloud Run image, so images silently 500 and render broken.
+  // Unoptimized mode serves the files directly from /public — a single PNG
+  // logo doesn't need runtime optimization anyway.
+  images: {
+    unoptimized: true,
+  },
   experimental: {
     // These packages read data from node_modules at runtime; keeping them
     // external preserves the directory layout so resolution works correctly.

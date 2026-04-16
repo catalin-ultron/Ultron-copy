@@ -16,7 +16,7 @@ export default function Hero() {
     <section
       id="hero"
       aria-labelledby="hero-heading"
-      className="relative flex min-h-screen flex-col items-center justify-center overflow-hidden bg-[var(--landing-bg)] pt-[60px] pb-10 lg:pt-[100px]"
+      className="relative flex h-full flex-col items-center justify-center overflow-hidden bg-[var(--landing-bg)] pb-10"
     >
       <Spotlight />
       <p className="sr-only">
