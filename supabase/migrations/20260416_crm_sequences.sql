@@ -19,7 +19,9 @@ CREATE TABLE IF NOT EXISTS crm_sequences (
 CREATE INDEX IF NOT EXISTS idx_crm_sequences_user ON crm_sequences(user_id);
 
 ALTER TABLE crm_sequences ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS crm_sequences_user ON crm_sequences;
 CREATE POLICY crm_sequences_user ON crm_sequences FOR ALL USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS crm_sequences_service ON crm_sequences;
 CREATE POLICY crm_sequences_service ON crm_sequences FOR ALL USING (true) WITH CHECK (true);
 
 -- ── Enrollments (leads enrolled in sequences) ────────────────────────────────
@@ -42,7 +44,9 @@ CREATE INDEX IF NOT EXISTS idx_crm_enrollments_due ON crm_sequence_enrollments(s
   WHERE status = 'active';
 
 ALTER TABLE crm_sequence_enrollments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS crm_enrollments_user ON crm_sequence_enrollments;
 CREATE POLICY crm_enrollments_user ON crm_sequence_enrollments FOR ALL USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS crm_enrollments_service ON crm_sequence_enrollments;
 CREATE POLICY crm_enrollments_service ON crm_sequence_enrollments FOR ALL USING (true) WITH CHECK (true);
 
 -- ── Segments (dynamic lead groups) ───────────────────────────────────────────
@@ -60,7 +64,9 @@ CREATE TABLE IF NOT EXISTS crm_segments (
 );
 
 ALTER TABLE crm_segments ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS crm_segments_user ON crm_segments;
 CREATE POLICY crm_segments_user ON crm_segments FOR ALL USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS crm_segments_service ON crm_segments;
 CREATE POLICY crm_segments_service ON crm_segments FOR ALL USING (true) WITH CHECK (true);
 
 -- ── Workflows (automation rules) ─────────────────────────────────────────────
@@ -81,7 +87,9 @@ CREATE TABLE IF NOT EXISTS crm_workflows (
 );
 
 ALTER TABLE crm_workflows ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS crm_workflows_user ON crm_workflows;
 CREATE POLICY crm_workflows_user ON crm_workflows FOR ALL USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS crm_workflows_service ON crm_workflows;
 CREATE POLICY crm_workflows_service ON crm_workflows FOR ALL USING (true) WITH CHECK (true);
 
 -- ── Activities (lead interaction log) ────────────────────────────────────────
@@ -100,7 +108,9 @@ CREATE TABLE IF NOT EXISTS crm_activities (
 CREATE INDEX IF NOT EXISTS idx_crm_activities_lead ON crm_activities(lead_id, created_at DESC);
 
 ALTER TABLE crm_activities ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS crm_activities_user ON crm_activities;
 CREATE POLICY crm_activities_user ON crm_activities FOR ALL USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS crm_activities_service ON crm_activities;
 CREATE POLICY crm_activities_service ON crm_activities FOR ALL USING (true) WITH CHECK (true);
 
 NOTIFY pgrst, 'reload schema';

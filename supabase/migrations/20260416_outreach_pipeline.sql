@@ -22,7 +22,9 @@ CREATE TABLE IF NOT EXISTS outreach_campaigns (
 CREATE INDEX IF NOT EXISTS idx_outreach_campaigns_user ON outreach_campaigns(user_id);
 
 ALTER TABLE outreach_campaigns ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS outreach_campaigns_user ON outreach_campaigns;
 CREATE POLICY outreach_campaigns_user ON outreach_campaigns FOR ALL USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS outreach_campaigns_service ON outreach_campaigns;
 CREATE POLICY outreach_campaigns_service ON outreach_campaigns FOR ALL USING (true) WITH CHECK (true);
 
 -- ── Pipeline Leads (leads in a campaign pipeline) ───────────────────────────
@@ -61,7 +63,9 @@ CREATE INDEX IF NOT EXISTS idx_pipeline_leads_stage ON outreach_pipeline_leads(s
   WHERE stage IN ('sourced', 'filtered', 'researched', 'scored');
 
 ALTER TABLE outreach_pipeline_leads ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS pipeline_leads_user ON outreach_pipeline_leads;
 CREATE POLICY pipeline_leads_user ON outreach_pipeline_leads FOR ALL USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS pipeline_leads_service ON outreach_pipeline_leads;
 CREATE POLICY pipeline_leads_service ON outreach_pipeline_leads FOR ALL USING (true) WITH CHECK (true);
 
 -- ── Pipeline Runs (execution log) ───────────────────────────────────────────
@@ -83,7 +87,9 @@ CREATE TABLE IF NOT EXISTS outreach_pipeline_runs (
 CREATE INDEX IF NOT EXISTS idx_pipeline_runs_campaign ON outreach_pipeline_runs(campaign_id, started_at DESC);
 
 ALTER TABLE outreach_pipeline_runs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS pipeline_runs_user ON outreach_pipeline_runs;
 CREATE POLICY pipeline_runs_user ON outreach_pipeline_runs FOR ALL USING (auth.uid() = user_id);
+DROP POLICY IF EXISTS pipeline_runs_service ON outreach_pipeline_runs;
 CREATE POLICY pipeline_runs_service ON outreach_pipeline_runs FOR ALL USING (true) WITH CHECK (true);
 
 NOTIFY pgrst, 'reload schema';

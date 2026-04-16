@@ -503,7 +503,7 @@ export async function phaseActivate(
             email: lead.contact_email || null,
             company: lead.company_name || null,
             title: lead.contact_title || null,
-            website: lead.company_url || null,
+            company_domain: lead.company_url || null,
             linkedin_url: lead.contact_linkedin || null,
             source: "outreach_pipeline",
             status: "new",
