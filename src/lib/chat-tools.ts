@@ -2015,6 +2015,103 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Gemma Delegated Tasks ──
+  {
+    type: "function" as const,
+    function: {
+      name: "gemma_repurpose_content",
+      description:
+        "Repurpose content across platforms using Gemma AI. Feed it a blog post, article, email, or any content and get back platform-optimized variants (tweets, LinkedIn posts, newsletter intros, Instagram captions). Runs in the background via Cloudflare Workers AI — cheap and fast.",
+      parameters: {
+        type: "object",
+        properties: {
+          content: {
+            type: "string",
+            description: "The source content to repurpose (blog post, article, email, notes, etc.)",
+          },
+          source_type: {
+            type: "string",
+            enum: ["blog_post", "article", "email", "meeting_notes", "product_update", "case_study", "other"],
+            description: "Type of the source content.",
+          },
+          platforms: {
+            type: "array",
+            items: { type: "string", enum: ["twitter", "linkedin", "newsletter", "instagram"] },
+            description: "Target platforms to generate variants for.",
+          },
+          save_as_drafts: {
+            type: "boolean",
+            description: "If true, save generated variants as draft social posts in the CRM. Default: false.",
+          },
+        },
+        required: ["content", "source_type", "platforms"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "gemma_draft_reply",
+      description:
+        "Draft a reply to an incoming email using Gemma AI. Provide the email to reply to, and optionally a lead ID to pull dossier/CRM context. Gemma analyzes sentiment, buying signals, objections, and generates a tailored reply with alternative tones.",
+      parameters: {
+        type: "object",
+        properties: {
+          incoming_email: {
+            type: "string",
+            description: "The email text that needs a reply.",
+          },
+          thread_context: {
+            type: "string",
+            description: "Previous emails in the thread for context (optional).",
+          },
+          lead_id: {
+            type: "string",
+            description: "Lead UUID — if provided, pulls dossier and CRM activity for context.",
+          },
+          sender_context: {
+            type: "string",
+            description: "Your company pitch/value prop. If omitted, pulls from company profile.",
+          },
+        },
+        required: ["incoming_email"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "gemma_meeting_brief",
+      description:
+        "Generate a pre-call meeting brief using Gemma AI. Provide a meeting title and attendees, and optionally a lead ID. Gemma produces an executive summary, talking points, questions to ask, landmines to avoid, and suggested next steps — all based on CRM data and lead intelligence.",
+      parameters: {
+        type: "object",
+        properties: {
+          meeting_title: {
+            type: "string",
+            description: "Title or subject of the meeting.",
+          },
+          attendees: {
+            type: "string",
+            description: "Comma-separated list of attendee names/companies.",
+          },
+          lead_id: {
+            type: "string",
+            description: "Lead UUID — pulls dossier and CRM activity for the brief.",
+          },
+          company_name: {
+            type: "string",
+            description: "Company name (used to find lead if lead_id not provided).",
+          },
+          meeting_date: {
+            type: "string",
+            description: "Meeting date/time (for context in the brief).",
+          },
+        },
+        required: ["meeting_title", "attendees"],
+      },
+    },
+  },
   // ── Brain File Search ──
   ...BRAIN_FILE_TOOLS,
   // ── Sharing ──
@@ -2340,6 +2437,12 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       if (a === "results") return "Fetching pipeline results";
       return "Listing outreach campaigns";
     }
+    case "gemma_repurpose_content":
+      return `Repurposing content for ${((args.platforms as string[]) || []).join(", ") || "multiple platforms"}`;
+    case "gemma_draft_reply":
+      return "Drafting email reply with Gemma";
+    case "gemma_meeting_brief":
+      return `Preparing meeting brief: ${(args.meeting_title as string || "").slice(0, 40)}`;
     default:
       return name;
   }
@@ -3821,6 +3924,18 @@ ${progressLine}${githubLine}${contextHandoff}`;
     case "outreach_pipeline": {
       if (!ctx) return "Internal error: no database context.";
       return outreachPipelineTool(ctx, args);
+    }
+    case "gemma_repurpose_content": {
+      if (!ctx) return "Internal error: no database context.";
+      return gemmaRepurposeContentTool(ctx, args);
+    }
+    case "gemma_draft_reply": {
+      if (!ctx) return "Internal error: no database context.";
+      return gemmaDraftReplyTool(ctx, args);
+    }
+    case "gemma_meeting_brief": {
+      if (!ctx) return "Internal error: no database context.";
+      return gemmaMeetingBriefTool(ctx, args);
     }
     default:
       return `Unknown tool: ${name}`;
@@ -7663,7 +7778,46 @@ async function outreachPipelineTool(
 
       if (phase === "all") {
         const { phases, summary } = await pipeline.runPipeline(ctx.supabase, campaign);
-        return `Pipeline run complete for "${campaign.name}":\n${summary}\n\nDetails:\n${Object.entries(phases).map(([p, r]) => `- ${p}: ${r.succeeded}/${r.processed} succeeded, ${r.failed} failed${r.errors.length ? ` (${r.errors[0]})` : ""}`).join("\n")}`;
+
+        // Fetch what Gemma actually produced so Ultron can report it
+        const { data: processedLeads } = await ctx.supabase
+          .from("outreach_pipeline_leads")
+          .select("company_name, contact_name, contact_email, score, tier, dossier, outreach_content, stage")
+          .eq("campaign_id", campaignId)
+          .in("stage", ["ready", "activated"])
+          .order("score", { ascending: false })
+          .limit(10);
+
+        let gemmaOutput = "";
+        if (processedLeads?.length) {
+          gemmaOutput = "\n\n--- GEMMA OUTPUT ---\n";
+          for (const lead of processedLeads) {
+            gemmaOutput += `\n**${lead.company_name || "Unknown"}** (${lead.contact_name || "?"}) — Score: ${lead.score}/100, Tier: ${lead.tier}\n`;
+
+            if (lead.dossier) {
+              const d = lead.dossier as Record<string, unknown>;
+              if (d.pain_signals) gemmaOutput += `Pain signals: ${(d.pain_signals as string[]).slice(0, 3).join("; ")}\n`;
+              if (d.hooks) gemmaOutput += `Outreach hooks: ${(d.hooks as string[]).slice(0, 3).join("; ")}\n`;
+              if (d.tech_stack) gemmaOutput += `Tech: ${(d.tech_stack as string[]).slice(0, 5).join(", ")}\n`;
+            }
+
+            if (lead.outreach_content) {
+              const oc = lead.outreach_content as Record<string, unknown>;
+              const emails = oc.emails as Array<{ type: string; subject: string }> | undefined;
+              if (emails?.length) {
+                gemmaOutput += `Generated emails:\n`;
+                for (const e of emails) {
+                  gemmaOutput += `  - [${e.type}] ${e.subject}\n`;
+                }
+              }
+              if (oc.linkedin_note) gemmaOutput += `LinkedIn note: ${(oc.linkedin_note as string).slice(0, 150)}...\n`;
+            }
+
+            if (lead.contact_email) gemmaOutput += `Email: ${lead.contact_email}\n`;
+          }
+        }
+
+        return `Pipeline run complete for "${campaign.name}":\n${summary}\n\nDetails:\n${Object.entries(phases).map(([p, r]) => `- ${p}: ${r.succeeded}/${r.processed} succeeded, ${r.failed} failed${r.errors.length ? ` (${r.errors[0]})` : ""}`).join("\n")}${gemmaOutput}`;
       }
 
       let result;
@@ -7808,4 +7962,345 @@ async function outreachPipelineTool(
     default:
       return `Unknown action: "${action}". Valid: list, create, add_leads, run, status, results, save_linkedin_cookie, check_linkedin_cookie.`;
   }
+}
+
+// ─── Gemma Delegated Task Tools ───────────────────────────────────────────
+
+async function gemmaRepurposeContentTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const content = args.content as string;
+  if (!content) return "Error: content is required.";
+  const sourceType = (args.source_type as string) || "other";
+  const platforms = (args.platforms as string[]) || ["twitter", "linkedin"];
+  const saveAsDrafts = args.save_as_drafts === true;
+
+  // Get user's voice/tone from company profile
+  let voiceTone: string | undefined;
+  const { data: profile } = await ctx.supabase
+    .from("company_profiles")
+    .select("voice_tone")
+    .eq("user_id", ctx.userId)
+    .single();
+  if (profile?.voice_tone) voiceTone = profile.voice_tone;
+
+  const { repurposeContent } = await import("@/lib/cloudflare-ai");
+  const result = await repurposeContent(content, sourceType, platforms, voiceTone);
+
+  if (!result.ok) return `Gemma error: ${result.error}`;
+  if (!result.response) return "Gemma returned no output.";
+
+  // Try to parse JSON
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    const jsonMatch = result.response.match(/\{[\s\S]*\}/);
+    if (jsonMatch) parsed = JSON.parse(jsonMatch[0]);
+  } catch { /* return raw if parse fails */ }
+
+  // Save as draft social posts if requested
+  if (saveAsDrafts && parsed?.variants) {
+    const variants = parsed.variants as Array<{ platform: string; content: string; subject_line?: string; hashtags?: string[] }>;
+    for (const v of variants) {
+      const platformMap: Record<string, string> = { twitter: "twitter", linkedin: "linkedin", instagram: "instagram" };
+      const provider = platformMap[v.platform];
+      if (!provider) continue; // skip newsletter — not a social post
+
+      await ctx.supabase.from("social_posts").insert({
+        user_id: ctx.userId,
+        platform: provider,
+        post_type: "text",
+        content: v.content + (v.hashtags?.length ? "\n\n" + v.hashtags.map(h => `#${h}`).join(" ") : ""),
+        status: "draft",
+        metadata: { source: "gemma_repurpose", source_type: sourceType },
+      });
+    }
+  }
+
+  // Format output
+  if (parsed?.variants) {
+    const variants = parsed.variants as Array<{ platform: string; content: string; subject_line?: string; hashtags?: string[]; thread?: string[] }>;
+    let out = `**Content repurposed** (${result.latency_ms}ms, ${result.input_tokens || "?"}→${result.output_tokens || "?"} tokens)\n\n`;
+
+    for (const v of variants) {
+      out += `### ${v.platform.toUpperCase()}\n`;
+      out += v.content + "\n";
+      if (v.hashtags?.length) out += `Hashtags: ${v.hashtags.map(h => `#${h}`).join(" ")}\n`;
+      if (v.subject_line) out += `Subject: ${v.subject_line}\n`;
+      if (v.thread?.length) out += `Thread (${v.thread.length} tweets):\n${v.thread.map((t, i) => `  ${i + 1}. ${t}`).join("\n")}\n`;
+      out += "\n";
+    }
+
+    if (parsed.key_angles) out += `**Key angles:** ${(parsed.key_angles as string[]).join("; ")}\n`;
+    if (parsed.suggested_cta) out += `**Suggested CTA:** ${parsed.suggested_cta}\n`;
+    if (saveAsDrafts) out += `\n✓ Saved as draft social posts.`;
+
+    return out;
+  }
+
+  return `**Gemma output** (${result.latency_ms}ms):\n${result.response}`;
+}
+
+async function gemmaDraftReplyTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const incomingEmail = args.incoming_email as string;
+  if (!incomingEmail) return "Error: incoming_email is required.";
+  const threadContext = (args.thread_context as string) || "(no previous thread)";
+  const leadId = args.lead_id as string | undefined;
+  let senderContext = args.sender_context as string | undefined;
+
+  // Get sender context from company profile if not provided
+  if (!senderContext) {
+    const { data: profile } = await ctx.supabase
+      .from("company_profiles")
+      .select("business_name, description, icp")
+      .eq("user_id", ctx.userId)
+      .single();
+    if (profile) {
+      senderContext = `Company: ${profile.business_name || "Unknown"}\nDescription: ${profile.description || "N/A"}\nICP: ${profile.icp || "N/A"}`;
+    } else {
+      senderContext = "(no company profile available)";
+    }
+  }
+
+  // Pull lead dossier + CRM activity if lead_id provided
+  let leadDossier = "(no lead dossier available)";
+  if (leadId) {
+    // Check outreach_pipeline_leads for dossier
+    const { data: pipelineLead } = await ctx.supabase
+      .from("outreach_pipeline_leads")
+      .select("dossier, company_name, contact_name, score, tier")
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single();
+
+    if (pipelineLead?.dossier) {
+      leadDossier = JSON.stringify(pipelineLead.dossier);
+    } else {
+      // Fall back to lead record
+      const { data: lead } = await ctx.supabase
+        .from("leads")
+        .select("name, company, title, industry, score, status, lead_source, notes, research_summary")
+        .eq("id", leadId)
+        .single();
+      if (lead) leadDossier = JSON.stringify(lead);
+    }
+
+    // Get recent CRM activity
+    const { data: activities } = await ctx.supabase
+      .from("crm_activities")
+      .select("type, title, description, created_at")
+      .eq("lead_id", leadId)
+      .order("created_at", { ascending: false })
+      .limit(10);
+
+    if (activities?.length) {
+      leadDossier += `\n\nRecent activity:\n${activities.map(a => `- [${a.type}] ${a.title}: ${a.description || ""} (${a.created_at})`).join("\n")}`;
+    }
+  }
+
+  const { draftEmailReply } = await import("@/lib/cloudflare-ai");
+  const result = await draftEmailReply(incomingEmail, threadContext, leadDossier, senderContext);
+
+  if (!result.ok) return `Gemma error: ${result.error}`;
+  if (!result.response) return "Gemma returned no output.";
+
+  // Try to parse JSON
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    const jsonMatch = result.response.match(/\{[\s\S]*\}/);
+    if (jsonMatch) parsed = JSON.parse(jsonMatch[0]);
+  } catch { /* return raw if parse fails */ }
+
+  if (parsed) {
+    let out = `**Email Reply Draft** (${result.latency_ms}ms)\n\n`;
+
+    const reply = parsed.reply as { subject?: string; body?: string } | undefined;
+    if (reply) {
+      if (reply.subject) out += `**Subject:** ${reply.subject}\n\n`;
+      out += `**Draft:**\n${reply.body || "(empty)"}\n\n`;
+    }
+
+    const analysis = parsed.analysis as { sentiment?: string; intent?: string; buying_signals?: string[]; objections?: string[]; urgency?: string } | undefined;
+    if (analysis) {
+      out += `**Analysis:**\n`;
+      out += `- Sentiment: ${analysis.sentiment || "?"}\n`;
+      out += `- Intent: ${analysis.intent || "?"}\n`;
+      out += `- Urgency: ${analysis.urgency || "?"}\n`;
+      if (analysis.buying_signals?.length) out += `- Buying signals: ${analysis.buying_signals.join("; ")}\n`;
+      if (analysis.objections?.length) out += `- Objections: ${analysis.objections.join("; ")}\n`;
+      out += "\n";
+    }
+
+    const actions = parsed.suggested_actions as string[] | undefined;
+    if (actions?.length) out += `**Suggested next steps:** ${actions.join("; ")}\n\n`;
+
+    const alts = parsed.alternative_approaches as Array<{ tone: string; body: string }> | undefined;
+    if (alts?.length) {
+      out += `**Alternative approaches:**\n`;
+      for (const alt of alts) {
+        out += `- *${alt.tone}*: ${alt.body.slice(0, 200)}${alt.body.length > 200 ? "..." : ""}\n`;
+      }
+    }
+
+    return out;
+  }
+
+  return `**Gemma output** (${result.latency_ms}ms):\n${result.response}`;
+}
+
+async function gemmaMeetingBriefTool(
+  ctx: ToolContext,
+  args: Record<string, unknown>
+): Promise<string> {
+  const meetingTitle = (args.meeting_title as string) || "Upcoming Meeting";
+  const attendees = (args.attendees as string) || "Unknown";
+  const leadId = args.lead_id as string | undefined;
+  const companyName = args.company_name as string | undefined;
+  const meetingDate = args.meeting_date as string | undefined;
+
+  // Get sender context
+  let senderContext = "(no company profile)";
+  const { data: profile } = await ctx.supabase
+    .from("company_profiles")
+    .select("business_name, description, icp, industry")
+    .eq("user_id", ctx.userId)
+    .single();
+  if (profile) {
+    senderContext = `Company: ${profile.business_name || "Unknown"}\nDescription: ${profile.description || "N/A"}\nICP: ${profile.icp || "N/A"}\nIndustry: ${profile.industry || "N/A"}`;
+  }
+
+  // Find lead by ID or company name
+  let resolvedLeadId = leadId;
+  if (!resolvedLeadId && companyName) {
+    const { data: leads } = await ctx.supabase
+      .from("leads")
+      .select("id")
+      .ilike("company", `%${companyName}%`)
+      .eq("user_id", ctx.userId)
+      .limit(1);
+    if (leads?.length) resolvedLeadId = leads[0].id;
+  }
+
+  // Pull dossier
+  let leadDossier = "(no lead dossier available)";
+  if (resolvedLeadId) {
+    const { data: pipelineLead } = await ctx.supabase
+      .from("outreach_pipeline_leads")
+      .select("dossier, company_name, contact_name, score, tier, outreach_content")
+      .eq("lead_id", resolvedLeadId)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .single();
+
+    if (pipelineLead?.dossier) {
+      leadDossier = JSON.stringify(pipelineLead.dossier);
+    } else {
+      const { data: lead } = await ctx.supabase
+        .from("leads")
+        .select("name, company, title, email, industry, score, status, lead_source, notes, research_summary, company_domain")
+        .eq("id", resolvedLeadId)
+        .single();
+      if (lead) leadDossier = JSON.stringify(lead);
+    }
+  }
+
+  // Pull CRM activity
+  let crmActivity = "(no CRM activity)";
+  if (resolvedLeadId) {
+    const { data: activities } = await ctx.supabase
+      .from("crm_activities")
+      .select("type, title, description, created_at")
+      .eq("lead_id", resolvedLeadId)
+      .order("created_at", { ascending: false })
+      .limit(15);
+
+    if (activities?.length) {
+      crmActivity = activities.map(a => `[${a.created_at}] ${a.type}: ${a.title}${a.description ? ` — ${a.description}` : ""}`).join("\n");
+    }
+
+    // Also pull deals
+    const { data: deals } = await ctx.supabase
+      .from("deals")
+      .select("title, stage, value, currency, expected_close, created_at")
+      .eq("lead_id", resolvedLeadId)
+      .eq("user_id", ctx.userId)
+      .order("created_at", { ascending: false })
+      .limit(5);
+
+    if (deals?.length) {
+      crmActivity += "\n\nDeals:\n" + deals.map(d => `- ${d.title} (${d.stage}) — ${d.currency || "$"}${d.value || "?"}, close: ${d.expected_close || "?"}`).join("\n");
+    }
+  }
+
+  const titleWithDate = meetingDate ? `${meetingTitle} (${meetingDate})` : meetingTitle;
+  const { generateMeetingBrief } = await import("@/lib/cloudflare-ai");
+  const result = await generateMeetingBrief(titleWithDate, attendees, leadDossier, crmActivity, senderContext);
+
+  if (!result.ok) return `Gemma error: ${result.error}`;
+  if (!result.response) return "Gemma returned no output.";
+
+  // Try to parse JSON
+  let parsed: Record<string, unknown> | null = null;
+  try {
+    const jsonMatch = result.response.match(/\{[\s\S]*\}/);
+    if (jsonMatch) parsed = JSON.parse(jsonMatch[0]);
+  } catch { /* return raw if parse fails */ }
+
+  if (parsed) {
+    const brief = (parsed.brief || parsed) as Record<string, unknown>;
+    let out = `**Meeting Brief** (${result.latency_ms}ms)\n\n`;
+
+    if (brief.executive_summary) out += `**Executive Summary:** ${brief.executive_summary}\n\n`;
+
+    const snap = brief.company_snapshot as Record<string, unknown> | undefined;
+    if (snap) {
+      out += `**Company:** ${snap.name || "?"} — ${snap.industry || "?"}, ${snap.size || "?"}\n`;
+      if (snap.key_facts) out += `Key facts: ${(snap.key_facts as string[]).join("; ")}\n\n`;
+    }
+
+    const profiles = brief.attendee_profiles as Array<{ name: string; title: string; background?: string }> | undefined;
+    if (profiles?.length) {
+      out += `**Attendees:**\n`;
+      for (const p of profiles) {
+        out += `- **${p.name}** (${p.title})${p.background ? ` — ${p.background}` : ""}\n`;
+      }
+      out += "\n";
+    }
+
+    const history = brief.relationship_history as Record<string, unknown> | undefined;
+    if (history) {
+      out += `**Relationship:** Stage: ${history.current_stage || "?"}, Deal value: ${history.deal_value || "N/A"}\n`;
+      if (history.touchpoints) out += `Touchpoints: ${(history.touchpoints as string[]).join("; ")}\n`;
+      out += "\n";
+    }
+
+    const talkingPoints = brief.talking_points as Array<{ topic: string; why_it_matters: string; suggested_framing: string }> | undefined;
+    if (talkingPoints?.length) {
+      out += `**Talking Points:**\n`;
+      for (const tp of talkingPoints) {
+        out += `- **${tp.topic}**: ${tp.why_it_matters}\n  → *${tp.suggested_framing}*\n`;
+      }
+      out += "\n";
+    }
+
+    const questions = brief.questions_to_ask as string[] | undefined;
+    if (questions?.length) out += `**Questions to Ask:**\n${questions.map(q => `- ${q}`).join("\n")}\n\n`;
+
+    const landmines = brief.landmines as string[] | undefined;
+    if (landmines?.length) out += `**Landmines (avoid):**\n${landmines.map(l => `- ${l}`).join("\n")}\n\n`;
+
+    const outcomes = brief.desired_outcomes as string[] | undefined;
+    if (outcomes?.length) out += `**Desired Outcomes:**\n${outcomes.map(o => `- ${o}`).join("\n")}\n\n`;
+
+    const nextSteps = brief.next_steps_to_propose as string[] | undefined;
+    if (nextSteps?.length) out += `**Next Steps to Propose:**\n${nextSteps.map(n => `- ${n}`).join("\n")}\n`;
+
+    return out;
+  }
+
+  return `**Gemma output** (${result.latency_ms}ms):\n${result.response}`;
 }

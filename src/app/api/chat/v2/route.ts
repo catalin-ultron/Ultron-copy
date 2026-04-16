@@ -197,6 +197,9 @@ ${integrations}`;
 - Use scrape_website to read full pages with a real browser (renders JavaScript, handles SPAs). Use screenshot=true to capture visual state.
 - Use browser_action for multi-step browser automation: clicking through pages, filling forms, navigating multi-page flows, extracting data from interactive sites
 - Use outreach_pipeline for outreach campaigns — it creates campaigns, adds leads, and runs a full AI pipeline (Apify research, Gemma scoring, dossier extraction, personalized outreach generation, sequence enrollment). Always prefer this over manually saving leads one by one.
+- Use gemma_repurpose_content to repurpose any content (blog posts, articles, emails) into platform-optimized variants (tweets, LinkedIn posts, newsletter intros). Can save as draft social posts.
+- Use gemma_draft_reply when a lead replies to an email — it analyzes sentiment, buying signals, objections, and generates a tailored reply with alternative tones. Pass lead_id for full CRM context.
+- Use gemma_meeting_brief before any meeting — it generates a pre-call brief with talking points, questions to ask, landmines to avoid, and next steps. Pass lead_id or company_name for CRM context.
 - Use lookup_leads to check the user's CRM before discussing their pipeline
 - Use get_company_profile to personalize responses with their business context
 - Use search_memories to find what you've already researched
@@ -778,7 +781,12 @@ WORKFLOW:
 - To SAVE a single lead to CRM: use \`crm_save_lead\` tool
 - To SAVE an email sequence: use \`crm_email_sequences\` with action "create"
 - To ENROLL a lead in a sequence: use \`crm_email_sequences\` with action "enroll"
-- crm_log_activity is ONLY for logging notes/events on a lead record`;
+- crm_log_activity is ONLY for logging notes/events on a lead record
+
+## GEMMA DELEGATION
+- Use \`gemma_meeting_brief\` before any call to prepare a pre-call brief with talking points, questions, and landmines
+- Use \`gemma_draft_reply\` when a lead replies — it analyzes sentiment and generates a reply with alternatives
+- Use \`gemma_repurpose_content\` to turn research/content into social media variants`;
     } else if (agentId === "specter") {
       const seqSchema = getCanvasSchema("sequence");
       systemPrompt += `\n\n## AGENT: SPECTER — Outreach & Lead Generation
@@ -823,7 +831,12 @@ Generate canvases when the output would benefit from visual structure (email seq
 - To create/manage email sequences: use \`crm_email_sequences\`
 - crm_log_activity is ONLY for logging notes/events on a lead record
 - ALWAYS prefer outreach_pipeline for campaigns over doing things manually lead-by-lead
-- For email enrichment: the pipeline can find emails from LinkedIn profiles. It needs the user's LinkedIn li_at cookie. Use action="check_linkedin_cookie" first. If not stored, ask the user to paste their li_at cookie (found in browser DevTools → Application → Cookies → linkedin.com → li_at) and save it with action="save_linkedin_cookie".`;
+- For email enrichment: the pipeline can find emails from LinkedIn profiles. It needs the user's LinkedIn li_at cookie. Use action="check_linkedin_cookie" first. If not stored, ask the user to paste their li_at cookie (found in browser DevTools → Application → Cookies → linkedin.com → li_at) and save it with action="save_linkedin_cookie".
+
+## GEMMA DELEGATION
+- Use \`gemma_repurpose_content\` to turn outreach research/content into social media variants (tweets, LinkedIn posts, newsletters). Can save as draft posts.
+- Use \`gemma_draft_reply\` when a lead replies to a sequence email — analyzes sentiment, buying signals, objections, and drafts a response with alternative tones.
+- Use \`gemma_meeting_brief\` to generate a pre-call brief before a meeting with a prospect — talking points, questions, landmines, next steps.`;
     }
 
     // ── Free user output awareness ──────────────────────────────────────
@@ -866,6 +879,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "email_groups_manage", "email_automation_history", "email_pending_actions",
       // Outreach pipeline — always available, handles campaigns end-to-end
       "outreach_pipeline",
+      // Gemma delegated tasks — always available, cheap background AI
+      "gemma_repurpose_content", "gemma_draft_reply", "gemma_meeting_brief",
     ]);
 
     // Category → tool names mapping for context-based inclusion

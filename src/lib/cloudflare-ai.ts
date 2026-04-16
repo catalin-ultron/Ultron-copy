@@ -332,3 +332,198 @@ export async function generateContent(
     temperature: 0.7,
   });
 }
+
+// ─── Delegated Gemma Tasks ─────────────────────────────────────────────────
+
+/**
+ * REPURPOSE: Take source content and generate multi-platform variants
+ */
+export async function repurposeContent(
+  sourceContent: string,
+  sourceType: string,
+  platforms: string[],
+  voiceTone?: string
+): Promise<GemmaResult> {
+  const platformList = platforms.join(", ");
+  return callGemma({
+    messages: [
+      {
+        role: "system",
+        content: `You are an expert content repurposing strategist. Transform source content into platform-specific variants.
+
+Output ONLY valid JSON:
+{
+  "variants": [
+    {
+      "platform": "twitter",
+      "content": "string (tweet text, under 280 chars)",
+      "hashtags": ["string"],
+      "thread": ["string (optional, for thread posts)"]
+    },
+    {
+      "platform": "linkedin",
+      "content": "string (LinkedIn post, 100-300 words, professional tone)",
+      "hashtags": ["string"]
+    },
+    {
+      "platform": "newsletter",
+      "content": "string (newsletter intro/section, 150-250 words)",
+      "subject_line": "string"
+    },
+    {
+      "platform": "instagram",
+      "content": "string (caption, under 2200 chars)",
+      "hashtags": ["string"]
+    }
+  ],
+  "key_angles": ["string - main angles/hooks extracted from the source"],
+  "suggested_cta": "string - recommended call-to-action"
+}
+
+Rules:
+- Only generate variants for the requested platforms
+- Each variant must be natively optimized for its platform (not just reformatted)
+- Preserve the core message but adapt framing, length, and style
+- Twitter: punchy, conversational, hook-first
+- LinkedIn: professional, insight-led, story-driven
+- Newsletter: informative, value-first, scannable
+- Instagram: visual-friendly caption, emoji-ok, hashtag-heavy
+${voiceTone ? `- Match this voice/tone: ${voiceTone}` : ""}`,
+      },
+      {
+        role: "user",
+        content: `Source type: ${sourceType}\nTarget platforms: ${platformList}\n\nSource content:\n${sourceContent}`,
+      },
+    ],
+    max_tokens: 4096,
+    temperature: 0.6,
+  });
+}
+
+/**
+ * DRAFT EMAIL REPLY: Read a reply + thread context + lead dossier, draft a response
+ */
+export async function draftEmailReply(
+  incomingEmail: string,
+  threadContext: string,
+  leadDossier: string,
+  senderContext: string
+): Promise<GemmaResult> {
+  return callGemma({
+    messages: [
+      {
+        role: "system",
+        content: `You are an elite B2B sales communicator. Draft a reply to an incoming email based on conversation thread, lead intelligence, and sender context.
+
+Output ONLY valid JSON:
+{
+  "reply": {
+    "subject": "string (Re: original subject or new if needed)",
+    "body": "string (plain text email body)",
+    "body_html": "string (HTML version)"
+  },
+  "analysis": {
+    "sentiment": "positive|neutral|negative|objection",
+    "intent": "string (what the lead wants or is asking)",
+    "buying_signals": ["string"],
+    "objections": ["string"],
+    "urgency": "high|medium|low"
+  },
+  "suggested_actions": ["string - recommended next steps after sending"],
+  "alternative_approaches": [
+    {
+      "tone": "string (e.g. 'more aggressive', 'softer', 'technical')",
+      "body": "string (alternative reply)"
+    }
+  ]
+}
+
+Rules:
+- Match the lead's communication style and formality level
+- Address their specific questions/concerns directly
+- Reference relevant dossier intel naturally (don't dump facts)
+- Keep replies concise — under 150 words for the main body
+- If they raised an objection, handle it with empathy + evidence
+- Include 1-2 alternative approaches with different tones`,
+      },
+      {
+        role: "user",
+        content: `Sender context (our company):\n${senderContext}\n\nLead dossier:\n${leadDossier}\n\nThread context (previous emails):\n${threadContext}\n\nIncoming email to reply to:\n${incomingEmail}`,
+      },
+    ],
+    max_tokens: 3072,
+    temperature: 0.5,
+  });
+}
+
+/**
+ * MEETING PREP: Generate a pre-call brief from lead dossier + CRM activity
+ */
+export async function generateMeetingBrief(
+  meetingTitle: string,
+  attendees: string,
+  leadDossier: string,
+  crmActivity: string,
+  senderContext: string
+): Promise<GemmaResult> {
+  return callGemma({
+    messages: [
+      {
+        role: "system",
+        content: `You are a strategic sales briefing analyst. Generate a comprehensive pre-call brief for an upcoming meeting.
+
+Output ONLY valid JSON:
+{
+  "brief": {
+    "meeting_title": "string",
+    "executive_summary": "string (2-3 sentences — who they are, why we're meeting, what's at stake)",
+    "company_snapshot": {
+      "name": "string",
+      "industry": "string",
+      "size": "string",
+      "key_facts": ["string"]
+    },
+    "attendee_profiles": [
+      {
+        "name": "string",
+        "title": "string",
+        "background": "string (key details)",
+        "communication_style": "string (inferred from interactions)"
+      }
+    ],
+    "relationship_history": {
+      "first_contact": "string (date or description)",
+      "touchpoints": ["string - key interactions"],
+      "current_stage": "string",
+      "deal_value": "string or null"
+    },
+    "talking_points": [
+      {
+        "topic": "string",
+        "why_it_matters": "string",
+        "suggested_framing": "string"
+      }
+    ],
+    "questions_to_ask": ["string"],
+    "landmines": ["string - topics to avoid or handle carefully"],
+    "desired_outcomes": ["string - what we want from this meeting"],
+    "next_steps_to_propose": ["string"]
+  }
+}
+
+Rules:
+- Be specific — generic advice is worthless
+- Reference actual data from the dossier and CRM activity
+- If data is sparse, say so rather than inventing details
+- Prioritize actionable intelligence over background fluff
+- Keep the brief scannable — busy person reads it 5 min before the call`,
+      },
+      {
+        role: "user",
+        content: `Meeting: ${meetingTitle}\nAttendees: ${attendees}\n\nOur company context:\n${senderContext}\n\nLead/Company dossier:\n${leadDossier}\n\nCRM activity history:\n${crmActivity}`,
+      },
+    ],
+    max_tokens: 4096,
+    temperature: 0.3,
+  });
+}
