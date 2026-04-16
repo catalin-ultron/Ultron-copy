@@ -1,7 +1,7 @@
 /**
  * Outreach Pipeline Engine
  *
- * SOURCE → FILTER → RESEARCH → SYNTHESIZE (score + extract + generate) → ACTIVATE
+ * SOURCE → FILTER → ENRICH → RESEARCH → SYNTHESIZE (score + extract + generate) → ACTIVATE
  *
  * Each phase processes a batch of pipeline leads, advancing their stage.
  * Called by /api/cron/pipeline or triggered manually via chat tools.
@@ -205,6 +205,181 @@ export async function phaseFilter(
   result.failed = skipIds.length;
 
   await updateCampaignStats(db, campaign.id, "filtered", result.succeeded);
+
+  return result;
+}
+
+// ─── Phase 2.5: ENRICH (email discovery) ────────────────────────────────────
+
+/**
+ * Enrich filtered leads with email addresses using the Apify email finder actor.
+ * Requires the user's LinkedIn li_at cookie (stored encrypted in social_accounts).
+ * Falls back to system-level LINKEDIN_LI_AT env var.
+ */
+export async function phaseEnrich(
+  db: SupabaseClient,
+  campaign: Campaign,
+  batchSize = 10
+): Promise<PhaseResult> {
+  const result: PhaseResult = { processed: 0, succeeded: 0, failed: 0, errors: [] };
+
+  const apifyToken = process.env.APIFY_TOKEN;
+  if (!apifyToken) {
+    result.errors.push("APIFY_TOKEN not configured");
+    return result;
+  }
+
+  // Get filtered leads that need email enrichment
+  const { data: leads, error } = await db
+    .from("outreach_pipeline_leads")
+    .select("*")
+    .eq("campaign_id", campaign.id)
+    .eq("stage", "filtered")
+    .is("contact_email", null)
+    .limit(batchSize);
+
+  if (error || !leads?.length) {
+    // Check if there are filtered leads that already have emails — advance them
+    const { data: withEmails } = await db
+      .from("outreach_pipeline_leads")
+      .select("id")
+      .eq("campaign_id", campaign.id)
+      .eq("stage", "filtered")
+      .not("contact_email", "is", null);
+
+    if (withEmails?.length) {
+      // These already have emails, no enrichment needed — they'll be picked up by research
+    }
+
+    if (!leads?.length) return result;
+  }
+
+  result.processed = leads!.length;
+
+  // Get li_at cookie: user's own first, then system fallback
+  let liAt = "";
+
+  // Try user's stored cookie
+  try {
+    const { decrypt } = await import("@/lib/encryption");
+    const { data: cookieAccount } = await db
+      .from("social_accounts")
+      .select("access_token")
+      .eq("user_id", campaign.user_id)
+      .eq("provider", "linkedin_cookie")
+      .eq("provider_account_id", "li_at")
+      .eq("status", "active")
+      .single();
+
+    if (cookieAccount?.access_token) {
+      liAt = decrypt(cookieAccount.access_token);
+    }
+  } catch {
+    // Decryption failed, try fallback
+  }
+
+  // Fallback to system env var
+  if (!liAt) {
+    liAt = process.env.LINKEDIN_LI_AT || "";
+  }
+
+  if (!liAt) {
+    result.errors.push("No LinkedIn li_at cookie available. User needs to save their cookie via outreach_pipeline save_linkedin_cookie action.");
+    // Advance leads without emails so pipeline doesn't stall
+    const leadIds = leads!.map((l) => l.id);
+    await db
+      .from("outreach_pipeline_leads")
+      .update({ stage: "filtered", error: "no_li_at_for_enrichment", updated_at: new Date().toISOString() })
+      .in("id", leadIds);
+    return result;
+  }
+
+  // Build lead input for the actor — only leads with LinkedIn URLs
+  const leadsWithLinkedIn = leads!.filter((l) => l.contact_linkedin);
+  const leadsWithoutLinkedIn = leads!.filter((l) => !l.contact_linkedin);
+
+  // Leads without LinkedIn URLs skip enrichment
+  if (leadsWithoutLinkedIn.length > 0) {
+    const skipIds = leadsWithoutLinkedIn.map((l) => l.id);
+    await db
+      .from("outreach_pipeline_leads")
+      .update({ updated_at: new Date().toISOString() })
+      .in("id", skipIds);
+    // Don't change stage — they stay as filtered and research picks them up
+  }
+
+  if (!leadsWithLinkedIn.length) {
+    result.errors.push("No leads with LinkedIn URLs to enrich");
+    return result;
+  }
+
+  // Call the email enrichment actor
+  const actorId = "catalinfetean~ultron-enrich-email";
+  const actorInput = {
+    leads: leadsWithLinkedIn.map((l) => ({
+      profileUrl: l.contact_linkedin,
+      name: l.contact_name || undefined,
+    })),
+    li_at: liAt,
+  };
+
+  try {
+    const runUrl = `https://api.apify.com/v2/acts/${actorId}/run-sync-get-dataset-items?token=${apifyToken}`;
+
+    const res = await fetch(runUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(actorInput),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      result.errors.push(`Apify email enrichment failed (${res.status}): ${errText.slice(0, 200)}`);
+      return result;
+    }
+
+    const enrichResults = (await res.json()) as Array<{
+      linkedin_url: string;
+      found: boolean;
+      email: string | null;
+      name: string;
+      company: string;
+      domain: string;
+      confidence?: number;
+      error?: string;
+    }>;
+
+    // Map results back to pipeline leads by LinkedIn URL
+    const resultMap = new Map<string, typeof enrichResults[0]>();
+    for (const r of enrichResults) {
+      if (r.linkedin_url) {
+        resultMap.set(r.linkedin_url.replace(/\/$/, ""), r);
+      }
+    }
+
+    for (const lead of leadsWithLinkedIn) {
+      const linkedinUrl = (lead.contact_linkedin || "").replace(/\/$/, "");
+      const enrichResult = resultMap.get(linkedinUrl);
+
+      if (enrichResult?.found && enrichResult.email) {
+        await db
+          .from("outreach_pipeline_leads")
+          .update({
+            contact_email: enrichResult.email,
+            contact_name: enrichResult.name || lead.contact_name,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", lead.id);
+        result.succeeded++;
+      } else {
+        // No email found — lead stays as filtered, research still runs
+        result.failed++;
+      }
+    }
+  } catch (err) {
+    const errMsg = err instanceof Error ? err.message : String(err);
+    result.errors.push(`Email enrichment error: ${errMsg}`);
+  }
 
   return result;
 }
@@ -648,6 +823,9 @@ export async function runPipeline(
   // Run phases in order — each advances leads to the next stage
   // Phase 2: Filter sourced leads
   phases.filter = await phaseFilter(db, campaign);
+
+  // Phase 2.5: Enrich emails (LinkedIn → email finder)
+  phases.enrich = await phaseEnrich(db, campaign);
 
   // Phase 3: Research filtered leads
   phases.research = await phaseResearch(db, campaign);

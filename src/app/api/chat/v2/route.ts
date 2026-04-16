@@ -822,7 +822,8 @@ Generate canvases when the output would benefit from visual structure (email seq
 - To SAVE a single lead manually: use \`crm_save_lead\` tool
 - To create/manage email sequences: use \`crm_email_sequences\`
 - crm_log_activity is ONLY for logging notes/events on a lead record
-- ALWAYS prefer outreach_pipeline for campaigns over doing things manually lead-by-lead`;
+- ALWAYS prefer outreach_pipeline for campaigns over doing things manually lead-by-lead
+- For email enrichment: the pipeline can find emails from LinkedIn profiles. It needs the user's LinkedIn li_at cookie. Use action="check_linkedin_cookie" first. If not stored, ask the user to paste their li_at cookie (found in browser DevTools → Application → Cookies → linkedin.com → li_at) and save it with action="save_linkedin_cookie".`;
     }
 
     // ── Free user output awareness ──────────────────────────────────────

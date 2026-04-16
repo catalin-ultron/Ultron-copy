@@ -1972,14 +1972,14 @@ export const CHAT_TOOLS = [
     function: {
       name: "outreach_pipeline",
       description:
-        "Manage outreach campaigns and the intelligence pipeline (SOURCE → FILTER → RESEARCH → SYNTHESIZE → ACTIVATE). Create campaigns with ICP criteria, add leads, run pipeline phases, and view results.",
+        "Manage outreach campaigns and the intelligence pipeline (SOURCE → FILTER → ENRICH → RESEARCH → SYNTHESIZE → ACTIVATE). Create campaigns with ICP criteria, add leads, run pipeline phases, enrich emails, and view results. Use 'save_linkedin_cookie' to store a user's li_at cookie for LinkedIn email enrichment.",
       parameters: {
         type: "object",
         properties: {
           action: {
             type: "string",
-            enum: ["list", "create", "add_leads", "run", "status", "results"],
-            description: "Action to perform",
+            enum: ["list", "create", "add_leads", "run", "status", "results", "save_linkedin_cookie", "check_linkedin_cookie"],
+            description: "Action to perform. Use 'save_linkedin_cookie' to store the user's LinkedIn li_at cookie for email enrichment. Use 'check_linkedin_cookie' to verify if one is stored.",
           },
           campaign_id: { type: "string", description: "Campaign UUID (for add_leads/run/status/results)" },
           name: { type: "string", description: "Campaign name (for create)" },
@@ -2006,9 +2006,10 @@ export const CHAT_TOOLS = [
           },
           phase: {
             type: "string",
-            enum: ["all", "filter", "research", "synthesize", "activate"],
-            description: "Pipeline phase to run (for run). 'all' runs the full pipeline.",
+            enum: ["all", "filter", "enrich", "research", "synthesize", "activate"],
+            description: "Pipeline phase to run (for run). 'all' runs the full pipeline including email enrichment.",
           },
+          li_at: { type: "string", description: "LinkedIn li_at session cookie value (for save_linkedin_cookie)" },
         },
         required: ["action"],
       },
@@ -7670,6 +7671,9 @@ async function outreachPipelineTool(
         case "filter":
           result = await pipeline.phaseFilter(ctx.supabase, campaign);
           break;
+        case "enrich":
+          result = await pipeline.phaseEnrich(ctx.supabase, campaign);
+          break;
         case "research":
           result = await pipeline.phaseResearch(ctx.supabase, campaign);
           break;
@@ -7680,7 +7684,7 @@ async function outreachPipelineTool(
           result = await pipeline.phaseActivate(ctx.supabase, campaign);
           break;
         default:
-          return `Unknown phase: ${phase}. Use: all, filter, research, synthesize, activate.`;
+          return `Unknown phase: ${phase}. Use: all, filter, enrich, research, synthesize, activate.`;
       }
 
       return `Phase "${phase}" complete for "${campaign.name}":\n- Processed: ${result.processed}\n- Succeeded: ${result.succeeded}\n- Failed: ${result.failed}${result.errors.length ? `\n- Errors: ${result.errors.join(", ")}` : ""}`;
@@ -7755,7 +7759,53 @@ async function outreachPipelineTool(
       }).join("\n");
     }
 
+    case "save_linkedin_cookie": {
+      const liAt = args.li_at as string;
+      if (!liAt) return "Error: li_at cookie value is required. Ask the user to paste their LinkedIn li_at cookie.";
+
+      const { encrypt } = await import("@/lib/encryption");
+
+      // Store as a special social account entry
+      const { error } = await ctx.supabase
+        .from("social_accounts")
+        .upsert(
+          {
+            user_id: ctx.userId,
+            provider: "linkedin_cookie",
+            provider_account_id: "li_at",
+            access_token: encrypt(liAt),
+            refresh_token: null,
+            token_expires_at: null,
+            scopes: ["email_enrichment"],
+            status: "active",
+            username: null,
+            display_name: "LinkedIn Cookie",
+            avatar_url: null,
+            metadata: {},
+            last_synced_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "user_id,provider,provider_account_id" }
+        );
+
+      if (error) return `Error saving cookie: ${error.message}`;
+      return "LinkedIn li_at cookie saved and encrypted. Email enrichment is now enabled for your campaigns.";
+    }
+
+    case "check_linkedin_cookie": {
+      const { data } = await ctx.supabase
+        .from("social_accounts")
+        .select("id, status, updated_at")
+        .eq("user_id", ctx.userId)
+        .eq("provider", "linkedin_cookie")
+        .eq("provider_account_id", "li_at")
+        .single();
+
+      if (!data) return "No LinkedIn cookie stored. Ask the user to provide their li_at cookie so email enrichment can work. They can find it in browser DevTools → Application → Cookies → linkedin.com → li_at.";
+      return `LinkedIn cookie is stored (last updated: ${data.updated_at}). Email enrichment is ready.`;
+    }
+
     default:
-      return `Unknown action: "${action}". Valid: list, create, add_leads, run, status, results.`;
+      return `Unknown action: "${action}". Valid: list, create, add_leads, run, status, results, save_linkedin_cookie, check_linkedin_cookie.`;
   }
 }
