@@ -1,13 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { createBrowserClient } from "@supabase/ssr";
 import SignaturePad from "@/components/SignaturePad";
 import AgreementPDFViewer from "@/components/AgreementPDFViewer";
 import {
   FileText, Loader2, CheckCircle2, AlertCircle,
-  ChevronDown, Shield, Clock,
+  Shield, Clock,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -44,7 +44,6 @@ interface FieldInfo {
 
 export default function SigningPage() {
   const params = useParams();
-  const router = useRouter();
   const token = params?.token as string;
 
   const [loading, setLoading] = useState(true);
@@ -152,8 +151,8 @@ export default function SigningPage() {
       const result = await res.json();
       setSubmitted(true);
       setCompleted(result.completed || false);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setSubmitting(false);
     }

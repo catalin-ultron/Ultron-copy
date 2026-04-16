@@ -41,10 +41,11 @@ export async function middleware(request: NextRequest) {
   const isAuthRoute = AUTH_ROUTES.some((r) => pathname.startsWith(r));
   const isOnboarding = pathname.startsWith("/onboarding");
   const isPortal = pathname.startsWith("/portal");
+  const isSign = pathname.startsWith("/sign");
   const isRoot = pathname === "/";
 
-  // Portal pages are public — skip auth entirely
-  if (isPortal) return response;
+  // Portal and signing pages are public — skip auth entirely
+  if (isPortal || isSign) return response;
 
   // --- NOT AUTHENTICATED ---
   if (!user) {
@@ -68,6 +69,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|logo.png|hero-background.*|api/).*)",
+    "/((?!_next/static|_next/image|favicon.ico|logo.png|newlogo.png|hero-background.*|api/|sign/).*)",
   ],
 };

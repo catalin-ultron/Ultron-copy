@@ -4,11 +4,29 @@ import { useState, useEffect, useRef } from "react";
 import { Deal } from "@/lib/supabase";
 import { supabase } from "@/lib/supabase";
 import { cn, formatCurrency, stageOrder } from "@/lib/utils";
-import { X, DollarSign, Mail, Calendar, FileText, AlertTriangle, ArrowRight, User, Link2, Receipt, Repeat, ExternalLink, Loader2, PenTool, CheckCircle2, Upload, Send, Copy } from "lucide-react";
+import { X, DollarSign, Mail, Calendar, FileText, AlertTriangle, ArrowRight, User, Link2, Receipt, Repeat, ExternalLink, Loader2, PenTool, CheckCircle2, Upload, Send, Copy, MoreVertical, Trash2, ChevronDown, ChevronRight, ArrowRightLeft } from "lucide-react";
 
 type DealPipelineProps = {
   deals: Deal[];
   onUpdate: () => void;
+};
+
+type AgreementRecipient = {
+  id: string;
+  name?: string | null;
+  email: string;
+  role: string;
+  signing_status?: string;
+  token?: string | null;
+};
+
+type AgreementWithRecipients = {
+  id: string;
+  title?: string;
+  status: string;
+  file_name: string;
+  agreement_recipients?: AgreementRecipient[];
+  [key: string]: unknown;
 };
 
 const stageLabels: Record<string, string> = {
@@ -21,16 +39,21 @@ const stageLabels: Record<string, string> = {
   lost: "Lost",
 };
 
+const STAGE_COLLAPSE_THRESHOLD = 5;
+
 export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
   const [draggedDeal, setDraggedDeal] = useState<string | null>(null);
   const [selectedDeal, setSelectedDeal] = useState<Deal | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ dealId: string; x: number; y: number } | null>(null);
+  const [expandedStages, setExpandedStages] = useState<Set<string>>(new Set());
+  const [deletingDeal, setDeletingDeal] = useState<string | null>(null);
   const [linkedLead, setLinkedLead] = useState<Record<string, unknown> | null>(null);
   const [stripeAction, setStripeAction] = useState<string | null>(null);
   const [stripeLoading, setStripeLoading] = useState(false);
   const [stripeResult, setStripeResult] = useState<{ url?: string; message?: string; error?: string } | null>(null);
 
   // Agreement integration
-  const [linkedAgreement, setLinkedAgreement] = useState<any>(null);
+  const [linkedAgreement, setLinkedAgreement] = useState<AgreementWithRecipients | null>(null);
   const [agreementLoading, setAgreementLoading] = useState(false);
   const [creatingAgreement, setCreatingAgreement] = useState(false);
   const [sendingAgreement, setSendingAgreement] = useState(false);
@@ -137,6 +160,33 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
     onUpdate();
   }
 
+  async function handleDeleteDeal(dealId: string) {
+    setDeletingDeal(dealId);
+    await supabase.from("deals").delete().eq("id", dealId);
+    setContextMenu(null);
+    setDeletingDeal(null);
+    if (selectedDeal?.id === dealId) setSelectedDeal(null);
+    onUpdate();
+  }
+
+  async function handleMoveDeal(dealId: string, newStage: string) {
+    const probability: Record<string, number> = {
+      discovery: 10, proposal: 25, negotiation: 50, verbal: 75, contract: 90, won: 100, lost: 0,
+    };
+    await supabase.from("deals").update({ stage: newStage, probability: probability[newStage] || 0 }).eq("id", dealId);
+    setContextMenu(null);
+    onUpdate();
+  }
+
+  function toggleStageExpand(stage: string) {
+    setExpandedStages((prev) => {
+      const next = new Set(prev);
+      if (next.has(stage)) next.delete(stage);
+      else next.add(stage);
+      return next;
+    });
+  }
+
   return (
     <>
       <div className="flex gap-2 overflow-x-auto pb-2">
@@ -167,43 +217,120 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                 )}
               </div>
 
-              <div className="p-1.5 space-y-1.5 min-h-[100px]">
-                {stageDeals.map((deal) => (
-                  <div
-                    key={deal.id}
-                    draggable
-                    onDragStart={() => setDraggedDeal(deal.id)}
-                    onClick={() => setSelectedDeal(deal)}
-                    className={cn(
-                      "bg-[rgba(255,255,255,0.03)] hover:bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.06)] rounded-lg p-2.5 cursor-grab active:cursor-grabbing transition-colors",
-                      draggedDeal === deal.id && "opacity-40"
-                    )}
-                  >
-                    <h4 className="text-xs font-medium text-white truncate">
-                      {deal.company || "Unknown"}
-                    </h4>
-                    {deal.contact_name && (
-                      <p className="text-[10px] text-[rgba(255,255,255,0.45)] truncate mt-0.5">
-                        {deal.contact_name}
-                      </p>
-                    )}
-                    <div className="flex items-center justify-between mt-1.5">
-                      {deal.value != null && (
-                        <span className="text-[11px] font-mono font-bold text-white">
-                          {formatCurrency(Number(deal.value))}
-                        </span>
+              <div className="p-1.5 space-y-1.5 min-h-[60px]">
+                {(() => {
+                  const isExpanded = expandedStages.has(stage);
+                  const visible = stageDeals.length > STAGE_COLLAPSE_THRESHOLD && !isExpanded
+                    ? stageDeals.slice(0, STAGE_COLLAPSE_THRESHOLD)
+                    : stageDeals;
+                  const hidden = stageDeals.length - visible.length;
+                  return (
+                    <>
+                      {visible.map((deal) => (
+                        <div
+                          key={deal.id}
+                          draggable
+                          onDragStart={() => setDraggedDeal(deal.id)}
+                          onClick={() => setSelectedDeal(deal)}
+                          className={cn(
+                            "group relative bg-[rgba(255,255,255,0.03)] hover:bg-[rgba(255,255,255,0.06)] border border-[rgba(255,255,255,0.06)] rounded-lg p-2.5 cursor-grab active:cursor-grabbing transition-colors",
+                            draggedDeal === deal.id && "opacity-40"
+                          )}
+                        >
+                          {/* 3-dot context menu trigger */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              const rect = e.currentTarget.getBoundingClientRect();
+                              setContextMenu({ dealId: deal.id, x: rect.right - 8, y: rect.bottom + 4 });
+                            }}
+                            className="absolute top-2 right-1.5 p-0.5 rounded opacity-0 group-hover:opacity-100 text-[rgba(255,255,255,0.3)] hover:text-white hover:bg-[rgba(255,255,255,0.08)] transition-all"
+                          >
+                            <MoreVertical className="w-3 h-3" />
+                          </button>
+
+                          <h4 className="text-xs font-medium text-white truncate pr-4">
+                            {deal.company || "Unknown"}
+                          </h4>
+                          {deal.contact_name && (
+                            <p className="text-[10px] text-[rgba(255,255,255,0.45)] truncate mt-0.5">
+                              {deal.contact_name}
+                            </p>
+                          )}
+                          <div className="flex items-center justify-between mt-1.5">
+                            {deal.value != null && (
+                              <span className="text-[11px] font-mono font-bold text-white">
+                                {formatCurrency(Number(deal.value))}
+                              </span>
+                            )}
+                            <span className="text-[10px] text-[rgba(255,255,255,0.3)]">
+                              {deal.probability}%
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                      {hidden > 0 && (
+                        <button
+                          onClick={() => toggleStageExpand(stage)}
+                          className="w-full flex items-center justify-center gap-1 py-1.5 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
+                        >
+                          <ChevronDown className="w-3 h-3" />
+                          Show {hidden} more
+                        </button>
                       )}
-                      <span className="text-[10px] text-[rgba(255,255,255,0.3)]">
-                        {deal.probability}%
-                      </span>
-                    </div>
-                  </div>
-                ))}
+                      {stageDeals.length > STAGE_COLLAPSE_THRESHOLD && isExpanded && (
+                        <button
+                          onClick={() => toggleStageExpand(stage)}
+                          className="w-full flex items-center justify-center gap-1 py-1.5 text-[10px] text-[rgba(255,255,255,0.4)] hover:text-[rgba(255,255,255,0.7)] transition-colors"
+                        >
+                          <ChevronRight className="w-3 h-3" />
+                          Show less
+                        </button>
+                      )}
+                    </>
+                  );
+                })()}
               </div>
             </div>
           );
         })}
       </div>
+
+      {/* Context menu dropdown */}
+      {contextMenu && (
+        <>
+          <div className="fixed inset-0 z-[90]" onClick={() => setContextMenu(null)} />
+          <div
+            className="fixed z-[95] w-40 bg-[#1a1a1a] border border-[rgba(255,255,255,0.1)] rounded-lg shadow-xl py-1"
+            style={{ left: contextMenu.x - 160, top: contextMenu.y }}
+          >
+            {Object.entries(stageLabels)
+              .filter(([s]) => {
+                const deal = deals.find((d) => d.id === contextMenu.dealId);
+                return deal && s !== deal.stage;
+              })
+              .map(([s, label]) => (
+                <button
+                  key={s}
+                  onClick={() => handleMoveDeal(contextMenu.dealId, s)}
+                  className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.06)] hover:text-white transition-colors text-left"
+                >
+                  <ArrowRightLeft className="w-3 h-3 text-[rgba(255,255,255,0.3)]" />
+                  {label}
+                </button>
+              ))}
+            <div className="border-t border-[rgba(255,255,255,0.06)] my-1" />
+            <button
+              onClick={() => handleDeleteDeal(contextMenu.dealId)}
+              disabled={deletingDeal === contextMenu.dealId}
+              className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-red-400 hover:bg-red-500/10 transition-colors text-left disabled:opacity-40"
+            >
+              <Trash2 className="w-3 h-3" />
+              {deletingDeal === contextMenu.dealId ? "Deleting..." : "Delete deal"}
+            </button>
+          </div>
+        </>
+      )}
 
       {/* Deal detail modal */}
       {selectedDeal && (
@@ -339,8 +466,8 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                     {/* Signing progress */}
                     {(() => {
                       const recipients = linkedAgreement.agreement_recipients || [];
-                      const signers = recipients.filter((r: any) => r.role === "signer");
-                      const signed = signers.filter((r: any) => r.signing_status === "signed").length;
+                      const signers = recipients.filter((r: AgreementRecipient) => r.role === "signer");
+                      const signed = signers.filter((r: AgreementRecipient) => r.signing_status === "signed").length;
                       if (signers.length === 0) return null;
                       const pct = (signed / signers.length) * 100;
                       return (
@@ -354,7 +481,7 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                     })()}
 
                     {/* Signer list with copy link */}
-                    {(linkedAgreement.agreement_recipients || []).filter((r: any) => r.role === "signer").map((r: any) => (
+                    {(linkedAgreement.agreement_recipients || []).filter((r: AgreementRecipient) => r.role === "signer").map((r: AgreementRecipient) => (
                       <div key={r.id} className="flex items-center justify-between py-1">
                         <div className="flex items-center gap-2">
                           <div className="w-5 h-5 rounded-full bg-[rgba(255,255,255,0.08)] flex items-center justify-center text-[8px] text-[rgba(255,255,255,0.5)]">
@@ -462,8 +589,8 @@ export default function DealPipeline({ deals, onUpdate }: DealPipelineProps) {
                           const err = await res.json().catch(() => ({}));
                           setAgreementResult(`Error: ${err.error || "Failed"}`);
                         }
-                      } catch (err: any) {
-                        setAgreementResult(`Error: ${err.message}`);
+                      } catch (err: unknown) {
+                        setAgreementResult(`Error: ${err instanceof Error ? err.message : String(err)}`);
                       } finally {
                         setCreatingAgreement(false);
                         if (agreementFileRef.current) agreementFileRef.current.value = "";

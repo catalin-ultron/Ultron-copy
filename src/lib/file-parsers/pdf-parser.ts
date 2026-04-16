@@ -26,24 +26,93 @@ export class PdfParser implements FileParser {
   }
 
   async parseBuffer(dataBuffer: Buffer): Promise<FileParseResult> {
+    logger.info('Starting to parse buffer, size:', dataBuffer.length)
+
+    // ── Primary: unpdf (pdfjs-based, serverless-friendly) ──────────────────
+    let unpdfText = ''
+    let unpdfPages: number | undefined
+    let unpdfErr: unknown = null
     try {
-      logger.info('Starting to parse buffer, size:', dataBuffer.length)
       const { extractText, getDocumentProxy } = await import('unpdf')
       const uint8Array = new Uint8Array(dataBuffer)
-      const pdf = await getDocumentProxy(uint8Array)
+
+      let pdf: Awaited<ReturnType<typeof getDocumentProxy>>
+      try {
+        pdf = await getDocumentProxy(uint8Array)
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (/password|encrypted/i.test(msg)) {
+          throw new Error('PDF is password-protected and cannot be processed')
+        }
+        if (/Invalid PDF|Invalid header|not a PDF/i.test(msg)) {
+          throw new Error('File is not a valid PDF (malformed or wrong content-type)')
+        }
+        throw err
+      }
+
       const { totalPages, text } = await extractText(pdf, { mergePages: true })
-      logger.info('PDF parsed successfully, pages:', totalPages, 'text length:', text.length)
-      const cleanContent = text.replace(/\u0000/g, '')
+      unpdfPages = totalPages
+      const textStr = Array.isArray(text) ? text.join('\n') : (text ?? '')
+      unpdfText = textStr.replace(/\u0000/g, '').trim()
+      logger.info('unpdf extract — pages:', totalPages, 'text length:', unpdfText.length)
+    } catch (err) {
+      unpdfErr = err
+      logger.warn('unpdf failed, will try officeparser fallback:', err)
+    }
+
+    if (unpdfText.length > 0) {
       return {
-        content: cleanContent,
+        content: unpdfText,
         metadata: {
-          pageCount: totalPages,
+          pageCount: unpdfPages,
           source: 'unpdf',
+          extractionMethod: 'unpdf',
+          characterCount: unpdfText.length,
         },
       }
-    } catch (error) {
-      logger.error('Error parsing buffer:', error)
-      throw error
+    }
+
+    // ── Fallback: officeparser (uses pdf-parse under the hood) ────────────
+    // PDFs with custom CID fonts, non-standard encodings, or older xref
+    // structures sometimes return empty text from unpdf but parse fine here.
+    try {
+      const officeParser = await import('officeparser')
+      const result = await officeParser.parseOfficeAsync(dataBuffer)
+      if (result) {
+        const resultString = typeof result === 'string' ? result : String(result)
+        const content = resultString.replace(/\u0000/g, '').trim()
+        if (content.length > 0) {
+          logger.info('officeparser fallback succeeded — text length:', content.length)
+          return {
+            content,
+            metadata: {
+              pageCount: unpdfPages,
+              source: 'officeparser',
+              extractionMethod: 'officeparser (unpdf-fallback)',
+              characterCount: content.length,
+            },
+          }
+        }
+      }
+    } catch (officeErr) {
+      logger.warn('officeparser fallback also failed:', officeErr)
+      // If unpdf threw a hard error, surface that one (more informative);
+      // otherwise surface the officeparser error.
+      if (unpdfErr) throw unpdfErr
+      throw officeErr
+    }
+
+    // Both extractors returned empty: likely image-only / scanned PDF.
+    if (unpdfErr) throw unpdfErr
+    return {
+      content: '',
+      metadata: {
+        pageCount: unpdfPages,
+        source: 'unpdf',
+        extractionMethod: 'unpdf',
+        characterCount: 0,
+        warning: 'Both unpdf and officeparser returned empty text — PDF is likely image-only/scanned',
+      },
     }
   }
 }

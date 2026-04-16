@@ -1,12 +1,22 @@
 /**
- * Embedding generation service for knowledge base.
- * Uses OpenAI text-embedding-3-small (1536 dimensions)
+ * Embedding generation service for the Brain / knowledge base.
+ *
+ * Provider: OpenAI `text-embedding-3-small` (1536 dims).
+ * ChatV2 chat completions run through Anthropic (Claude) in a separate code
+ * path — this file is strictly for vector embeddings used by:
+ *   - Brain file ingestion (src/lib/knowledge/file-processor.ts)
+ *   - Brain semantic search (brain_search_files tool)
+ *
+ * Configure with a single env var: `OPENAI_API_KEY`.
  */
 
 const EMBEDDING_DIMENSIONS = 1536;
 const MAX_TOKENS_PER_REQUEST = 8000;
-const MAX_CONCURRENT_BATCHES = 10;
+// Lower concurrency avoids OpenAI TPM rate limits on larger files
+// (5MB PDFs can produce thousands of chunks).
+const MAX_CONCURRENT_BATCHES = 3;
 const EMBEDDING_REQUEST_TIMEOUT_MS = 60_000;
+const EMBEDDING_MAX_RETRIES = 3;
 
 export class EmbeddingAPIError extends Error {
   public status: number;
@@ -35,21 +45,12 @@ interface EmbeddingAPIResponse {
 }
 
 function getEmbeddingConfig(): EmbeddingConfig {
-  const openclawUrl = process.env.OPENCLAW_API_URL;
-  const openclawToken = process.env.OPENCLAW_AUTH_TOKEN;
-  if (openclawUrl && openclawToken) {
-    return {
-      apiUrl: openclawUrl + "/embeddings",
-      headers: {
-        Authorization: "Bearer " + openclawToken,
-        "Content-Type": "application/json",
-      },
-      modelName: "text-embedding-3-small",
-    };
-  }
   const openaiKey = process.env.OPENAI_API_KEY;
   if (!openaiKey) {
-    throw new Error("Either OPENCLAW_API_URL+TOKEN or OPENAI_API_KEY must be configured for embeddings");
+    throw new Error(
+      "OPENAI_API_KEY is required for Brain embeddings. " +
+      "Set it in your Cloud Run environment variables. This is separate from the Anthropic key that powers chat completions."
+    );
   }
   return {
     apiUrl: "https://api.openai.com/v1/embeddings",
@@ -83,7 +84,7 @@ function batchByTokenLimit(texts: string[], maxTokens: number): string[][] {
   return batches;
 }
 
-async function callEmbeddingAPI(inputs: string[], config: EmbeddingConfig): Promise<number[][]> {
+async function callEmbeddingAPIOnce(inputs: string[], config: EmbeddingConfig): Promise<number[][]> {
   const requestBody = {
     input: inputs,
     model: config.modelName,
@@ -100,9 +101,9 @@ async function callEmbeddingAPI(inputs: string[], config: EmbeddingConfig): Prom
       signal: controller.signal,
     });
     if (!response.ok) {
-      const errorText = await response.text();
+      const errorText = await response.text().catch(() => "");
       throw new EmbeddingAPIError(
-        `Embedding API failed: ${response.status} ${response.statusText} - ${errorText}`,
+        `OpenAI embeddings failed: ${response.status} ${response.statusText} - ${errorText.slice(0, 500)}`,
         response.status
       );
     }
@@ -111,6 +112,35 @@ async function callEmbeddingAPI(inputs: string[], config: EmbeddingConfig): Prom
   } finally {
     clearTimeout(timeout);
   }
+}
+
+function isRetriableStatus(status: number): boolean {
+  // 408 timeout, 429 rate limit, 5xx server
+  return status === 408 || status === 429 || (status >= 500 && status < 600);
+}
+
+async function callEmbeddingAPI(inputs: string[], config: EmbeddingConfig): Promise<number[][]> {
+  let lastErr: unknown = null;
+  for (let attempt = 0; attempt <= EMBEDDING_MAX_RETRIES; attempt++) {
+    try {
+      return await callEmbeddingAPIOnce(inputs, config);
+    } catch (err) {
+      lastErr = err;
+      const isApiErr = err instanceof EmbeddingAPIError;
+      const status = isApiErr ? (err as EmbeddingAPIError).status : 0;
+      const retriable =
+        (isApiErr && isRetriableStatus(status)) ||
+        !isApiErr; // network aborts, fetch errors, etc.
+      if (!retriable || attempt === EMBEDDING_MAX_RETRIES) throw err;
+      const backoffMs = Math.min(500 * 2 ** attempt, 8000) + Math.floor(Math.random() * 250);
+      console.warn(
+        `[Embeddings] Retriable error on attempt ${attempt + 1}/${EMBEDDING_MAX_RETRIES + 1}, retrying in ${backoffMs}ms:`,
+        err instanceof Error ? err.message : String(err)
+      );
+      await new Promise((r) => setTimeout(r, backoffMs));
+    }
+  }
+  throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
 }
 
 async function processWithConcurrency<T, R>(

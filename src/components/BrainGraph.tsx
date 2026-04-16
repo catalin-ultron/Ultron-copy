@@ -12,10 +12,10 @@ import AgreementPDFViewer from "@/components/AgreementPDFViewer";
 import { createBrowserClient } from "@supabase/ssr";
 import {
   Search, Plus, ChevronDown, ChevronLeft, ArrowRight,
-  X, Database, Loader2, PencilLine, CheckCircle2,
-  FileText, FolderOpen, Upload, FilePlus, PenTool,
+  Database, Loader2, PencilLine, CheckCircle2,
+  FileText, Upload, FilePlus,
   File, Image, Music, Video, Code, FileSpreadsheet,
-  Send, UserPlus, Trash2, Link, Copy,
+  UserPlus, Trash2, Copy, MoreHorizontal, Files,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -91,7 +91,25 @@ function textToHtml(text: string): string {
   return text.split("\n\n").map(p => `<p>${p.replace(/\n/g, "<br>")}</p>`).join("");
 }
 
-function mapAgreement(ag: any): BrainDocument {
+interface AgreementRow {
+  id: string;
+  title: string;
+  file_name: string;
+  file_size?: number;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  file_path?: string | null;
+  agreement_recipients?: Array<{
+    id: string;
+    name?: string | null;
+    email: string;
+    signing_status?: string;
+    token?: string | null;
+  }>;
+}
+
+function mapAgreement(ag: AgreementRow): BrainDocument {
   return {
     id: ag.id,
     title: ag.title,
@@ -101,7 +119,7 @@ function mapAgreement(ag: any): BrainDocument {
     createdAt: ag.created_at,
     updatedAt: ag.updated_at,
     filePath: ag.file_path || undefined,
-    signers: (ag.agreement_recipients || []).map((r: any) => ({
+    signers: (ag.agreement_recipients || []).map((r) => ({
       id: r.id,
       name: r.name || "",
       email: r.email,
@@ -128,7 +146,7 @@ export default function BrainGraph() {
   const [memoriesLoading, setMemoriesLoading] = useState(false);
 
   // Note editor state (for inline editing)
-  const [noteHtml, setNoteHtml] = useState("");
+  const [, setNoteHtml] = useState("");
   const [noteText, setNoteText] = useState("");
 
   // Files — wired to real API via useBrainFiles hook
@@ -264,6 +282,52 @@ export default function BrainGraph() {
 
   const notes = useMemo(() => memories.filter(m => (m.tags || []).includes("note")), [memories]);
 
+  const filteredNotes = useMemo(() => {
+    if (!searchQuery) return notes;
+    const q = searchQuery.toLowerCase();
+    return notes.filter(m => m.text.toLowerCase().includes(q));
+  }, [notes, searchQuery]);
+
+  // ── Note quick-action handlers ──
+  const duplicateNote = useCallback(async (memory: Memory) => {
+    try {
+      const res = await fetch("/api/memory/browse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "add",
+          text: memory.text,
+          agent: memory.agent || "ULTRON",
+          tags: Array.from(new Set([...(memory.tags || []), "note", "user-added"])),
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.memory) setMemories(prev => [data.memory, ...prev]);
+      }
+    } catch { /* silent */ }
+  }, []);
+
+  const copyNoteText = useCallback(async (memory: Memory) => {
+    try {
+      await navigator.clipboard.writeText(cleanTextForPreview(memory.text).trim());
+    } catch { /* silent */ }
+  }, []);
+
+  const deleteNote = useCallback(async (memory: Memory) => {
+    if (!confirm("Delete this note? This cannot be undone.")) return;
+    const prev = memories;
+    setMemories(cur => cur.filter(m => m.id !== memory.id));
+    try {
+      const res = await fetch("/api/memory/browse", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "delete", id: memory.id }),
+      });
+      if (!res.ok) setMemories(prev); // roll back on failure
+    } catch { setMemories(prev); }
+  }, [memories]);
+
   const showNotes = sortFilter === "all" || sortFilter === "notes";
   const showMemories = sortFilter === "all";
   const showFiles = sortFilter === "all" || sortFilter === "files";
@@ -281,11 +345,30 @@ export default function BrainGraph() {
     const plainText = cleanTextForPreview(memory.text);
     const trimmed = plainText.trim();
     const nlIdx = trimmed.indexOf("\n");
-    const rawTitle = nlIdx > 0 ? trimmed.slice(0, nlIdx).trim() : trimmed.slice(0, 72);
-    const title = rawTitle.length > 72 ? rawTitle.slice(0, 72) + "..." : rawTitle;
-    const body = nlIdx > 0
-      ? trimmed.slice(nlIdx).trim().replace(/\n+/g, " ").slice(0, 160)
-      : trimmed.slice(rawTitle.length, 200).trim();
+
+    // Split title/body on the first newline. If there is no newline and the
+    // text is long, break on the last whitespace before char 72 so we never
+    // chop a word in half (was previously producing bodies like "r a fix was
+    // applied" where the title stole "afte" from "after").
+    let title: string;
+    let body: string;
+    if (nlIdx > 0) {
+      const rawTitle = trimmed.slice(0, nlIdx).trim();
+      title = rawTitle.length > 72 ? rawTitle.slice(0, 72).trimEnd() + "…" : rawTitle;
+      body = trimmed.slice(nlIdx).trim().replace(/\n+/g, " ").slice(0, 160);
+    } else if (trimmed.length <= 72) {
+      title = trimmed;
+      body = "";
+    } else {
+      // Find the last whitespace at or before char 72; fall back to 72 if the
+      // first 72 chars contain no whitespace.
+      const cutoff = 72;
+      const head = trimmed.slice(0, cutoff);
+      const lastSpace = head.lastIndexOf(" ");
+      const splitAt = lastSpace > 40 ? lastSpace : cutoff;
+      title = trimmed.slice(0, splitAt).trimEnd() + "…";
+      body = trimmed.slice(splitAt, splitAt + 200).trim().replace(/\n+/g, " ");
+    }
 
     return (
       <div onClick={() => safeClick(onClick)}
@@ -293,9 +376,67 @@ export default function BrainGraph() {
         <div className="p-5 flex flex-col flex-1 min-h-0">
           <p className="text-[10px] text-[rgba(255,255,255,0.5)] uppercase tracking-wider mb-2 font-heading">{memory.agent}</p>
           {title && <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 mb-1.5">{title}</p>}
-          {body && <p className="text-[12px] text-[rgba(255,255,255,0.5)] leading-relaxed line-clamp-3 flex-1">{body}</p>}
+          {body && <p className="text-[12px] text-[rgba(255,255,255,0.5)] leading-snug line-clamp-2 flex-1 overflow-hidden">{body}</p>}
           <p className="text-[10px] text-[rgba(255,255,255,0.4)] mt-auto pt-2">{formatRelativeTime(memory.created_at)}</p>
         </div>
+      </div>
+    );
+  };
+
+  // ── Row: Note (list view with hover quick actions) ──
+  const NoteListRow = ({ memory }: { memory: Memory }) => {
+    const [menuOpen, setMenuOpen] = useState(false);
+    const plainText = cleanTextForPreview(memory.text).trim();
+    const nlIdx = plainText.indexOf("\n");
+    const raw = nlIdx > 0 ? plainText.slice(0, nlIdx).trim() : plainText;
+    const title = raw.length > 60 ? raw.slice(0, 60).trimEnd() + "…" : (raw || "Untitled");
+
+    return (
+      <div
+        onClick={() => safeClick(() => setActiveView({ type: "editNote", memory }))}
+        className="group relative flex items-center gap-3 px-3 py-2.5 rounded-lg hover:bg-[rgba(255,255,255,0.03)] cursor-pointer"
+      >
+        <PencilLine className="w-3.5 h-3.5 text-[rgba(255,255,255,0.35)] shrink-0" />
+        <p className="text-[13px] text-white flex-1 min-w-0 truncate">{title}</p>
+        <p className="text-[11px] text-[rgba(255,255,255,0.4)] shrink-0 tabular-nums">
+          {formatRelativeTime(memory.created_at)}
+        </p>
+        <button
+          type="button"
+          onClick={(e) => { e.stopPropagation(); setMenuOpen(v => !v); }}
+          className="shrink-0 w-6 h-6 rounded flex items-center justify-center text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.08)] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity"
+          aria-label="Note actions"
+        >
+          <MoreHorizontal className="w-4 h-4" />
+        </button>
+        {menuOpen && (
+          <>
+            <div className="fixed inset-0 z-20" onClick={(e) => { e.stopPropagation(); setMenuOpen(false); }} />
+            <div
+              className="absolute top-full right-2 mt-1 w-40 bg-[#252525] border border-[rgba(255,255,255,0.1)] rounded-xl shadow-2xl z-30 py-1.5"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <button
+                onClick={() => { setMenuOpen(false); copyNoteText(memory); }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[12px] text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5" /> Copy text
+              </button>
+              <button
+                onClick={() => { setMenuOpen(false); duplicateNote(memory); }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[12px] text-[rgba(255,255,255,0.75)] hover:text-white hover:bg-[rgba(255,255,255,0.04)] transition-colors"
+              >
+                <Files className="w-3.5 h-3.5" /> Duplicate
+              </button>
+              <button
+                onClick={() => { setMenuOpen(false); deleteNote(memory); }}
+                className="w-full flex items-center gap-2.5 px-3.5 py-2 text-[12px] text-[#f87171] hover:bg-[rgba(248,113,113,0.08)] transition-colors"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Delete
+              </button>
+            </div>
+          </>
+        )}
       </div>
     );
   };
@@ -393,7 +534,7 @@ export default function BrainGraph() {
   // ── Inline: Note Editor (new or edit) ──
   if (activeView?.type === "newNote" || activeView?.type === "editNote") {
     const isEdit = activeView.type === "editNote";
-    const initialContent = isEdit ? textToHtml((activeView as any).memory.text) : "";
+    const initialContent = isEdit && activeView.type === "editNote" ? textToHtml(activeView.memory.text) : "";
     return (
       <div className="flex flex-col h-full bg-[#1a1a1a]">
         <div className="flex items-center justify-between px-6 pt-6 pb-3 shrink-0">
@@ -477,7 +618,7 @@ export default function BrainGraph() {
       setBrainDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, ...updates, updatedAt: new Date().toISOString() } : d));
       // Persist to API
       try {
-        const apiUpdates: Record<string, any> = { id: doc.id };
+        const apiUpdates: Record<string, unknown> = { id: doc.id };
         if (updates.status) apiUpdates.status = updates.status;
         if (updates.title) apiUpdates.title = updates.title;
         await fetch("/api/agreements", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(apiUpdates) });
@@ -610,7 +751,7 @@ export default function BrainGraph() {
                       newSigners.splice(i, 1);
                       setBrainDocuments(prev => prev.map(d => d.id === doc.id ? { ...d, signers: newSigners } : d));
                       try {
-                        await fetch(`/api/agreements/recipients?id=${(signer as any).id}&agreement_id=${doc.id}`, { method: "DELETE" });
+                        await fetch(`/api/agreements/recipients?id=${signer.id}&agreement_id=${doc.id}`, { method: "DELETE" });
                       } catch { /* optimistic */ }
                     }} className="p-1 text-[rgba(255,255,255,0.2)] hover:text-white transition-colors">
                       <Trash2 className="w-3 h-3" />
@@ -811,13 +952,24 @@ export default function BrainGraph() {
     }
 
     // Notes or Memories drill-down
-    const items = drillView === "notes" ? notes : filteredMemories;
+    const items = drillView === "notes" ? filteredNotes : filteredMemories;
     return (
       <div className="flex flex-col h-full bg-[#1a1a1a]">
         <div className="px-6 pt-6 pb-2 shrink-0">
-          <button onClick={() => setDrillView(null)} className="flex items-center gap-1.5 text-[13px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors mb-4">
-            <ChevronLeft className="w-3.5 h-3.5" /> {drillTitle}
-          </button>
+          <div className="flex items-center justify-between mb-4">
+            <button onClick={() => setDrillView(null)} className="flex items-center gap-1.5 text-[13px] text-[rgba(255,255,255,0.5)] hover:text-white transition-colors">
+              <ChevronLeft className="w-3.5 h-3.5" /> {drillTitle}
+            </button>
+            {drillView === "notes" && (
+              <button
+                onClick={() => setActiveView({ type: "newNote" })}
+                className="w-9 h-9 rounded-xl border border-[rgba(255,255,255,0.15)] flex items-center justify-center text-white hover:bg-[rgba(255,255,255,0.05)] transition-all"
+                title="New note"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
+            )}
+          </div>
           <div className="relative mb-4">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[rgba(255,255,255,0.3)]" />
             <input type="text" value={searchQuery} onChange={e => setSearchQuery(e.target.value)}
@@ -832,14 +984,15 @@ export default function BrainGraph() {
             <div className="flex flex-col items-center justify-center h-32 text-[rgba(255,255,255,0.4)]">
               <p className="text-[12px]">No {drillTitle.toLowerCase()} found</p>
             </div>
+          ) : drillView === "notes" ? (
+            <div className="flex flex-col">
+              {items.map(m => <NoteListRow key={m.id} memory={m} />)}
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
               {items.map(m => (
                 <MemoryCard key={m.id} memory={m}
-                  onClick={() => drillView === "notes"
-                    ? setActiveView({ type: "editNote", memory: m })
-                    : setActiveView({ type: "memory", memory: m })
-                  }
+                  onClick={() => setActiveView({ type: "memory", memory: m })}
                 />
               ))}
             </div>

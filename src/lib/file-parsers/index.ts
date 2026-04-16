@@ -16,49 +16,60 @@ function getParserInstances(): Record<string, FileParser> {
     parserInstances = {}
     try {
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { PdfParser } = require('./pdf-parser')
         parserInstances.pdf = new PdfParser()
       } catch (error) { logger.error('Failed to load PDF parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { CsvParser } = require('./csv-parser')
         parserInstances.csv = new CsvParser()
       } catch (error) { logger.error('Failed to load CSV parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { DocxParser } = require('./docx-parser')
         parserInstances.docx = new DocxParser()
       } catch (error) { logger.error('Failed to load DOCX parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { DocParser } = require('./doc-parser')
         parserInstances.doc = new DocParser()
       } catch (error) { logger.error('Failed to load DOC parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { TxtParser } = require('./txt-parser')
         parserInstances.txt = new TxtParser()
       } catch (error) { logger.error('Failed to load TXT parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { MdParser } = require('./md-parser')
         parserInstances.md = new MdParser()
       } catch (error) { logger.error('Failed to load MD parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { XlsxParser } = require('./xlsx-parser')
         parserInstances.xlsx = new XlsxParser()
         parserInstances.xls = new XlsxParser()
       } catch (error) { logger.error('Failed to load XLSX parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { PptxParser } = require('./pptx-parser')
         parserInstances.pptx = new PptxParser()
         parserInstances.ppt = new PptxParser()
       } catch (error) { logger.error('Failed to load PPTX parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { HtmlParser } = require('./html-parser')
         parserInstances.html = new HtmlParser()
         parserInstances.htm = new HtmlParser()
       } catch (error) { logger.error('Failed to load HTML parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { parseJSON, parseJSONBuffer } = require('./json-parser')
         parserInstances.json = { parseFile: parseJSON, parseBuffer: parseJSONBuffer }
       } catch (error) { logger.error('Failed to load JSON parser:', error) }
       try {
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { parseYAML, parseYAMLBuffer } = require('./yaml-parser')
         parserInstances.yaml = { parseFile: parseYAML, parseBuffer: parseYAMLBuffer }
         parserInstances.yml = { parseFile: parseYAML, parseBuffer: parseYAMLBuffer }

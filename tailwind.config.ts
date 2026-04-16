@@ -35,6 +35,7 @@ const config: Config = {
       fontFamily: {
         heading: ["Outfit", "sans-serif"],
         body: ["IBM Plex Sans", "sans-serif"],
+        season: ["var(--font-season)"],
       },
       borderRadius: {
         "2xl": "16px",

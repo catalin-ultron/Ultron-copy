@@ -6,6 +6,7 @@
  * route.ts handles execution and feeds results back to the model.
  */
 
+import crypto from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { BrowserAction } from "@/lib/browserbase";
 import { searchMemories } from "@/lib/agentMemory";
@@ -350,7 +351,7 @@ export const CHAT_TOOLS = [
     function: {
       name: "scrape_website",
       description:
-        "Browse a URL with a real Chromium browser (Browserbase). Renders JavaScript, handles SPAs, dynamic content. Extracts page content, can take screenshots. Use for: researching company websites, reading pricing pages, extracting data from any URL.",
+        "Browse a URL with a real Chromium browser (Browserbase). Renders JavaScript, handles SPAs, dynamic content. Extracts page content, can take screenshots. Use for: researching company websites, reading pricing pages, extracting data from any URL.\n\nReddit: if you pass a reddit.com URL here, it is automatically routed through Reddit's public .json endpoints (no browser, no auth) and you get clean structured post/comment data back. For structured subreddit research, prefer the dedicated scrape_reddit tool — it returns posts with top comments in a single call.",
       parameters: {
         type: "object",
         properties: {
@@ -916,13 +917,13 @@ export const CHAT_TOOLS = [
     type: "function" as const,
     function: {
       name: "gmail_send_email",
-      description: "Send an email from the user's connected Gmail account. Use for personal 1:1 emails. Supports attachments. For bulk/campaign emails, use brevo_send_email instead. Requires Gmail integration.",
+      description: "Send an email from the user's connected Gmail account. Use for personal 1:1 emails. Supports attachments. For bulk/campaign emails, use brevo_send_email instead. Requires Gmail integration.\n\nIMPORTANT for agreements/contracts: do NOT compose the agreement email by hand with this tool. Use crm_manage_agreements with action='generate' first (which creates the PDF + signing tokens + agreement record), then either let it send the signing email itself (preferred) or, if the user explicitly wants it sent from their Gmail, attach the generated PDF to this tool via the `attachments` field and include the signing URL returned by `generate` in the body.\n\nBody formatting: the `body` field is rendered as HTML. If you pass plain text with newlines, we preserve line breaks automatically (via white-space:pre-wrap), so your formatting will NOT collapse — but for anything richer than paragraphs (lists, links, bold), emit real HTML tags.",
       parameters: {
         type: "object" as const,
         properties: {
           to: { type: "string", description: "Recipient email address." },
           subject: { type: "string", description: "Email subject line." },
-          body: { type: "string", description: "Email body (plain text or HTML)." },
+          body: { type: "string", description: "Email body. Either HTML (use <p>, <br>, <a>, <strong>, etc.) or plain text with \\n newlines — both render correctly." },
           cc: { type: "string", description: "CC recipients (comma-separated, optional)." },
           bcc: { type: "string", description: "BCC recipients (comma-separated, optional)." },
           attachments: {
@@ -1218,6 +1219,46 @@ export const CHAT_TOOLS = [
           },
         },
         required: ["permalink"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "scrape_reddit",
+      description:
+        "One-shot Reddit snapshot: given a subreddit (and optional search query), returns the top N posts with metadata AND the top 3 comments per post, all in one call. Hits Reddit's public .json endpoints — no auth, no API key, no browser. Prefer this over scrape_website/browser_action whenever the target is reddit.com. Ideal for market research, sentiment analysis, community pulse checks.",
+      parameters: {
+        type: "object",
+        properties: {
+          subreddit: {
+            type: "string",
+            description: "Subreddit name without 'r/' prefix (e.g. 'SaaS', 'startups', 'entrepreneur').",
+          },
+          query: {
+            type: "string",
+            description: "Optional search query scoped to the subreddit. Omit for a pure top/hot listing.",
+          },
+          sort: {
+            type: "string",
+            enum: ["hot", "top", "new", "rising"],
+            description: "Sort method (default 'top'). 'rising' is ignored when a query is provided.",
+          },
+          time: {
+            type: "string",
+            enum: ["day", "week", "month", "year"],
+            description: "Time window (default 'week').",
+          },
+          limit: {
+            type: "number",
+            description: "Number of posts to pull (default 10, max 25).",
+          },
+          comments_per_post: {
+            type: "number",
+            description: "Top comments to include per post (default 3, max 5, 0 to skip).",
+          },
+        },
+        required: ["subreddit"],
       },
     },
   },
@@ -2142,6 +2183,11 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Browsing r/${(args.subreddit as string || "").slice(0, 30)}`;
     case "get_reddit_comments":
       return "Reading Reddit comments";
+    case "scrape_reddit": {
+      const sub = (args.subreddit as string || "").slice(0, 30);
+      const q = (args.query as string || "").slice(0, 40);
+      return q ? `Scraping r/${sub} for "${q}"` : `Scraping r/${sub} (top posts + comments)`;
+    }
     // ── Content Hub ──
     case "content_create_post":
       return `Creating ${(args.status as string) === "scheduled" ? "scheduled" : "draft"} post for ${((args.platforms as string[]) || []).join(", ") || "Content Hub"}`;
@@ -2255,6 +2301,8 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Searching files: "${((args.query as string) || "").slice(0, 50)}"`;
     case "brain_list_files":
       return "Listing uploaded files";
+    case "brain_reprocess_file":
+      return `Reprocessing file: ${(args.file_name as string) || (args.id as string) || ""}`;
     case "share_create":
       return `Creating share link for ${(args.resource_type as string) || "resource"}`;
     case "share_list":
@@ -3171,6 +3219,17 @@ async function _executeTool(
         (args.limit as number) || 15
       );
     }
+    case "scrape_reddit": {
+      const { scrapeReddit } = await import("@/lib/reddit");
+      return scrapeReddit({
+        subreddit: (args.subreddit as string) || "",
+        query: args.query as string | undefined,
+        sort: args.sort as "hot" | "top" | "new" | "rising" | undefined,
+        time: args.time as "day" | "week" | "month" | "year" | undefined,
+        limit: (args.limit as number) || 10,
+        commentsPerPost: typeof args.comments_per_post === "number" ? (args.comments_per_post as number) : 3,
+      });
+    }
     // ── Document generation ──
     case "generate_document": {
       const docType = args.type as string;
@@ -3739,10 +3798,12 @@ ${progressLine}${githubLine}${contextHandoff}`;
       }
     }
     case "brain_manage_notes": {
+      if (!ctx) return "Internal error: no database context for brain notes.";
       return brainManageNotes(ctx, args);
     }
     case "brain_search_files":
-    case "brain_list_files": {
+    case "brain_list_files":
+    case "brain_reprocess_file": {
       return executeBrainFileTool(name, args, ctx);
     }
     case "share_create":
@@ -3794,7 +3855,7 @@ async function brainManageNotes(ctx: ToolContext, args: Record<string, unknown>)
         return "No notes found. You can create one with the create action.";
       }
 
-      return `Found ${data.length} notes:\n` + data.map((n: any, i: number) => {
+      return `Found ${data.length} notes:\n` + data.map((n: { id: string; text?: string; tags?: string[]; created_at: string }, i: number) => {
         const preview = (n.text || "").slice(0, 120).replace(/\n/g, " ");
         const tagStr = n.tags?.length ? ` [${n.tags.join(", ")}]` : "";
         return `${i + 1}. **${n.id}** (${n.created_at})${tagStr}\n   ${preview}`;
@@ -4258,6 +4319,22 @@ async function scrapeWebsiteTool(
 
   const screenshot = args.screenshot as boolean | undefined;
   const waitFor = args.wait_for as string | undefined;
+
+  // ── Reddit interception ────────────────────────────────────────────────
+  // Hitting reddit.com with a real browser is pure waste — Reddit exposes
+  // the full thread + comment tree as unauthenticated JSON. Route any
+  // reddit.com URL through the JSON endpoint and return clean structured
+  // text. Falls through to Browserbase only for non-Reddit URLs.
+  try {
+    const { isRedditUrl, fetchAndFormatRedditUrl } = await import("@/lib/reddit");
+    if (isRedditUrl(url)) {
+      console.log(`[scrapeWebsiteTool] Reddit URL intercepted, using .json endpoint: ${url}`);
+      return fetchAndFormatRedditUrl(url);
+    }
+  } catch {
+    // If the interception helper somehow fails, fall through to the normal
+    // Browserbase path rather than blocking the scrape.
+  }
 
   try {
     console.log(`[scrapeWebsiteTool] browsing: ${url}`);
@@ -4941,8 +5018,20 @@ async function stripeCreateInvoice(_ctx: ToolContext, args: Record<string, unkno
 
   if (!email || !items?.length) return "Error: email and items are required.";
 
+  // ── Stripe idempotency ──
+  // Derive a stable key from (email, deal, items, days). If the model retries
+  // or the chat loop re-runs (which caused our double-NXT-0028/NXT-0029
+  // embarrassment), Stripe will short-circuit and return the SAME invoice
+  // instead of creating a new one. Key lives for 24h in Stripe's cache.
+  const dealId = (args.deal_id as string) || "";
+  const itemsSig = items
+    .map((i) => `${i.description}|${Math.round(i.amount * 100)}`)
+    .join("~");
+  const idemSeed = `invoice|${email}|${dealId}|${itemsSig}|${daysUntilDue}|${shouldSend ? 1 : 0}`;
+  const idemKey = "ultron_" + crypto.createHash("sha256").update(idemSeed).digest("hex").slice(0, 48);
+
   try {
-    // Find or create customer
+    // Find or create customer (search is GET — idempotent by nature)
     const searchRes = await fetch(`https://api.stripe.com/v1/customers?email=${encodeURIComponent(email)}&limit=1`, {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -4956,7 +5045,11 @@ async function stripeCreateInvoice(_ctx: ToolContext, args: Record<string, unkno
       if (name) createParams.set("name", name);
       const createRes = await fetch("https://api.stripe.com/v1/customers", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Idempotency-Key": `${idemKey}_cust`,
+        },
         body: createParams,
       });
       const customer = await createRes.json();
@@ -4964,11 +5057,16 @@ async function stripeCreateInvoice(_ctx: ToolContext, args: Record<string, unkno
       customerId = customer.id;
     }
 
-    // Create invoice items
-    for (const item of items) {
+    // Create invoice items (each gets its own stable idempotency key)
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
       await fetch("https://api.stripe.com/v1/invoiceitems", {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+          "Idempotency-Key": `${idemKey}_item_${idx}`,
+        },
         body: new URLSearchParams({
           customer: customerId,
           amount: String(Math.round(item.amount * 100)),
@@ -4981,30 +5079,41 @@ async function stripeCreateInvoice(_ctx: ToolContext, args: Record<string, unkno
     // Create invoice
     const invRes = await fetch("https://api.stripe.com/v1/invoices", {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/x-www-form-urlencoded" },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Idempotency-Key": `${idemKey}_inv`,
+      },
       body: new URLSearchParams({
         customer: customerId,
         collection_method: "send_invoice",
         days_until_due: String(daysUntilDue),
         auto_advance: "true",
         "metadata[source]": "ultron_deals",
-        "metadata[deal_id]": (args.deal_id as string) || "",
+        "metadata[deal_id]": dealId,
+        "metadata[ultron_idempotency]": idemKey,
       }),
     });
     const invoice = await invRes.json();
     if (invoice.error) return `Stripe error creating invoice: ${invoice.error.message}`;
 
-    // Finalize
+    // Finalize (idempotent by Stripe — safe to retry)
     await fetch(`https://api.stripe.com/v1/invoices/${invoice.id}/finalize`, {
       method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Idempotency-Key": `${idemKey}_final`,
+      },
     });
 
     // Send if requested
     if (shouldSend) {
       await fetch(`https://api.stripe.com/v1/invoices/${invoice.id}/send`, {
         method: "POST",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Idempotency-Key": `${idemKey}_send`,
+        },
       });
     }
 
@@ -5930,12 +6039,31 @@ async function crmManageDeals(ctx: ToolContext, args: Record<string, unknown>): 
   if (action === "create") {
     const stageProbability: Record<string, number> = { discovery: 10, proposal: 25, negotiation: 50, verbal: 75, contract: 90, won: 100, lost: 0 };
     const stage = (args.stage as string) || "discovery";
+    const company = (args.company as string) || null;
+    const contactEmail = (args.contact_email as string) || null;
+
+    // Dedup: check for existing deal with same company + contact in a non-terminal stage
+    if (company || contactEmail) {
+      let dupQuery = ctx.supabase
+        .from("deals")
+        .select("id, company, stage, value")
+        .eq("user_id", ctx.userId)
+        .not("stage", "in", "(won,lost)");
+      if (company) dupQuery = dupQuery.ilike("company", company);
+      if (contactEmail) dupQuery = dupQuery.ilike("contact_email", contactEmail);
+      const { data: existing } = await dupQuery.limit(1);
+      if (existing && existing.length > 0) {
+        const dup = existing[0];
+        return `Deal already exists: ${dup.company || "Unknown"} in ${dup.stage} stage ($${Number(dup.value || 0).toLocaleString()}). ID: ${dup.id}. Use action "update" to modify it instead of creating a duplicate.`;
+      }
+    }
+
     const row = {
       user_id: ctx.userId,
       lead_id: (args.lead_id as string) || null,
-      company: (args.company as string) || null,
+      company,
       contact_name: (args.contact_name as string) || null,
-      contact_email: (args.contact_email as string) || null,
+      contact_email: contactEmail,
       value: args.value != null ? Number(args.value) : null,
       stage,
       probability: stageProbability[stage] ?? 10,
@@ -6010,6 +6138,35 @@ async function crmManageDeals(ctx: ToolContext, args: Record<string, unknown>): 
 
 // ─── Agreement Management ─────────────────────────────────────────────────────
 
+type AgreementRecipientRow = {
+  id: string;
+  name?: string | null;
+  email: string;
+  role: string;
+  token?: string | null;
+  signing_status?: string;
+  signed_at?: string | null;
+};
+
+type AgreementRow = {
+  id: string;
+  title: string;
+  file_name?: string;
+  status: string;
+  deal_id?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  completed_at?: string | null;
+  agreement_recipients?: AgreementRecipientRow[];
+};
+
+type RecipientInput = {
+  name?: string;
+  email: string;
+  role?: string;
+  company?: string;
+};
+
 async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
   const action = (args.action as string) || "list";
 
@@ -6031,9 +6188,9 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (error) return `Error listing agreements: ${error.message}`;
     if (!data || data.length === 0) return "No agreements found.";
 
-    const lines = data.map((a: any) => {
-      const signers = (a.agreement_recipients || []).filter((r: any) => r.role === "signer");
-      const signed = signers.filter((r: any) => r.signing_status === "signed").length;
+    const lines = data.map((a: AgreementRow) => {
+      const signers = (a.agreement_recipients || []).filter((r: AgreementRecipientRow) => r.role === "signer");
+      const signed = signers.filter((r: AgreementRecipientRow) => r.signing_status === "signed").length;
       const signerInfo = signers.length > 0 ? ` — ${signed}/${signers.length} signed` : "";
       const dealInfo = a.deal_id ? ` [deal:${a.deal_id.slice(0, 8)}]` : "";
       return `• "${a.title}" (${a.status})${signerInfo}${dealInfo} — ID: ${a.id}`;
@@ -6047,7 +6204,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     const filePath = (args.file_path as string) || null;
     const dealId = (args.deal_id as string) || null;
 
-    let recipients: any[] = [];
+    let recipients: RecipientInput[] = [];
     if (args.recipients) {
       try { recipients = JSON.parse(args.recipients as string); } catch { /* ignore */ }
     }
@@ -6065,7 +6222,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
       }
     }
 
-    const insertData: Record<string, any> = {
+    const insertData: Record<string, unknown> = {
       user_id: ctx.userId,
       title,
       file_name: fileName,
@@ -6084,7 +6241,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (error) return `Error creating agreement: ${error.message}`;
 
     if (recipients.length > 0) {
-      const rows = recipients.map((r: any, i: number) => ({
+      const rows = recipients.map((r: RecipientInput, i: number) => ({
         agreement_id: agreement.id,
         email: (r.email || "").toLowerCase().trim(),
         name: r.name || "",
@@ -6102,7 +6259,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     });
 
     const recipientInfo = recipients.length > 0
-      ? ` with ${recipients.length} recipient(s): ${recipients.map((r: any) => r.email).join(", ")}`
+      ? ` with ${recipients.length} recipient(s): ${recipients.map((r: RecipientInput) => r.email).join(", ")}`
       : "";
     const dealInfo = dealId ? ` linked to deal ${dealId.slice(0, 8)}` : "";
     return `Agreement "${title}" created as draft${dealInfo}${recipientInfo}. ID: ${agreement.id}\n\nNext step: Upload a PDF and use action "send" to send for signing.`;
@@ -6122,7 +6279,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (!agreement) return "Error: Agreement not found.";
     if (agreement.status !== "draft") return `Error: Agreement is "${agreement.status}", only drafts can be sent.`;
 
-    const signers = (agreement.agreement_recipients || []).filter((r: any) => r.role === "signer");
+    const signers = (agreement.agreement_recipients || []).filter((r: AgreementRecipientRow) => r.role === "signer");
     if (signers.length === 0) return "Error: No signers added. Add recipients first.";
 
     // Update status to pending
@@ -6130,7 +6287,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
 
     // Get signing URLs for reference
     const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
-    const signerLines = signers.map((s: any) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
+    const signerLines = signers.map((s: AgreementRecipientRow) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
 
     await ctx.supabase.from("agreement_audit_logs").insert({
       agreement_id: agreementId,
@@ -6163,21 +6320,21 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (error) return `Error: ${error.message}`;
     if (!data || data.length === 0) return "No agreement found.";
 
-    const lines = data.map((a: any) => {
+    const lines = data.map((a: AgreementRow) => {
       const recipients = a.agreement_recipients || [];
-      const signers = recipients.filter((r: any) => r.role === "signer");
-      const signed = signers.filter((r: any) => r.signing_status === "signed");
-      const pending = signers.filter((r: any) => r.signing_status !== "signed");
+      const signers = recipients.filter((r: AgreementRecipientRow) => r.role === "signer");
+      const signed = signers.filter((r: AgreementRecipientRow) => r.signing_status === "signed");
+      const pending = signers.filter((r: AgreementRecipientRow) => r.signing_status !== "signed");
 
       let status = `📄 "${a.title}" — Status: ${a.status.toUpperCase()}`;
       if (a.deal_id) status += ` (Deal: ${a.deal_id.slice(0, 8)})`;
       status += `\n   Signers: ${signed.length}/${signers.length} complete`;
 
       if (signed.length > 0) {
-        status += `\n   ✅ Signed: ${signed.map((s: any) => `${s.name || s.email} (${new Date(s.signed_at).toLocaleDateString()})`).join(", ")}`;
+        status += `\n   ✅ Signed: ${signed.map((s: AgreementRecipientRow) => `${s.name || s.email} (${s.signed_at ? new Date(s.signed_at).toLocaleDateString() : ""})`).join(", ")}`;
       }
       if (pending.length > 0) {
-        status += `\n   ⏳ Pending: ${pending.map((s: any) => s.name || s.email).join(", ")}`;
+        status += `\n   ⏳ Pending: ${pending.map((s: AgreementRecipientRow) => s.name || s.email).join(", ")}`;
       }
       if (a.completed_at) {
         status += `\n   Completed: ${new Date(a.completed_at).toLocaleDateString()}`;
@@ -6215,7 +6372,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     }
 
     // Parse recipients
-    let recipients: any[] = [];
+    let recipients: RecipientInput[] = [];
     if (args.recipients) {
       try { recipients = JSON.parse(args.recipients as string); } catch { /* ignore */ }
     }
@@ -6234,8 +6391,8 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     }
 
     const signerNames = recipients
-      .filter((r: any) => r.role === "signer" || !r.role)
-      .map((r: any) => r.name || r.email);
+      .filter((r: RecipientInput) => r.role === "signer" || !r.role)
+      .map((r: RecipientInput) => r.name || r.email);
 
     // Set effective date in variables
     if (!variables.effective_date) {
@@ -6254,8 +6411,8 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
         signerNames,
         companyName,
       });
-    } catch (err: any) {
-      return `Error generating PDF: ${err.message}`;
+    } catch (err: unknown) {
+      return `Error generating PDF: ${err instanceof Error ? err.message : String(err)}`;
     }
 
     // Upload to Supabase Storage
@@ -6290,7 +6447,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
 
     // Add recipients
     if (recipients.length > 0) {
-      const rows = recipients.map((r: any, i: number) => ({
+      const rows = recipients.map((r: RecipientInput, i: number) => ({
         agreement_id: agreement.id,
         email: (r.email || "").toLowerCase().trim(),
         name: r.name || "",
@@ -6316,7 +6473,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
         .select("id, name, email, role, token, signing_status")
         .eq("agreement_id", agreement.id);
 
-      const signers = (createdRecipients || []).filter((r: any) => r.role === "signer");
+      const signers = (createdRecipients || []).filter((r: AgreementRecipientRow) => r.role === "signer");
       const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://app.51ultron.com";
 
       // Send emails via Brevo
@@ -6348,13 +6505,13 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
         }
       }
 
-      const signerLines = signers.map((s: any) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
+      const signerLines = signers.map((s: AgreementRecipientRow) => `• ${s.name || s.email} — ${appUrl}/sign/${s.token}`);
 
       return `Agreement "${title}" generated, created, and sent for signing!\n\nPDF: ${fileName} (${(pdfBuffer.length / 1024).toFixed(1)} KB)\nTemplate: ${templateName || "custom content"}\nRecipients: ${signers.length} signer(s)\nEmails sent: ${emailsSent}/${signers.length}\n\nSigning links:\n${signerLines.join("\n")}\n\nAgreement ID: ${agreement.id}`;
     }
 
     const recipientInfo = recipients.length > 0
-      ? `\nRecipients: ${recipients.map((r: any) => r.email).join(", ")}`
+      ? `\nRecipients: ${recipients.map((r: RecipientInput) => r.email).join(", ")}`
       : "\nNo recipients added yet.";
     const dealInfo = dealId ? `\nLinked to deal: ${dealId.slice(0, 8)}` : "";
 
@@ -6377,7 +6534,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
     if (agreement.status !== "pending") return `Error: Agreement is "${agreement.status}". Reminders can only be sent for pending agreements.`;
 
     const unsigned = (agreement.agreement_recipients || []).filter(
-      (r: any) => r.role === "signer" && r.signing_status !== "signed"
+      (r: AgreementRecipientRow) => r.role === "signer" && r.signing_status !== "signed"
     );
 
     if (unsigned.length === 0) return "All signers have already signed this agreement.";
@@ -6413,7 +6570,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
       user_id: ctx.userId,
     });
 
-    return `Reminder sent to ${sent}/${unsigned.length} unsigned signer(s) for "${agreement.title}":\n${unsigned.map((s: any) => `• ${s.name || s.email}`).join("\n")}`;
+    return `Reminder sent to ${sent}/${unsigned.length} unsigned signer(s) for "${agreement.title}":\n${unsigned.map((s: AgreementRecipientRow) => `• ${s.name || s.email}`).join("\n")}`;
   }
 
   // ── Void: cancel / expire agreement ──
@@ -6453,7 +6610,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
       const brevoKey = process.env.BREVO_API_KEY;
       if (brevoKey) {
         const recipients = (agreement.agreement_recipients || []).filter(
-          (r: any) => r.signing_status !== "signed"
+          (r: AgreementRecipientRow) => r.signing_status !== "signed"
         );
         for (const r of recipients) {
           try {
@@ -6488,7 +6645,7 @@ async function crmManageAgreements(ctx: ToolContext, args: Record<string, unknow
       try { variables = JSON.parse(args.variables as string); } catch { /* ignore */ }
     }
 
-    let recipients: any[] = [];
+    let recipients: RecipientInput[] = [];
     if (args.recipients) {
       try { recipients = JSON.parse(args.recipients as string); } catch { /* ignore */ }
     }
@@ -6988,10 +7145,44 @@ async function gmailTool(
       const bcc = args.bcc as string | undefined;
       const attachments = args.attachments as Array<{ content: string; name: string; contentType: string }> | undefined;
 
+      // ── Idempotency guard ──
+      // If the model retries after a transient error (or we get double-
+      // scheduled by the chat loop), don't re-send the same message. We key
+      // on (user, to, subject, body) hash and block exact duplicates sent
+      // within the last 5 minutes. Returns the prior message_id as if fresh.
+      const idemHash = crypto
+        .createHash("sha256")
+        .update(`${ctx.userId}|${to}|${subject}|${body}`)
+        .digest("hex");
+      try {
+        const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+        const { data: recent } = await ctx.supabase
+          .from("email_sends")
+          .select("message_id, created_at")
+          .eq("user_id", ctx.userId)
+          .eq("idempotency_key", idemHash)
+          .eq("status", "sent")
+          .gte("created_at", fiveMinAgo)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (recent && recent.length > 0) {
+          return `Email to ${to} was already sent in the last 5 minutes (duplicate send prevented). Prior message ID: ${recent[0].message_id || "n/a"}. If you intended a different email, change the subject or body.`;
+        }
+      } catch { /* table may not have idempotency_key column yet — proceed */ }
+
+      // Wrap plain text in a pre-wrap div so \n line breaks render. If the
+      // body already contains block HTML we pass it through unchanged.
+      const looksLikeHtml = /<(p|br|div|html|body|table|tr|td|span|a|strong|em|ul|ol|li|h[1-6]|hr|blockquote)\b/i.test(body);
+      const escapeHtml = (s: string) =>
+        s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const htmlBody = looksLikeHtml
+        ? body
+        : `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:#18181b;white-space:pre-wrap;">${escapeHtml(body)}</div>`;
+
       const result = await sendViaGmail(token, {
         to,
         subject,
-        html: body,
+        html: htmlBody,
         cc,
         bcc,
         attachments,
@@ -7008,6 +7199,7 @@ async function gmailTool(
           subject,
           message_id: result.messageId,
           status: "sent",
+          idempotency_key: idemHash,
         });
       } catch { /* don't fail the send */ }
 

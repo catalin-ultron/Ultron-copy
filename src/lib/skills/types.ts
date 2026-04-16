@@ -86,6 +86,7 @@ export type ToolName =
   // Social / community tools
   | "search_reddit"
   | "get_subreddit_posts"
+  | "scrape_reddit"
   // Notion tools
   | "notion_action"
   // Content generation tools

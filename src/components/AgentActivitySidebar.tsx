@@ -25,10 +25,10 @@ import {
   Triangle, Grid3X3, CheckSquare, GitBranch, Target, Radar,
   FileText, Download, ChevronRight, ChevronDown,
   Plus, Play, Pause, MoreHorizontal, Pencil, Maximize2, X,
-  Settings, Loader2, Check, Crown, Coins, ChevronUp, User,
+  Loader2, Check, Crown, Coins, ChevronUp, User,
   Users, PenLine, Send, RefreshCw,
   Twitter, Linkedin, Instagram,
-  PanelRightClose, Upload, Link2, LogOut, Code2,
+  Upload, Link2, LogOut, Code2,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -290,8 +290,8 @@ export interface SandboxArtifact {
   created_at: string;
 }
 
-export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveChange }: AgentActivitySidebarProps & { onBuilderActiveChange?: (active: boolean) => void }) {
-  const [panelTab, setPanelTab] = useState<PanelTab>("activity");
+export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveChange, initialPanelTab }: AgentActivitySidebarProps & { onBuilderActiveChange?: (active: boolean) => void; initialPanelTab?: PanelTab }) {
+  const [panelTab, setPanelTab] = useState<PanelTab>(initialPanelTab || "activity");
   // Artifact list: sandbox save_artifact + builder_code SSE, persisted to localStorage
   const [sandboxArtifacts, setSandboxArtifacts] = useState<SandboxArtifact[]>(() => {
     if (typeof window === "undefined") return [];
@@ -814,11 +814,36 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     onBuilderActiveChange?.(panelTab === "canvas" || panelTab === "builder" || panelTab === "preview" || panelTab === "brain");
   }, [panelTab, onBuilderActiveChange]);
 
+  // ── Broadcast panel state for the unified top nav (rendered in ChatInterface) ──
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    window.dispatchEvent(new CustomEvent("ultron:panel-state", {
+      detail: {
+        panelTab,
+        deliverablesCount: deliverables.length,
+        dealsCount: deals.length,
+        sandboxArtifactsCount: sandboxArtifacts.length,
+        scheduledEnabledCount: scheduledTasks.filter(t => t.enabled).length,
+        sandboxPreviewUrl,
+      },
+    }));
+  }, [panelTab, deliverables.length, deals.length, sandboxArtifacts.length, scheduledTasks, sandboxPreviewUrl]);
+
   // Listen for "Go to Memory" event from ChatInterface
   useEffect(() => {
     const handler = () => setPanelTab("brain");
     window.addEventListener("ultron:switch-brain-memories", handler);
     return () => window.removeEventListener("ultron:switch-brain-memories", handler);
+  }, []);
+
+  // ── Bridge to ChatInterface top nav (panel tab buttons live there now) ──
+  useEffect(() => {
+    function onSetPanelTab(e: Event) {
+      const tab = (e as CustomEvent).detail?.tab as PanelTab | undefined;
+      if (tab) setPanelTab(tab);
+    }
+    window.addEventListener("ultron:set-panel-tab", onSetPanelTab);
+    return () => window.removeEventListener("ultron:set-panel-tab", onSetPanelTab);
   }, []);
 
   // Auto-switch to canvas tab when first deliverable arrives (once only)
@@ -895,12 +920,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   // Re-fetch artifacts whenever a sandbox task tool ends (covers Realtime gaps)
   useEffect(() => {
     if (!workspaceCode) return;
+    const wc = workspaceCode; // capture narrowed non-null for the closure
     const SANDBOX_TOOLS = new Set(["code_task", "research_task", "data_task", "deploy_task", "multi_agent_task", "complex_execution"]);
     function onToolEvent(e: Event) {
       const event = (e as CustomEvent).detail as ChatToolEvent;
       if (event.phase === "end" && SANDBOX_TOOLS.has(event.name)) {
         // Short delay so the DB write propagates before we fetch
-        setTimeout(() => fetchArtifacts(workspaceCode), 2000);
+        setTimeout(() => fetchArtifacts(wc), 2000);
       }
     }
     window.addEventListener("ultron:chat-tool-event", onToolEvent);
@@ -1022,117 +1048,9 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   }, [deliverables]);
 
   return (
-    <div className="w-full h-full border-l border-[rgba(255,255,255,0.06)] bg-[#1a1a1a] flex flex-col">
-      {/* ─── Top-level tab bar ─── */}
-      <div className="px-2 py-2.5 border-b border-[rgba(255,255,255,0.06)] flex items-center gap-1 shrink-0 min-w-0">
-        {/* Minimize / collapse button */}
-        <button
-          onClick={() => { if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("ultron:collapse-sidebar")); }}
-          className="flex items-center justify-center p-1.5 rounded-md text-[rgba(255,255,255,0.35)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all shrink-0"
-          title="Minimize panel"
-        >
-          <PanelRightClose className="w-3.5 h-3.5" />
-        </button>
-
-        {/* Grouped tab buttons */}
-        <div className="inline-flex rounded-lg border border-[rgba(255,255,255,0.09)] overflow-hidden shrink-0">
-          {(["activity", "canvas", "deals", "brain"] as PanelTab[]).map((tab, i) => {
-            const isActive = panelTab === tab;
-            const label = tab.charAt(0).toUpperCase() + tab.slice(1);
-            const dot = tab === "activity" ? "bg-green-500"
-              : tab === "canvas" ? "bg-[#DA4E24]"
-              : tab === "deals" ? "bg-[#DA4E24]"
-              : "bg-purple-500";
-            const badge = tab === "canvas" && deliverables.length > 0 ? deliverables.length
-              : tab === "deals" && deals.length > 0 && !isActive ? deals.length
-              : null;
-            return (
-              <button
-                key={tab}
-                onClick={() => setPanelTab(tab)}
-                className={cn(
-                  "flex items-center gap-0.5 px-1.5 py-1.5 text-[10px] font-heading uppercase tracking-wide transition-all whitespace-nowrap",
-                  i > 0 && "border-l border-[rgba(255,255,255,0.08)]",
-                  isActive
-                    ? "bg-[rgba(255,255,255,0.1)] text-white"
-                    : "text-[rgba(255,255,255,0.5)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
-                )}
-              >
-                {isActive && <span className={`w-1 h-1 rounded-full shrink-0 ${dot} animate-pulse`} />}
-                {label}
-                {badge !== null && (
-                  <span className="text-[9px] font-medium text-[rgba(255,255,255,0.4)] tabular-nums ml-0.5">{badge}</span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex-1" />
-
-        {/* Builder tab — always visible, right-aligned with clock + settings */}
-        <button
-          onClick={() => setPanelTab("builder")}
-          className={cn(
-            "relative flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
-            panelTab === "builder"
-              ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
-          )}
-          title="Builder View"
-        >
-          <Code2 className="w-3.5 h-3.5" />
-          {sandboxArtifacts.length > 0 && panelTab !== "builder" && (
-            <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-[#DA4E24]" />
-          )}
-        </button>
-
-        {sandboxPreviewUrl && (
-          <button
-            onClick={() => setPanelTab("preview")}
-            className={cn(
-              "flex items-center gap-1 px-2 py-1.5 text-[10px] font-heading uppercase tracking-wider rounded-md border transition-all shrink-0",
-              panelTab === "preview"
-                ? "text-white bg-[rgba(255,255,255,0.08)] border-[rgba(255,255,255,0.15)]"
-                : "text-[rgba(255,255,255,0.4)] border-[rgba(255,255,255,0.08)] hover:text-white hover:bg-[rgba(255,255,255,0.05)]"
-            )}
-          >
-            <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-            View
-          </button>
-        )}
-
-        {/* Scheduled icon */}
-        <button
-          onClick={() => setPanelTab("scheduled")}
-          className={cn(
-            "relative flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
-            panelTab === "scheduled"
-              ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
-          )}
-          title="Scheduled"
-        >
-          <Clock className="w-3.5 h-3.5" />
-          {scheduledTasks.filter(t => t.enabled).length > 0 && panelTab !== "scheduled" && (
-            <span className="absolute -top-0.5 -right-0.5 w-1.5 h-1.5 rounded-full bg-blue-500" />
-          )}
-        </button>
-
-        {/* Settings icon */}
-        <button
-          onClick={() => setPanelTab("settings")}
-          className={cn(
-            "flex items-center justify-center p-1.5 rounded-md transition-all shrink-0",
-            panelTab === "settings"
-              ? "text-white bg-[rgba(255,255,255,0.08)]"
-              : "text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)]"
-          )}
-          title="Settings"
-        >
-          <Settings className="w-3.5 h-3.5" />
-        </button>
-      </div>
+    <div className="w-full h-full bg-[#1a1a1a] flex flex-col">
+      {/* Top-level tab bar moved into ChatInterface's main top nav.
+          Panel state is bridged via "ultron:set-panel-tab" / "ultron:panel-state" events. */}
 
       {/* ─── ACTIVITY VIEW — Mini Command Center ─── */}
       {panelTab === "activity" && (() => {
@@ -1199,7 +1117,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
         return (
           <>
-            <div className="flex-1 overflow-y-auto">
+            <div className="flex-1 overflow-y-auto scrollbar-hide">
               <div className="p-3 space-y-2.5">
                 {activityLoading && (
                   <div className="space-y-2">
@@ -1720,7 +1638,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <div className="flex-1 overflow-y-auto min-h-0">
+                <div className="flex-1 overflow-y-auto scrollbar-hide min-h-0">
                   <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
                     <DomainManager />
                   </Suspense>
@@ -1749,7 +1667,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                         <X className="w-4 h-4" />
                       </button>
                     </div>
-                    <div className="flex-1 overflow-y-auto p-5 space-y-4">
+                    <div className="flex-1 overflow-y-auto scrollbar-hide p-5 space-y-4">
                       {/* Score + status */}
                       <div className="flex items-center gap-3">
                         <div className="flex flex-col items-center px-4 py-2 rounded-lg bg-[rgba(255,255,255,0.04)] border border-[rgba(255,255,255,0.08)]">
@@ -1866,7 +1784,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
           if (artifact.type === "image") {
             const src = artifact.url || artifact.content;
             return src ? (
-              <div className="flex-1 flex items-center justify-center p-4 overflow-auto">
+              <div className="flex-1 flex items-center justify-center p-4 overflow-auto scrollbar-hide">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={src} alt={artifact.name} className="max-w-full max-h-full object-contain rounded-lg" />
               </div>
@@ -1922,7 +1840,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                   </button>
                 </div>
               </div>
-              <div className="flex-1 overflow-auto p-3">
+              <div className="flex-1 overflow-auto scrollbar-hide p-3">
                 <pre className="text-[11px] text-[rgba(255,255,255,0.75)] font-mono whitespace-pre-wrap break-words leading-relaxed">{text}</pre>
               </div>
             </div>
@@ -2008,7 +1926,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
               ))}
             </div>
           )}
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto scrollbar-hide">
           {showCreateWorkflow ? (
             /* ── Workflow Builder (inline) ── */
             <div className="flex flex-col h-full">
@@ -2021,7 +1939,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                   Back to workflows
                 </button>
               </div>
-              <div className="flex-1 overflow-y-auto min-h-0">
+              <div className="flex-1 overflow-y-auto scrollbar-hide min-h-0">
                 <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-5 h-5 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
                   <WorkflowBuilder
                     workflow={editingWorkflow || undefined}
@@ -2475,7 +2393,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
       {/* ─── CANVAS VIEW — rendered canvas blocks ─── */}
       {panelTab === "canvas" && (
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto scrollbar-hide">
           {deliverables.length === 0 ? (
             <div className="text-center py-16 px-6">
               <FileText className="w-10 h-10 mx-auto mb-4 text-[rgba(255,255,255,0.25)]" />
@@ -2567,7 +2485,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
               </button>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto p-8">
+          <div className="flex-1 overflow-y-auto scrollbar-hide p-8">
             <div className="max-w-5xl mx-auto space-y-8">
               {deliverables.map((d) => {
                 const canvasMeta = CANVAS_META[d.type];
@@ -2619,7 +2537,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         const stageColors: Record<string, string> = { discovery: "bg-blue-500/20", proposal: "bg-amber-500/20", negotiation: "bg-purple-500/20", verbal: "bg-emerald-500/20", contract: "bg-[rgba(218,78,36,0.2)]" };
 
         return (
-          <div className="flex-1 overflow-y-auto">
+          <div className="flex-1 overflow-y-auto scrollbar-hide">
             <div className="p-3 space-y-3">
 
               {/* ── Pipeline Funnel ── */}
@@ -2825,7 +2743,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
 
       {/* ─── SETTINGS VIEW ─── */}
       {panelTab === "settings" && (
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto scrollbar-hide">
           {settingsLoading ? (
             <div className="flex items-center justify-center py-12">
               <div className="w-5 h-5 border-2 border-[rgba(255,255,255,0.15)] border-t-white rounded-full animate-spin" />

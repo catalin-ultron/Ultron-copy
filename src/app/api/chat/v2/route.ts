@@ -207,7 +207,45 @@ ${integrations}`;
 CRITICAL RULES — NEVER VIOLATE:
 - NEVER describe tool results without actually calling the tool. If you say "I ran competitive-analysis" but there is no run_skill tool_use block in your response, you are LYING. The user can see tool call blocks — if there are none, nothing ran.
 - NEVER fabricate, hallucinate, or narrate what a tool "would" return. Either call the tool and report real results, or say you haven't run it yet.
-- If the user asks you to run something, CALL THE TOOL. Do not write a story about what would happen. Actually invoke run_skill/web_search/etc.`;
+- If the user asks you to run something, CALL THE TOOL. Do not write a story about what would happen. Actually invoke run_skill/web_search/etc.
+
+## BRAIN — user's uploaded files & documents
+The user has a "Brain": a vector-indexed knowledge base of files they've uploaded OR dropped into chat (PDFs, DOCX, XLSX, CSV, TXT, HTML, JSON, YAML, PPTX, etc). When you see a "FILES SHARED IN THIS CHAT" block below, those are Brain files the user attached in this conversation — always searchable by name.
+
+You have three Brain tools. Use them like this:
+
+- brain_search_files(query, [limit], [file_type]) — semantic search across ALL the user's Brain files. Reach for this whenever the user:
+  • Asks about something "in my docs / my files / the PDF I uploaded / the contract / the spreadsheet"
+  • Refers to a file shared earlier in the chat ("the refund request", "that agreement")
+  • Asks a factual question that would plausibly be answered by their uploads before a web_search
+  Pass a natural-language query (not keywords). Results come back as ranked chunks with filename + similarity score. Cite filenames in your answer.
+
+- brain_list_files([status]) — list every Brain file the user has, with status (ready | processing | error), chunk count, and — critically — the error_message when status="error". Use this when:
+  • The user asks "what files do I have?" / "what's in my Brain?"
+  • A search returns nothing and you need to check whether the relevant file actually ingested successfully
+  • The user reports an upload failure and you need to see WHY it failed before you can help
+  Pass status="error" to filter to just failed files.
+
+- brain_reprocess_file({id | file_name}) — retry ingestion for a file stuck in "error" or "processing". Use when:
+  • The user says "retry that upload" / "the PDF failed, try again" / "reprocess X"
+  • brain_list_files shows a file in "error" state and the error looks transient (rate limit, timeout, tunnel/network error, malformed PDF we now handle better)
+  Prefer passing id (unambiguous) over file_name. Always tell the user what you're retrying and why. If it fails again, report the new error_message verbatim — don't paraphrase.
+
+WORKFLOW HINTS:
+- When the user first references an uploaded file, call brain_search_files BEFORE answering from memory or guessing.
+- If brain_search_files returns zero results but you expected matches, call brain_list_files to confirm the file is "ready" — it may be stuck in "error" or "processing".
+- If a file is in "error" state with a transient-looking message (embed/rate limit/timeout), offer to run brain_reprocess_file. Don't silently retry without telling the user.
+- Embeddings run on OpenAI (text-embedding-3-small, 1536 dims). Chat completions (you) run on Anthropic. These are separate keys and separate quotas — a Brain ingestion failure does NOT mean the chat is down.
+
+## REDDIT — never render the HTML
+When you encounter a reddit.com URL (in web_search results, a user-pasted link, or a research target), NEVER call scrape_website or browser_action to load the HTML. Reddit publishes every page as unauthenticated JSON — append \`.json\` to any URL and you get the full post + comment tree back with no auth, no rate pain, no missing-DOM issues.
+
+Preferred approaches, in order:
+1. scrape_reddit(subreddit, [query], [sort], [time]) — one call returns top posts PLUS top 3 comments per post. Use for market research, competitor mentions, sentiment, community pulse.
+2. search_reddit(query, [subreddit]) / get_subreddit_posts(subreddit) / get_reddit_comments(permalink) — narrower, single-purpose calls.
+3. If all you have is a raw reddit.com URL, pass it to scrape_website — it auto-intercepts and routes through the .json endpoint internally. You do NOT need to rewrite the URL yourself.
+
+No Reddit API key, no OAuth, no app registration is required anywhere in Ultron.`;
 
   // Canvas capabilities
   if (!canvasType) {
@@ -332,7 +370,7 @@ interface ContentBlock {
 
 export async function POST(req: Request) {
   try {
-    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedContent, attachedFiles, enabledIntegrations, copilotQuick, githubRepo } = await req.json();
+    const { message, department, conversationId, canvasType, templateData, attachedMemories, attachedLeads, attachedContent, attachedFiles, brainFileIds, enabledIntegrations, copilotQuick, githubRepo } = await req.json();
 
     if (!message || !department) {
       return Response.json({ error: "Message and department are required" }, { status: 400 });
@@ -439,19 +477,96 @@ export async function POST(req: Request) {
       convId = newConv?.id;
     }
 
-    await supabase.from("messages").insert({
+    // Persist brain_file_ids on the user turn so downstream tool calls
+    // (e.g. brain_search_files) can scope to files explicitly shared in this
+    // conversation, and the "the PDF I shared earlier" affordance works.
+    const sanitizedBrainFileIds = Array.isArray(brainFileIds)
+      ? brainFileIds.filter((v: unknown): v is string => typeof v === "string" && v.length > 0)
+      : [];
+
+    const userMsgPayload: Record<string, unknown> = {
       conversation_id: convId,
       role: "user",
       content: message,
       channel: "web",
-    });
+    };
+    if (sanitizedBrainFileIds.length > 0) {
+      userMsgPayload.metadata = { brain_file_ids: sanitizedBrainFileIds };
+    }
+
+    {
+      const { error: msgErr } = await supabase.from("messages").insert(userMsgPayload);
+      // If the metadata column hasn't been migrated yet, retry without it so
+      // chat keeps working. The brain link is best-effort.
+      if (msgErr && /metadata/i.test(msgErr.message) && "metadata" in userMsgPayload) {
+        delete userMsgPayload.metadata;
+        await supabase.from("messages").insert(userMsgPayload);
+      }
+    }
 
     // ── Load history & integrations in parallel ─────────────────────────
-    const [historyResult, integrationsResult, googleTokenResult] = await Promise.all([
-      supabase.from("messages").select("role, content").eq("conversation_id", convId).order("created_at", { ascending: true }),
+    const historyPromise = supabase
+      .from("messages")
+      .select("role, content, metadata")
+      .eq("conversation_id", convId)
+      .order("created_at", { ascending: true });
+    // Fall back if metadata column doesn't exist yet (pre-migration deploys).
+    const historyResultRaw = await historyPromise;
+    const historyResult =
+      historyResultRaw.error && /metadata/i.test(historyResultRaw.error.message)
+        ? await supabase
+            .from("messages")
+            .select("role, content")
+            .eq("conversation_id", convId)
+            .order("created_at", { ascending: true })
+        : historyResultRaw;
+
+    const [integrationsResult, googleTokenResult, brainInventory] = await Promise.all([
       adminDb.from("integrations").select("provider, status, metadata").eq("user_id", userId),
       adminDb.from("google_tokens").select("google_email").eq("user_id", userId).order("updated_at", { ascending: false }).limit(1),
+      // Lightweight Brain inventory (counts only, ~40 tokens) so Ultron knows
+      // the corpus exists without us pre-loading filenames or note bodies.
+      // Best-effort: never fails the chat turn if it errors.
+      (async () => {
+        try {
+          const { getBrainInventorySummary } = await import("@/lib/knowledge/brain-inventory");
+          return await getBrainInventorySummary(adminDb, userId);
+        } catch (err) {
+          console.warn("[Chat v2] Brain inventory summary failed (non-fatal):", err);
+          return { files: null, notes: null };
+        }
+      })(),
     ]);
+
+    // Collect brain_file_ids referenced across the whole conversation so we
+    // can surface them in the system prompt ("files shared in this chat").
+    const conversationBrainFileIds = new Set<string>();
+    for (const m of historyResult.data || []) {
+      const md = (m as { metadata?: { brain_file_ids?: unknown } }).metadata;
+      const ids = md && Array.isArray(md.brain_file_ids) ? md.brain_file_ids : null;
+      if (ids) {
+        for (const id of ids) {
+          if (typeof id === "string" && id.length > 0) conversationBrainFileIds.add(id);
+        }
+      }
+    }
+    for (const id of sanitizedBrainFileIds) conversationBrainFileIds.add(id);
+
+    let brainFilesContext = "";
+    if (conversationBrainFileIds.size > 0) {
+      const { data: brainFilesData } = await adminDb
+        .from("brain_files")
+        .select("id, file_name, file_type, file_size, status, chunks_count")
+        .in("id", Array.from(conversationBrainFileIds))
+        .eq("user_id", userId);
+      if (brainFilesData && brainFilesData.length > 0) {
+        brainFilesContext = "\n\n## FILES SHARED IN THIS CHAT\nThe user has dropped these files into this conversation. They are indexed in Brain — use brain_search_files to pull specific passages, referencing them by name:\n";
+        for (const bf of brainFilesData) {
+          const sizeKb = bf.file_size ? `, ${(bf.file_size / 1024).toFixed(0)}KB` : "";
+          brainFilesContext += `- "${bf.file_name}" (${bf.file_type}${sizeKb}, ${bf.status}${bf.chunks_count ? `, ${bf.chunks_count} chunks` : ""}) [brain_file_id=${bf.id}]\n`;
+        }
+      }
+    }
 
     // ── Build integrations context ──────────────────────────────────────
     const connectedIntegrations = (integrationsResult.data || []).filter((i) => i.status === "active" || i.status === "connected");
@@ -539,6 +654,19 @@ export async function POST(req: Request) {
 
     // ── Build system prompt ─────────────────────────────────────────────
     let systemPrompt = buildSystemPrompt(profile, integrationContext, isFreeUser, templateData, canvasType);
+
+    // Files dropped into this conversation (auto-ingested to Brain)
+    if (brainFilesContext) {
+      systemPrompt += brainFilesContext;
+    }
+
+    // Brain inventory (counts only) — tells Ultron the corpus exists so it
+    // knows to reach for brain_search_files / search_memories proactively.
+    // Skipped entirely for new users with empty Brain to avoid noise.
+    if (brainInventory && (brainInventory.files || brainInventory.notes)) {
+      const { formatBrainInventoryBlock } = await import("@/lib/knowledge/brain-inventory");
+      systemPrompt += formatBrainInventoryBlock(brainInventory);
+    }
 
     // Inject selected GitHub repo context
     if (githubRepo) {
@@ -711,7 +839,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
 
     // ── Prepare tools (Anthropic format + MCP dynamic tools) ───────────
     const useTools = !canvasType && !copilotQuick;
-    const mcpTools = useTools ? await getMcpTools() : [];
+    const mcpCtx = { workspaceCode: profile?.workspace_code || undefined };
+    const mcpTools = useTools ? await getMcpTools(mcpCtx) : [];
     const allTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
 
     // ── Smart tool filtering (A+C approach) ────────────────────────────
@@ -726,8 +855,10 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "verify_email", "generate_document", "complex_execution",
       "code_task", "research_task", "data_task", "multi_agent_task", "deploy_task",
       // Brain knowledge base — universally useful, user may reference "my files",
-      // "uploaded docs", "notes", "knowledge base" without specific keywords
-      "brain_search_files", "brain_list_files", "brain_manage_notes",
+      // "uploaded docs", "notes", "knowledge base" without specific keywords.
+      // brain_reprocess_file is core too: when a user says "retry that upload" or
+      // "the PDF I dropped failed", we need to reach for it without keyword gating.
+      "brain_search_files", "brain_list_files", "brain_reprocess_file", "brain_manage_notes",
       // Sharing — user may say "share this" / "send a link" on any resource
       "share_create", "share_list", "share_revoke", "share_stats",
       // Email automation — sender groups + history + pending queue
@@ -740,7 +871,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     const TOOL_CATEGORIES: Record<string, string[]> = {
       email: ["gmail_send_email", "gmail_read_emails", "brevo_send_email", "brevo_manage_domain", "brevo_dns_setup"],
       crm: ["crm_save_lead", "crm_log_activity", "crm_manage_tasks", "crm_email_sequences", "crm_segments", "crm_workflows", "crm_deduplicate", "crm_pipeline_velocity", "crm_manage_deals", "crm_manage_agreements", "enrich_lead", "search_people", "search_companies", "outreach_pipeline"],
-      social: ["content_create_post", "content_list_posts", "content_update_post", "content_delete_post", "content_get_analytics", "content_get_calendar", "content_list_accounts", "content_create_automation", "content_list_automations", "search_reddit", "get_subreddit_posts", "get_reddit_comments"],
+      social: ["content_create_post", "content_list_posts", "content_update_post", "content_delete_post", "content_get_analytics", "content_get_calendar", "content_list_accounts", "content_create_automation", "content_list_automations", "search_reddit", "get_subreddit_posts", "get_reddit_comments", "scrape_reddit"],
       stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
       slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
       hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
@@ -766,7 +897,6 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     const INTEGRATION_TOOL_MAP: Record<string, string[]> = {
       apollo: ["enrich_lead", "search_people", "search_companies"],
       brave: ["web_search", "web_search_multiple"],
-      reddit: ["search_reddit", "get_subreddit_posts", "get_reddit_comments"],
       slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
       stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
       hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
@@ -1269,12 +1399,20 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   if (githubRepo) args._github_repo = githubRepo;
                 }
                 const statusLabel = isMcpTool(tb.name!)
-                  ? getMcpToolStatusLabel(tb.name!, args)
+                  ? getMcpToolStatusLabel(tb.name!, args, mcpCtx)
                   : getToolStatusLabel(tb.name!, args);
                 controller.enqueue(sse({ status: `${statusLabel}...` }));
               }
 
-              // Execute ALL tools in parallel
+              // Execute ALL tools in parallel.
+              // CRITICAL: every per-tool path is wrapped in try/catch so a
+              // throw from one tool NEVER rejects the Promise.all. If a tool
+              // throws, we turn the error into a normal tool_result string
+              // (with a clear "Error: ..." prefix and isError=true flag). The
+              // model then sees the failure in the next round and can recover
+              // — instead of the whole stream terminating and the next user
+              // message starting from scratch (which caused "restarts
+              // instead of continuing" and silently duplicated invoices).
               console.log(`[Chat v2] Executing ${toolUseBlocks.length} tool(s) in parallel`);
               const execResults = await Promise.all(
                 toolUseBlocks.map(async (tb) => {
@@ -1290,19 +1428,29 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
 
                   console.log(`[Chat v2] Executing: ${tb.name}(${JSON.stringify(args).slice(0, 200)})`);
 
-                  if (isMcpTool(tb.name!)) {
-                    const result = await executeMcpTool(tb.name!, args);
-                    return { tb, result, sideChannel: {} };
+                  try {
+                    if (isMcpTool(tb.name!)) {
+                      const result = await executeMcpTool(tb.name!, args, mcpCtx);
+                      return { tb, result, sideChannel: {}, isError: false };
+                    }
+                    const { result, sideChannel } = await executeToolFull(tb.name!, args, toolCtx, onSkillProgress);
+                    return { tb, result, sideChannel, isError: false };
+                  } catch (err) {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    console.error(`[Chat v2] Tool threw (${tb.name}):`, msg);
+                    return {
+                      tb,
+                      result: `Error: ${msg}\n\nThis tool call failed. Do NOT retry it automatically — acknowledge the failure to the user, explain briefly what went wrong, and ask how they'd like to proceed. If you have partial results from earlier tool calls in this turn, use them.`,
+                      sideChannel: {},
+                      isError: true,
+                    };
                   }
-
-                  const { result, sideChannel } = await executeToolFull(tb.name!, args, toolCtx, onSkillProgress);
-                  return { tb, result, sideChannel };
                 })
               );
 
               // Process results sequentially for SSE events (order matters for frontend)
-              const toolResults: Array<{ type: string; tool_use_id: string; content: string }> = [];
-              for (const { tb, result, sideChannel } of execResults) {
+              const toolResults: Array<{ type: string; tool_use_id: string; content: string; is_error?: boolean }> = [];
+              for (const { tb, result, sideChannel, isError } of execResults) {
                 console.log(`[Chat v2] Result: ${result.slice(0, 300)}`);
 
                 // Extract frontend markers (__DOC_DOWNLOAD__, __DECK_CAROUSEL__)
@@ -1374,6 +1522,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   type: "tool_result",
                   tool_use_id: tb.id!,
                   content: truncatedResult,
+                  ...(isError ? { is_error: true } : {}),
                 });
 
                 // Emit tool end event
@@ -1382,6 +1531,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   id: tb.id,
                   phase: "end",
                   result: toolResultForModel.slice(0, 2000),
+                  ...(isError ? { error: true } : {}),
                 }));
               }
 
@@ -1613,13 +1763,21 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Stream error";
           console.error("[Chat v2] Stream error:", msg);
-          // Save whatever was accumulated before the error
-          if (fullResponse && convId) {
+          // Persist SOMETHING as the assistant turn, even on failure, so the
+          // next user message doesn't see an empty assistant slot and start
+          // the whole plan over. If we had partial text, save it with an
+          // error suffix. Otherwise save a short recovery note so the
+          // conversation stays coherent and the user can say "continue" /
+          // "what happened?" without triggering a full replan.
+          if (convId) {
+            const persisted = fullResponse
+              ? `${fullResponse}\n\n_[Interrupted by an error: ${msg}. The steps above were completed — any further steps were NOT attempted. Tell me how you'd like to proceed.]_`
+              : `_I hit an error before I could respond: ${msg}. Nothing was sent or changed. Let me know if you want me to try again or do something different — I won't restart the previous plan automatically._`;
             try {
               await supabase.from("messages").insert({
                 conversation_id: convId,
                 role: "assistant",
-                content: fullResponse,
+                content: persisted,
                 channel: "web",
               });
             } catch { /* ignore save failure */ }

@@ -40,7 +40,7 @@ export class CsvParser implements FileParser {
       let errorCount = 0
       let headers: string[] = []
       let processedContent = ''
-      const sampledRows: any[] = []
+      const sampledRows: Record<string, unknown>[] = []
       const errors: string[] = []
       let firstRowProcessed = false
       let aborted = false
@@ -61,7 +61,7 @@ export class CsvParser implements FileParser {
           }
           if (rowCount <= CONFIG.MAX_PREVIEW_ROWS) {
             try {
-              const cleanValues = Object.values(record).map((v: any) => sanitizeTextForUTF8(String(v || '')))
+              const cleanValues = Object.values(record as Record<string, unknown>).map((v: unknown) => sanitizeTextForUTF8(String(v || '')))
               processedContent += `${cleanValues.join(', ')}\n`
               if (rowCount <= CONFIG.MAX_SAMPLE_ROWS) sampledRows.push(record)
             } catch (err) {
@@ -71,7 +71,7 @@ export class CsvParser implements FileParser {
           if (rowCount % 10000 === 0) logger.info(`Processed ${rowCount} rows...`)
         }
       })
-      parser.on('skip', (err: any) => {
+      parser.on('skip', (err: { lines?: number; message?: string }) => {
         errorCount++
         if (errorCount <= 5) {
           const errorMsg = `Row ${err.lines || rowCount}: ${err.message || 'Unknown error'}`

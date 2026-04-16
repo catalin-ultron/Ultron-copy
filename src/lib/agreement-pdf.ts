@@ -61,6 +61,13 @@ export async function generateAgreementPDF(
       const doc = new PDFDocument({
         size: "LETTER",
         margins: { top: 72, bottom: 72, left: 72, right: 72 },
+        // REQUIRED: the footer loop at the bottom of this function uses
+        // doc.bufferedPageRange() + doc.switchToPage(i) to stamp "Page X of
+        // Y" on every page. Without bufferPages:true, pdfkit flushes each
+        // page as it's generated and switchToPage throws an out-of-bounds
+        // error — surfaced to the agent as "PDF rendering hit a bounds
+        // error" and blocking all agreement generation.
+        bufferPages: true,
         info: {
           Title: opts.title,
           Author: opts.companyName || "Ultron",

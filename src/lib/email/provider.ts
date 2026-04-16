@@ -117,44 +117,100 @@ export async function sendViaBrevo(params: SendEmailParams): Promise<SendEmailRe
 
 // ─── Gmail Client (with attachment support) ──────────────────────────────────
 
+/**
+ * RFC 2047 encoded-word wrap for header values that contain non-ASCII.
+ * Without this, an em-dash in a Subject line renders as "Ã¢Â€Â" because the
+ * UTF-8 bytes get interpreted as Latin-1 by mail relays.
+ */
+function encodeHeaderValue(value: string): string {
+  // eslint-disable-next-line no-control-regex
+  if (/^[\x00-\x7F]*$/.test(value)) return value;
+  const b64 = Buffer.from(value, "utf-8").toString("base64");
+  return `=?UTF-8?B?${b64}?=`;
+}
+
+/**
+ * Encode an address header. Accepts plain "user@host", "Name <user@host>", or
+ * a comma-separated list of either. Only the display-name portion needs RFC
+ * 2047 encoding; the address portion must stay raw ASCII.
+ */
+function encodeAddressList(value: string): string {
+  return value
+    .split(",")
+    .map((raw) => {
+      const trimmed = raw.trim();
+      if (!trimmed) return "";
+      const match = trimmed.match(/^(.*?)\s*<([^>]+)>$/);
+      if (match) {
+        const name = match[1].trim().replace(/^"|"$/g, "");
+        const addr = match[2].trim();
+        return name ? `${encodeHeaderValue(name)} <${addr}>` : `<${addr}>`;
+      }
+      return trimmed; // bare address
+    })
+    .filter(Boolean)
+    .join(", ");
+}
+
 function buildMimeMessage(params: SendEmailParams): string {
-  const to = Array.isArray(params.to) ? params.to.join(", ") : params.to;
+  const toRaw = Array.isArray(params.to) ? params.to.join(", ") : params.to;
+  const to = encodeAddressList(toRaw);
+  const subject = encodeHeaderValue(params.subject);
   const hasAttachments = params.attachments && params.attachments.length > 0;
+
+  // Body is UTF-8 — base64-encode so 8-bit content survives every SMTP hop.
+  // Break every 76 chars per RFC 5322 recommended line length.
+  const bodyB64 = Buffer.from(params.html, "utf-8")
+    .toString("base64")
+    .replace(/(.{76})/g, "$1\r\n");
 
   if (!hasAttachments) {
     // Simple message — no MIME boundary needed
     const headers = [
       `To: ${to}`,
-      `Subject: ${params.subject}`,
+      `Subject: ${subject}`,
       "MIME-Version: 1.0",
       "Content-Type: text/html; charset=utf-8",
+      "Content-Transfer-Encoding: base64",
     ];
-    if (params.from) headers.splice(1, 0, `From: ${params.from}`);
-    if (params.cc) headers.push(`Cc: ${Array.isArray(params.cc) ? params.cc.join(", ") : params.cc}`);
-    if (params.bcc) headers.push(`Bcc: ${Array.isArray(params.bcc) ? params.bcc.join(", ") : params.bcc}`);
-    return headers.join("\r\n") + "\r\n\r\n" + params.html;
+    if (params.from) headers.splice(1, 0, `From: ${encodeAddressList(params.from)}`);
+    if (params.cc) {
+      const cc = Array.isArray(params.cc) ? params.cc.join(", ") : params.cc;
+      headers.push(`Cc: ${encodeAddressList(cc)}`);
+    }
+    if (params.bcc) {
+      const bcc = Array.isArray(params.bcc) ? params.bcc.join(", ") : params.bcc;
+      headers.push(`Bcc: ${encodeAddressList(bcc)}`);
+    }
+    return headers.join("\r\n") + "\r\n\r\n" + bodyB64;
   }
 
   // Multipart/mixed with attachments
   const boundary = `----=_Part_${Date.now()}_${Math.random().toString(36).slice(2)}`;
   const headers = [
     `To: ${to}`,
-    `Subject: ${params.subject}`,
+    `Subject: ${subject}`,
     "MIME-Version: 1.0",
     `Content-Type: multipart/mixed; boundary="${boundary}"`,
   ];
-  if (params.from) headers.splice(1, 0, `From: ${params.from}`);
-  if (params.cc) headers.push(`Cc: ${Array.isArray(params.cc) ? params.cc.join(", ") : params.cc}`);
-  if (params.bcc) headers.push(`Bcc: ${Array.isArray(params.bcc) ? params.bcc.join(", ") : params.bcc}`);
+  if (params.from) headers.splice(1, 0, `From: ${encodeAddressList(params.from)}`);
+  if (params.cc) {
+    const cc = Array.isArray(params.cc) ? params.cc.join(", ") : params.cc;
+    headers.push(`Cc: ${encodeAddressList(cc)}`);
+  }
+  if (params.bcc) {
+    const bcc = Array.isArray(params.bcc) ? params.bcc.join(", ") : params.bcc;
+    headers.push(`Bcc: ${encodeAddressList(bcc)}`);
+  }
 
   const parts: string[] = [];
 
-  // HTML body part
+  // HTML body part (base64 so non-ASCII is safe on any relay)
   parts.push(
     `--${boundary}\r\n` +
     "Content-Type: text/html; charset=utf-8\r\n" +
-    "Content-Transfer-Encoding: 7bit\r\n\r\n" +
-    params.html
+    "Content-Transfer-Encoding: base64\r\n\r\n" +
+    bodyB64
   );
 
   // Attachment parts

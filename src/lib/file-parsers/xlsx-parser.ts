@@ -51,7 +51,7 @@ export class XlsxParser implements FileParser {
     let totalRows = 0
     let truncated = false
     let contentSize = 0
-    const sampledData: any[] = []
+    const sampledData: unknown[] = []
     for (const sheetName of sheetNames) {
       const worksheet = workbook.Sheets[sheetName]
       const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1')
@@ -70,7 +70,7 @@ export class XlsxParser implements FileParser {
       content += sheetHeader
       contentSize += sheetHeader.length
       if (actualRowCount > 0) {
-        const headers = sheetData[0] as any[]
+        const headers = sheetData[0] as unknown[]
         if (headers && headers.length > 0) {
           const headerRow = headers.map((h) => this.truncateCell(h)).join('\t')
           content += `${headerRow}\n${'-'.repeat(Math.min(80, headerRow.length))}\n`
@@ -79,7 +79,7 @@ export class XlsxParser implements FileParser {
         let chunkContent = ''
         let chunkRowCount = 0
         for (let i = 1; i < rowsToProcess; i++) {
-          const row = sheetData[i] as any[]
+          const row = sheetData[i] as unknown[]
           if (row && row.length > 0) {
             const rowString = row.map((cell) => this.truncateCell(cell)).join('\t')
             chunkContent += `${rowString}\n`
@@ -118,7 +118,7 @@ export class XlsxParser implements FileParser {
     }
   }
 
-  private truncateCell(cell: any): string {
+  private truncateCell(cell: unknown): string {
     if (cell === null || cell === undefined) return ''
     let cellStr = String(cell)
     if (cellStr.length > CONFIG.MAX_CELL_LENGTH) cellStr = `${cellStr.substring(0, CONFIG.MAX_CELL_LENGTH)}...`

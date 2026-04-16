@@ -84,7 +84,7 @@ export default function DashboardLayout({
         )}
         <FreePlanBanner />
         <ProfileWarningBanner />
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
           {children}
         </div>
       </main>

@@ -1,8 +1,13 @@
 export const dynamic = "force-dynamic";
+// Allow longer execution for PDF parse + chunk + embed + DB insert.
+// Free-tier Vercel caps this at 60s; paid (Pro) allows up to 300s.
+// Railway ignores the cap.
+export const maxDuration = 300;
 
 import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import crypto from "crypto";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -38,6 +43,10 @@ function getAdmin() {
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 
+function sha256(buf: Buffer): string {
+  return crypto.createHash("sha256").update(buf).digest("hex");
+}
+
 // POST - Upload a file to Brain
 export async function POST(req: Request) {
   try {
@@ -54,7 +63,31 @@ export async function POST(req: Request) {
 
     const admin = getAdmin();
     const buffer = Buffer.from(await file.arrayBuffer());
+    const contentHash = sha256(buffer);
     const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
+
+    // ── Dedupe: if this user already has a row with the same content hash,
+    // reuse it instead of re-uploading + re-embedding.
+    const { data: existing } = await admin
+      .from("brain_files")
+      .select("id, file_name, file_size, file_type, status, chunks_count, error_message, created_at")
+      .eq("user_id", userId)
+      .eq("content_hash", contentHash)
+      .maybeSingle();
+
+    if (existing) {
+      return Response.json({
+        id: existing.id,
+        name: existing.file_name,
+        size: existing.file_size,
+        type: existing.file_type,
+        status: existing.status,
+        chunksCount: existing.chunks_count,
+        errorMessage: existing.error_message,
+        duplicate: true,
+      });
+    }
+
     const storagePath = `${userId}/${crypto.randomUUID()}.${ext}`;
 
     // 1. Upload to Supabase Storage
@@ -79,6 +112,7 @@ export async function POST(req: Request) {
         file_size: file.size,
         file_type: file.type,
         storage_path: storagePath,
+        content_hash: contentHash,
         status: "processing",
       })
       .select("id")
@@ -90,15 +124,42 @@ export async function POST(req: Request) {
       return Response.json({ error: "Failed to save file record" }, { status: 500 });
     }
 
-    // 3. Trigger async processing (parse + chunk + embed)
-    processFileInBackground(admin, record.id, userId, file.name, buffer, ext, file.size);
+    // 3. Trigger async processing. We fire-and-forget but await for at most
+    // ~8s so small files finish before the response (and the frontend can see
+    // status=ready immediately). Larger files get left to the background.
+    const processingPromise = processFileInBackground(
+      admin, record.id, userId, file.name, buffer, ext, file.size
+    );
+    const raced = await Promise.race([
+      processingPromise.then(() => "done" as const),
+      new Promise<"pending">((r) => setTimeout(() => r("pending"), 8000)),
+    ]);
+
+    // If still pending, fetch the current row so we return accurate status.
+    let status: string = "processing";
+    let chunksCount = 0;
+    let errorMessage: string | null = null;
+    if (raced === "done") {
+      const { data: fresh } = await admin
+        .from("brain_files")
+        .select("status, chunks_count, error_message")
+        .eq("id", record.id)
+        .single();
+      if (fresh) {
+        status = fresh.status;
+        chunksCount = fresh.chunks_count || 0;
+        errorMessage = fresh.error_message;
+      }
+    }
 
     return Response.json({
       id: record.id,
       name: file.name,
       size: file.size,
       type: file.type,
-      status: "processing",
+      status,
+      chunksCount,
+      errorMessage,
     });
   } catch (err) {
     console.error("[BrainFiles] Upload error:", err);
@@ -136,7 +197,7 @@ async function processFileInBackground(
       .eq("id", fileId);
 
     console.log(
-      `[BrainFiles] Processing complete for ${fileName}: ${result.success ? "success" : "error"} (${result.chunksStored} chunks)`
+      `[BrainFiles] Processing complete for ${fileName}: ${result.success ? "success" : "error"} (${result.chunksStored} chunks${result.phase ? `, phase=${result.phase}` : ""})`
     );
   } catch (err) {
     console.error(`[BrainFiles] Background processing failed for ${fileName}:`, err);
@@ -160,7 +221,7 @@ export async function GET(req: Request) {
     const admin = getAdmin();
     const { data, error } = await admin
       .from("brain_files")
-      .select("id, file_name, file_size, file_type, storage_path, status, chunks_count, error_message, created_at, updated_at")
+      .select("id, file_name, file_size, file_type, storage_path, status, chunks_count, error_message, content_hash, created_at, updated_at")
       .eq("user_id", userId)
       .order("created_at", { ascending: false });
 
@@ -178,6 +239,7 @@ export async function GET(req: Request) {
       status: f.status,
       chunksCount: f.chunks_count,
       errorMessage: f.error_message,
+      contentHash: f.content_hash,
     }));
 
     return Response.json({ files });

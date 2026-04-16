@@ -22,7 +22,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     category: "research",
     description:
       "Use when comparing your product against competitors, preparing for competitive deals, or building battlecards. Also use when user mentions 'competitor', 'alternative', 'vs', 'battlecard', 'win/loss', or 'competitive landscape'.",
-    tools: ["web_search_multiple", "scrape_url", "search_memory", "get_company_profile", "save_memory"],
+    tools: ["web_search_multiple", "scrape_url", "scrape_reddit", "search_memory", "get_company_profile", "save_memory"],
     model: "haiku",
     maxTurns: 8,
     tags: ["competitors", "market", "analysis"],
@@ -33,7 +33,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     category: "research",
     description:
       "Use when the user wants a thorough research report on a specific company — funding, leadership, tech stack, recent news.",
-    tools: ["web_search", "web_search_multiple", "scrape_url", "search_memory", "search_companies"],
+    tools: ["web_search", "web_search_multiple", "scrape_url", "scrape_reddit", "search_memory", "search_companies"],
     model: "sonnet",
     maxTurns: 12,
     tags: ["company", "research", "due-diligence"],
@@ -44,7 +44,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     category: "research",
     description:
       "Use when the user asks about competitor pricing, pricing models, or wants to benchmark their pricing.",
-    tools: ["web_search", "web_search_multiple", "scrape_url", "calculate"],
+    tools: ["web_search", "web_search_multiple", "scrape_url", "scrape_reddit", "calculate"],
     model: "sonnet",
     maxTurns: 10,
     tags: ["pricing", "benchmarking"],
@@ -55,7 +55,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     category: "research",
     description:
       "Use when the user has an upcoming meeting and needs a briefing on the attendee, their company, and talking points.",
-    tools: ["web_search", "web_search_multiple", "scrape_url", "search_memory", "lookup_leads", "search_companies"],
+    tools: ["web_search", "web_search_multiple", "scrape_url", "scrape_reddit", "search_memory", "lookup_leads", "search_companies"],
     model: "sonnet",
     maxTurns: 10,
     tags: ["meeting", "prep", "briefing"],
