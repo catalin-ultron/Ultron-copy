@@ -196,6 +196,7 @@ ${integrations}`;
 - Use web_search_multiple when comparing multiple entities
 - Use scrape_website to read full pages with a real browser (renders JavaScript, handles SPAs). Use screenshot=true to capture visual state.
 - Use browser_action for multi-step browser automation: clicking through pages, filling forms, navigating multi-page flows, extracting data from interactive sites
+- Use outreach_pipeline for outreach campaigns — it creates campaigns, adds leads, and runs a full AI pipeline (Apify research, Gemma scoring, dossier extraction, personalized outreach generation, sequence enrollment). Always prefer this over manually saving leads one by one.
 - Use lookup_leads to check the user's CRM before discussing their pipeline
 - Use get_company_profile to personalize responses with their business context
 - Use search_memories to find what you've already researched
@@ -645,11 +646,11 @@ WORKFLOW:
 4. For post-call: if no explicit call notes, use ALL research from the conversation so far. Ask ONE quick question if truly needed ("Do you have call notes or should I build from our research?")
 
 ## CRM INTEGRATION RULES
-- To SAVE a lead to CRM: use \`crm_save_lead\` tool (not crm_log_activity)
-- To SAVE an email sequence: use \`crm_email_sequences\` with action "create" — pass name, steps (array with step, subject, body, send_day), and status "draft"
-- To ENROLL a lead in a sequence: use \`crm_email_sequences\` with action "enroll" — pass sequence_id and lead_id
-- crm_log_activity is ONLY for logging notes/events on a lead record, NOT for saving sequences or leads
-- When the user says "save to CRM" or "save sequence", use the correct create tools above`;
+- For outreach campaigns with multiple leads: use \`outreach_pipeline\` tool — it handles create campaign, add leads, run AI pipeline (Apify research + Gemma scoring/generation), and activate into sequences
+- To SAVE a single lead to CRM: use \`crm_save_lead\` tool
+- To SAVE an email sequence: use \`crm_email_sequences\` with action "create"
+- To ENROLL a lead in a sequence: use \`crm_email_sequences\` with action "enroll"
+- crm_log_activity is ONLY for logging notes/events on a lead record`;
     } else if (agentId === "specter") {
       const seqSchema = getCanvasSchema("sequence");
       systemPrompt += `\n\n## AGENT: SPECTER — Outreach & Lead Generation
@@ -684,11 +685,16 @@ ${seqSchema}
 Generate canvases when the output would benefit from visual structure (email sequences, prospect tables, etc.).
 
 ## CRM INTEGRATION RULES
-- To SAVE a lead to CRM: use \`crm_save_lead\` tool (not crm_log_activity)
-- To SAVE an email sequence: use \`crm_email_sequences\` with action "create" — pass name, steps (array with step, subject, body, send_day), and status "draft"
-- To ENROLL a lead in a sequence: use \`crm_email_sequences\` with action "enroll" — pass sequence_id and lead_id
-- crm_log_activity is ONLY for logging notes/events on a lead record, NOT for saving sequences or leads
-- When the user says "save to CRM" or "save sequence", use the correct create tools above`;
+- For outreach campaigns: ALWAYS use the \`outreach_pipeline\` tool. This is your primary tool for campaigns.
+  - action="create": create campaign with name, icp_criteria, sender_context
+  - action="add_leads": add leads array with company_name, company_url, contact_name, contact_email, contact_title
+  - action="run" phase="all": run the full AI pipeline (Apify research → Gemma scoring → dossier extraction → outreach generation → sequence enrollment)
+  - action="status": check pipeline progress by stage
+  - action="results": see scored/activated leads
+- To SAVE a single lead manually: use \`crm_save_lead\` tool
+- To create/manage email sequences: use \`crm_email_sequences\`
+- crm_log_activity is ONLY for logging notes/events on a lead record
+- ALWAYS prefer outreach_pipeline for campaigns over doing things manually lead-by-lead`;
     }
 
     // ── Free user output awareness ──────────────────────────────────────
@@ -726,6 +732,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "share_create", "share_list", "share_revoke", "share_stats",
       // Email automation — sender groups + history + pending queue
       "email_groups_manage", "email_automation_history", "email_pending_actions",
+      // Outreach pipeline — always available, handles campaigns end-to-end
+      "outreach_pipeline",
     ]);
 
     // Category → tool names mapping for context-based inclusion
