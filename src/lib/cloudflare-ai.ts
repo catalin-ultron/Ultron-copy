@@ -28,9 +28,24 @@ interface CfAiTool {
   };
 }
 
+interface CfAiChoice {
+  message: {
+    content: string | null;
+    reasoning?: string | null;
+    tool_calls?: Array<{
+      function: { name: string; arguments: string };
+    }>;
+  };
+  finish_reason: string;
+}
+
 interface CfAiResponse {
   result?: {
+    // Legacy format
     response?: string;
+    // OpenAI-compatible format (current)
+    choices?: CfAiChoice[];
+    usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
     tool_calls?: Array<{
       name: string;
       arguments: Record<string, unknown>;
@@ -99,10 +114,42 @@ export async function callGemma(params: GemmaCallParams): Promise<GemmaResult> {
       return { ok: false, error: errMsg, latency_ms: latency };
     }
 
+    // Parse response — support both legacy and OpenAI-compatible formats
+    let responseText: string | undefined;
+    let toolCalls: GemmaResult["tool_calls"];
+    let inputTokens: number | undefined;
+    let outputTokens: number | undefined;
+
+    if (data.result.choices?.length) {
+      // OpenAI-compatible format (current CF AI)
+      const choice = data.result.choices[0];
+      responseText = choice.message.content || undefined;
+
+      if (choice.message.tool_calls?.length) {
+        toolCalls = choice.message.tool_calls.map((tc) => ({
+          name: tc.function.name,
+          arguments: typeof tc.function.arguments === "string"
+            ? JSON.parse(tc.function.arguments)
+            : tc.function.arguments,
+        }));
+      }
+    } else {
+      // Legacy format
+      responseText = data.result.response || undefined;
+      toolCalls = data.result.tool_calls || undefined;
+    }
+
+    if (data.result.usage) {
+      inputTokens = data.result.usage.prompt_tokens;
+      outputTokens = data.result.usage.completion_tokens;
+    }
+
     return {
       ok: true,
-      response: data.result.response || undefined,
-      tool_calls: data.result.tool_calls || undefined,
+      response: responseText,
+      tool_calls: toolCalls,
+      input_tokens: inputTokens,
+      output_tokens: outputTokens,
       latency_ms: latency,
     };
   } catch (err) {
