@@ -5977,12 +5977,31 @@ async function crmManageDeals(ctx: ToolContext, args: Record<string, unknown>): 
   if (action === "create") {
     const stageProbability: Record<string, number> = { discovery: 10, proposal: 25, negotiation: 50, verbal: 75, contract: 90, won: 100, lost: 0 };
     const stage = (args.stage as string) || "discovery";
+    const company = (args.company as string) || null;
+    const contactEmail = (args.contact_email as string) || null;
+
+    // Dedup: check for existing deal with same company + contact in a non-terminal stage
+    if (company || contactEmail) {
+      let dupQuery = ctx.supabase
+        .from("deals")
+        .select("id, company, stage, value")
+        .eq("user_id", ctx.userId)
+        .not("stage", "in", "(won,lost)");
+      if (company) dupQuery = dupQuery.ilike("company", company);
+      if (contactEmail) dupQuery = dupQuery.ilike("contact_email", contactEmail);
+      const { data: existing } = await dupQuery.limit(1);
+      if (existing && existing.length > 0) {
+        const dup = existing[0];
+        return `Deal already exists: ${dup.company || "Unknown"} in ${dup.stage} stage ($${Number(dup.value || 0).toLocaleString()}). ID: ${dup.id}. Use action "update" to modify it instead of creating a duplicate.`;
+      }
+    }
+
     const row = {
       user_id: ctx.userId,
       lead_id: (args.lead_id as string) || null,
-      company: (args.company as string) || null,
+      company,
       contact_name: (args.contact_name as string) || null,
-      contact_email: (args.contact_email as string) || null,
+      contact_email: contactEmail,
       value: args.value != null ? Number(args.value) : null,
       stage,
       probability: stageProbability[stage] ?? 10,

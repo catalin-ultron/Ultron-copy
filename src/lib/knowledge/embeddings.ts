@@ -49,7 +49,7 @@ function getEmbeddingConfig(): EmbeddingConfig {
   if (!openaiKey) {
     throw new Error(
       "OPENAI_API_KEY is required for Brain embeddings. " +
-      "Set it in your deployment env (Railway/Vercel) — this is separate from the Anthropic key that powers ChatV2 chat completions."
+      "Set it in your Cloud Run environment variables. This is separate from the Anthropic key that powers chat completions."
     );
   }
   return {
