@@ -21,6 +21,14 @@ export async function GET(request: Request) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
 
+  // Resolve the public base URL — request.url can resolve to 0.0.0.0:8080
+  // inside Cloud Run when forwarded headers aren't honored.
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const forwardedProto = request.headers.get("x-forwarded-proto");
+  const baseUrl =
+    process.env.NEXT_PUBLIC_APP_URL ||
+    (forwardedHost ? `${forwardedProto || "https"}://${forwardedHost}` : `${requestUrl.protocol}//${requestUrl.host}`);
+
   if (code) {
     const cookieStore = await cookies();
     const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
@@ -132,15 +140,15 @@ export async function GET(request: Request) {
 
       // Redirect based on onboarding status
       if (!existing) {
-        return NextResponse.redirect(new URL("/onboarding", request.url));
+        return NextResponse.redirect(`${baseUrl}/onboarding`);
       }
       if (existing.onboarding_completed) {
-        return NextResponse.redirect(new URL("/dashboard/chat", request.url));
+        return NextResponse.redirect(`${baseUrl}/dashboard/chat`);
       } else {
-        return NextResponse.redirect(new URL("/onboarding", request.url));
+        return NextResponse.redirect(`${baseUrl}/onboarding`);
       }
     }
   }
 
-  return NextResponse.redirect(new URL("/dashboard/chat", request.url));
+  return NextResponse.redirect(`${baseUrl}/dashboard/chat`);
 }
