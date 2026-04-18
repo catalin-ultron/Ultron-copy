@@ -1,8 +1,6 @@
-import type { ChatCompletionTool } from 'openai/resources/chat/completions';
-
-export const FUNDRAISING_TOOLS: ChatCompletionTool[] = [
+export const FUNDRAISING_TOOLS = [
   {
-    type: 'function',
+    type: 'function' as const,
     function: {
       name: 'fundraising_outreach',
       description:
@@ -41,7 +39,7 @@ export const FUNDRAISING_TOOLS: ChatCompletionTool[] = [
     },
   },
   {
-    type: 'function',
+    type: 'function' as const,
     function: {
       name: 'linkedin_prospector',
       description:
@@ -57,7 +55,7 @@ export const FUNDRAISING_TOOLS: ChatCompletionTool[] = [
     },
   },
   {
-    type: 'function',
+    type: 'function' as const,
     function: {
       name: 'twitter_angel_scraper',
       description:
@@ -73,7 +71,7 @@ export const FUNDRAISING_TOOLS: ChatCompletionTool[] = [
     },
   },
   {
-    type: 'function',
+    type: 'function' as const,
     function: {
       name: 'email_finder',
       description:
