@@ -3,6 +3,8 @@ export const fetchCache = 'force-no-store';
 
 import Stripe from "stripe";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
+import { renderTemplate } from "@/emails/render";
+import { sendViaBrevo } from "@/lib/email/provider";
 
 function getSupabaseClient() {
   // Webhooks run without a user session — use service role key to bypass RLS
@@ -103,6 +105,79 @@ export async function POST(req: Request) {
     switch (event.type) {
       case "checkout.session.completed": {
         const session = event.data.object as Stripe.Checkout.Session;
+
+        // ── Investor commitment (from /deal) ─────────────────────────────
+        if (session.metadata?.source === "investor_commitment") {
+          const commitmentId = session.metadata.commitment_id;
+          const investorName = session.metadata.full_name || "";
+          const investorEmail = session.metadata.email || session.customer_email || "";
+          const amountUsd = Number(session.metadata.amount_usd) || (session.amount_total ? session.amount_total / 100 : 0);
+
+          if (commitmentId) {
+            const paymentIntentId = typeof session.payment_intent === "string"
+              ? session.payment_intent
+              : session.payment_intent?.id ?? null;
+
+            await admin
+              .from("investor_commitments")
+              .update({
+                status: "paid",
+                stripe_session_id: session.id,
+                stripe_payment_intent_id: paymentIntentId,
+                paid_at: new Date().toISOString(),
+              })
+              .eq("id", commitmentId);
+
+            let receiptUrl: string | undefined;
+            if (paymentIntentId) {
+              try {
+                const pi = await stripe.paymentIntents.retrieve(paymentIntentId, {
+                  expand: ["latest_charge"],
+                });
+                const charge = typeof pi.latest_charge === "object" ? pi.latest_charge : null;
+                if (charge?.receipt_url) receiptUrl = charge.receipt_url;
+              } catch (piErr) {
+                console.error("[Stripe Webhook] retrieve payment intent failed:", piErr);
+              }
+            }
+
+            if (investorEmail) {
+              try {
+                const origin = new URL(req.url).origin;
+                const amountFormatted = new Intl.NumberFormat("en-US", {
+                  style: "currency",
+                  currency: "USD",
+                  maximumFractionDigits: 0,
+                }).format(amountUsd);
+
+                const rendered = await renderTemplate("invoice-paid", {
+                  firstName: investorName.split(" ")[0] || undefined,
+                  customerName: investorName || "Investor",
+                  amount: amountFormatted,
+                  invoiceNumber: commitmentId.toString().slice(0, 8).toUpperCase(),
+                  paidAt: new Date().toISOString(),
+                  receiptUrl,
+                  dashboardUrl: `${origin}/deal/thank-you`,
+                });
+
+                await sendViaBrevo({
+                  to: investorEmail,
+                  subject: rendered.subject,
+                  html: rendered.html,
+                  text: rendered.text,
+                  replyTo: "catalin@nexitynetwork.org",
+                  tags: ["investor_commitment", "safe_confirmation"],
+                });
+              } catch (emailErr) {
+                console.error("[Stripe Webhook] commitment email failed:", emailErr);
+              }
+            }
+          }
+
+          await logBillingEvent(admin, event, null, session.amount_total, "commitment_paid");
+          break;
+        }
+
         const userId = session.metadata?.user_id;
         const creditAmount = session.metadata?.credit_amount
           ? parseFloat(session.metadata.credit_amount)

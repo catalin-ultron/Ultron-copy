@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { martianMono } from "./fonts/martian-mono";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://app.51ultron.com"),
   title: "Ultron - AI Business Operating System",
   description: "Run your entire business with AI agents. Sales, content, and operations on autopilot.",
 };
@@ -13,7 +15,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark">
-      <body className="bg-background text-text-primary font-body antialiased min-h-screen">
+      <body className={`${martianMono.variable} bg-background text-text-primary font-body antialiased min-h-screen`}>
         {children}
       </body>
     </html>

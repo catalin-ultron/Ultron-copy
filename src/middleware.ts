@@ -42,10 +42,12 @@ export async function middleware(request: NextRequest) {
   const isOnboarding = pathname.startsWith("/onboarding");
   const isPortal = pathname.startsWith("/portal");
   const isSign = pathname.startsWith("/sign");
+  const isDeal = pathname === "/deal" || pathname.startsWith("/deal/");
+  const isEnterprise = pathname === "/enterprise" || pathname.startsWith("/enterprise/");
   const isRoot = pathname === "/";
 
-  // Portal and signing pages are public — skip auth entirely
-  if (isPortal || isSign) return response;
+  // Portal, signing, and marketing pages are public — skip auth entirely
+  if (isPortal || isSign || isDeal || isEnterprise) return response;
 
   // --- NOT AUTHENTICATED ---
   if (!user) {
@@ -57,8 +59,8 @@ export async function middleware(request: NextRequest) {
   }
 
   // --- AUTHENTICATED ---
-  // On auth pages or root or onboarding → go to dashboard
-  if (isAuthRoute || isRoot || isOnboarding) {
+  // On auth pages or onboarding → go to dashboard (landing/marketing stays visible)
+  if (isAuthRoute || isOnboarding) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard/chat";
     return NextResponse.redirect(url);

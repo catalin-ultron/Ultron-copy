@@ -1,16 +1,46 @@
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=IBM+Plex+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&family=Martian+Mono:wght@300;400;500;600&display=swap');
+
+@font-face {
+  font-family: 'Season Sans';
+  src: url('./fonts/season/SeasonSansUprightsVF.woff2') format('woff2');
+  font-weight: 300 800;
+  font-style: normal;
+  font-display: swap;
+}
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 :root {
+  --font-season: 'Season Sans', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif;
+  --font-martian-mono: 'Martian Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Landing / marketing tokens */
   --landing-bg: #1c1c1c;
   --landing-bg-elevated: #2a2a2a;
+  --landing-bg-card: #232323;
+  --landing-bg-section: #f6f6f6;
+  --landing-bg-subtle: #fafafa;
+  --landing-bg-surface: #1e1e1e;
+  --landing-bg-hover: #f0f0f0;
+  --landing-bg-skeleton: #e8e8e8;
+
+  --landing-border: #2a2a2a;
+  --landing-border-light: #e5e5e5;
+  --landing-border-strong: #3d3d3d;
+  --landing-border-subtle: #d4d4d4;
+
   --landing-text: #ececec;
+  --landing-text-muted: #999999;
   --landing-text-subtle: #f6f6f6;
+  --landing-text-dark: #1c1c1c;
+  --landing-text-secondary: #666666;
+  --landing-text-body: #cdcdcd;
+  --landing-text-icon: #939393;
+
   --white: #ffffff;
-  --font-season: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --radius: 0.5rem;
 }
 
 * {
@@ -218,3 +248,20 @@ h1, h2, h3, h4, h5, h6 {
 .tiptap p { margin: 4px 0; }
 .tiptap strong { font-weight: 600; }
 .tiptap s { text-decoration: line-through; opacity: 0.6; }
+
+/* ========== LANDING LOOP ANIMATION ========== */
+.landing-loop-animated-dash {
+  animation: dash-animation 1.5s linear infinite;
+  will-change: stroke-dashoffset;
+  transform: translateZ(0);
+}
+
+/* ========== REDUCED MOTION ========== */
+@media (prefers-reduced-motion: reduce) {
+  .landing-loop-animated-dash,
+  .animate-pulse-glow,
+  .animate-tab-menu-in,
+  .animate-tab-fade-in {
+    animation: none !important;
+  }
+}
