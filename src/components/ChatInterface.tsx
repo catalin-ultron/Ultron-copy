@@ -1596,11 +1596,19 @@ export default function ChatInterface({
         { event: 'UPDATE', schema: 'public', table: 'fundraising_jobs', filter: 'status=eq.completed' },
         (payload: { new: Record<string, unknown> }) => {
           const job = payload.new;
-          const summary = [
-            `✅ **Fundraising pipeline complete!**`,
-            `Leads pulled: **${job.leads_pulled ?? 0}** · Scored: **${job.leads_scored ?? 0}** · Enrolled: **${job.leads_enrolled ?? 0}**`,
-            `The leads are now in your CRM. You can review them in the Leads panel or ask me to filter by tier.`,
-          ].join('\n\n');
+          const sources = Array.isArray(job.sources) ? job.sources : [];
+          const isEmailJob = sources.includes('email') && sources.length === 1;
+          const summary = isEmailJob
+            ? [
+                `✅ **Email enrichment complete!**`,
+                `Emails found: **${job.leads_enrolled ?? 0}** out of **${job.leads_pulled ?? 0}** leads processed.`,
+                `Updated leads are now in your CRM with email addresses and verification status.`,
+              ].join('\n\n')
+            : [
+                `✅ **Fundraising pipeline complete!**`,
+                `Leads pulled: **${job.leads_pulled ?? 0}** · Scored: **${job.leads_scored ?? 0}** · Enrolled: **${job.leads_enrolled ?? 0}**`,
+                `The leads are now in your CRM. You can review them in the Leads panel or ask me to filter by tier.`,
+              ].join('\n\n');
           const convId = effectiveConversationIdRef.current;
           const msg: ChatMessage = {
             id: `fundraising-done-${String(job.id ?? Date.now())}`,

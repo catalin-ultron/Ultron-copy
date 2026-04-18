@@ -908,8 +908,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "outreach_pipeline",
       // Clarification — always available to prevent wrong tool selection
       "ask_clarification",
-      // Job status check — always available so user can ask "are the leads in yet?"
-      "check_fundraising_job",
+      // Fundraising tools — always available so Ultron can reach them without keyword gating
+      "email_finder", "check_fundraising_job",
       // Gemma delegated tasks — always available, cheap background AI
       "gemma_repurpose_content", "gemma_draft_reply", "gemma_meeting_brief",
     ]);
@@ -939,7 +939,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       n8n: /n8n|workflow|automat(?!.*content)|trigger.*workflow/i,
       calendar: /calendly|calendar|event|meeting|schedule(?!.*post)|booking|gcal|google.*cal/i,
       notion: /notion|wiki|page.*note|database.*notion/i,
-      fundraising: /fundrais|investor|angel.*investor|raise.*round|seed.*round|series.*[abc]|vc\b|venture.*capital|pitch.*deck|linkedin.*prospect|twitter.*angel|find.*investor|investor.*outreach|capital.*raise/i,
+      fundraising: /fundrais|investor|angel.*investor|raise.*round|seed.*round|series.*[abc]|vc\b|venture.*capital|pitch.*deck|linkedin.*prospect|twitter.*angel|find.*investor|investor.*outreach|capital.*raise|email.finder|enrich.*email|email.*enrich/i,
     };
 
     // Integration-level gate: only include integration tools if that integration is enabled

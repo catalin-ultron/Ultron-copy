@@ -84,6 +84,27 @@ export async function enrollLeadsInSequence(env: Env, userId: string, sequenceId
   return leadIds.length;
 }
 
+export async function updateLeadEmail(
+  env: Env,
+  userId: string,
+  linkedinUrl: string,
+  email: string,
+  verified: boolean,
+  verificationMethod: string,
+): Promise<void> {
+  const patch = {
+    email,
+    enrichment_data: {
+      email_verified: verified,
+      email_verification_method: verificationMethod,
+    },
+  };
+  await sb(env, `leads?user_id=eq.${userId}&linkedin_url=eq.${encodeURIComponent(linkedinUrl)}&email=is.null`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
 export async function getLeadsForEnrichment(
   env: Env,
   userId: string,

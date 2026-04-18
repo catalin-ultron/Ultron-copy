@@ -1,7 +1,7 @@
 import type { Env, FundraisingJob } from './types';
 import { startLinkedInRun, startTwitterRun, startEmailFinderRun, fetchDataset } from './actors';
 import { scoreInvestorLeads } from './gemma';
-import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence, getLeadsForEnrichment } from './db';
+import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence, getLeadsForEnrichment, updateLeadEmail } from './db';
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -18,6 +18,10 @@ export default {
       }
       if (url.pathname === '/enrich-emails' && req.method === 'POST') {
         return await handleEnrichEmails(req, env);
+      }
+      const enrichM = url.pathname.match(/^\/webhook\/enrich\/([^/]+)\/email$/);
+      if (enrichM && req.method === 'POST') {
+        return await handleEnrichWebhook(req, env, enrichM[1]);
       }
       const m = url.pathname.match(/^\/webhook\/([^/]+)\/([^/]+)$/);
       if (m && req.method === 'POST') {
@@ -40,14 +44,51 @@ async function handleEnrichEmails(req: Request, env: Env): Promise<Response> {
   const liAt = body.li_at ?? '';
   const leads = await getLeadsForEnrichment(env, body.user_id, body.lead_ids ?? []);
   if (!leads.length) return Response.json({ enriched: 0, skipped: 0, reason: 'no leads with linkedin_url found' });
-  const callbackBase = `${env.WORKER_URL}/webhook/enrich`;
+
+  const job = await createJob(env, {
+    user_id: body.user_id,
+    status: 'running',
+    sources: ['email'] as any,
+    config: body,
+    leads_pulled: leads.length,
+    leads_scored: 0,
+    leads_enrolled: 0,
+  });
+
   await startEmailFinderRun(env, liAt, leads.map((l: any) => ({
     name: l.name,
     company: l.company ?? null,
     profileUrl: l.linkedin_url,
     linkedin_url: l.linkedin_url,
-  })), `${callbackBase}/email`);
-  return Response.json({ started: true, count: leads.length });
+  })), `${env.WORKER_URL}/webhook/enrich/${job.id}/email`);
+
+  return Response.json({ started: true, count: leads.length, job_id: job.id });
+}
+
+async function handleEnrichWebhook(req: Request, env: Env, jobId: string): Promise<Response> {
+  const job = await getJob(env, jobId);
+  if (!job) return new Response('job not found', { status: 404 });
+
+  const payload = await req.json() as { resource?: { defaultDatasetId?: string } };
+  const datasetId = payload?.resource?.defaultDatasetId;
+  if (!datasetId) return Response.json({ skipped: 'no dataset' });
+
+  const items = await fetchDataset(env, datasetId);
+  const found = items.filter((it: any) => it.found && it.email);
+
+  for (const item of found) {
+    if (item.linkedin_url) {
+      await updateLeadEmail(env, job.user_id, item.linkedin_url, item.email, item.verified ?? false, item.verification_method ?? 'unknown');
+    }
+  }
+
+  await updateJob(env, jobId, {
+    status: 'completed',
+    leads_enrolled: found.length,
+    completed_at: new Date().toISOString(),
+  });
+
+  return Response.json({ ok: true, found: found.length, total: items.length });
 }
 
 async function handleRun(req: Request, env: Env): Promise<Response> {
