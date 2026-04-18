@@ -22,7 +22,7 @@ function UnlockModal({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
       >
         <h3 className="font-season text-[18px] font-semibold text-white leading-tight">
-          Everything you'd hire for.
+          Everything you&apos;d hire for.
           <br />
           Already built.
         </h3>
@@ -43,7 +43,7 @@ function UnlockModal({ onClose }: { onClose: () => void }) {
 
 export default function ChatInterface({ placeholder }: { placeholder?: string }) {
   const [input, setInput] = useState("");
-  const [profileContextExpanded, setProfileContextExpanded] = useState(false);
+  const [profileContextExpanded] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
