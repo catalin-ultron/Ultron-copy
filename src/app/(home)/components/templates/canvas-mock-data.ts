@@ -126,7 +126,7 @@ const coldEmailCampaign: CanvasTemplate = {
 }
 
 // 4. Competitor Intelligence Map → comparison_table
-const competitorMap: CanvasTemplate = {
+export const competitorMap: CanvasTemplate = {
   type: 'comparison_table',
   data: {
     entities: [

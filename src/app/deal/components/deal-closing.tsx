@@ -23,7 +23,6 @@ const fmtUSD = (n: number) =>
 export default function DealClosing() {
   const [selectedTier, setSelectedTier] = useState<number>(10_000);
   const [customAmount, setCustomAmount] = useState("");
-  const [dataRoomEmail, setDataRoomEmail] = useState("");
   const [dataRoomState, setDataRoomState] = useState<"idle" | "input" | "sent">("idle");
   const [termsOpen, setTermsOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
@@ -46,12 +45,6 @@ export default function DealClosing() {
   }, [dataRoomState]);
 
   const effectiveAmount = customAmount ? Number(customAmount) : selectedTier;
-
-  const handleDataRoomSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log("[data room request]", { email: dataRoomEmail });
-    setDataRoomState("sent");
-  };
 
   const handleCommit = async (e: React.FormEvent) => {
     e.preventDefault();

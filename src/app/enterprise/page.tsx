@@ -1,4 +1,3 @@
-import { Suspense } from 'react'
 import { martianMono } from '@/app/fonts/martian-mono'
 import { FooterCTA } from '@/app/(home)/components/footer/footer-cta'
 import {
