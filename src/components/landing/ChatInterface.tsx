@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/cn";
 import {
   ChevronDown, ArrowUp, Plus,
   Layers, Target, Cloud,
@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 
 /** Consistent text style used across the chatbox UI */
-const TEXT_BASE = "text-[13px] text-white leading-none";
+const TEXT_BASE = "font-body text-[13px] text-white/90 leading-[1.3]";
 
 function UnlockModal({ onClose }: { onClose: () => void }) {
   return (
@@ -21,20 +21,18 @@ function UnlockModal({ onClose }: { onClose: () => void }) {
         className="relative w-[320px] rounded-2xl border border-[rgba(255,255,255,0.12)] bg-[#1a1a1a] p-6 shadow-[0_16px_48px_rgba(0,0,0,0.5)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-[18px] font-semibold text-white leading-tight">
-          Everything you&apos;d hire for.
+        <h3 className="font-season text-[18px] font-semibold text-white leading-tight">
+          Everything you'd hire for.
           <br />
           Already built.
         </h3>
-        <p className="mt-2 text-[14px] text-[rgba(255,255,255,0.5)] leading-[150%]">
+        <p className="mt-2 font-body text-[14px] text-[rgba(255,255,255,0.5)] leading-[150%]">
           Put your business on autopilot by signing
           {' '}in to unlock the engine.
         </p>
         <a
-          href="https://app.51ultron.com/login"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-5 flex h-[40px] w-full items-center justify-center rounded-lg bg-white text-[14px] font-medium text-black transition-colors hover:bg-[#E0E0E0]"
+          href="/login"
+          className="mt-5 flex h-[40px] w-full items-center justify-center rounded-lg bg-white font-body text-[14px] font-medium text-black transition-colors hover:bg-[#E0E0E0]"
         >
           Sign in
         </a>
@@ -43,7 +41,7 @@ function UnlockModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-export default function ChatInterface() {
+export default function ChatInterface({ placeholder }: { placeholder?: string }) {
   const [input, setInput] = useState("");
   const [profileContextExpanded, setProfileContextExpanded] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
@@ -82,8 +80,8 @@ export default function ChatInterface() {
           {/* Collapsible Configurations - hidden on mobile */}
           <button
             type="button"
-            onClick={() => setProfileContextExpanded(!profileContextExpanded)}
-            className="hidden lg:flex w-full items-center gap-1.5 px-4 py-2.5 hover:bg-[rgba(255,255,255,0.02)] transition-colors group rounded-t-2xl"
+            onClick={() => setShowUnlock(true)}
+            className="hidden lg:flex w-full items-center gap-1.5 px-4 py-3 hover:bg-[rgba(255,255,255,0.02)] transition-colors group rounded-t-2xl"
           >
             <ChevronDown className={cn(
               "w-3.5 h-3.5 text-white transition-transform flex-shrink-0",
@@ -95,7 +93,7 @@ export default function ChatInterface() {
             <div className="flex-1" />
             {profileContextExpanded && (
               <span
-                className="text-[13px] text-[#DA4E24] hover:text-[#E8622C] transition-colors cursor-pointer font-medium leading-none"
+                className="font-body text-[13px] text-[#DA4E24] hover:text-[#E8622C] transition-colors cursor-pointer font-medium leading-none"
                 onClick={(e) => { e.stopPropagation(); openUnlock(); }}
               >
                 Edit Profile
@@ -112,28 +110,28 @@ export default function ChatInterface() {
                     <UserCheck className="w-3.5 h-3.5 text-white" />
                     <span className={cn(TEXT_BASE, "font-medium")}>Founder-Led B2B SaaS</span>
                   </div>
-                  <span className="text-[13px] text-[rgba(255,255,255,0.5)] pl-[22px] leading-none">Founder, CEO, Head of Growth</span>
+                  <span className="font-body text-[13px] text-[rgba(255,255,255,0.5)] pl-[22px] leading-none">Founder, CEO, Head of Growth</span>
                 </div>
                 <div>
                   <div className="flex items-center gap-2 mb-0.5">
                     <Megaphone className="w-3.5 h-3.5 text-white" />
                     <span className={cn(TEXT_BASE, "font-medium")}>Thought Leader</span>
                   </div>
-                  <span className="text-[13px] text-[rgba(255,255,255,0.5)] pl-[22px] leading-none">Authoritative, insight-led</span>
+                  <span className="font-body text-[13px] text-[rgba(255,255,255,0.5)] pl-[22px] leading-none">Authoritative, insight-led</span>
                 </div>
                 <div>
                   <div className="flex items-center gap-2 mb-0.5">
                     <Briefcase className="w-3.5 h-3.5 text-white" />
                     <span className={cn(TEXT_BASE, "font-medium")}>SaaS / Software</span>
                   </div>
-                  <span className="text-[13px] text-[rgba(255,255,255,0.5)] pl-[22px] leading-none">Cloud products, dev tools</span>
+                  <span className="font-body text-[13px] text-[rgba(255,255,255,0.5)] pl-[22px] leading-none">Cloud products, dev tools</span>
                 </div>
                 <div>
                   <div className="flex items-center gap-2 mb-0.5">
                     <Target className="w-3.5 h-3.5 text-white" />
                     <span className={cn(TEXT_BASE, "font-medium")}>LinkedIn Authority Engine</span>
                   </div>
-                  <span className="text-[13px] text-[rgba(255,255,255,0.5)] pl-[22px] leading-none">Thought leadership + DM CTA</span>
+                  <span className="font-body text-[13px] text-[rgba(255,255,255,0.5)] pl-[22px] leading-none">Thought leadership + DM CTA</span>
                 </div>
               </div>
               <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[rgba(255,255,255,0.06)]">
@@ -154,20 +152,20 @@ export default function ChatInterface() {
           )}
 
           {/* Textarea */}
-          <div className="px-4 pt-3 pb-3">
+          <div className="px-4 pt-2.5 pb-2.5">
             <textarea
               ref={textareaRef}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder="Message Ultron or type / to assign agents"
+              placeholder={placeholder || "Message Ultron or type / to assign agents"}
               rows={1}
-              className="w-full bg-transparent text-[14px] text-white placeholder-[rgba(255,255,255,0.5)] resize-none outline-none min-h-[36px] max-h-[160px] leading-relaxed font-body"
+              className="w-full bg-transparent sm:text-[14px] text-[13px] text-white placeholder-[rgba(255,255,255,0.70)] resize-none outline-none sm:min-h-[32px] min-h-[44px] max-h-[160px] leading-relaxed font-body"
             />
           </div>
 
           {/* Bottom toolbar */}
-          <div className="flex items-center justify-between px-4 pb-3 pt-1">
+          <div className="flex items-center justify-between px-4 pb-2 pt-0.5">
             <div className="flex items-center gap-2">
               {/* Integrations icon */}
               <button
@@ -182,7 +180,7 @@ export default function ChatInterface() {
               <button
                 type="button"
                 onClick={openUnlock}
-                className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium leading-none text-white hover:bg-[rgba(255,255,255,0.03)] transition-all"
+                className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-body font-medium leading-[1.3] text-white/90 hover:bg-[rgba(255,255,255,0.03)] transition-all"
               >
                 <Layers className="w-3.5 h-3.5" />
                 Templates
@@ -194,7 +192,7 @@ export default function ChatInterface() {
               <button
                 type="button"
                 onClick={openUnlock}
-                className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-medium text-white leading-none transition-all"
+                className="hidden lg:flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-body font-medium text-white/90 leading-[1.3] transition-all"
               >
                 All Projects
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -205,7 +203,7 @@ export default function ChatInterface() {
                 type="button"
                 onClick={handleSend}
                 className={cn(
-                  "flex items-center justify-center w-7 h-7 rounded-xl transition-all",
+                  "flex items-center justify-center w-7 h-7 rounded-full transition-all",
                   input.trim()
                     ? "bg-white text-black hover:bg-white/90"
                     : "bg-[rgba(255,255,255,0.06)] text-[rgba(255,255,255,0.2)]"
@@ -221,7 +219,7 @@ export default function ChatInterface() {
         <div className="flex items-center justify-between mt-2 px-1">
           <button type="button" onClick={openUnlock} className="flex items-center gap-1.5 hover:opacity-80 transition-opacity">
             <Cloud className="w-3.5 h-3.5 text-white" />
-            <span className={TEXT_BASE}>Company Profile</span>
+            <span className={cn(TEXT_BASE, "hidden sm:inline")}>Company Profile</span>
           </button>
           <button
             type="button"
@@ -229,7 +227,7 @@ export default function ChatInterface() {
             className={cn(TEXT_BASE, "flex items-center gap-1.5 hover:opacity-80 transition-opacity")}
           >
             <Plus className="w-3.5 h-3.5" />
-            New session
+            <span className="hidden sm:inline">New session</span>
           </button>
         </div>
       </div>
