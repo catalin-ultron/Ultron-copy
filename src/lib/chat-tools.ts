@@ -24,6 +24,10 @@ import {
   EMAIL_AUTOMATION_TOOLS,
   executeEmailAutomationTool,
 } from "@/lib/email-automation-tools";
+import {
+  FUNDRAISING_TOOLS,
+  executeFundraisingTool,
+} from "@/lib/fundraising-tools";
 // Content rendering uses dynamic import: @/lib/content-renderer
 
 // ─── Context passed to tool executors ────────────────────────────────────────
@@ -2112,6 +2116,8 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Fundraising & Actor Tools ──
+  ...FUNDRAISING_TOOLS,
   // ── Brain File Search ──
   ...BRAIN_FILE_TOOLS,
   // ── Sharing ──
@@ -2443,6 +2449,18 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return "Drafting email reply with Gemma";
     case "gemma_meeting_brief":
       return `Preparing meeting brief: ${(args.meeting_title as string || "").slice(0, 40)}`;
+    case "fundraising_outreach": {
+      const a = (args.action as string) || "start";
+      if (a === "start") return "Starting fundraising pipeline";
+      if (a === "status") return "Checking fundraising job status";
+      return "Fundraising outreach";
+    }
+    case "linkedin_prospector":
+      return `Prospecting LinkedIn: "${(args.search_query as string || "").slice(0, 50)}"`;
+    case "twitter_angel_scraper":
+      return `Scraping Twitter angels: "${(args.search_query as string || "").slice(0, 50)}"`;
+    case "email_finder":
+      return `Finding emails for ${((args.linkedin_urls as unknown[]) || []).length} profiles`;
     default:
       return name;
   }
@@ -3936,6 +3954,13 @@ ${progressLine}${githubLine}${contextHandoff}`;
     case "gemma_meeting_brief": {
       if (!ctx) return "Internal error: no database context.";
       return gemmaMeetingBriefTool(ctx, args);
+    }
+    case "fundraising_outreach":
+    case "linkedin_prospector":
+    case "twitter_angel_scraper":
+    case "email_finder": {
+      if (!ctx) return "Internal error: no database context.";
+      return executeFundraisingTool(name, ctx, args);
     }
     default:
       return `Unknown tool: ${name}`;
@@ -8304,3 +8329,4 @@ async function gemmaMeetingBriefTool(
 
   return `**Gemma output** (${result.latency_ms}ms):\n${result.response}`;
 }
+
