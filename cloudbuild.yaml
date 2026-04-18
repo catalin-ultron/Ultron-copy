@@ -14,12 +14,25 @@
 #   _AR_REPO                   (e.g. "cloud-run-source-deploy")
 
 steps:
+  # 0) Pull the previous image to use as Docker layer cache.
+  #    Allow failure — first build or cache miss is fine.
+  - name: gcr.io/cloud-builders/docker
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        docker pull ${_DEPLOY_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:latest || true
+
   # 1) Build the image, passing NEXT_PUBLIC_* values as build args.
   - name: gcr.io/cloud-builders/docker
     args:
       - build
+      - "--cache-from"
+      - "${_DEPLOY_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:latest"
       - "--tag"
       - "${_DEPLOY_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${COMMIT_SHA}"
+      - "--tag"
+      - "${_DEPLOY_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:latest"
       - "--build-arg"
       - "NEXT_PUBLIC_SUPABASE_URL=${_NEXT_PUBLIC_SUPABASE_URL}"
       - "--build-arg"
@@ -30,15 +43,14 @@ steps:
       - "NEXT_PUBLIC_APP_NAME=${_NEXT_PUBLIC_APP_NAME}"
       - "."
 
-  # 2) Push the image to Artifact Registry.
+  # 2) Push both tags (commit SHA + latest) to Artifact Registry.
   - name: gcr.io/cloud-builders/docker
     args:
       - push
-      - "${_DEPLOY_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}:${COMMIT_SHA}"
+      - "--all-tags"
+      - "${_DEPLOY_REGION}-docker.pkg.dev/${PROJECT_ID}/${_AR_REPO}/${_SERVICE_NAME}"
 
   # 3) Deploy the new revision to Cloud Run.
-  #    Runtime env vars / secrets are configured on the service itself, not
-  #    here — this step only swaps the image.
   - name: gcr.io/google.com/cloudsdktool/cloud-sdk
     entrypoint: gcloud
     args:

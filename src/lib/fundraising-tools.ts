@@ -214,11 +214,15 @@ export async function executeFundraisingTool(
         auto_enroll: false,
       });
 
-    case 'email_finder':
+    case 'email_finder': {
+      const liAt = await fetchLinkedInCookie(ctx.userId);
+      if (!liAt) return LI_AT_MISSING_ERROR;
       return callWorker('/enrich-emails', {
         user_id: ctx.userId,
         lead_ids: args.lead_ids ?? [],
+        li_at: liAt,
       });
+    }
 
     case 'check_fundraising_job': {
       const { createClient } = await import('@supabase/supabase-js');

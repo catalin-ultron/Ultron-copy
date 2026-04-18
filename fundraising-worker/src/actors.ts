@@ -38,8 +38,8 @@ export function startTwitterRun(env: Env, query: string, maxLeads: number, webho
   }, webhookUrl);
 }
 
-export function startEmailFinderRun(env: Env, leads: { name: string; company?: string; linkedin_url?: string }[], webhookUrl: string) {
-  return startActor(env, EMAIL_FINDER_ACTOR, { leads }, webhookUrl);
+export function startEmailFinderRun(env: Env, liAt: string, leads: { name: string; company?: string; profileUrl?: string; linkedin_url?: string }[], webhookUrl: string) {
+  return startActor(env, EMAIL_FINDER_ACTOR, { li_at: liAt, leads }, webhookUrl);
 }
 
 export async function fetchDataset(env: Env, datasetId: string): Promise<any[]> {
