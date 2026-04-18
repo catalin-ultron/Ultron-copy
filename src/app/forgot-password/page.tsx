@@ -43,7 +43,7 @@ export default function ForgotPasswordPage() {
         <div className="flex flex-col gap-3">
           {sent ? (
             <>
-              <span className="self-start inline-flex items-center px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[12px] sm:text-[13px] text-white/70 font-medium" style={{ fontFamily: "Outfit, sans-serif" }}>
+              <span className="self-start inline-flex items-center px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.15] text-[12px] sm:text-[13px] text-white font-medium" style={{ fontFamily: "Outfit, sans-serif" }}>
                 Check your email
               </span>
 
@@ -63,7 +63,7 @@ export default function ForgotPasswordPage() {
             </>
           ) : (
             <>
-              <span className="self-start inline-flex items-center px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[12px] sm:text-[13px] text-white/70 font-medium" style={{ fontFamily: "Outfit, sans-serif" }}>
+              <span className="self-start inline-flex items-center px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.15] text-[12px] sm:text-[13px] text-white font-medium" style={{ fontFamily: "Outfit, sans-serif" }}>
                 Reset your password
               </span>
 
