@@ -1,7 +1,7 @@
 import type { Env, FundraisingJob } from './types';
 import { startLinkedInRun, startTwitterRun, startEmailFinderRun, fetchDataset } from './actors';
 import { scoreInvestorLeads } from './gemma';
-import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingCampaign, enrollLeadsInSequence } from './db';
+import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence } from './db';
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -92,11 +92,11 @@ async function handleWebhook(req: Request, env: Env, jobId: string, step: string
     await updateJob(env, jobId, { leads_pulled: newPulled, leads_scored: newScored });
 
     if (cfg?.auto_enroll && saved.length) {
-      const campaign = await createFundraisingCampaign(env, job.user_id, cfg.campaign_name ?? 'Fundraising Outreach');
-      const enrolled = await enrollLeadsInSequence(env, job.user_id, campaign.id, saved.map(l => l.id));
+      const sequence = await createFundraisingSequence(env, job.user_id, cfg.campaign_name ?? 'Fundraising Outreach');
+      const enrolled = await enrollLeadsInSequence(env, job.user_id, sequence.id, saved.map(l => l.id));
       await updateJob(env, jobId, {
         leads_enrolled: (job.leads_enrolled ?? 0) + enrolled,
-        campaign_id: campaign.id,
+        sequence_id: sequence.id,
       });
     }
 

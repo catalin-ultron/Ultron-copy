@@ -40,43 +40,46 @@ export async function saveLeadsToCRM(env: Env, userId: string, leads: Fundraisin
     company: l.company ?? null,
     email: l.email ?? null,
     linkedin_url: l.linkedin_url ?? null,
-    twitter_handle: l.twitter_handle ?? null,
-    bio: l.bio ?? null,
     location: l.location ?? null,
+    score: l.score ?? 0,
+    status: 'new',
     source: l.source,
-    score: l.score ?? null,
-    tier: l.tier ?? null,
-    score_reason: l.score_reason ?? null,
-    raw_data: l.raw ?? null,
-    lead_type: 'investor',
+    notes: l.score_reason ?? null,
+    enrichment_data: {
+      tier: l.tier ?? null,
+      bio: l.bio ?? null,
+      twitter_handle: l.twitter_handle ?? null,
+      lead_type: 'investor',
+      apify_raw: l.raw ?? null,
+    },
   }));
   const res = await sb(env, 'leads', { method: 'POST', body: JSON.stringify(rows) });
   return await res.json() as { id: string }[];
 }
 
-export async function createFundraisingCampaign(env: Env, userId: string, name: string): Promise<{ id: string }> {
-  const res = await sb(env, 'campaigns', {
+export async function createFundraisingSequence(env: Env, userId: string, name: string): Promise<{ id: string }> {
+  const res = await sb(env, 'crm_sequences', {
     method: 'POST',
     body: JSON.stringify({
       user_id: userId,
       name,
-      type: 'fundraising',
       status: 'active',
+      steps: [],
     }),
   });
   const rows = await res.json() as { id: string }[];
   return rows[0];
 }
 
-export async function enrollLeadsInSequence(env: Env, userId: string, campaignId: string, leadIds: string[]): Promise<number> {
+export async function enrollLeadsInSequence(env: Env, userId: string, sequenceId: string, leadIds: string[]): Promise<number> {
   if (!leadIds.length) return 0;
   const rows = leadIds.map(lead_id => ({
     user_id: userId,
-    campaign_id: campaignId,
+    sequence_id: sequenceId,
     lead_id,
-    status: 'queued',
+    status: 'active',
     current_step: 0,
   }));
-  await sb(env, 'sequence_enrollments', { method: 'POST', body: JSON.stringify(rows) });
+  await sb(env, 'crm_sequence_enrollments', { method: 'POST', body: JSON.stringify(rows) });
   return leadIds.length;
 }

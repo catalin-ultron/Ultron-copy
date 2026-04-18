@@ -94,14 +94,13 @@ export const FUNDRAISING_TOOLS: ChatCompletionTool[] = [
 
 export interface FundraisingToolContext {
   userId: string;
-  jwt: string;
 }
 
-async function callWorker(path: string, body: unknown): Promise<unknown> {
+async function callWorker(path: string, body: unknown): Promise<string> {
   const url = process.env.FUNDRAISING_WORKER_URL;
   const secret = process.env.FUNDRAISING_WORKER_SECRET;
   if (!url || !secret) {
-    return { error: 'fundraising worker not configured (set FUNDRAISING_WORKER_URL and FUNDRAISING_WORKER_SECRET)' };
+    return JSON.stringify({ error: 'fundraising worker not configured (set FUNDRAISING_WORKER_URL and FUNDRAISING_WORKER_SECRET)' });
   }
   const res = await fetch(`${url}${path}`, {
     method: 'POST',
@@ -113,16 +112,16 @@ async function callWorker(path: string, body: unknown): Promise<unknown> {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    return { error: `worker returned ${res.status}`, detail: data };
+    return JSON.stringify({ error: `worker returned ${res.status}`, detail: data });
   }
-  return data;
+  return JSON.stringify(data);
 }
 
 export async function executeFundraisingTool(
   name: string,
   ctx: FundraisingToolContext,
   args: Record<string, unknown>,
-): Promise<unknown> {
+): Promise<string> {
   switch (name) {
     case 'fundraising_outreach':
       return callWorker('/run', {
@@ -160,6 +159,6 @@ export async function executeFundraisingTool(
       });
 
     default:
-      return { error: `unknown fundraising tool: ${name}` };
+      return JSON.stringify({ error: `unknown fundraising tool: ${name}` });
   }
 }

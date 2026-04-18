@@ -9,7 +9,7 @@ create table if not exists public.fundraising_jobs (
   leads_scored int not null default 0,
   leads_enrolled int not null default 0,
   webhooks_received int not null default 0,
-  campaign_id uuid,
+  sequence_id uuid references public.crm_sequences(id) on delete set null,
   error text,
   created_at timestamptz not null default now(),
   completed_at timestamptz
