@@ -1591,9 +1591,10 @@ export default function ChatInterface({
     const channel = supabase
       .channel('fundraising-jobs-notify')
       .on(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
         'postgres_changes' as any,
         { event: 'UPDATE', schema: 'public', table: 'fundraising_jobs', filter: 'status=eq.completed' },
-        (payload: any) => {
+        (payload: { new: Record<string, unknown> }) => {
           const job = payload.new;
           const summary = [
             `✅ **Fundraising pipeline complete!**`,
@@ -1601,7 +1602,7 @@ export default function ChatInterface({
             `The leads are now in your CRM. You can review them in the Leads panel or ask me to filter by tier.`,
           ].join('\n\n');
           const msg: ChatMessage = {
-            id: `fundraising-done-${job.id}`,
+            id: `fundraising-done-${String(job.id ?? Date.now())}`,
             role: 'assistant',
             content: summary,
             created_at: new Date().toISOString(),
