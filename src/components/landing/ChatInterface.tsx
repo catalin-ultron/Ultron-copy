@@ -160,7 +160,8 @@ export default function ChatInterface({ placeholder }: { placeholder?: string })
               onKeyDown={handleKeyDown}
               placeholder={placeholder || "Message Ultron or type / to assign agents"}
               rows={1}
-              className="w-full bg-transparent sm:text-[14px] text-[13px] text-white placeholder-[rgba(255,255,255,0.70)] resize-none outline-none sm:min-h-[32px] min-h-[44px] max-h-[160px] leading-relaxed font-body"
+              style={{ fontSize: "16px" }}
+              className="w-full bg-transparent sm:text-[14px] text-white placeholder-[rgba(255,255,255,0.70)] resize-none outline-none sm:min-h-[32px] min-h-[44px] max-h-[160px] leading-relaxed font-body"
             />
           </div>
 

@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowUp, Eye, EyeOff } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import AuthPageBackground from "@/components/AuthPageBackground";
 
@@ -56,18 +55,13 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="h-screen bg-[#0A0A0A] flex flex-col items-center justify-center px-4 relative overflow-hidden">
+    <div className="h-screen h-[100dvh] bg-[#0A0A0A] flex flex-col items-center justify-end px-4 pb-[10vh] relative overflow-hidden">
       <AuthPageBackground />
 
       <div className="relative z-10 w-full max-w-[440px] sm:max-w-[600px] flex flex-col items-center">
-        {/* Header */}
-        <div className="flex items-center gap-3 sm:gap-5 mb-10 sm:mb-14">
-          <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl flex-shrink-0 sm:hidden" />
-          <Image src="/logo.png" alt="Ultron" width={72} height={72} className="rounded-2xl flex-shrink-0 hidden sm:block" />
-          <h1 className="text-white text-[1.65rem] sm:text-5xl font-semibold whitespace-nowrap" style={{ fontFamily: "Outfit, sans-serif" }}>
-            Log into your account
-          </h1>
-        </div>
+        <h1 className="text-white text-[1.65rem] sm:text-5xl font-semibold whitespace-nowrap mb-8 sm:mb-12" style={{ fontFamily: "Outfit, sans-serif" }}>
+          Log into your account
+        </h1>
 
         {error && (
           <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 mb-5 w-full">

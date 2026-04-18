@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Image from "next/image";
 import { Copy, Check } from "lucide-react";
 import AuthPageBackground from "@/components/AuthPageBackground";
 
@@ -29,17 +28,13 @@ export default function MobileBlocker() {
   }
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-[#0A0A0A] flex flex-col items-center justify-center px-6 overflow-hidden">
+    <div className="fixed inset-0 z-[9999] bg-[#0A0A0A] flex flex-col items-center justify-end pb-[10vh] px-6 overflow-hidden">
       <AuthPageBackground />
 
       <div className="relative z-10 w-full max-w-[400px] flex flex-col items-center">
-        {/* Header — same pattern as auth pages */}
-        <div className="flex items-center gap-3 mb-8">
-          <Image src="/logo.png" alt="Ultron" width={40} height={40} className="rounded-xl flex-shrink-0" />
-          <h1 className="text-white text-[1.65rem] font-semibold whitespace-nowrap" style={{ fontFamily: "Outfit, sans-serif" }}>
-            Built for serious work
-          </h1>
-        </div>
+        <h1 className="text-white text-[1.65rem] font-semibold whitespace-nowrap mb-6" style={{ fontFamily: "Outfit, sans-serif" }}>
+          Built for serious work
+        </h1>
 
         <p className="text-sm text-white/70 leading-relaxed text-center mb-8">
           For the best experience, open Ultron on your desktop. Your account is ready and waiting.

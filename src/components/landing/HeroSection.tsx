@@ -90,7 +90,7 @@ export default function HeroSection({ variant }: { variant: HeroVariant }) {
         </div>
       </nav>
 
-      <section className="relative h-dvh h-screen overflow-hidden bg-[#0C0C0C]">
+      <section className="relative h-screen h-[100dvh] overflow-hidden bg-[#0C0C0C]">
         <div className="absolute inset-0 z-0">
           <ClientOnly fallback={<div className="h-full w-full bg-[#0C0C0C]" />}>
             <Suspense fallback={<div className="h-full w-full bg-[#0C0C0C]" />}>
@@ -99,7 +99,10 @@ export default function HeroSection({ variant }: { variant: HeroVariant }) {
           </ClientOnly>
         </div>
 
-        <div className="absolute inset-x-0 bottom-16 sm:bottom-20 z-10 mx-auto w-[92vw] sm:w-[62vw] max-w-[880px] px-4 sm:px-[1.4vw]">
+        <div
+          className="absolute inset-x-0 z-10 mx-auto w-[92vw] sm:w-[62vw] max-w-[880px] px-4 sm:px-[1.4vw]"
+          style={{ bottom: "max(env(safe-area-inset-bottom, 0px) + 1rem, 5.5rem)" }}
+        >
           <Suspense fallback={<div className="aspect-[1116/549] w-full rounded bg-[#0C0C0C]" />}>
             <ChatInterface placeholder={config.chatPlaceholder} />
           </Suspense>

@@ -7,7 +7,7 @@ export default function Hero() {
     <section
       id='hero'
       aria-labelledby='hero-heading'
-      className='relative flex flex-col items-center overflow-hidden bg-[var(--landing-bg)] pt-[60px] pb-10 lg:pt-[100px] min-h-svh'
+      className='relative overflow-hidden bg-[var(--landing-bg)] h-screen h-[100dvh]'
     >
       <nav className='fixed inset-x-0 top-0 z-50 flex h-[56px] items-center justify-between px-5 text-sm text-white lg:px-20 bg-[var(--landing-bg)]/80 backdrop-blur-sm'>
         <a href='/' aria-label='Ultron home'>
@@ -27,16 +27,16 @@ export default function Hero() {
         specialized skills, and a memory system that gets smarter every run.
       </p>
 
-      <div className='relative z-10 flex flex-col items-center gap-3'>
+      <div className='absolute inset-x-0 top-[88px] lg:top-[140px] z-10 flex flex-col items-center gap-3 px-5'>
         <h1
           id='hero-heading'
-          className='text-balance text-center font-[430] font-season text-[36px] text-white leading-[105%] tracking-[-0.02em] sm:text-[48px] lg:text-[64px]'
+          className='text-balance text-center font-[430] font-season text-[32px] text-white leading-[105%] tracking-[-0.02em] sm:text-[48px] lg:text-[64px]'
         >
           Hire AI Employees.
           <br />
           Scale GTM without scaling headcount.
         </h1>
-        <p className='max-w-[560px] text-balance text-center font-[430] font-season text-[color-mix(in_srgb,var(--landing-text-subtle)_60%,transparent)] text-base leading-[145%] tracking-[0.02em] lg:text-lg'>
+        <p className='max-w-[560px] text-balance text-center font-[430] font-season text-[color-mix(in_srgb,var(--landing-text-subtle)_60%,transparent)] text-sm leading-[145%] tracking-[0.02em] sm:text-base lg:text-lg'>
           Your team is buried in tasks humans should not be doing anymore.
           <span className='hidden lg:inline'>
             {' '}Delegate 50% of GTM work to AI Agents within 6 months.
@@ -44,7 +44,10 @@ export default function Hero() {
         </p>
       </div>
 
-      <div className='relative z-10 mx-auto mt-[3.2vw] w-[78.9vw] px-[1.4vw]'>
+      <div
+        className='absolute inset-x-0 z-10 mx-auto w-[92vw] sm:w-[78.9vw] max-w-[1116px] px-4 sm:px-[1.4vw]'
+        style={{ bottom: 'max(env(safe-area-inset-bottom, 0px) + 1rem, 5.5rem)' }}
+      >
         <Suspense fallback={<div className='aspect-[1116/549] w-full rounded bg-[var(--landing-bg)]' />}>
           <ChatInterface />
         </Suspense>
