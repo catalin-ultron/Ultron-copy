@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowUp } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import AuthPageBackground from "@/components/AuthPageBackground";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -34,26 +35,7 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="h-screen bg-[#0A0A0A] flex flex-col items-center justify-center px-4 relative overflow-hidden">
-      {/* Background video */}
-      <img
-        src="/hero-background.png"
-        alt=""
-        className="sm:hidden absolute inset-0 w-full h-full object-cover"
-      />
-      <video
-        autoPlay
-        muted
-        loop
-        playsInline
-        controls={false}
-        disablePictureInPicture
-        preload="auto"
-        className="hidden sm:block absolute inset-0 w-full h-full object-cover pointer-events-none [&::-webkit-media-controls]:!hidden [&::-webkit-media-controls-enclosure]:!hidden [&::-webkit-media-controls-panel]:!hidden [&::-webkit-media-controls-start-playback-button]:!hidden"
-        style={{ WebkitAppearance: "none" } as React.CSSProperties}
-      >
-        <source src="/hero-background-video.mp4" type="video/mp4" />
-      </video>
-      <div className="absolute inset-0 bg-black/30" />
+      <AuthPageBackground />
 
       <div className="relative z-10 w-full max-w-[440px] sm:max-w-[600px] flex flex-col items-center">
         {sent ? (

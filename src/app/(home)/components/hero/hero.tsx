@@ -7,7 +7,7 @@ export default function Hero() {
     <section
       id='hero'
       aria-labelledby='hero-heading'
-      className='relative flex flex-col items-center overflow-hidden bg-[var(--landing-bg)] pt-[60px] pb-10 lg:pt-[100px]'
+      className='relative flex flex-col items-center overflow-hidden bg-[var(--landing-bg)] pt-[60px] pb-10 lg:pt-[100px] min-h-svh'
     >
       <nav className='fixed inset-x-0 top-0 z-50 flex h-[56px] items-center justify-between px-5 text-sm text-white lg:px-20 bg-[var(--landing-bg)]/80 backdrop-blur-sm'>
         <a href='/' aria-label='Ultron home'>

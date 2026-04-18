@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import { Copy, Check } from "lucide-react";
+import AuthPageBackground from "@/components/AuthPageBackground";
 
 const APP_URL = "app.51ultron.com";
 
@@ -29,13 +30,7 @@ export default function MobileBlocker() {
 
   return (
     <div className="fixed inset-0 z-[9999] bg-[#0A0A0A] flex flex-col items-center justify-center px-6 overflow-hidden">
-      {/* Background — static image only since this is mobile */}
-      <img
-        src="/hero-background.png"
-        alt=""
-        className="absolute inset-0 w-full h-full object-cover"
-      />
-      <div className="absolute inset-0 bg-black/50" />
+      <AuthPageBackground />
 
       <div className="relative z-10 w-full max-w-[400px] flex flex-col items-center">
         {/* Header — same pattern as auth pages */}
