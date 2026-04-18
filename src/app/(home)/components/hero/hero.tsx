@@ -44,10 +44,7 @@ export default function Hero() {
         </p>
       </div>
 
-      <div
-        className='absolute inset-x-0 z-10 mx-auto w-[92vw] sm:w-[78.9vw] max-w-[1116px] px-4 sm:px-[1.4vw]'
-        style={{ bottom: 'max(env(safe-area-inset-bottom, 0px) + 1rem, 5.5rem)' }}
-      >
+      <div className='absolute inset-x-0 z-10 mx-auto w-[92vw] sm:w-[78.9vw] max-w-[1116px] px-4 sm:px-[1.4vw] top-[58%] sm:top-auto sm:bottom-20'>
         <Suspense fallback={<div className='aspect-[1116/549] w-full rounded bg-[var(--landing-bg)]' />}>
           <ChatInterface />
         </Suspense>

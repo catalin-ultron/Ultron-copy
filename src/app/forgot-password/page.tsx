@@ -33,74 +33,82 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="h-screen h-[100dvh] bg-[#0A0A0A] flex flex-col items-center justify-end px-4 pb-[10vh] relative overflow-hidden">
+    <div className="h-screen h-[100dvh] bg-[#0A0A0A] relative overflow-hidden">
       <AuthPageBackground />
 
-      <div className="relative z-10 w-full max-w-[440px] sm:max-w-[600px] flex flex-col items-center">
-        {sent ? (
-          <>
-            <h1 className="text-white text-[1.65rem] sm:text-5xl font-semibold whitespace-nowrap mb-6 sm:mb-8" style={{ fontFamily: "Outfit, sans-serif" }}>
-              Check your email
-            </h1>
+      <div
+        className="absolute left-1/2 -translate-x-1/2 z-10 w-full max-w-[560px] px-4 sm:px-6"
+        style={{ top: "58%" }}
+      >
+        <div className="flex flex-col gap-3">
+          {sent ? (
+            <>
+              <span className="self-start inline-flex items-center px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[12px] sm:text-[13px] text-white/70 font-medium" style={{ fontFamily: "Outfit, sans-serif" }}>
+                Check your email
+              </span>
 
-            <p className="text-base sm:text-lg text-white/70 text-center mb-2">
-              We sent a password reset link to{" "}
-              <span className="text-white font-medium">{email}</span>
-            </p>
+              <p className="text-sm sm:text-base text-white/70 leading-relaxed px-1">
+                We sent a password reset link to{" "}
+                <span className="text-white font-medium">{email}</span>.
+              </p>
 
-            <Link
-              href="/login"
-              className="text-sm sm:text-base text-white/50 hover:text-white/80 transition-colors mt-4"
-            >
-              Back to sign in
-            </Link>
-          </>
-        ) : (
-          <>
-            <h1 className="text-white text-[1.65rem] sm:text-5xl font-semibold whitespace-nowrap mb-8 sm:mb-12" style={{ fontFamily: "Outfit, sans-serif" }}>
-              Reset your password
-            </h1>
-
-            {error && (
-              <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20 mb-5 w-full">
-                <AlertCircle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
-                <p className="text-xs text-red-300">{error}</p>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} className="w-full">
-              <div className="relative bg-[#0c0c0c] rounded-full border border-[#1a1a1a] pl-4 sm:pl-6 pr-2 sm:pr-3 py-2 sm:py-3 flex items-center gap-2">
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="flex-1 bg-transparent text-base text-white placeholder:text-white/50 outline-none"
-                  placeholder="Email"
-                  required
-                  autoFocus
-                />
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white flex items-center justify-center hover:bg-white/90 transition-colors flex-shrink-0 disabled:opacity-40"
+              <div className="flex items-center justify-end mt-1 px-2">
+                <Link
+                  href="/login"
+                  className="text-[13px] text-white/60 hover:text-white/90 transition-colors"
                 >
-                  {loading ? (
-                    <div className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
-                  ) : (
-                    <ArrowUp className="w-4 h-4 text-black" />
-                  )}
-                </button>
+                  <span className="text-white font-medium">Back to sign in</span>
+                </Link>
               </div>
-            </form>
+            </>
+          ) : (
+            <>
+              <span className="self-start inline-flex items-center px-3 py-1 rounded-full bg-white/[0.04] border border-white/[0.08] text-[12px] sm:text-[13px] text-white/70 font-medium" style={{ fontFamily: "Outfit, sans-serif" }}>
+                Reset your password
+              </span>
 
-            <Link
-              href="/login"
-              className="text-sm sm:text-base text-white/50 hover:text-white/80 transition-colors mt-6"
-            >
-              Back to sign in
-            </Link>
-          </>
-        )}
+              {error && (
+                <div className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-red-500/10 border border-red-500/20">
+                  <AlertCircle className="w-3.5 h-3.5 text-red-400 flex-shrink-0" />
+                  <p className="text-xs text-red-300">{error}</p>
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit}>
+                <div className="flex items-center rounded-full border border-[#1a1a1a] bg-[#0c0c0c] p-1 pl-5 gap-2">
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    style={{ fontSize: "16px" }}
+                    className="flex-1 min-w-0 bg-transparent py-2 text-white placeholder:text-white/40 outline-none"
+                    placeholder="Email"
+                    required
+                    autoFocus
+                  />
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="shrink-0 w-10 h-10 rounded-full bg-white hover:bg-white/90 text-black flex items-center justify-center disabled:opacity-40 transition-colors"
+                    aria-label="Send reset link"
+                  >
+                    {loading ? (
+                      <div className="w-3.5 h-3.5 border-2 border-black/30 border-t-black rounded-full animate-spin" />
+                    ) : (
+                      <ArrowUp className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </form>
+
+              <div className="flex items-center justify-end mt-1 px-2">
+                <Link href="/login" className="text-[13px] text-white/60 hover:text-white/90 transition-colors">
+                  <span className="text-white font-medium">Back to sign in</span>
+                </Link>
+              </div>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
