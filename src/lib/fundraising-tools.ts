@@ -4,7 +4,7 @@ export const FUNDRAISING_TOOLS = [
     function: {
       name: 'fundraising_outreach',
       description:
-        'Run the full fundraising autopilot: pull investor leads from LinkedIn and/or Twitter via Apify, score with Gemma, save to CRM, optionally create a campaign and enroll. Returns a job_id for status polling. Use this for the user\'s primary fundraising request.',
+        'ONLY for finding and reaching INVESTORS (VCs, angels, seed funds) to raise a funding round — NOT for customer sales or customer outreach. Runs the full fundraising autopilot: pulls investor leads from LinkedIn and/or Twitter via Apify, scores with Gemma, saves to CRM, optionally creates a sequence and enrolls leads. Leads are written to the CRM automatically via webhook — no further action needed after calling this. Returns a job_id.',
       parameters: {
         type: 'object',
         properties: {
@@ -94,6 +94,25 @@ export interface FundraisingToolContext {
   userId: string;
 }
 
+async function fetchLinkedInCookie(userId: string): Promise<string> {
+  const { createClient } = await import('@supabase/supabase-js');
+  const { decrypt } = await import('@/lib/encryption');
+  const supabase = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  );
+  const { data } = await supabase
+    .from('social_accounts')
+    .select('access_token')
+    .eq('user_id', userId)
+    .eq('provider', 'linkedin_cookie')
+    .eq('provider_account_id', 'li_at')
+    .eq('status', 'active')
+    .single();
+  if (!data?.access_token) return '';
+  try { return decrypt(data.access_token); } catch { return ''; }
+}
+
 async function callWorker(path: string, body: unknown): Promise<string> {
   const url = process.env.FUNDRAISING_WORKER_URL;
   const secret = process.env.FUNDRAISING_WORKER_SECRET;
@@ -121,25 +140,33 @@ export async function executeFundraisingTool(
   args: Record<string, unknown>,
 ): Promise<string> {
   switch (name) {
-    case 'fundraising_outreach':
+    case 'fundraising_outreach': {
+      const liAt = (args.sources as string[]).includes('linkedin')
+        ? await fetchLinkedInCookie(ctx.userId)
+        : '';
       return callWorker('/run', {
         user_id: ctx.userId,
         sources: args.sources,
         linkedin_query: args.linkedin_query,
         twitter_query: args.twitter_query,
+        li_at: liAt,
         max_leads: args.max_leads ?? 50,
         campaign_name: args.campaign_name ?? 'Fundraising Outreach',
         auto_enroll: args.auto_enroll !== false,
       });
+    }
 
-    case 'linkedin_prospector':
+    case 'linkedin_prospector': {
+      const liAt = await fetchLinkedInCookie(ctx.userId);
       return callWorker('/run', {
         user_id: ctx.userId,
         sources: ['linkedin'],
         linkedin_query: args.query,
+        li_at: liAt,
         max_leads: args.max_leads ?? 50,
         auto_enroll: false,
       });
+    }
 
     case 'twitter_angel_scraper':
       return callWorker('/run', {

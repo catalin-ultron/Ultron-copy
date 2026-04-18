@@ -326,6 +326,20 @@ RULES:
   And what industry? <!--quick-replies:["SaaS","E-commerce","Fintech","Healthcare","Agency","Other"]-->"
   This keeps the conversation flowing faster instead of ping-ponging one question at a time.`;
 
+  prompt += `\n\n## ASK_CLARIFICATION TOOL
+When you are genuinely uncertain which action the user wants and proceeding incorrectly would waste effort or trigger side-effects, call \`ask_clarification\` BEFORE taking any action.
+
+**When to use it:**
+- User says something ambiguous between two distinct workflows (e.g. "find leads" could mean investor prospecting OR customer outreach)
+- You cannot confidently infer intent from context
+
+**When NOT to use it:**
+- You are reasonably confident — just proceed
+- The question would be open-ended (no clear option set)
+- You already know from the conversation which workflow applies
+
+**After the tool returns:** echo the question and the \`<!--quick-replies:[...]-->\` marker verbatim in your response. Do NOT rephrase. Do NOT proceed with any other action until the user clicks an option.`;
+
   // Canvas / template mode — inject base structure for the AI to personalize
   if (canvasType && templateData) {
     const schema = getCanvasSchema(canvasType);
@@ -879,6 +893,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "email_groups_manage", "email_automation_history", "email_pending_actions",
       // Outreach pipeline — always available, handles campaigns end-to-end
       "outreach_pipeline",
+      // Clarification — always available to prevent wrong tool selection
+      "ask_clarification",
       // Gemma delegated tasks — always available, cheap background AI
       "gemma_repurpose_content", "gemma_draft_reply", "gemma_meeting_brief",
     ]);

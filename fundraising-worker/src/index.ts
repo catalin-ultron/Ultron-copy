@@ -16,6 +16,9 @@ export default {
       if (url.pathname === '/run' && req.method === 'POST') {
         return await handleRun(req, env);
       }
+      if (url.pathname === '/enrich-emails' && req.method === 'POST') {
+        return await handleEnrichEmails(req, env);
+      }
       const m = url.pathname.match(/^\/webhook\/([^/]+)\/([^/]+)$/);
       if (m && req.method === 'POST') {
         return await handleWebhook(req, env, m[1], m[2]);
@@ -31,12 +34,28 @@ export default {
   },
 };
 
+async function handleEnrichEmails(req: Request, env: Env): Promise<Response> {
+  const body = await req.json() as { user_id: string; lead_ids?: string[] };
+  if (!body.user_id) return Response.json({ error: 'user_id required' }, { status: 400 });
+  const { getLeadsForEnrichment, updateLeadEmail } = await import('./db') as any;
+  const leads = await getLeadsForEnrichment(env, body.user_id, body.lead_ids ?? []);
+  if (!leads.length) return Response.json({ enriched: 0, skipped: 0 });
+  const callbackBase = `${env.WORKER_URL}/webhook/enrich`;
+  await startEmailFinderRun(env, leads.map((l: any) => ({
+    name: l.name,
+    company: l.company,
+    linkedin_url: l.linkedin_url,
+  })), `${callbackBase}/email`);
+  return Response.json({ started: true, count: leads.length });
+}
+
 async function handleRun(req: Request, env: Env): Promise<Response> {
   const body = await req.json() as {
     user_id: string;
     sources: ('linkedin' | 'twitter')[];
     linkedin_query?: string;
     twitter_query?: string;
+    li_at?: string;
     max_leads?: number;
     campaign_name?: string;
     auto_enroll?: boolean;
@@ -60,7 +79,8 @@ async function handleRun(req: Request, env: Env): Promise<Response> {
 
   const starts: Promise<unknown>[] = [];
   if (body.sources.includes('linkedin') && body.linkedin_query) {
-    starts.push(startLinkedInRun(env, body.linkedin_query, body.max_leads ?? 50, `${callbackBase}/linkedin`));
+    const liAt = body.li_at ?? '';
+    starts.push(startLinkedInRun(env, liAt, body.linkedin_query, body.max_leads ?? 50, `${callbackBase}/linkedin`));
   }
   if (body.sources.includes('twitter') && body.twitter_query) {
     starts.push(startTwitterRun(env, body.twitter_query, body.max_leads ?? 50, `${callbackBase}/twitter`));
@@ -118,26 +138,34 @@ async function maybeCompleteJob(env: Env, jobId: string) {
   }
 }
 
+function parseHeadline(headline?: string): { title?: string; company?: string } {
+  if (!headline) return {};
+  // Common patterns: "Title at Company" or "Title @ Company"
+  const m = headline.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
+  if (m) return { title: m[1].trim(), company: m[2].trim() };
+  return { title: headline };
+}
+
 function mapToLead(it: any, source: 'linkedin' | 'twitter') {
   if (source === 'linkedin') {
+    const { title, company } = parseHeadline(it.headline);
     return {
-      name: it.name ?? it.fullName ?? '',
-      title: it.title ?? it.headline,
-      company: it.company ?? it.currentCompany,
-      email: it.email,
-      linkedin_url: it.url ?? it.profileUrl,
-      bio: it.about ?? it.summary,
-      location: it.location,
+      name: it.name ?? '',
+      title: title ?? null,
+      company: company ?? null,
+      email: it.email ?? null,
+      linkedin_url: it.profileUrl ?? null,
+      location: it.location ?? null,
       source,
       raw: it,
     };
   }
   return {
     name: it.name ?? it.displayName ?? it.username ?? '',
-    title: it.bio?.split('\n')[0],
-    twitter_handle: it.username ?? it.handle,
-    bio: it.bio ?? it.description,
-    location: it.location,
+    title: it.bio?.split('\n')[0] ?? null,
+    twitter_handle: it.username ?? it.handle ?? null,
+    bio: it.bio ?? it.description ?? null,
+    location: it.location ?? null,
     source,
     raw: it,
   };

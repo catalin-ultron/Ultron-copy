@@ -22,10 +22,12 @@ async function startActor(env: Env, actorId: string, input: unknown, webhookUrl:
   return await res.json() as { data: { id: string; defaultDatasetId: string } };
 }
 
-export function startLinkedInRun(env: Env, query: string, maxLeads: number, webhookUrl: string) {
+export function startLinkedInRun(env: Env, liAt: string, query: string, maxLeads: number, webhookUrl: string) {
   return startActor(env, LINKEDIN_ACTOR, {
-    searchQuery: query,
-    maxResults: maxLeads,
+    li_at: liAt,
+    queries: [query],
+    max_results_per_query: maxLeads,
+    search_delay: 5000,
   }, webhookUrl);
 }
 

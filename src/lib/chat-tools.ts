@@ -1976,7 +1976,7 @@ export const CHAT_TOOLS = [
     function: {
       name: "outreach_pipeline",
       description:
-        "Manage outreach campaigns and the intelligence pipeline (SOURCE → FILTER → ENRICH → RESEARCH → SYNTHESIZE → ACTIVATE). Create campaigns with ICP criteria, add leads, run pipeline phases, enrich emails, and view results. Use 'save_linkedin_cookie' to store a user's li_at cookie for LinkedIn email enrichment.",
+        "ONLY for customer/prospect outreach — NEVER for investors or fundraising. Manages customer sales campaigns and the intelligence pipeline (SOURCE → FILTER → ENRICH → RESEARCH → SYNTHESIZE → ACTIVATE). Create campaigns with ICP criteria, add leads, run pipeline phases, enrich emails, and view results. Use 'save_linkedin_cookie' to store a user's li_at cookie for LinkedIn email enrichment.",
       parameters: {
         type: "object",
         properties: {
@@ -2113,6 +2113,30 @@ export const CHAT_TOOLS = [
           },
         },
         required: ["meeting_title", "attendees"],
+      },
+    },
+  },
+  // ── Clarification ──
+  {
+    type: 'function' as const,
+    function: {
+      name: 'ask_clarification',
+      description:
+        'Ask the user a clarifying question before taking action. Use this ONLY when you are genuinely uncertain which tool or action the user wants and proceeding incorrectly would waste time or cause side-effects (e.g. you cannot tell if they mean investor outreach vs customer outreach). Provide 2-4 short, mutually-exclusive options. Do NOT use this for open-ended questions — only when a concrete set of options exists.',
+      parameters: {
+        type: 'object',
+        properties: {
+          question: {
+            type: 'string',
+            description: 'The clarifying question to ask the user.',
+          },
+          options: {
+            type: 'array',
+            items: { type: 'string' },
+            description: 'Short option labels (2-5 words each, 2-4 total). The user will click one.',
+          },
+        },
+        required: ['question', 'options'],
       },
     },
   },
@@ -2461,6 +2485,8 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Scraping Twitter angels: "${(args.search_query as string || "").slice(0, 50)}"`;
     case "email_finder":
       return `Finding emails for ${((args.linkedin_urls as unknown[]) || []).length} profiles`;
+    case "ask_clarification":
+      return `Asking: "${(args.question as string || "").slice(0, 60)}"`;
     default:
       return name;
   }
@@ -3961,6 +3987,11 @@ ${progressLine}${githubLine}${contextHandoff}`;
     case "email_finder": {
       if (!ctx) return "Internal error: no database context.";
       return executeFundraisingTool(name, ctx, args);
+    }
+    case "ask_clarification": {
+      const q = (args.question as string) ?? "Can you clarify?";
+      const opts = (args.options as string[]) ?? [];
+      return `${q}\n\n<!--quick-replies:${JSON.stringify(opts)}-->\n\nWait for the user's selection before taking any action.`;
     }
     default:
       return `Unknown tool: ${name}`;

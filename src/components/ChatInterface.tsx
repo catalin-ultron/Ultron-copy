@@ -1586,6 +1586,33 @@ export default function ChatInterface({
     return () => window.removeEventListener("ultron:chat-sessions", onChatSessions);
   }, []);
 
+  // Supabase Realtime — notify when a fundraising job completes
+  useEffect(() => {
+    const channel = supabase
+      .channel('fundraising-jobs-notify')
+      .on(
+        'postgres_changes' as any,
+        { event: 'UPDATE', schema: 'public', table: 'fundraising_jobs', filter: 'status=eq.completed' },
+        (payload: any) => {
+          const job = payload.new;
+          const summary = [
+            `✅ **Fundraising pipeline complete!**`,
+            `Leads pulled: **${job.leads_pulled ?? 0}** · Scored: **${job.leads_scored ?? 0}** · Enrolled: **${job.leads_enrolled ?? 0}**`,
+            `The leads are now in your CRM. You can review them in the Leads panel or ask me to filter by tier.`,
+          ].join('\n\n');
+          const msg: ChatMessage = {
+            id: `fundraising-done-${job.id}`,
+            role: 'assistant',
+            content: summary,
+            created_at: new Date().toISOString(),
+          };
+          setMessages((prev) => [...prev, msg]);
+        },
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
   // scrollLockedRef = true means "user has scrolled up, do NOT auto-scroll"
   // It gets set when the user scrolls up during streaming, and only clears when:
   //  - user manually scrolls back near the bottom, OR
