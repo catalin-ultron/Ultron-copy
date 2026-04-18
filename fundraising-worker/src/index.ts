@@ -1,0 +1,144 @@
+import type { Env, FundraisingJob } from './types';
+import { startLinkedInRun, startTwitterRun, startEmailFinderRun, fetchDataset } from './actors';
+import { scoreInvestorLeads } from './gemma';
+import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence } from './db';
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+
+    if (req.headers.get('x-worker-secret') !== env.WORKER_SECRET &&
+        !url.pathname.startsWith('/webhook/')) {
+      return new Response('unauthorized', { status: 401 });
+    }
+
+    try {
+      if (url.pathname === '/run' && req.method === 'POST') {
+        return await handleRun(req, env);
+      }
+      const m = url.pathname.match(/^\/webhook\/([^/]+)\/([^/]+)$/);
+      if (m && req.method === 'POST') {
+        return await handleWebhook(req, env, m[1], m[2]);
+      }
+      if (url.pathname === '/health') {
+        return Response.json({ ok: true, ts: Date.now() });
+      }
+      return new Response('not found', { status: 404 });
+    } catch (e) {
+      console.error('worker error', e);
+      return Response.json({ error: String((e as Error).message ?? e) }, { status: 500 });
+    }
+  },
+};
+
+async function handleRun(req: Request, env: Env): Promise<Response> {
+  const body = await req.json() as {
+    user_id: string;
+    sources: ('linkedin' | 'twitter')[];
+    linkedin_query?: string;
+    twitter_query?: string;
+    max_leads?: number;
+    campaign_name?: string;
+    auto_enroll?: boolean;
+  };
+
+  if (!body.user_id || !body.sources?.length) {
+    return Response.json({ error: 'user_id and sources required' }, { status: 400 });
+  }
+
+  const job = await createJob(env, {
+    user_id: body.user_id,
+    status: 'running',
+    sources: body.sources,
+    config: body,
+    leads_pulled: 0,
+    leads_scored: 0,
+    leads_enrolled: 0,
+  });
+
+  const callbackBase = `${env.WORKER_URL}/webhook/${job.id}`;
+
+  const starts: Promise<unknown>[] = [];
+  if (body.sources.includes('linkedin') && body.linkedin_query) {
+    starts.push(startLinkedInRun(env, body.linkedin_query, body.max_leads ?? 50, `${callbackBase}/linkedin`));
+  }
+  if (body.sources.includes('twitter') && body.twitter_query) {
+    starts.push(startTwitterRun(env, body.twitter_query, body.max_leads ?? 50, `${callbackBase}/twitter`));
+  }
+  await Promise.all(starts);
+
+  return Response.json({ job_id: job.id, status: 'running' });
+}
+
+async function handleWebhook(req: Request, env: Env, jobId: string, step: string): Promise<Response> {
+  const job = await getJob(env, jobId);
+  if (!job) return new Response('job not found', { status: 404 });
+
+  const payload = await req.json() as { resource?: { defaultDatasetId?: string; status?: string } };
+  const datasetId = payload?.resource?.defaultDatasetId;
+  if (!datasetId) return Response.json({ skipped: 'no dataset' });
+
+  if (step === 'linkedin' || step === 'twitter') {
+    const items = await fetchDataset(env, datasetId);
+    const source = step as 'linkedin' | 'twitter';
+    const leads = items.map((it: any) => mapToLead(it, source));
+
+    const scored = await scoreInvestorLeads(env, leads);
+    const saved = await saveLeadsToCRM(env, job.user_id, scored);
+
+    const cfg = job.config as any;
+    const newPulled = (job.leads_pulled ?? 0) + items.length;
+    const newScored = (job.leads_scored ?? 0) + scored.length;
+    await updateJob(env, jobId, { leads_pulled: newPulled, leads_scored: newScored });
+
+    if (cfg?.auto_enroll && saved.length) {
+      const sequence = await createFundraisingSequence(env, job.user_id, cfg.campaign_name ?? 'Fundraising Outreach');
+      const enrolled = await enrollLeadsInSequence(env, job.user_id, sequence.id, saved.map(l => l.id));
+      await updateJob(env, jobId, {
+        leads_enrolled: (job.leads_enrolled ?? 0) + enrolled,
+        sequence_id: sequence.id,
+      });
+    }
+
+    await maybeCompleteJob(env, jobId);
+  }
+
+  return Response.json({ ok: true });
+}
+
+async function maybeCompleteJob(env: Env, jobId: string) {
+  const j = await getJob(env, jobId);
+  if (!j) return;
+  const cfg = j.config as any;
+  const expected = (cfg?.sources ?? []).length;
+  if ((j.webhooks_received ?? 0) + 1 >= expected) {
+    await updateJob(env, jobId, { status: 'completed', completed_at: new Date().toISOString() });
+  } else {
+    await updateJob(env, jobId, { webhooks_received: (j.webhooks_received ?? 0) + 1 });
+  }
+}
+
+function mapToLead(it: any, source: 'linkedin' | 'twitter') {
+  if (source === 'linkedin') {
+    return {
+      name: it.name ?? it.fullName ?? '',
+      title: it.title ?? it.headline,
+      company: it.company ?? it.currentCompany,
+      email: it.email,
+      linkedin_url: it.url ?? it.profileUrl,
+      bio: it.about ?? it.summary,
+      location: it.location,
+      source,
+      raw: it,
+    };
+  }
+  return {
+    name: it.name ?? it.displayName ?? it.username ?? '',
+    title: it.bio?.split('\n')[0],
+    twitter_handle: it.username ?? it.handle,
+    bio: it.bio ?? it.description,
+    location: it.location,
+    source,
+    raw: it,
+  };
+}
