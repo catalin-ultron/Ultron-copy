@@ -1,4 +1,3 @@
-import { martianMono } from '@/app/fonts/martian-mono'
 import { FooterCTA } from '@/app/(home)/components/footer/footer-cta'
 import {
   Collaboration,
@@ -14,7 +13,7 @@ export const revalidate = 3600
 
 export default function Page() {
   return (
-    <div className={`${martianMono.variable} min-h-screen bg-[var(--landing-bg)]`}>
+    <div className="min-h-screen bg-[var(--landing-bg)]">
       <StructuredData />
       <Hero />
       <main>
