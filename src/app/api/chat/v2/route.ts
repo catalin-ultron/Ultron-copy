@@ -894,6 +894,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       n8n: ["n8n_list_workflows", "n8n_trigger_workflow", "n8n_manage_workflow", "n8n_get_executions"],
       calendar: ["calendly_list_event_types", "calendly_list_events", "calendly_get_event_details", "calendly_create_link", "calendly_cancel_event", "gcal_list_events", "gcal_create_event", "gcal_delete_event"],
       notion: ["notion_action"],
+      fundraising: ["fundraising_outreach", "linkedin_prospector", "twitter_angel_scraper", "email_finder"],
     };
 
     // Category trigger keywords — if message contains any, include that category
@@ -907,6 +908,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       n8n: /n8n|workflow|automat(?!.*content)|trigger.*workflow/i,
       calendar: /calendly|calendar|event|meeting|schedule(?!.*post)|booking|gcal|google.*cal/i,
       notion: /notion|wiki|page.*note|database.*notion/i,
+      fundraising: /fundrais|investor|angel.*investor|raise.*round|seed.*round|series.*[abc]|vc\b|venture.*capital|pitch.*deck|linkedin.*prospect|twitter.*angel|find.*investor|investor.*outreach|capital.*raise/i,
     };
 
     // Integration-level gate: only include integration tools if that integration is enabled
