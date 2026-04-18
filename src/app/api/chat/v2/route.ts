@@ -340,6 +340,19 @@ When you are genuinely uncertain which action the user wants and proceeding inco
 
 **After the tool returns:** echo the question and the \`<!--quick-replies:[...]-->\` marker verbatim in your response. Do NOT rephrase. Do NOT proceed with any other action until the user clicks an option.`;
 
+  prompt += `\n\n## LINKEDIN SCRAPING — li_at COOKIE FLOW
+When \`linkedin_prospector\` or \`fundraising_outreach\` (with linkedin source) returns \`linkedin_cookie_missing\`:
+1. Tell the user their LinkedIn session cookie is needed for scraping (it's separate from the LinkedIn social posting integration).
+2. Give them these exact steps:
+   - Go to **linkedin.com** (make sure you're logged in)
+   - Press **F12** → **Application** tab → **Cookies** → **linkedin.com**
+   - Find the cookie named **\`li_at\`** → copy its value
+3. Ask them to paste it directly in the chat.
+4. When they paste it, immediately call \`outreach_pipeline\` with \`action="save_linkedin_cookie"\` and \`li_at=[pasted value]\`.
+5. After saving, confirm it's saved and automatically retry the original scraping request.
+
+The cookie lasts weeks to months. Once saved, all future requests just work — no need to ask again.`;
+
   // Canvas / template mode — inject base structure for the AI to personalize
   if (canvasType && templateData) {
     const schema = getCanvasSchema(canvasType);
@@ -895,6 +908,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "outreach_pipeline",
       // Clarification — always available to prevent wrong tool selection
       "ask_clarification",
+      // Job status check — always available so user can ask "are the leads in yet?"
+      "check_fundraising_job",
       // Gemma delegated tasks — always available, cheap background AI
       "gemma_repurpose_content", "gemma_draft_reply", "gemma_meeting_brief",
     ]);
@@ -910,7 +925,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       n8n: ["n8n_list_workflows", "n8n_trigger_workflow", "n8n_manage_workflow", "n8n_get_executions"],
       calendar: ["calendly_list_event_types", "calendly_list_events", "calendly_get_event_details", "calendly_create_link", "calendly_cancel_event", "gcal_list_events", "gcal_create_event", "gcal_delete_event"],
       notion: ["notion_action"],
-      fundraising: ["fundraising_outreach", "linkedin_prospector", "twitter_angel_scraper", "email_finder"],
+      fundraising: ["fundraising_outreach", "linkedin_prospector", "twitter_angel_scraper", "email_finder", "check_fundraising_job"],
     };
 
     // Category trigger keywords — if message contains any, include that category

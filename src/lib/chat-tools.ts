@@ -2485,6 +2485,8 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Scraping Twitter angels: "${(args.search_query as string || "").slice(0, 50)}"`;
     case "email_finder":
       return `Finding emails for ${((args.linkedin_urls as unknown[]) || []).length} profiles`;
+    case "check_fundraising_job":
+      return `Checking fundraising job status...`;
     case "ask_clarification":
       return `Asking: "${(args.question as string || "").slice(0, 60)}"`;
     default:
@@ -3984,7 +3986,8 @@ ${progressLine}${githubLine}${contextHandoff}`;
     case "fundraising_outreach":
     case "linkedin_prospector":
     case "twitter_angel_scraper":
-    case "email_finder": {
+    case "email_finder":
+    case "check_fundraising_job": {
       if (!ctx) return "Internal error: no database context.";
       return executeFundraisingTool(name, ctx, args);
     }
