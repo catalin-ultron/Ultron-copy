@@ -1,7 +1,7 @@
 import type { Env, FundraisingJob } from './types';
 import { startLinkedInRun, startTwitterRun, startEmailFinderRun, fetchDataset } from './actors';
 import { scoreInvestorLeads } from './gemma';
-import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence } from './db';
+import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence, getLeadsForEnrichment } from './db';
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -37,14 +37,15 @@ export default {
 async function handleEnrichEmails(req: Request, env: Env): Promise<Response> {
   const body = await req.json() as { user_id: string; lead_ids?: string[] };
   if (!body.user_id) return Response.json({ error: 'user_id required' }, { status: 400 });
-  const { getLeadsForEnrichment, updateLeadEmail } = await import('./db') as any;
   const leads = await getLeadsForEnrichment(env, body.user_id, body.lead_ids ?? []);
-  if (!leads.length) return Response.json({ enriched: 0, skipped: 0 });
+  if (!leads.length) return Response.json({ enriched: 0, skipped: 0, reason: 'no leads with linkedin_url found' });
   const callbackBase = `${env.WORKER_URL}/webhook/enrich`;
+  // Actor expects profileUrl (its own field name) not linkedin_url
   await startEmailFinderRun(env, leads.map((l: any) => ({
     name: l.name,
-    company: l.company,
-    linkedin_url: l.linkedin_url,
+    company: l.company ?? null,
+    profileUrl: l.linkedin_url,   // actor field name
+    linkedin_url: l.linkedin_url, // belt-and-suspenders
   })), `${callbackBase}/email`);
   return Response.json({ started: true, count: leads.length });
 }

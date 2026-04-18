@@ -1601,6 +1601,7 @@ export default function ChatInterface({
             `Leads pulled: **${job.leads_pulled ?? 0}** · Scored: **${job.leads_scored ?? 0}** · Enrolled: **${job.leads_enrolled ?? 0}**`,
             `The leads are now in your CRM. You can review them in the Leads panel or ask me to filter by tier.`,
           ].join('\n\n');
+          const convId = effectiveConversationIdRef.current;
           const msg: ChatMessage = {
             id: `fundraising-done-${String(job.id ?? Date.now())}`,
             role: 'assistant',
@@ -1608,6 +1609,14 @@ export default function ChatInterface({
             created_at: new Date().toISOString(),
           };
           setMessages((prev) => [...prev, msg]);
+          // Persist so it survives refresh
+          if (convId) {
+            supabase.from('messages').insert({
+              conversation_id: convId,
+              role: 'assistant',
+              content: summary,
+            }).then(() => {/* fire-and-forget */});
+          }
         },
       )
       .subscribe();

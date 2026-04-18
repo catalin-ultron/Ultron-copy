@@ -83,3 +83,16 @@ export async function enrollLeadsInSequence(env: Env, userId: string, sequenceId
   await sb(env, 'crm_sequence_enrollments', { method: 'POST', body: JSON.stringify(rows) });
   return leadIds.length;
 }
+
+export async function getLeadsForEnrichment(
+  env: Env,
+  userId: string,
+  leadIds: string[],
+): Promise<{ id: string; name: string; company?: string; linkedin_url?: string }[]> {
+  // Only fetch leads that have a linkedin_url — actor cannot find emails without it
+  const filter = leadIds.length
+    ? `user_id=eq.${userId}&id=in.(${leadIds.join(',')})&email=is.null&linkedin_url=not.is.null`
+    : `user_id=eq.${userId}&email=is.null&linkedin_url=not.is.null`;
+  const res = await sb(env, `leads?${filter}&select=id,name,company,linkedin_url`, { method: 'GET' });
+  return await res.json() as { id: string; name: string; company?: string; linkedin_url?: string }[];
+}
