@@ -1586,8 +1586,6 @@ export default function ChatInterface({
     return () => window.removeEventListener("ultron:chat-sessions", onChatSessions);
   }, []);
 
-<<<<<<< Updated upstream
-=======
   // Supabase Realtime — notify when a fundraising job completes or fails
   useEffect(() => {
     const handleJobUpdate = (payload: { new: Record<string, unknown> }) => {
@@ -1657,7 +1655,6 @@ export default function ChatInterface({
     return () => { supabase.removeChannel(channel); };
   }, []);
 
->>>>>>> Stashed changes
   // scrollLockedRef = true means "user has scrolled up, do NOT auto-scroll"
   // It gets set when the user scrolls up during streaming, and only clears when:
   //  - user manually scrolls back near the bottom, OR
