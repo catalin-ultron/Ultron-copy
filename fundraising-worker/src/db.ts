@@ -88,21 +88,34 @@ export async function updateLeadEmail(
   env: Env,
   userId: string,
   linkedinUrl: string,
-  email: string,
+  email: string | null,
   verified: boolean,
   verificationMethod: string,
+  personalEmail: string | null = null,
+  personalEmailMethod: string = 'unknown',
 ): Promise<void> {
-  const patch = {
-    email,
+  const filter = `leads?user_id=eq.${userId}&linkedin_url=eq.${encodeURIComponent(linkedinUrl)}`;
+
+  // Fetch existing enrichment_data so we don't overwrite apify_raw etc.
+  const fetchRes = await sb(env, `${filter}&select=enrichment_data`, { method: 'GET' });
+  const rows = await fetchRes.json() as { enrichment_data: Record<string, unknown> | null }[];
+  const existing = rows[0]?.enrichment_data ?? {};
+
+  const patch: Record<string, unknown> = {
     enrichment_data: {
-      email_verified: verified,
-      email_verification_method: verificationMethod,
+      ...existing,
+      ...(email ? { email_verified: verified, email_verification_method: verificationMethod } : {}),
+      ...(personalEmail ? { personal_email_method: personalEmailMethod } : {}),
     },
   };
-  await sb(env, `leads?user_id=eq.${userId}&linkedin_url=eq.${encodeURIComponent(linkedinUrl)}&email=is.null`, {
-    method: 'PATCH',
-    body: JSON.stringify(patch),
-  });
+  if (email) patch.email = email;
+  if (personalEmail) patch.personal_email = personalEmail;
+
+  const urlFilter = email
+    ? `${filter}&email=is.null`
+    : filter;
+
+  await sb(env, urlFilter, { method: 'PATCH', body: JSON.stringify(patch) });
 }
 
 export async function getLeadsForEnrichment(

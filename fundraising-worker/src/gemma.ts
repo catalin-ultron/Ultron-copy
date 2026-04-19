@@ -1,6 +1,6 @@
 import type { Env, FundraisingLead } from './types';
 
-const GEMMA_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const GEMMA_MODEL = '@cf/google/gemma-3-12b-it';
 
 const SYSTEM = `You are an investor lead qualifier. Given an investor lead, return JSON:
 {"score": 0-100, "tier": "A"|"B"|"C"|"D", "reason": "<= 12 words"}
@@ -34,11 +34,11 @@ async function scoreOne(env: Env, lead: FundraisingLead): Promise<FundraisingLea
         { role: 'system', content: SYSTEM },
         { role: 'user', content: profile },
       ],
-      max_tokens: 120,
+      max_tokens: 500,
       temperature: 0.2,
-    }) as { response?: string };
+    }) as any;
 
-    const raw = res.response ?? '';
+    const raw: string = res?.response ?? res?.choices?.[0]?.message?.content ?? '';
     const json = raw.match(/\{[\s\S]*?\}/)?.[0];
     if (!json) return { ...lead, score: 0, tier: 'D', score_reason: 'no parse' };
     const parsed = JSON.parse(json) as { score: number; tier: 'A'|'B'|'C'|'D'; reason: string };

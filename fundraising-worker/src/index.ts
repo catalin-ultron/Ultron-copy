@@ -44,8 +44,9 @@ export default {
 };
 
 async function handleEnrichEmails(req: Request, env: Env): Promise<Response> {
-  const body = await req.json() as { user_id: string; lead_ids?: string[]; li_at?: string };
+  const body = await req.json() as { user_id: string; lead_ids?: string[]; li_at?: string; email_mode?: 'professional' | 'personal' | 'both' };
   if (!body.user_id) return Response.json({ error: 'user_id required' }, { status: 400 });
+  const emailMode = body.email_mode ?? 'professional';
   const liAt = body.li_at ?? '';
   const leads = await getLeadsForEnrichment(env, body.user_id, body.lead_ids ?? []);
   if (!leads.length) return Response.json({ enriched: 0, skipped: 0, reason: 'no leads with linkedin_url found' });
@@ -66,7 +67,7 @@ async function handleEnrichEmails(req: Request, env: Env): Promise<Response> {
     headline: l.headline ?? null,
     profileUrl: l.linkedin_url,
     linkedin_url: l.linkedin_url,
-  })), `${env.WORKER_URL}/webhook/enrich/${job.id}/email`);
+  })), `${env.WORKER_URL}/webhook/enrich/${job.id}/email`, emailMode);
 
   return Response.json({ started: true, count: leads.length, job_id: job.id });
 }
@@ -86,11 +87,20 @@ async function handleEnrichWebhook(req: Request, env: Env, jobId: string): Promi
     return Response.json({ ok: true, error: 'li_at_expired' });
   }
 
-  const found = items.filter((it: any) => it.found && it.email);
+  const found = items.filter((it: any) => (it.found && it.email) || it.personal_email);
 
   for (const item of found) {
     if (item.linkedin_url) {
-      await updateLeadEmail(env, job.user_id, item.linkedin_url, item.email, item.verified ?? false, item.verification_method ?? 'unknown');
+      await updateLeadEmail(
+        env,
+        job.user_id,
+        item.linkedin_url,
+        item.email ?? null,
+        item.verified ?? false,
+        item.verification_method ?? 'unknown',
+        item.personal_email ?? null,
+        item.personal_email_method ?? 'unknown',
+      );
     }
   }
 
