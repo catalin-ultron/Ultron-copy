@@ -83,3 +83,36 @@ export async function enrollLeadsInSequence(env: Env, userId: string, sequenceId
   await sb(env, 'crm_sequence_enrollments', { method: 'POST', body: JSON.stringify(rows) });
   return leadIds.length;
 }
+
+export async function updateLeadEmail(
+  env: Env,
+  userId: string,
+  linkedinUrl: string,
+  email: string,
+  verified: boolean,
+  verificationMethod: string,
+): Promise<void> {
+  const patch = {
+    email,
+    enrichment_data: {
+      email_verified: verified,
+      email_verification_method: verificationMethod,
+    },
+  };
+  await sb(env, `leads?user_id=eq.${userId}&linkedin_url=eq.${encodeURIComponent(linkedinUrl)}&email=is.null`, {
+    method: 'PATCH',
+    body: JSON.stringify(patch),
+  });
+}
+
+export async function getLeadsForEnrichment(
+  env: Env,
+  userId: string,
+  leadIds: string[],
+): Promise<{ id: string; name: string; company?: string; linkedin_url?: string }[]> {
+  const filter = leadIds.length
+    ? `user_id=eq.${userId}&id=in.(${leadIds.join(',')})&email=is.null&linkedin_url=not.is.null`
+    : `user_id=eq.${userId}&email=is.null&linkedin_url=not.is.null`;
+  const res = await sb(env, `leads?${filter}&select=id,name,company,linkedin_url`, { method: 'GET' });
+  return await res.json() as { id: string; name: string; company?: string; linkedin_url?: string }[];
+}

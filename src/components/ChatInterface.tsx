@@ -1586,6 +1586,78 @@ export default function ChatInterface({
     return () => window.removeEventListener("ultron:chat-sessions", onChatSessions);
   }, []);
 
+<<<<<<< Updated upstream
+=======
+  // Supabase Realtime — notify when a fundraising job completes or fails
+  useEffect(() => {
+    const handleJobUpdate = (payload: { new: Record<string, unknown> }) => {
+      const job = payload.new;
+      const sources = Array.isArray(job.sources) ? job.sources : [];
+      const isEmailJob = sources.includes('email') && sources.length === 1;
+
+      let summary: string;
+      if (job.status === 'failed') {
+        if (job.error === 'li_at_expired') {
+          summary = [
+            `🔑 **LinkedIn session expired**`,
+            `Your \`li_at\` cookie has expired. To refresh it:`,
+            `1. Go to **linkedin.com** and make sure you're logged in\n2. Open DevTools (F12) → Application → Cookies → **www.linkedin.com**\n3. Copy the **\`li_at\`** value\n4. Tell me: **"save my LinkedIn cookie: [paste value here]"**`,
+          ].join('\n\n');
+        } else {
+          summary = isEmailJob
+            ? `❌ **Email enrichment failed**\n\n${String(job.error ?? 'Unknown error')}`
+            : `❌ **Fundraising pipeline failed**\n\n${String(job.error ?? 'Unknown error')}`;
+        }
+      } else {
+        summary = isEmailJob
+          ? [
+              `✅ **Email enrichment complete!**`,
+              `Emails found: **${job.leads_enrolled ?? 0}** out of **${job.leads_pulled ?? 0}** leads processed.`,
+              `Updated leads are now in your CRM with email addresses and verification status.`,
+            ].join('\n\n')
+          : [
+              `✅ **Fundraising pipeline complete!**`,
+              `Leads pulled: **${job.leads_pulled ?? 0}** · Scored: **${job.leads_scored ?? 0}** · Enrolled: **${job.leads_enrolled ?? 0}**`,
+              `The leads are now in your CRM. You can review them in the Leads panel or ask me to filter by tier.`,
+            ].join('\n\n');
+      }
+
+      const convId = effectiveConversationIdRef.current;
+      const msg: ChatMessage = {
+        id: `fundraising-done-${String(job.id ?? Date.now())}`,
+        role: 'assistant',
+        content: summary,
+        created_at: new Date().toISOString(),
+      };
+      setMessages((prev) => [...prev, msg]);
+      if (convId) {
+        supabase.from('messages').insert({
+          conversation_id: convId,
+          role: 'assistant',
+          content: summary,
+        }).then(() => {/* fire-and-forget */});
+      }
+    };
+
+    const channel = supabase
+      .channel('fundraising-jobs-notify')
+      .on(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        'postgres_changes' as any,
+        { event: 'UPDATE', schema: 'public', table: 'fundraising_jobs', filter: 'status=eq.completed' },
+        handleJobUpdate,
+      )
+      .on(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        'postgres_changes' as any,
+        { event: 'UPDATE', schema: 'public', table: 'fundraising_jobs', filter: 'status=eq.failed' },
+        handleJobUpdate,
+      )
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, []);
+
+>>>>>>> Stashed changes
   // scrollLockedRef = true means "user has scrolled up, do NOT auto-scroll"
   // It gets set when the user scrolls up during streaming, and only clears when:
   //  - user manually scrolls back near the bottom, OR
