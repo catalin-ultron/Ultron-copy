@@ -111,7 +111,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Specter Cold Outreach Campaign",
     category: "lead-gen",
     description:
-      "Use when the user wants to run a cold outreach campaign — research prospects and craft personalized cold email sequences. Triggered by '/specter' cold outreach sequence.",
+      "Use when the user wants to run a cold outreach campaign — research prospects and craft personalized cold email sequences. Triggered by '/specter' cold outreach sequence. Do NOT use for investor or fundraising outreach — use fundraising_outreach for that.",
     tools: ["web_search", "web_search_multiple", "scrape_url", "search_people", "search_companies", "enrich_lead", "lookup_leads", "search_memory", "get_company_profile", "save_lead", "save_content", "save_memory"],
     model: "sonnet",
     maxTurns: 12,
@@ -122,7 +122,7 @@ export const SKILL_MANIFEST: SkillMeta[] = [
     name: "Specter Lead Research & Enrichment",
     category: "lead-gen",
     description:
-      "Use when the user wants to find and enrich decision-makers at target companies, or build a qualified prospect list. Triggered by '/specter' lead research sequence.",
+      "Use when the user wants to find and enrich decision-makers at target companies, or build a qualified prospect list. Triggered by '/specter' lead research sequence. Do NOT use for investor, VC, angel, or fundraising research — use fundraising_outreach for that.",
     tools: ["web_search", "web_search_multiple", "scrape_url", "search_people", "search_companies", "enrich_lead", "lookup_leads", "search_memory", "get_company_profile", "save_lead", "save_memory"],
     model: "sonnet",
     maxTurns: 10,

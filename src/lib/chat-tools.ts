@@ -8015,7 +8015,11 @@ async function outreachPipelineTool(
         .single();
 
       if (!data) return "No LinkedIn cookie stored. Ask the user to provide their li_at cookie so email enrichment can work. They can find it in browser DevTools → Application → Cookies → linkedin.com → li_at.";
-      return `LinkedIn cookie is stored (last updated: ${data.updated_at}). Email enrichment is ready.`;
+      const daysAgo = Math.floor((Date.now() - new Date(data.updated_at).getTime()) / (1000 * 60 * 60 * 24));
+      if (daysAgo > 14) {
+        return `⚠️ LinkedIn cookie may be stale (saved ${daysAgo} days ago — last updated: ${data.updated_at}). LinkedIn session cookies expire after 1-4 weeks. Ask the user to refresh it: go to linkedin.com → DevTools (F12) → Application → Cookies → linkedin.com → copy the li_at value → paste it here.`;
+      }
+      return `LinkedIn cookie is stored (saved ${daysAgo} days ago, last updated: ${data.updated_at}). Email enrichment is ready.`;
     }
 
     default:

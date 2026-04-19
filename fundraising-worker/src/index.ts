@@ -181,14 +181,22 @@ async function handleWebhook(req: Request, env: Env, jobId: string, step: string
 }
 
 async function maybeCompleteJob(env: Env, jobId: string) {
-  const j = await getJob(env, jobId);
-  if (!j) return;
-  const cfg = j.config as any;
-  const expected = (cfg?.sources ?? []).length;
-  if ((j.webhooks_received ?? 0) + 1 >= expected) {
-    await updateJob(env, jobId, { status: 'completed', completed_at: new Date().toISOString() });
-  } else {
-    await updateJob(env, jobId, { webhooks_received: (j.webhooks_received ?? 0) + 1 });
+  // Atomic increment via RPC to avoid race condition when multiple webhooks arrive simultaneously
+  try {
+    const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/fundraising_job_tick`, {
+      method: 'POST',
+      headers: {
+        'apikey': env.SUPABASE_SERVICE_KEY,
+        'authorization': `Bearer ${env.SUPABASE_SERVICE_KEY}`,
+        'content-type': 'application/json',
+      },
+      body: JSON.stringify({ p_job_id: jobId }),
+    });
+    if (!res.ok) {
+      console.error('fundraising_job_tick RPC failed:', res.status, await res.text());
+    }
+  } catch (e) {
+    console.error('fundraising_job_tick error:', e);
   }
 }
 

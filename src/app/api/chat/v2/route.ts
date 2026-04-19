@@ -351,7 +351,13 @@ When \`linkedin_prospector\` or \`fundraising_outreach\` (with linkedin source) 
 4. When they paste it, immediately call \`outreach_pipeline\` with \`action="save_linkedin_cookie"\` and \`li_at=[pasted value]\`.
 5. After saving, confirm it's saved and automatically retry the original scraping request.
 
-The cookie lasts weeks to months. Once saved, all future requests just work — no need to ask again.`;
+The cookie lasts weeks to months. Once saved, all future requests just work — no need to ask again.
+
+## LINKEDIN li_at COOKIE SAVE RULE
+If the user's message contains what appears to be a li_at value (long alphanumeric string, typically starting with AQ), ALWAYS call \`outreach_pipeline\` with \`action="save_linkedin_cookie"\` and \`li_at=<the value>\` BEFORE doing anything else. Never acknowledge receipt of a cookie without calling save_linkedin_cookie first. Do not call check_linkedin_cookie in response to receiving a new value — save it immediately.
+
+## INVESTOR RESEARCH — ROUTING RULE
+For any investor, VC, angel, seed, fundraising, or capital-raise research/outreach task: ALWAYS use \`fundraising_outreach\`, \`linkedin_prospector\`, or \`twitter_angel_scraper\` tools directly. NEVER use \`run_skill\` with specter-lead-research or specter-cold-outreach for investor tasks — those skills are for customer/B2B sales only.`;
 
   // Canvas / template mode — inject base structure for the AI to personalize
   if (canvasType && templateData) {

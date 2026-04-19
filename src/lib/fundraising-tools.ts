@@ -232,11 +232,18 @@ export async function executeFundraisingTool(
       );
       const { data, error } = await supabase
         .from('fundraising_jobs')
-        .select('id,status,sources,leads_pulled,leads_scored,leads_enrolled,error,created_at,completed_at')
+        .select('id,status,sources,leads_pulled,leads_scored,leads_enrolled,error,created_at,completed_at,webhooks_received')
         .eq('id', args.job_id as string)
         .eq('user_id', ctx.userId)
         .single();
       if (error || !data) return JSON.stringify({ error: 'Job not found or access denied.' });
+      // Detect stuck jobs: still running after 30 minutes
+      if (data.status === 'running' && data.created_at) {
+        const ageMinutes = (Date.now() - new Date(data.created_at).getTime()) / 60000;
+        if (ageMinutes > 30) {
+          return JSON.stringify({ ...data, status: 'timed_out', _note: 'Job has been running for over 30 minutes with no completion — likely stuck due to a webhook delivery failure. Start a new job.' });
+        }
+      }
       return JSON.stringify(data);
     }
 
