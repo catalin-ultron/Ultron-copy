@@ -145,26 +145,6 @@ services:
       "
     mem_limit: 128m
 
-  # ── GHunt Gmail Verification Service ────────────────────────────────────
-  # Verifies Gmail address existence via Google's gxlu + people-pa endpoints.
-  # Rotates across 5 burner accounts. Called by Apify email-finder actor.
-  ghunt:
-    build: ./ghunt
-    container_name: ultron-ghunt
-    restart: unless-stopped
-    ports:
-      - "3012:3012"
-    env_file: .env.mcp
-    environment:
-      - GHUNT_BURNERS=${GHUNT_BURNERS}
-      - VERIFY_SECRET=${GHUNT_VERIFY_SECRET}
-    mem_limit: 256m
-    healthcheck:
-      test: ["CMD", "curl", "-sf", "http://localhost:3012/health"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-
   # ── Existing: Cron Bridge (already running on Hetzner) ──────────────────
   # Uncomment if you want to containerize the cron bridge too.
   # cron-bridge:
