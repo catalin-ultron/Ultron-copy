@@ -63,6 +63,7 @@ async function handleEnrichEmails(req: Request, env: Env): Promise<Response> {
   await startEmailFinderRun(env, liAt, leads.map((l: any) => ({
     name: l.name,
     company: l.company ?? null,
+    headline: l.headline ?? null,
     profileUrl: l.linkedin_url,
     linkedin_url: l.linkedin_url,
   })), `${env.WORKER_URL}/webhook/enrich/${job.id}/email`);
@@ -207,9 +208,10 @@ async function maybeCompleteJob(env: Env, jobId: string) {
 
 function parseHeadline(headline?: string): { title?: string; company?: string } {
   if (!headline) return {};
-  // Common patterns: "Title at Company" or "Title @ Company"
-  const m = headline.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
+  const m = headline.match(/^(.+?)\s+(?:at|@)\s+(.+?)(?:\s+\|.+)?$/i);
   if (m) return { title: m[1].trim(), company: m[2].trim() };
+  const parts = headline.split(' | ');
+  if (parts.length > 1) return { title: parts[0].trim(), company: parts[1].trim() };
   return { title: headline };
 }
 

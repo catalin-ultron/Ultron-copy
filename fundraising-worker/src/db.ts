@@ -109,11 +109,15 @@ export async function getLeadsForEnrichment(
   env: Env,
   userId: string,
   leadIds: string[],
-): Promise<{ id: string; name: string; company?: string; linkedin_url?: string }[]> {
+): Promise<{ id: string; name: string; company?: string; linkedin_url?: string; headline?: string }[]> {
   // Only fetch leads that have a linkedin_url — actor cannot find emails without it
   const filter = leadIds.length
     ? `user_id=eq.${userId}&id=in.(${leadIds.join(',')})&email=is.null&linkedin_url=not.is.null`
     : `user_id=eq.${userId}&email=is.null&linkedin_url=not.is.null`;
-  const res = await sb(env, `leads?${filter}&select=id,name,company,linkedin_url`, { method: 'GET' });
-  return await res.json() as { id: string; name: string; company?: string; linkedin_url?: string }[];
+  const res = await sb(env, `leads?${filter}&select=id,name,company,linkedin_url,enrichment_data`, { method: 'GET' });
+  const rows = await res.json() as { id: string; name: string; company?: string; linkedin_url?: string; enrichment_data?: any }[];
+  return rows.map(r => ({
+    ...r,
+    headline: r.enrichment_data?.apify_raw?.headline ?? undefined,
+  }));
 }
