@@ -1,0 +1,84 @@
+{
+  "actorSpecification": 1,
+  "name": "ultron-enrich-email",
+  "version": "1.0",
+  "buildTag": "latest",
+  "input": {
+    "schemaVersion": 1,
+    "title": "LinkedIn Email Finder Input",
+    "type": "object",
+    "properties": {
+      "urls": {
+        "title": "LinkedIn Profile URLs",
+        "description": "Array of LinkedIn profile URLs to enrich",
+        "type": "array",
+        "editor": "json",
+        "items": {
+          "type": "string"
+        }
+      },
+      "leads": {
+        "title": "Pre-enriched leads",
+        "description": "Array of lead objects with name, headline, profileUrl",
+        "type": "array",
+        "editor": "json",
+        "items": {
+          "type": "object"
+        }
+      },
+      "linkedin_dataset_id": {
+        "title": "Apify Dataset ID",
+        "description": "Dataset ID from ultron-linkedin actor to auto-load leads",
+        "type": "string",
+        "editor": "textfield"
+      },
+      "li_at": {
+        "title": "LinkedIn li_at cookie",
+        "description": "LinkedIn session cookie for profile API access",
+        "type": "string",
+        "editor": "textfield",
+        "isSecret": true
+      },
+      "smtp_verify_url": {
+        "title": "VM /verify URL",
+        "description": "Base URL of the Ultron verification VM (people-pa + SMTP pool)",
+        "type": "string",
+        "editor": "textfield"
+      },
+      "smtp_verify_secret": {
+        "title": "VM /verify secret",
+        "description": "x-worker-secret header value",
+        "type": "string",
+        "editor": "textfield",
+        "isSecret": true
+      },
+      "email_mode": {
+        "title": "Email mode",
+        "description": "professional | personal | both",
+        "type": "string",
+        "editor": "textfield",
+        "default": "professional"
+      },
+      "brave_search_api_key": {
+        "title": "Brave Search API Key",
+        "description": "Enables Tier 2 of the domain resolution cascade (SERP-based fallback)",
+        "type": "string",
+        "editor": "textfield",
+        "isSecret": true
+      },
+      "supabase_project_ref": {
+        "title": "Supabase project ref",
+        "description": "Used to fetch the Gmail cookie pool for personal email verification",
+        "type": "string",
+        "editor": "textfield"
+      },
+      "supabase_pat": {
+        "title": "Supabase PAT",
+        "description": "Management API token used to read google_cookie_pool",
+        "type": "string",
+        "editor": "textfield",
+        "isSecret": true
+      }
+    }
+  }
+}
