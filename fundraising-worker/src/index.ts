@@ -3,6 +3,9 @@ import { startLinkedInRun, startTwitterRun, startEmailFinderRun, fetchDataset } 
 import { scoreInvestorLeads } from './gemma';
 import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence, getLeadsForEnrichment, updateLeadEmail } from './db';
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (s: string) => UUID_RE.test(s);
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -21,10 +24,12 @@ export default {
       }
       const enrichM = url.pathname.match(/^\/webhook\/enrich\/([^/]+)\/email$/);
       if (enrichM && req.method === 'POST') {
+        if (!isUuid(enrichM[1])) return new Response('invalid job id', { status: 400 });
         return await handleEnrichWebhook(req, env, enrichM[1]);
       }
       const m = url.pathname.match(/^\/webhook\/([^/]+)\/([^/]+)$/);
       if (m && req.method === 'POST') {
+        if (!isUuid(m[1])) return new Response('invalid job id', { status: 400 });
         return await handleWebhook(req, env, m[1], m[2]);
       }
       if (url.pathname === '/health') {
