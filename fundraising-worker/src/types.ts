@@ -39,4 +39,6 @@ export interface Env {
   WORKER_URL: string;
   SMTP_VERIFY_URL: string;
   SMTP_VERIFY_SECRET: string;
+  SUPABASE_PAT: string;
+  SUPABASE_PROJECT_REF: string;
 }

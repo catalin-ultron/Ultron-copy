@@ -45,6 +45,8 @@ export function startEmailFinderRun(env: Env, liAt: string, leads: { name: strin
     smtp_verify_url: env.SMTP_VERIFY_URL ?? '',
     smtp_verify_secret: env.SMTP_VERIFY_SECRET ?? '',
     email_mode: emailMode,
+    supabase_project_ref: env.SUPABASE_PROJECT_REF ?? '',
+    supabase_pat: env.SUPABASE_PAT ?? '',
   }, webhookUrl);
 }
 
