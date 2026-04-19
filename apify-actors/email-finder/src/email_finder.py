@@ -10,6 +10,10 @@ import httpx
 from browserforge.headers import HeaderGenerator
 
 import logging
+from .company_filters import is_confident_company, COMPANY_SUFFIXES, NON_COMPANY_WORDS
+from .domain_resolver import resolve_domain_cascade
+from .personal_track import run_personal_track
+
 log = logging.getLogger(__name__)
 log.setLevel(logging.INFO)
 if not log.handlers:
@@ -203,13 +207,23 @@ async def get_profile_positions(client: httpx.AsyncClient, slug: str, li_at: str
         for pos in positions:
             if pos['isCurrent'] and pos['companyName']:
                 info = companies_by_urn.get(pos['companyUrn'], {})
-                result['companies'].append({'name': pos['companyName'], 'universalName': info.get('universalName', ''), 'current': True})
+                result['companies'].append({
+                    'name': pos['companyName'],
+                    'universalName': info.get('universalName', ''),
+                    'companyUrn': pos['companyUrn'],
+                    'current': True,
+                })
 
         if not result['companies']:
             for pos in positions:
                 if pos['companyName']:
                     info = companies_by_urn.get(pos['companyUrn'], {})
-                    result['companies'].append({'name': pos['companyName'], 'universalName': info.get('universalName', ''), 'current': False})
+                    result['companies'].append({
+                        'name': pos['companyName'],
+                        'universalName': info.get('universalName', ''),
+                        'companyUrn': pos['companyUrn'],
+                        'current': False,
+                    })
                     break
 
         log.info(f'  [profile] {slug}: {result["firstName"]} {result["lastName"]} | companies: {[c["name"] for c in result["companies"]]}')
@@ -365,6 +379,20 @@ async def scrape_hunter_pattern(client: httpx.AsyncClient, domain: str) -> Optio
 # MAIN LEAD PROCESSOR
 # ─────────────────────────────────────────────────────────────
 
+async def _finalize(
+    client: httpx.AsyncClient,
+    result: dict,
+    first: str,
+    last: str,
+    email_mode: str,
+    vm_url: str,
+    vm_secret: str,
+) -> dict:
+    if email_mode in ('personal', 'both') and not result.get('personal_email'):
+        return await run_personal_track(client, result, first, last, vm_url, vm_secret)
+    return result
+
+
 async def find_email_for_lead(
     client: httpx.AsyncClient,
     lead: dict,
@@ -372,6 +400,9 @@ async def find_email_for_lead(
     jsessionid: str,
     cf_url: str,
     cf_secret: str,
+    email_mode: str = 'professional',
+    gmail_pool=None,
+    brave_api_key: str = '',
 ) -> dict:
     url = lead.get('profileUrl', '')
     slug = extract_slug(url)
@@ -388,6 +419,12 @@ async def find_email_for_lead(
         'confidence': 0.0,
         'verified': False,
         'verification_method': '',
+        'personal_email': None,
+        'personal_email_confidence': 0.0,
+        'personal_email_verified': False,
+        'personal_email_method': '',
+        'personal_email_low_confidence': False,
+        'low_confidence': False,
     }
 
     if not slug:
@@ -398,7 +435,7 @@ async def find_email_for_lead(
         name = re.sub(r'-?\d+$', '', slug).replace('-', ' ').title()
         result['name'] = name
 
-    log.info(f'\n=== {name} ({slug}) ===')
+    log.info(f'\n=== {name} ({slug}) === mode={email_mode}')
 
     # Step 1: LinkedIn profile → company
     profile = await get_profile_positions(client, slug, li_at, jsessionid)
@@ -407,27 +444,52 @@ async def find_email_for_lead(
     last = profile.get('lastName', '') or (name.split()[-1] if len(name.split()) > 1 else '')
     result['name'] = f'{first} {last}'.strip() or name
 
-    company, universal = '', ''
+    # Personal-only mode: skip all professional steps
+    if email_mode == 'personal':
+        return await run_personal_track(client, result, first, last, cf_url, cf_secret)
+
+    company, universal, company_urn = '', '', ''
     for comp in profile.get('companies', []):
         if comp.get('current'):
-            company, universal = comp['name'], comp.get('universalName', '')
+            company = comp['name']
+            universal = comp.get('universalName', '')
+            company_urn = comp.get('companyUrn', '')
             break
     if not company and profile.get('companies'):
-        company = profile['companies'][0]['name']
-        universal = profile['companies'][0].get('universalName', '')
+        first_comp = profile['companies'][0]
+        company = first_comp['name']
+        universal = first_comp.get('universalName', '')
+        company_urn = first_comp.get('companyUrn', '')
+    company_from_profile = bool(company)
     if not company:
         company = parse_company_from_headline(headline)
+    if not company:
+        company = lead.get('company', '') or ''
 
     result['company'] = company
-    log.info(f'  Company: {company}')
+    log.info(f'  Company: {company} (from_profile={company_from_profile}, urn={company_urn or "-"})')
 
-    # Step 2: Find email domain
-    domain = find_domain(company, universal)
+    # Step 2: Cascade domain resolution (Voyager URN → Brave → Clearbit → MX brute force, all validated)
+    if not company_from_profile and not is_confident_company(company) and not company_urn and not universal:
+        log.warning(f'  Company not confident and no URN: "{company}" — skipping domain lookup')
+        result['error'] = f'Company not confident: {company}'
+        return await _finalize(client, result, first, last, email_mode, cf_url, cf_secret)
+
+    domain = await resolve_domain_cascade(
+        client=client,
+        company=company,
+        universal_name=universal,
+        company_urn=company_urn,
+        company_from_profile=company_from_profile,
+        li_at=li_at,
+        jsessionid=jsessionid,
+        brave_api_key=brave_api_key,
+    )
     result['domain'] = domain or ''
 
     if not domain:
         result['error'] = f'No email domain found for: {company}'
-        return result
+        return await _finalize(client, result, first, last, email_mode, cf_url, cf_secret)
 
     # Step 3: Scrape company website for real emails → detect pattern
     website_emails = await scrape_website_emails(client, domain)
@@ -445,7 +507,7 @@ async def find_email_for_lead(
                     result.update(found=True, email=candidate, confidence=confidence,
                                   verified=verified, verification_method=f'website_pattern+smtp:{status}')
                     log.info(f'  EMAIL: {candidate} ({status}, {confidence:.2f})')
-                    return result
+                    return await _finalize(client, result, first, last, email_mode, cf_url, cf_secret)
 
     # Step 4: Hunter.io pattern
     hunter = await scrape_hunter_pattern(client, domain)
@@ -459,7 +521,7 @@ async def find_email_for_lead(
             result.update(found=True, email=email, confidence=confidence,
                           verified=status == 'valid', verification_method=f'hunter+smtp:{status}')
             log.info(f'  EMAIL: {email} ({status}, {confidence:.2f})')
-            return result
+            return await _finalize(client, result, first, last, email_mode, cf_url, cf_secret)
 
     # Step 5: Generate patterns → Gravatar → batch SMTP via CF
     patterns = generate_patterns(first, last, domain)
@@ -472,7 +534,7 @@ async def find_email_for_lead(
         if grav is True:
             result.update(found=True, email=p['email'], confidence=0.95,
                           verified=True, verification_method='gravatar')
-            return result
+            return await _finalize(client, result, first, last, email_mode, cf_url, cf_secret)
 
     # Batch SMTP via CF worker (all patterns at once)
     if patterns:
@@ -487,19 +549,22 @@ async def find_email_for_lead(
                 result.update(found=True, email=p['email'], confidence=0.92,
                               verified=True, verification_method='smtp_verified')
                 log.info(f'  EMAIL: {p["email"]} (smtp verified, 0.92)')
-                return result
+                return await _finalize(client, result, first, last, email_mode, cf_url, cf_secret)
             if status == 'invalid':
                 log.info(f'  SKIP: {p["email"]} (smtp rejected)')
                 continue
 
-        # Best guess: first pattern, confidence based on catch-all
+        # No verified hit: emit first pattern as low-confidence best_guess.
+        # found=False so downstream doesn't treat this as a real email.
         best = patterns[0]
         best_r = smtp_results.get(best['email'], {})
-        confidence = best_r.get('confidence', 0.45)
-        result.update(found=True, email=best['email'], confidence=confidence,
-                      verified=False, verification_method='best_guess')
-        log.info(f'  EMAIL: {best["email"]} (best guess, {confidence:.2f})')
-        return result
+        confidence = min(best_r.get('confidence', 0.3), 0.4)
+        result.update(found=False, email=best['email'], confidence=confidence,
+                      verified=False, verification_method='best_guess',
+                      low_confidence=True)
+        result['error'] = 'No SMTP-verified pattern; best_guess emitted as low_confidence'
+        log.info(f'  EMAIL (low-confidence): {best["email"]} (best guess, {confidence:.2f})')
+        return await _finalize(client, result, first, last, email_mode, cf_url, cf_secret)
 
     result['error'] = 'Could not generate email pattern'
-    return result
+    return await _finalize(client, result, first, last, email_mode, gmail_pool=gmail_pool)
