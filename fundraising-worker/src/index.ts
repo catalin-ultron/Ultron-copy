@@ -74,6 +74,12 @@ async function handleEnrichWebhook(req: Request, env: Env, jobId: string): Promi
   if (!datasetId) return Response.json({ skipped: 'no dataset' });
 
   const items = await fetchDataset(env, datasetId);
+
+  if (items.some((it: any) => it.error === 'li_at_expired')) {
+    await updateJob(env, jobId, { status: 'failed', error: 'li_at_expired', completed_at: new Date().toISOString() });
+    return Response.json({ ok: true, error: 'li_at_expired' });
+  }
+
   const found = items.filter((it: any) => it.found && it.email);
 
   for (const item of found) {
@@ -142,6 +148,12 @@ async function handleWebhook(req: Request, env: Env, jobId: string, step: string
 
   if (step === 'linkedin' || step === 'twitter') {
     const items = await fetchDataset(env, datasetId);
+
+    if (items.some((it: any) => it.error === 'li_at_expired')) {
+      await updateJob(env, jobId, { status: 'failed', error: 'li_at_expired', completed_at: new Date().toISOString() });
+      return Response.json({ ok: true, error: 'li_at_expired' });
+    }
+
     const source = step as 'linkedin' | 'twitter';
     const leads = items.map((it: any) => mapToLead(it, source));
 

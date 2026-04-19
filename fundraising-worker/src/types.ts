@@ -37,4 +37,6 @@ export interface Env {
   APIFY_TOKEN: string;
   WORKER_SECRET: string;
   WORKER_URL: string;
+  SMTP_VERIFY_URL: string;
+  SMTP_VERIFY_SECRET: string;
 }

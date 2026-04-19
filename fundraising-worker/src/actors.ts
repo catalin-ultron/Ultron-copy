@@ -39,7 +39,12 @@ export function startTwitterRun(env: Env, query: string, maxLeads: number, webho
 }
 
 export function startEmailFinderRun(env: Env, liAt: string, leads: { name: string; company?: string; profileUrl?: string; linkedin_url?: string }[], webhookUrl: string) {
-  return startActor(env, EMAIL_FINDER_ACTOR, { li_at: liAt, leads }, webhookUrl);
+  return startActor(env, EMAIL_FINDER_ACTOR, {
+    li_at: liAt,
+    leads,
+    smtp_verify_url: env.SMTP_VERIFY_URL ?? '',
+    smtp_verify_secret: env.SMTP_VERIFY_SECRET ?? '',
+  }, webhookUrl);
 }
 
 export async function fetchDataset(env: Env, datasetId: string): Promise<any[]> {
