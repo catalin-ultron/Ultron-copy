@@ -15,4 +15,7 @@ enabled = true
 #   wrangler secret put APIFY_TOKEN
 #   wrangler secret put WORKER_SECRET
 #   wrangler secret put WORKER_URL
-# WORKER_URL must be the deployed Worker's public URL (used for Apify webhook callbacks).
+#   wrangler secret put SMTP_VERIFY_URL      # http://<HETZNER_IP>:3012/verify
+#   wrangler secret put SMTP_VERIFY_SECRET   # matches GHUNT_VERIFY_SECRET in hetzner/.env.mcp
+# WORKER_URL = deployed Worker public URL (Apify webhook callbacks).
+# SMTP_VERIFY_URL = GHunt service on Hetzner (port 3012) — verifies Gmail existence.
