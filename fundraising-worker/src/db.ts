@@ -118,6 +118,38 @@ export async function updateLeadEmail(
   await sb(env, urlFilter, { method: 'PATCH', body: JSON.stringify(patch) });
 }
 
+export async function updateLeadIdentity(
+  env: Env,
+  userId: string,
+  linkedinUrl: string,
+  identity: {
+    companyName?: string | null;
+    companyUrn?: string | null;
+    universalName?: string | null;
+    companyDomain?: string | null;
+  },
+): Promise<void> {
+  const filter = `user_id=eq.${userId}&linkedin_url=eq.${encodeURIComponent(linkedinUrl)}`;
+  const getRes = await sb(env, `leads?${filter}&select=id,company,company_domain,enrichment_data`, { method: 'GET' });
+  const rows = await getRes.json() as {
+    id: string;
+    company: string | null;
+    company_domain: string | null;
+    enrichment_data: Record<string, unknown> | null;
+  }[];
+  if (!rows.length) return;
+  const row = rows[0];
+  const enrichment: Record<string, unknown> = { ...(row.enrichment_data ?? {}) };
+  if (identity.companyName) enrichment.voyager_companyName = identity.companyName;
+  if (identity.companyUrn) enrichment.voyager_companyUrn = identity.companyUrn;
+  if (identity.universalName) enrichment.voyager_universalName = identity.universalName;
+  if (identity.companyDomain) enrichment.voyager_companyDomain = identity.companyDomain;
+  const patch: Record<string, unknown> = { enrichment_data: enrichment };
+  if (!row.company && identity.companyName) patch.company = identity.companyName;
+  if (!row.company_domain && identity.companyDomain) patch.company_domain = identity.companyDomain;
+  await sb(env, `leads?id=eq.${row.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
 export async function getLeadsForEnrichment(
   env: Env,
   userId: string,

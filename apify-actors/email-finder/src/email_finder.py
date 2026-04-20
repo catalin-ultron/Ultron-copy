@@ -416,6 +416,9 @@ async def find_email_for_lead(
         'name': name,
         'domain': '',
         'company': '',
+        'companyName': '',
+        'companyUrn': '',
+        'universalName': '',
         'confidence': 0.0,
         'verified': False,
         'verification_method': '',
@@ -467,6 +470,9 @@ async def find_email_for_lead(
         company = lead.get('company', '') or ''
 
     result['company'] = company
+    result['companyName'] = company if company_from_profile else ''
+    result['companyUrn'] = company_urn
+    result['universalName'] = universal
     log.info(f'  Company: {company} (from_profile={company_from_profile}, urn={company_urn or "-"})')
 
     # Step 2: Cascade domain resolution (Voyager URN → Brave → Clearbit → MX brute force, all validated)

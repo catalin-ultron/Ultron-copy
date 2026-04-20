@@ -40,3 +40,6 @@ next-env.d.ts
 .burners/
 *.burner.json
 __pycache__/
+
+# local cascade smoke test (ad-hoc dev script)
+apify-actors/email-finder/test_cascade.py
