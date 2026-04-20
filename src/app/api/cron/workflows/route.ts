@@ -70,36 +70,14 @@ async function getDueTasks(db: ReturnType<typeof getDb>) {
   return data || [];
 }
 
-interface EventLead {
-  id: string;
-  user_id: string;
-  name?: string;
-  email?: string;
-  company?: string;
-  title?: string;
-  score?: number;
-  status?: string;
-  enrichment_data?: Record<string, unknown>;
-  created_at?: string;
-  updated_at?: string;
-}
-
-interface EventTask {
-  id: string;
-  user_id: string;
-  title?: string;
-  due_at?: string;
-  priority?: string;
-  status?: string;
-  lead_id?: string;
-}
+type DbRow = Record<string, unknown>;
 
 // ─── Trigger matching ────────────────────────────────────────────────────────
 
 function matchesTrigger(
   workflow: Workflow,
-  events: { leads_created: EventLead[]; leads_updated: EventLead[]; tasks_due: EventTask[] }
-): (EventLead | EventTask)[] {
+  events: { leads_created: DbRow[]; leads_updated: DbRow[]; tasks_due: DbRow[] }
+): DbRow[] {
   const { type, conditions } = workflow.trigger;
 
   switch (type) {
@@ -111,7 +89,7 @@ function matchesTrigger(
     case "lead_score_changed": {
       const minScore = Number(conditions?.min_score ?? 0);
       return events.leads_updated.filter(
-        (l) => l.user_id === workflow.user_id && (l.score ?? 0) >= minScore
+        (l) => l.user_id === workflow.user_id && Number(l.score ?? 0) >= minScore
       );
     }
 
@@ -135,7 +113,7 @@ function matchesTrigger(
 async function executeAction(
   db: ReturnType<typeof getDb>,
   action: WorkflowAction,
-  entity: EventLead | EventTask,
+  entity: DbRow,
   workflow: Workflow
 ): Promise<void> {
   const cfg = action.config || {};
