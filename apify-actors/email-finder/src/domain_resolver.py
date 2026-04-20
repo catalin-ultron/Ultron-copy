@@ -231,19 +231,33 @@ async def validate_domain_matches_company(
         return False
 
     html = resp.text[:200000]
-    title = re.search(r'<title>([^<]+)</title>', html, re.IGNORECASE)
-    og = re.search(r'<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']+)["\']', html, re.IGNORECASE)
-    desc = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']', html, re.IGNORECASE)
-    signals = [m.group(1) for m in (title, og, desc) if m]
-    signal_string = ' '.join(signals)
+    title_m = re.search(r'<title>([^<]+)</title>', html, re.IGNORECASE)
+    og_m = re.search(r'<meta[^>]+property=["\']og:site_name["\'][^>]+content=["\']([^"\']+)["\']', html, re.IGNORECASE)
+    desc_m = re.search(r'<meta[^>]+name=["\']description["\'][^>]+content=["\']([^"\']+)["\']', html, re.IGNORECASE)
+    title_text = (title_m.group(1) if title_m else '').lower()
+    og_text = (og_m.group(1) if og_m else '').lower()
+    desc_text = (desc_m.group(1) if desc_m else '').lower()
+    signal_string = f'{title_text} {og_text} {desc_text}'
 
     company_tokens = _tokenize_name(company_name)
-    signal_tokens = _tokenize_name(signal_string)
-
     if not company_tokens:
         log.info(f'  [validate] {domain} accepted (no tokens to compare)')
         return True
 
+    # Strict mode for 1-meaningful-token names: require the literal token in
+    # <title> or og:site_name (not just description, which can mention any
+    # word). Single-token overlap is too easy to fake (e.g. company="Investor"
+    # → site about investing) so we demand a strong, specific signal.
+    if len(company_tokens) == 1:
+        token = next(iter(company_tokens))
+        strong_signal = f'{title_text} {og_text}'
+        if re.search(rf'\b{re.escape(token)}\b', strong_signal):
+            log.info(f'  [validate] {domain} accepted (single-token strict match on "{token}")')
+            return True
+        log.info(f'  [validate] {domain} rejected (single-token "{token}" not in title/og:site_name)')
+        return False
+
+    signal_tokens = _tokenize_name(signal_string)
     overlap = company_tokens & signal_tokens
     overlap_ratio = len(overlap) / len(company_tokens)
     if overlap_ratio >= 0.5:
@@ -276,19 +290,33 @@ async def resolve_domain_cascade(
     jsessionid: str,
     brave_api_key: str,
 ) -> Optional[str]:
-    # Tier 1 — Voyager company URN (LinkedIn is authoritative, skip validator)
-    try:
-        if company_urn or universal_name:
+    from .company_filters import is_confident_company
+    from .email_finder import find_domain
+
+    # AUTHORITATIVE PATH — when LinkedIn gave us a URN or universalName,
+    # only trust Voyager. If Voyager misses, refuse to guess; falling through
+    # to Brave/Clearbit/MX would invent domains for the wrong company.
+    if company_urn or universal_name:
+        try:
             domain = await voyager_fetch_company(client, company_urn, universal_name, li_at, jsessionid)
             if domain:
-                log.info(f'  [cascade] Tier 1 hit: {domain}')
+                log.info(f'  [cascade] Tier 1 hit (authoritative): {domain}')
                 return domain
-    except Exception as e:
-        log.warning(f'  [cascade] Tier 1 error: {e}')
+        except Exception as e:
+            log.warning(f'  [cascade] Tier 1 error: {e}')
+        log.info(f'  [cascade] Tier 1 miss with authoritative URN/slug — refusing to guess')
+        return None
+
+    # GUESS PATH — no URN, the company string came from a headline parse or
+    # the lead row. Gate every tier behind is_confident_company so we never
+    # invent a domain for a job-title-shaped string.
+    if not company or not is_confident_company(company):
+        log.info(f'  [cascade] no confident company name ("{company}") — refusing to guess')
+        return None
 
     # Tier 2 — Brave Search (validated)
     try:
-        if company and brave_api_key:
+        if brave_api_key:
             domain = await brave_search_domain(client, company, brave_api_key)
             if domain:
                 if await validate_domain_matches_company(client, domain, company):
@@ -300,27 +328,23 @@ async def resolve_domain_cascade(
 
     # Tier 3 — Clearbit Autocomplete (validated)
     try:
-        if company:
-            domain = await clearbit_autocomplete(client, company)
-            if domain:
-                if await validate_domain_matches_company(client, domain, company):
-                    log.info(f'  [cascade] Tier 3 hit (validated): {domain}')
-                    return domain
-                log.info(f'  [cascade] Tier 3 candidate {domain} failed validation')
+        domain = await clearbit_autocomplete(client, company)
+        if domain:
+            if await validate_domain_matches_company(client, domain, company):
+                log.info(f'  [cascade] Tier 3 hit (validated): {domain}')
+                return domain
+            log.info(f'  [cascade] Tier 3 candidate {domain} failed validation')
     except Exception as e:
         log.warning(f'  [cascade] Tier 3 error: {e}')
 
-    # Tier 4 — MX brute force (only if company looks confident)
+    # Tier 4 — MX brute force (validated)
     try:
-        from .company_filters import is_confident_company
-        from .email_finder import find_domain
-        if company and (company_from_profile or is_confident_company(company)):
-            domain = find_domain(company, universal_name)
-            if domain:
-                if await validate_domain_matches_company(client, domain, company):
-                    log.info(f'  [cascade] Tier 4 hit (validated): {domain}')
-                    return domain
-                log.info(f'  [cascade] Tier 4 candidate {domain} failed validation')
+        domain = find_domain(company, universal_name)
+        if domain:
+            if await validate_domain_matches_company(client, domain, company):
+                log.info(f'  [cascade] Tier 4 hit (validated): {domain}')
+                return domain
+            log.info(f'  [cascade] Tier 4 candidate {domain} failed validation')
     except Exception as e:
         log.warning(f'  [cascade] Tier 4 error: {e}')
 

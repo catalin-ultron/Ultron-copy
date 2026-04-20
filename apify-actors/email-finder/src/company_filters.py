@@ -19,9 +19,10 @@ NON_COMPANY_WORDS: frozenset = frozenset({
     # VC / investor generic
     'angel', 'investor', 'investors', 'investing', 'investment', 'advisor',
     'adviser', 'mentor', 'lp', 'gp', 'vc', 'backer', 'supporter', 'scout',
-    # Schools
+    # Schools / academia
     'harvard', 'stanford', 'wharton', 'insead', 'hbs', 'mit', 'yale',
-    'princeton', 'columbia', 'oxford', 'cambridge',
+    'princeton', 'columbia', 'oxford', 'cambridge', 'faculty', 'professor',
+    'lecturer', 'instructor', 'student', 'alumni', 'alumnus', 'researcher',
     # Roles
     'operator', 'operating', 'consultant', 'consulting', 'founder',
     'cofounder', 'ceo', 'cto', 'coo', 'cmo', 'cfo', 'chro', 'cro', 'cpo',
@@ -43,12 +44,30 @@ NON_COMPANY_WORDS: frozenset = frozenset({
 })
 
 
+# Words that, if they appear ANYWHERE as a separate token, disqualify the
+# string as a company name even if the rest looks plausible. Catches
+# job-title-shaped strings like "Faculty, UC Berkeley Haas" or
+# "Investor Relations Manager".
+DISQUALIFYING_ROLE_WORDS: frozenset = frozenset({
+    'investor', 'investors', 'investing', 'investment',
+    'faculty', 'professor', 'lecturer', 'instructor', 'student',
+    'researcher', 'alumni', 'alumnus',
+    'entrepreneur', 'founder', 'cofounder',
+    'ceo', 'cto', 'coo', 'cmo', 'cfo',
+    'consultant', 'consulting', 'advisor', 'adviser', 'mentor',
+    'freelance', 'independent', 'retired', 'formerly', 'former',
+    'mba', 'phd',
+})
+
+
 def is_confident_company(company: str) -> bool:
     if not company or len(company.strip()) < 3:
         return False
     lower = company.lower().strip()
     words = re.findall(r'[a-z]+', lower)
     if not words:
+        return False
+    if any(w in DISQUALIFYING_ROLE_WORDS for w in words):
         return False
     if any(w in COMPANY_SUFFIXES for w in words):
         return True

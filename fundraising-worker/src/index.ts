@@ -1,7 +1,7 @@
 import type { Env, FundraisingJob } from './types';
 import { startLinkedInRun, startTwitterRun, startEmailFinderRun, fetchDataset } from './actors';
 import { scoreInvestorLeads } from './gemma';
-import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence, getLeadsForEnrichment, updateLeadEmail } from './db';
+import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence, getLeadsForEnrichment, updateLeadEmail, updateLeadIdentity } from './db';
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
@@ -77,6 +77,21 @@ async function handleEnrichWebhook(req: Request, env: Env, jobId: string): Promi
 
   const validItems = items.filter((it: any) => it.error !== 'li_at_expired');
   const found = validItems.filter((it: any) => it.found && it.email);
+
+  // Persist Voyager identity on every valid item (even misses) so we never
+  // lose the authoritative companyName/URN/universalName/domain we paid
+  // LinkedIn API quota for.
+  for (const item of validItems) {
+    if (!item.linkedin_url) continue;
+    if (item.companyName || item.companyUrn || item.universalName || item.domain) {
+      await updateLeadIdentity(env, job.user_id, item.linkedin_url, {
+        companyName: item.companyName ?? null,
+        companyUrn: item.companyUrn ?? null,
+        universalName: item.universalName ?? null,
+        companyDomain: item.domain ?? null,
+      });
+    }
+  }
 
   for (const item of found) {
     if (item.linkedin_url) {
