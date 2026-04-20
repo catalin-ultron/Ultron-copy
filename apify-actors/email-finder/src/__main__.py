@@ -191,8 +191,7 @@ async def main() -> None:
                     Actor.log.info('Refreshing JSESSIONID...')
                     new_j, exp = await get_jsessionid(client, li_at)
                     if exp:
-                        Actor.log.error('li_at expired during run — pushing error and stopping')
-                        await Actor.push_data({'error': 'li_at_expired'})
+                        Actor.log.error('li_at expired during run — partial results already saved, stopping')
                         return
                     if new_j:
                         jsessionid = new_j
