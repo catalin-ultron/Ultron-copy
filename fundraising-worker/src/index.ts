@@ -75,12 +75,8 @@ async function handleEnrichWebhook(req: Request, env: Env, jobId: string): Promi
 
   const items = await fetchDataset(env, datasetId);
 
-  if (items.some((it: any) => it.error === 'li_at_expired')) {
-    await updateJob(env, jobId, { status: 'failed', error: 'li_at_expired', completed_at: new Date().toISOString() });
-    return Response.json({ ok: true, error: 'li_at_expired' });
-  }
-
-  const found = items.filter((it: any) => it.found && it.email);
+  const validItems = items.filter((it: any) => it.error !== 'li_at_expired');
+  const found = validItems.filter((it: any) => it.found && it.email);
 
   for (const item of found) {
     if (item.linkedin_url) {
@@ -149,19 +145,15 @@ async function handleWebhook(req: Request, env: Env, jobId: string, step: string
   if (step === 'linkedin' || step === 'twitter') {
     const items = await fetchDataset(env, datasetId);
 
-    if (items.some((it: any) => it.error === 'li_at_expired')) {
-      await updateJob(env, jobId, { status: 'failed', error: 'li_at_expired', completed_at: new Date().toISOString() });
-      return Response.json({ ok: true, error: 'li_at_expired' });
-    }
-
+    const validItems = items.filter((it: any) => it.error !== 'li_at_expired');
     const source = step as 'linkedin' | 'twitter';
-    const leads = items.map((it: any) => mapToLead(it, source));
+    const leads = validItems.map((it: any) => mapToLead(it, source));
 
     const scored = await scoreInvestorLeads(env, leads);
     const saved = await saveLeadsToCRM(env, job.user_id, scored);
 
     const cfg = job.config as any;
-    const newPulled = (job.leads_pulled ?? 0) + items.length;
+    const newPulled = (job.leads_pulled ?? 0) + validItems.length;
     const newScored = (job.leads_scored ?? 0) + scored.length;
     await updateJob(env, jobId, { leads_pulled: newPulled, leads_scored: newScored });
 
