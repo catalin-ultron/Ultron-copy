@@ -468,7 +468,8 @@ export async function listBrevoSenders(): Promise<BrevoSender[]> {
       throw new Error(errorText);
     }
 
-    return await response.json();
+    const data = await response.json();
+    return data.senders || [];
   } catch (error) {
     console.error(`Error listing Brevo senders: ${error}`);
     throw error;

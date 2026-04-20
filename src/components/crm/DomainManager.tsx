@@ -258,8 +258,8 @@ export default function DomainManager({ open, onClose }: DomainManagerProps) {
 
       {/* Panel — sits between chat and right sidebar */}
       <div
-        className="fixed top-[60px] z-50 flex flex-col overflow-hidden rounded-xl border border-white/[0.10] bg-[#1a1a1a] shadow-2xl"
-        style={{ right: 374, width: 380, height: "calc(100vh - 76px)" }}
+        className="fixed z-50 flex flex-col overflow-hidden rounded-xl border border-white/[0.10] bg-[#1a1a1a] shadow-2xl"
+        style={{ right: 374, width: 380, top: 68, bottom: 132 }}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.07] shrink-0">
