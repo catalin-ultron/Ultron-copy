@@ -1629,22 +1629,10 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
               </DialogContent>
             </Dialog>
 
-            {/* ── Domain Manager Modal ── */}
-            <Dialog open={domainsOpen} onOpenChange={setDomainsOpen}>
-              <DialogContent className="!bg-[#141414] !border-[rgba(255,255,255,0.1)] !text-white overflow-hidden flex flex-col max-h-[90vh] max-w-2xl w-full p-0">
-                <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-[rgba(255,255,255,0.07)] shrink-0">
-                  <p className="text-[13px] font-heading font-semibold text-white">Domain Manager</p>
-                  <button onClick={() => setDomainsOpen(false)} className="p-1 rounded text-[rgba(255,255,255,0.4)] hover:text-white hover:bg-[rgba(255,255,255,0.07)] transition-all">
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                <div className="flex-1 overflow-y-auto scrollbar-hide min-h-0">
-                  <Suspense fallback={<div className="flex items-center justify-center p-12"><Loader2 className="w-6 h-6 animate-spin text-[rgba(255,255,255,0.4)]" /></div>}>
-                    <DomainManager />
-                  </Suspense>
-                </div>
-              </DialogContent>
-            </Dialog>
+            {/* ── Domain Manager Panel ── */}
+            <Suspense fallback={null}>
+              <DomainManager open={domainsOpen} onClose={() => setDomainsOpen(false)} />
+            </Suspense>
 
             {/* ── Lead Detail Modal ── */}
             <Dialog open={!!selectedLead} onOpenChange={open => { if (!open) setSelectedLead(null); }}>

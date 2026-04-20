@@ -439,3 +439,127 @@ export async function findCloudflareZone(domain: string): Promise<string | null>
     return null;
   }
 }
+export interface BrevoSender {
+  id: number;
+  email: string;
+  name: string;
+  active: boolean;
+}
+
+export async function listBrevoSenders(): Promise<BrevoSender[]> {
+  const apiKey = getBrevoApiKey();
+  if (!apiKey) {
+    console.error("Brevo API key is missing");
+    throw new Error("Brevo API key is missing");
+  }
+
+  try {
+    const response = await fetch(`${BREVO_API}/senders`, {
+      method: 'GET',
+      headers: {
+        'api-key': apiKey,
+        'content-type': 'application/json'
+      }
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Failed to list Brevo senders: ${errorText}`);
+      throw new Error(errorText);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error(`Error listing Brevo senders: ${error}`);
+    throw error;
+  }
+}
+
+export async function createBrevoSender(email: string, name: string): Promise<{ok: boolean; sender?: BrevoSender; error?: string}> {
+  const apiKey = getBrevoApiKey();
+  if (!apiKey) {
+    console.error("Brevo API key is missing");
+    return { ok: false, error: "Brevo API key is missing" };
+  }
+
+  try {
+    const response = await fetch(`${BREVO_API}/senders`, {
+      method: 'POST',
+      headers: {
+        'api-key': apiKey,
+        'content-type': 'application/json'
+      },
+      body: JSON.stringify({ email, name })
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Failed to create Brevo sender: ${errorText}`);
+      return { ok: false, error: errorText };
+    }
+
+    const sender = await response.json();
+    return { ok: true, sender };
+  } catch (error) {
+    console.error(`Error creating Brevo sender: ${error}`);
+    return { ok: false, error: String(error) };
+  }
+}
+
+export async function deleteBrevoSender(senderBrevoId: number): Promise<{ok: boolean; error?: string}> {
+  const apiKey = getBrevoApiKey();
+  if (!apiKey) {
+    console.error("Brevo API key is missing");
+    return { ok: false, error: "Brevo API key is missing" };
+  }
+
+  try {
+    const response = await fetch(`${BREVO_API}/senders/${senderBrevoId}`, {
+      method: 'DELETE',
+      headers: {
+        'api-key': apiKey,
+        'content-type': 'application/json'
+      }
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Failed to delete Brevo sender: ${errorText}`);
+      return { ok: false, error: errorText };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    console.error(`Error deleting Brevo sender: ${error}`);
+    return { ok: false, error: String(error) };
+  }
+}
+
+export async function resendBrevoSenderVerification(senderBrevoId: number): Promise<{ok: boolean; error?: string}> {
+  const apiKey = getBrevoApiKey();
+  if (!apiKey) {
+    console.error("Brevo API key is missing");
+    return { ok: false, error: "Brevo API key is missing" };
+  }
+
+  try {
+    const response = await fetch(`${BREVO_API}/senders/${senderBrevoId}`, {
+      method: 'PUT',
+      headers: {
+        'api-key': apiKey,
+        'content-type': 'application/json'
+      }
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error(`Failed to resend verification for Brevo sender: ${errorText}`);
+      return { ok: false, error: errorText };
+    }
+
+    return { ok: true };
+  } catch (error) {
+    console.error(`Error resending verification for Brevo sender: ${error}`);
+    return { ok: false, error: String(error) };
+  }
+}

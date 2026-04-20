@@ -712,7 +712,7 @@ export default function LeadsPage() {
       )}
 
       {/* ═══ DOMAINS TAB ═══ */}
-      {tab === "domains" && <DomainManager />}
+      {tab === "domains" && <DomainManager open={true} onClose={() => setTab("leads")} />}
 
       {/* Deduplicate slide-over */}
       {showDedup && (

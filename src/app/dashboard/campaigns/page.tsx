@@ -26,7 +26,7 @@ export default function CampaignsPage() {
       if (!session) { setLoading(false); return; }
 
       const { data } = await supabase
-        .from("campaigns")
+        .from("outreach_campaigns")
         .select("*")
         .eq("user_id", session.user.id)
         .order("created_at", { ascending: false });

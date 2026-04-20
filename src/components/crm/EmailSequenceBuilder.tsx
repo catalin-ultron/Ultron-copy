@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect } from "react";
+import { supabase } from "@/lib/supabase";
 import { EmailSequence, EmailSequenceStep, EmailStepAttachment } from "@/lib/supabase";
 import {
   X,
@@ -12,7 +13,16 @@ import {
   Paperclip,
   Trash2,
   Loader2,
+  Send,
 } from "lucide-react";
+
+interface SenderOption {
+  id: string;
+  sender_email: string;
+  sender_name: string;
+  is_default: boolean;
+  status: string;
+}
 
 type Props = {
   sequence?: EmailSequence;
@@ -52,6 +62,8 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
   const [saving, setSaving] = useState(false);
   const [uploadingStep, setUploadingStep] = useState<number | null>(null);
   const [savedFiles, setSavedFiles] = useState<EmailStepAttachment[]>([]);
+  const [senders, setSenders] = useState<SenderOption[]>([]);
+  const [senderId, setSenderId] = useState<string>(sequence?.sender_id ?? "");
 
   // Fetch saved canvas exports from library
   useEffect(() => {
@@ -61,6 +73,30 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
         if (data.files) setSavedFiles(data.files);
       })
       .catch(() => {});
+  }, []);
+
+  // Fetch sender options
+  useEffect(() => {
+    (async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (session?.access_token) headers["Authorization"] = `Bearer ${session.access_token}`;
+      const res = await fetch("/api/mc/brevo/senders", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ action: "list" }),
+      }).catch(() => null);
+      if (!res?.ok) return;
+      const data = await res.json();
+      if (data.ok && data.senders?.length) {
+        setSenders(data.senders);
+        if (!senderId) {
+          const def = data.senders.find((s: SenderOption) => s.is_default);
+          if (def) setSenderId(def.id);
+        }
+      }
+    })();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const reindex = (list: EmailSequenceStep[]) =>
@@ -155,6 +191,7 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
         ...(sequence ? { id: sequence.id } : {}),
         name: name.trim(),
         steps: reindex(steps),
+        sender_id: senderId || null,
       });
     } finally {
       setSaving(false);
@@ -189,6 +226,31 @@ export default function EmailSequenceBuilder({ sequence, onSave, onCancel }: Pro
             className={inputClass}
           />
         </div>
+
+        {/* Send from */}
+        {senders.length > 0 && (
+          <div className="space-y-2">
+            <label className={labelClass}>Send From</label>
+            <div className="flex items-center gap-2">
+              <Send size={14} className="text-[rgba(255,255,255,0.35)] shrink-0" />
+              <select
+                value={senderId}
+                onChange={(e) => setSenderId(e.target.value)}
+                className={`${inputClass} flex-1`}
+              >
+                <option value="">— Use default sender —</option>
+                {senders.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.sender_email}{s.sender_name ? ` (${s.sender_name})` : ""}{s.is_default ? " ★" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="text-[10px] text-[rgba(255,255,255,0.35)]">
+              Overrides the default sender for all email steps in this sequence.
+            </p>
+          </div>
+        )}
 
         {/* Steps */}
         <div className="space-y-2">
