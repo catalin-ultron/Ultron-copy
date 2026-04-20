@@ -10,6 +10,8 @@ const PostComposer = lazy(() => import("@/components/content/PostComposer"));
 const PostDetailPanel = lazy(() => import("@/components/content/PostDetailPanel"));
 const ContentCalendarView = lazy(() => import("@/components/content/ContentCalendarView"));
 const DomainManager = lazy(() => import("@/components/crm/DomainManager"));
+const SequencePreviewPanel = lazy(() => import("@/components/crm/SequencePreviewPanel"));
+import type { SequencePreviewData } from "@/components/crm/SequencePreviewPanel";
 const WorkflowBuilder = lazy(() => import("@/components/crm/WorkflowBuilder"));
 import { PlatformIcon } from "@/components/content/PlatformIcon";
 import { formatRelativeTime, formatCurrency } from "@/lib/utils";
@@ -389,6 +391,8 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   const [composeOpen, setComposeOpen] = useState(false);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [domainsOpen, setDomainsOpen] = useState(false);
+  const [sequencePreviewOpen, setSequencePreviewOpen] = useState(false);
+  const [previewSequence, setPreviewSequence] = useState<SequencePreviewData | null>(null);
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [activityChannelsOpen, setActivityChannelsOpen] = useState(true);
@@ -407,7 +411,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
         fetch("/api/content/posts?limit=100").then(r => r.ok ? r.json() : { posts: [] }),
         fetch("/api/content/accounts").then(r => r.ok ? r.json() : { accounts: [] }),
         fetch("/api/content/analytics?days=30").then(r => r.ok ? r.json() : { postAnalytics: [], accountAnalytics: [] }),
-        supabase.from("email_sequences").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(10),
+        supabase.from("crm_sequences").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(10),
       ]);
       if (leadsRes.data) setActivityLeads(leadsRes.data);
       if (postsRes.posts) setActivityPosts(postsRes.posts);
@@ -1491,11 +1495,18 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                           </div>
                           <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
                             {activitySequences.slice(0, 4).map(seq => (
-                              <div key={seq.id} className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors">
+                              <div
+                                key={seq.id}
+                                className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors cursor-pointer"
+                                onClick={() => {
+                                  setPreviewSequence(seq as unknown as SequencePreviewData);
+                                  setSequencePreviewOpen(true);
+                                }}
+                              >
                                 <Mail className="w-3 h-3 text-[rgba(255,255,255,0.3)] shrink-0" />
                                 <div className="flex-1 min-w-0">
                                   <p className="text-[11px] text-white truncate">{seq.name}</p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.5)]">{seq.enrolled_count || 0} enrolled · {seq.reply_count || 0} replies</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.5)]">{Array.isArray(seq.steps) ? seq.steps.length : 0} steps</p>
                                 </div>
                                 {statusPill(seq.status)}
                               </div>
@@ -1632,6 +1643,15 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
             {/* ── Domain Manager Panel ── */}
             <Suspense fallback={null}>
               <DomainManager open={domainsOpen} onClose={() => setDomainsOpen(false)} />
+            </Suspense>
+
+            {/* ── Sequence Preview Panel ── */}
+            <Suspense fallback={null}>
+              <SequencePreviewPanel
+                open={sequencePreviewOpen}
+                sequence={previewSequence}
+                onClose={() => setSequencePreviewOpen(false)}
+              />
             </Suspense>
 
             {/* ── Lead Detail Modal ── */}

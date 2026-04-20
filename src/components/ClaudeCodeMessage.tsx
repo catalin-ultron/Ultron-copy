@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, memo } from "react";
 import { ChevronRight, ChevronDown, ChevronLeft, Check, Loader2, Download, FileSpreadsheet, FileText, File, ImageIcon, Calendar, Tag, Globe, Pencil } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
+import SequenceBuilderCard, { type SequenceBuilderData } from "@/components/crm/SequenceBuilderCard";
 // Canvas blocks now render in sidebar — only ref cards shown in chat
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -1011,10 +1012,12 @@ function extractInlineMarkers(content: string): {
   downloads: string[];
   carousels: string[];
   postWizards: PostWizardData[];
+  sequenceBuilders: SequenceBuilderData[];
 } {
   const downloads: string[] = [];
   const carousels: string[] = [];
   const postWizards: PostWizardData[] = [];
+  const sequenceBuilders: SequenceBuilderData[] = [];
   let cleanContent = content;
 
   cleanContent = cleanContent.replace(/__DOC_DOWNLOAD__([A-Za-z0-9+/=]+)/g, (_, payload) => {
@@ -1032,8 +1035,15 @@ function extractInlineMarkers(content: string): {
     } catch { /* skip invalid */ }
     return "";
   });
+  cleanContent = cleanContent.replace(/__SEQUENCE_BUILDER__([A-Za-z0-9+/=]+)/g, (_, payload) => {
+    try {
+      const decoded = JSON.parse(atob(payload)) as SequenceBuilderData;
+      sequenceBuilders.push(decoded);
+    } catch { /* skip invalid */ }
+    return "";
+  });
 
-  return { cleanContent: cleanContent.trim(), downloads, carousels, postWizards };
+  return { cleanContent: cleanContent.trim(), downloads, carousels, postWizards, sequenceBuilders };
 }
 
 // ── Main component ───────────────────────────────────────────────────────────
@@ -1048,7 +1058,7 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
   const emittedRef = useRef<Set<string>>(new Set());
 
   // Extract document download and carousel markers
-  const { cleanContent, downloads, carousels, postWizards } = useMemo(
+  const { cleanContent, downloads, carousels, postWizards, sequenceBuilders } = useMemo(
     () => extractInlineMarkers(content),
     [content]
   );
@@ -1117,6 +1127,11 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
             {postWizards.map((pw, i) => <PostWizardCard key={pw.id || i} data={pw} />)}
           </div>
         )}
+        {sequenceBuilders.length > 0 && (
+          <div className="space-y-3">
+            {sequenceBuilders.map((sb, i) => <SequenceBuilderCard key={i} data={sb} />)}
+          </div>
+        )}
         {streamingRawJson && (
           <CanvasStreamingIndicator rawJson={streamingRawJson} />
         )}
@@ -1167,6 +1182,12 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
       {postWizards.length > 0 && (
         <div className="space-y-3">
           {postWizards.map((pw, i) => <PostWizardCard key={pw.id || i} data={pw} />)}
+        </div>
+      )}
+
+      {sequenceBuilders.length > 0 && (
+        <div className="space-y-3">
+          {sequenceBuilders.map((sb, i) => <SequenceBuilderCard key={i} data={sb} />)}
         </div>
       )}
 

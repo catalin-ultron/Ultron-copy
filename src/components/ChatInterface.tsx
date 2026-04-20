@@ -1864,6 +1864,47 @@ export default function ChatInterface({
     return () => window.removeEventListener("ultron:recommendation-click", onRecommendationClick);
   }, [streaming]);
 
+  // Inject text into chat input (from SequencePreviewPanel footer buttons)
+  useEffect(() => {
+    function onInjectToChat(e: Event) {
+      const { text } = (e as CustomEvent).detail as { text: string };
+      if (text) {
+        setInput(text);
+        setTimeout(() => textareaRef.current?.focus(), 50);
+      }
+    }
+    window.addEventListener("ultron:inject-to-chat", onInjectToChat);
+    return () => window.removeEventListener("ultron:inject-to-chat", onInjectToChat);
+  }, []);
+
+  // Handle sequence builder card submission
+  useEffect(() => {
+    function onSequenceBuilderSubmit(e: Event) {
+      if (streaming) return;
+      const d = (e as CustomEvent).detail as {
+        sender: string; goal: string; steps: number; timeline: string;
+        tone: string; messageSource: string; customMessage: string;
+      };
+      const goalLabel: Record<string, string> = {
+        cold_outreach: "cold outreach", follow_up: "follow-up",
+        nurture: "nurture", re_engage: "re-engagement",
+      };
+      const timelineLabel: Record<string, string> = {
+        "1_week": "1 week", "2_weeks": "2 weeks", "1_month": "1 month",
+      };
+      let msg = `Create a ${d.steps}-step ${goalLabel[d.goal] || d.goal} email sequence. `
+        + `Sender: ${d.sender}. Timeline: ${timelineLabel[d.timeline] || d.timeline}. Tone: ${d.tone}.`;
+      if (d.messageSource === "custom" && d.customMessage) {
+        msg += ` Use this as the outreach message template:\n\n${d.customMessage}`;
+      } else {
+        msg += ` Generate the email content for each step.`;
+      }
+      sendMessage(msg);
+    }
+    window.addEventListener("ultron:sequence-builder-submit", onSequenceBuilderSubmit);
+    return () => window.removeEventListener("ultron:sequence-builder-submit", onSequenceBuilderSubmit);
+  }, [streaming]);
+
   // Check credit balance on mount and after messages
   const refreshCreditBalance = useCallback(async () => {
     const { data: { session } } = await supabase.auth.getSession();

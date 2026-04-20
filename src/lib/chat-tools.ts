@@ -1647,6 +1647,30 @@ export const CHAT_TOOLS = [
   {
     type: "function" as const,
     function: {
+      name: "show_sequence_builder",
+      description:
+        "Show an interactive sequence builder card in the chat UI. Call this when the user wants to create a new email sequence. The card lets them choose sender, goal, steps, timeline, tone, and whether to write the message or have Ultron generate it.",
+      parameters: {
+        type: "object",
+        properties: {
+          defaults: {
+            type: "object",
+            description: "Pre-fill card defaults",
+            properties: {
+              goal: { type: "string", enum: ["cold_outreach", "follow_up", "nurture", "re_engage"] },
+              steps: { type: "number" },
+              timeline: { type: "string", enum: ["1_week", "2_weeks", "1_month"] },
+              tone: { type: "string", enum: ["professional", "direct", "warm", "casual"] },
+            },
+          },
+        },
+        required: [],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
       name: "crm_segments",
       description:
         "Create and manage lead segments — dynamic groups based on filters. Use to organize leads by criteria like score, industry, status, etc.",
@@ -2355,6 +2379,8 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       const action_ = (args.action as string) || "list";
       return action_ === "list" ? "Fetching deal tasks" : `${action_} deal task`;
     }
+    case "show_sequence_builder":
+      return "Opening sequence builder";
     case "crm_email_sequences": {
       const action_ = (args.action as string) || "list";
       if (action_ === "enroll") return "Enrolling leads in sequence";
@@ -3577,6 +3603,10 @@ async function _executeTool(
     case "crm_manage_tasks": {
       if (!ctx) return "Internal error: no database context.";
       return crmManageTasks(ctx, args);
+    }
+    case "show_sequence_builder": {
+      if (!ctx) return "Internal error: no database context.";
+      return showSequenceBuilder(ctx, args);
     }
     case "crm_email_sequences": {
       if (!ctx) return "Internal error: no database context.";
@@ -5722,6 +5752,34 @@ async function crmManageTasks(
   }
 
   return `Unknown action: ${action}. Use list, create, or update.`;
+}
+
+async function showSequenceBuilder(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const { supabase: db, userId } = ctx;
+  const defaults = (args.defaults as Record<string, unknown>) || {};
+
+  const { data: senders } = await db
+    .from("brevo_senders")
+    .select("id, sender_email, sender_name")
+    .eq("user_id", userId)
+    .eq("is_active", true);
+
+  const payload = {
+    senders: (senders || []).map((s: Record<string, unknown>) => ({
+      id: String(s.id),
+      email: String(s.sender_email),
+      name: s.sender_name ? String(s.sender_name) : undefined,
+    })),
+    defaults: {
+      goal: (defaults.goal as string) || "cold_outreach",
+      steps: (defaults.steps as number) || 5,
+      timeline: (defaults.timeline as string) || "2_weeks",
+      tone: (defaults.tone as string) || "professional",
+    },
+  };
+
+  const marker = `__SEQUENCE_BUILDER__${Buffer.from(JSON.stringify(payload)).toString("base64")}`;
+  return `Here's the sequence builder — fill in the details and hit Generate:\n${marker}`;
 }
 
 async function crmEmailSequences(
