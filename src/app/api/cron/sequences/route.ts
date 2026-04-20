@@ -107,10 +107,23 @@ export async function POST(req: Request) {
     const sequenceIds = Array.from(new Set(enrollments.map((e) => e.sequence_id)));
     const { data: sequences } = await db
       .from("crm_sequences")
-      .select("id, steps, status")
+      .select("id, steps, status, sender_id")
       .in("id", sequenceIds);
 
     const seqMap = new Map((sequences || []).map((s) => [s.id, s]));
+
+    // Resolve sender emails for sequences that have a sender_id
+    const senderIds = Array.from(new Set(
+      (sequences || []).map((s) => s.sender_id).filter(Boolean)
+    )) as string[];
+    const senderEmailMap = new Map<string, string>();
+    if (senderIds.length) {
+      const { data: senderRows } = await db
+        .from("brevo_senders")
+        .select("id, sender_email")
+        .in("id", senderIds);
+      (senderRows || []).forEach((r) => senderEmailMap.set(r.id, r.sender_email));
+    }
 
     // Fetch all lead data
     const leadIds = Array.from(new Set(enrollments.map((e) => e.lead_id)));
@@ -191,12 +204,14 @@ export async function POST(req: Request) {
             messageId = result.messageId;
           }
         } else {
+          const fromEmail = seq.sender_id ? senderEmailMap.get(seq.sender_id) : undefined;
           const result = await sendViaBrevo({
             to: leadEmail,
             subject,
             html,
             attachments: resolvedAttachments,
             tags: ["sequence", seq.id],
+            ...(fromEmail ? { from: fromEmail } : {}),
           });
           sendOk = result.ok;
           messageId = result.messageId;
@@ -206,6 +221,7 @@ export async function POST(req: Request) {
           sent++;
 
           // Log in email_sends (ignore errors — best effort)
+          const fromEmail = seq.sender_id ? senderEmailMap.get(seq.sender_id) : undefined;
           const { error: insertErr } = await db.from("email_sends").insert({
             user_id: enrollment.user_id,
             provider,
@@ -215,6 +231,7 @@ export async function POST(req: Request) {
             status: "sent",
             lead_id: enrollment.lead_id,
             tags: ["sequence"],
+            ...(fromEmail ? { sender_email: fromEmail } : {}),
           });
           if (insertErr) console.warn("[Sequence Cron] email_sends insert failed:", insertErr.message);
 

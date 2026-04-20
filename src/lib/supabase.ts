@@ -185,6 +185,7 @@ export type EmailSequence = {
   steps: EmailSequenceStep[];
   enrolled_count: number;
   reply_count: number;
+  sender_id?: string | null;
   created_at: string;
   updated_at: string;
 };
