@@ -70,36 +70,60 @@ async function getDueTasks(db: ReturnType<typeof getDb>) {
   return data || [];
 }
 
+interface EventLead {
+  id: string;
+  user_id: string;
+  name?: string;
+  email?: string;
+  company?: string;
+  title?: string;
+  score?: number;
+  status?: string;
+  enrichment_data?: Record<string, unknown>;
+  created_at?: string;
+  updated_at?: string;
+}
+
+interface EventTask {
+  id: string;
+  user_id: string;
+  title?: string;
+  due_at?: string;
+  priority?: string;
+  status?: string;
+  lead_id?: string;
+}
+
 // ─── Trigger matching ────────────────────────────────────────────────────────
 
 function matchesTrigger(
   workflow: Workflow,
-  events: { leads_created: unknown[]; leads_updated: unknown[]; tasks_due: unknown[] }
-): unknown[] {
+  events: { leads_created: EventLead[]; leads_updated: EventLead[]; tasks_due: EventTask[] }
+): (EventLead | EventTask)[] {
   const { type, conditions } = workflow.trigger;
 
   switch (type) {
     case "lead_created":
       return events.leads_created.filter(
-        (l: any) => l.user_id === workflow.user_id
+        (l) => l.user_id === workflow.user_id
       );
 
     case "lead_score_changed": {
       const minScore = Number(conditions?.min_score ?? 0);
       return events.leads_updated.filter(
-        (l: any) => l.user_id === workflow.user_id && l.score >= minScore
+        (l) => l.user_id === workflow.user_id && (l.score ?? 0) >= minScore
       );
     }
 
     case "lead_status_changed": {
       const toStatus = conditions?.to_status as string;
       return events.leads_updated.filter(
-        (l: any) => l.user_id === workflow.user_id && (!toStatus || l.status === toStatus)
+        (l) => l.user_id === workflow.user_id && (!toStatus || l.status === toStatus)
       );
     }
 
     case "task_due":
-      return events.tasks_due.filter((t: any) => t.user_id === workflow.user_id);
+      return events.tasks_due.filter((t) => t.user_id === workflow.user_id);
 
     default:
       return [];
@@ -111,7 +135,7 @@ function matchesTrigger(
 async function executeAction(
   db: ReturnType<typeof getDb>,
   action: WorkflowAction,
-  entity: any,
+  entity: EventLead | EventTask,
   workflow: Workflow
 ): Promise<void> {
   const cfg = action.config || {};
@@ -255,7 +279,7 @@ export async function GET(req: Request) {
         await db.from("crm_workflow_runs").insert({
           workflow_id: workflow.id,
           user_id: workflow.user_id,
-          trigger_data: { type: workflow.trigger.type, entity_id: (entity as any).id },
+          trigger_data: { type: workflow.trigger.type, entity_id: entity.id },
           status: "completed",
           actions_completed: actionsOk,
         });
