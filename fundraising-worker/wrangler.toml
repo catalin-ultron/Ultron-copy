@@ -15,10 +15,9 @@ enabled = true
 #   wrangler secret put APIFY_TOKEN
 #   wrangler secret put WORKER_SECRET
 #   wrangler secret put WORKER_URL
-#   wrangler secret put SMTP_VERIFY_URL      # GCP VM /verify endpoint (people-pa + SMTP pool)
-#   wrangler secret put SMTP_VERIFY_SECRET   # x-worker-secret header value
+#   wrangler secret put SMTP_VERIFY_URL
+#   wrangler secret put SMTP_VERIFY_SECRET
 #   wrangler secret put SUPABASE_PAT
 #   wrangler secret put SUPABASE_PROJECT_REF
 #   wrangler secret put BRAVE_SEARCH_API_KEY
-# WORKER_URL = deployed Worker's public URL (Apify webhook callbacks).
-# SMTP_VERIFY_URL = Ultron verification VM on GCP (people-pa + SMTP pool).
+# WORKER_URL must be the deployed Worker's public URL (used for Apify webhook callbacks).

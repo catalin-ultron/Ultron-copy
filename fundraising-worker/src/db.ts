@@ -88,34 +88,24 @@ export async function updateLeadEmail(
   env: Env,
   userId: string,
   linkedinUrl: string,
-  email: string | null,
+  email: string,
   verified: boolean,
   verificationMethod: string,
-  personalEmail: string | null = null,
-  personalEmailMethod: string = 'unknown',
 ): Promise<void> {
-  const filter = `leads?user_id=eq.${userId}&linkedin_url=eq.${encodeURIComponent(linkedinUrl)}`;
-
-  // Fetch existing enrichment_data so we don't overwrite apify_raw etc.
-  const fetchRes = await sb(env, `${filter}&select=enrichment_data`, { method: 'GET' });
-  const rows = await fetchRes.json() as { enrichment_data: Record<string, unknown> | null }[];
-  const existing = rows[0]?.enrichment_data ?? {};
-
-  const patch: Record<string, unknown> = {
+  const filter = `user_id=eq.${userId}&linkedin_url=eq.${encodeURIComponent(linkedinUrl)}&email=is.null`;
+  const getRes = await sb(env, `leads?${filter}&select=id,enrichment_data`, { method: 'GET' });
+  const rows = await getRes.json() as { id: string; enrichment_data: Record<string, unknown> | null }[];
+  if (!rows.length) return;
+  const row = rows[0];
+  const patch = {
+    email,
     enrichment_data: {
-      ...existing,
-      ...(email ? { email_verified: verified, email_verification_method: verificationMethod } : {}),
-      ...(personalEmail ? { personal_email_method: personalEmailMethod } : {}),
+      ...(row.enrichment_data ?? {}),
+      email_verified: verified,
+      email_verification_method: verificationMethod,
     },
   };
-  if (email) patch.email = email;
-  if (personalEmail) patch.personal_email = personalEmail;
-
-  const urlFilter = email
-    ? `${filter}&email=is.null`
-    : filter;
-
-  await sb(env, urlFilter, { method: 'PATCH', body: JSON.stringify(patch) });
+  await sb(env, `leads?id=eq.${row.id}`, { method: 'PATCH', body: JSON.stringify(patch) });
 }
 
 export async function updateLeadIdentity(
@@ -154,15 +144,10 @@ export async function getLeadsForEnrichment(
   env: Env,
   userId: string,
   leadIds: string[],
-): Promise<{ id: string; name: string; company?: string; linkedin_url?: string; headline?: string }[]> {
-  // Only fetch leads that have a linkedin_url — actor cannot find emails without it
+): Promise<{ id: string; name: string; company?: string; linkedin_url?: string }[]> {
   const filter = leadIds.length
     ? `user_id=eq.${userId}&id=in.(${leadIds.join(',')})&email=is.null&linkedin_url=not.is.null`
     : `user_id=eq.${userId}&email=is.null&linkedin_url=not.is.null`;
-  const res = await sb(env, `leads?${filter}&select=id,name,company,linkedin_url,enrichment_data`, { method: 'GET' });
-  const rows = await res.json() as { id: string; name: string; company?: string; linkedin_url?: string; enrichment_data?: any }[];
-  return rows.map(r => ({
-    ...r,
-    headline: r.enrichment_data?.apify_raw?.headline ?? undefined,
-  }));
+  const res = await sb(env, `leads?${filter}&select=id,name,company,linkedin_url`, { method: 'GET' });
+  return await res.json() as { id: string; name: string; company?: string; linkedin_url?: string }[];
 }

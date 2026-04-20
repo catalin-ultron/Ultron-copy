@@ -1,0 +1,12 @@
+{
+  "name": "ultron-linkedin",
+  "version": "2.0.0",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "node src/main.js"
+  },
+  "dependencies": {
+    "apify": "^3.0.0",
+    "https-proxy-agent": "^7.0.4"
+  }
+}

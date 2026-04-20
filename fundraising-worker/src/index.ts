@@ -3,9 +3,6 @@ import { startLinkedInRun, startTwitterRun, startEmailFinderRun, fetchDataset } 
 import { scoreInvestorLeads } from './gemma';
 import { createJob, updateJob, getJob, saveLeadsToCRM, createFundraisingSequence, enrollLeadsInSequence, getLeadsForEnrichment, updateLeadEmail, updateLeadIdentity } from './db';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const isUuid = (s: string) => UUID_RE.test(s);
-
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url);
@@ -24,12 +21,10 @@ export default {
       }
       const enrichM = url.pathname.match(/^\/webhook\/enrich\/([^/]+)\/email$/);
       if (enrichM && req.method === 'POST') {
-        if (!isUuid(enrichM[1])) return new Response('invalid job id', { status: 400 });
         return await handleEnrichWebhook(req, env, enrichM[1]);
       }
       const m = url.pathname.match(/^\/webhook\/([^/]+)\/([^/]+)$/);
       if (m && req.method === 'POST') {
-        if (!isUuid(m[1])) return new Response('invalid job id', { status: 400 });
         return await handleWebhook(req, env, m[1], m[2]);
       }
       if (url.pathname === '/health') {
@@ -44,9 +39,8 @@ export default {
 };
 
 async function handleEnrichEmails(req: Request, env: Env): Promise<Response> {
-  const body = await req.json() as { user_id: string; lead_ids?: string[]; li_at?: string; email_mode?: 'professional' | 'personal' | 'both' };
+  const body = await req.json() as { user_id: string; lead_ids?: string[]; li_at?: string };
   if (!body.user_id) return Response.json({ error: 'user_id required' }, { status: 400 });
-  const emailMode = body.email_mode ?? 'professional';
   const liAt = body.li_at ?? '';
   const leads = await getLeadsForEnrichment(env, body.user_id, body.lead_ids ?? []);
   if (!leads.length) return Response.json({ enriched: 0, skipped: 0, reason: 'no leads with linkedin_url found' });
@@ -64,10 +58,9 @@ async function handleEnrichEmails(req: Request, env: Env): Promise<Response> {
   await startEmailFinderRun(env, liAt, leads.map((l: any) => ({
     name: l.name,
     company: l.company ?? null,
-    headline: l.headline ?? null,
     profileUrl: l.linkedin_url,
     linkedin_url: l.linkedin_url,
-  })), `${env.WORKER_URL}/webhook/enrich/${job.id}/email`, emailMode);
+  })), `${env.WORKER_URL}/webhook/enrich/${job.id}/email`);
 
   return Response.json({ started: true, count: leads.length, job_id: job.id });
 }
@@ -83,7 +76,7 @@ async function handleEnrichWebhook(req: Request, env: Env, jobId: string): Promi
   const items = await fetchDataset(env, datasetId);
 
   const validItems = items.filter((it: any) => it.error !== 'li_at_expired');
-  const found = validItems.filter((it: any) => (it.found && it.email) || it.personal_email);
+  const found = validItems.filter((it: any) => it.found && it.email);
 
   // Persist Voyager identity on every valid item (even misses) so we never
   // lose the authoritative companyName/URN/universalName/domain we paid
@@ -102,16 +95,7 @@ async function handleEnrichWebhook(req: Request, env: Env, jobId: string): Promi
 
   for (const item of found) {
     if (item.linkedin_url) {
-      await updateLeadEmail(
-        env,
-        job.user_id,
-        item.linkedin_url,
-        item.email ?? null,
-        item.verified ?? false,
-        item.verification_method ?? 'unknown',
-        item.personal_email ?? null,
-        item.personal_email_method ?? 'unknown',
-      );
+      await updateLeadEmail(env, job.user_id, item.linkedin_url, item.email, item.verified ?? false, item.verification_method ?? 'unknown');
     }
   }
 
@@ -151,10 +135,10 @@ async function handleRun(req: Request, env: Env): Promise<Response> {
   });
 
   const callbackBase = `${env.WORKER_URL}/webhook/${job.id}`;
+  const liAt = body.li_at ?? '';
 
   const starts: Promise<unknown>[] = [];
   if (body.sources.includes('linkedin') && body.linkedin_query) {
-    const liAt = body.li_at ?? '';
     starts.push(startLinkedInRun(env, liAt, body.linkedin_query, body.max_leads ?? 50, `${callbackBase}/linkedin`));
   }
   if (body.sources.includes('twitter') && body.twitter_query) {
@@ -204,43 +188,27 @@ async function handleWebhook(req: Request, env: Env, jobId: string, step: string
 }
 
 async function maybeCompleteJob(env: Env, jobId: string) {
-  // Atomic increment via RPC to avoid race condition when multiple webhooks arrive simultaneously
-  try {
-    const res = await fetch(`${env.SUPABASE_URL}/rest/v1/rpc/fundraising_job_tick`, {
-      method: 'POST',
-      headers: {
-        'apikey': env.SUPABASE_SERVICE_KEY,
-        'authorization': `Bearer ${env.SUPABASE_SERVICE_KEY}`,
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({ p_job_id: jobId }),
-    });
-    if (!res.ok) {
-      console.error('fundraising_job_tick RPC failed:', res.status, await res.text());
-    }
-  } catch (e) {
-    console.error('fundraising_job_tick error:', e);
+  const j = await getJob(env, jobId);
+  if (!j) return;
+  const cfg = j.config as any;
+  const expected = (cfg?.sources ?? []).length;
+  if ((j.webhooks_received ?? 0) + 1 >= expected) {
+    await updateJob(env, jobId, { status: 'completed', completed_at: new Date().toISOString() });
+  } else {
+    await updateJob(env, jobId, { webhooks_received: (j.webhooks_received ?? 0) + 1 });
   }
-}
-
-function parseHeadline(headline?: string): { title?: string; company?: string } {
-  if (!headline) return {};
-  const m = headline.match(/^(.+?)\s+(?:at|@)\s+(.+?)(?:\s+\|.+)?$/i);
-  if (m) return { title: m[1].trim(), company: m[2].trim() };
-  const parts = headline.split(' | ');
-  if (parts.length > 1) return { title: parts[0].trim(), company: parts[1].trim() };
-  return { title: headline };
 }
 
 function mapToLead(it: any, source: 'linkedin' | 'twitter') {
   if (source === 'linkedin') {
-    const { title, company } = parseHeadline(it.headline);
+    const headline = it.headline ?? it.occupation ?? '';
+    const parsed = parseHeadline(headline);
     return {
-      name: it.name ?? '',
-      title: title ?? null,
-      company: company ?? null,
+      name: it.name ?? `${it.firstName ?? ''} ${it.lastName ?? ''}`.trim() ?? '',
+      title: parsed.title ?? null,
+      company: parsed.company ?? null,
       email: it.email ?? null,
-      linkedin_url: it.profileUrl ?? null,
+      linkedin_url: it.profileUrl ?? it.url ?? null,
       location: it.location ?? null,
       source,
       raw: it,
@@ -255,4 +223,11 @@ function mapToLead(it: any, source: 'linkedin' | 'twitter') {
     source,
     raw: it,
   };
+}
+
+function parseHeadline(headline?: string): { title?: string; company?: string } {
+  if (!headline) return {};
+  const m = headline.match(/^(.+?)\s+(?:at|@)\s+(.+)$/i);
+  if (m) return { title: m[1].trim(), company: m[2].trim() };
+  return { title: headline };
 }
