@@ -447,7 +447,7 @@ export interface BrevoSender {
 }
 
 export async function listBrevoSenders(): Promise<BrevoSender[]> {
-  const apiKey = getBrevoApiKey();
+  const apiKey = getBrevoKey();
   if (!apiKey) {
     console.error("Brevo API key is missing");
     throw new Error("Brevo API key is missing");
@@ -476,7 +476,7 @@ export async function listBrevoSenders(): Promise<BrevoSender[]> {
 }
 
 export async function createBrevoSender(email: string, name: string): Promise<{ok: boolean; sender?: BrevoSender; error?: string}> {
-  const apiKey = getBrevoApiKey();
+  const apiKey = getBrevoKey();
   if (!apiKey) {
     console.error("Brevo API key is missing");
     return { ok: false, error: "Brevo API key is missing" };
@@ -507,7 +507,7 @@ export async function createBrevoSender(email: string, name: string): Promise<{o
 }
 
 export async function deleteBrevoSender(senderBrevoId: number): Promise<{ok: boolean; error?: string}> {
-  const apiKey = getBrevoApiKey();
+  const apiKey = getBrevoKey();
   if (!apiKey) {
     console.error("Brevo API key is missing");
     return { ok: false, error: "Brevo API key is missing" };
@@ -536,7 +536,7 @@ export async function deleteBrevoSender(senderBrevoId: number): Promise<{ok: boo
 }
 
 export async function resendBrevoSenderVerification(senderBrevoId: number): Promise<{ok: boolean; error?: string}> {
-  const apiKey = getBrevoApiKey();
+  const apiKey = getBrevoKey();
   if (!apiKey) {
     console.error("Brevo API key is missing");
     return { ok: false, error: "Brevo API key is missing" };
