@@ -1,5 +1,17 @@
 # Ultron — Claude Code Session Rules
 
+## PRODUCTION BRANCH — NON-NEGOTIABLE
+
+**Production branch: `claude/ultron-production-updates-dYqgn`**
+
+Google Cloud Build deploys from this branch. Every other branch is just a dev branch — pushing there does NOT ship code.
+
+Rules:
+- The working dev branch (whatever it is for the current session) is where you commit and iterate.
+- When the user says "push to production", "deploy", "ship", or "let google pick it up" → push the current HEAD to `claude/ultron-production-updates-dYqgn`.
+- If you need to test anything that requires deployed code (chat SSE, cron routes, system prompts), the code MUST be on `claude/ultron-production-updates-dYqgn`.
+- Never ask "which branch deploys?" — it's this one, always.
+
 ## DELEGATE TO CF WORKERS AI — DEFAULT, NOT OPTIONAL
 
 Opus burns budget on every token. The user wants 80%+ of bulk work delegated to CF Workers AI models, which are paid per-Neuron from a separate pool.
