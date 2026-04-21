@@ -414,7 +414,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
     setActivityLoading(true);
     try {
       const [leadsRes, postsRes, accountsRes, analyticsRes, seqRes] = await Promise.all([
-        supabase.from("leads").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(200),
+        supabase.from("leads").select("*").eq("user_id", userId).order("created_at", { ascending: false }).limit(10000),
         fetch("/api/content/posts?limit=100").then(r => r.ok ? r.json() : { posts: [] }),
         fetch("/api/content/accounts").then(r => r.ok ? r.json() : { accounts: [] }),
         fetch("/api/content/analytics?days=30").then(r => r.ok ? r.json() : { postAnalytics: [], accountAnalytics: [] }),

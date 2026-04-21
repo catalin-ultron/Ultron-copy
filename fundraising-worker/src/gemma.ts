@@ -39,9 +39,14 @@ async function scoreOne(env: Env, lead: FundraisingLead): Promise<FundraisingLea
     }) as any;
 
     const raw: string = res?.response ?? res?.choices?.[0]?.message?.content ?? '';
-    const json = raw.match(/\{[\s\S]*?\}/)?.[0];
-    if (!json) return { ...lead, score: 0, tier: 'D', score_reason: 'no parse' };
-    const parsed = JSON.parse(json) as { score: number; tier: 'A'|'B'|'C'|'D'; reason: string };
+    const cleaned = raw.replace(/```json\s*|\s*```/g, '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    const first = cleaned.indexOf('{');
+    const last = cleaned.lastIndexOf('}');
+    if (first === -1 || last === -1 || last <= first) {
+      console.warn('scoreOne no-parse raw:', raw.slice(0, 200));
+      return { ...lead, score: 0, tier: 'D', score_reason: 'no parse' };
+    }
+    const parsed = JSON.parse(cleaned.slice(first, last + 1)) as { score: number; tier: 'A'|'B'|'C'|'D'; reason: string };
     return {
       ...lead,
       score: Math.max(0, Math.min(100, parsed.score ?? 0)),
