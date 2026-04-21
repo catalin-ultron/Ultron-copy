@@ -1612,6 +1612,8 @@ export const CHAT_TOOLS = [
           exit_on_reply: { type: "boolean", description: "Whether the sequence should stop sending to a lead after they reply. Default: true (for create/update/set_exit_on_reply)." },
           sequence_id: { type: "string", description: "Sequence UUID (required for get/update/enroll/pause/activate and all step mutations)" },
           name: { type: "string", description: "Sequence name (for create/update)" },
+          sender_id: { type: "string", description: "Primary sender UUID (for create/update). Required when sender_ids is empty." },
+          sender_ids: { type: "array", items: { type: "string" }, description: "Optional list of additional sender UUIDs for inbox rotation (for create/update). When set, the cron deterministically picks a sender per lead using a hash to spread sending volume across multiple warmed mailboxes." },
           step_order: { type: "number", description: "Order index of the step to mutate (for update_step/remove_step)" },
           after_order: { type: "number", description: "Order index to insert AFTER (for add_step). Omit to append at the end." },
           step: {
@@ -5830,7 +5832,7 @@ async function crmEmailSequences(
     return `Found ${data.length} sequence${data.length === 1 ? "" : "s"}:\n\n` + data.map((s: Record<string, unknown>, i: number) => {
       const steps = (s.steps as unknown[]) || [];
       const status = ((s.status as string) || "draft").toUpperCase();
-      return `  ${i + 1}. ${s.name}\n     [${status}] · ${steps.length} steps · ${s.enrolled_count || 0} enrolled · ${s.reply_count || 0} replies`;
+      return `  ${i + 1}. ${s.name}\n     ID: ${s.id}\n     [${status}] · ${steps.length} steps · ${s.enrolled_count || 0} enrolled · ${s.reply_count || 0} replies`;
     }).join("\n\n");
   }
 
@@ -5846,10 +5848,14 @@ async function crmEmailSequences(
       status: (args.status as string) || "draft",
     };
     if (args.exit_on_reply !== undefined) seqData.exit_on_reply = Boolean(args.exit_on_reply);
+    if (args.sender_id) seqData.sender_id = args.sender_id;
+    if (Array.isArray(args.sender_ids)) seqData.sender_ids = args.sender_ids;
 
     if (action === "update" && args.sequence_id) {
       const updatePayload: Record<string, unknown> = { name, steps, status: seqData.status };
       if (args.exit_on_reply !== undefined) updatePayload.exit_on_reply = Boolean(args.exit_on_reply);
+      if (args.sender_id !== undefined) updatePayload.sender_id = args.sender_id;
+      if (Array.isArray(args.sender_ids)) updatePayload.sender_ids = args.sender_ids;
       const { data, error } = await ctx.supabase
         .from("crm_sequences")
         .update(updatePayload)
@@ -5974,7 +5980,9 @@ async function crmEmailSequences(
         const delay = (s.delay_days as number | undefined) ?? 0;
         if (type === "wait") return `  ${order}. WAIT · ${delay} day(s)`;
         const subject = (s.subject as string | undefined) || "(no subject)";
-        return `  ${order}. EMAIL · Day ${delay}\n     Subject: ${subject}`;
+        const body = (s.body as string | undefined) || "";
+        const bodyPreview = body.length > 600 ? body.slice(0, 600) + "…" : body;
+        return `  ${order}. EMAIL · Day ${delay}\n     Subject: ${subject}\n     Body: ${bodyPreview}`;
       })
       .join("\n");
     const status = ((data.status as string) || "draft").toUpperCase();

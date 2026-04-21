@@ -552,6 +552,14 @@ function cleanMarkdown(md: string): string {
   // Strip all ** bold markers
   let result = md.replace(/\*\*/g, "");
 
+  // Render merge-tag placeholders like {{first_name}} as inline code chips
+  // by wrapping them in backticks so the <code> renderer picks them up.
+  // Only matches when NOT already inside backticks.
+  result = result.replace(/(`[^`]*`)|(\{\{\s*[a-zA-Z_][\w.]*\s*\}\})/g, (_m, code, tag) => {
+    if (code) return code;
+    return `\`${tag}\``;
+  });
+
   // Ensure proper paragraph breaks: if a line ends with text and next line
   // starts with text (not a list, header, table, or blank), add extra newline
   result = result.replace(/([^\n])\n(?=(?![#\-*|>\s\n\d+\.])[^\n])/g, "$1\n\n");

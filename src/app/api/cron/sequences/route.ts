@@ -107,14 +107,17 @@ export async function POST(req: Request) {
     const sequenceIds = Array.from(new Set(enrollments.map((e) => e.sequence_id)));
     const { data: sequences } = await db
       .from("crm_sequences")
-      .select("id, steps, status, sender_id, exit_on_reply")
+      .select("id, steps, status, sender_id, sender_ids, exit_on_reply")
       .in("id", sequenceIds);
 
     const seqMap = new Map((sequences || []).map((s) => [s.id, s]));
 
-    // Resolve sender emails for sequences that have a sender_id
+    // Resolve sender emails for every sender referenced (primary + rotation pool)
     const senderIds = Array.from(new Set(
-      (sequences || []).map((s) => s.sender_id).filter(Boolean)
+      (sequences || []).flatMap((s) => [
+        s.sender_id,
+        ...((s.sender_ids as string[] | null) || []),
+      ]).filter(Boolean)
     )) as string[];
     const senderEmailMap = new Map<string, string>();
     if (senderIds.length) {
@@ -124,6 +127,16 @@ export async function POST(req: Request) {
         .in("id", senderIds);
       (senderRows || []).forEach((r) => senderEmailMap.set(r.id, r.sender_email));
     }
+
+    // Deterministic sender rotation: hash the lead id to pick from the rotation pool.
+    // When sender_ids is empty, falls back to the primary sender_id.
+    const pickSenderId = (seq: { sender_id: string | null; sender_ids: string[] | null }, leadId: string): string | null => {
+      const pool = (seq.sender_ids || []).filter(Boolean);
+      if (pool.length === 0) return seq.sender_id || null;
+      let hash = 0;
+      for (let i = 0; i < leadId.length; i++) hash = ((hash << 5) - hash + leadId.charCodeAt(i)) | 0;
+      return pool[Math.abs(hash) % pool.length];
+    };
 
     // Fetch all lead data
     const leadIds = Array.from(new Set(enrollments.map((e) => e.lead_id)));
@@ -235,11 +248,12 @@ export async function POST(req: Request) {
           if (!sendOk) sendError = `gmail_send_failed:${result.error || "unknown"}`;
         } else {
           // Brevo: sender MUST be configured. No fallback — fail loudly.
-          if (!seq.sender_id) {
+          const chosenSenderId = pickSenderId(seq, enrollment.lead_id);
+          if (!chosenSenderId) {
             await failEnrollment(enrollment.id, "missing_sender");
             continue;
           }
-          const fromEmail = senderEmailMap.get(seq.sender_id);
+          const fromEmail = senderEmailMap.get(chosenSenderId);
           if (!fromEmail) {
             await failEnrollment(enrollment.id, "sender_not_found");
             continue;
@@ -265,7 +279,8 @@ export async function POST(req: Request) {
         sent++;
 
         // Log in email_sends (ignore errors — best effort)
-        const fromEmail = seq.sender_id ? senderEmailMap.get(seq.sender_id) : undefined;
+        const loggedSenderId = provider === "brevo" ? pickSenderId(seq, enrollment.lead_id) : null;
+        const fromEmail = loggedSenderId ? senderEmailMap.get(loggedSenderId) : undefined;
         const { error: insertErr } = await db.from("email_sends").insert({
           user_id: enrollment.user_id,
           provider,

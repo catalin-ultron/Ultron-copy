@@ -11,6 +11,7 @@ const PostDetailPanel = lazy(() => import("@/components/content/PostDetailPanel"
 const ContentCalendarView = lazy(() => import("@/components/content/ContentCalendarView"));
 const DomainManager = lazy(() => import("@/components/crm/DomainManager"));
 const SequencePreviewPanel = lazy(() => import("@/components/crm/SequencePreviewPanel"));
+const SegmentsManagerPanel = lazy(() => import("@/components/crm/SegmentsManagerPanel"));
 import type { SequencePreviewData } from "@/components/crm/SequencePreviewPanel";
 const WorkflowBuilder = lazy(() => import("@/components/crm/WorkflowBuilder"));
 import { PlatformIcon } from "@/components/content/PlatformIcon";
@@ -392,7 +393,13 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [domainsOpen, setDomainsOpen] = useState(false);
   const [sequencePreviewOpen, setSequencePreviewOpen] = useState(false);
+  const [segmentsOpen, setSegmentsOpen] = useState(false);
+  const [sequencesPage, setSequencesPage] = useState(0);
+  const SEQUENCES_PER_PAGE = 4;
   const [previewSequence, setPreviewSequence] = useState<SequencePreviewData | null>(null);
+  const openDomains = () => { setSequencePreviewOpen(false); setSegmentsOpen(false); setDomainsOpen(true); };
+  const openSequencePreview = (s: SequencePreviewData) => { setDomainsOpen(false); setSegmentsOpen(false); setPreviewSequence(s); setSequencePreviewOpen(true); };
+  const openSegments = () => { setDomainsOpen(false); setSequencePreviewOpen(false); setSegmentsOpen(true); };
   const [selectedPost, setSelectedPost] = useState<SocialPost | null>(null);
   const [selectedLead, setSelectedLead] = useState<Lead | null>(null);
   const [activityChannelsOpen, setActivityChannelsOpen] = useState(true);
@@ -1480,10 +1487,10 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               </div>
                             </div>
                           )}
-                          {/* Domain Manager button */}
-                          <div className="px-3 pb-2">
+                          {/* Manage buttons */}
+                          <div className="px-3 pb-2 flex flex-col gap-1.5">
                             <button
-                              onClick={() => setDomainsOpen(true)}
+                              onClick={openDomains}
                               className="flex items-center justify-between w-full px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
                             >
                               <div className="flex items-center gap-2">
@@ -1492,29 +1499,65 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                               </div>
                               <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
                             </button>
-                          </div>
-                          <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
-                            {activitySequences.slice(0, 4).map(seq => (
-                              <div
-                                key={seq.id}
-                                className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors cursor-pointer"
-                                onClick={() => {
-                                  setPreviewSequence(seq as unknown as SequencePreviewData);
-                                  setSequencePreviewOpen(true);
-                                }}
-                              >
-                                <Mail className="w-3 h-3 text-[rgba(255,255,255,0.3)] shrink-0" />
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-[11px] text-white truncate">{seq.name}</p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.5)]">{Array.isArray(seq.steps) ? seq.steps.length : 0} steps · {seq.enrolled_count || 0} enrolled</p>
-                                </div>
-                                {statusPill(seq.status)}
+                            <button
+                              onClick={openSegments}
+                              className="flex items-center justify-between w-full px-3 py-2 rounded-lg border border-[rgba(255,255,255,0.08)] hover:bg-[rgba(255,255,255,0.04)] transition-colors group"
+                            >
+                              <div className="flex items-center gap-2">
+                                <Users className="w-3.5 h-3.5 text-[rgba(255,255,255,0.4)] group-hover:text-white transition-colors" />
+                                <span className="text-[11px] text-[rgba(255,255,255,0.7)] font-body group-hover:text-white transition-colors">Manage Segments</span>
                               </div>
-                            ))}
-                            {activitySequences.length === 0 && (
-                              <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">No sequences yet</p>
-                            )}
+                              <ChevronRight className="w-3 h-3 text-[rgba(255,255,255,0.25)]" />
+                            </button>
                           </div>
+                          {(() => {
+                            const totalSeqPages = Math.max(1, Math.ceil(activitySequences.length / SEQUENCES_PER_PAGE));
+                            const pagedSequences = activitySequences.slice(sequencesPage * SEQUENCES_PER_PAGE, (sequencesPage + 1) * SEQUENCES_PER_PAGE);
+                            return (
+                              <>
+                                <div className="divide-y divide-[rgba(255,255,255,0.04)] pb-1">
+                                  {pagedSequences.map(seq => (
+                                    <div
+                                      key={seq.id}
+                                      className="flex items-center gap-2 px-3 py-2 hover:bg-[rgba(255,255,255,0.02)] transition-colors cursor-pointer"
+                                      onClick={() => openSequencePreview(seq as unknown as SequencePreviewData)}
+                                    >
+                                      <Mail className="w-3 h-3 text-[rgba(255,255,255,0.3)] shrink-0" />
+                                      <div className="flex-1 min-w-0">
+                                        <p className="text-[11px] text-white truncate">{seq.name}</p>
+                                        <p className="text-[9px] text-[rgba(255,255,255,0.5)]">{Array.isArray(seq.steps) ? seq.steps.length : 0} steps · {seq.enrolled_count || 0} enrolled</p>
+                                      </div>
+                                      {statusPill(seq.status)}
+                                    </div>
+                                  ))}
+                                  {activitySequences.length === 0 && (
+                                    <p className="px-3 py-3 text-[11px] text-[rgba(255,255,255,0.3)] text-center">No sequences yet</p>
+                                  )}
+                                </div>
+                                {activitySequences.length > SEQUENCES_PER_PAGE && (
+                                  <div className="flex items-center justify-between px-3 py-2 border-t border-[rgba(255,255,255,0.04)]">
+                                    <button
+                                      onClick={() => setSequencesPage(p => Math.max(0, p - 1))}
+                                      disabled={sequencesPage === 0}
+                                      className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                    >
+                                      <ChevronDown className="w-3.5 h-3.5 rotate-90" />
+                                    </button>
+                                    <span className="text-[10px] text-[rgba(255,255,255,0.4)] font-heading">
+                                      Page {sequencesPage + 1} of {totalSeqPages}
+                                    </span>
+                                    <button
+                                      onClick={() => setSequencesPage(p => Math.min(totalSeqPages - 1, p + 1))}
+                                      disabled={sequencesPage >= totalSeqPages - 1}
+                                      className="p-1 rounded text-[rgba(255,255,255,0.35)] hover:text-white disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+                                    >
+                                      <ChevronDown className="w-3.5 h-3.5 -rotate-90" />
+                                    </button>
+                                  </div>
+                                )}
+                              </>
+                            );
+                          })()}
                         </div>
                       )}
                     </div>
@@ -1652,6 +1695,11 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                 sequence={previewSequence}
                 onClose={() => setSequencePreviewOpen(false)}
               />
+            </Suspense>
+
+            {/* ── Segments Manager Panel ── */}
+            <Suspense fallback={null}>
+              <SegmentsManagerPanel open={segmentsOpen} onClose={() => setSegmentsOpen(false)} />
             </Suspense>
 
             {/* ── Lead Detail Modal ── */}

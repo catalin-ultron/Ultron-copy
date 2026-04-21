@@ -1882,8 +1882,16 @@ export default function ChatInterface({
     function onSequenceBuilderSubmit(e: Event) {
       if (streaming) return;
       const d = (e as CustomEvent).detail as {
-        sender: string; goal: string; steps: number; timeline: string;
-        tone: string; messageSource: string; customMessage: string;
+        sender: string;
+        sender_id?: string;
+        sender_ids?: string[];
+        sender_emails?: string[];
+        goal: string;
+        steps: number;
+        timeline: string;
+        tone: string;
+        messageSource: string;
+        customMessage: string;
       };
       const goalLabel: Record<string, string> = {
         cold_outreach: "cold outreach", follow_up: "follow-up",
@@ -1894,6 +1902,15 @@ export default function ChatInterface({
       };
       let msg = `Create a ${d.steps}-step ${goalLabel[d.goal] || d.goal} email sequence. `
         + `Sender: ${d.sender}. Timeline: ${timelineLabel[d.timeline] || d.timeline}. Tone: ${d.tone}.`;
+      if (d.sender_id) {
+        msg += ` When calling crm_email_sequences action="create", pass sender_id="${d.sender_id}"`;
+        if (d.sender_ids && d.sender_ids.length > 0) {
+          const idsList = d.sender_ids.map((id) => `"${id}"`).join(", ");
+          const emailsDesc = (d.sender_emails || []).join(", ");
+          msg += ` and sender_ids=[${idsList}] (inbox rotation across: ${emailsDesc})`;
+        }
+        msg += `.`;
+      }
       if (d.messageSource === "custom" && d.customMessage) {
         msg += ` Use this as the outreach message template:\n\n${d.customMessage}`;
       } else {
@@ -3294,20 +3311,22 @@ export default function ChatInterface({
                               {copiedMsgId === msg.id ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
                               {copiedMsgId === msg.id ? "Copied" : "Copy"}
                             </button>
-                            <button
-                              onClick={() => handlePinMessage(msg.id, msg.content)}
-                              disabled={pinnedMessageIds.has(msg.id) || pinningId === msg.id}
-                              className={cn(
-                                "flex items-center gap-1 px-2 py-1 rounded-md text-[10px] transition-all",
-                                pinnedMessageIds.has(msg.id)
-                                  ? "text-[#DA4E24] bg-[rgba(218,78,36,0.1)]"
-                                  : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.05)]"
-                              )}
-                              title={pinnedMessageIds.has(msg.id) ? "Saved to memory" : "Save to memory"}
-                            >
-                              <Bookmark className={cn("w-3 h-3", pinnedMessageIds.has(msg.id) && "fill-current")} />
-                              {pinningId === msg.id ? "Saving..." : pinnedMessageIds.has(msg.id) ? "Saved" : "Save to memory"}
-                            </button>
+                            {!/__(?:SEQUENCE_BUILDER|POST_WIZARD|DECK_CAROUSEL|DOC_DOWNLOAD)__/.test(msg.content) && (
+                              <button
+                                onClick={() => handlePinMessage(msg.id, msg.content)}
+                                disabled={pinnedMessageIds.has(msg.id) || pinningId === msg.id}
+                                className={cn(
+                                  "flex items-center gap-1 px-2 py-1 rounded-md text-[10px] transition-all",
+                                  pinnedMessageIds.has(msg.id)
+                                    ? "text-[#DA4E24] bg-[rgba(218,78,36,0.1)]"
+                                    : "text-[rgba(255,255,255,0.35)] hover:text-[rgba(255,255,255,0.7)] hover:bg-[rgba(255,255,255,0.05)]"
+                                )}
+                                title={pinnedMessageIds.has(msg.id) ? "Saved to memory" : "Save to memory"}
+                              >
+                                <Bookmark className={cn("w-3 h-3", pinnedMessageIds.has(msg.id) && "fill-current")} />
+                                {pinningId === msg.id ? "Saving..." : pinnedMessageIds.has(msg.id) ? "Saved" : "Save to memory"}
+                              </button>
+                            )}
                           </div>
                         )}
                       </>
