@@ -8,7 +8,7 @@ process.on('uncaughtException', (err) => {
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
-function httpsGet(url, headers, agent, timeout = 20000) {
+function httpsGetOnce(url, headers, agent, timeout = 20000) {
     return new Promise((resolve, reject) => {
         const req = https.get(url, { headers, timeout, agent }, (res) => {
             let data = '';
@@ -18,6 +18,16 @@ function httpsGet(url, headers, agent, timeout = 20000) {
         req.on('error', reject);
         req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
     });
+}
+
+async function httpsGet(url, headers, agent, timeout = 20000, _depth = 0) {
+    const res = await httpsGetOnce(url, headers, agent, timeout);
+    if ((res.status === 301 || res.status === 302 || res.status === 307 || res.status === 308) && res.headers.location && _depth < 3) {
+        const location = res.headers.location;
+        log.info(`Redirect ${res.status} → ${location.slice(0, 120)}`);
+        return httpsGet(location, headers, agent, timeout, _depth + 1);
+    }
+    return res;
 }
 
 async function getJsessionid(liAtCookie, agent) {
