@@ -60,6 +60,7 @@ async function handleEnrichEmails(req: Request, env: Env): Promise<Response> {
     company: l.company ?? null,
     profileUrl: l.linkedin_url,
     linkedin_url: l.linkedin_url,
+    headline: (l.enrichment_data as any)?.apify_raw?.headline || (l.enrichment_data as any)?.apify_raw?.occupation || '',
   })), `${env.WORKER_URL}/webhook/enrich/${job.id}/email`);
 
   return Response.json({ started: true, count: leads.length, job_id: job.id });

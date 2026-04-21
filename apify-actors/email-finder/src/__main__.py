@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import random
 import urllib.request
 
 from apify import Actor
@@ -128,66 +129,60 @@ async def main() -> None:
 
             Actor.log.info(f'JSESSIONID OK: {jsessionid[:20]}...')
 
-            BATCH_SIZE = 3
             total_found = 0
             total_personal = 0
             total_processed = 0
             verified_count = 0
+            total_leads = len(unique)
 
-            for batch_start in range(0, len(unique), BATCH_SIZE):
-                batch = unique[batch_start:batch_start + BATCH_SIZE]
-                batch_num = batch_start // BATCH_SIZE + 1
-                total_batches = (len(unique) + BATCH_SIZE - 1) // BATCH_SIZE
+            for idx, lead in enumerate(unique):
+                Actor.log.info(f'--- Lead {idx + 1}/{total_leads} ---')
 
-                Actor.log.info(f'--- Batch {batch_num}/{total_batches} ---')
-
-                tasks = [
-                    find_email_for_lead(
+                try:
+                    result = await find_email_for_lead(
                         client, lead, li_at, jsessionid,
                         smtp_verify_url, smtp_verify_secret,
                         email_mode, gmail_pool=gmail_pool,
                         brave_api_key=brave_api_key,
                     )
-                    for lead in batch
-                ]
-                results = await asyncio.gather(*tasks, return_exceptions=True)
-
-                for i, result in enumerate(results):
+                except Exception as exc:
+                    Actor.log.warning(f'Error: {exc}')
+                    await Actor.push_data({
+                        'linkedin_url': lead.get('profileUrl', '?'),
+                        'found': False,
+                        'error': str(exc),
+                    })
                     total_processed += 1
-                    if isinstance(result, Exception):
-                        Actor.log.warning(f'Error: {result}')
-                        await Actor.push_data({
-                            'linkedin_url': batch[i].get('profileUrl', '?'),
-                            'found': False,
-                            'error': str(result),
-                        })
-                        continue
+                    continue
 
-                    if result.get('found'):
-                        total_found += 1
-                        if result.get('verified'):
-                            verified_count += 1
-                        Actor.log.info(
-                            f"  FOUND: {result['name']} -> {result['email']} "
-                            f"(conf: {result.get('confidence', 0):.2f}, "
-                            f"method: {result.get('verification_method', '?')})"
-                        )
-                    else:
-                        Actor.log.info(f"  MISS: {result.get('name', '?')} ({result.get('error', '')})")
+                total_processed += 1
 
-                    if result.get('personal_email'):
-                        total_personal += 1
-                        Actor.log.info(
-                            f"  PERSONAL: {result['name']} -> {result['personal_email']} "
-                            f"({result.get('personal_email_method', '?')})"
-                        )
+                if result.get('found'):
+                    total_found += 1
+                    if result.get('verified'):
+                        verified_count += 1
+                    Actor.log.info(
+                        f"  FOUND: {result['name']} -> {result['email']} "
+                        f"(conf: {result.get('confidence', 0):.2f}, "
+                        f"method: {result.get('verification_method', '?')})"
+                    )
+                else:
+                    Actor.log.info(f"  MISS: {result.get('name', '?')} ({result.get('error', '')})")
 
-                    await Actor.push_data(result)
+                if result.get('personal_email'):
+                    total_personal += 1
+                    Actor.log.info(
+                        f"  PERSONAL: {result['name']} -> {result['personal_email']} "
+                        f"({result.get('personal_email_method', '?')})"
+                    )
 
-                if batch_start + BATCH_SIZE < len(unique):
-                    await asyncio.sleep(5)
+                await Actor.push_data(result)
 
-                if total_processed % 100 == 0 and total_processed > 0:
+                # Jitter between leads to avoid LinkedIn session-blocking
+                await asyncio.sleep(random.uniform(1.5, 3.5))
+
+                # Refresh JSESSIONID every 50 leads
+                if total_processed % 50 == 0:
                     Actor.log.info('Refreshing JSESSIONID...')
                     new_j, exp = await get_jsessionid(client, li_at)
                     if exp:

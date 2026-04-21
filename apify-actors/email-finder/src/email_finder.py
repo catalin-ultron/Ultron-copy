@@ -141,7 +141,7 @@ async def get_jsessionid(client: httpx.AsyncClient, li_at: str) -> tuple[str, bo
     return '', False  # Network error — don't treat as expiry
 
 
-async def get_profile_positions(client: httpx.AsyncClient, slug: str, li_at: str, jsessionid: str) -> dict:
+async def get_profile_positions(client: httpx.AsyncClient, slug: str, li_at: str, jsessionid: str) -> tuple[dict, bool]:
     url = (
         f'https://www.linkedin.com/voyager/api/identity/dash/profiles'
         f'?q=memberIdentity&memberIdentity={slug}'
@@ -158,8 +158,9 @@ async def get_profile_positions(client: httpx.AsyncClient, slug: str, li_at: str
     try:
         resp = await client.get(url, headers=headers, timeout=15)
         if resp.status_code != 200:
-            log.warning(f'  [profile] {slug}: HTTP {resp.status_code}')
-            return {}
+            is_401 = resp.status_code == 401
+            log.warning(f'  [profile] {slug}: HTTP {resp.status_code}{"" if not is_401 else " (session blocked)"}')
+            return {}, is_401
 
         data = json.loads(resp.text)
         result = {'firstName': '', 'lastName': '', 'companies': []}
@@ -227,10 +228,71 @@ async def get_profile_positions(client: httpx.AsyncClient, slug: str, li_at: str
                     break
 
         log.info(f'  [profile] {slug}: {result["firstName"]} {result["lastName"]} | companies: {[c["name"] for c in result["companies"]]}')
-        return result
+        return result, False
     except Exception as e:
         log.error(f'  [profile] error: {e}')
+    return {}, False
+
+
+async def get_badge_profile(client: httpx.AsyncClient, slug: str) -> dict:
+    """Try LinkedIn badge API (no auth) to recover name + headline when Voyager 401s."""
+    urls = [
+        f'https://badges.linkedin.com/profile/view?id={slug}&locale=en_US&format=json',
+        f'https://www.linkedin.com/badges/profile/view?vanityname={slug}&locale=en_US&format=json',
+    ]
+    for url in urls:
+        try:
+            resp = await client.get(url, timeout=8, follow_redirects=True,
+                                    headers={'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)'})
+            if resp.status_code == 200:
+                data = resp.json()
+                member = data.get('member', data)
+                mini = member.get('miniProfile', member)
+                first = mini.get('firstName', data.get('firstName', ''))
+                last = mini.get('lastName', data.get('lastName', ''))
+                occupation = mini.get('occupation', data.get('occupation', data.get('headline', '')))
+                if first or occupation:
+                    log.info(f'  [badge] {slug}: {first} {last} | occupation={occupation}')
+                    return {'firstName': first, 'lastName': last, 'headline': occupation}
+        except Exception as e:
+            log.debug(f'  [badge] failed: {e}')
     return {}
+
+
+async def brave_fetch_person_company(
+    client: httpx.AsyncClient, slug: str, brave_api_key: str
+) -> str:
+    """Query Brave SERP for the LinkedIn slug and extract company from snippet."""
+    if not brave_api_key:
+        return ''
+    import urllib.parse
+    query = f'site:linkedin.com/in/{slug}'
+    url = f'https://api.search.brave.com/res/v1/web/search?q={urllib.parse.quote(query)}&count=3'
+    try:
+        resp = await client.get(url, timeout=10, headers={
+            'Accept': 'application/json',
+            'Accept-Encoding': 'gzip',
+            'X-Subscription-Token': brave_api_key,
+        })
+        if resp.status_code != 200:
+            return ''
+        data = resp.json()
+        for r in data.get('web', {}).get('results', []):
+            snippet = r.get('description', '')
+            if snippet:
+                company = parse_company_from_headline(snippet)
+                if company and len(company) > 2:
+                    log.info(f'  [serp] {slug}: company="{company}"')
+                    return company
+            # Fallback: "Name - Title - Company - LinkedIn" title pattern
+            title = r.get('title', '')
+            parts = [p.strip() for p in title.split(' - ')]
+            if len(parts) >= 3 and 'linkedin' not in parts[-1].lower():
+                log.info(f'  [serp] {slug}: company="{parts[-1]}" from title')
+                return parts[-1]
+    except Exception as e:
+        log.debug(f'  [serp] brave fetch failed: {e}')
+    return ''
 
 
 def parse_company_from_headline(headline: str) -> str:
@@ -441,7 +503,7 @@ async def find_email_for_lead(
     log.info(f'\n=== {name} ({slug}) === mode={email_mode}')
 
     # Step 1: LinkedIn profile → company
-    profile = await get_profile_positions(client, slug, li_at, jsessionid)
+    profile, voyager_401 = await get_profile_positions(client, slug, li_at, jsessionid)
 
     first = profile.get('firstName', '') or (name.split()[0] if name.split() else '')
     last = profile.get('lastName', '') or (name.split()[-1] if len(name.split()) > 1 else '')
@@ -464,8 +526,31 @@ async def find_email_for_lead(
         universal = first_comp.get('universalName', '')
         company_urn = first_comp.get('companyUrn', '')
     company_from_profile = bool(company)
+
     if not company:
-        company = parse_company_from_headline(headline)
+        # Try headline from the input lead (populated from enrichment_data.apify_raw)
+        input_headline = lead.get('headline', '')
+        if input_headline:
+            company = parse_company_from_headline(input_headline)
+
+    if not company and voyager_401:
+        # Voyager blocked: try LinkedIn badge API (no auth required)
+        badge = await get_badge_profile(client, slug)
+        if badge:
+            if not profile.get('firstName') and badge.get('firstName'):
+                first = badge['firstName']
+                last = badge.get('lastName', '')
+                result['name'] = f'{first} {last}'.strip() or name
+            badge_company = parse_company_from_headline(badge.get('headline', ''))
+            if badge_company:
+                company = badge_company
+
+    if not company and voyager_401:
+        # Last resort: Brave SERP snippet for this person's LinkedIn page
+        serp_company = await brave_fetch_person_company(client, slug, brave_api_key)
+        if serp_company:
+            company = serp_company
+
     if not company:
         company = lead.get('company', '') or ''
 
@@ -573,4 +658,4 @@ async def find_email_for_lead(
         return await _finalize(client, result, first, last, email_mode, cf_url, cf_secret)
 
     result['error'] = 'Could not generate email pattern'
-    return await _finalize(client, result, first, last, email_mode, gmail_pool=gmail_pool)
+    return await _finalize(client, result, first, last, email_mode, cf_url, cf_secret)

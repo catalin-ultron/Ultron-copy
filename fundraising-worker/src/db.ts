@@ -148,6 +148,6 @@ export async function getLeadsForEnrichment(
   const filter = leadIds.length
     ? `user_id=eq.${userId}&id=in.(${leadIds.join(',')})&email=is.null&linkedin_url=not.is.null`
     : `user_id=eq.${userId}&email=is.null&linkedin_url=not.is.null`;
-  const res = await sb(env, `leads?${filter}&select=id,name,company,linkedin_url`, { method: 'GET' });
-  return await res.json() as { id: string; name: string; company?: string; linkedin_url?: string }[];
+  const res = await sb(env, `leads?${filter}&select=id,name,company,linkedin_url,enrichment_data`, { method: 'GET' });
+  return await res.json() as { id: string; name: string; company?: string; linkedin_url?: string; enrichment_data?: Record<string, unknown> }[];
 }
