@@ -33,10 +33,6 @@ function statusPillClass(status: string) {
   return "bg-white/[0.06] text-white/40 border border-white/[0.08]";
 }
 
-function stripHtml(html: string): string {
-  return html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-}
-
 export default function SequencePreviewPanel({ open, sequence, onClose }: SequencePreviewPanelProps) {
   const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
 
