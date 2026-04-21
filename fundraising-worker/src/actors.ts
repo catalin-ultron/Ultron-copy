@@ -28,6 +28,7 @@ export function startLinkedInRun(env: Env, liAt: string, query: string, maxLeads
     queries: [query],
     max_results_per_query: maxLeads,
     search_delay: 5000,
+    you_api_key: env.YOU_API_KEY ?? '',
   }, webhookUrl);
 }
 
@@ -54,6 +55,7 @@ export function startEmailFinderRun(
     supabase_project_ref: env.SUPABASE_PROJECT_REF ?? '',
     supabase_pat: env.SUPABASE_PAT ?? '',
     brave_search_api_key: env.BRAVE_SEARCH_API_KEY ?? '',
+    you_api_key: env.YOU_API_KEY ?? '',
   }, webhookUrl);
 }
 

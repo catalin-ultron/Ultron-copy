@@ -259,6 +259,83 @@ async def get_badge_profile(client: httpx.AsyncClient, slug: str) -> dict:
     return {}
 
 
+async def you_fetch_person_company(
+    client: httpx.AsyncClient, slug: str, name: str, headline: str, you_api_key: str
+) -> str:
+    """Try you.com Contents then Search to extract company for a LinkedIn profile."""
+    if not you_api_key:
+        return ''
+    import urllib.parse as _up
+
+    profile_url = f'https://www.linkedin.com/in/{slug}'
+    headers = {'X-API-KEY': you_api_key, 'Content-Type': 'application/json'}
+
+    # 1. Contents API: direct LinkedIn URL → title → company
+    try:
+        resp = await client.post(
+            'https://ydc-index.io/v1/contents',
+            json={'urls': [profile_url], 'formats': ['metadata'], 'crawl_timeout': 15},
+            headers=headers,
+            timeout=20,
+        )
+        if resp.status_code == 200:
+            items = resp.json()
+            for item in (items if isinstance(items, list) else []):
+                if not (item.get('url') or '').rstrip('/').endswith(slug.rstrip('/')):
+                    continue
+                title = item.get('title', '')
+                if not title:
+                    continue
+                # "Name - Title at Company | LinkedIn"
+                t = re.sub(r'\s*\|\s*linkedin.*$', '', title, flags=re.IGNORECASE).strip()
+                dash = t.find(' - ')
+                if dash != -1:
+                    t = t[dash + 3:].strip()
+                at_m = re.search(r'\s+(?:at|@)\s+(.+)$', t, re.IGNORECASE)
+                company = at_m.group(1).strip() if at_m else t
+                if company and len(company) > 2:
+                    log.info(f'  [you-contents] {slug}: company="{company}"')
+                    return company
+        else:
+            log.debug(f'  [you-contents] HTTP {resp.status_code}')
+    except Exception as e:
+        log.debug(f'  [you-contents] error: {e}')
+
+    # 2. Search API: "{name}" role_keyword → Experience / non-aggregator title
+    if not name:
+        return ''
+    roles = ['investor', 'founder', 'partner', 'ceo', 'cto', 'director', 'principal', 'associate', 'advisor']
+    keyword = next((r for r in roles if r in (headline or '').lower()), '')
+    query = f'"{name}" {keyword}'.strip() if keyword else f'"{name}"'
+    search_url = f'https://ydc-index.io/v1/search?query={_up.quote(query)}&num_web_results=5'
+    YOU_SKIP = {'linkedin.com', 'crunchbase.com', 'bloomberg.com', 'wikipedia.org', 'twitter.com', 'x.com'}
+    try:
+        resp = await client.get(search_url, headers={'X-API-KEY': you_api_key}, timeout=10)
+        if resp.status_code == 200:
+            data = resp.json()
+            results = (data.get('results') or {}).get('web') or []
+            for r in results:
+                desc = r.get('description', '')
+                exp_m = re.search(r'Experience[:\s]+([^\n,·|•]+)', desc, re.IGNORECASE)
+                if exp_m:
+                    c = exp_m.group(1).strip()
+                    log.info(f'  [you-search] {slug}: company="{c}" (experience)')
+                    return c
+            for r in results:
+                rurl = r.get('url', '')
+                if any(a in rurl for a in YOU_SKIP):
+                    continue
+                m = re.match(r'^[^-]+ - ([^|]+)', r.get('title', ''))
+                if m:
+                    c = m.group(1).strip()
+                    log.info(f'  [you-search] {slug}: company="{c}" (title)')
+                    return c
+    except Exception as e:
+        log.debug(f'  [you-search] error: {e}')
+
+    return ''
+
+
 async def brave_fetch_person_company(
     client: httpx.AsyncClient, slug: str, brave_api_key: str
 ) -> str:
@@ -465,6 +542,7 @@ async def find_email_for_lead(
     email_mode: str = 'professional',
     gmail_pool=None,
     brave_api_key: str = '',
+    you_api_key: str = '',
 ) -> dict:
     url = lead.get('profileUrl', '')
     slug = extract_slug(url)
@@ -534,7 +612,13 @@ async def find_email_for_lead(
             company = parse_company_from_headline(input_headline)
 
     if not company and voyager_401:
-        # Voyager blocked: try LinkedIn badge API (no auth required)
+        # you.com Contents: LinkedIn URL → page title → company (most reliable non-auth source)
+        you_company = await you_fetch_person_company(client, slug, name, headline, you_api_key)
+        if you_company:
+            company = you_company
+
+    if not company and voyager_401:
+        # Badge API: no-auth LinkedIn data → headline → company + name recovery
         badge = await get_badge_profile(client, slug)
         if badge:
             if not profile.get('firstName') and badge.get('firstName'):
@@ -546,7 +630,7 @@ async def find_email_for_lead(
                 company = badge_company
 
     if not company and voyager_401:
-        # Last resort: Brave SERP snippet for this person's LinkedIn page
+        # Brave SERP snippet for this person's LinkedIn page
         serp_company = await brave_fetch_person_company(client, slug, brave_api_key)
         if serp_company:
             company = serp_company
@@ -575,6 +659,7 @@ async def find_email_for_lead(
         li_at=li_at,
         jsessionid=jsessionid,
         brave_api_key=brave_api_key,
+        you_api_key=you_api_key,
     )
     result['domain'] = domain or ''
 

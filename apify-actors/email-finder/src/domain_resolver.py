@@ -176,6 +176,40 @@ async def clearbit_autocomplete(client: httpx.AsyncClient, company: str) -> Opti
 
 
 # ─────────────────────────────────────────────────────────────
+# Tier 3.5 — you.com Search (website discovery)
+# ─────────────────────────────────────────────────────────────
+
+async def you_search_domain(
+    client: httpx.AsyncClient,
+    company: str,
+    api_key: str,
+) -> Optional[str]:
+    if not api_key or not company:
+        return None
+    query = f'"{company}" official website'
+    url = f'https://ydc-index.io/v1/search?query={urllib.parse.quote(query)}&num_web_results=5'
+    try:
+        resp = await client.get(url, headers={'X-API-KEY': api_key}, timeout=10)
+        if resp.status_code != 200:
+            return None
+        data = resp.json()
+        results = (data.get('results') or {}).get('web') or []
+        for r in results:
+            hostname = urllib.parse.urlparse(r.get('url', '')).netloc.lower()
+            hostname = _strip_www(hostname)
+            if not hostname:
+                continue
+            if any(hostname == a or hostname.endswith('.' + a) for a in AGGREGATORS):
+                continue
+            log.info(f'  [you-domain] {company} -> {hostname}')
+            return hostname
+        log.info(f'  [you-domain] no usable result for {company}')
+    except Exception as e:
+        log.warning(f'  [you-domain] error: {e}')
+    return None
+
+
+# ─────────────────────────────────────────────────────────────
 # Validator — HTTP fetch + token overlap + Levenshtein
 # ─────────────────────────────────────────────────────────────
 
@@ -289,6 +323,7 @@ async def resolve_domain_cascade(
     li_at: str,
     jsessionid: str,
     brave_api_key: str,
+    you_api_key: str = '',
 ) -> Optional[str]:
     from .company_filters import is_confident_company
     from .email_finder import find_domain
@@ -336,6 +371,18 @@ async def resolve_domain_cascade(
             log.info(f'  [cascade] Tier 3 candidate {domain} failed validation')
     except Exception as e:
         log.warning(f'  [cascade] Tier 3 error: {e}')
+
+    # Tier 3.5 — you.com Search (validated)
+    try:
+        if you_api_key:
+            domain = await you_search_domain(client, company, you_api_key)
+            if domain:
+                if await validate_domain_matches_company(client, domain, company):
+                    log.info(f'  [cascade] Tier 3.5 hit (validated): {domain}')
+                    return domain
+                log.info(f'  [cascade] Tier 3.5 candidate {domain} failed validation')
+    except Exception as e:
+        log.warning(f'  [cascade] Tier 3.5 error: {e}')
 
     # Tier 4 — MX brute force (validated)
     try:

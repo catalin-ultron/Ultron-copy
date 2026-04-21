@@ -44,6 +44,7 @@ async def main() -> None:
         smtp_verify_url = actor_input.get('smtp_verify_url', '')
         smtp_verify_secret = actor_input.get('smtp_verify_secret', '')
         brave_api_key = actor_input.get('brave_search_api_key') or os.environ.get('BRAVE_SEARCH_API_KEY', '')
+        you_api_key = actor_input.get('you_api_key') or os.environ.get('YOU_API_KEY', '')
         email_mode = actor_input.get('email_mode', 'professional')
         if email_mode not in ('professional', 'personal', 'both'):
             email_mode = 'professional'
@@ -52,6 +53,10 @@ async def main() -> None:
             Actor.log.info(f'Brave Search: enabled')
         else:
             Actor.log.warning('brave_search_api_key not set — domain Tier 2 will be skipped')
+        if you_api_key:
+            Actor.log.info('you.com enrichment: enabled')
+        else:
+            Actor.log.warning('you_api_key not set — you.com company enrichment will be skipped')
 
         supabase_ref = actor_input.get('supabase_project_ref') or os.environ.get('SUPABASE_PROJECT_REF', '')
         supabase_pat = actor_input.get('supabase_pat') or os.environ.get('SUPABASE_PAT', '')
@@ -142,6 +147,7 @@ async def main() -> None:
                         smtp_verify_url, smtp_verify_secret,
                         email_mode, gmail_pool=gmail_pool,
                         brave_api_key=brave_api_key,
+                        you_api_key=you_api_key,
                     )
                 except Exception as exc:
                     Actor.log.warning(f'Error: {exc}')

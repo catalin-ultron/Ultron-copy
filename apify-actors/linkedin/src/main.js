@@ -30,6 +30,109 @@ async function httpsGet(url, headers, agent, timeout = 20000, _depth = 0) {
     return res;
 }
 
+function httpsPost(url, headers, body, timeout = 15000) {
+    return new Promise((resolve, reject) => {
+        const parsed = new URL(url);
+        const data = JSON.stringify(body);
+        const options = {
+            hostname: parsed.hostname,
+            port: parsed.port || 443,
+            path: parsed.pathname + parsed.search,
+            method: 'POST',
+            headers: {
+                ...headers,
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(data),
+            },
+            timeout,
+        };
+        const req = https.request(options, (res) => {
+            let responseData = '';
+            res.on('data', chunk => responseData += chunk);
+            res.on('end', () => resolve({ status: res.statusCode, body: responseData }));
+        });
+        req.on('error', reject);
+        req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
+        req.write(data);
+        req.end();
+    });
+}
+
+function extractCompanyFromTitle(title) {
+    if (!title) return '';
+    // "Name - Title at Company | LinkedIn" or "Name - Company | LinkedIn"
+    let t = title.replace(/\s*\|\s*linkedin.*$/i, '').trim();
+    const dashIdx = t.indexOf(' - ');
+    if (dashIdx === -1) return '';
+    t = t.substring(dashIdx + 3).trim();
+    const atMatch = t.match(/\s+(?:at|@)\s+(.+)$/i);
+    if (atMatch) return atMatch[1].trim();
+    return t;
+}
+
+function extractHeadlineKeyword(headline) {
+    if (!headline) return '';
+    const roles = ['investor', 'founder', 'partner', 'ceo', 'cto', 'coo', 'cfo', 'director', 'principal', 'associate', 'advisor', 'manager'];
+    const lower = headline.toLowerCase();
+    for (const role of roles) {
+        if (lower.includes(role)) return role;
+    }
+    return headline.split(/[\s,|·•]+/)[0] || '';
+}
+
+async function youComContents(profileUrls, youApiKey) {
+    const result = {};
+    if (!youApiKey || !profileUrls.length) return result;
+    for (let i = 0; i < profileUrls.length; i += 10) {
+        const batch = profileUrls.slice(i, i + 10);
+        try {
+            const res = await httpsPost('https://ydc-index.io/v1/contents',
+                { 'X-API-KEY': youApiKey },
+                { urls: batch, formats: ['metadata'], crawl_timeout: 15 });
+            if (res.status !== 200) {
+                log.warning(`you.com contents HTTP ${res.status}: ${res.body.slice(0, 100)}`);
+                continue;
+            }
+            const items = JSON.parse(res.body);
+            for (const item of (Array.isArray(items) ? items : [])) {
+                const itemUrl = item.url || '';
+                if (itemUrl) result[itemUrl] = extractCompanyFromTitle(item.title || '');
+            }
+        } catch (e) {
+            log.warning(`you.com contents error: ${e.message}`);
+        }
+    }
+    return result;
+}
+
+const YOU_AGGREGATORS = ['linkedin.com', 'crunchbase.com', 'bloomberg.com', 'wikipedia.org', 'twitter.com', 'x.com', 'facebook.com'];
+
+async function youComSearchCompany(name, keyword, youApiKey) {
+    if (!youApiKey || !name) return '';
+    const query = keyword ? `"${name}" ${keyword}` : `"${name}"`;
+    const url = `https://ydc-index.io/v1/search?query=${encodeURIComponent(query)}&num_web_results=5`;
+    try {
+        const res = await httpsGet(url, { 'X-API-KEY': youApiKey }, null, 10000);
+        if (res.status !== 200) return '';
+        const data = JSON.parse(res.body);
+        const results = (data && data.results && data.results.web) || [];
+        for (const r of results) {
+            const desc = r.description || '';
+            const expMatch = desc.match(/Experience[:\s]+([^\n,·|•]+)/i);
+            if (expMatch) return expMatch[1].trim();
+        }
+        for (const r of results) {
+            const rUrl = r.url || '';
+            if (YOU_AGGREGATORS.some(a => rUrl.includes(a))) continue;
+            const m = (r.title || '').match(/^[^-]+ - ([^|]+)/);
+            if (m) return m[1].trim();
+        }
+    } catch (e) {
+        log.warning(`you.com search error: ${e.message}`);
+    }
+    return '';
+}
+
 async function getJsessionid(liAtCookie, agent) {
     const homeRes = await httpsGet('https://www.linkedin.com/', {
         'cookie': `li_at=${liAtCookie}`,
@@ -176,6 +279,12 @@ Actor.main(async () => {
     const customQueries = input.queries || INVESTOR_QUERIES;
     const maxResultsPerQuery = input.max_results_per_query || 50;
     const searchDelay = input.search_delay || 5000;
+    const youApiKey = input.you_api_key || '';
+    if (youApiKey) {
+        log.info('you.com company enrichment: enabled');
+    } else {
+        log.warning('you_api_key not set — company enrichment will be skipped');
+    }
 
     log.info(`Queries: ${customQueries.length} | Max per query: ${maxResultsPerQuery}`);
 
@@ -241,6 +350,24 @@ Actor.main(async () => {
         }
 
         log.info(`  Total new for query: ${totalForQuery}`);
+
+        // Enrich with you.com company data before pushing
+        if (youApiKey && queryResults.length > 0) {
+            const profileUrls = queryResults.map(p => p.profileUrl);
+            const companyMap = await youComContents(profileUrls, youApiKey);
+            for (const person of queryResults) {
+                let company = companyMap[person.profileUrl] || '';
+                if (!company) {
+                    const keyword = extractHeadlineKeyword(person.headline);
+                    company = await youComSearchCompany(person.name, keyword, youApiKey);
+                    if (company) await sleep(300);
+                }
+                if (company) {
+                    person.company = company;
+                    log.info(`  [you.com] ${person.name}: company="${company}"`);
+                }
+            }
+        }
 
         if (queryResults.length > 0) {
             await Actor.pushData(queryResults);
