@@ -24,7 +24,7 @@ async function httpsGet(url, headers, agent, timeout = 20000, _depth = 0) {
     const res = await httpsGetOnce(url, headers, agent, timeout);
     if ((res.status === 301 || res.status === 302 || res.status === 307 || res.status === 308) && res.headers.location && _depth < 3) {
         const location = res.headers.location;
-        log.info(`Redirect ${res.status} → ${location.slice(0, 120)}`);
+        log.info(`Redirect ${res.status}[${_depth}] → ${location}`);
         return httpsGet(location, headers, agent, timeout, _depth + 1);
     }
     return res;
