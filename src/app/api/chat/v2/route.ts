@@ -1533,7 +1533,9 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                 }
                 const sequenceBuilderMatch = result.match(/__SEQUENCE_BUILDER__([A-Za-z0-9+/=]+)/);
                 if (sequenceBuilderMatch) {
-                  controller.enqueue(sse({ text: `\n__SEQUENCE_BUILDER__${sequenceBuilderMatch[1]}\n` }));
+                  const sbMarker = `\n__SEQUENCE_BUILDER__${sequenceBuilderMatch[1]}\n`;
+                  controller.enqueue(sse({ text: sbMarker }));
+                  fullResponse += sbMarker;
                   toolResultForModel = toolResultForModel.replace(/__SEQUENCE_BUILDER__[A-Za-z0-9+/=]+/, "").trim();
                 }
                 // Side-channel data (e.g. builder content from generate_deck)
