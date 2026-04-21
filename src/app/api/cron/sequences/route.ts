@@ -107,7 +107,7 @@ export async function POST(req: Request) {
     const sequenceIds = Array.from(new Set(enrollments.map((e) => e.sequence_id)));
     const { data: sequences } = await db
       .from("crm_sequences")
-      .select("id, steps, status, sender_id")
+      .select("id, steps, status, sender_id, exit_on_reply")
       .in("id", sequenceIds);
 
     const seqMap = new Map((sequences || []).map((s) => [s.id, s]));
@@ -141,6 +141,14 @@ export async function POST(req: Request) {
 
       if (!seq || !lead || seq.status !== "active") {
         // Sequence deleted or paused — skip
+        await db.from("crm_sequence_enrollments")
+          .update({ status: "completed", updated_at: now })
+          .eq("id", enrollment.id);
+        continue;
+      }
+
+      // Branch-on-engagement: if lead replied and sequence exits on reply, stop.
+      if (enrollment.replied_at && seq.exit_on_reply !== false) {
         await db.from("crm_sequence_enrollments")
           .update({ status: "completed", updated_at: now })
           .eq("id", enrollment.id);

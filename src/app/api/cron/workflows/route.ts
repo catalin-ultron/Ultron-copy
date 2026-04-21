@@ -171,6 +171,7 @@ async function executeAction(
           lead_id: entity.id,
           status: "active",
           current_step: 0,
+          next_send_at: new Date().toISOString(),
         });
       }
       break;

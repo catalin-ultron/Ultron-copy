@@ -1607,9 +1607,29 @@ export const CHAT_TOOLS = [
       parameters: {
         type: "object",
         properties: {
-          action: { type: "string", enum: ["list", "create", "enroll", "pause", "activate"], description: "Action to perform" },
-          sequence_id: { type: "string", description: "Sequence UUID (for enroll/pause/activate)" },
-          name: { type: "string", description: "Sequence name (for create)" },
+          action: { type: "string", enum: ["list", "get", "create", "update", "enroll", "pause", "activate", "add_step", "update_step", "remove_step", "reorder_steps", "mark_replied", "set_exit_on_reply"], description: "Action to perform. Granular mutations (add_step/update_step/remove_step/reorder_steps) let you change one step without resending the whole sequence. mark_replied flags a lead as having replied so the sequence stops sending if exit_on_reply is on." },
+          lead_id: { type: "string", description: "Lead UUID (for mark_replied — flags this lead's enrollment as replied)" },
+          exit_on_reply: { type: "boolean", description: "Whether the sequence should stop sending to a lead after they reply. Default: true (for create/update/set_exit_on_reply)." },
+          sequence_id: { type: "string", description: "Sequence UUID (required for get/update/enroll/pause/activate and all step mutations)" },
+          name: { type: "string", description: "Sequence name (for create/update)" },
+          step_order: { type: "number", description: "Order index of the step to mutate (for update_step/remove_step)" },
+          after_order: { type: "number", description: "Order index to insert AFTER (for add_step). Omit to append at the end." },
+          step: {
+            type: "object",
+            description: "Single step payload (for add_step/update_step). Partial fields allowed for update_step — only provided fields are merged.",
+            properties: {
+              type: { type: "string", enum: ["email", "wait"] },
+              subject: { type: "string" },
+              body: { type: "string" },
+              delay_days: { type: "number" },
+              send_via: { type: "string", enum: ["gmail", "brevo"] },
+            },
+          },
+          new_order: {
+            type: "array",
+            items: { type: "number" },
+            description: "Desired order of step indices (for reorder_steps). E.g. [2,0,1] moves step 2 to the front.",
+          },
           steps: {
             type: "array",
             items: {
@@ -2384,7 +2404,15 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
     case "crm_email_sequences": {
       const action_ = (args.action as string) || "list";
       if (action_ === "enroll") return "Enrolling leads in sequence";
-      return action_ === "list" ? "Fetching email sequences" : `${action_} email sequence`;
+      if (action_ === "list") return "Fetching email sequences";
+      if (action_ === "get") return "Fetching sequence details";
+      if (action_ === "add_step") return "Adding step to sequence";
+      if (action_ === "update_step") return `Updating step ${args.step_order ?? ""}`.trim();
+      if (action_ === "remove_step") return `Removing step ${args.step_order ?? ""}`.trim();
+      if (action_ === "reorder_steps") return "Reordering sequence steps";
+      if (action_ === "mark_replied") return "Marking lead as replied";
+      if (action_ === "set_exit_on_reply") return "Updating exit-on-reply setting";
+      return `${action_} email sequence`;
     }
     case "crm_segments": {
       const action_ = (args.action as string) || "list";
@@ -5817,11 +5845,14 @@ async function crmEmailSequences(
       steps,
       status: (args.status as string) || "draft",
     };
+    if (args.exit_on_reply !== undefined) seqData.exit_on_reply = Boolean(args.exit_on_reply);
 
     if (action === "update" && args.sequence_id) {
+      const updatePayload: Record<string, unknown> = { name, steps, status: seqData.status };
+      if (args.exit_on_reply !== undefined) updatePayload.exit_on_reply = Boolean(args.exit_on_reply);
       const { data, error } = await ctx.supabase
         .from("crm_sequences")
-        .update({ name, steps, status: seqData.status })
+        .update(updatePayload)
         .eq("id", args.sequence_id)
         .eq("user_id", ctx.userId)
         .select()
@@ -5837,6 +5868,52 @@ async function crmEmailSequences(
       .single();
     if (error) return `Error: ${error.message}`;
     return `Sequence created: "${data.name}"\nID: ${data.id}\nSteps: ${(steps as unknown[]).length}`;
+  }
+
+  if (action === "set_exit_on_reply") {
+    const sequenceId = args.sequence_id as string;
+    if (!sequenceId || args.exit_on_reply === undefined) return "Error: sequence_id and exit_on_reply are required.";
+    const value = Boolean(args.exit_on_reply);
+    const { data, error } = await ctx.supabase
+      .from("crm_sequences")
+      .update({ exit_on_reply: value })
+      .eq("id", sequenceId)
+      .eq("user_id", ctx.userId)
+      .select("name")
+      .single();
+    if (error || !data) return `Error: ${error?.message || "Sequence not found."}`;
+    return `Sequence "${data.name}" will ${value ? "exit" : "NOT exit"} on reply.`;
+  }
+
+  if (action === "mark_replied") {
+    const sequenceId = args.sequence_id as string;
+    const leadId = args.lead_id as string;
+    if (!sequenceId || !leadId) return "Error: sequence_id and lead_id are required.";
+    const { data, error } = await ctx.supabase
+      .from("crm_sequence_enrollments")
+      .update({ replied_at: new Date().toISOString() })
+      .eq("user_id", ctx.userId)
+      .eq("sequence_id", sequenceId)
+      .eq("lead_id", leadId)
+      .is("replied_at", null)
+      .select("id");
+    if (error) return `Error: ${error.message}`;
+    const count = (data || []).length;
+    if (count === 0) return "No enrollment found for that lead (or already marked replied).";
+    const { data: seqRow } = await ctx.supabase
+      .from("crm_sequences")
+      .select("reply_count, name")
+      .eq("id", sequenceId)
+      .eq("user_id", ctx.userId)
+      .single();
+    if (seqRow) {
+      await ctx.supabase
+        .from("crm_sequences")
+        .update({ reply_count: (seqRow.reply_count as number || 0) + count })
+        .eq("id", sequenceId)
+        .eq("user_id", ctx.userId);
+    }
+    return `Marked reply on ${count} enrollment(s) in "${seqRow?.name || sequenceId}". Sequence will exit on next cron tick (if exit_on_reply is on).`;
   }
 
   if (action === "enroll") {
@@ -5879,7 +5956,143 @@ async function crmEmailSequences(
     return `Sequence "${data.name}" is now ${newStatus.toUpperCase()}.`;
   }
 
-  return `Unknown action: ${action}. Use list, create, update, enroll, activate, or pause.`;
+  if (action === "get") {
+    const sequenceId = args.sequence_id as string;
+    if (!sequenceId) return "Error: sequence_id is required.";
+    const { data, error } = await ctx.supabase
+      .from("crm_sequences")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .eq("id", sequenceId)
+      .single();
+    if (error || !data) return "Sequence not found.";
+    const steps = ((data.steps as unknown[]) || []).map((s) => s as Record<string, unknown>);
+    const stepsText = steps
+      .map((s) => {
+        const order = s.order as number;
+        const type = s.type as string;
+        const delay = (s.delay_days as number | undefined) ?? 0;
+        if (type === "wait") return `  ${order}. WAIT · ${delay} day(s)`;
+        const subject = (s.subject as string | undefined) || "(no subject)";
+        return `  ${order}. EMAIL · Day ${delay}\n     Subject: ${subject}`;
+      })
+      .join("\n");
+    const status = ((data.status as string) || "draft").toUpperCase();
+    return `Sequence "${data.name}" (${data.id}):\n  [${status}] · ${steps.length} steps\n\nSteps:\n${stepsText}`;
+  }
+
+  if (action === "add_step") {
+    const sequenceId = args.sequence_id as string;
+    const step = args.step as Record<string, unknown> | undefined;
+    const afterOrder = args.after_order as number | undefined;
+    if (!sequenceId || !step) return "Error: sequence_id and step are required.";
+    const { data, error } = await ctx.supabase
+      .from("crm_sequences")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .eq("id", sequenceId)
+      .single();
+    if (error || !data) return "Error: Sequence not found.";
+    const steps = ((data.steps as unknown[]) || []).map((s) => s as Record<string, unknown>);
+    let insertIndex = steps.length;
+    if (afterOrder !== undefined) {
+      const idx = steps.findIndex((s) => (s.order as number) === afterOrder);
+      if (idx === -1) return `Error: No step with order ${afterOrder}.`;
+      insertIndex = idx + 1;
+    }
+    steps.splice(insertIndex, 0, step);
+    const renumbered = steps.map((s, i) => ({ ...s, order: i }));
+    const upd = await ctx.supabase
+      .from("crm_sequences")
+      .update({ steps: renumbered })
+      .eq("user_id", ctx.userId)
+      .eq("id", sequenceId);
+    if (upd.error) return `Error: ${upd.error.message}`;
+    return `Step added to "${data.name}". Now ${renumbered.length} steps.`;
+  }
+
+  if (action === "update_step") {
+    const sequenceId = args.sequence_id as string;
+    const stepOrder = args.step_order as number | undefined;
+    const patch = args.step as Record<string, unknown> | undefined;
+    if (!sequenceId || stepOrder === undefined || !patch) return "Error: sequence_id, step_order, and step are required.";
+    const { data, error } = await ctx.supabase
+      .from("crm_sequences")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .eq("id", sequenceId)
+      .single();
+    if (error || !data) return "Error: Sequence not found.";
+    const steps = ((data.steps as unknown[]) || []).map((s) => s as Record<string, unknown>);
+    const idx = steps.findIndex((s) => (s.order as number) === stepOrder);
+    if (idx === -1) return `Error: No step with order ${stepOrder}.`;
+    const { order: _ignore, ...rest } = patch;
+    void _ignore;
+    steps[idx] = { ...steps[idx], ...rest };
+    const upd = await ctx.supabase
+      .from("crm_sequences")
+      .update({ steps })
+      .eq("user_id", ctx.userId)
+      .eq("id", sequenceId);
+    if (upd.error) return `Error: ${upd.error.message}`;
+    return `Step ${stepOrder} updated in "${data.name}".`;
+  }
+
+  if (action === "remove_step") {
+    const sequenceId = args.sequence_id as string;
+    const stepOrder = args.step_order as number | undefined;
+    if (!sequenceId || stepOrder === undefined) return "Error: sequence_id and step_order are required.";
+    const { data, error } = await ctx.supabase
+      .from("crm_sequences")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .eq("id", sequenceId)
+      .single();
+    if (error || !data) return "Error: Sequence not found.";
+    const steps = ((data.steps as unknown[]) || []).map((s) => s as Record<string, unknown>);
+    const idx = steps.findIndex((s) => (s.order as number) === stepOrder);
+    if (idx === -1) return `Error: No step with order ${stepOrder}.`;
+    steps.splice(idx, 1);
+    const renumbered = steps.map((s, i) => ({ ...s, order: i }));
+    const upd = await ctx.supabase
+      .from("crm_sequences")
+      .update({ steps: renumbered })
+      .eq("user_id", ctx.userId)
+      .eq("id", sequenceId);
+    if (upd.error) return `Error: ${upd.error.message}`;
+    return `Step ${stepOrder} removed. Now ${renumbered.length} steps.`;
+  }
+
+  if (action === "reorder_steps") {
+    const sequenceId = args.sequence_id as string;
+    const newOrder = args.new_order as number[] | undefined;
+    if (!sequenceId || !Array.isArray(newOrder)) return "Error: sequence_id and new_order (number[]) are required.";
+    const { data, error } = await ctx.supabase
+      .from("crm_sequences")
+      .select("*")
+      .eq("user_id", ctx.userId)
+      .eq("id", sequenceId)
+      .single();
+    if (error || !data) return "Error: Sequence not found.";
+    const steps = ((data.steps as unknown[]) || []).map((s) => s as Record<string, unknown>);
+    if (newOrder.length !== steps.length) return `Error: new_order has ${newOrder.length} entries but sequence has ${steps.length} steps.`;
+    const existingOrders = new Set(steps.map((s) => s.order as number));
+    for (const o of newOrder) {
+      if (!existingOrders.has(o)) return `Error: new_order contains ${o} which is not an existing step order.`;
+    }
+    if (new Set(newOrder).size !== newOrder.length) return "Error: new_order contains duplicates.";
+    const byOrder = new Map(steps.map((s) => [s.order as number, s]));
+    const reordered = newOrder.map((o, i) => ({ ...(byOrder.get(o) as Record<string, unknown>), order: i }));
+    const upd = await ctx.supabase
+      .from("crm_sequences")
+      .update({ steps: reordered })
+      .eq("user_id", ctx.userId)
+      .eq("id", sequenceId);
+    if (upd.error) return `Error: ${upd.error.message}`;
+    return `Steps reordered in "${data.name}".`;
+  }
+
+  return `Unknown action: ${action}. Use list, get, create, update, enroll, activate, pause, add_step, update_step, remove_step, or reorder_steps.`;
 }
 
 async function crmSegments(

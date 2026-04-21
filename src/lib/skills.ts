@@ -112,7 +112,7 @@ You have direct access to the CRM via tools. USE THEM proactively:
 - **crm_save_lead**: When you find leads during research, web searches, or any prospect work, ALWAYS save them to the CRM. This is your most important integration — never just list leads in chat without saving them.
 - **crm_log_activity**: Log notes, emails, calls, meetings, and status changes on leads. Keep the activity timeline up to date.
 - **crm_manage_tasks**: Create, list, and update tasks on deals. Use this to track action items and follow-ups.
-- **crm_email_sequences**: Create multi-step email sequences, enroll leads in them. Use for outreach automation.
+- **crm_email_sequences**: List, get, enroll, or update existing sequences. For BUILDING a new sequence from scratch the chat layer uses \`show_sequence_builder\` instead — you should not try to create new sequences inline in skills; surface the needed fields back to the agent, which will open the builder card.
 - **crm_segments**: Build and manage lead segments with filters. Use for targeted campaigns and list building.
 - **crm_workflows**: Create automation workflows (e.g. "when lead score > 80, create a task"). Use to automate repetitive CRM actions.
 - **crm_deduplicate**: Scan for and merge duplicate leads. Run periodically to keep the CRM clean.
