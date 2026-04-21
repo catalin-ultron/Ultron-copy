@@ -134,15 +134,33 @@ export async function POST(req: Request) {
 
     const leadMap = new Map((leads || []).map((l) => [l.id, l]));
 
+    const failEnrollment = async (enrollmentId: string, reason: string) => {
+      console.error(`[Sequence Cron] Enrollment ${enrollmentId} failed: ${reason}`);
+      errors++;
+      await db.from("crm_sequence_enrollments")
+        .update({ status: "failed", last_error: reason, updated_at: now })
+        .eq("id", enrollmentId);
+    };
+
     for (const enrollment of enrollments) {
       processed++;
       const seq = seqMap.get(enrollment.sequence_id);
       const lead = leadMap.get(enrollment.lead_id);
 
-      if (!seq || !lead || seq.status !== "active") {
-        // Sequence deleted or paused — skip
+      if (!seq) {
+        await failEnrollment(enrollment.id, "sequence_not_found");
+        continue;
+      }
+      if (!lead) {
+        await failEnrollment(enrollment.id, "lead_not_found");
+        continue;
+      }
+      if (seq.status !== "active") {
+        // Sequence was paused/completed/drafted — pause the enrollment instead of silently completing.
+        // When the sequence resumes, a manual re-enroll or UI action can re-activate it.
+        console.warn(`[Sequence Cron] Enrollment ${enrollment.id} paused: sequence status=${seq.status}`);
         await db.from("crm_sequence_enrollments")
-          .update({ status: "completed", updated_at: now })
+          .update({ status: "paused", last_error: `sequence_status_${seq.status}`, updated_at: now })
           .eq("id", enrollment.id);
         continue;
       }
@@ -150,7 +168,7 @@ export async function POST(req: Request) {
       // Branch-on-engagement: if lead replied and sequence exits on reply, stop.
       if (enrollment.replied_at && seq.exit_on_reply !== false) {
         await db.from("crm_sequence_enrollments")
-          .update({ status: "completed", updated_at: now })
+          .update({ status: "completed", last_error: null, updated_at: now })
           .eq("id", enrollment.id);
         continue;
       }
@@ -161,7 +179,7 @@ export async function POST(req: Request) {
       if (currentStep >= steps.length) {
         // All steps done
         await db.from("crm_sequence_enrollments")
-          .update({ status: "completed", updated_at: now })
+          .update({ status: "completed", last_error: null, updated_at: now })
           .eq("id", enrollment.id);
         continue;
       }
@@ -171,7 +189,7 @@ export async function POST(req: Request) {
       if (step.type === "email") {
         const leadEmail = lead.email as string;
         if (!leadEmail) {
-          errors++;
+          await failEnrollment(enrollment.id, "lead_missing_email");
           continue;
         }
 
@@ -197,70 +215,85 @@ export async function POST(req: Request) {
 
         // Send via chosen provider
         let sendOk = false;
+        let sendError = "";
         let messageId: string | undefined;
 
         if (provider === "gmail") {
           const token = await refreshGoogleToken(enrollment.user_id);
-          if (token) {
-            const result = await sendViaGmail(token, {
-              to: leadEmail,
-              subject,
-              html,
-              attachments: resolvedAttachments,
-            });
-            sendOk = result.ok;
-            messageId = result.messageId;
+          if (!token) {
+            await failEnrollment(enrollment.id, "gmail_auth_expired");
+            continue;
           }
+          const result = await sendViaGmail(token, {
+            to: leadEmail,
+            subject,
+            html,
+            attachments: resolvedAttachments,
+          });
+          sendOk = result.ok;
+          messageId = result.messageId;
+          if (!sendOk) sendError = `gmail_send_failed:${result.error || "unknown"}`;
         } else {
-          const fromEmail = seq.sender_id ? senderEmailMap.get(seq.sender_id) : undefined;
+          // Brevo: sender MUST be configured. No fallback — fail loudly.
+          if (!seq.sender_id) {
+            await failEnrollment(enrollment.id, "missing_sender");
+            continue;
+          }
+          const fromEmail = senderEmailMap.get(seq.sender_id);
+          if (!fromEmail) {
+            await failEnrollment(enrollment.id, "sender_not_found");
+            continue;
+          }
           const result = await sendViaBrevo({
             to: leadEmail,
             subject,
             html,
             attachments: resolvedAttachments,
             tags: ["sequence", seq.id],
-            ...(fromEmail ? { from: fromEmail } : {}),
+            from: fromEmail,
           });
           sendOk = result.ok;
           messageId = result.messageId;
+          if (!sendOk) sendError = `brevo_send_failed:${result.error || "unknown"}`;
         }
 
-        if (sendOk) {
-          sent++;
-
-          // Log in email_sends (ignore errors — best effort)
-          const fromEmail = seq.sender_id ? senderEmailMap.get(seq.sender_id) : undefined;
-          const { error: insertErr } = await db.from("email_sends").insert({
-            user_id: enrollment.user_id,
-            provider,
-            to_address: leadEmail,
-            subject,
-            message_id: messageId,
-            status: "sent",
-            lead_id: enrollment.lead_id,
-            tags: ["sequence"],
-            ...(fromEmail ? { sender_email: fromEmail } : {}),
-          });
-          if (insertErr) console.warn("[Sequence Cron] email_sends insert failed:", insertErr.message);
-
-          // Update lead outreach history (best effort)
-          const { error: updateErr } = await db.from("leads").update({
-            status: "contacted",
-            updated_at: now,
-          }).eq("id", enrollment.lead_id);
-          if (updateErr) console.warn("[Sequence Cron] lead update failed:", updateErr.message);
-        } else {
-          errors++;
+        if (!sendOk) {
+          await failEnrollment(enrollment.id, sendError || "send_failed");
+          continue;
         }
+
+        sent++;
+
+        // Log in email_sends (ignore errors — best effort)
+        const fromEmail = seq.sender_id ? senderEmailMap.get(seq.sender_id) : undefined;
+        const { error: insertErr } = await db.from("email_sends").insert({
+          user_id: enrollment.user_id,
+          provider,
+          to_address: leadEmail,
+          subject,
+          message_id: messageId,
+          status: "sent",
+          lead_id: enrollment.lead_id,
+          tags: ["sequence"],
+          ...(fromEmail ? { sender_email: fromEmail } : {}),
+        });
+        if (insertErr) console.warn("[Sequence Cron] email_sends insert failed:", insertErr.message);
+
+        // Update lead outreach history (best effort)
+        const { error: updateErr } = await db.from("leads").update({
+          status: "contacted",
+          updated_at: now,
+        }).eq("id", enrollment.lead_id);
+        if (updateErr) console.warn("[Sequence Cron] lead update failed:", updateErr.message);
       }
 
-      // Advance to next step
+      // Advance to next step (only reached on success or for wait steps)
       const nextStep = currentStep + 1;
       const isComplete = nextStep >= steps.length;
 
       if (isComplete) {
         await db.from("crm_sequence_enrollments")
-          .update({ current_step: nextStep, status: "completed", updated_at: now })
+          .update({ current_step: nextStep, status: "completed", last_error: null, updated_at: now })
           .eq("id", enrollment.id);
       } else {
         // Calculate next send time based on next step's delay
@@ -272,6 +305,7 @@ export async function POST(req: Request) {
           .update({
             current_step: nextStep,
             next_send_at: nextSendAt,
+            last_error: null,
             updated_at: now,
           })
           .eq("id", enrollment.id);
