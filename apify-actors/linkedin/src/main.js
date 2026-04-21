@@ -60,14 +60,30 @@ function httpsPost(url, headers, body, timeout = 15000) {
 
 function extractCompanyFromTitle(title) {
     if (!title) return '';
-    // "Name - Title at Company | LinkedIn" or "Name - Company | LinkedIn"
-    let t = title.replace(/\s*\|\s*linkedin.*$/i, '').trim();
-    const dashIdx = t.indexOf(' - ');
-    if (dashIdx === -1) return '';
-    t = t.substring(dashIdx + 3).trim();
-    const atMatch = t.match(/\s+(?:at|@)\s+(.+)$/i);
-    if (atMatch) return atMatch[1].trim();
-    return t;
+    // Strip "| LinkedIn" suffix
+    const t = title.replace(/\s*\|\s*linkedin\b.*/i, '').trim();
+    const firstDash = t.indexOf(' - ');
+    if (firstDash === -1) return '';
+    const headline = t.substring(firstDash + 3).trim();
+
+    // Priority 1: explicit "at / @" pattern → take company, strip trailing |/- segments
+    const atMatch = headline.match(/\bat\s+(.+?)(?:\s*[|·•–—]|$)/i) || headline.match(/@\s*(.+?)(?:\s*[|·•–—]|$)/);
+    if (atMatch) {
+        const c = atMatch[1].trim().replace(/\s*[-–—].*/, '').trim();
+        if (c && c.length >= 2 && c.length <= 60) return c;
+    }
+
+    // Priority 2: flatten all "|" and " - " segments, try right-to-left
+    const FILLER = /^(in |as |at |for |from |with |by |of |to |through |across |helping |building |growing |leading |former |ex-|based |reflecting |reflects |working |focused |dedicated |passionate |experienced |seasoned )/i;
+    const allSegs = headline.split(/\s*[|·•]\s*|\s+-\s+/).map(s => s.trim()).filter(Boolean);
+    for (let i = allSegs.length - 1; i >= 0; i--) {
+        const seg = allSegs[i];
+        if (!seg || seg.length < 2 || seg.length > 50) continue;
+        if (FILLER.test(seg)) continue;
+        if (seg.split(/\s+/).length > 5) continue;
+        return seg;
+    }
+    return '';
 }
 
 function extractHeadlineKeyword(headline) {
@@ -88,7 +104,8 @@ async function youComContents(profileUrls, youApiKey) {
         try {
             const res = await httpsPost('https://ydc-index.io/v1/contents',
                 { 'X-API-KEY': youApiKey },
-                { urls: batch, formats: ['metadata'], crawl_timeout: 15 });
+                { urls: batch, formats: ['metadata'], crawl_timeout: 20 },
+                50000);
             if (res.status !== 200) {
                 log.warning(`you.com contents HTTP ${res.status}: ${res.body.slice(0, 100)}`);
                 continue;
