@@ -169,12 +169,9 @@ export async function POST(req: Request) {
         continue;
       }
       if (seq.status !== "active") {
-        // Sequence was paused/completed/drafted — pause the enrollment instead of silently completing.
-        // When the sequence resumes, a manual re-enroll or UI action can re-activate it.
-        console.warn(`[Sequence Cron] Enrollment ${enrollment.id} paused: sequence status=${seq.status}`);
-        await db.from("crm_sequence_enrollments")
-          .update({ status: "paused", last_error: `sequence_status_${seq.status}`, updated_at: now })
-          .eq("id", enrollment.id);
+        // Fail-open: leave the enrollment due so it retries on the next tick once the sequence is back active.
+        // (Previously this flipped to "paused" permanently — too sticky; activation didn't un-pause.)
+        console.warn(`[Sequence Cron] Enrollment ${enrollment.id} skipped: sequence status=${seq.status}`);
         continue;
       }
 
