@@ -5760,9 +5760,10 @@ async function showSequenceBuilder(ctx: ToolContext, args: Record<string, unknow
 
   const { data: senders } = await db
     .from("brevo_senders")
-    .select("id, sender_email, sender_name")
+    .select("id, sender_email, sender_name, status")
     .eq("user_id", userId)
-    .eq("is_active", true);
+    .neq("status", "rejected")
+    .order("is_default", { ascending: false });
 
   const payload = {
     senders: (senders || []).map((s: Record<string, unknown>) => ({
@@ -5779,7 +5780,7 @@ async function showSequenceBuilder(ctx: ToolContext, args: Record<string, unknow
   };
 
   const marker = `__SEQUENCE_BUILDER__${Buffer.from(JSON.stringify(payload)).toString("base64")}`;
-  return `Here's the sequence builder — fill in the details and hit Generate:\n${marker}`;
+  return `Sequence builder opened — ${payload.senders.length} verified sender${payload.senders.length === 1 ? "" : "s"} available.\n${marker}`;
 }
 
 async function crmEmailSequences(
@@ -5798,10 +5799,11 @@ async function crmEmailSequences(
     if (error) return `Error: ${error.message}`;
     if (!data || data.length === 0) return "No email sequences found.";
 
-    return `Found ${data.length} sequences:\n` + data.map((s: Record<string, unknown>, i: number) => {
+    return `Found ${data.length} sequence${data.length === 1 ? "" : "s"}:\n\n` + data.map((s: Record<string, unknown>, i: number) => {
       const steps = (s.steps as unknown[]) || [];
-      return `${i + 1}. "${s.name}" [${(s.status as string || "draft").toUpperCase()}] — ${steps.length} steps, ${s.enrolled_count || 0} enrolled, ${s.reply_count || 0} replies`;
-    }).join("\n");
+      const status = ((s.status as string) || "draft").toUpperCase();
+      return `  ${i + 1}. ${s.name}\n     [${status}] · ${steps.length} steps · ${s.enrolled_count || 0} enrolled · ${s.reply_count || 0} replies`;
+    }).join("\n\n");
   }
 
   if (action === "create" || action === "update") {

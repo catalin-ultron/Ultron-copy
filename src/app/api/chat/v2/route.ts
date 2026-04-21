@@ -1527,6 +1527,11 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   // Also strip the "IMPORTANT: Include this marker" instruction from the model result
                   toolResultForModel = toolResultForModel.replace(/IMPORTANT: Include this marker.*$/m, "").trim();
                 }
+                const sequenceBuilderMatch = result.match(/__SEQUENCE_BUILDER__([A-Za-z0-9+/=]+)/);
+                if (sequenceBuilderMatch) {
+                  controller.enqueue(sse({ text: `\n__SEQUENCE_BUILDER__${sequenceBuilderMatch[1]}\n` }));
+                  toolResultForModel = toolResultForModel.replace(/__SEQUENCE_BUILDER__[A-Za-z0-9+/=]+/, "").trim();
+                }
                 // Side-channel data (e.g. builder content from generate_deck)
                 if (sideChannel.builderContent) {
                   controller.enqueue(sse({

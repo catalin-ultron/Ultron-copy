@@ -33,6 +33,10 @@ function statusPillClass(status: string) {
   return "bg-white/[0.06] text-white/40 border border-white/[0.08]";
 }
 
+function stripHtml(html: string): string {
+  return html.replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
+}
+
 export default function SequencePreviewPanel({ open, sequence, onClose }: SequencePreviewPanelProps) {
   const [expandedSteps, setExpandedSteps] = useState<Set<number>>(new Set());
 
@@ -59,7 +63,7 @@ export default function SequencePreviewPanel({ open, sequence, onClose }: Sequen
       />
       <div
         className="fixed z-50 flex flex-col overflow-hidden rounded-xl border border-white/[0.10] bg-[#1a1a1a] shadow-2xl"
-        style={{ right: 374, width: 280, top: 68, bottom: 132 }}
+        style={{ right: 374, width: 360, top: 68, bottom: 140 }}
       >
         {/* Header */}
         <div className="px-4 py-3 border-b border-white/[0.06] shrink-0 flex items-center justify-between gap-2">
@@ -121,12 +125,13 @@ export default function SequencePreviewPanel({ open, sequence, onClose }: Sequen
                 </div>
               </div>
               {expandedSteps.has(step.order) && step.body && (
-                <div className="mx-3 mb-2 rounded-lg bg-white/[0.015] px-3 py-2.5 max-h-32 overflow-hidden relative">
-                  <p className="text-[11px] text-white/50 font-body leading-relaxed">
-                    {step.body.slice(0, 300)}{step.body.length > 300 ? "…" : ""}
-                  </p>
+                <div className="mx-3 mb-2 rounded-lg bg-white/[0.02] border border-white/[0.04] px-3 py-2.5 max-h-48 overflow-y-auto">
+                  <div
+                    className="text-[11px] text-white/60 font-body leading-relaxed prose-sequence"
+                    dangerouslySetInnerHTML={{ __html: step.body }}
+                  />
                   {step.send_via && (
-                    <p className="text-[10px] text-white/30 mt-1.5">via {step.send_via}</p>
+                    <p className="text-[10px] text-white/30 mt-2 pt-2 border-t border-white/[0.05]">via {step.send_via}</p>
                   )}
                 </div>
               )}

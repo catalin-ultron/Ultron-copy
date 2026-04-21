@@ -1506,7 +1506,7 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                                 <Mail className="w-3 h-3 text-[rgba(255,255,255,0.3)] shrink-0" />
                                 <div className="flex-1 min-w-0">
                                   <p className="text-[11px] text-white truncate">{seq.name}</p>
-                                  <p className="text-[9px] text-[rgba(255,255,255,0.5)]">{Array.isArray(seq.steps) ? seq.steps.length : 0} steps</p>
+                                  <p className="text-[9px] text-[rgba(255,255,255,0.5)]">{Array.isArray(seq.steps) ? seq.steps.length : 0} steps · {seq.enrolled_count || 0} enrolled</p>
                                 </div>
                                 {statusPill(seq.status)}
                               </div>
