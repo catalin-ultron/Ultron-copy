@@ -71,6 +71,8 @@ function cleanCompany(c) {
     if (COMPANY_BLACKLIST.has(c.toLowerCase())) return '';
     if (COMPANY_FILLER.test(c)) return '';
     if (c.split(/\s+/).length > 5) return '';
+    // Reject comma-separated lists ("SaaS, AI and fundraising", "Facebook, LinkedIn, Twitter")
+    if (c.includes(',')) return '';
     return c;
 }
 
@@ -138,7 +140,7 @@ async function youComContents(profileUrls, youApiKey) {
             }
             const items = JSON.parse(res.body);
             for (const item of (Array.isArray(items) ? items : [])) {
-                const itemUrl = item.url || '';
+                const itemUrl = (item.url || '').replace(/\/$/, '');
                 if (itemUrl) result[itemUrl] = extractCompanyFromTitle(item.title || '');
             }
         } catch (e) {
@@ -422,7 +424,7 @@ Actor.main(async () => {
                 const companyMap = await youComContents(profileUrls, youApiKey);
                 const stillMissing = [];
                 for (const person of needsEnrichment) {
-                    const company = companyMap[person.profileUrl] || '';
+                    const company = companyMap[(person.profileUrl || '').replace(/\/$/, '')] || '';
                     if (company) {
                         person.company = company;
                         log.info(`  [you-contents] ${person.name}: company="${company}"`);
