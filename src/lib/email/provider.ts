@@ -318,11 +318,27 @@ export async function createBrevoDomain(domain: string): Promise<{
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      return { ok: false, error: (err as Record<string, string>).message || `Brevo returned ${res.status}` };
+      const msg = (err as Record<string, string>).message || `Brevo returned ${res.status}`;
+      if (!/already exists/i.test(msg)) {
+        return { ok: false, error: msg };
+      }
     }
 
-    const data = await res.json();
-    return { ok: true, domain: data, dns_records: data.dns_records };
+    // POST response does not include dns_records. Fetch the domain via GET
+    // to retrieve the DKIM/DMARC/brevo-code records that Brevo generated.
+    const getRes = await fetch(`${BREVO_API}/senders/domains/${encodeURIComponent(domain)}`, {
+      headers: { "api-key": apiKey, Accept: "application/json" },
+    });
+    if (!getRes.ok) {
+      return { ok: true, dns_records: [] };
+    }
+    const data = (await getRes.json()) as BrevoDomain;
+    const records = Array.isArray(data.dns_records)
+      ? data.dns_records
+      : data.dns_records
+        ? Object.values(data.dns_records as Record<string, { type: string; host_name: string; value: string; status: boolean }>)
+        : [];
+    return { ok: true, domain: data, dns_records: records };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
@@ -337,23 +353,21 @@ export async function verifyBrevoDomain(domainName: string): Promise<{
   if (!apiKey) return { ok: false, error: "BREVO_API_KEY not configured" };
 
   try {
-    const res = await fetch(`${BREVO_API}/senders/domains/${domainName}`, {
-      method: "PUT",
-      headers: {
-        "api-key": apiKey,
-        "Content-Type": "application/json",
-        Accept: "application/json",
-      },
-      body: JSON.stringify({ authenticated: true }),
-    });
+    const res = await fetch(
+      `${BREVO_API}/senders/domains/${encodeURIComponent(domainName)}/authenticate`,
+      {
+        method: "PUT",
+        headers: { "api-key": apiKey, Accept: "application/json" },
+      }
+    );
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       return { ok: false, error: (err as Record<string, string>).message || `Verification failed: ${res.status}` };
     }
 
-    const data = await res.json();
-    return { ok: true, authenticated: data.authenticated };
+    const data = await res.json().catch(() => ({}));
+    return { ok: true, authenticated: (data as { authenticated?: boolean }).authenticated ?? true };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
