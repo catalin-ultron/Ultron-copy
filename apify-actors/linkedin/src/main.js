@@ -58,30 +58,56 @@ function httpsPost(url, headers, body, timeout = 15000) {
     });
 }
 
+const COMPANY_BLACKLIST = new Set([
+    'professional profile', 'linkedin profile', 'linkedin member', 'view profile',
+    'connect on linkedin', 'linkedin', 'linkedin.com',
+]);
+const COMPANY_FILLER = /^(in |as |at |for |from |with |by |of |to |through |across |spanning |helping |building |growing |leading |former |ex-|based |reflecting |reflects |working |focused |dedicated |passionate |experienced |seasoned )/i;
+
+function cleanCompany(c) {
+    if (!c) return '';
+    c = c.trim().replace(/\.*$/, '').trim();
+    if (c.length < 2 || c.length > 60) return '';
+    if (COMPANY_BLACKLIST.has(c.toLowerCase())) return '';
+    if (COMPANY_FILLER.test(c)) return '';
+    if (c.split(/\s+/).length > 5) return '';
+    return c;
+}
+
+function applyAtExtraction(str) {
+    const atMatch = str.match(/\bat\s+(.+?)(?:\s*[|·•–—,]|$)/i) || str.match(/@\s*(.+?)(?:\s*[|·•–—,]|$)/);
+    if (atMatch) return atMatch[1].trim().replace(/\s*[-–—].*/, '').trim();
+    return str;
+}
+
+function parseCompanyFromHeadline(headline) {
+    if (!headline) return '';
+    const atMatch = headline.match(/(?:^|\s)(?:at|@)\s+([^|·•,\n]+)/i);
+    if (atMatch) return cleanCompany(atMatch[1].trim().replace(/\.*$/, ''));
+    const roleMatch = headline.match(/(?:founder|co-founder|ceo|cto|coo|cfo|partner|gp|director)\s*(?:of|at|,|@|-)\s*([^|·•\n]+)/i);
+    if (roleMatch) return cleanCompany(roleMatch[1].trim().replace(/\.*$/, ''));
+    return '';
+}
+
 function extractCompanyFromTitle(title) {
     if (!title) return '';
-    // Strip "| LinkedIn" suffix
     const t = title.replace(/\s*\|\s*linkedin\b.*/i, '').trim();
     const firstDash = t.indexOf(' - ');
     if (firstDash === -1) return '';
     const headline = t.substring(firstDash + 3).trim();
 
-    // Priority 1: explicit "at / @" pattern → take company, strip trailing |/- segments
+    // Priority 1: explicit "at / @" pattern
     const atMatch = headline.match(/\bat\s+(.+?)(?:\s*[|·•–—]|$)/i) || headline.match(/@\s*(.+?)(?:\s*[|·•–—]|$)/);
     if (atMatch) {
-        const c = atMatch[1].trim().replace(/\s*[-–—].*/, '').trim();
-        if (c && c.length >= 2 && c.length <= 60) return c;
+        const c = cleanCompany(atMatch[1].trim().replace(/\s*[-–—].*/, '').trim());
+        if (c) return c;
     }
 
     // Priority 2: flatten all "|" and " - " segments, try right-to-left
-    const FILLER = /^(in |as |at |for |from |with |by |of |to |through |across |helping |building |growing |leading |former |ex-|based |reflecting |reflects |working |focused |dedicated |passionate |experienced |seasoned )/i;
     const allSegs = headline.split(/\s*[|·•]\s*|\s+-\s+/).map(s => s.trim()).filter(Boolean);
     for (let i = allSegs.length - 1; i >= 0; i--) {
-        const seg = allSegs[i];
-        if (!seg || seg.length < 2 || seg.length > 50) continue;
-        if (FILLER.test(seg)) continue;
-        if (seg.split(/\s+/).length > 5) continue;
-        return seg;
+        const c = cleanCompany(allSegs[i]);
+        if (c) return c;
     }
     return '';
 }
@@ -133,16 +159,24 @@ async function youComSearchCompany(name, keyword, youApiKey) {
         if (res.status !== 200) return '';
         const data = JSON.parse(res.body);
         const results = (data && data.results && data.results.web) || [];
+        // Pass 1: "Experience: Role at Company" in snippet → extract + clean
         for (const r of results) {
             const desc = r.description || '';
-            const expMatch = desc.match(/Experience[:\s]+([^\n,·|•]+)/i);
-            if (expMatch) return expMatch[1].trim();
+            const expMatch = desc.match(/Experience[:\s]+([^\n•]+)/i);
+            if (expMatch) {
+                const c = cleanCompany(applyAtExtraction(expMatch[1].trim()));
+                if (c) return c;
+            }
         }
+        // Pass 2: non-aggregator page title "Name - Role at Company | Site"
         for (const r of results) {
             const rUrl = r.url || '';
             if (YOU_AGGREGATORS.some(a => rUrl.includes(a))) continue;
             const m = (r.title || '').match(/^[^-]+ - ([^|]+)/);
-            if (m) return m[1].trim();
+            if (m) {
+                const c = cleanCompany(applyAtExtraction(m[1].trim()));
+                if (c) return c;
+            }
         }
     } catch (e) {
         log.warning(`you.com search error: ${e.message}`);
@@ -368,20 +402,44 @@ Actor.main(async () => {
 
         log.info(`  Total new for query: ${totalForQuery}`);
 
-        // Enrich with you.com company data before pushing
-        if (youApiKey && queryResults.length > 0) {
-            const profileUrls = queryResults.map(p => p.profileUrl);
-            const companyMap = await youComContents(profileUrls, youApiKey);
+        // Enrich with company data before pushing
+        if (queryResults.length > 0) {
+            // Step 1: headline parse (free, instant — covers ~60% of cases)
+            const needsEnrichment = [];
             for (const person of queryResults) {
-                let company = companyMap[person.profileUrl] || '';
-                if (!company) {
-                    const keyword = extractHeadlineKeyword(person.headline);
-                    company = await youComSearchCompany(person.name, keyword, youApiKey);
-                    if (company) await sleep(300);
-                }
+                const company = parseCompanyFromHeadline(person.headline);
                 if (company) {
                     person.company = company;
-                    log.info(`  [you.com] ${person.name}: company="${company}"`);
+                    log.info(`  [headline] ${person.name}: company="${company}"`);
+                } else {
+                    needsEnrichment.push(person);
+                }
+            }
+
+            // Step 2: you.com Contents batch for remaining profiles
+            if (youApiKey && needsEnrichment.length > 0) {
+                const profileUrls = needsEnrichment.map(p => p.profileUrl);
+                const companyMap = await youComContents(profileUrls, youApiKey);
+                const stillMissing = [];
+                for (const person of needsEnrichment) {
+                    const company = companyMap[person.profileUrl] || '';
+                    if (company) {
+                        person.company = company;
+                        log.info(`  [you-contents] ${person.name}: company="${company}"`);
+                    } else {
+                        stillMissing.push(person);
+                    }
+                }
+
+                // Step 3: you.com Search for final misses
+                for (const person of stillMissing) {
+                    const keyword = extractHeadlineKeyword(person.headline);
+                    const company = await youComSearchCompany(person.name, keyword, youApiKey);
+                    if (company) {
+                        person.company = company;
+                        log.info(`  [you-search] ${person.name}: company="${company}"`);
+                    }
+                    await sleep(300);
                 }
             }
         }
