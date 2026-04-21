@@ -64,8 +64,7 @@ async def main() -> None:
             Actor.log.warning('Gmail pool NOT loaded (missing supabase_project_ref / supabase_pat) — gmail checks will be skipped')
 
         if not li_at:
-            Actor.log.error('li_at cookie is required!')
-            return
+            Actor.log.warning('li_at not provided — running in fallback-only mode (badge API + Brave SERP + input company)')
 
         all_leads = list(leads)
         for url in urls:
@@ -115,19 +114,18 @@ async def main() -> None:
             client_kwargs['proxy'] = proxy_url
 
         async with httpx.AsyncClient(**client_kwargs) as client:
-            Actor.log.info('Getting LinkedIn JSESSIONID...')
-            jsessionid, expired = await get_jsessionid(client, li_at)
-
-            if expired:
-                Actor.log.error('li_at cookie is expired or invalid — aborting')
-                await Actor.push_data({'error': 'li_at_expired'})
-                return
-
-            if not jsessionid:
-                Actor.log.error('Failed to get JSESSIONID — unknown error')
-                return
-
-            Actor.log.info(f'JSESSIONID OK: {jsessionid[:20]}...')
+            jsessionid = ''
+            if li_at:
+                Actor.log.info('Getting LinkedIn JSESSIONID...')
+                jsessionid, expired = await get_jsessionid(client, li_at)
+                if expired:
+                    Actor.log.warning('li_at expired — running in fallback-only mode (badge API + Brave SERP + input company)')
+                    jsessionid = ''
+                elif not jsessionid:
+                    Actor.log.warning('Failed to get JSESSIONID — running in fallback-only mode')
+                    jsessionid = ''
+                else:
+                    Actor.log.info(f'JSESSIONID OK: {jsessionid[:20]}...')
 
             total_found = 0
             total_personal = 0
@@ -186,9 +184,9 @@ async def main() -> None:
                     Actor.log.info('Refreshing JSESSIONID...')
                     new_j, exp = await get_jsessionid(client, li_at)
                     if exp:
-                        Actor.log.error('li_at expired during run — partial results already saved, stopping')
-                        return
-                    if new_j:
+                        Actor.log.warning('li_at expired — continuing in fallback-only mode (badge API + Brave SERP + input company)')
+                        jsessionid = ''
+                    elif new_j:
                         jsessionid = new_j
 
         Actor.log.info(f'\n=== COMPLETE ===')
