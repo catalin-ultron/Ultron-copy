@@ -15,6 +15,7 @@ export const fetchCache = 'force-no-store';
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { CHAT_TOOLS, executeToolFull, getToolStatusLabel } from "@/lib/chat-tools";
 import { getMcpTools, isMcpTool, executeMcpTool, getMcpToolStatusLabel } from "@/lib/mcp-client";
+import { TOOL_REQUIRES_TOOLKIT, providerToToolkit, type ComposioToolkit } from "@/lib/composio";
 import type { ToolContext } from "@/lib/chat-tools";
 import type { SkillProgressCallback } from "@/lib/skills/engine";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
@@ -892,7 +893,23 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     const useTools = !canvasType && !copilotQuick;
     const mcpCtx = { workspaceCode: profile?.workspace_code || undefined };
     const mcpTools = useTools ? await getMcpTools(mcpCtx) : [];
-    const allTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
+    const rawAllTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
+
+    // ── Connected-only gating (drop Composio-backed tools when the toolkit
+    //    isn't connected for this user) ────────────────────────────────
+    const connectedToolkits = new Set<ComposioToolkit>();
+    for (const integ of connectedIntegrations) {
+      const tk = providerToToolkit(integ.provider);
+      if (tk) connectedToolkits.add(tk);
+    }
+    const allTools = rawAllTools.filter((tool) => {
+      const required = TOOL_REQUIRES_TOOLKIT[tool.name];
+      if (!required) return true; // tool isn't Composio-gated
+      return connectedToolkits.has(required);
+    });
+    if (allTools.length < rawAllTools.length) {
+      console.log(`[Chat v2] Connected-only gate: ${rawAllTools.length - allTools.length} tools dropped (connected toolkits: ${Array.from(connectedToolkits).join(",") || "none"})`);
+    }
 
     // ── Smart tool filtering (A+C approach) ────────────────────────────
     // Core tools always sent. Integration & specialty tools only when relevant.
@@ -928,7 +945,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     const TOOL_CATEGORIES: Record<string, string[]> = {
       email: ["gmail_send_email", "gmail_read_emails", "brevo_send_email", "brevo_manage_domain", "brevo_dns_setup"],
       crm: ["crm_save_lead", "crm_log_activity", "crm_manage_tasks", "crm_email_sequences", "show_sequence_builder", "crm_segments", "crm_workflows", "crm_deduplicate", "crm_pipeline_velocity", "crm_manage_deals", "crm_manage_agreements", "enrich_lead", "search_people", "search_companies", "outreach_pipeline"],
-      social: ["content_create_post", "content_list_posts", "content_update_post", "content_delete_post", "content_get_analytics", "content_get_calendar", "content_list_accounts", "content_create_automation", "content_list_automations", "search_reddit", "get_subreddit_posts", "get_reddit_comments", "scrape_reddit"],
+      social: ["content_create_post", "content_list_posts", "content_update_post", "content_delete_post", "content_get_analytics", "content_get_calendar", "content_list_accounts", "content_create_automation", "content_list_automations", "search_reddit", "get_subreddit_posts", "get_reddit_comments", "scrape_reddit", "reddit_submit_post", "reddit_comment_on_post"],
       stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
       slack: ["slack_send_message", "slack_list_channels", "slack_search_messages"],
       hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],

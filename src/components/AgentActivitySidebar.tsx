@@ -1570,7 +1570,10 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                         { id: "instagram", label: "Instagram" },
                         { id: "tiktok", label: "TikTok" },
                         { id: "facebook", label: "Facebook" },
+                        { id: "youtube", label: "YouTube" },
                       ];
+                      // Channels routed through Composio's verified OAuth app (no per-app review burden)
+                      const COMPOSIO_CHANNELS = new Set(["instagram", "facebook", "youtube"]);
                       const connectedCount = activityAccounts.length;
                       return (
                         <div className="bg-[rgba(255,255,255,0.02)] border border-[rgba(255,255,255,0.06)] rounded-xl overflow-hidden">
@@ -1589,6 +1592,9 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                             <div className="border-t border-[rgba(255,255,255,0.05)] divide-y divide-[rgba(255,255,255,0.04)]">
                               {ALL_CHANNELS.map(ch => {
                                 const acc = activityAccounts.find(a => a.provider === ch.id || (ch.id === "x" && (a.provider === "twitter" || a.provider === "x")));
+                                const connectUrl = COMPOSIO_CHANNELS.has(ch.id)
+                                  ? `/api/integrations/composio/connect?provider=${ch.id}&returnTo=${encodeURIComponent(typeof window !== "undefined" ? window.location.pathname : "/dashboard/chat")}`
+                                  : `/api/auth/social/connect?provider=${ch.id}`;
                                 return (
                                   <div key={ch.id} className="flex items-center gap-2.5 px-3 py-2">
                                     <PlatformIcon provider={ch.id} size="xs" className="shrink-0" />
@@ -1611,7 +1617,25 @@ export default function AgentActivitySidebar({ dispatchedAgent, onBuilderActiveC
                                       </div>
                                     ) : (
                                       <button
-                                        onClick={() => { window.location.href = `/api/auth/social/connect?provider=${ch.id}`; }}
+                                        onClick={async () => {
+                                          if (!COMPOSIO_CHANNELS.has(ch.id)) {
+                                            window.location.href = connectUrl;
+                                            return;
+                                          }
+                                          // Composio path — requires a bearer token, so fetch then redirect
+                                          const { createBrowserClient } = await import("@supabase/ssr");
+                                          const sb = createBrowserClient(
+                                            process.env.NEXT_PUBLIC_SUPABASE_URL!,
+                                            process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+                                          );
+                                          const { data: { session } } = await sb.auth.getSession();
+                                          if (!session?.access_token) { window.location.href = "/login"; return; }
+                                          const res = await fetch(connectUrl, {
+                                            headers: { Authorization: `Bearer ${session.access_token}` },
+                                          });
+                                          const data = await res.json().catch(() => ({}));
+                                          if (data.url) window.location.href = data.url;
+                                        }}
                                         className="text-[9px] px-2 py-1 rounded border border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.5)] hover:text-white hover:border-[rgba(255,255,255,0.25)] transition-colors font-heading uppercase tracking-wide shrink-0"
                                       >
                                         Connect

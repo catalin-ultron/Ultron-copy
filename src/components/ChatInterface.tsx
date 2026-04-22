@@ -71,7 +71,7 @@ const INTEGRATIONS: {
   { id: "kimi_k2",  label: "Kimi K2",  logo: "/kimi%20k2.png",    authType: "none" },
   { id: "openclaw", label: "OpenClaw", logo: "/openclaw.png",      authType: "none" },
   { id: "brave",    label: "Brave",    logo: "/brave.png",         authType: "none" },
-  { id: "reddit",   label: "Reddit",   logo: "/reddit.png",        authType: "none" },
+  { id: "reddit",   label: "Reddit",   logo: "/reddit.png",        authType: "oauth" },
   { id: "apollo",   label: "Apollo",   logo: "/apollo.png",        authType: "none" },
   { id: "maps",     label: "Maps",     logo: "/maps.png",          authType: "none" },
   { id: "apify",    label: "Apify",    logo: "/apify.png",         authType: "none" },
@@ -2025,8 +2025,8 @@ export default function ChatInterface({
         setConnectApiKey("");
         setConnectError("");
       } else if (integ.authType === "oauth") {
-        // Gmail + Google Calendar go through Composio (avoids Google verification audit)
-        if (id === "gmail" || id === "google_calendar") {
+        // Gmail, Calendar, Reddit go through Composio (verified OAuth apps, no audit burden)
+        if (id === "gmail" || id === "google_calendar" || id === "reddit") {
           (async () => {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session?.access_token) return;

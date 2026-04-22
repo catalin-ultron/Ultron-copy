@@ -65,19 +65,40 @@ export async function GET(request: Request) {
       );
     }
 
+    const metadata = {
+      connected_via: "composio",
+      composio_connected_account_id: connectedAccountId,
+    };
+
     const { error: intErr } = await db.from("integrations").upsert({
       user_id: profile.id,
       provider,
       status: "active",
-      metadata: {
-        connected_via: "composio",
-        composio_connected_account_id: connectedAccountId,
-      },
+      metadata,
       updated_at: new Date().toISOString(),
     }, { onConflict: "user_id,provider" });
 
     if (intErr) {
       console.error("[Composio Callback] integrations upsert failed:", intErr.message);
+    }
+
+    // For channel providers (instagram / facebook / youtube) also upsert to
+    // social_accounts so the Channels panel shows "Live" and social-publish
+    // can detect Composio-backed connections to route posts correctly.
+    const CHANNEL_PROVIDERS = new Set(["instagram", "facebook", "youtube"]);
+    if (CHANNEL_PROVIDERS.has(provider)) {
+      const { error: saErr } = await db.from("social_accounts").upsert({
+        user_id: profile.id,
+        provider,
+        provider_account_id: `composio:${connectedAccountId}`,
+        access_token: `composio:${connectedAccountId}`,
+        status: "active",
+        metadata,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id,provider" });
+      if (saErr) {
+        console.error("[Composio Callback] social_accounts upsert failed:", saErr.message);
+      }
     }
 
     console.log("[Composio Callback] SUCCESS", {

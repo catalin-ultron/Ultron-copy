@@ -12,24 +12,78 @@ function headers() {
   return { "x-api-key": key(), "Content-Type": "application/json" };
 }
 
-export type ComposioToolkit = "gmail" | "googlecalendar";
+export type ComposioToolkit =
+  | "gmail"
+  | "googlecalendar"
+  | "reddit"
+  | "instagram"
+  | "facebook"
+  | "youtube";
+
+const TOOLKIT_ENV_VAR: Record<ComposioToolkit, string> = {
+  gmail: "COMPOSIO_AUTH_CONFIG_GMAIL",
+  googlecalendar: "COMPOSIO_AUTH_CONFIG_CALENDAR",
+  reddit: "COMPOSIO_AUTH_CONFIG_REDDIT",
+  instagram: "COMPOSIO_AUTH_CONFIG_INSTAGRAM",
+  facebook: "COMPOSIO_AUTH_CONFIG_FACEBOOK",
+  youtube: "COMPOSIO_AUTH_CONFIG_YOUTUBE",
+};
 
 export function authConfigIdFor(toolkit: ComposioToolkit): string {
-  if (toolkit === "gmail") {
-    const v = process.env.COMPOSIO_AUTH_CONFIG_GMAIL;
-    if (!v) throw new Error("COMPOSIO_AUTH_CONFIG_GMAIL is not set");
-    return v;
-  }
-  const v = process.env.COMPOSIO_AUTH_CONFIG_CALENDAR;
-  if (!v) throw new Error("COMPOSIO_AUTH_CONFIG_CALENDAR is not set");
+  const envVar = TOOLKIT_ENV_VAR[toolkit];
+  const v = process.env[envVar];
+  if (!v) throw new Error(`${envVar} is not set`);
   return v;
 }
 
 export function providerToToolkit(provider: string): ComposioToolkit | null {
-  if (provider === "gmail") return "gmail";
-  if (provider === "google_calendar") return "googlecalendar";
-  return null;
+  switch (provider) {
+    case "gmail": return "gmail";
+    case "google_calendar": return "googlecalendar";
+    case "reddit": return "reddit";
+    case "instagram": return "instagram";
+    case "facebook": return "facebook";
+    case "youtube": return "youtube";
+    default: return null;
+  }
 }
+
+export function toolkitToProvider(slug: string): string | null {
+  switch (slug) {
+    case "gmail": return "gmail";
+    case "googlecalendar": return "google_calendar";
+    case "reddit": return "reddit";
+    case "instagram": return "instagram";
+    case "facebook": return "facebook";
+    case "youtube": return "youtube";
+    default: return null;
+  }
+}
+
+/**
+ * Map each Ultron chat-tool name to the Composio toolkit it depends on
+ * (null = no connection required). The smart filter in chat/v2 uses this
+ * to drop tools for toolkits the user hasn't connected.
+ */
+export const TOOL_REQUIRES_TOOLKIT: Record<string, ComposioToolkit | null> = {
+  gmail_send_email: "gmail",
+  gmail_read_emails: "gmail",
+  gcal_list_events: "googlecalendar",
+  gcal_create_event: "googlecalendar",
+  gcal_delete_event: "googlecalendar",
+  reddit_submit_post: "reddit",
+  reddit_comment_on_post: "reddit",
+  reddit_vote: "reddit",
+  instagram_publish_post: "instagram",
+  instagram_get_insights: "instagram",
+  instagram_list_posts: "instagram",
+  facebook_publish_post: "facebook",
+  facebook_list_posts: "facebook",
+  facebook_get_insights: "facebook",
+  youtube_search: "youtube",
+  youtube_get_video_details: "youtube",
+  youtube_list_my_videos: "youtube",
+};
 
 export async function initiateConnection(opts: {
   toolkit: ComposioToolkit;

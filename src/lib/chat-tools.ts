@@ -1267,6 +1267,44 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  {
+    type: "function" as const,
+    function: {
+      name: "reddit_submit_post",
+      description:
+        "Submit a new post to a subreddit on behalf of the connected user. Requires the user to have Reddit connected in the Tools menu. Supports self (text) posts and link posts.",
+      parameters: {
+        type: "object",
+        properties: {
+          subreddit: { type: "string", description: "Subreddit name without r/ prefix." },
+          title: { type: "string", description: "Post title." },
+          text: { type: "string", description: "Body text for self-posts." },
+          url: { type: "string", description: "URL for link posts (mutually exclusive with text)." },
+          flair_id: { type: "string", description: "Optional flair ID if the subreddit requires one." },
+        },
+        required: ["subreddit", "title"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "reddit_comment_on_post",
+      description:
+        "Post a comment on a Reddit thread on behalf of the connected user. Requires the user to have Reddit connected.",
+      parameters: {
+        type: "object",
+        properties: {
+          thing_id: {
+            type: "string",
+            description: "The full name of the post/comment to reply to, e.g. 't3_abc123' for a post, 't1_abc123' for a comment.",
+          },
+          text: { type: "string", description: "Comment body (Markdown)." },
+        },
+        required: ["thing_id", "text"],
+      },
+    },
+  },
   // ── Content Hub Tools ──
   {
     type: "function" as const,
@@ -2363,6 +2401,10 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       const q = (args.query as string || "").slice(0, 40);
       return q ? `Scraping r/${sub} for "${q}"` : `Scraping r/${sub} (top posts + comments)`;
     }
+    case "reddit_submit_post":
+      return `Posting to r/${((args.subreddit as string) || "").replace(/^r\//, "").slice(0, 30)}`;
+    case "reddit_comment_on_post":
+      return "Commenting on Reddit";
     // ── Content Hub ──
     case "content_create_post":
       return `Creating ${(args.status as string) === "scheduled" ? "scheduled" : "draft"} post for ${((args.platforms as string[]) || []).join(", ") || "Content Hub"}`;
@@ -3403,6 +3445,7 @@ async function _executeTool(
     }
     // ── Reddit research ──
     case "search_reddit": {
+      if (ctx && await hasRedditComposio(ctx)) return redditSearchViaComposio(ctx, args);
       const { searchReddit } = await import("@/lib/reddit");
       return searchReddit((args.query as string) || "", {
         subreddit: args.subreddit as string | undefined,
@@ -3412,6 +3455,7 @@ async function _executeTool(
       });
     }
     case "get_subreddit_posts": {
+      if (ctx && await hasRedditComposio(ctx)) return redditSubredditPostsViaComposio(ctx, args);
       const { getSubredditPosts } = await import("@/lib/reddit");
       return getSubredditPosts((args.subreddit as string) || "", {
         sort: args.sort as "hot" | "top" | "new" | "rising" | undefined,
@@ -3420,11 +3464,20 @@ async function _executeTool(
       });
     }
     case "get_reddit_comments": {
+      if (ctx && await hasRedditComposio(ctx)) return redditCommentsViaComposio(ctx, args);
       const { getPostComments } = await import("@/lib/reddit");
       return getPostComments(
         (args.permalink as string) || "",
         (args.limit as number) || 15
       );
+    }
+    case "reddit_submit_post": {
+      if (!ctx) return "Internal error: no database context.";
+      return redditSubmitPost(ctx, args);
+    }
+    case "reddit_comment_on_post": {
+      if (!ctx) return "Internal error: no database context.";
+      return redditCommentOnPost(ctx, args);
     }
     case "scrape_reddit": {
       const { scrapeReddit } = await import("@/lib/reddit");
@@ -8174,6 +8227,151 @@ async function gcalToolComposio(
     console.error("[gcalToolComposio]", err);
     return `Calendar error: ${err instanceof Error ? err.message : "unknown error"}`;
   }
+}
+
+// ─── Reddit via Composio ─────────────────────────────────────────────────────
+
+/** Returns true iff the user has an active Composio-backed Reddit connection. */
+async function hasRedditComposio(ctx: ToolContext): Promise<boolean> {
+  const backend = await getIntegrationBackend(ctx, "reddit");
+  return backend === "composio";
+}
+
+function formatRedditPost(p: Record<string, unknown>): string {
+  const title = (p.title as string) || "(no title)";
+  const subreddit = (p.subreddit as string) || (p.subreddit_name_prefixed as string) || "";
+  const author = (p.author as string) || "";
+  const score = (p.score as number) ?? (p.ups as number) ?? 0;
+  const comments = (p.num_comments as number) ?? 0;
+  const permalink = (p.permalink as string) || "";
+  const url = permalink ? `https://reddit.com${permalink}` : ((p.url as string) || "");
+  const body = ((p.selftext as string) || "").slice(0, 240);
+  return `- **${title}** (r/${subreddit.replace(/^r\//, "")})\n  ${score} upvotes · ${comments} comments · by u/${author}\n  ${url}${body ? `\n  ${body}${body.length >= 240 ? "…" : ""}` : ""}`;
+}
+
+async function redditSearchViaComposio(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const composioUser = await getComposioUserId(ctx);
+  if (!composioUser) return "Your workspace code is missing — reconnect Reddit from the Tools menu.";
+
+  const query = (args.query as string) || "";
+  const subreddit = args.subreddit as string | undefined;
+  const limit = Math.min((args.limit as number) || 10, 25);
+  const sort = (args.sort as string) || "relevance";
+
+  const composioArgs: Record<string, unknown> = {
+    search_query: query,
+    sort,
+    limit,
+  };
+  if (subreddit) {
+    composioArgs.search_query = `subreddit:${subreddit.replace(/^r\//, "")} ${query}`.trim();
+    composioArgs.restrict_sr = true;
+  }
+
+  const result = await composioExecute({
+    toolSlug: "REDDIT_SEARCH_ACROSS_SUBREDDITS",
+    userId: composioUser,
+    arguments: composioArgs,
+  });
+  if (!result.successful) return `Reddit search failed: ${result.error || "unknown"}`;
+
+  const data = (result.data as Record<string, unknown>) || {};
+  const responseData = (data.response_data as Record<string, unknown>) || data;
+  const posts = (responseData.posts as Array<Record<string, unknown>>)
+    || ((((responseData.data as Record<string, unknown>) || {}).children as Array<Record<string, unknown>>) || [])
+       .map((c: Record<string, unknown>) => (c.data as Record<string, unknown>) || c);
+
+  if (!posts || posts.length === 0) return `No Reddit results for "${query}".`;
+  return `Found ${posts.length} post(s):\n\n${posts.slice(0, limit).map(formatRedditPost).join("\n\n")}`;
+}
+
+async function redditCommentsViaComposio(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const composioUser = await getComposioUserId(ctx);
+  if (!composioUser) return "Your workspace code is missing — reconnect Reddit from the Tools menu.";
+
+  const permalink = (args.permalink as string) || "";
+  // Composio's REDDIT_RETRIEVE_POST_COMMENTS expects the post's article ID.
+  // Extract it from the permalink /r/<sub>/comments/<id>/...
+  const m = permalink.match(/\/comments\/([a-z0-9]+)/i);
+  const article = m ? m[1] : permalink;
+
+  const result = await composioExecute({
+    toolSlug: "REDDIT_RETRIEVE_POST_COMMENTS",
+    userId: composioUser,
+    arguments: { article },
+  });
+  if (!result.successful) return `Reddit comments fetch failed: ${result.error || "unknown"}`;
+
+  const data = (result.data as Record<string, unknown>) || {};
+  const responseData = (data.response_data as Record<string, unknown>) || data;
+  const comments = (responseData.comments as Array<Record<string, unknown>>) || [];
+  if (comments.length === 0) return "No comments found.";
+
+  const lines = comments.slice(0, (args.limit as number) || 15).map((c) => {
+    const author = (c.author as string) || "?";
+    const body = ((c.body as string) || "").slice(0, 220);
+    const score = (c.score as number) ?? (c.ups as number) ?? 0;
+    return `- u/${author} (${score}): ${body}${body.length >= 220 ? "…" : ""}`;
+  });
+  return `${comments.length} comment(s):\n\n${lines.join("\n")}`;
+}
+
+async function redditSubredditPostsViaComposio(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  // Composio doesn't have a direct "subreddit listing" action — use search with empty query restricted to the sub.
+  const subreddit = ((args.subreddit as string) || "").replace(/^r\//, "");
+  const sort = (args.sort as string) || "hot";
+  const limit = Math.min((args.limit as number) || 10, 25);
+  return redditSearchViaComposio(ctx, {
+    query: "",
+    subreddit,
+    sort: sort === "hot" ? "hot" : sort === "new" ? "new" : "top",
+    limit,
+  });
+}
+
+async function redditSubmitPost(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  if (!(await hasRedditComposio(ctx))) return "Reddit is not connected. Ask the user to connect it from the Tools menu.";
+  const composioUser = await getComposioUserId(ctx);
+  if (!composioUser) return "Your workspace code is missing — reconnect Reddit from the Tools menu.";
+
+  const text = args.text as string | undefined;
+  const url = args.url as string | undefined;
+  const kind = text ? "self" : url ? "link" : "self";
+
+  const result = await composioExecute({
+    toolSlug: "REDDIT_CREATE_REDDIT_POST",
+    userId: composioUser,
+    arguments: {
+      subreddit: ((args.subreddit as string) || "").replace(/^r\//, ""),
+      title: (args.title as string) || "",
+      kind,
+      text: text || "",
+      url: url || "",
+      flair_id: (args.flair_id as string) || "",
+    },
+  });
+  if (!result.successful) return `Reddit post failed: ${result.error || "unknown"}`;
+  const data = (result.data as Record<string, unknown>) || {};
+  const responseData = (data.response_data as Record<string, unknown>) || data;
+  const postUrl = (responseData.url as string) || (responseData.permalink as string) || "";
+  return `Post submitted.${postUrl ? ` ${postUrl}` : ""}`;
+}
+
+async function redditCommentOnPost(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  if (!(await hasRedditComposio(ctx))) return "Reddit is not connected. Ask the user to connect it from the Tools menu.";
+  const composioUser = await getComposioUserId(ctx);
+  if (!composioUser) return "Your workspace code is missing — reconnect Reddit from the Tools menu.";
+
+  const result = await composioExecute({
+    toolSlug: "REDDIT_POST_REDDIT_COMMENT",
+    userId: composioUser,
+    arguments: {
+      thing_id: (args.thing_id as string) || (args.post_id as string) || "",
+      text: (args.text as string) || "",
+    },
+  });
+  if (!result.successful) return `Reddit comment failed: ${result.error || "unknown"}`;
+  return `Comment posted.`;
 }
 
 async function gcalTool(
