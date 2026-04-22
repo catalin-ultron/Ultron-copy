@@ -64,6 +64,8 @@ interface CarouselRequest {
     format: "carousel" | "video" | "png" | "mp4";
     durationFrames?: number;
     fadeFrames?: number;
+    /** Also produce a bundled PDF of all slides (adds one more output to the job). */
+    include_pdf?: boolean;
   };
   /** User scope — assets are namespaced under this ID in R2. */
   user_id?: string;

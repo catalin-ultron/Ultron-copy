@@ -9,14 +9,7 @@ import {
   FONT_STYLES, SURFACES, ACCENTS, FORMAT_PRESETS, composePreset,
 } from "./knowledge/presets.js";
 import { RECIPES } from "./knowledge/recipes.js";
-import { storeAsset, downloadUrl, resolveAssetUrl } from "./assets/store.js";
-import { captureScreenshot } from "./assets/capture.js";
-import { fetchBrandLogo } from "./assets/brand-logo.js";
-
-type EnvWithSecrets = Env & {
-  BROWSERBASE_API_KEY?: string;
-  BROWSERBASE_PROJECT_ID?: string;
-};
+import { storeAsset, downloadUrl } from "./assets/store.js";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -108,79 +101,46 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     const assetWarnings: string[] = [];
     const workerOrigin = new URL(request.url).origin;
 
-    // Stage 0: Resolve external assets (user uploads + screenshots + brand logos) into R2.
-    // Every asset ends up as a CarouselAsset record so the narrator can place it.
-    const resolvedAssets: CarouselAsset[] = [];
-
-    // 0a: user-supplied assets (already in body.assets with URLs — download + re-store under our R2)
-    for (const a of body.assets ?? []) {
+    // Stage 0: Resolve external assets via studio's /capture-assets endpoint.
+    // Studio has Playwright Chromium + R2 client — it screenshots, fetches brand
+    // logos, downloads direct URLs, and writes everything to R2 in one call.
+    let absoluteAssets: CarouselAsset[] = [];
+    if (env.STUDIO_ENDPOINT && (body.assets?.length || body.screenshot_urls?.length || body.brand_logos?.length)) {
       try {
-        const dl = await downloadUrl(a.url);
-        const stored = await storeAsset(env, {
-          userId: body.user_id,
-          bytes: dl.bytes,
-          contentType: dl.contentType,
-          description: a.description,
-          kind: a.kind,
-          usage_hint: a.usage_hint,
-          width: a.width,
-          height: a.height,
+        const captureResp = await fetch(`${env.STUDIO_ENDPOINT.replace(/\/+$/, "")}/capture-assets`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(env.STUDIO_AUTH ? { Authorization: env.STUDIO_AUTH } : {}),
+          },
+          body: JSON.stringify({
+            user_id: body.user_id,
+            worker_origin: workerOrigin,
+            screenshots: body.screenshot_urls,
+            brand_logos: body.brand_logos,
+            direct_assets: body.assets?.map((a) => ({
+              url: a.url,
+              description: a.description,
+              kind: a.kind,
+              usage_hint: a.usage_hint,
+            })),
+          }),
         });
-        resolvedAssets.push(stored);
+        if (captureResp.ok) {
+          const captureJson = await captureResp.json() as {
+            ok: boolean;
+            assets: CarouselAsset[];
+            warnings?: string[];
+          };
+          absoluteAssets = captureJson.assets ?? [];
+          for (const w of captureJson.warnings ?? []) assetWarnings.push(w);
+        } else {
+          assetWarnings.push(`capture-assets HTTP ${captureResp.status}`);
+        }
       } catch (e) {
-        assetWarnings.push(`asset '${a.description}' failed: ${errMsg(e)}`);
+        assetWarnings.push(`capture-assets failed: ${errMsg(e)}`);
       }
     }
-
-    // 0b: screenshot_urls → capture via studio's /screenshot (falls back to Microlink)
-    for (const s of body.screenshot_urls ?? []) {
-      try {
-        const shot = await captureScreenshot({
-          studioEndpoint: env.STUDIO_ENDPOINT ?? "",
-          studioAuth: env.STUDIO_AUTH,
-          url: s.url,
-          viewport: s.viewport,
-        });
-        const stored = await storeAsset(env, {
-          userId: body.user_id,
-          bytes: shot.bytes,
-          contentType: shot.contentType,
-          description: s.description,
-          kind: "screenshot",
-          usage_hint: s.usage_hint,
-          width: shot.width,
-          height: shot.height,
-        });
-        resolvedAssets.push(stored);
-      } catch (e) {
-        assetWarnings.push(`screenshot '${s.url}' failed: ${errMsg(e)}`);
-      }
-    }
-
-    // 0c: brand_logos → Clearbit / Google fallback
-    for (const b of body.brand_logos ?? []) {
-      try {
-        const logo = await fetchBrandLogo(b.brand);
-        const stored = await storeAsset(env, {
-          userId: body.user_id,
-          bytes: logo.bytes,
-          contentType: logo.contentType,
-          description: b.description ?? `Logo: ${b.brand}`,
-          kind: "logo",
-          usage_hint: b.usage_hint,
-        });
-        resolvedAssets.push(stored);
-      } catch (e) {
-        assetWarnings.push(`brand logo '${b.brand}' failed: ${errMsg(e)}`);
-      }
-    }
-
-    // Rewrite asset urls to absolute (worker origin + /assets/get/<key>) so
-    // downstream (studio Chromium) can fetch them over HTTPS.
-    const absoluteAssets: CarouselAsset[] = resolvedAssets.map((a) => ({
-      ...a,
-      url: a.r2_key ? resolveAssetUrl(workerOrigin, a.r2_key) : a.url,
-    }));
 
     // Stage 1: Director — recipe + preset + slide plan
     const brief = await runDirector(env, body);
@@ -252,6 +212,7 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
           },
           goal: body.goal,
           fadeFrames: body.render.fadeFrames,
+          include_pdf: body.render.include_pdf === true,
           assets: absoluteAssets.map((a) => ({
             id: a.id,
             url: a.url,
