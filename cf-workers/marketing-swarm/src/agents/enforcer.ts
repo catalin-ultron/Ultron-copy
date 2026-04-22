@@ -1,63 +1,112 @@
-import type { SlideSpec, EnforcerResult } from "../types.js";
+import type { SlideData, RenderedSlide, EnforcerResult } from "../types.js";
+import { checkAdjacency } from "../knowledge/recipes.js";
 
-// Deterministic rule checks — no AI needed, pure logic from skills absolute bans
-export function runEnforcer(specs: SlideSpec[]): EnforcerResult[] {
-  return specs.map((spec) => {
-    const violations: string[] = [];
-    const html = spec.html ?? "";
+const FILLER_WORDS = [
+  "elevate", "seamless", "unleash", "revolutionary", "next-gen",
+  "empower", "transform", "streamline", "leverage", "synergy",
+  "game-changing", "cutting-edge", "dive in", "in today's", "ever-evolving",
+];
 
-    // BAN 1: Side-stripe borders (impeccable absolute ban)
-    if (/border-(left|right):\s*[2-9]\d*px/.test(html) || /border-(l|r)-[2-9]/.test(html)) {
-      violations.push("BANNED: side-stripe border > 1px detected. Replace with full border or background tint.");
-    }
+const META_LABEL_RE = /\b(section|question|slide)\s+0?\d\b/i;
 
-    // BAN 2: Gradient text (impeccable absolute ban)
-    if (/background-clip:\s*text/.test(html) || /-webkit-background-clip:\s*text/.test(html)) {
-      violations.push("BANNED: gradient text detected. Use solid color only.");
-    }
+export function runEnforcer(
+  slides: SlideData[],
+  renderedHtml: string[],
+): { per_slide: EnforcerResult[]; adjacency: string[] } {
+  const perSlide: EnforcerResult[] = slides.map((s, i) =>
+    checkOneSlide(s, renderedHtml[i] ?? ""),
+  );
+  const adjacency = checkAdjacency(slides.map((s) => s.type));
+  return { per_slide: perSlide, adjacency };
+}
 
-    // BAN 3: Meta labels (gpt-taste ban)
-    if (/SECTION\s+0?\d|QUESTION\s+0?\d|SLIDE\s+0?\d/.test(html)) {
-      violations.push("BANNED: meta-label like SECTION 01 or QUESTION 05. Use descriptive labels.");
-    }
+function checkOneSlide(slide: SlideData, html: string): EnforcerResult {
+  const violations: string[] = [];
+  const warnings: string[] = [];
 
-    // BAN 4: Pure black or white (impeccable color rules)
-    if (/#000000|#FFFFFF|#000;|#FFF;/.test(html)) {
-      violations.push("WARNING: pure black/white detected. Use tinted values (#0A0A0A, #F5F5F5).");
-    }
+  // ---- HTML-level kill-on-sight ----
+  // BAN: side-stripe borders > 1px
+  if (/border-(?:left|right):\s*[2-9]\d*px/.test(html) || /border-(?:l|r)-[2-9]/.test(html)) {
+    violations.push("BANNED: side-stripe border > 1px detected");
+  }
 
-    // BAN 5: Forbidden filler words in copy (taste anti-slop)
-    const copyText = JSON.stringify(spec.copy).toLowerCase();
-    const fillerWords = ["elevate", "seamless", "unleash", "revolutionary", "next-gen", "empower", "transform", "streamline", "leverage", "synergy", "game-changing", "cutting-edge"];
-    for (const word of fillerWords) {
-      if (copyText.includes(word)) {
-        violations.push(`BANNED copy word: "${word}". Use concrete, specific language.`);
+  // BAN: gradient text (background-clip: text on a gradient)
+  if (/background-clip:\s*text/i.test(html) && /linear-gradient|radial-gradient/i.test(html)) {
+    violations.push("BANNED: gradient text detected");
+  }
+
+  // BAN: glow/spread shadow on the accent color (Figma tell)
+  if (/text-shadow:[^;]*\d+px\s+\d+px/i.test(html) && /(rgba|#)/i.test(html)) {
+    const shadows = html.match(/text-shadow:[^;]+/gi) ?? [];
+    for (const sh of shadows) {
+      // Heuristic: text-shadow with blur radius > 6px = glow
+      const m = sh.match(/(\d+)px\s+(\d+)px\s+(\d+)px/);
+      if (m && parseInt(m[3], 10) > 6) {
+        violations.push("BANNED: accent glow (text-shadow blur > 6px)");
+        break;
       }
     }
+  }
 
-    // BAN 6: Inter font (impeccable reflex font list)
-    if (/font-family:.*Inter|'Inter'|"Inter"/.test(html)) {
-      violations.push("BANNED font: Inter is on the reflex_fonts_to_reject list. Use Syne or Outfit.");
+  // BAN: pure black/white (impeccable)
+  if (/#000000\b|#FFFFFF\b|#000(?![0-9A-F])|#FFF(?![0-9A-F])/i.test(html)) {
+    warnings.push("WARNING: pure #000 or #FFF detected — prefer tinted values");
+  }
+
+  // BAN: Inter font
+  if (/font-family:[^;]*['"]?Inter['"]?/i.test(html)) {
+    violations.push("BANNED: Inter font detected (reflex_fonts_to_reject)");
+  }
+
+  // BAN: emoji in rendered HTML
+  if (/[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{27BF}]/u.test(html)) {
+    violations.push("BANNED: emoji in output");
+  }
+
+  // ---- Copy-level checks ----
+  const copyFields: string[] = [
+    slide.title, slide.text, slide.badge, slide.handle,
+    ...(slide.items ?? []),
+    ...(slide.steps ?? []).flatMap((s) => [s.title, s.text ?? ""]),
+    ...(slide.stats ?? []).flatMap((s) => [s.value, s.label]),
+    ...(slide.leftItems ?? []), ...(slide.rightItems ?? []),
+  ].filter(Boolean) as string[];
+
+  const allCopy = copyFields.join(" ").toLowerCase();
+
+  for (const w of FILLER_WORDS) {
+    if (allCopy.includes(w)) {
+      violations.push(`BANNED copy word: "${w}"`);
     }
+  }
 
-    // BAN 7: Emoji (design-taste-frontend anti-emoji policy)
-    if (/[\u{1F300}-\u{1F9FF}]/u.test(html)) {
-      violations.push("BANNED: emojis in output. Replace with Lucide icons.");
-    }
+  // BAN: meta-labels in badges/kickers
+  if (slide.badge && META_LABEL_RE.test(slide.badge)) {
+    violations.push(`BANNED: meta-label badge "${slide.badge}"`);
+  }
 
-    // CHECK: Headline length (gpt-taste 2-line iron rule — proxy check on word count)
-    if (spec.copy.headline && spec.copy.headline.split(" ").length > 10) {
-      violations.push(`WARNING: headline "${spec.copy.headline}" may exceed 3 lines at display size. Aim for max 8 words.`);
-    }
+  // Content caps
+  if (slide.title) {
+    const words = slide.title.trim().split(/\s+/).length;
+    if (words > 8) warnings.push(`Title has ${words} words (max 8 recommended)`);
+  }
+  if (slide.text) {
+    const words = slide.text.trim().split(/\s+/).length;
+    if (words > 40) warnings.push(`Text has ${words} words (max 40 hard cap)`);
+  }
+  if (slide.items && slide.items.length > 6) {
+    warnings.push(`${slide.items.length} list items (max 6 recommended)`);
+  }
 
-    const score = Math.max(0, 100 - violations.length * 15);
-    const pass = violations.filter((v) => v.startsWith("BANNED")).length === 0;
+  // Score
+  const score = Math.max(0, 100 - violations.length * 20 - warnings.length * 5);
+  const pass = violations.length === 0;
 
-    return {
-      slide_index: spec.index,
-      pass,
-      violations,
-      score,
-    };
-  });
+  return {
+    slide_index: slide.index,
+    pass,
+    violations,
+    warnings,
+    score,
+  };
 }

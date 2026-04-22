@@ -1,25 +1,36 @@
-import type { Env, CarouselRequest, CarouselOutput, RenderedSlide } from "./types.js";
+import type {
+  Env, CarouselRequest, CarouselOutput, RenderedSlide, StylePreset,
+} from "./types.js";
 import { runDirector } from "./agents/director.js";
 import { runNarrator } from "./agents/narrator.js";
-import { runLibrarian } from "./agents/librarian.js";
-import { runArchitect } from "./agents/architect.js";
 import { runEnforcer } from "./agents/enforcer.js";
+import { renderSlide } from "./templates/index.js";
+import {
+  FONT_STYLES, SURFACES, ACCENTS, FORMAT_PRESETS, composePreset,
+} from "./knowledge/presets.js";
+import { RECIPES } from "./knowledge/recipes.js";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
-    // Health check
     if (url.pathname === "/health") {
-      return json({ ok: true, service: "ultron-marketing-swarm", version: "2.0.0" });
+      return json({
+        ok: true,
+        service: "ultron-marketing-swarm",
+        version: "3.0.0",
+        recipes: Object.keys(RECIPES),
+        fonts: Object.keys(FONT_STYLES),
+        surfaces: Object.keys(SURFACES),
+        accents: Object.keys(ACCENTS),
+        formats: Object.keys(FORMAT_PRESETS),
+      });
     }
 
-    // Generate carousel
     if (url.pathname === "/generate" && request.method === "POST") {
       return handleGenerate(request, env);
     }
 
-    // Preview single template (dev util)
     if (url.pathname === "/preview" && request.method === "POST") {
       return handlePreview(request, env);
     }
@@ -35,106 +46,108 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   } catch {
     return json({ ok: false, error: "Invalid JSON body" }, 400);
   }
-
-  if (!body.goal || typeof body.goal !== "string") {
-    return json({ ok: false, error: "Field 'goal' is required" }, 400);
-  }
-
-  const req: CarouselRequest = {
-    goal: body.goal,
-    research: body.research ?? "",
-    slides: Math.min(Math.max(body.slides ?? 6, 3), 8),
-    style: body.style ?? "dark",
-  };
+  if (!body.goal) return json({ ok: false, error: "Field 'goal' is required" }, 400);
 
   try {
-    // Stage 1: Director — produce AIDA-structured brief
-    const brief = await runDirector(env, req);
+    // Stage 1: Director — recipe + preset + slide plan
+    const brief = await runDirector(env, body);
 
-    // Stage 2: Narrator — write copy for each slide
-    const copies = await runNarrator(env, brief);
+    // Compose the shared StylePreset for all slides
+    const preset = composePreset(
+      FONT_STYLES[brief.font_id],
+      SURFACES[brief.surface_id],
+      ACCENTS[brief.accent_id],
+      FORMAT_PRESETS[brief.format_id],
+      brief.bg_type,
+    );
 
-    // Stage 3: Librarian — recommend templates, fonts, icons (deterministic)
-    const libOutputs = await runLibrarian(env, copies, brief.aida_sequence, brief.tone);
+    // Stage 2: Narrator — fill SlideData per slide
+    const slides = await runNarrator(env, brief);
 
-    // Stage 4: Architect — select final template + render HTML
-    const specs = await runArchitect(env, brief, copies, libOutputs);
+    // Stage 3: Render HTML per slide
+    const htmlPerSlide = slides.map((s) => renderSlide(s, preset, brief.total_slides));
 
-    // Stage 5: Enforcer — quality gate
-    const enforcerResults = runEnforcer(specs);
+    // Stage 4: Enforcer — per-slide + adjacency
+    const { per_slide, adjacency } = runEnforcer(slides, htmlPerSlide);
 
-    // Build output
-    const slides: RenderedSlide[] = specs.map((spec, i) => {
-      const check = enforcerResults[i];
-      return {
-        index: spec.index,
-        html: spec.html ?? "",
-        template_id: spec.template_id,
-        pass: check?.pass ?? false,
-        violations: check?.violations ?? [],
-        score: check?.score ?? 0,
-      };
-    });
+    const renderedSlides: RenderedSlide[] = slides.map((s, i) => ({
+      index: s.index,
+      type: s.type,
+      html: htmlPerSlide[i],
+      pass: per_slide[i]?.pass ?? false,
+      violations: per_slide[i]?.violations ?? [],
+      warnings: per_slide[i]?.warnings ?? [],
+      score: per_slide[i]?.score ?? 0,
+    }));
 
-    const allPass = enforcerResults.every((r) => r.pass);
-    const totalViolations = enforcerResults.flatMap((r) => r.violations);
+    const allPass = per_slide.every((r) => r.pass) && adjacency.length === 0;
 
     const output: CarouselOutput = {
       ok: true,
-      slides,
-      violations: totalViolations,
+      recipe: brief.recipe,
+      style: {
+        font: brief.font_id,
+        surface: brief.surface_id,
+        accent: brief.accent_id,
+        format: brief.format_id,
+        bgType: brief.bg_type,
+      },
+      slides: renderedSlides,
+      adjacency_violations: adjacency,
+      global_warnings: [],
     };
 
-    // Optionally store to R2
-    if (env.CONTENT_FACTORY && req.goal) {
-      const key = `carousels/${Date.now()}-${slugify(req.goal)}.json`;
+    // Store to R2 for downstream (Puppeteer → PNG → publish pipeline)
+    if (env.CONTENT_FACTORY) {
+      const key = `carousels/${Date.now()}-${slugify(body.goal)}.json`;
       await env.CONTENT_FACTORY.put(key, JSON.stringify(output), {
         httpMetadata: { contentType: "application/json" },
       });
+      output.global_warnings.push(`stored: ${key}`);
     }
 
     return json(output, allPass ? 200 : 207);
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
-    return json({ ok: false, error: msg }, 500);
+    const stack = err instanceof Error ? err.stack?.split("\n").slice(0, 4).join(" | ") : "";
+    console.error("generate failed:", msg, stack);
+    return json({ ok: false, error: msg, stack }, 500);
   }
 }
 
 async function handlePreview(request: Request, env: Env): Promise<Response> {
-  let body: { template_id?: string; copy?: Record<string, unknown>; accent_color?: string };
+  let body: {
+    type?: string;
+    font?: string;
+    surface?: string;
+    accent?: string;
+    format?: string;
+    bgType?: string;
+    data?: Record<string, unknown>;
+  };
   try {
     body = await request.json() as typeof body;
   } catch {
     return json({ ok: false, error: "Invalid JSON body" }, 400);
   }
 
-  const { renderTemplate } = await import("./templates/index.js");
+  const font = FONT_STYLES[(body.font as keyof typeof FONT_STYLES) ?? "clean"] ?? FONT_STYLES.clean;
+  const surface = SURFACES[(body.surface as keyof typeof SURFACES) ?? "dark"] ?? SURFACES.dark;
+  const accent = ACCENTS[(body.accent as keyof typeof ACCENTS) ?? "orange"] ?? ACCENTS.orange;
+  const format = FORMAT_PRESETS[(body.format as keyof typeof FORMAT_PRESETS) ?? "instagram-square"] ?? FORMAT_PRESETS["instagram-square"];
+  const preset: StylePreset = composePreset(
+    font, surface, accent, format,
+    (body.bgType as StylePreset["bgType"]) ?? "none",
+  );
 
-  const spec = {
+  const data = {
     index: 0,
-    template_id: body.template_id ?? "hero-cinematic",
-    copy: {
-      index: 0,
-      kicker: (body.copy?.kicker as string) ?? "PREVIEW",
-      headline: (body.copy?.headline as string) ?? "Your headline here",
-      subhead: (body.copy?.subhead as string) ?? "Supporting context goes here.",
-      body: (body.copy?.body as string) ?? "",
-      items: (body.copy?.items as string[]) ?? [],
-    },
-    style_variant: "dark" as const,
-    accent_color: body.accent_color ?? "#FF8918",
-    font_pairing: {
-      heading: "Outfit",
-      body: "Manrope",
-      google_import: "@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Manrope:wght@300;400;500;600;700&display=swap');",
-    },
-    suggested_icons: ["arrow-right", "check-circle", "zap", "star"],
-  };
+    type: (body.type ?? "hook") as never,
+    ...(body.data ?? {}),
+  } as unknown as import("./types.js").SlideData;
 
-  const html = renderTemplate(spec);
-  return new Response(html, {
-    headers: { "Content-Type": "text/html; charset=utf-8" },
-  });
+  const html = renderSlide(data, preset, 6);
+  return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8" } });
 }
 
 function json(data: unknown, status = 200): Response {
