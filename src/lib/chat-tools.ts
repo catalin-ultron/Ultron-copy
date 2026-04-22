@@ -8371,7 +8371,6 @@ async function redditScrapeViaComposio(ctx: ToolContext, args: Record<string, un
   const commentsPerPost = Math.min(Math.max((args.comments_per_post as number) ?? 3, 0), 5);
 
   // Listing — use REDDIT_SEARCH_ACROSS_SUBREDDITS with restrict_sr to stay in one sub.
-  const searchQuery = query.trim() || "*";
   const listRes = await composioExecute({
     toolSlug: "REDDIT_SEARCH_ACROSS_SUBREDDITS",
     userId: composioUser,
