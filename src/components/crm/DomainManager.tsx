@@ -406,22 +406,30 @@ export default function DomainManager({ open, onClose }: DomainManagerProps) {
                       </div>
 
                       {/* DNS Records (pending only) */}
-                      {!isVerified && d.dns_records && d.dns_records.length > 0 && (
-                        <div className="mx-3.5 mb-3 pt-2 border-t border-white/[0.05]">
-                          <p className="text-[9px] font-heading font-semibold text-white/40 uppercase tracking-wider mb-1.5">
-                            Required DNS Records
-                          </p>
-                          <div className="space-y-1">
-                            {d.dns_records.map((r, i) => (
-                              <div key={i} className="flex items-center gap-2 text-[10px] font-mono bg-white/[0.02] rounded-lg px-2.5 py-1.5 border border-white/[0.05]">
-                                <span className="text-[#DA4E24] font-bold w-10 shrink-0">{r.type}</span>
-                                <span className="text-white/35 w-28 truncate shrink-0">{r.host_name}</span>
-                                <span className="flex-1 truncate text-white/60">{r.value}</span>
-                              </div>
-                            ))}
+                      {(() => {
+                        if (isVerified) return null;
+                        const validRecords = (d.dns_records || []).filter(
+                          (r): r is { type: string; host_name: string; value: string } =>
+                            !!r && typeof r.type === "string" && typeof r.host_name === "string" && typeof r.value === "string"
+                        );
+                        if (validRecords.length === 0) return null;
+                        return (
+                          <div className="mx-3.5 mb-3 pt-2 border-t border-white/[0.05]">
+                            <p className="text-[9px] font-heading font-semibold text-white/40 uppercase tracking-wider mb-1.5">
+                              Required DNS Records
+                            </p>
+                            <div className="space-y-1">
+                              {validRecords.map((r, i) => (
+                                <div key={i} className="flex items-center gap-2 text-[10px] font-mono bg-white/[0.02] rounded-lg px-2.5 py-1.5 border border-white/[0.05]">
+                                  <span className="text-[#DA4E24] font-bold w-10 shrink-0">{r.type}</span>
+                                  <span className="text-white/35 w-28 truncate shrink-0">{r.host_name}</span>
+                                  <span className="flex-1 truncate text-white/60">{r.value}</span>
+                                </div>
+                              ))}
+                            </div>
                           </div>
-                        </div>
-                      )}
+                        );
+                      })()}
 
                       {/* Expanded: senders */}
                       {expanded && (

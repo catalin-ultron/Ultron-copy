@@ -333,11 +333,15 @@ export async function createBrevoDomain(domain: string): Promise<{
       return { ok: true, dns_records: [] };
     }
     const data = (await getRes.json()) as BrevoDomain;
-    const records = Array.isArray(data.dns_records)
+    const rawRecords = Array.isArray(data.dns_records)
       ? data.dns_records
       : data.dns_records
         ? Object.values(data.dns_records as Record<string, { type: string; host_name: string; value: string; status: boolean }>)
         : [];
+    const records = (rawRecords as Array<{ type?: string; host_name?: string; value?: string } | null>)
+      .filter((r): r is { type: string; host_name: string; value: string } =>
+        !!r && typeof r.type === "string" && typeof r.host_name === "string" && typeof r.value === "string"
+      );
     return { ok: true, domain: data, dns_records: records };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
