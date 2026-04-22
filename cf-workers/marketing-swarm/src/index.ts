@@ -97,17 +97,23 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       global_warnings: [],
     };
 
-    // Stage 5: Studio — hand HTML off to remotion-studio for PNG/MP4 render
+    // Stage 5: Studio — hand structured slide data off to remotion-studio for PNG/MP4 render
     if (env.STUDIO_ENDPOINT && body.render) {
       try {
         const studioPayload = {
           format: body.render.format,
           width: preset.format.w,
           height: preset.format.h,
-          slides: renderedSlides.map((s) => ({
-            html: s.html,
+          slides: slides.map((s) => ({
+            data: s,
             durationFrames: body.render?.durationFrames ?? 90,
           })),
+          style: {
+            font: brief.font_id,
+            surface: brief.surface_id,
+            accent: brief.accent_id,
+            bgType: brief.bg_type,
+          },
           goal: body.goal,
           fadeFrames: body.render.fadeFrames,
         };
