@@ -97,6 +97,48 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       global_warnings: [],
     };
 
+    // Stage 5: Studio — hand HTML off to remotion-studio for PNG/MP4 render
+    if (env.STUDIO_ENDPOINT && body.render) {
+      try {
+        const studioPayload = {
+          format: body.render.format,
+          width: preset.format.w,
+          height: preset.format.h,
+          slides: renderedSlides.map((s) => ({
+            html: s.html,
+            durationFrames: body.render?.durationFrames ?? 90,
+          })),
+          goal: body.goal,
+          fadeFrames: body.render.fadeFrames,
+        };
+        const studioResp = await fetch(`${env.STUDIO_ENDPOINT.replace(/\/+$/, "")}/render`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(env.STUDIO_AUTH ? { Authorization: env.STUDIO_AUTH } : {}),
+          },
+          body: JSON.stringify(studioPayload),
+        });
+        if (studioResp.ok) {
+          const studioJson = await studioResp.json() as { jobId?: string; status_url?: string };
+          if (studioJson.jobId) {
+            output.render = {
+              job_id: studioJson.jobId,
+              format: body.render.format,
+              status_url: `${env.STUDIO_ENDPOINT.replace(/\/+$/, "")}/jobs/${studioJson.jobId}`,
+            };
+          } else {
+            output.global_warnings.push("studio returned no jobId");
+          }
+        } else {
+          output.global_warnings.push(`studio HTTP ${studioResp.status}`);
+        }
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : String(e);
+        output.global_warnings.push(`studio dispatch failed: ${msg}`);
+      }
+    }
+
     // Store to R2 for downstream (Puppeteer → PNG → publish pipeline)
     if (env.CONTENT_FACTORY) {
       const key = `carousels/${Date.now()}-${slugify(body.goal)}.json`;

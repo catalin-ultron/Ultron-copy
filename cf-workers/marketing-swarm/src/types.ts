@@ -21,6 +21,17 @@ interface CarouselRequest {
   accent_hint?: AccentId;
   font_hint?: FontId;
   recipe_hint?: RecipeId;
+  render?: {
+    format: "carousel" | "video";
+    durationFrames?: number;
+    fadeFrames?: number;
+  };
+}
+
+interface RenderJobHandle {
+  job_id: string;
+  format: "carousel" | "video";
+  status_url: string;
 }
 
 // ============================================================
@@ -223,12 +234,14 @@ interface CarouselOutput {
   slides: RenderedSlide[];
   adjacency_violations: string[];
   global_warnings: string[];
+  render?: RenderJobHandle;
   error?: string;
 }
 
 export type {
   Env,
   CarouselRequest,
+  RenderJobHandle,
   FontId,
   SurfaceId,
   AccentId,
