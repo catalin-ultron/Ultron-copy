@@ -1,0 +1,19 @@
+name = "ultron-marketing-swarm"
+main = "src/index.ts"
+compatibility_date = "2025-04-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[r2_buckets]]
+binding = "DESIGN_ASSETS"
+bucket_name = "ultron-design-assets"
+
+[[r2_buckets]]
+binding = "CONTENT_FACTORY"
+bucket_name = "ultron-content-factory"
+
+[ai]
+binding = "AI"
+
+[vars]
+SLIDE_WIDTH = "1080"
+SLIDE_HEIGHT = "1080"

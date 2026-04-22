@@ -1,0 +1,15 @@
+{
+  "name": "ultron-marketing-swarm",
+  "version": "2.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "build": "wrangler deploy --dry-run",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20260422.1",
+    "typescript": "^5.4.0",
+    "wrangler": "^4.0.0"
+  }
+}
