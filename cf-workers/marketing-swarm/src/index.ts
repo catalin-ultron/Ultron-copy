@@ -100,8 +100,9 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     // Stage 5: Studio — hand structured slide data off to remotion-studio for PNG/MP4 render
     if (env.STUDIO_ENDPOINT && body.render) {
       try {
+        const studioFormat = body.render.format === "mp4" ? "video" : "carousel";
         const studioPayload = {
-          format: body.render.format,
+          format: studioFormat,
           width: preset.format.w,
           height: preset.format.h,
           slides: slides.map((s) => ({
