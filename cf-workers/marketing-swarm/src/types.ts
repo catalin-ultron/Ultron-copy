@@ -11,6 +11,44 @@ interface Env {
   STUDIO_AUTH?: string;
 }
 
+// ============================================================
+// ASSETS — user-supplied images, screenshots, brand logos
+// ============================================================
+
+/** An asset the narrator/studio can embed inside a slide. */
+interface CarouselAsset {
+  /** Stable ID: generated if not supplied on upload. */
+  id: string;
+  /** Human-readable description (helps narrator pick the right asset per slide). */
+  description: string;
+  /** Kind — drives default display styling (mockup frame vs logo vs raw image). */
+  kind: "screenshot" | "logo" | "photo" | "illustration";
+  /** Public or signed URL. For R2-stored assets this is a short-lived signed URL. */
+  url: string;
+  /** R2 storage key, if stored in our bucket. */
+  r2_key?: string;
+  width?: number;
+  height?: number;
+  /** Optional hint: "use this on the problem slide", "logo for the brand-slide", etc. */
+  usage_hint?: string;
+}
+
+/** Request to auto-capture a screenshot via Browserbase before generation runs. */
+interface ScreenshotRequest {
+  url: string;
+  description: string;
+  viewport?: { width: number; height: number };
+  usage_hint?: string;
+}
+
+/** Request to auto-fetch a brand logo via Clearbit. */
+interface BrandLogoRequest {
+  /** Company domain (e.g. "canva.com") OR company name (we'll best-effort resolve). */
+  brand: string;
+  description?: string;
+  usage_hint?: string;
+}
+
 // Input
 interface CarouselRequest {
   goal: string;
@@ -22,15 +60,24 @@ interface CarouselRequest {
   font_hint?: FontId;
   recipe_hint?: RecipeId;
   render?: {
-    format: "carousel" | "video";
+    /** "png" / "carousel" = static PNGs per slide. "mp4" / "video" = stitched video. */
+    format: "carousel" | "video" | "png" | "mp4";
     durationFrames?: number;
     fadeFrames?: number;
   };
+  /** User scope — assets are namespaced under this ID in R2. */
+  user_id?: string;
+  /** Pre-uploaded assets the narrator can place inside slides. */
+  assets?: CarouselAsset[];
+  /** URLs to screenshot via Browserbase before generation. Resolved into assets[]. */
+  screenshot_urls?: ScreenshotRequest[];
+  /** Brand logos to fetch via Clearbit. Resolved into assets[]. */
+  brand_logos?: BrandLogoRequest[];
 }
 
 interface RenderJobHandle {
   job_id: string;
-  format: "carousel" | "video";
+  format: "carousel" | "video" | "png" | "mp4";
   status_url: string;
 }
 
@@ -155,6 +202,19 @@ interface SlideData {
   leftItems?: string[];
   rightLabel?: string;
   rightItems?: string[];
+
+  // icons — name from curated Lucide vocabulary (e.g. "Zap", "TrendingUp")
+  iconName?: string;
+  /** Where to place the icon: badge = inside the badge chip; hero = large above title; corner = decorative corner mark. */
+  iconPosition?: "badge" | "hero" | "corner" | "inline";
+  /** Brand logo key (simple-icons slug, e.g. "canva", "google", "claude") — rendered via Simple Icons. */
+  brandIcon?: string;
+
+  // external assets — reference to an asset by id from CarouselRequest.assets
+  assetId?: string;
+  /** How to render the asset: bezel = device mockup frame; blur = blurred background with overlay; fill = edge-to-edge; inline = inside content area. */
+  assetDisplay?: "bezel" | "blur" | "fill" | "inline";
+  imageCaption?: string;
 }
 
 // ============================================================
@@ -193,6 +253,8 @@ interface DirectorBrief {
     type: SlideType;
     intent: string; // one-line hint for the Narrator
   }>;
+  /** Resolved assets (user uploads + captured screenshots + fetched logos) available to narrator. */
+  available_assets?: CarouselAsset[];
 }
 
 // ============================================================
@@ -234,6 +296,8 @@ interface CarouselOutput {
   slides: RenderedSlide[];
   adjacency_violations: string[];
   global_warnings: string[];
+  /** Assets the swarm resolved and stored in R2 before generation. */
+  assets?: CarouselAsset[];
   render?: RenderJobHandle;
   error?: string;
 }
@@ -241,6 +305,9 @@ interface CarouselOutput {
 export type {
   Env,
   CarouselRequest,
+  CarouselAsset,
+  ScreenshotRequest,
+  BrandLogoRequest,
   RenderJobHandle,
   FontId,
   SurfaceId,

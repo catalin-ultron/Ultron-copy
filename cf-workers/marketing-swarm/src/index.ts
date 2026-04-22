@@ -1,5 +1,5 @@
 import type {
-  Env, CarouselRequest, CarouselOutput, RenderedSlide, StylePreset,
+  Env, CarouselRequest, CarouselOutput, RenderedSlide, StylePreset, CarouselAsset,
 } from "./types.js";
 import { runDirector } from "./agents/director.js";
 import { runNarrator } from "./agents/narrator.js";
@@ -9,6 +9,14 @@ import {
   FONT_STYLES, SURFACES, ACCENTS, FORMAT_PRESETS, composePreset,
 } from "./knowledge/presets.js";
 import { RECIPES } from "./knowledge/recipes.js";
+import { storeAsset, downloadUrl, resolveAssetUrl } from "./assets/store.js";
+import { captureScreenshot } from "./assets/capture.js";
+import { fetchBrandLogo } from "./assets/brand-logo.js";
+
+type EnvWithSecrets = Env & {
+  BROWSERBASE_API_KEY?: string;
+  BROWSERBASE_PROJECT_ID?: string;
+};
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -35,9 +43,57 @@ export default {
       return handlePreview(request, env);
     }
 
+    if (url.pathname === "/assets/upload" && request.method === "POST") {
+      return handleAssetUpload(request, env);
+    }
+
+    if (url.pathname.startsWith("/assets/get/") && request.method === "GET") {
+      return handleAssetGet(url.pathname.replace("/assets/get/", ""), env);
+    }
+
     return json({ ok: false, error: "Not found" }, 404);
   },
 };
+
+async function handleAssetUpload(request: Request, env: Env): Promise<Response> {
+  try {
+    const body = await request.json() as {
+      user_id?: string;
+      url?: string;
+      description?: string;
+      kind?: CarouselAsset["kind"];
+      usage_hint?: string;
+    };
+    if (!body.url) return json({ ok: false, error: "Field 'url' is required" }, 400);
+    if (!body.description) return json({ ok: false, error: "Field 'description' is required" }, 400);
+    const dl = await downloadUrl(body.url);
+    const asset = await storeAsset(env, {
+      userId: body.user_id,
+      bytes: dl.bytes,
+      contentType: dl.contentType,
+      description: body.description,
+      kind: body.kind ?? "photo",
+      usage_hint: body.usage_hint,
+    });
+    return json({ ok: true, asset });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    return json({ ok: false, error: msg }, 500);
+  }
+}
+
+async function handleAssetGet(key: string, env: Env): Promise<Response> {
+  if (!key) return new Response("missing key", { status: 400 });
+  const obj = await env.CONTENT_FACTORY.get(key);
+  if (!obj) return new Response("not found", { status: 404 });
+  const contentType = obj.httpMetadata?.contentType || "application/octet-stream";
+  return new Response(obj.body, {
+    headers: {
+      "Content-Type": contentType,
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}
 
 async function handleGenerate(request: Request, env: Env): Promise<Response> {
   let body: CarouselRequest;
@@ -49,8 +105,86 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
   if (!body.goal) return json({ ok: false, error: "Field 'goal' is required" }, 400);
 
   try {
+    const assetWarnings: string[] = [];
+    const workerOrigin = new URL(request.url).origin;
+
+    // Stage 0: Resolve external assets (user uploads + screenshots + brand logos) into R2.
+    // Every asset ends up as a CarouselAsset record so the narrator can place it.
+    const resolvedAssets: CarouselAsset[] = [];
+
+    // 0a: user-supplied assets (already in body.assets with URLs — download + re-store under our R2)
+    for (const a of body.assets ?? []) {
+      try {
+        const dl = await downloadUrl(a.url);
+        const stored = await storeAsset(env, {
+          userId: body.user_id,
+          bytes: dl.bytes,
+          contentType: dl.contentType,
+          description: a.description,
+          kind: a.kind,
+          usage_hint: a.usage_hint,
+          width: a.width,
+          height: a.height,
+        });
+        resolvedAssets.push(stored);
+      } catch (e) {
+        assetWarnings.push(`asset '${a.description}' failed: ${errMsg(e)}`);
+      }
+    }
+
+    // 0b: screenshot_urls → capture via studio's /screenshot (falls back to Microlink)
+    for (const s of body.screenshot_urls ?? []) {
+      try {
+        const shot = await captureScreenshot({
+          studioEndpoint: env.STUDIO_ENDPOINT ?? "",
+          studioAuth: env.STUDIO_AUTH,
+          url: s.url,
+          viewport: s.viewport,
+        });
+        const stored = await storeAsset(env, {
+          userId: body.user_id,
+          bytes: shot.bytes,
+          contentType: shot.contentType,
+          description: s.description,
+          kind: "screenshot",
+          usage_hint: s.usage_hint,
+          width: shot.width,
+          height: shot.height,
+        });
+        resolvedAssets.push(stored);
+      } catch (e) {
+        assetWarnings.push(`screenshot '${s.url}' failed: ${errMsg(e)}`);
+      }
+    }
+
+    // 0c: brand_logos → Clearbit / Google fallback
+    for (const b of body.brand_logos ?? []) {
+      try {
+        const logo = await fetchBrandLogo(b.brand);
+        const stored = await storeAsset(env, {
+          userId: body.user_id,
+          bytes: logo.bytes,
+          contentType: logo.contentType,
+          description: b.description ?? `Logo: ${b.brand}`,
+          kind: "logo",
+          usage_hint: b.usage_hint,
+        });
+        resolvedAssets.push(stored);
+      } catch (e) {
+        assetWarnings.push(`brand logo '${b.brand}' failed: ${errMsg(e)}`);
+      }
+    }
+
+    // Rewrite asset urls to absolute (worker origin + /assets/get/<key>) so
+    // downstream (studio Chromium) can fetch them over HTTPS.
+    const absoluteAssets: CarouselAsset[] = resolvedAssets.map((a) => ({
+      ...a,
+      url: a.r2_key ? resolveAssetUrl(workerOrigin, a.r2_key) : a.url,
+    }));
+
     // Stage 1: Director — recipe + preset + slide plan
     const brief = await runDirector(env, body);
+    brief.available_assets = absoluteAssets;
 
     // Compose the shared StylePreset for all slides
     const preset = composePreset(
@@ -61,7 +195,7 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       brief.bg_type,
     );
 
-    // Stage 2: Narrator — fill SlideData per slide
+    // Stage 2: Narrator — fill SlideData per slide (asset-aware)
     const slides = await runNarrator(env, brief);
 
     // Stage 3: Render HTML per slide
@@ -94,13 +228,14 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       },
       slides: renderedSlides,
       adjacency_violations: adjacency,
-      global_warnings: [],
+      global_warnings: [...assetWarnings],
+      assets: absoluteAssets,
     };
 
     // Stage 5: Studio — hand structured slide data off to remotion-studio for PNG/MP4 render
     if (env.STUDIO_ENDPOINT && body.render) {
       try {
-        const studioFormat = body.render.format === "mp4" ? "video" : "carousel";
+        const studioFormat = (body.render.format === "video" || body.render.format === "mp4") ? "video" : "carousel";
         const studioPayload = {
           format: studioFormat,
           width: preset.format.w,
@@ -117,6 +252,13 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
           },
           goal: body.goal,
           fadeFrames: body.render.fadeFrames,
+          assets: absoluteAssets.map((a) => ({
+            id: a.id,
+            url: a.url,
+            kind: a.kind,
+            width: a.width,
+            height: a.height,
+          })),
         };
         const studioResp = await fetch(`${env.STUDIO_ENDPOINT.replace(/\/+$/, "")}/render`, {
           method: "POST",
@@ -208,4 +350,8 @@ function json(data: unknown, status = 200): Response {
 
 function slugify(str: string): string {
   return str.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 60);
+}
+
+function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
 }

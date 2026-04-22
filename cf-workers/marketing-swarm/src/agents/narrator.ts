@@ -6,6 +6,35 @@ const MODEL_PRIMARY = "@cf/meta/llama-4-scout-17b-16e-instruct";
 const MODEL_FALLBACK = "@cf/google/gemma-3-12b-it";
 
 // ============================================================
+// Icon validation — must mirror remotion-studio/icon-vocabulary.ts
+// ============================================================
+const LUCIDE_ICON_NAMES = new Set<string>([
+  "TrendingUp","TrendingDown","BarChart3","LineChart","Rocket","Sparkles",
+  "DollarSign","Wallet","CreditCard","PiggyBank","Banknote","Coins",
+  "Brain","Bot","Cpu","Zap","Atom",
+  "Clock","Hourglass","Timer","CalendarClock","AlarmClock",
+  "Wrench","Hammer","Settings","Code2","Terminal","Cog",
+  "MessageSquare","Mail","Phone","Users","MessagesSquare","Send",
+  "CheckCircle2","XCircle","AlertTriangle","Info","ShieldCheck","Lock",
+  "ArrowRight","ArrowUpRight","ChevronRight","MousePointer","Compass","MoveRight",
+  "Play","Download","Upload","Share2","Copy","ExternalLink",
+  "Smartphone","Monitor","Laptop","Tablet","Camera","Mic",
+  "FileText","Image","Video","Music","BookOpen","Newspaper",
+  "Heart","ThumbsUp","Star","Flame","Trophy","Eye",
+]);
+
+const BRAND_SLUGS = new Set<string>([
+  "google","apple","microsoft","amazon","meta","openai","anthropic",
+  "github","gitlab","vercel","cloudflare","stripe","figma","notion",
+  "instagram","linkedin","twitter","x","youtube","tiktok","facebook","threads",
+  "canva","adobe","framer","webflow","lovable","bolt","cursor",
+  "claude","gemini","mistralai","perplexity",
+  "slack","discord","zoom","asana","linear","airtable",
+  "googledrive","dropbox","googlecloud","amazonwebservices","firebase",
+  "shopify","paypal","visa","mastercard",
+]);
+
+// ============================================================
 // Per-slide-type JSON shape hints. The Narrator gets one of these
 // per slide so it knows exactly what fields to fill.
 // ============================================================
@@ -32,6 +61,10 @@ export async function runNarrator(env: Env, brief: DirectorBrief): Promise<Slide
     `  Slide ${p.index + 1}: type="${p.type}" — ${p.intent}`
   ).join("\n");
 
+  const assetList = (brief.available_assets ?? []).map((a, i) =>
+    `  [${a.id}] kind=${a.kind} — ${a.description}${a.usage_hint ? ` (usage: ${a.usage_hint})` : ""}`
+  ).join("\n") || "  (no assets available — do NOT emit assetId)";
+
   const userMsg = `GOAL: ${brief.goal}
 
 RESEARCH:
@@ -42,14 +75,27 @@ RECIPE: ${recipe.name} — ${recipe.description}
 SLIDE PLAN (${brief.total_slides} slides total):
 ${plan}
 
+AVAILABLE ASSETS (use by id — screenshot/logo/photo images you can embed in slides):
+${assetList}
+
+ICONS (optional — pick at most one per slide):
+- LUCIDE names (iconName): TrendingUp, BarChart3, LineChart, Rocket, Sparkles, DollarSign, Wallet, CreditCard, Brain, Bot, Cpu, Zap, Clock, Hourglass, Timer, Wrench, Settings, Code2, Terminal, MessageSquare, Mail, Phone, Users, CheckCircle2, XCircle, AlertTriangle, ShieldCheck, Lock, ArrowRight, ArrowUpRight, Play, Download, Upload, Share2, Smartphone, Monitor, Laptop, FileText, Image, Video, BookOpen, Heart, Star, Flame, Trophy, Eye
+- BRAND logos (brandIcon, lowercase): google, apple, microsoft, amazon, meta, openai, anthropic, github, vercel, cloudflare, stripe, figma, notion, instagram, linkedin, youtube, tiktok, canva, adobe, framer, webflow, lovable, cursor, claude, gemini, slack, discord, shopify, paypal
+- iconPosition: "hero" (big icon above title), "badge" (small in badge), "inline" (next to text), "corner" (decorative)
+
+ASSETS guide (only if available_assets is non-empty):
+- Put \`"assetId": "<id>"\` on the ONE slide that most benefits from the image
+- Add \`"assetDisplay"\`: "bezel" for app screenshots (device-frame style), "blur" for dramatic blurred-background hero, "fill" for edge-to-edge illustration, "inline" for small logo
+- NEVER reference an asset id that isn't in the list above
+
 ---
 
 Return ONLY this JSON shape (no prose, no code fences):
 
 {
   "slides": [
-    { "type": "hook", "text": "headline 2-3 lines, max 12 words", "highlight": "one key word" },
-    { "type": "body", "title": "TITLE MAX 6 WORDS", "text": "1-3 sentences max 40 words", "highlight": "one phrase" },
+    { "type": "hook", "text": "headline 2-3 lines, max 12 words", "highlight": "one key word", "iconName": "Zap", "iconPosition": "hero" },
+    { "type": "body", "title": "TITLE MAX 6 WORDS", "text": "1-3 sentences max 40 words", "highlight": "one phrase", "assetId": "<asset-id-or-omit>", "assetDisplay": "bezel" },
     { "type": "list", "title": "TITLE", "items": ["item max 10 words", "item 2", "item 3"] },
     { "type": "checklist", "title": "TITLE", "items": ["action 1", "action 2", "action 3"] },
     { "type": "stats", "title": "TITLE", "stats": [{"value": "47%", "label": "LEADS QUALIFIED"}] },
@@ -57,7 +103,7 @@ Return ONLY this JSON shape (no prose, no code fences):
     { "type": "quote", "text": "pull quote, 1-2 sentences", "author": "name or null", "role": "role or null" },
     { "type": "process", "title": "TITLE", "steps": [{"title": "step 1 name", "text": "one line"}] },
     { "type": "comparison", "title": "TITLE", "leftLabel": "BEFORE", "leftItems": ["bad 1"], "rightLabel": "AFTER", "rightItems": ["good 1"] },
-    { "type": "cta", "text": "one-sentence CTA", "highlight": "verb", "handle": "@handle" }
+    { "type": "cta", "text": "one-sentence CTA", "highlight": "verb", "handle": "@handle", "brandIcon": "linkedin" }
   ]
 }
 
@@ -66,6 +112,7 @@ Rules:
 - NEVER invent numbers, percentages, testimonials, or named people. If the research has no real number, use "type":"body" instead of "stats"/"number".
 - NEVER use these words: Elevate, Seamless, Unleash, Revolutionary, Transform, Leverage, Streamline, Synergy, Game-changing, Next-Gen, Empower, Cutting-edge, Dive in.
 - Headlines max 8 words. Body text max 40 words. List items max 10 words.
+- Icons and assets are OPTIONAL — only include them when they clearly add value.
 - Return ONLY the JSON. No markdown fences, no commentary.`;
 
   const parsed = await callNarrator(env, systemPrompt, userMsg);
@@ -144,6 +191,32 @@ function coerceSlide(
   if (r.highlight && typeof r.highlight === "string") base.highlight = r.highlight.trim();
   if (r.highlightStyle === "italic-box" || r.highlightStyle === "default") base.highlightStyle = r.highlightStyle;
   if (r.handle && typeof r.handle === "string") base.handle = r.handle.trim();
+
+  // Icons + assets (validated against vocabulary + available_assets in brief)
+  if (r.iconName && typeof r.iconName === "string" && LUCIDE_ICON_NAMES.has(r.iconName)) {
+    base.iconName = r.iconName;
+  }
+  if (r.brandIcon && typeof r.brandIcon === "string" && BRAND_SLUGS.has(r.brandIcon.toLowerCase())) {
+    base.brandIcon = r.brandIcon.toLowerCase();
+  }
+  if (r.iconPosition === "hero" || r.iconPosition === "badge" || r.iconPosition === "inline" || r.iconPosition === "corner") {
+    base.iconPosition = r.iconPosition;
+  } else if (base.iconName || base.brandIcon) {
+    // default to hero for hooks, inline for everything else
+    base.iconPosition = type === "hook" ? "hero" : "inline";
+  }
+  if (r.assetId && typeof r.assetId === "string") {
+    const available = new Set((brief.available_assets ?? []).map((a) => a.id));
+    if (available.has(r.assetId)) {
+      base.assetId = r.assetId;
+      if (r.assetDisplay === "bezel" || r.assetDisplay === "blur" || r.assetDisplay === "fill" || r.assetDisplay === "inline") {
+        base.assetDisplay = r.assetDisplay;
+      }
+      if (r.imageCaption && typeof r.imageCaption === "string") {
+        base.imageCaption = clampWords(r.imageCaption, 8);
+      }
+    }
+  }
 
   switch (type) {
     case "hook":
