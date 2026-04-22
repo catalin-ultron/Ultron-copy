@@ -3480,6 +3480,7 @@ async function _executeTool(
       return redditCommentOnPost(ctx, args);
     }
     case "scrape_reddit": {
+      if (ctx && await hasRedditComposio(ctx)) return redditScrapeViaComposio(ctx, args);
       const { scrapeReddit } = await import("@/lib/reddit");
       return scrapeReddit({
         subreddit: (args.subreddit as string) || "",
@@ -8355,6 +8356,109 @@ async function redditSubmitPost(ctx: ToolContext, args: Record<string, unknown>)
   const responseData = (data.response_data as Record<string, unknown>) || data;
   const postUrl = (responseData.url as string) || (responseData.permalink as string) || "";
   return `Post submitted.${postUrl ? ` ${postUrl}` : ""}`;
+}
+
+async function redditScrapeViaComposio(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
+  const composioUser = await getComposioUserId(ctx);
+  if (!composioUser) return "Your workspace code is missing — reconnect Reddit from the Tools menu.";
+
+  const subreddit = ((args.subreddit as string) || "").replace(/^r\//, "");
+  if (!subreddit) return "Error: subreddit is required for scrape_reddit.";
+  const query = (args.query as string) || "";
+  const rawSort = (args.sort as string) || "top";
+  const sort = rawSort === "rising" ? "hot" : rawSort;
+  const limit = Math.min(Math.max((args.limit as number) || 10, 1), 25);
+  const commentsPerPost = Math.min(Math.max((args.comments_per_post as number) ?? 3, 0), 5);
+
+  // Listing — use REDDIT_SEARCH_ACROSS_SUBREDDITS with restrict_sr to stay in one sub.
+  const searchQuery = query.trim() || "*";
+  const listRes = await composioExecute({
+    toolSlug: "REDDIT_SEARCH_ACROSS_SUBREDDITS",
+    userId: composioUser,
+    arguments: {
+      search_query: query.trim()
+        ? `subreddit:${subreddit} ${query.trim()}`
+        : `subreddit:${subreddit}`,
+      sort,
+      limit,
+      restrict_sr: true,
+    },
+  });
+  if (!listRes.successful) return `Failed to list r/${subreddit}: ${listRes.error || "unknown"}`;
+
+  const listData = (listRes.data as Record<string, unknown>) || {};
+  const listResp = (listData.response_data as Record<string, unknown>) || listData;
+  const posts = (listResp.posts as Array<Record<string, unknown>>)
+    || ((((listResp.data as Record<string, unknown>) || {}).children as Array<Record<string, unknown>>) || [])
+       .map((c) => (c.data as Record<string, unknown>) || c);
+
+  if (!posts || posts.length === 0) {
+    return query
+      ? `No posts in r/${subreddit} matching "${query}".`
+      : `No posts in r/${subreddit} (${sort}).`;
+  }
+
+  // Bounded parallel comment fetches
+  const commentLookups: Array<Array<Record<string, unknown>>> = [];
+  if (commentsPerPost > 0) {
+    const tasks = posts.slice(0, limit).map(async (p) => {
+      const permalink = (p.permalink as string) || "";
+      const m = permalink.match(/\/comments\/([a-z0-9]+)/i);
+      const article = m ? m[1] : (p.id as string) || "";
+      if (!article) return [] as Array<Record<string, unknown>>;
+      const r = await composioExecute({
+        toolSlug: "REDDIT_RETRIEVE_POST_COMMENTS",
+        userId: composioUser,
+        arguments: { article },
+      });
+      if (!r.successful) return [];
+      const d = (r.data as Record<string, unknown>) || {};
+      const rd = (d.response_data as Record<string, unknown>) || d;
+      const cs = (rd.comments as Array<Record<string, unknown>>) || [];
+      return cs
+        .filter((c) => (c.body as string) && !(c.stickied as boolean))
+        .slice(0, commentsPerPost);
+    });
+    const settled = await Promise.all(tasks);
+    commentLookups.push(...settled);
+  } else {
+    posts.slice(0, limit).forEach(() => commentLookups.push([]));
+  }
+
+  const header = query
+    ? `r/${subreddit} — search "${query}" (${sort}, ${posts.length} posts):`
+    : `r/${subreddit} — ${sort} (${posts.length} posts):`;
+
+  const sections = posts.slice(0, limit).map((p, i) => {
+    const title = (p.title as string) || "(no title)";
+    const score = (p.score as number) ?? (p.ups as number) ?? 0;
+    const nComments = (p.num_comments as number) ?? 0;
+    const author = (p.author as string) || "[deleted]";
+    const permalink = (p.permalink as string) || "";
+    const selftext = (p.selftext as string) || "";
+    const flair = (p.link_flair_text as string) || "";
+    const text = selftext ? selftext.slice(0, 300) + (selftext.length > 300 ? "..." : "") : "";
+    const head = [
+      `${i + 1}. [${score} pts, ${nComments} comments] ${title}`,
+      `   u/${author}${flair ? ` • ${flair}` : ""}`,
+      text ? `   ${text}` : null,
+      `   https://reddit.com${permalink}`,
+    ].filter(Boolean) as string[];
+
+    const cs = commentLookups[i];
+    if (cs && cs.length > 0) {
+      head.push(`   Top comments:`);
+      for (const c of cs) {
+        const body = ((c.body as string) || "").slice(0, 250).replace(/\n+/g, " ");
+        const cAuthor = (c.author as string) || "[deleted]";
+        const cScore = (c.score as number) ?? (c.ups as number) ?? 0;
+        head.push(`     - [${cScore} pts] u/${cAuthor}: ${body}${((c.body as string) || "").length > 250 ? "..." : ""}`);
+      }
+    }
+    return head.join("\n");
+  });
+
+  return `${header}\n\n${sections.join("\n\n")}`;
 }
 
 async function redditCommentOnPost(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
