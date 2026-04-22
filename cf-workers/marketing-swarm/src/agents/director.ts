@@ -21,7 +21,7 @@ Pick ONE recipe from: teach, story, data, contrarian, listicle.
 Pick ONE font from: minimal, editorial, clean, mono, condensed.
 Pick ONE surface from: dark, white, light, paper, gradient, pastel, neon, ember.
 Pick ONE accent from: yellow, red, teal, coral, orange, violet, lime, blue, fuchsia, pink, amber.
-Pick ONE bg_type from: none, grid, lines, noise, paper.
+Pick ONE bg_type from: glow, blobs, grid, lines, noise.
 
 ${req.surface_hint ? `USER PREFERS surface: ${req.surface_hint}` : ""}
 ${req.accent_hint ? `USER PREFERS accent: ${req.accent_hint}` : ""}
@@ -36,7 +36,7 @@ Output STRICT JSON:
   "font": "minimal|editorial|clean|mono|condensed",
   "surface": "dark|white|light|paper|gradient|pastel|neon|ember",
   "accent": "yellow|red|teal|...",
-  "bg_type": "none|grid|lines|noise|paper",
+  "bg_type": "glow|blobs|grid|lines|noise",
   "slide_intents": ["intent for slide 1", "intent for slide 2", ...]
 }`;
 
@@ -71,7 +71,9 @@ Output STRICT JSON:
   const font: FontId = (decision?.font ?? req.font_hint ?? "clean") as FontId;
   const surface: SurfaceId = (decision?.surface ?? req.surface_hint ?? "dark") as SurfaceId;
   let accent: AccentId = (decision?.accent ?? req.accent_hint ?? "orange") as AccentId;
-  const bgType: BgType = (decision?.bg_type ?? "none") as BgType;
+  const validBgTypes: BgType[] = ["glow", "blobs", "grid", "lines", "noise", "bignumber", "paper"];
+  const rawBg = decision?.bg_type as BgType | undefined;
+  const bgType: BgType = (rawBg && validBgTypes.includes(rawBg)) ? rawBg : "glow";
 
   // Enforce surface/accent compatibility — if LLM picked a bad combo, snap to a safe one
   const safeAccents = SAFE_ACCENTS_BY_SURFACE[surface] ?? [];
