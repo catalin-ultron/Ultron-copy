@@ -2025,16 +2025,16 @@ export default function ChatInterface({
         setConnectApiKey("");
         setConnectError("");
       } else if (integ.authType === "oauth") {
-        // Google services use a full-page redirect through /api/google/auth
+        // Gmail + Google Calendar go through Composio (avoids Google verification audit)
         if (id === "gmail" || id === "google_calendar") {
           (async () => {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session?.access_token) return;
-            const service = id === "gmail" ? "gmail" : "calendar";
             const returnTo = encodeURIComponent(window.location.pathname);
-            const res = await fetch(`/api/google/auth?service=${service}&returnTo=${returnTo}`, {
-              headers: { Authorization: `Bearer ${session.access_token}` },
-            });
+            const res = await fetch(
+              `/api/integrations/composio/connect?provider=${id}&returnTo=${returnTo}`,
+              { headers: { Authorization: `Bearer ${session.access_token}` } }
+            );
             const data = await res.json();
             if (data.url) {
               window.location.href = data.url;

@@ -28,6 +28,7 @@ import {
   FUNDRAISING_TOOLS,
   executeFundraisingTool,
 } from "@/lib/fundraising-tools";
+import { executeTool as composioExecute } from "@/lib/composio";
 // Content rendering uses dynamic import: @/lib/content-renderer
 
 // ─── Context passed to tool executors ────────────────────────────────────────
@@ -4342,6 +4343,37 @@ async function isGoogleIntegrationActive(
   return !!(data && data.length > 0);
 }
 
+/**
+ * Returns "composio" when the user connected this provider through Composio,
+ * or "google_oauth" for legacy direct-Google connections. Null if no active row.
+ * The integrations.metadata.connected_via flag is written by the callback routes.
+ */
+async function getIntegrationBackend(
+  ctx: ToolContext,
+  provider: string
+): Promise<"composio" | "google_oauth" | null> {
+  const { data } = await ctx.supabase
+    .from("integrations")
+    .select("status, metadata")
+    .eq("user_id", ctx.userId)
+    .eq("provider", provider)
+    .eq("status", "active")
+    .limit(1);
+  if (!data || data.length === 0) return null;
+  const meta = (data[0].metadata || {}) as Record<string, unknown>;
+  return meta.connected_via === "composio" ? "composio" : "google_oauth";
+}
+
+/** Resolve the Composio user_id (workspace_code) for the current Ultron user */
+async function getComposioUserId(ctx: ToolContext): Promise<string | null> {
+  const { data } = await ctx.supabase
+    .from("profiles")
+    .select("workspace_code")
+    .eq("id", ctx.userId)
+    .single();
+  return (data?.workspace_code as string) || null;
+}
+
 // ─── External Tool Executors ─────────────────────────────────────────────────
 
 // ── Apollo: Enrich Lead ──
@@ -7578,6 +7610,123 @@ async function calendlyTool(
 
 // ─── Gmail Tool Helper ───────────────────────────────────────────────────────
 
+/**
+ * Gmail execution via Composio. User never sees Composio branding —
+ * identical return shape to the legacy gmailTool.
+ */
+async function gmailToolComposio(
+  ctx: ToolContext,
+  action: string,
+  args: Record<string, unknown>
+): Promise<string> {
+  const composioUser = await getComposioUserId(ctx);
+  if (!composioUser) return "Your workspace code is missing — reconnect Gmail from the Tools menu.";
+
+  try {
+    if (action === "send") {
+      const to = args.to as string;
+      const subject = args.subject as string;
+      const body = args.body as string;
+      const cc = args.cc as string | undefined;
+      const bcc = args.bcc as string | undefined;
+
+      // Idempotency guard — mirror legacy behavior
+      const idemHash = crypto
+        .createHash("sha256")
+        .update(`${ctx.userId}|${to}|${subject}|${body}`)
+        .digest("hex");
+      try {
+        const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+        const { data: recent } = await ctx.supabase
+          .from("email_sends")
+          .select("message_id, created_at")
+          .eq("user_id", ctx.userId)
+          .eq("idempotency_key", idemHash)
+          .eq("status", "sent")
+          .gte("created_at", fiveMinAgo)
+          .order("created_at", { ascending: false })
+          .limit(1);
+        if (recent && recent.length > 0) {
+          return `Email to ${to} was already sent in the last 5 minutes (duplicate send prevented). Prior message ID: ${recent[0].message_id || "n/a"}.`;
+        }
+      } catch { /* table may not have idempotency_key — proceed */ }
+
+      const looksLikeHtml = /<(p|br|div|html|body|table|tr|td|span|a|strong|em|ul|ol|li|h[1-6]|hr|blockquote)\b/i.test(body);
+      const escapeHtml = (s: string) =>
+        s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      const htmlBody = looksLikeHtml
+        ? body
+        : `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:14px;line-height:1.55;color:#18181b;white-space:pre-wrap;">${escapeHtml(body)}</div>`;
+
+      const composioArgs: Record<string, unknown> = {
+        recipient_email: to,
+        subject,
+        body: htmlBody,
+        is_html: true,
+      };
+      if (cc) composioArgs.cc = cc.split(",").map(s => s.trim()).filter(Boolean);
+      if (bcc) composioArgs.bcc = bcc.split(",").map(s => s.trim()).filter(Boolean);
+
+      const result = await composioExecute({
+        toolSlug: "GMAIL_SEND_EMAIL",
+        userId: composioUser,
+        arguments: composioArgs,
+      });
+
+      if (!result.successful) return `Failed to send email: ${result.error || "unknown error"}`;
+
+      const messageId = ((result.data as Record<string, unknown>)?.response_data as Record<string, unknown>)?.id as string | undefined;
+
+      try {
+        await ctx.supabase.from("email_sends").insert({
+          user_id: ctx.userId,
+          provider: "gmail",
+          to_address: to,
+          subject,
+          message_id: messageId || null,
+          status: "sent",
+          idempotency_key: idemHash,
+        });
+      } catch { /* don't fail the send */ }
+
+      return `Email sent successfully to ${to}.`;
+    }
+
+    if (action === "read") {
+      const query = (args.query as string) || "in:inbox";
+      const maxResults = Math.min((args.max_results as number) || 10, 20);
+
+      const result = await composioExecute({
+        toolSlug: "GMAIL_FETCH_EMAILS",
+        userId: composioUser,
+        arguments: { query, max_results: maxResults, verbose: true },
+      });
+
+      if (!result.successful) return `Gmail error: ${result.error || "unknown"}`;
+
+      const data = (result.data as Record<string, unknown>) || {};
+      const responseData = (data.response_data as Record<string, unknown>) || data;
+      const messages = ((responseData.messages as Array<Record<string, unknown>>) || []);
+
+      if (messages.length === 0) return "No messages found.";
+
+      const lines = messages.slice(0, maxResults).map((m) => {
+        const subj = (m.subject as string) || "(no subject)";
+        const from = (m.sender as string) || (m.from as string) || "?";
+        const snippet = ((m.snippet as string) || "").slice(0, 120);
+        const id = (m.messageId as string) || (m.id as string) || "";
+        return `- **${subj}** (from ${from})${id ? ` [${id}]` : ""}\n  ${snippet}`;
+      });
+      return `Found ${messages.length} message(s):\n\n${lines.join("\n\n")}`;
+    }
+
+    return `Unknown Gmail action: ${action}`;
+  } catch (err) {
+    console.error("[gmailToolComposio]", err);
+    return `Gmail error: ${err instanceof Error ? err.message : "unknown error"}`;
+  }
+}
+
 async function gmailTool(
   ctx: ToolContext,
   action: string,
@@ -7586,6 +7735,12 @@ async function gmailTool(
   // Verify Gmail integration is active in DB (not just that a Google token exists)
   const active = await isGoogleIntegrationActive(ctx, "gmail");
   if (!active) return "Gmail is not connected. Ask the user to connect Gmail from the Tools menu.";
+
+  // New connections route through Composio — no Google verification audit required
+  const backend = await getIntegrationBackend(ctx, "gmail");
+  if (backend === "composio") {
+    return gmailToolComposio(ctx, action, args);
+  }
 
   const token = await refreshGoogleToken(ctx.userId);
   if (!token) return "Gmail token has expired or been revoked. Ask the user to reconnect Gmail from the Tools menu.";
@@ -7911,6 +8066,116 @@ async function notionTool(
 
 // ─── Google Calendar Tool Helper ─────────────────────────────────────────────
 
+/** Google Calendar execution via Composio. Matches legacy gcalTool return shape. */
+async function gcalToolComposio(
+  ctx: ToolContext,
+  action: string,
+  args: Record<string, unknown>
+): Promise<string> {
+  const composioUser = await getComposioUserId(ctx);
+  if (!composioUser) return "Your workspace code is missing — reconnect Google Calendar from the Tools menu.";
+
+  try {
+    if (action === "list") {
+      const maxResults = Math.min((args.max_results as number) || 10, 50);
+      const timeMin = (args.time_min as string) || new Date().toISOString();
+      const composioArgs: Record<string, unknown> = {
+        calendarId: "primary",
+        maxResults,
+        timeMin,
+        orderBy: "startTime",
+        singleEvents: true,
+      };
+      if (args.time_max) composioArgs.timeMax = args.time_max as string;
+      if (args.query) composioArgs.q = args.query as string;
+
+      const result = await composioExecute({
+        toolSlug: "GOOGLECALENDAR_EVENTS_LIST",
+        userId: composioUser,
+        arguments: composioArgs,
+      });
+      if (!result.successful) return `Calendar error: ${result.error || "unknown"}`;
+
+      const data = (result.data as Record<string, unknown>) || {};
+      const responseData = (data.response_data as Record<string, unknown>) || data;
+      const events = (responseData.items as Array<Record<string, unknown>>) || [];
+      if (events.length === 0) return "No upcoming events found.";
+
+      const lines = events.map((ev) => {
+        const start = (ev.start as Record<string, string>)?.dateTime || (ev.start as Record<string, string>)?.date || "?";
+        const end = (ev.end as Record<string, string>)?.dateTime || (ev.end as Record<string, string>)?.date || "";
+        const attendees = (ev.attendees as Array<Record<string, string>>) || [];
+        const attendeeStr = attendees.length > 0
+          ? `\n  Attendees: ${attendees.map(a => a.email).join(", ")}`
+          : "";
+        return `- **${ev.summary || "(no title)"}** (ID: ${ev.id})\n  ${start}${end ? ` → ${end}` : ""}${ev.location ? `\n  Location: ${ev.location}` : ""}${attendeeStr}`;
+      });
+      return `Found ${events.length} event(s):\n\n${lines.join("\n\n")}`;
+    }
+
+    if (action === "create") {
+      const summary = args.summary as string;
+      const start = args.start as string;
+      const end = (args.end as string) || "";
+
+      // Composio's create_event uses duration, not explicit end. Compute from end if given.
+      let durationMinutes = 60;
+      if (end) {
+        const diffMs = new Date(end).getTime() - new Date(start).getTime();
+        if (!isNaN(diffMs) && diffMs > 0) {
+          durationMinutes = Math.round(diffMs / 60000);
+        }
+      }
+
+      const composioArgs: Record<string, unknown> = {
+        summary,
+        start_datetime: start,
+        event_duration_minutes: durationMinutes,
+        calendar_id: "primary",
+        send_updates: "all",
+      };
+      if (args.description) composioArgs.description = args.description as string;
+      if (args.location) composioArgs.location = args.location as string;
+      if (args.attendees) {
+        composioArgs.attendees = (args.attendees as string)
+          .split(",")
+          .map((e) => e.trim())
+          .filter(Boolean);
+      }
+
+      const result = await composioExecute({
+        toolSlug: "GOOGLECALENDAR_CREATE_EVENT",
+        userId: composioUser,
+        arguments: composioArgs,
+      });
+      if (!result.successful) return `Failed to create event: ${result.error || "unknown"}`;
+
+      const data = (result.data as Record<string, unknown>) || {};
+      const responseData = (data.response_data as Record<string, unknown>) || data;
+      const link = (responseData.htmlLink as string) || "";
+      const when = ((responseData.start as Record<string, string>)?.dateTime) || start;
+      return `Event created: **${summary}** on ${when}${link ? `\nLink: ${link}` : ""}`;
+    }
+
+    if (action === "delete") {
+      const eventId = args.event_id as string;
+      if (!eventId) return "Missing event_id for delete.";
+      const result = await composioExecute({
+        toolSlug: "GOOGLECALENDAR_DELETE_EVENT",
+        userId: composioUser,
+        arguments: { event_id: eventId, calendar_id: "primary" },
+      });
+      if (!result.successful) return `Failed to delete event: ${result.error || "unknown"}`;
+      return `Event deleted: ${eventId}`;
+    }
+
+    return `Unknown calendar action: ${action}`;
+  } catch (err) {
+    console.error("[gcalToolComposio]", err);
+    return `Calendar error: ${err instanceof Error ? err.message : "unknown error"}`;
+  }
+}
+
 async function gcalTool(
   ctx: ToolContext,
   action: string,
@@ -7919,6 +8184,12 @@ async function gcalTool(
   // Verify Google Calendar integration is active in DB
   const active = await isGoogleIntegrationActive(ctx, "google_calendar");
   if (!active) return "Google Calendar is not connected. Ask the user to connect it from the Tools menu.";
+
+  // New connections route through Composio
+  const backend = await getIntegrationBackend(ctx, "google_calendar");
+  if (backend === "composio") {
+    return gcalToolComposio(ctx, action, args);
+  }
 
   const token = await refreshGoogleToken(ctx.userId);
   if (!token) return "Google Calendar token has expired or been revoked. Ask the user to reconnect from the Tools menu.";
