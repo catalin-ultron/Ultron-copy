@@ -1,6 +1,7 @@
 "use client";
 
 import React, { lazy, Suspense, useState, useEffect } from "react";
+import { usePostHog } from 'posthog-js/react';
 
 const UltronHeroCanvas = lazy(() => import("@/components/landing/UltronHeroCanvas"));
 const ChatInterface = lazy(() => import("@/components/landing/ChatInterface"));
@@ -68,8 +69,25 @@ const CONFIGS: Record<HeroVariant, {
 
 export default function HeroSection({ variant }: { variant: HeroVariant }) {
   const config = CONFIGS[variant];
+  const posthog = usePostHog();
 
-  return (
+  const handleNavClick = (label: string, href: string) => {
+    posthog.capture('hero_nav_clicked', {
+      label,
+      href,
+      variant,
+      url: window.location.pathname,
+    });
+  };
+
+  const handleAnnouncementClick = () => {
+    posthog.capture('hero_announcement_clicked', {
+      label: config.announcementLabel,
+      href: config.announcementHref,
+      variant,
+      url: window.location.pathname,
+    });
+  };
     <div className="min-h-screen bg-[#0C0C0C]">
       <nav className="fixed inset-x-0 top-0 z-50 flex h-[56px] items-center justify-between px-5 text-sm text-white lg:px-20">
         <a href="/" aria-label="Ultron home">
@@ -83,6 +101,7 @@ export default function HeroSection({ variant }: { variant: HeroVariant }) {
               target="_blank"
               rel="noopener noreferrer"
               className={`${cta.hideOnMobile ? "hidden sm:inline-flex" : "inline-flex"} h-[36px] items-center rounded-full border border-white/60 px-5 font-season text-[12px] font-medium uppercase tracking-[0.15em] text-white transition-colors hover:bg-white/10`}
+              onClick={() => handleNavClick(cta.label, cta.href)}
             >
               {cta.label}
             </a>
@@ -115,6 +134,7 @@ export default function HeroSection({ variant }: { variant: HeroVariant }) {
                 target={config.announcementHref.startsWith("http") ? "_blank" : undefined}
                 rel={config.announcementHref.startsWith("http") ? "noopener noreferrer" : undefined}
                 className="inline-flex h-[36px] shrink-0 items-center rounded-full border border-white/60 px-5 font-season text-[12px] font-medium uppercase tracking-[0.15em] text-white transition-colors hover:bg-white/10"
+                onClick={handleAnnouncementClick}
               >
                 {config.announcementLabel}
               </a>

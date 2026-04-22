@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { usePostHog } from 'posthog-js/react';
 
 const COMMITTED = 387_000;
 const TARGET = 1_500_000;
@@ -21,6 +22,7 @@ const fmtUSD = (n: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(n);
 
 export default function DealClosing() {
+  const posthog = usePostHog();
   const [selectedTier, setSelectedTier] = useState<number>(10_000);
   const [customAmount, setCustomAmount] = useState("");
   const [dataRoomEmail, setDataRoomEmail] = useState("");
@@ -49,6 +51,10 @@ export default function DealClosing() {
 
   const handleDataRoomSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    posthog.capture('investor_data_room_requested', {
+      email: dataRoomEmail,
+      url: window.location.pathname,
+    });
     console.log("[data room request]", { email: dataRoomEmail });
     setDataRoomState("sent");
   };
@@ -68,6 +74,12 @@ export default function DealClosing() {
           email: investorEmail.trim(),
           tier: effectiveAmount,
         }),
+      });
+
+      posthog.capture('investor_commit_submitted', {
+        amount: effectiveAmount,
+        email: investorEmail,
+        url: window.location.pathname,
       });
 
       const data = await res.json();
@@ -171,7 +183,11 @@ export default function DealClosing() {
                   <button
                     key={tier.amount}
                     type="button"
-                    onClick={() => { setSelectedTier(tier.amount); setCustomAmount(""); }}
+                    onClick={() => { 
+                      setSelectedTier(tier.amount); 
+                      setCustomAmount(""); 
+                      posthog.capture('investor_tier_selected', { amount: tier.amount });
+                    }}
                     className={`h-10 rounded-full border px-5 font-season text-[13px] transition-all ${
                       active
                         ? "border-white bg-white text-black"
@@ -205,7 +221,10 @@ export default function DealClosing() {
             <div className="mt-6 flex gap-3 items-stretch">
               <button
                 type="button"
-                onClick={() => setCheckoutOpen(true)}
+                onClick={() => {
+                  setCheckoutOpen(true);
+                  posthog.capture('invest_cta_clicked', { amount: effectiveAmount });
+                }}
                 disabled={effectiveAmount < 500}
                 className="flex-1 h-12 rounded-full bg-white font-season text-[15px] font-medium text-black transition-all hover:bg-white/90 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/30"
               >
@@ -213,7 +232,10 @@ export default function DealClosing() {
               </button>
               <button
                 type="button"
-                onClick={() => setTermsOpen(true)}
+                onClick={() => {
+                  setTermsOpen(true);
+                  posthog.capture('review_terms_clicked', { url: window.location.pathname });
+                }}
                 className="h-12 rounded-full border border-white/[0.15] px-5 font-season text-[13px] text-white/80 transition-colors hover:border-white/30 hover:bg-white/[0.04]"
               >
                 Review terms

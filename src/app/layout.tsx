@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { martianMono } from "./fonts/martian-mono";
 import "./globals.css";
+import { PostHogProvider } from "@/components/PostHogProvider";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://app.51ultron.com"),
@@ -16,7 +17,9 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className={`${martianMono.variable} bg-background text-text-primary font-body antialiased min-h-screen`}>
-        {children}
+        <PostHogProvider>
+          {children}
+        </PostHogProvider>
       </body>
     </html>
   );

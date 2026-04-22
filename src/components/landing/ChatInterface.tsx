@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { usePostHog } from 'posthog-js/react';
 import { cn } from "@/lib/cn";
 import {
   ChevronDown, ArrowUp, Plus,
@@ -42,9 +43,11 @@ function UnlockModal({ onClose }: { onClose: () => void }) {
 }
 
 export default function ChatInterface({ placeholder }: { placeholder?: string }) {
+  const posthog = usePostHog();
   const [input, setInput] = useState("");
   const [profileContextExpanded, setProfileContextExpanded] = useState(false);
   const [showUnlock, setShowUnlock] = useState(false);
+  const [hasTrackedStart, setHasTrackedStart] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   const autoResizeTextarea = useCallback(() => {
@@ -60,8 +63,30 @@ export default function ChatInterface({ placeholder }: { placeholder?: string })
 
   const handleSend = useCallback(() => {
     if (!input.trim()) return;
+    posthog.capture('chat_sent_attempt', {
+      input_length: input.length,
+      url: window.location.pathname,
+    });
     setShowUnlock(true);
-  }, [input]);
+  }, [input, posthog]);
+
+  const onInputChange = (val: string) => {
+    setInput(val);
+    if (!hasTrackedStart && val.length > 0) {
+      posthog.capture('chat_interaction_started', {
+        url: window.location.pathname,
+      });
+      setHasTrackedStart(true);
+    }
+  };
+
+  useEffect(() => {
+    if (showUnlock) {
+      posthog.capture('chat_unlock_gate_viewed', {
+        url: window.location.pathname,
+      });
+    }
+  }, [showUnlock, posthog]);
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === "Enter" && !e.shiftKey) {
@@ -156,7 +181,7 @@ export default function ChatInterface({ placeholder }: { placeholder?: string })
             <textarea
               ref={textareaRef}
               value={input}
-              onChange={(e) => setInput(e.target.value)}
+              onChange={(e) => onInputChange(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder || "Message Ultron or type / to assign agents"}
               rows={1}
