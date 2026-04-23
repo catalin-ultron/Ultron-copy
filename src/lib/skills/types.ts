@@ -93,10 +93,11 @@ export type ToolName =
   | "render_slides"
   // System tools (auto-injected for every skill)
   | "log_activity"
-  | "save_memory";
+  | "save_memory"
+  | "delegate_subagents";
 
 /** Tools automatically injected into every skill run */
-export const SYSTEM_TOOLS: ToolName[] = ["log_activity", "save_memory"];
+export const SYSTEM_TOOLS: ToolName[] = ["log_activity", "save_memory", "delegate_subagents"];
 
 // ─── Mission (a skill execution instance) ────────────────────────────────────
 

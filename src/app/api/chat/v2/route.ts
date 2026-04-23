@@ -200,6 +200,7 @@ ${integrations}`;
 - Use gemma_repurpose_content to repurpose any content (blog posts, articles, emails) into platform-optimized variants (tweets, LinkedIn posts, newsletter intros). Can save as draft social posts.
 - Use gemma_draft_reply when a lead replies to an email — it analyzes sentiment, buying signals, objections, and generates a tailored reply with alternative tones. Pass lead_id for full CRM context.
 - Use gemma_meeting_brief before any meeting — it generates a pre-call brief with talking points, questions to ask, landmines to avoid, and next steps. Pass lead_id or company_name for CRM context.
+- Use delegate_subagents aggressively for ANY bulk or mechanical generation — drafting multiple email variants, content lists, JSON reshaping, text→HTML, summarizing provided text, rewriting tone. Include everything the subagent needs in \`task\` (it has no conversation history). Pick 'fast' for short text, 'coder' for code/templates/structured drafts, 'json' for structured extraction, 'reasoning' for harder logic that still doesn't need broader context. Delegating these saves you tokens and latency — reserve your own reasoning for strategy, debugging, decisions.
 - Use lookup_leads to check the user's CRM before discussing their pipeline
 - Use get_company_profile to personalize responses with their business context
 - Use search_memories to find what you've already researched
@@ -949,6 +950,8 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "email_finder", "check_fundraising_job",
       // Gemma delegated tasks — always available, cheap background AI
       "gemma_repurpose_content", "gemma_draft_reply", "gemma_meeting_brief",
+      // Delegation to cheaper subagents for bulk/non-reasoning work
+      "delegate_subagents",
     ]);
 
     // Category → tool names mapping for context-based inclusion

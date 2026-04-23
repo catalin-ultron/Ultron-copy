@@ -161,6 +161,90 @@ export async function callGemma(params: GemmaCallParams): Promise<GemmaResult> {
   }
 }
 
+// ─── Subagent Dispatcher ────────────────────────────────────────────────────
+//
+// Generic delegation entry point used by the chat-level `delegate_subagents`
+// tool. User-facing name in the UI is just "Subagent" — no model names leak
+// beyond this file.
+
+export type SubagentSlot = "coder" | "fast" | "json" | "reasoning";
+
+const SUBAGENT_MODELS: Record<SubagentSlot, string> = {
+  coder:     "@cf/qwen/qwen2.5-coder-32b-instruct",
+  fast:      "@cf/meta/llama-3.1-8b-instruct",
+  json:      "@cf/google/gemma-3-12b-it",
+  reasoning: "@cf/qwen/qwen3-30b-a3b-fp8",
+};
+
+export interface SubagentResult {
+  ok: boolean;
+  output?: string;
+  error?: string;
+  latency_ms?: number;
+}
+
+/**
+ * Run a self-contained task on a CF Workers AI subagent slot.
+ * The caller picks the slot; the model mapping stays internal.
+ */
+export async function callSubagent(opts: {
+  slot: SubagentSlot;
+  task: string;
+  max_tokens?: number;
+  temperature?: number;
+}): Promise<SubagentResult> {
+  if (!CF_ACCOUNT_ID || !CF_AI_TOKEN) {
+    return { ok: false, error: "Subagent dispatcher not configured (missing CF credentials)." };
+  }
+  const model = SUBAGENT_MODELS[opts.slot];
+  if (!model) return { ok: false, error: `Unknown subagent slot: ${opts.slot}` };
+
+  const url = `https://api.cloudflare.com/client/v4/accounts/${CF_ACCOUNT_ID}/ai/v1/chat/completions`;
+  const start = Date.now();
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${CF_AI_TOKEN}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "user", content: opts.task }],
+        max_tokens: opts.max_tokens ?? 4096,
+        temperature: opts.temperature ?? 0.4,
+      }),
+    });
+
+    const text = await res.text();
+    const latency = Date.now() - start;
+    if (!res.ok) {
+      return { ok: false, error: `Subagent ${res.status}: ${text.slice(0, 300)}`, latency_ms: latency };
+    }
+
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(text);
+    } catch {
+      return { ok: false, error: "Subagent returned non-JSON response", latency_ms: latency };
+    }
+
+    const choices = data.choices as Array<{ message?: { content?: string } }> | undefined;
+    const output = choices?.[0]?.message?.content;
+    if (typeof output !== "string") {
+      return { ok: false, error: "Subagent returned no content", latency_ms: latency };
+    }
+    return { ok: true, output, latency_ms: latency };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : String(err),
+      latency_ms: Date.now() - start,
+    };
+  }
+}
+
 // ─── Pipeline-Specific Prompts ──────────────────────────────────────────────
 
 /**

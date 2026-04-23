@@ -1305,6 +1305,30 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Delegation to cheaper subagents ──
+  {
+    type: "function" as const,
+    function: {
+      name: "delegate_subagents",
+      description:
+        "Hand off a self-contained, non-reasoning task to a cheaper subagent to save cost and latency. The subagent DOES NOT see conversation history — include all context it needs inside `task`. Use for: bulk content drafts (emails, posts, copy variations), JSON extraction/reshaping, log/CSV parsing, markdown↔HTML conversion, summarizing provided text, generating templates, mechanical transforms. DO NOT use for: strategic reasoning, debugging logic, architectural choices, decisions that need to reference broader conversation context. The tool returns the subagent's text output as-is — you review it and integrate into your final response.",
+      parameters: {
+        type: "object",
+        properties: {
+          task: {
+            type: "string",
+            description: "Self-contained task description. Include every relevant input (the text to transform, the schema to fill, the style guide, the count, etc.). The subagent starts with zero context.",
+          },
+          subagent: {
+            type: "string",
+            enum: ["coder", "fast", "json", "reasoning"],
+            description: "Which subagent slot to use. coder = code/SQL/templates/structured drafts. fast = short text, cheapest (best for quick paraphrases, tiny rewrites, one-line generations). json = reliable JSON extraction or reshaping. reasoning = harder multi-step logic that still doesn't need conversation context.",
+          },
+        },
+        required: ["task", "subagent"],
+      },
+    },
+  },
   // ── Composio meta-tools (one per toolkit; pick the action slug from the description) ──
   {
     type: "function" as const,
@@ -2521,6 +2545,11 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       return `Zoom: ${(args.action as string || "").replace(/^ZOOM_/, "").toLowerCase()}`;
     case "microsoft_teams_action":
       return `Teams: ${(args.action as string || "").replace(/^MICROSOFT_TEAMS_/, "").toLowerCase()}`;
+    case "delegate_subagents": {
+      const slot = (args.subagent as string) || "?";
+      const preview = ((args.task as string) || "").replace(/\s+/g, " ").slice(0, 60);
+      return `Subagent · ${slot}${preview ? ` · ${preview}` : ""}`;
+    }
     // Google Calendar
     case "gcal_list_events":
       return "Checking calendar events";
@@ -3801,6 +3830,18 @@ async function _executeTool(
       if (!ctx) return "Internal error: no database context.";
       return composioMetaDispatch(ctx, "microsoft_teams", "MICROSOFT_TEAMS_", args);
     }
+    case "delegate_subagents": {
+      const { callSubagent } = await import("@/lib/cloudflare-ai");
+      const slot = (args.subagent as string) as "coder" | "fast" | "json" | "reasoning";
+      const task = (args.task as string) || "";
+      if (!task) return "delegate_subagents: 'task' is required.";
+      if (!["coder", "fast", "json", "reasoning"].includes(slot)) {
+        return `delegate_subagents: invalid subagent '${slot}'. Choose coder | fast | json | reasoning.`;
+      }
+      const result = await callSubagent({ slot, task });
+      if (!result.ok) return `Subagent (${slot}) failed: ${result.error || "unknown"}`;
+      return result.output || "";
+    }
     // ── Google Calendar ──
     case "gcal_list_events": {
       if (!ctx) return "Internal error: no database context.";
@@ -4586,6 +4627,7 @@ export const TOOL_INTEGRATION_MAP: Record<string, string | null> = {
   twitter_angel_scraper: null, email_finder: null,
   check_fundraising_job: null,
   gemma_repurpose_content: null, gemma_draft_reply: null, gemma_meeting_brief: null,
+  delegate_subagents: null,
   crm_save_lead: null, crm_log_activity: null, crm_manage_tasks: null,
   crm_email_sequences: null, show_sequence_builder: null,
   crm_segments: null, crm_workflows: null, crm_deduplicate: null,

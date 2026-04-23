@@ -679,6 +679,23 @@ const TOOL_DEFINITIONS: Record<ToolName, ToolDefinition> = {
       required: ["title", "slides"],
     },
   },
+  delegate_subagents: {
+    name: "delegate_subagents",
+    description:
+      "Hand off a self-contained task to a cheaper subagent to save cost. Subagent has no context outside `task`. Use for bulk drafts (email variants, posts, copy), JSON extraction/reshaping, text transforms, summarizing provided text, template generation. DO NOT use for strategic reasoning or anything needing conversation/skill context. Returns the subagent's raw text output.",
+    input_schema: {
+      type: "object",
+      properties: {
+        task: { type: "string", description: "Self-contained task. Include all context the subagent needs." },
+        subagent: {
+          type: "string",
+          enum: ["coder", "fast", "json", "reasoning"],
+          description: "coder = code/SQL/templates/structured drafts. fast = short text (cheapest). json = clean JSON extraction. reasoning = harder multi-step logic.",
+        },
+      },
+      required: ["task", "subagent"],
+    },
+  },
 };
 
 // ─── Tool Executors ──────────────────────────────────────────────────────────
@@ -995,6 +1012,19 @@ const TOOL_EXECUTORS: Record<
       slides: results.map(r => ({ index: r.index, label: r.label, hasImage: !!r.image })),
       message: `Rendered ${results.length} slides successfully.`,
     });
+  },
+
+  delegate_subagents: async (input) => {
+    const { callSubagent } = await import("@/lib/cloudflare-ai");
+    const slot = input.subagent as "coder" | "fast" | "json" | "reasoning";
+    const task = (input.task as string) || "";
+    if (!task) return "delegate_subagents: 'task' is required.";
+    if (!["coder", "fast", "json", "reasoning"].includes(slot)) {
+      return `delegate_subagents: invalid subagent '${slot}'. Choose coder | fast | json | reasoning.`;
+    }
+    const result = await callSubagent({ slot, task });
+    if (!result.ok) return `Subagent (${slot}) failed: ${result.error || "unknown"}`;
+    return result.output || "";
   },
 };
 
