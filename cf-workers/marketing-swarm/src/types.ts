@@ -239,6 +239,70 @@ interface Recipe {
 }
 
 // ============================================================
+// FORMATS — concrete carousel templates (D1 `formats` rows)
+// ============================================================
+
+type FormatSource = "builtin" | "user" | "community";
+type FormatVisibility = "public" | "private";
+type FormatStatus = "draft" | "published" | "archived";
+type JobToBeDone =
+  | "case_study"
+  | "listicle"
+  | "tutorial"
+  | "explainer"
+  | "announcement"
+  | "comparison";
+
+/** Slot contract for a single slide inside a template. Values are JSON. */
+type SlotsSchema = Record<string, Record<string, unknown>>;
+
+/** Row in D1 `formats`. HTML blob lives in R2 at html_r2_key. */
+interface FormatRow {
+  id: string;
+  name: string;
+  version: number;
+  parent_id: string | null;
+  source: FormatSource;
+  owner_user_id: string | null;
+  visibility: FormatVisibility;
+  status: FormatStatus;
+  recipe_id: RecipeId;
+  job_to_be_done: JobToBeDone;
+  language: string;
+  length_slides: number;
+  /** JSON-encoded SlideType[] (same shape as Recipe.sequence). */
+  slides: string;
+  /** JSON-encoded string[] of tags. */
+  tags: string;
+  /** JSON-encoded style preset: {font, surface, accent, format, bgType}. */
+  style_preset: string;
+  /** JSON-encoded SlotsSchema. */
+  slots_schema: string;
+  html_r2_key: string | null;
+  thumbnail_r2_key: string | null;
+  preview_url: string | null;
+  weight: number;
+  usage_count: number;
+  engagement_score: number;
+  rating_avg: number;
+  rating_count: number;
+  created_at: number;
+  updated_at: number;
+}
+
+/** Event row in D1 `format_usage_events` — drives swarm learning. */
+interface FormatUsageEvent {
+  id?: number;
+  format_id: string;
+  format_version: number;
+  user_id: string | null;
+  event_type: "generated" | "rendered" | "published" | "shared" | "engaged" | "rated";
+  goal: string | null;
+  metadata: string | null;
+  created_at: number;
+}
+
+// ============================================================
 // AGENT OUTPUTS
 // ============================================================
 
@@ -328,6 +392,13 @@ export type {
   SlideData,
   RecipeId,
   Recipe,
+  FormatSource,
+  FormatVisibility,
+  FormatStatus,
+  JobToBeDone,
+  SlotsSchema,
+  FormatRow,
+  FormatUsageEvent,
   DirectorBrief,
   EnforcerResult,
   RenderedSlide,

@@ -1,0 +1,56 @@
+{
+  "slide_0": {
+    "title": { "type": "string", "max": 24, "required": true },
+    "folder_hero": { "type": "string", "max": 12, "required": true },
+    "formula": { "type": "string", "max": 80, "required": true }
+  },
+  "slide_1": {
+    "headline": { "type": "string", "max": 120, "required": true },
+    "tree_root": { "type": "string", "max": 12, "required": true },
+    "tree_children": { "type": "array", "of": "string", "min": 3, "max": 6, "itemMax": 16, "required": true }
+  },
+  "slide_2": {
+    "section_number": { "type": "string", "max": 8, "required": true },
+    "section_name": { "type": "string", "max": 20, "required": true },
+    "subtitle": { "type": "string", "max": 50, "required": true },
+    "file_chips": { "type": "array", "of": "string", "min": 4, "max": 8, "itemMax": 30 },
+    "teach_title": { "type": "string", "max": 40 },
+    "teach_body": { "type": "string", "max": 260 }
+  },
+  "slide_3": {
+    "section_number": { "type": "string", "max": 8, "required": true },
+    "section_name": { "type": "string", "max": 20, "required": true },
+    "subtitle": { "type": "string", "max": 50, "required": true },
+    "terminal_lines": { "type": "array", "of": "string", "min": 3, "max": 6, "itemMax": 60, "required": true },
+    "tagline": { "type": "string", "max": 60 }
+  },
+  "slide_4": {
+    "section_number": { "type": "string", "max": 8, "required": true },
+    "section_name": { "type": "string", "max": 20, "required": true },
+    "subtitle": { "type": "string", "max": 50, "required": true },
+    "layers": {
+      "type": "array",
+      "of": {
+        "header": { "type": "string", "max": 40 },
+        "body": { "type": "string", "max": 150 }
+      },
+      "min": 3, "max": 3, "required": true
+    },
+    "tagline": { "type": "string", "max": 60 }
+  },
+  "slide_5": {
+    "section_number": { "type": "string", "max": 8, "required": true },
+    "section_name": { "type": "string", "max": 20, "required": true },
+    "subtitle": { "type": "string", "max": 50, "required": true },
+    "tools": {
+      "type": "array",
+      "of": {
+        "icon_key": { "type": "string", "note": "Lucide/Simple-Icons slug" },
+        "name": { "type": "string", "max": 32 },
+        "description": { "type": "string", "max": 100 }
+      },
+      "min": 4, "max": 6, "required": true
+    },
+    "tagline": { "type": "string", "max": 60 }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "id": "300k_sales_team",
+  "name": "Case Study — $N Sales Team Replaced",
+  "version": 1,
+  "source": "builtin",
+  "visibility": "public",
+  "recipe_id": "story",
+  "job_to_be_done": "case_study",
+  "language": "en",
+  "length_slides": 7,
+  "slide_types": ["hook", "process", "process", "process", "process", "process", "cta"],
+  "tags": ["dark_tactical", "dotted_bg", "numbered_steps", "pill_stack", "bold_claim", "founder_case_study"],
+  "style_preset": {
+    "font": "clean",
+    "surface": "dark",
+    "accent": "orange",
+    "format": "threads-4x5",
+    "bgType": "noise"
+  },
+  "status": "published"
+}

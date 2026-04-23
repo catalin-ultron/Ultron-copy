@@ -1,0 +1,33 @@
+{
+  "slide_0": {
+    "top_claim_line_a": { "type": "string", "max": 28, "required": true },
+    "top_claim_line_b": { "type": "string", "max": 28, "required": true, "note": "orange-accented" },
+    "top_claim_line_c": { "type": "string", "max": 28, "required": true },
+    "hero_logo_text": { "type": "string", "max": 24, "required": true },
+    "cta_line": { "type": "string", "max": 60, "required": true },
+    "cta_footnote": { "type": "string", "max": 50 }
+  },
+  "slide_n": {
+    "_note": "slides 1..length_slides-2 share this process-step shape",
+    "headline_line_a": { "type": "string", "max": 40, "required": true },
+    "headline_line_b": { "type": "string", "max": 40, "required": true, "note": "orange-accented" },
+    "steps": {
+      "type": "array",
+      "of": {
+        "title": { "type": "string", "max": 60 },
+        "description": { "type": "string", "max": 140 }
+      },
+      "min": 2, "max": 4, "required": true
+    },
+    "stack_pills": { "type": "array", "of": "string", "min": 2, "max": 6, "itemMax": 20, "required": true }
+  },
+  "slide_last": {
+    "_note": "the final CTA slide",
+    "headline_line_a": { "type": "string", "max": 40, "required": true },
+    "headline_line_b": { "type": "string", "max": 40, "required": true, "note": "orange-accented" },
+    "headline_line_c": { "type": "string", "max": 40, "required": true },
+    "body": { "type": "string", "max": 220, "required": true },
+    "stack_pills": { "type": "array", "of": "string", "min": 3, "max": 8, "itemMax": 20, "required": true },
+    "cta_label": { "type": "string", "max": 30, "required": true }
+  }
+}

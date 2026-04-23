@@ -1,0 +1,24 @@
+{
+  "slide_0": {
+    "title": { "type": "string", "max": 30, "required": true },
+    "badge": { "type": "string", "max": 30 },
+    "terminal_lines": { "type": "array", "of": "string", "min": 2, "max": 6, "itemMax": 40 },
+    "progress_label": { "type": "string", "max": 20 },
+    "stack_labels": { "type": "array", "of": "string", "min": 6, "max": 12, "itemMax": 20, "required": true }
+  },
+  "slide_n": {
+    "_note": "slides 1..length_slides-1 share this shape",
+    "quote": { "type": "string", "max": 90, "required": true },
+    "items": {
+      "type": "array",
+      "of": {
+        "name": { "type": "string", "max": 40 },
+        "description": { "type": "string", "max": 180 }
+      },
+      "min": 2, "max": 4, "required": true
+    },
+    "tagline": { "type": "string", "max": 60, "required": true },
+    "banner": { "type": "string", "max": 24, "required": true },
+    "screenshot_asset_ids": { "type": "array", "of": "string", "min": 0, "max": 3, "note": "optional refs into assets[]" }
+  }
+}

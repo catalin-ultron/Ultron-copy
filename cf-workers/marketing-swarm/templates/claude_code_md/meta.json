@@ -1,0 +1,21 @@
+{
+  "id": "claude_code_md",
+  "name": "CLAUDE_CODE.md Explainer",
+  "version": 1,
+  "source": "builtin",
+  "visibility": "public",
+  "recipe_id": "teach",
+  "job_to_be_done": "explainer",
+  "language": "en",
+  "length_slides": 6,
+  "slide_types": ["hook", "process", "list", "body", "stats", "body"],
+  "tags": ["retro_os", "manila_folder", "paper_ui", "window_chrome", "pixel_cursor", "dev_tone"],
+  "style_preset": {
+    "font": "clean",
+    "surface": "paper",
+    "accent": "orange",
+    "format": "threads-4x5",
+    "bgType": "paper"
+  },
+  "status": "published"
+}

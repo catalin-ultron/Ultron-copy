@@ -1,0 +1,21 @@
+{
+  "id": "cold_email",
+  "name": "Cold Email Pitch Deck",
+  "version": 1,
+  "source": "builtin",
+  "visibility": "public",
+  "recipe_id": "data",
+  "job_to_be_done": "announcement",
+  "language": "en",
+  "length_slides": 6,
+  "slide_types": ["hook", "body", "comparison", "body", "body", "cta"],
+  "tags": ["dark_ui", "investor_deck", "data_heavy", "screenshots", "bold_claims"],
+  "style_preset": {
+    "font": "clean",
+    "surface": "dark",
+    "accent": "blue",
+    "format": "linkedin-square",
+    "bgType": "noise"
+  },
+  "status": "published"
+}

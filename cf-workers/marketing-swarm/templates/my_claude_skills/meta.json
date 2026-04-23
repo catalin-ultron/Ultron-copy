@@ -1,0 +1,21 @@
+{
+  "id": "my_claude_skills",
+  "name": "Claude Skills Stack Tour",
+  "version": 1,
+  "source": "builtin",
+  "visibility": "public",
+  "recipe_id": "listicle",
+  "job_to_be_done": "listicle",
+  "language": "en",
+  "length_slides": 10,
+  "slide_types": ["hook", "body", "body", "body", "body", "body", "body", "body", "body", "body"],
+  "tags": ["paper_ui", "grid_bg", "editorial", "serif_headline", "folder_stack", "skills_showcase"],
+  "style_preset": {
+    "font": "editorial",
+    "surface": "paper",
+    "accent": "teal",
+    "format": "threads-4x5",
+    "bgType": "grid"
+  },
+  "status": "published"
+}
