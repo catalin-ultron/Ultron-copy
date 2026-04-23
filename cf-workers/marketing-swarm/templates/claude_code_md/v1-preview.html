@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>CLAUDE_CODE.md — v1 Carousel Preview</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400;1,600&family=JetBrains+Mono:wght@400;700&display=swap');
+
+:root{
+  --bg:#F5F1EA; --orange:#D36A3F; --orange-dark:#B85530; --orange-light:#E89677;
+  --text-dark:#2A1F1A; --gray:#9B9890; --white:#fff; --shadow:rgba(42,31,26,0.18);
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#111;display:flex;flex-direction:column;align-items:center;padding:40px;gap:24px;font-family:'Inter',sans-serif;}
+.slide{width:1080px;height:1350px;background:var(--bg);position:relative;overflow:hidden;flex-shrink:0;}
+.slide-label{font-size:14px;color:#888;margin-top:-8px;margin-bottom:12px;font-family:'Inter',sans-serif;}
+
+/* window chrome */
+.chrome{position:absolute;top:40px;right:40px;display:flex;gap:8px;z-index:5;}
+.chrome span{width:54px;height:54px;background:#fff;border:3px solid #111;display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:22px;color:#111;line-height:1;}
+.chrome span.m{padding-top:22px;}
+
+/* folder */
+.folder{position:relative;display:inline-block;}
+.folder .back{position:absolute;inset:0;background:var(--orange-light);border-radius:18px;transform:translate(14px,-10px);}
+.folder .body{position:relative;background:var(--orange);border-radius:18px;box-shadow:0 14px 28px var(--shadow);}
+.folder .body::before{content:'';position:absolute;background:var(--orange);border-radius:12px 12px 0 0;}
+
+/* progress dots */
+.dots{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);display:flex;gap:10px;}
+.dot{width:18px;height:18px;border:2px solid var(--orange);background:transparent;}
+.dot.on{background:var(--orange);}
+
+/* pixel cursor */
+.cursor{position:absolute;width:48px;height:54px;}
+.cursor svg{width:100%;height:100%;display:block;}
+.cursor-label{position:absolute;font-family:'Inter',sans-serif;font-weight:700;font-size:13px;letter-spacing:2px;color:var(--orange);text-transform:uppercase;}
+
+/* ============ SLIDE 1 — COVER ============ */
+.s1-title{position:absolute;top:200px;left:0;right:0;text-align:center;font-family:'Inter',sans-serif;font-weight:900;font-size:92px;color:var(--orange);letter-spacing:-0.02em;}
+.s1-folder{position:absolute;top:400px;left:50%;transform:translateX(-50%);}
+.s1-folder .back,.s1-folder .body{width:720px;height:520px;}
+.s1-folder .body{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:48px;}
+.s1-folder .body::before{width:300px;height:60px;top:-42px;left:0;}
+.s1-agent{font-family:'Inter',sans-serif;font-weight:900;font-size:172px;color:#fff;letter-spacing:-0.03em;line-height:0.95;}
+.s1-eq{font-family:'Inter',sans-serif;font-weight:700;font-size:30px;color:#fff;margin-top:12px;text-align:center;line-height:1.4;}
+.s1-rule{width:75%;height:2px;background:rgba(255,255,255,0.5);margin-top:22px;}
+.s1-cursor{top:880px;left:720px;}
+.s1-cursor .cursor-label{top:58px;left:4px;}
+
+/* ============ SLIDE 2 — PROBLEM ============ */
+.s2-headline{position:absolute;top:170px;left:90px;right:90px;text-align:center;font-family:'Inter',sans-serif;font-style:italic;font-weight:600;font-size:48px;color:var(--orange);line-height:1.3;}
+.s2-headline strong{font-weight:800;font-style:normal;}
+.s2-clown{font-style:normal;}
+.s2-parent{position:absolute;top:430px;left:50%;transform:translateX(-50%);}
+.s2-parent .back,.s2-parent .body{width:190px;height:140px;border-radius:14px;}
+.s2-parent .body{display:flex;align-items:center;justify-content:center;}
+.s2-parent .body::before{width:76px;height:22px;top:-15px;left:0;border-radius:10px 10px 0 0;}
+.s2-parent-label{font-family:'Inter',sans-serif;font-weight:900;font-size:34px;color:#fff;}
+.s2-tree{position:absolute;top:590px;left:50%;transform:translateX(-50%);width:780px;height:140px;}
+.s2-children{position:absolute;top:740px;left:0;right:0;display:flex;justify-content:center;gap:50px;}
+.s2-child{text-align:center;}
+.s2-child .folder{display:block;}
+.s2-child .back,.s2-child .body{width:160px;height:120px;border-radius:14px;}
+.s2-child .body{display:flex;align-items:center;justify-content:center;}
+.s2-child .body::before{width:64px;height:20px;top:-13px;left:0;border-radius:10px 10px 0 0;}
+.s2-child-label{font-family:'Inter',sans-serif;font-weight:800;font-size:28px;color:#fff;}
+.s2-docs{margin-top:40px;position:relative;width:130px;height:150px;margin-left:auto;margin-right:auto;}
+.s2-doc{position:absolute;width:110px;height:130px;background:#fff;border-radius:10px;box-shadow:0 4px 12px var(--shadow);display:flex;align-items:center;justify-content:center;font-size:40px;}
+.s2-doc.d1{top:0;left:0;transform:rotate(-3deg);opacity:0.4;}
+.s2-doc.d2{top:4px;left:10px;transform:rotate(2deg);opacity:0.7;}
+.s2-doc.d3{top:10px;left:18px;}
+.s2-cursor{top:1060px;left:235px;}
+.s2-cursor .cursor-label{top:58px;left:4px;}
+
+/* ============ SHARED STACK SLIDES (3,4,5,6) ============ */
+.s-num{position:absolute;top:110px;left:60px;font-family:'Inter',sans-serif;font-weight:900;font-size:82px;color:var(--orange-dark);letter-spacing:-0.02em;}
+.s-sub{position:absolute;top:220px;left:60px;font-family:'Inter',sans-serif;font-style:italic;font-weight:600;font-size:34px;color:var(--text-dark);}
+
+/* ============ SLIDE 3 — FILES ============ */
+.s3-folder{position:absolute;top:340px;left:50%;transform:translateX(-50%);}
+.s3-folder .back,.s3-folder .body{width:920px;height:300px;}
+.s3-folder .body{display:flex;flex-wrap:wrap;gap:20px;padding:54px 44px 40px 44px;align-items:center;justify-content:center;}
+.s3-folder .body::before{width:380px;height:50px;top:-34px;left:0;}
+.s3-chip{background:#fff;padding:14px 26px;border-radius:10px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:22px;color:var(--orange-dark);box-shadow:0 4px 10px rgba(0,0,0,0.08);}
+.s3-teach{position:absolute;top:730px;left:50%;transform:translateX(-50%);width:920px;padding:40px 44px;background:#fff;border:3px solid var(--orange);border-radius:18px;box-shadow:0 10px 24px var(--shadow);}
+.s3-teach h3{font-family:'Inter',sans-serif;font-weight:800;font-size:38px;color:var(--text-dark);margin-bottom:14px;}
+.s3-teach p{font-family:'Inter',sans-serif;font-weight:400;font-size:22px;color:#444;line-height:1.55;}
+
+/* ============ SLIDE 4 — COMMANDS ============ */
+.s4-term{position:absolute;top:330px;left:50%;transform:translateX(-50%);width:960px;height:520px;background:#1E1916;border-radius:18px;border:3px solid var(--orange-dark);overflow:hidden;box-shadow:0 14px 30px var(--shadow);}
+.s4-term-bar{height:50px;background:#2A2320;display:flex;align-items:center;padding:0 24px;gap:9px;position:relative;}
+.s4-dot{width:14px;height:14px;border-radius:50%;}
+.s4-dot.r{background:#FF5F57;}
+.s4-dot.y{background:#FEBC2E;}
+.s4-dot.g{background:#28C840;}
+.s4-term-title{position:absolute;left:50%;transform:translateX(-50%);font-family:'JetBrains Mono',monospace;font-size:16px;color:#888;}
+.s4-term-body{padding:36px 40px;font-family:'JetBrains Mono',monospace;font-weight:400;font-size:23px;color:#fff;line-height:1.9;}
+.s4-term-body .p{color:#7EE787;}
+.s4-term-body .c{color:#6A8A6A;}
+.s4-tag{position:absolute;top:900px;left:0;right:0;text-align:center;font-family:'Inter',sans-serif;font-style:italic;font-weight:600;font-size:30px;color:var(--orange);}
+
+/* ============ SLIDE 5 — MEMORY ============ */
+.s5-stack{position:absolute;top:340px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:24px;}
+.s5-card{width:920px;padding:32px 40px;border-radius:16px;box-shadow:0 10px 24px var(--shadow);}
+.s5-card.c1{background:var(--orange-light);}
+.s5-card.c2{background:var(--orange);}
+.s5-card.c3{background:var(--orange-dark);}
+.s5-card h4{font-family:'Inter',sans-serif;font-weight:800;font-size:30px;color:#fff;margin-bottom:8px;}
+.s5-card p{font-family:'Inter',sans-serif;font-weight:400;font-size:20px;color:#fff;line-height:1.5;opacity:0.95;}
+.s5-tag{position:absolute;bottom:140px;left:0;right:0;text-align:center;font-family:'Inter',sans-serif;font-style:italic;font-weight:600;font-size:28px;color:var(--orange);}
+
+/* ============ SLIDE 6 — TOOLS ============ */
+.s6-grid{position:absolute;top:330px;left:50%;transform:translateX(-50%);display:grid;grid-template-columns:repeat(3,300px);grid-template-rows:repeat(2,280px);gap:18px;}
+.s6-tile{background:#fff;border:3px solid var(--orange);border-radius:18px;padding:26px;box-shadow:0 8px 20px var(--shadow);display:flex;flex-direction:column;}
+.s6-icon{width:66px;height:66px;background:var(--orange);border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:34px;color:#fff;margin-bottom:16px;}
+.s6-name{font-family:'Inter',sans-serif;font-weight:800;font-size:24px;color:var(--text-dark);margin-bottom:10px;line-height:1.2;}
+.s6-desc{font-family:'Inter',sans-serif;font-weight:400;font-size:16px;color:#555;line-height:1.45;}
+.s6-tag{position:absolute;bottom:130px;left:0;right:0;text-align:center;font-family:'Inter',sans-serif;font-style:italic;font-weight:600;font-size:28px;color:var(--orange);}
+</style>
+</head>
+<body>
+
+<!-- ============ SLIDE 1 — COVER ============ -->
+<div class="slide">
+  <div class="chrome"><span class="m">_</span><span>□</span><span>✕</span></div>
+  <h1 class="s1-title">CLAUDE_CODE.md</h1>
+  <div class="folder s1-folder">
+    <div class="back"></div>
+    <div class="body">
+      <div class="s1-agent">Agent</div>
+      <div class="s1-eq">= Files + Commands + Memory<br>+ Tools</div>
+      <div class="s1-rule"></div>
+    </div>
+  </div>
+  <div class="cursor s1-cursor">
+    <svg viewBox="0 0 48 54" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+      <path d="M6 4 L6 40 L14 32 L20 46 L26 44 L20 30 L32 30 Z" fill="#fff" stroke="#000" stroke-width="3"/>
+    </svg>
+    <span class="cursor-label">OPEN</span>
+  </div>
+  <div class="dots">
+    <span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+  </div>
+</div>
+<div class="slide-label">Slide 1 — Cover</div>
+
+<!-- ============ SLIDE 2 — CHATBOT vs AGENT ============ -->
+<div class="slide">
+  <div class="chrome"><span class="m">_</span><span>□</span><span>✕</span></div>
+  <p class="s2-headline">Too many <span class="s2-clown">🤡</span>'s use <strong>Claude Code</strong> like a "<em>chatbot</em>" instead of an "<em>agent</em>"...</p>
+  <div class="folder s2-parent">
+    <div class="back"></div>
+    <div class="body"><span class="s2-parent-label">Agent</span></div>
+  </div>
+  <svg class="s2-tree" viewBox="0 0 780 140" xmlns="http://www.w3.org/2000/svg">
+    <line x1="390" y1="0" x2="390" y2="50" stroke="#D36A3F" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <line x1="60" y1="50" x2="720" y2="50" stroke="#D36A3F" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <line x1="90" y1="50" x2="90" y2="140" stroke="#D36A3F" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <line x1="300" y1="50" x2="300" y2="140" stroke="#D36A3F" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <line x1="510" y1="50" x2="510" y2="140" stroke="#D36A3F" stroke-width="2.5" stroke-dasharray="6 6"/>
+    <line x1="720" y1="50" x2="720" y2="140" stroke="#D36A3F" stroke-width="2.5" stroke-dasharray="6 6"/>
+  </svg>
+  <div class="s2-children">
+    <div class="s2-child">
+      <div class="folder"><div class="back"></div><div class="body"><span class="s2-child-label">Files</span></div></div>
+      <div class="s2-docs">
+        <div class="s2-doc d1"></div>
+        <div class="s2-doc d2"></div>
+        <div class="s2-doc d3" style="color:var(--orange);">☠</div>
+      </div>
+    </div>
+    <div class="s2-child">
+      <div class="folder"><div class="back"></div><div class="body"><span class="s2-child-label">Commands</span></div></div>
+      <div class="s2-docs">
+        <div class="s2-doc d1"></div>
+        <div class="s2-doc d2"></div>
+        <div class="s2-doc d3" style="color:#9B9890;">◎</div>
+      </div>
+    </div>
+    <div class="s2-child">
+      <div class="folder"><div class="back"></div><div class="body"><span class="s2-child-label">Memory</span></div></div>
+      <div class="s2-docs">
+        <div class="s2-doc d1"></div>
+        <div class="s2-doc d2"></div>
+        <div class="s2-doc d3" style="color:#9B9890;font-size:34px;">🧠</div>
+      </div>
+    </div>
+    <div class="s2-child">
+      <div class="folder"><div class="back"></div><div class="body"><span class="s2-child-label">Tools</span></div></div>
+      <div class="s2-docs">
+        <div class="s2-doc d1"></div>
+        <div class="s2-doc d2"></div>
+        <div class="s2-doc d3" style="color:#9B9890;">📡</div>
+      </div>
+    </div>
+  </div>
+  <div class="cursor s2-cursor">
+    <svg viewBox="0 0 48 54" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+      <path d="M6 4 L6 40 L14 32 L20 46 L26 44 L20 30 L32 30 Z" fill="#fff" stroke="#000" stroke-width="3"/>
+    </svg>
+    <span class="cursor-label">OPEN</span>
+  </div>
+  <div class="dots">
+    <span class="dot on"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span>
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+  </div>
+</div>
+<div class="slide-label">Slide 2 — Chatbot vs Agent</div>
+
+<!-- ============ SLIDE 3 — FILES ============ -->
+<div class="slide">
+  <div class="chrome"><span class="m">_</span><span>□</span><span>✕</span></div>
+  <div class="s-num">01. FILES</div>
+  <div class="s-sub">The project's memory palace.</div>
+  <div class="folder s3-folder">
+    <div class="back"></div>
+    <div class="body">
+      <span class="s3-chip">CLAUDE.md</span>
+      <span class="s3-chip">.claude/credentials.md</span>
+      <span class="s3-chip">.claude/agents/cf</span>
+      <span class="s3-chip">src/CLAUDE.md</span>
+      <span class="s3-chip">supabase/CLAUDE.md</span>
+      <span class="s3-chip">cf-workers/CLAUDE.md</span>
+    </div>
+  </div>
+  <div class="s3-teach">
+    <h3>Every folder gets a map.</h3>
+    <p>Claude reads the nearest <strong>CLAUDE.md</strong> before doing anything. Branch rules, deploy targets, cost policies — all declared once, enforced forever. No more "remind me which branch ships?" Ever.</p>
+  </div>
+  <div class="dots">
+    <span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot"></span>
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+  </div>
+</div>
+<div class="slide-label">Slide 3 — Files</div>
+
+<!-- ============ SLIDE 4 — COMMANDS ============ -->
+<div class="slide">
+  <div class="chrome"><span class="m">_</span><span>□</span><span>✕</span></div>
+  <div class="s-num">02. COMMANDS</div>
+  <div class="s-sub">Slash your way to superpowers.</div>
+  <div class="s4-term">
+    <div class="s4-term-bar">
+      <div class="s4-dot r"></div><div class="s4-dot y"></div><div class="s4-dot g"></div>
+      <div class="s4-term-title">claude — zsh — 80×24</div>
+    </div>
+    <div class="s4-term-body">
+      <div><span class="p">$</span> /review &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="c"># run code review pass</span></div>
+      <div><span class="p">$</span> /security-review &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="c"># scan for vulns</span></div>
+      <div><span class="p">$</span> /cfgen "build carousel" &nbsp;<span class="c"># delegate to workers ai</span></div>
+      <div><span class="p">$</span> /loop 5m /babysit-prs &nbsp;&nbsp;&nbsp;<span class="c"># recurring task</span></div>
+      <div><span class="p">$</span> /shape &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;<span class="c"># plan before code</span></div>
+    </div>
+  </div>
+  <div class="s4-tag">Your shortcuts become your workflow.</div>
+  <div class="dots">
+    <span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span>
+    <span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+  </div>
+</div>
+<div class="slide-label">Slide 4 — Commands</div>
+
+<!-- ============ SLIDE 5 — MEMORY ============ -->
+<div class="slide">
+  <div class="chrome"><span class="m">_</span><span>□</span><span>✕</span></div>
+  <div class="s-num">03. MEMORY</div>
+  <div class="s-sub">Context that survives the session.</div>
+  <div class="s5-stack">
+    <div class="s5-card c1"><h4>Session Memory</h4><p>Short-term working context. Summarised on compaction. Exists only for the current run.</p></div>
+    <div class="s5-card c2"><h4>Project Memory (CLAUDE.md)</h4><p>Persistent rules, branch policies, delegation contracts. Reloaded every session.</p></div>
+    <div class="s5-card c3"><h4>Global Memory (~/.claude)</h4><p>Credentials, skills, agents, keybindings. Travels with you, not the project.</p></div>
+  </div>
+  <div class="s5-tag">Three layers. Nothing gets forgotten.</div>
+  <div class="dots">
+    <span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span>
+    <span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+  </div>
+</div>
+<div class="slide-label">Slide 5 — Memory</div>
+
+<!-- ============ SLIDE 6 — TOOLS ============ -->
+<div class="slide">
+  <div class="chrome"><span class="m">_</span><span>□</span><span>✕</span></div>
+  <div class="s-num">04. TOOLS</div>
+  <div class="s-sub">Claude with hands.</div>
+  <div class="s6-grid">
+    <div class="s6-tile"><div class="s6-icon">📝</div><div class="s6-name">Read / Edit / Write</div><div class="s6-desc">Direct file ops, surgical and diff-friendly.</div></div>
+    <div class="s6-tile"><div class="s6-icon">⚡</div><div class="s6-name">Bash</div><div class="s6-desc">Shell with timeouts, backgrounding, hooks.</div></div>
+    <div class="s6-tile"><div class="s6-icon">🔍</div><div class="s6-name">Grep / Glob</div><div class="s6-desc">Fast codebase navigation at scale.</div></div>
+    <div class="s6-tile"><div class="s6-icon">🧠</div><div class="s6-name">Skills</div><div class="s6-desc">Loaded on demand. Design systems, style guides.</div></div>
+    <div class="s6-tile"><div class="s6-icon">🤝</div><div class="s6-name">MCP</div><div class="s6-desc">GitHub, Supabase, Linear — first-class tools.</div></div>
+    <div class="s6-tile"><div class="s6-icon">🛰</div><div class="s6-name">Sub-agents</div><div class="s6-desc">Explore, Plan, delegate. Parallel work.</div></div>
+  </div>
+  <div class="s6-tag">Not a chatbot. A teammate with a toolbelt.</div>
+  <div class="dots">
+    <span class="dot on"></span><span class="dot on"></span><span class="dot on"></span><span class="dot on"></span>
+    <span class="dot on"></span><span class="dot on"></span><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+  </div>
+</div>
+<div class="slide-label">Slide 6 — Tools</div>
+
+</body>
+</html>
