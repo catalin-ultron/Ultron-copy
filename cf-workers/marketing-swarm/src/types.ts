@@ -7,8 +7,11 @@ interface Env {
   AI: Ai;
   DESIGN_ASSETS: R2Bucket;
   CONTENT_FACTORY: R2Bucket;
+  KNOWLEDGE: D1Database;
   STUDIO_ENDPOINT?: string;
   STUDIO_AUTH?: string;
+  SLIDE_WIDTH?: string;
+  SLIDE_HEIGHT?: string;
 }
 
 // ============================================================

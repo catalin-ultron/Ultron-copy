@@ -11,6 +11,11 @@ bucket_name = "ultron-design-assets"
 binding = "CONTENT_FACTORY"
 bucket_name = "ultron-content-factory"
 
+[[d1_databases]]
+binding = "KNOWLEDGE"
+database_name = "ultron-swarm-knowledge"
+database_id = "baa71bd5-5cc6-4b57-8f51-70cd8c99e549"
+
 [ai]
 binding = "AI"
 
