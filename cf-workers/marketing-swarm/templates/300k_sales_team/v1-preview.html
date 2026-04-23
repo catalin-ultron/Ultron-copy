@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>$300K Sales Team — v1 Carousel Preview</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700&display=swap');
+
+:root{
+  --bg:#0F0D0C; --card:#1A1816; --card-hi:#22201E; --border:#2A2825;
+  --orange:#E8623A; --orange-dim:#C54D27; --orange-light:#F08A63;
+  --text:#FAFAF8; --text-dim:#8A8580; --text-faint:#5A544F;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#000;display:flex;flex-direction:column;align-items:center;padding:40px;gap:24px;font-family:'Inter',sans-serif;}
+.slide{width:1080px;height:1350px;background:var(--bg);position:relative;overflow:hidden;flex-shrink:0;
+  background-image:radial-gradient(circle at 1px 1px, rgba(255,255,255,0.05) 1px, transparent 0);
+  background-size:22px 22px;}
+.slide-label{font-size:14px;color:#888;margin-top:-8px;margin-bottom:12px;}
+
+/* shared card */
+.card{background:var(--card);border:1px solid var(--border);border-radius:28px;padding:40px 48px;position:relative;}
+.card-hi{background:var(--card-hi);}
+
+/* page progress bar bottom */
+.progress{position:absolute;bottom:0;left:0;right:0;height:6px;background:var(--card);}
+.progress-fill{position:absolute;top:0;left:0;bottom:0;background:var(--orange);}
+
+/* icon helper */
+.ico{width:28px;height:28px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block;}
+.ico-sm{width:20px;height:20px;}
+.ico-lg{width:40px;height:40px;}
+
+/* pill */
+.pill{display:inline-flex;align-items:center;gap:10px;padding:12px 22px;border:1.5px solid var(--orange);color:var(--orange);border-radius:999px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:16px;letter-spacing:0.08em;text-transform:uppercase;background:transparent;}
+
+/* numbered step */
+.step-num{width:44px;height:44px;border:1.5px solid var(--orange);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--orange);font-family:'Inter',sans-serif;font-weight:700;font-size:20px;margin:0 auto 18px;}
+
+/* ============ SLIDE 1 — COVER ============ */
+.s1-top{position:absolute;top:70px;left:70px;right:70px;padding:52px 60px;text-align:center;}
+.s1-top h1{font-family:'Inter',sans-serif;font-weight:800;font-size:62px;color:var(--text);line-height:1.12;letter-spacing:-0.01em;}
+.s1-top h1 .orange{color:var(--orange);font-weight:900;}
+.s1-hero{position:absolute;top:480px;left:0;right:0;display:flex;align-items:center;justify-content:center;height:420px;}
+.s1-logo{font-family:'JetBrains Mono',monospace;font-weight:700;font-size:128px;color:var(--orange);letter-spacing:0.06em;line-height:1;text-align:center;
+  text-shadow:0 0 40px rgba(232,98,58,0.3);filter:drop-shadow(0 0 2px rgba(232,98,58,0.6));}
+.s1-ring{position:absolute;top:0;left:50%;transform:translateX(-50%);width:520px;height:520px;border-radius:50%;
+  border:1px dashed rgba(232,98,58,0.15);
+  box-shadow:inset 0 0 0 60px transparent, inset 0 0 80px rgba(232,98,58,0.08);}
+.s1-ring::before,.s1-ring::after{content:'';position:absolute;inset:40px;border-radius:50%;border:1px dashed rgba(232,98,58,0.12);}
+.s1-ring::after{inset:100px;border-color:rgba(232,98,58,0.18);}
+.s1-bot{position:absolute;bottom:100px;left:70px;right:70px;padding:40px 60px;text-align:center;}
+.s1-bot p{font-family:'Inter',sans-serif;font-weight:600;font-size:32px;color:var(--text);line-height:1.3;}
+.s1-bot .orange{color:var(--orange);font-weight:700;}
+.s1-bot small{display:block;margin-top:14px;font-family:'Inter',sans-serif;font-style:italic;font-weight:500;font-size:18px;color:var(--text-dim);}
+
+/* ============ SHARED STEP SLIDES (2–6) ============ */
+.sx-head{position:absolute;top:80px;left:70px;right:70px;padding:50px 60px;text-align:center;}
+.sx-head h2{font-family:'Inter',sans-serif;font-weight:800;font-size:60px;color:var(--text);line-height:1.12;letter-spacing:-0.01em;}
+.sx-head h2 .orange{color:var(--orange);font-weight:900;}
+.sx-steps{position:absolute;top:410px;left:70px;right:70px;display:flex;flex-direction:column;gap:22px;}
+.sx-step{padding:30px 44px;text-align:center;}
+.sx-step h3{font-family:'Inter',sans-serif;font-weight:700;font-size:28px;color:var(--text);margin-bottom:10px;}
+.sx-step p{font-family:'Inter',sans-serif;font-weight:400;font-size:19px;color:var(--text-dim);line-height:1.45;}
+.sx-pills{position:absolute;bottom:140px;left:0;right:0;display:flex;gap:16px;justify-content:center;flex-wrap:wrap;padding:0 70px;}
+
+/* ============ SLIDE 7 — CTA ============ */
+.s7-wrap{position:absolute;inset:70px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:40px;}
+.s7-wrap h2{font-family:'Inter',sans-serif;font-weight:800;font-size:72px;color:var(--text);line-height:1.1;letter-spacing:-0.02em;}
+.s7-wrap h2 .orange{color:var(--orange);font-weight:900;}
+.s7-wrap p{font-family:'Inter',sans-serif;font-weight:500;font-size:26px;color:var(--text-dim);line-height:1.5;max-width:800px;}
+.s7-cta{display:inline-flex;align-items:center;gap:14px;padding:22px 40px;background:var(--orange);color:#0F0D0C;border-radius:999px;font-family:'Inter',sans-serif;font-weight:800;font-size:24px;box-shadow:0 0 60px rgba(232,98,58,0.3);}
+.s7-stack{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;max-width:900px;}
+</style>
+</head>
+<body>
+
+<!-- ============ SLIDE 1 — COVER ============ -->
+<div class="slide">
+  <div class="card s1-top">
+    <h1>I replaced a<br><span class="orange">$300K Sales Team</span><br>with Claude Code</h1>
+  </div>
+  <div class="s1-hero">
+    <div class="s1-ring"></div>
+    <div class="s1-logo">CLAUDE<br>CODE</div>
+  </div>
+  <div class="card s1-bot">
+    <p>Here's the <span class="orange">exact system,</span> step by step →</p>
+    <small>(free breakdown included)</small>
+  </div>
+  <div class="progress"><div class="progress-fill" style="width:14.28%"></div></div>
+</div>
+<div class="slide-label">Slide 1 — Cover</div>
+
+<!-- ============ SLIDE 2 — PROSPECT LIST ============ -->
+<div class="slide">
+  <div class="card sx-head">
+    <h2>Claude builds your<br><span class="orange">prospect list</span> for you</h2>
+  </div>
+  <div class="sx-steps">
+    <div class="card sx-step">
+      <div class="step-num">1</div>
+      <h3>Describe your ICP in plain English</h3>
+      <p>Claude streams Apollo filters + Exa queries in real-time via OpenRouter</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">2</div>
+      <h3>Apollo API runs the search automatically</h3>
+      <p>Companies normalised and stored in your DB — no manual list building</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">3</div>
+      <h3>Contacts enriched + verified</h3>
+      <p>Apollo person search + Hunter → merged, deduped, stored</p>
+    </div>
+  </div>
+  <div class="sx-pills">
+    <span class="pill">OpenRouter</span>
+    <span class="pill">Apollo</span>
+    <span class="pill">Hunter</span>
+    <span class="pill">DB</span>
+  </div>
+  <div class="progress"><div class="progress-fill" style="width:28.57%"></div></div>
+</div>
+<div class="slide-label">Slide 2 — Prospect List</div>
+
+<!-- ============ SLIDE 3 — RESEARCH ============ -->
+<div class="slide">
+  <div class="card sx-head">
+    <h2>Deep <span class="orange">prospect research</span><br>runs on autopilot</h2>
+  </div>
+  <div class="sx-steps">
+    <div class="card sx-step">
+      <div class="step-num">1</div>
+      <h3>Firmographic intel from 20+ sources</h3>
+      <p>Revenue, headcount, tech stack, funding stage — stitched into one profile</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">2</div>
+      <h3>Trigger events detected in real-time</h3>
+      <p>Funding rounds, hiring spikes, product launches — fed to the outreach layer</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">3</div>
+      <h3>Decision-makers mapped</h3>
+      <p>LinkedIn + Apollo → verified role, seniority, tenure, reports-to</p>
+    </div>
+  </div>
+  <div class="sx-pills">
+    <span class="pill">Apify</span>
+    <span class="pill">Specter</span>
+    <span class="pill">LinkedIn</span>
+    <span class="pill">Apollo</span>
+  </div>
+  <div class="progress"><div class="progress-fill" style="width:42.85%"></div></div>
+</div>
+<div class="slide-label">Slide 3 — Research</div>
+
+<!-- ============ SLIDE 4 — PERSONALIZATION ============ -->
+<div class="slide">
+  <div class="card sx-head">
+    <h2>Claude writes <span class="orange">every email</span><br>from scratch</h2>
+  </div>
+  <div class="sx-steps">
+    <div class="card sx-step">
+      <div class="step-num">1</div>
+      <h3>Hook generated from a real signal</h3>
+      <p>Claude picks the strongest trigger event and writes the cold open around it</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">2</div>
+      <h3>Offer framed to the specific role</h3>
+      <p>CFO copy, VP Eng copy, CMO copy — same product, three different pitches</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">3</div>
+      <h3>Sonnet for first-touch, Haiku for follow-ups</h3>
+      <p>Quality on the open, cost on the volume — model routed per step</p>
+    </div>
+  </div>
+  <div class="sx-pills">
+    <span class="pill">Sonnet 4.6</span>
+    <span class="pill">Haiku 4.5</span>
+    <span class="pill">OpenRouter</span>
+  </div>
+  <div class="progress"><div class="progress-fill" style="width:57.14%"></div></div>
+</div>
+<div class="slide-label">Slide 4 — Personalization</div>
+
+<!-- ============ SLIDE 5 — DELIVERY ============ -->
+<div class="slide">
+  <div class="card sx-head">
+    <h2>A cron worker sends<br><span class="orange">every email for you</span></h2>
+  </div>
+  <div class="sx-steps">
+    <div class="card sx-step">
+      <div class="step-num">1</div>
+      <h3>Multi-domain, multi-sender rotation</h3>
+      <p>12 senders across 3 domains — warmed, staggered, never flagged</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">2</div>
+      <h3>Cloudflare cron fires every 5 minutes</h3>
+      <p>Reads the queue, picks the next sender, sends via Composio Gmail OAuth</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">3</div>
+      <h3>Reply detected → sequence auto-exits</h3>
+      <p>Inbox webhook triggers stop-rule before the next step fires</p>
+    </div>
+  </div>
+  <div class="sx-pills">
+    <span class="pill">CF Worker</span>
+    <span class="pill">Composio</span>
+    <span class="pill">Gmail</span>
+    <span class="pill">Outlook</span>
+  </div>
+  <div class="progress"><div class="progress-fill" style="width:71.42%"></div></div>
+</div>
+<div class="slide-label">Slide 5 — Delivery</div>
+
+<!-- ============ SLIDE 6 — CRM + ANALYTICS ============ -->
+<div class="slide">
+  <div class="card sx-head">
+    <h2>Your <span class="orange">CRM updates itself</span><br>in real time</h2>
+  </div>
+  <div class="sx-steps">
+    <div class="card sx-step">
+      <div class="step-num">1</div>
+      <h3>Every touch lands in Supabase</h3>
+      <p>Sent, opened, replied, booked — one row per event, queryable forever</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">2</div>
+      <h3>Lead score computed on every signal</h3>
+      <p>Reply + booked call = hot. Opens + clicks = warm. Nothing = culled automatically</p>
+    </div>
+    <div class="card sx-step">
+      <div class="step-num">3</div>
+      <h3>Dashboard shows pipeline velocity live</h3>
+      <p>Stage conversions, stuck deals, forecasted revenue — updated per webhook</p>
+    </div>
+  </div>
+  <div class="sx-pills">
+    <span class="pill">Supabase</span>
+    <span class="pill">Stripe</span>
+    <span class="pill">Webhooks</span>
+  </div>
+  <div class="progress"><div class="progress-fill" style="width:85.71%"></div></div>
+</div>
+<div class="slide-label">Slide 6 — CRM &amp; Analytics</div>
+
+<!-- ============ SLIDE 7 — CTA ============ -->
+<div class="slide">
+  <div class="s7-wrap">
+    <h2>One engineer.<br><span class="orange">Zero SDRs.</span><br>$300K saved.</h2>
+    <p>The full stack — prospecting, enrichment, writing, sending, tracking — runs on Claude Code + a Cloudflare Worker.</p>
+    <div class="s7-stack">
+      <span class="pill">Claude Code</span>
+      <span class="pill">Apollo</span>
+      <span class="pill">Hunter</span>
+      <span class="pill">Apify</span>
+      <span class="pill">Composio</span>
+      <span class="pill">CF Worker</span>
+      <span class="pill">Supabase</span>
+    </div>
+    <a class="s7-cta">
+      <svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg>
+      Steal the playbook
+    </a>
+  </div>
+  <div class="progress"><div class="progress-fill" style="width:100%"></div></div>
+</div>
+<div class="slide-label">Slide 7 — CTA</div>
+
+</body>
+</html>
