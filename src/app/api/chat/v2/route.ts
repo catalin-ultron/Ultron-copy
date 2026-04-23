@@ -13,9 +13,8 @@ export const fetchCache = 'force-no-store';
  */
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { CHAT_TOOLS, executeToolFull, getToolStatusLabel, buildIntegrationStatusBlock } from "@/lib/chat-tools";
+import { CHAT_TOOLS, executeToolFull, getToolStatusLabel, buildIntegrationStatusBlock, toolPassesConnectionGate } from "@/lib/chat-tools";
 import { getMcpTools, isMcpTool, executeMcpTool, getMcpToolStatusLabel } from "@/lib/mcp-client";
-import { TOOL_REQUIRES_TOOLKIT, providerToToolkit, type ComposioToolkit } from "@/lib/composio";
 import type { ToolContext } from "@/lib/chat-tools";
 import type { SkillProgressCallback } from "@/lib/skills/engine";
 import { getCanvasSchema } from "@/lib/canvas-schemas";
@@ -904,20 +903,22 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
     const mcpTools = useTools ? await getMcpTools(mcpCtx) : [];
     const rawAllTools = useTools ? [...toAnthropicTools(), ...mcpTools] : [];
 
-    // ── Connected-only gating (drop Composio-backed tools when the toolkit
-    //    isn't connected for this user) ────────────────────────────────
-    const connectedToolkits = new Set<ComposioToolkit>();
-    for (const integ of connectedIntegrations) {
-      const tk = providerToToolkit(integ.provider);
-      if (tk) connectedToolkits.add(tk);
-    }
-    const allTools = rawAllTools.filter((tool) => {
-      const required = TOOL_REQUIRES_TOOLKIT[tool.name];
-      if (!required) return true; // tool isn't Composio-gated
-      return connectedToolkits.has(required);
-    });
+    // ── Universal connected-only gate (Layer B) ─────────────────────────
+    // Builds a set of active providers from the DB and drops any tool whose
+    // required integration isn't present. Covers Composio toolkits + direct
+    // API/OAuth integrations uniformly. Ultron-native tools (null in the map)
+    // always pass. Unknown tools (MCP, future additions) also pass.
+    const connectedProviders = new Set<string>(
+      connectedIntegrations.map((i) => i.provider as string)
+    );
+    const allTools = rawAllTools.filter((tool) =>
+      toolPassesConnectionGate(tool.name, connectedProviders)
+    );
     if (allTools.length < rawAllTools.length) {
-      console.log(`[Chat v2] Connected-only gate: ${rawAllTools.length - allTools.length} tools dropped (connected toolkits: ${Array.from(connectedToolkits).join(",") || "none"})`);
+      console.log(
+        `[Chat v2] Connection gate: ${rawAllTools.length - allTools.length} tools dropped ` +
+        `(connected: ${Array.from(connectedProviders).sort().join(",") || "none"})`
+      );
     }
 
     // ── Smart tool filtering (A+C approach) ────────────────────────────

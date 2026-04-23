@@ -16,7 +16,7 @@ import { getToolDefinitions, executeTool } from "./tools";
 import { SYSTEM_TOOLS } from "./types";
 import type { ToolName, SessionContext } from "./types";
 import { createClient } from "@supabase/supabase-js";
-import { buildIntegrationStatusBlock } from "@/lib/chat-tools";
+import { buildIntegrationStatusBlock, toolPassesConnectionGate } from "@/lib/chat-tools";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -300,9 +300,39 @@ async function _executeSkill(
     integrationStatus,
   ].join("");
 
-  const allToolNames: ToolName[] = Array.from(
+  const requestedToolNames: ToolName[] = Array.from(
     new Set([...skill.tools, ...SYSTEM_TOOLS])
   );
+
+  // Layer B: drop integration-dependent tools for providers the user hasn't
+  // connected. Keeps skills from wasting turns firing send_email /
+  // notion_action / enrich_lead against unconnected providers.
+  let connectedProviders = new Set<string>();
+  try {
+    const adminDbForGate = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+    const { data: rows } = await adminDbForGate
+      .from("integrations")
+      .select("provider")
+      .eq("user_id", userId)
+      .eq("status", "active");
+    connectedProviders = new Set((rows || []).map((r) => r.provider as string));
+  } catch (err) {
+    console.warn("[Skill Engine] connection gate read failed:", err instanceof Error ? err.message : String(err));
+  }
+  const allToolNames: ToolName[] = requestedToolNames.filter((name) =>
+    toolPassesConnectionGate(name, connectedProviders)
+  );
+  const dropped = requestedToolNames.length - allToolNames.length;
+  if (dropped > 0) {
+    console.log(
+      `[Skill Engine] ${skill.id}: dropped ${dropped} tools (unconnected providers); ` +
+      `${allToolNames.length}/${requestedToolNames.length} retained`
+    );
+  }
+
   const tools = getToolDefinitions(allToolNames);
 
   let userMessage = `OBJECTIVE: ${objective}`;

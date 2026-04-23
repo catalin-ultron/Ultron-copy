@@ -4558,6 +4558,124 @@ async function getIntegrationKey(
 }
 
 /**
+ * Canonical map of tool name → required user-level integration provider.
+ * - `null` means Ultron-native / platform-level — always loads, no user gate.
+ * - Any non-null value must match an `integrations.provider` row with
+ *   `status = "active"` for the tool to be exposed to the model.
+ * Tools NOT in this map pass through permissively (unknown = safe default).
+ *
+ * This is the single source of truth for connected-only gating. Used by
+ * chat/v2/route.ts AND skills/engine.ts to filter tool surfaces consistently.
+ */
+export const TOOL_INTEGRATION_MAP: Record<string, string | null> = {
+  // ── Ultron-native (always load — no integration gate) ──
+  web_search: null, web_search_multiple: null, search_memories: null,
+  run_skill: null, run_mission: null, lookup_leads: null,
+  get_company_profile: null, get_tasks: null, get_pipeline_stats: null,
+  calculate: null, scrape_website: null, browser_action: null,
+  verify_email: null, generate_document: null, complex_execution: null,
+  code_task: null, research_task: null, data_task: null,
+  multi_agent_task: null, deploy_task: null,
+  ask_clarification: null,
+  brain_search_files: null, brain_list_files: null,
+  brain_reprocess_file: null, brain_manage_notes: null,
+  share_create: null, share_list: null, share_revoke: null, share_stats: null,
+  email_groups_manage: null, email_automation_history: null,
+  email_pending_actions: null, outreach_pipeline: null,
+  fundraising_outreach: null, linkedin_prospector: null,
+  twitter_angel_scraper: null, email_finder: null,
+  check_fundraising_job: null,
+  gemma_repurpose_content: null, gemma_draft_reply: null, gemma_meeting_brief: null,
+  crm_save_lead: null, crm_log_activity: null, crm_manage_tasks: null,
+  crm_email_sequences: null, show_sequence_builder: null,
+  crm_segments: null, crm_workflows: null, crm_deduplicate: null,
+  crm_pipeline_velocity: null, crm_manage_deals: null,
+  crm_manage_agreements: null,
+  content_create_post: null, content_list_posts: null,
+  content_update_post: null, content_delete_post: null,
+  content_get_analytics: null, content_get_calendar: null,
+  content_list_accounts: null, content_create_automation: null,
+  content_list_automations: null,
+  // Skill-registry-only names (gated identically when used inside a skill)
+  save_memory: null, save_lead: null, save_content: null,
+  update_lead: null, create_task: null, update_task: null,
+  log_activity: null, scrape_url: null, search_memory: null,
+  render_slides: null, create_event: null,
+
+  // ── Apollo (user-level API key) ──
+  enrich_lead: "apollo",
+  search_people: "apollo",
+  search_companies: "apollo",
+
+  // ── Gmail / Outlook (email) ──
+  gmail_send_email: "gmail", gmail_read_emails: "gmail",
+  send_email: "gmail", // skill-registry name, same gate
+  outlook_action: "outlook",
+
+  // ── Google Calendar ──
+  gcal_list_events: "google_calendar",
+  gcal_create_event: "google_calendar",
+  gcal_delete_event: "google_calendar",
+
+  // ── Reddit ──
+  search_reddit: "reddit", get_subreddit_posts: "reddit",
+  get_reddit_comments: "reddit", scrape_reddit: "reddit",
+  reddit_submit_post: "reddit", reddit_comment_on_post: "reddit",
+
+  // ── Brevo ──
+  brevo_send_email: "brevo", send_brevo_email: "brevo",
+  brevo_manage_domain: "brevo", brevo_dns_setup: "brevo",
+
+  // ── HubSpot ──
+  hubspot_search_contacts: "hubspot",
+  hubspot_list_deals: "hubspot",
+  hubspot_create_contact: "hubspot",
+
+  // ── Slack ──
+  slack_send_message: "slack",
+  slack_list_channels: "slack",
+  slack_search_messages: "slack",
+
+  // ── Stripe ──
+  stripe_list_customers: "stripe", stripe_list_payments: "stripe",
+  stripe_list_subscriptions: "stripe", stripe_create_payment_link: "stripe",
+  stripe_create_invoice: "stripe", stripe_create_subscription: "stripe",
+  stripe_revenue_metrics: "stripe",
+
+  // ── Calendly ──
+  calendly_list_event_types: "calendly",
+  calendly_list_events: "calendly",
+  calendly_get_event_details: "calendly",
+  calendly_create_link: "calendly",
+  calendly_cancel_event: "calendly",
+
+  // ── Batch-3 Composio toolkits ──
+  google_drive_action: "google_drive",
+  google_sheets_action: "google_sheets",
+  google_docs_action: "google_docs",
+  google_analytics_action: "google_analytics",
+  google_meet_action: "google_meet",
+  zoom_action: "zoom",
+  microsoft_teams_action: "microsoft_teams",
+  notion_action: "notion",
+};
+
+/**
+ * Given a set of active integration providers for this user, decide whether a
+ * tool should be loaded. Unknown tools (not in the map, e.g. MCP dynamic
+ * tools, future additions) pass through — safe default.
+ */
+export function toolPassesConnectionGate(
+  toolName: string,
+  connectedProviders: Set<string>
+): boolean {
+  if (!(toolName in TOOL_INTEGRATION_MAP)) return true;
+  const required = TOOL_INTEGRATION_MAP[toolName];
+  if (required === null) return true;
+  return connectedProviders.has(required);
+}
+
+/**
  * Pre-flight check: verifies the named integration is still active in the DB.
  * Used by executors as a defense-in-depth guard — when the connection is live
  * the filter has already passed the tool through; this catches mid-conversation
