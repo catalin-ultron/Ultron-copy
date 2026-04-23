@@ -240,7 +240,7 @@ export default function Collaboration() {
             </p>
 
             <a
-              href='/login'
+              href='https://app.51ultron.com/login'
               target='_blank'
               rel='noopener noreferrer'
               className='group/cta mt-3 inline-flex h-[32px] cursor-none items-center gap-1.5 rounded-[5px] border border-white bg-white px-2.5 font-[430] font-season text-black text-sm transition-colors hover:border-[#E0E0E0] hover:bg-[#E0E0E0]'

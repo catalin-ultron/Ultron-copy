@@ -14,7 +14,7 @@ export default function Hero() {
           <img src='/newlogo.png' alt='Ultron' width={36} height={36} className='h-[36px] w-[36px] rounded-md' />
         </a>
         <a
-          href='/login'
+          href='https://app.51ultron.com/login'
           className='inline-flex h-[36px] items-center rounded-full border border-white/60 px-5 font-season text-[12px] font-medium uppercase tracking-[0.15em] text-white transition-colors hover:bg-white/10'
         >
           Try Ultron

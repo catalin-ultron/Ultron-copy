@@ -98,7 +98,7 @@ export function FooterCTA() {
             Docs
           </a>
           <a
-            href='/signup'
+            href='https://app.51ultron.com/signup'
             target='_blank'
             rel='noopener noreferrer'
             className={`${CTA_BUTTON} gap-2 border-white bg-white text-black transition-colors hover:border-[#E0E0E0] hover:bg-[#E0E0E0]`}

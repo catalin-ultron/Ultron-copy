@@ -87,15 +87,18 @@ export async function GET(request: Request) {
     // can detect Composio-backed connections to route posts correctly.
     const CHANNEL_PROVIDERS = new Set(["instagram", "facebook", "youtube"]);
     if (CHANNEL_PROVIDERS.has(provider)) {
+      // social_accounts unique index is on (user_id, provider, provider_account_id).
+      // Use the sentinel "composio" so reconnects update the same row instead
+      // of inserting duplicates.
       const { error: saErr } = await db.from("social_accounts").upsert({
         user_id: profile.id,
         provider,
-        provider_account_id: `composio:${connectedAccountId}`,
+        provider_account_id: "composio",
         access_token: `composio:${connectedAccountId}`,
         status: "active",
         metadata,
         updated_at: new Date().toISOString(),
-      }, { onConflict: "user_id,provider" });
+      }, { onConflict: "user_id,provider,provider_account_id" });
       if (saErr) {
         console.error("[Composio Callback] social_accounts upsert failed:", saErr.message);
       }
