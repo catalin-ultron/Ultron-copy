@@ -4666,9 +4666,9 @@ export const TOOL_INTEGRATION_MAP: Record<string, string | null> = {
   get_reddit_comments: "reddit", scrape_reddit: "reddit",
   reddit_submit_post: "reddit", reddit_comment_on_post: "reddit",
 
-  // ── Brevo ──
-  brevo_send_email: "brevo", send_brevo_email: "brevo",
-  brevo_manage_domain: "brevo", brevo_dns_setup: "brevo",
+  // ── Brevo ── platform-level credential (process.env.BREVO_API_KEY); never gated.
+  brevo_send_email: null, send_brevo_email: null,
+  brevo_manage_domain: null, brevo_dns_setup: null,
 
   // ── HubSpot ──
   hubspot_search_contacts: "hubspot",
