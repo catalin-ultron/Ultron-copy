@@ -943,7 +943,7 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
 
     // Category → tool names mapping for context-based inclusion
     const TOOL_CATEGORIES: Record<string, string[]> = {
-      email: ["gmail_send_email", "gmail_read_emails", "brevo_send_email", "brevo_manage_domain", "brevo_dns_setup"],
+      email: ["gmail_send_email", "gmail_read_emails", "brevo_send_email", "brevo_manage_domain", "brevo_dns_setup", "outlook_action"],
       crm: ["crm_save_lead", "crm_log_activity", "crm_manage_tasks", "crm_email_sequences", "show_sequence_builder", "crm_segments", "crm_workflows", "crm_deduplicate", "crm_pipeline_velocity", "crm_manage_deals", "crm_manage_agreements", "enrich_lead", "search_people", "search_companies", "outreach_pipeline"],
       social: ["content_create_post", "content_list_posts", "content_update_post", "content_delete_post", "content_get_analytics", "content_get_calendar", "content_list_accounts", "content_create_automation", "content_list_automations", "search_reddit", "get_subreddit_posts", "get_reddit_comments", "scrape_reddit", "reddit_submit_post", "reddit_comment_on_post"],
       stripe: ["stripe_list_customers", "stripe_list_payments", "stripe_list_subscriptions", "stripe_create_payment_link", "stripe_create_invoice", "stripe_create_subscription", "stripe_revenue_metrics"],
@@ -951,13 +951,16 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       hubspot: ["hubspot_search_contacts", "hubspot_list_deals", "hubspot_create_contact"],
       n8n: ["n8n_list_workflows", "n8n_trigger_workflow", "n8n_manage_workflow", "n8n_get_executions"],
       calendar: ["calendly_list_event_types", "calendly_list_events", "calendly_get_event_details", "calendly_create_link", "calendly_cancel_event", "gcal_list_events", "gcal_create_event", "gcal_delete_event"],
+      meetings: ["google_meet_action", "zoom_action", "microsoft_teams_action"],
+      files: ["google_drive_action", "google_sheets_action", "google_docs_action"],
+      analytics: ["google_analytics_action"],
       notion: ["notion_action"],
       fundraising: ["fundraising_outreach", "linkedin_prospector", "twitter_angel_scraper", "email_finder", "check_fundraising_job"],
     };
 
     // Category trigger keywords — if message contains any, include that category
     const CATEGORY_TRIGGERS: Record<string, RegExp> = {
-      email: /email|gmail|send.*message|outreach|cold.*email|newsletter|brevo|inbox|compose/i,
+      email: /email|gmail|outlook|send.*message|outreach|cold.*email|newsletter|brevo|inbox|compose/i,
       crm: /crm|lead|pipeline|deal|contact|prospect|enrich|segment|sequence|deduplic|agreement|contract|e[- ]?sign|signer|nda|msa|proposal|quote|outreach|campaign|dossier|icp/i,
       social: /post|content|social|linkedin|twitter|instagram|reddit|blog|calendar.*content|schedul.*post|automat/i,
       stripe: /stripe|payment|invoice|subscription|revenue|billing|customer.*charge|mrr/i,
@@ -965,6 +968,9 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       hubspot: /hubspot|hub.*spot/i,
       n8n: /n8n|workflow|automat(?!.*content)|trigger.*workflow/i,
       calendar: /calendly|calendar|event|meeting|schedule(?!.*post)|booking|gcal|google.*cal/i,
+      meetings: /zoom|teams|google.*meet|\bmeet\b|video.*call|conference|webinar|recording|transcript/i,
+      files: /drive|sheet|spreadsheet|google.*doc|docs|file|upload|download|folder/i,
+      analytics: /analytics|ga4|traffic|conversion.*rate|bounce.*rate|session|page.*view|audience/i,
       notion: /notion|wiki|page.*note|database.*notion/i,
       fundraising: /fundrais|investor|angel.*investor|raise.*round|seed.*round|series.*[abc]|vc\b|venture.*capital|pitch.*deck|linkedin.*prospect|twitter.*angel|find.*investor|investor.*outreach|capital.*raise|email.finder|enrich.*email|email.*enrich/i,
     };

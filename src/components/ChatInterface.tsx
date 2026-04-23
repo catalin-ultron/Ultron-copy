@@ -79,7 +79,15 @@ const INTEGRATIONS: {
   // ── Connect required ──────────────────────────────────────────────────────
   { id: "github",          label: "GitHub",         logo: "/github.png",       authType: "oauth" },
   { id: "gmail",           label: "Gmail",          logo: "/gmail.png",        authType: "oauth" },
+  { id: "outlook",         label: "Outlook",        logo: "/outlook.svg",      authType: "oauth" },
   { id: "google_calendar", label: "Google Calendar",logo: "/g-calendar.png",   authType: "oauth" },
+  { id: "google_drive",    label: "Google Drive",   logo: "/g-drive.svg",      authType: "oauth" },
+  { id: "google_sheets",   label: "Google Sheets",  logo: "/g-sheets.svg",     authType: "oauth" },
+  { id: "google_docs",     label: "Google Docs",    logo: "/g-docs.svg",       authType: "oauth" },
+  { id: "google_analytics",label: "Google Analytics",logo:"/g-analytics.svg",  authType: "oauth" },
+  { id: "google_meet",     label: "Google Meet",    logo: "/g-meet.svg",       authType: "oauth" },
+  { id: "zoom",            label: "Zoom",           logo: "/zoom.svg",         authType: "oauth" },
+  { id: "microsoft_teams", label: "Microsoft Teams",logo: "/ms-teams.svg",     authType: "oauth" },
   { id: "calendly",        label: "Calendly",       logo: "/calendly.png",     authType: "oauth" },
   { id: "hubspot",         label: "HubSpot",        logo: "/hubspot.png",      authType: "oauth" },
   { id: "salesforce",      label: "Salesforce",     logo: "/salesforce.png",   authType: "api_key", keyPlaceholder: "Access token or Connected App key" },
@@ -89,7 +97,7 @@ const INTEGRATIONS: {
   { id: "canva",           label: "Canva",          logo: "/canva.png",        authType: "api_key", keyPlaceholder: "Canva API key" },
   { id: "figma",           label: "Figma",          logo: "/figma.png",        authType: "api_key", keyPlaceholder: "Figma personal access token" },
   { id: "miro",            label: "Miro",           logo: "/miro.png",         authType: "api_key", keyPlaceholder: "Miro access token" },
-  { id: "notion",          label: "Notion",         logo: "/notion.png",       authType: "oauth" },
+  { id: "notion",          label: "Notion",         logo: "/notion.png",       authType: "oauth" },  // routed through Composio
   { id: "stripe",          label: "Stripe",         logo: "/stripe.png",       authType: "api_key", keyPlaceholder: "sk_live_... or sk_test_..." },
   { id: "supabase",        label: "Supabase",       logo: "/supabase.png",     authType: "api_key", keyPlaceholder: "Supabase service role key" },
   { id: "cloudflare",      label: "Cloudflare",     logo: "/cloudflare.png",   authType: "api_key", keyPlaceholder: "Cloudflare API token" },
@@ -2025,8 +2033,14 @@ export default function ChatInterface({
         setConnectApiKey("");
         setConnectError("");
       } else if (integ.authType === "oauth") {
-        // Gmail, Calendar, Reddit go through Composio (verified OAuth apps, no audit burden)
-        if (id === "gmail" || id === "google_calendar" || id === "reddit") {
+        // Composio-backed OAuth providers — verified apps, no audit on our side.
+        const COMPOSIO_OAUTH = new Set([
+          "gmail", "google_calendar", "reddit",
+          "outlook", "google_drive", "google_sheets", "google_docs",
+          "google_analytics", "google_meet", "zoom", "microsoft_teams",
+          "notion",
+        ]);
+        if (COMPOSIO_OAUTH.has(id)) {
           (async () => {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session?.access_token) return;

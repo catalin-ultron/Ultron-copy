@@ -1305,6 +1305,127 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Composio meta-tools (one per toolkit; pick the action slug from the description) ──
+  {
+    type: "function" as const,
+    function: {
+      name: "outlook_action",
+      description:
+        "Act on the user's connected Outlook account. Set `action` to the specific Composio action (case-insensitive, prefix optional). Common actions: OUTLOOK_SEND_EMAIL, OUTLOOK_SEARCH_MESSAGES, OUTLOOK_REPLY_EMAIL, OUTLOOK_UPDATE_EMAIL, OUTLOOK_LIST_CONTACTS, OUTLOOK_CREATE_DRAFT_REPLY, OUTLOOK_LIST_CALENDARS, UPDATE_CALENDAR_EVENT. Pass all other fields (recipient_email, subject, body, message_id, …) at the top level.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", description: "The Outlook action to run (e.g. SEND_EMAIL)." },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "google_drive_action",
+      description:
+        "Act on the user's Google Drive. Set `action`. Common actions: LIST_FILES, GET_FILE_METADATA, CREATE_FILE_FROM_TEXT, CREATE_FOLDER, UPLOAD_FILE, DOWNLOAD_FILE, UPDATE_FILE_PUT, GOOGLE_DRIVE_DELETE_FOLDER_OR_FILE_ACTION, UPDATE_PERMISSION. Pass file_id, mime_type, content, parent_folder_id etc. at the top level.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", description: "The Drive action to run (e.g. LIST_FILES)." },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "google_sheets_action",
+      description:
+        "Act on the user's Google Sheets. Set `action`. Common actions: SEARCH_SPREADSHEETS, GET_SPREADSHEET_INFO, GET_SHEET_NAMES, BATCH_GET, BATCH_UPDATE, SPREADSHEETS_VALUES_APPEND, CREATE_GOOGLE_SHEET1, CREATE_SPREADSHEET_ROW, CREATE_CHART. Pass spreadsheet_id, ranges, values etc. at the top level.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", description: "The Sheets action to run (e.g. BATCH_GET)." },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "google_docs_action",
+      description:
+        "Act on the user's Google Docs. Set `action`. Common actions: SEARCH_DOCUMENTS, GET_DOCUMENT_BY_ID, CREATE_DOCUMENT, CREATE_DOCUMENT_MARKDOWN, UPDATE_DOCUMENT_MARKDOWN, UPDATE_EXISTING_DOCUMENT, DELETE_CONTENT_RANGE. Pass document_id, title, content etc. at the top level.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", description: "The Docs action to run (e.g. CREATE_DOCUMENT_MARKDOWN)." },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "google_analytics_action",
+      description:
+        "Act on the user's Google Analytics. Set `action`. Common actions: LIST_ACCOUNTS, GET_ACCOUNT, LIST_AUDIENCES, CREATE_EXPANDED_DATA_SET. Pass account_id, property_id, date_range etc. at the top level.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", description: "The GA action to run (e.g. LIST_ACCOUNTS)." },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "google_meet_action",
+      description:
+        "Act on the user's Google Meet. Set `action`. Common actions: CREATE_MEET, GET_MEET, LIST_CONFERENCE_RECORDS, GET_RECORDINGS_BY_CONFERENCE_RECORD_ID, GET_TRANSCRIPTS_BY_CONFERENCE_RECORD_ID, UPDATE_SPACE. Pass space_id, conference_id etc. at the top level.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", description: "The Meet action to run (e.g. CREATE_MEET)." },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "zoom_action",
+      description:
+        "Act on the user's Zoom account. Set `action`. Common actions: CREATE_A_MEETING, GET_A_MEETING, LIST_MEETINGS, UPDATE_A_MEETING, LIST_ALL_RECORDINGS, GET_MEETING_RECORDINGS, GET_A_MEETING_SUMMARY, LIST_WEBINAR_PARTICIPANTS. Pass meeting_id, topic, start_time, duration etc. at the top level.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", description: "The Zoom action to run (e.g. CREATE_A_MEETING)." },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "microsoft_teams_action",
+      description:
+        "Act on the user's Microsoft Teams. Set `action`. Common actions: TEAMS_LIST, GET_TEAM, LIST_TEAM_MEMBERS, GET_CHANNEL, TEAMS_CREATE_CHANNEL, CHATS_GET_ALL_CHATS, CHATS_GET_ALL_MESSAGES, TEAMS_POST_MESSAGE_REPLY, CREATE_MEETING. Pass team_id, channel_id, message_id, content etc. at the top level.",
+      parameters: {
+        type: "object",
+        properties: {
+          action: { type: "string", description: "The Teams action to run (e.g. TEAMS_LIST)." },
+        },
+        required: ["action"],
+      },
+    },
+  },
   // ── Content Hub Tools ──
   {
     type: "function" as const,
@@ -2383,6 +2504,23 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       if (a === "query_database") return "Querying Notion database";
       return `Notion: ${a}`;
     }
+    // Composio meta-tools
+    case "outlook_action":
+      return `Outlook: ${(args.action as string || "").replace(/^OUTLOOK_/, "").toLowerCase()}`;
+    case "google_drive_action":
+      return `Drive: ${(args.action as string || "").replace(/^GOOGLEDRIVE_/, "").toLowerCase()}`;
+    case "google_sheets_action":
+      return `Sheets: ${(args.action as string || "").replace(/^GOOGLESHEETS_/, "").toLowerCase()}`;
+    case "google_docs_action":
+      return `Docs: ${(args.action as string || "").replace(/^GOOGLEDOCS_/, "").toLowerCase()}`;
+    case "google_analytics_action":
+      return `Analytics: ${(args.action as string || "").replace(/^GOOGLE_ANALYTICS_/, "").toLowerCase()}`;
+    case "google_meet_action":
+      return `Meet: ${(args.action as string || "").replace(/^GOOGLEMEET_/, "").toLowerCase()}`;
+    case "zoom_action":
+      return `Zoom: ${(args.action as string || "").replace(/^ZOOM_/, "").toLowerCase()}`;
+    case "microsoft_teams_action":
+      return `Teams: ${(args.action as string || "").replace(/^MICROSOFT_TEAMS_/, "").toLowerCase()}`;
     // Google Calendar
     case "gcal_list_events":
       return "Checking calendar events";
@@ -3624,7 +3762,44 @@ async function _executeTool(
     // ── Notion ──
     case "notion_action": {
       if (!ctx) return "Internal error: no database context.";
+      const backend = await getIntegrationBackend(ctx, "notion");
+      if (backend === "composio") {
+        return composioMetaDispatch(ctx, "notion", "NOTION_", args);
+      }
       return notionTool(ctx, args);
+    }
+    // ── Composio meta-tools (one dispatcher per Batch-3 toolkit) ──
+    case "outlook_action": {
+      if (!ctx) return "Internal error: no database context.";
+      return composioMetaDispatch(ctx, "outlook", "OUTLOOK_", args);
+    }
+    case "google_drive_action": {
+      if (!ctx) return "Internal error: no database context.";
+      return composioMetaDispatch(ctx, "google_drive", "GOOGLEDRIVE_", args);
+    }
+    case "google_sheets_action": {
+      if (!ctx) return "Internal error: no database context.";
+      return composioMetaDispatch(ctx, "google_sheets", "GOOGLESHEETS_", args);
+    }
+    case "google_docs_action": {
+      if (!ctx) return "Internal error: no database context.";
+      return composioMetaDispatch(ctx, "google_docs", "GOOGLEDOCS_", args);
+    }
+    case "google_analytics_action": {
+      if (!ctx) return "Internal error: no database context.";
+      return composioMetaDispatch(ctx, "google_analytics", "GOOGLE_ANALYTICS_", args);
+    }
+    case "google_meet_action": {
+      if (!ctx) return "Internal error: no database context.";
+      return composioMetaDispatch(ctx, "google_meet", "GOOGLEMEET_", args);
+    }
+    case "zoom_action": {
+      if (!ctx) return "Internal error: no database context.";
+      return composioMetaDispatch(ctx, "zoom", "ZOOM_", args);
+    }
+    case "microsoft_teams_action": {
+      if (!ctx) return "Internal error: no database context.";
+      return composioMetaDispatch(ctx, "microsoft_teams", "MICROSOFT_TEAMS_", args);
     }
     // ── Google Calendar ──
     case "gcal_list_events": {
@@ -8238,6 +8413,36 @@ async function hasRedditComposio(ctx: ToolContext): Promise<boolean> {
   return backend === "composio";
 }
 
+/**
+ * Composio's REDDIT_SEARCH_ACROSS_SUBREDDITS response shape is
+ *   { data: { search_results: { data: { children: [{ data: post }, ...] } } } }
+ * Legacy passes sometimes return a flatter shape — we support both defensively.
+ */
+function extractRedditPosts(raw: unknown): Array<Record<string, unknown>> {
+  const data = (raw as Record<string, unknown>) || {};
+  const sr = (data.search_results as Record<string, unknown>) || {};
+  const srData = (sr.data as Record<string, unknown>) || {};
+  const srChildren = (srData.children as Array<Record<string, unknown>>) || [];
+  if (srChildren.length) {
+    return srChildren.map((c) => (c.data as Record<string, unknown>) || c);
+  }
+  // Fallbacks for other shapes
+  const responseData = (data.response_data as Record<string, unknown>) || data;
+  const postsField = responseData.posts as Array<Record<string, unknown>> | undefined;
+  if (postsField) return postsField;
+  const rdData = (responseData.data as Record<string, unknown>) || {};
+  const rdChildren = (rdData.children as Array<Record<string, unknown>>) || [];
+  return rdChildren.map((c) => (c.data as Record<string, unknown>) || c);
+}
+
+/** Reddit search only accepts relevance|new|top|comments. Map hot/rising → top. */
+function normalizeRedditSort(raw: unknown): "relevance" | "new" | "top" | "comments" {
+  const s = (typeof raw === "string" ? raw : "").toLowerCase();
+  if (s === "new" || s === "top" || s === "relevance" || s === "comments") return s;
+  // hot / rising / everything else → top (best approximation for search)
+  return "top";
+}
+
 function formatRedditPost(p: Record<string, unknown>): string {
   const title = (p.title as string) || "(no title)";
   const subreddit = (p.subreddit as string) || (p.subreddit_name_prefixed as string) || "";
@@ -8257,17 +8462,15 @@ async function redditSearchViaComposio(ctx: ToolContext, args: Record<string, un
   const query = (args.query as string) || "";
   const subreddit = args.subreddit as string | undefined;
   const limit = Math.min((args.limit as number) || 10, 25);
-  const sort = (args.sort as string) || "relevance";
+  const sort = normalizeRedditSort(args.sort);
 
   const composioArgs: Record<string, unknown> = {
-    search_query: query,
+    search_query: subreddit
+      ? `subreddit:${subreddit.replace(/^r\//, "")}${query ? " " + query : ""}`.trim()
+      : query,
     sort,
     limit,
   };
-  if (subreddit) {
-    composioArgs.search_query = `subreddit:${subreddit.replace(/^r\//, "")} ${query}`.trim();
-    composioArgs.restrict_sr = true;
-  }
 
   const result = await composioExecute({
     toolSlug: "REDDIT_SEARCH_ACROSS_SUBREDDITS",
@@ -8276,13 +8479,8 @@ async function redditSearchViaComposio(ctx: ToolContext, args: Record<string, un
   });
   if (!result.successful) return `Reddit search failed: ${result.error || "unknown"}`;
 
-  const data = (result.data as Record<string, unknown>) || {};
-  const responseData = (data.response_data as Record<string, unknown>) || data;
-  const posts = (responseData.posts as Array<Record<string, unknown>>)
-    || ((((responseData.data as Record<string, unknown>) || {}).children as Array<Record<string, unknown>>) || [])
-       .map((c: Record<string, unknown>) => (c.data as Record<string, unknown>) || c);
-
-  if (!posts || posts.length === 0) return `No Reddit results for "${query}".`;
+  const posts = extractRedditPosts(result.data);
+  if (!posts.length) return `No Reddit results for "${query || subreddit || "(no query)"}".`;
   return `Found ${posts.length} post(s):\n\n${posts.slice(0, limit).map(formatRedditPost).join("\n\n")}`;
 }
 
@@ -8320,13 +8518,11 @@ async function redditCommentsViaComposio(ctx: ToolContext, args: Record<string, 
 async function redditSubredditPostsViaComposio(ctx: ToolContext, args: Record<string, unknown>): Promise<string> {
   // Composio doesn't have a direct "subreddit listing" action — use search with empty query restricted to the sub.
   const subreddit = ((args.subreddit as string) || "").replace(/^r\//, "");
-  const sort = (args.sort as string) || "hot";
-  const limit = Math.min((args.limit as number) || 10, 25);
   return redditSearchViaComposio(ctx, {
     query: "",
     subreddit,
-    sort: sort === "hot" ? "hot" : sort === "new" ? "new" : "top",
-    limit,
+    sort: normalizeRedditSort(args.sort),
+    limit: Math.min((args.limit as number) || 10, 25),
   });
 }
 
@@ -8365,12 +8561,10 @@ async function redditScrapeViaComposio(ctx: ToolContext, args: Record<string, un
   const subreddit = ((args.subreddit as string) || "").replace(/^r\//, "");
   if (!subreddit) return "Error: subreddit is required for scrape_reddit.";
   const query = (args.query as string) || "";
-  const rawSort = (args.sort as string) || "top";
-  const sort = rawSort === "rising" ? "hot" : rawSort;
+  const sort = normalizeRedditSort(args.sort);
   const limit = Math.min(Math.max((args.limit as number) || 10, 1), 25);
   const commentsPerPost = Math.min(Math.max((args.comments_per_post as number) ?? 3, 0), 5);
 
-  // Listing — use REDDIT_SEARCH_ACROSS_SUBREDDITS with restrict_sr to stay in one sub.
   const listRes = await composioExecute({
     toolSlug: "REDDIT_SEARCH_ACROSS_SUBREDDITS",
     userId: composioUser,
@@ -8380,18 +8574,12 @@ async function redditScrapeViaComposio(ctx: ToolContext, args: Record<string, un
         : `subreddit:${subreddit}`,
       sort,
       limit,
-      restrict_sr: true,
     },
   });
   if (!listRes.successful) return `Failed to list r/${subreddit}: ${listRes.error || "unknown"}`;
 
-  const listData = (listRes.data as Record<string, unknown>) || {};
-  const listResp = (listData.response_data as Record<string, unknown>) || listData;
-  const posts = (listResp.posts as Array<Record<string, unknown>>)
-    || ((((listResp.data as Record<string, unknown>) || {}).children as Array<Record<string, unknown>>) || [])
-       .map((c) => (c.data as Record<string, unknown>) || c);
-
-  if (!posts || posts.length === 0) {
+  const posts = extractRedditPosts(listRes.data);
+  if (!posts.length) {
     return query
       ? `No posts in r/${subreddit} matching "${query}".`
       : `No posts in r/${subreddit} (${sort}).`;
@@ -8475,6 +8663,69 @@ async function redditCommentOnPost(ctx: ToolContext, args: Record<string, unknow
   });
   if (!result.successful) return `Reddit comment failed: ${result.error || "unknown"}`;
   return `Comment posted.`;
+}
+
+// ─── Generic Composio meta-tool dispatcher ──────────────────────────────────
+//
+// For Batch-3 toolkits we expose ONE meta-tool per toolkit instead of 20-300
+// named tools. The model reads the action slug it wants from the tool's
+// description, we forward to Composio. This keeps the schema budget small
+// (9 tools × ~500B) regardless of toolkit breadth.
+
+async function composioMetaDispatch(
+  ctx: ToolContext,
+  provider: string,
+  slugPrefix: string,
+  args: Record<string, unknown>
+): Promise<string> {
+  const action = (args.action as string) || "";
+  if (!action) {
+    return `Missing 'action'. Specify which ${provider} action to run (e.g. ${slugPrefix}SEND_EMAIL). See the tool description for examples.`;
+  }
+  // Normalize: accept bare action (SEND_EMAIL) or full slug (OUTLOOK_OUTLOOK_SEND_EMAIL)
+  const slug = action.toUpperCase().startsWith(slugPrefix)
+    ? action.toUpperCase()
+    : `${slugPrefix}${action.toUpperCase()}`;
+
+  const composioUser = await getComposioUserId(ctx);
+  if (!composioUser) return `Workspace code missing — reconnect ${provider} from the Tools menu.`;
+
+  // Verify integration is currently active (pre-flight guard against stale tool
+  // definitions when a user has disconnected mid-conversation)
+  const { data: integ } = await ctx.supabase
+    .from("integrations")
+    .select("status, metadata")
+    .eq("user_id", ctx.userId)
+    .eq("provider", provider)
+    .eq("status", "active")
+    .limit(1);
+  if (!integ || integ.length === 0) {
+    return `${provider} is not connected. Ask the user to click Connect on ${provider} in the Tools menu.`;
+  }
+  const meta = (integ[0].metadata || {}) as Record<string, unknown>;
+  if (meta.connected_via !== "composio") {
+    return `${provider} was connected via a legacy flow. Ask the user to reconnect it from the Tools menu.`;
+  }
+
+  const callArgs = { ...args };
+  delete callArgs.action;
+
+  const result = await composioExecute({
+    toolSlug: slug,
+    userId: composioUser,
+    arguments: callArgs,
+  });
+  if (!result.successful) return `${provider} ${slug} failed: ${result.error || "unknown"}`;
+
+  // Return a compact summary of the result payload — avoid dumping huge blobs.
+  try {
+    const data = (result.data as Record<string, unknown>) || {};
+    const response = (data.response_data as unknown) ?? data;
+    const str = typeof response === "string" ? response : JSON.stringify(response, null, 2);
+    return str.length > 4000 ? str.slice(0, 4000) + "\n\n[...truncated]" : str;
+  } catch {
+    return `${provider} ${slug} succeeded.`;
+  }
 }
 
 async function gcalTool(

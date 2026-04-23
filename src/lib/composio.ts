@@ -18,7 +18,16 @@ export type ComposioToolkit =
   | "reddit"
   | "instagram"
   | "facebook"
-  | "youtube";
+  | "youtube"
+  | "outlook"
+  | "googledrive"
+  | "googlesheets"
+  | "googledocs"
+  | "google_analytics"
+  | "googlemeet"
+  | "zoom"
+  | "microsoft_teams"
+  | "notion";
 
 const TOOLKIT_ENV_VAR: Record<ComposioToolkit, string> = {
   gmail: "COMPOSIO_AUTH_CONFIG_GMAIL",
@@ -27,6 +36,15 @@ const TOOLKIT_ENV_VAR: Record<ComposioToolkit, string> = {
   instagram: "COMPOSIO_AUTH_CONFIG_INSTAGRAM",
   facebook: "COMPOSIO_AUTH_CONFIG_FACEBOOK",
   youtube: "COMPOSIO_AUTH_CONFIG_YOUTUBE",
+  outlook: "COMPOSIO_AUTH_CONFIG_OUTLOOK",
+  googledrive: "COMPOSIO_AUTH_CONFIG_DRIVE",
+  googlesheets: "COMPOSIO_AUTH_CONFIG_SHEETS",
+  googledocs: "COMPOSIO_AUTH_CONFIG_DOCS",
+  google_analytics: "COMPOSIO_AUTH_CONFIG_ANALYTICS",
+  googlemeet: "COMPOSIO_AUTH_CONFIG_MEET",
+  zoom: "COMPOSIO_AUTH_CONFIG_ZOOM",
+  microsoft_teams: "COMPOSIO_AUTH_CONFIG_TEAMS",
+  notion: "COMPOSIO_AUTH_CONFIG_NOTION",
 };
 
 export function authConfigIdFor(toolkit: ComposioToolkit): string {
@@ -44,6 +62,15 @@ export function providerToToolkit(provider: string): ComposioToolkit | null {
     case "instagram": return "instagram";
     case "facebook": return "facebook";
     case "youtube": return "youtube";
+    case "outlook": return "outlook";
+    case "google_drive": return "googledrive";
+    case "google_sheets": return "googlesheets";
+    case "google_docs": return "googledocs";
+    case "google_analytics": return "google_analytics";
+    case "google_meet": return "googlemeet";
+    case "zoom": return "zoom";
+    case "microsoft_teams": return "microsoft_teams";
+    case "notion": return "notion";
     default: return null;
   }
 }
@@ -56,6 +83,15 @@ export function toolkitToProvider(slug: string): string | null {
     case "instagram": return "instagram";
     case "facebook": return "facebook";
     case "youtube": return "youtube";
+    case "outlook": return "outlook";
+    case "googledrive": return "google_drive";
+    case "googlesheets": return "google_sheets";
+    case "googledocs": return "google_docs";
+    case "google_analytics": return "google_analytics";
+    case "googlemeet": return "google_meet";
+    case "zoom": return "zoom";
+    case "microsoft_teams": return "microsoft_teams";
+    case "notion": return "notion";
     default: return null;
   }
 }
@@ -83,6 +119,21 @@ export const TOOL_REQUIRES_TOOLKIT: Record<string, ComposioToolkit | null> = {
   youtube_search: "youtube",
   youtube_get_video_details: "youtube",
   youtube_list_my_videos: "youtube",
+  // Meta-tools for Batch 3 toolkits — single dispatcher per toolkit,
+  // model picks the action slug from the description examples.
+  outlook_action: "outlook",
+  google_drive_action: "googledrive",
+  google_sheets_action: "googlesheets",
+  google_docs_action: "googledocs",
+  google_analytics_action: "google_analytics",
+  google_meet_action: "googlemeet",
+  zoom_action: "zoom",
+  microsoft_teams_action: "microsoft_teams",
+  // notion_action is an existing tool — keeps working for legacy direct-Notion
+  // users (integration backend != "composio"), routes through Composio when
+  // the user has connected via the new flow. Gating to "notion" toolkit so
+  // it's dropped for users who've never connected Notion at all.
+  notion_action: "notion",
 };
 
 export async function initiateConnection(opts: {
