@@ -34,3 +34,18 @@ python3 scripts/ingest-d1.py      # enriched → D1
 ## Extending
 
 Same pattern applies to `captions` and `formats` — copy, adapt the prompt + schema.
+
+## Captions pipeline
+
+- **etl-captions.py** — reads Gemini-emitted captions (structure + variables + tags already clean), enriches via CF Workers AI with the 4 missing metadata fields (`category`, `tone`, `cta_type`, `length_target`) plus expanded tags. Uses the provided variable examples to infer.
+- **ingest-captions-d1.py** — bulk-inserts into the `captions` table (batch=10, 8 cols).
+
+**Note**: the `platform` column was dropped. Captions (and hooks, formats) are treated as platform-agnostic — Director retrieval never filters by platform.
+
+## Current state of D1 `ultron-swarm-knowledge`
+
+| Table | Rows | Populated via |
+|---|---|---|
+| `hooks` | 992 | etl-hooks.py + ingest-d1.py |
+| `captions` | 148 | etl-captions.py + ingest-captions-d1.py |
+| `formats` | 0 | Built together with UI skills |
