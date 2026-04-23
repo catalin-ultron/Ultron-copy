@@ -1,31 +1,54 @@
 import type {
   Env, CarouselRequest, CarouselOutput, RenderedSlide, StylePreset, CarouselAsset,
+  FormatRow,
 } from "./types.js";
 import { runDirector } from "./agents/director.js";
 import { runNarrator } from "./agents/narrator.js";
 import { runEnforcer } from "./agents/enforcer.js";
+import { runHook, type HookRequest } from "./agents/hook.js";
+import { runCaption, type CaptionRequest } from "./agents/caption.js";
 import { renderSlide } from "./templates/index.js";
 import {
   FONT_STYLES, SURFACES, ACCENTS, FORMAT_PRESETS, composePreset,
 } from "./knowledge/presets.js";
 import { RECIPES } from "./knowledge/recipes.js";
 import { storeAsset, downloadUrl } from "./assets/store.js";
+import { findFormats, getFormat, logFormatEvent, bumpFormatCounters } from "./knowledge/formats-repo.js";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
 
+    // Health is public; every other endpoint requires X-Ultron-Key.
     if (url.pathname === "/health") {
       return json({
         ok: true,
         service: "ultron-marketing-swarm",
-        version: "3.0.0",
+        version: "3.1.0",
         recipes: Object.keys(RECIPES),
         fonts: Object.keys(FONT_STYLES),
         surfaces: Object.keys(SURFACES),
         accents: Object.keys(ACCENTS),
         formats: Object.keys(FORMAT_PRESETS),
+        capabilities: ["/hook", "/caption", "/generate", "/formats", "/formats/:id", "/preview", "/assets"],
       });
+    }
+
+    // Public asset fetch by key (served with cache headers, no auth by design).
+    if (url.pathname.startsWith("/assets/get/") && request.method === "GET") {
+      return handleAssetGet(url.pathname.replace("/assets/get/", ""), env);
+    }
+
+    // All other routes require auth.
+    const authErr = checkAuth(request, env);
+    if (authErr) return authErr;
+
+    if (url.pathname === "/hook" && request.method === "POST") {
+      return handleHook(request, env);
+    }
+
+    if (url.pathname === "/caption" && request.method === "POST") {
+      return handleCaption(request, env);
     }
 
     if (url.pathname === "/generate" && request.method === "POST") {
@@ -36,17 +59,104 @@ export default {
       return handlePreview(request, env);
     }
 
-    if (url.pathname === "/assets/upload" && request.method === "POST") {
-      return handleAssetUpload(request, env);
+    if (url.pathname === "/formats" && request.method === "GET") {
+      return handleListFormats(url, env);
     }
 
-    if (url.pathname.startsWith("/assets/get/") && request.method === "GET") {
-      return handleAssetGet(url.pathname.replace("/assets/get/", ""), env);
+    const formatGet = url.pathname.match(/^\/formats\/([^/]+)$/);
+    if (formatGet && request.method === "GET") {
+      return handleGetFormat(formatGet[1], url, env);
+    }
+
+    if (url.pathname === "/assets/upload" && request.method === "POST") {
+      return handleAssetUpload(request, env);
     }
 
     return json({ ok: false, error: "Not found" }, 404);
   },
 };
+
+function checkAuth(request: Request, env: Env): Response | null {
+  // If no key is configured in the env, allow everything (dev mode).
+  if (!env.ULTRON_API_KEY) return null;
+  const provided = request.headers.get("X-Ultron-Key");
+  if (!provided || provided !== env.ULTRON_API_KEY) {
+    return json({ ok: false, error: "unauthorized" }, 401);
+  }
+  return null;
+}
+
+async function handleHook(request: Request, env: Env): Promise<Response> {
+  let body: HookRequest;
+  try { body = await request.json() as HookRequest; }
+  catch { return json({ ok: false, error: "Invalid JSON body" }, 400); }
+  const out = await runHook(env, body);
+  return json(out, out.ok ? 200 : 422);
+}
+
+async function handleCaption(request: Request, env: Env): Promise<Response> {
+  let body: CaptionRequest;
+  try { body = await request.json() as CaptionRequest; }
+  catch { return json({ ok: false, error: "Invalid JSON body" }, 400); }
+  const out = await runCaption(env, body);
+  return json(out, out.ok ? 200 : 422);
+}
+
+async function handleListFormats(url: URL, env: Env): Promise<Response> {
+  const user_id = url.searchParams.get("user_id") ?? undefined;
+  const jtbd = url.searchParams.get("jtbd") ?? undefined;
+  const recipe = url.searchParams.get("recipe") ?? undefined;
+  const tagsParam = url.searchParams.get("tags_any");
+  const limit = Number(url.searchParams.get("limit") ?? "20");
+  const tags_any = tagsParam ? tagsParam.split(",").map((s) => s.trim()).filter(Boolean) : undefined;
+  const rows = await findFormats(env, {
+    owner_user_id: user_id,
+    job_to_be_done: jtbd as never,
+    recipe_id: recipe as never,
+    tags_any,
+    limit,
+  });
+  return json({ ok: true, formats: rows.map((r) => projectFormat(r)) });
+}
+
+async function handleGetFormat(id: string, url: URL, env: Env): Promise<Response> {
+  const versionParam = url.searchParams.get("version");
+  const version = versionParam ? Number(versionParam) : undefined;
+  const row = await getFormat(env, id, version);
+  if (!row) return json({ ok: false, error: "format not found" }, 404);
+  return json({ ok: true, format: projectFormat(row, true) });
+}
+
+function projectFormat(row: FormatRow, includeSchema = false) {
+  let slides: unknown, style: unknown, tags: unknown, schema: unknown;
+  try { slides = JSON.parse(row.slides); } catch { slides = []; }
+  try { style = JSON.parse(row.style_preset); } catch { style = {}; }
+  try { tags = JSON.parse(row.tags); } catch { tags = []; }
+  if (includeSchema) {
+    try { schema = JSON.parse(row.slots_schema || "{}"); } catch { schema = {}; }
+  }
+  return {
+    id: row.id,
+    name: row.name,
+    version: row.version,
+    source: row.source,
+    owner_user_id: row.owner_user_id,
+    visibility: row.visibility,
+    status: row.status,
+    recipe_id: row.recipe_id,
+    job_to_be_done: row.job_to_be_done,
+    language: row.language,
+    length_slides: row.length_slides,
+    slide_types: slides,
+    style_preset: style,
+    tags,
+    preview_url: row.preview_url,
+    usage_count: row.usage_count,
+    engagement_score: row.engagement_score,
+    rating_avg: row.rating_avg,
+    ...(includeSchema ? { slots_schema: schema } : {}),
+  };
+}
 
 async function handleAssetUpload(request: Request, env: Env): Promise<Response> {
   try {
@@ -142,9 +252,23 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       }
     }
 
-    // Stage 1: Director — recipe + preset + slide plan
+    // Stage 1: Director — recipe + preset + slide plan (consults D1 formats lib).
     const brief = await runDirector(env, body);
     brief.available_assets = absoluteAssets;
+
+    // If the director matched a format, log usage + bump counters (fire-and-forget).
+    if (brief.matched_format) {
+      const mf = brief.matched_format;
+      logFormatEvent(env, {
+        format_id: mf.id,
+        format_version: mf.version,
+        user_id: body.user_id ?? null,
+        event_type: "generated",
+        goal: body.goal,
+        metadata: JSON.stringify({ score: mf.score, recipe: brief.recipe }),
+      }).catch(() => {});
+      bumpFormatCounters(env, mf.id, { usage: 1 }).catch(() => {});
+    }
 
     // Compose the shared StylePreset for all slides
     const preset = composePreset(

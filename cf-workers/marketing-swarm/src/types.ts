@@ -12,6 +12,8 @@ interface Env {
   STUDIO_AUTH?: string;
   SLIDE_WIDTH?: string;
   SLIDE_HEIGHT?: string;
+  /** Shared secret — all callers (Ultron app, internal tools) must send this in X-Ultron-Key. */
+  ULTRON_API_KEY?: string;
 }
 
 // ============================================================
@@ -324,6 +326,8 @@ interface DirectorBrief {
   }>;
   /** Resolved assets (user uploads + captured screenshots + fetched logos) available to narrator. */
   available_assets?: CarouselAsset[];
+  /** If the Director matched a D1 format, this is its id+version. Lets renderer/studio reuse the template. */
+  matched_format?: { id: string; version: number; score: number } | null;
 }
 
 // ============================================================
