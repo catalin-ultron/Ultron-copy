@@ -66,6 +66,14 @@ export default function SwarmCarousel({ artifact, hideSave, onSaved }: Props) {
   const aspect = useMemo(() => parseAspect(artifact.aspect_ratio, artifact.width, artifact.height), [artifact]);
   const slides = artifact.slides ?? [];
 
+  // The generate_carousel tool already upserts into brain_artifacts server-side.
+  // Fire the refresh event on mount so the Brain panel picks up the new row.
+  useEffect(() => {
+    try {
+      window.dispatchEvent(new CustomEvent("ultron:brain-artifact-saved", { detail: { id: artifact.id } }));
+    } catch { /* noop */ }
+  }, [artifact.id]);
+
   // Update `active` as the user swipes — pick the slide closest to rail center.
   useEffect(() => {
     const rail = railRef.current;
@@ -117,6 +125,10 @@ export default function SwarmCarousel({ artifact, hideSave, onSaved }: Props) {
       if (res.ok) {
         setSaved(true);
         onSaved?.(artifact.id);
+        // Tell the Brain panel to refresh its Files list so the new artifact appears.
+        try {
+          window.dispatchEvent(new CustomEvent("ultron:brain-artifact-saved", { detail: { id: artifact.id } }));
+        } catch { /* noop */ }
       }
     } finally {
       setSaving(false);

@@ -1,5 +1,5 @@
 import { registerTemplate } from '../registry';
-import { carouselBuilder } from './carousel-builder';
+// carouselBuilder retired — superseded by the `generate_carousel` tool (Marketing Swarm).
 import { infographicBuilder } from './infographic-builder';
 import { contentCalendar } from './content-calendar';
 import { hookGenerator } from './hook-generator';
@@ -7,7 +7,6 @@ import { threadBuilder } from './thread-builder';
 import { postFrameworks } from './post-frameworks';
 
 export const contentTemplates = [
-  carouselBuilder,
   infographicBuilder,
   contentCalendar,
   hookGenerator,
@@ -18,7 +17,6 @@ export const contentTemplates = [
 contentTemplates.forEach(registerTemplate);
 
 export {
-  carouselBuilder,
   infographicBuilder,
   contentCalendar,
   hookGenerator,

@@ -35,7 +35,6 @@ export {
 
 // Content
 export {
-  carouselBuilder,
   infographicBuilder,
   contentCalendar,
   hookGenerator,
@@ -57,7 +56,6 @@ export {
 
 // Fundraising
 export {
-  pitchDeckBuilder,
   investorOnePager,
   tractionDashboard,
   fundraisingPipeline,

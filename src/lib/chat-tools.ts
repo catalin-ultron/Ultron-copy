@@ -498,18 +498,6 @@ export const CHAT_TOOLS = [
       },
     },
   },
-  // ── Visual Deck / Carousel / Infographic Generation ──
-  // DISABLED: generate_deck is replaced by inline canvas JSON blocks.
-  // Canvas types (lead_magnet, sales_blueprint, infographic, etc.) render
-  // directly in the frontend without needing Browserbase/Playwright.
-  // Keeping the handler code intact for potential future carousel/PDF use.
-  // {
-  //   type: "function" as const,
-  //   function: {
-  //     name: "generate_deck",
-  //     ...
-  //   },
-  // },
   // ── Slack Integration ──
   {
     type: "function" as const,
@@ -2535,11 +2523,6 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       const docType = (args.type as string || "document").toUpperCase();
       return `Generating ${docType}: "${(args.title as string || "").slice(0, 40)}"`;
     }
-    case "generate_deck": {
-      const slideCount = (args.slides as unknown[])?.length || 0;
-      const fmt = (args.format as string) || "deck";
-      return `Rendering ${slideCount} ${fmt} slides: "${(args.title as string || "").slice(0, 35)}"`;
-    }
     case "slack_send_message":
       return `Sending Slack message to ${(args.channel as string || "channel").slice(0, 30)}`;
     case "slack_list_channels":
@@ -3702,10 +3685,6 @@ async function _executeTool(
     case "run_mission": {
       return runMissionTool(args);
     }
-    // ── Visual deck/carousel/infographic generation ──
-    case "generate_deck": {
-      return generateDeckTool(args, _sideChannel);
-    }
     // ── Reddit research ──
     case "search_reddit": {
       if (ctx && await hasRedditComposio(ctx)) return redditSearchViaComposio(ctx, args);
@@ -4831,7 +4810,7 @@ export const TOOL_INTEGRATION_MAP: Record<string, string | null> = {
   save_memory: null, save_lead: null, save_content: null,
   update_lead: null, create_task: null, update_task: null,
   log_activity: null, scrape_url: null, search_memory: null,
-  render_slides: null, create_event: null,
+  create_event: null,
 
   // ── Apollo (user-level API key) ──
   enrich_lead: "apollo",
@@ -5462,87 +5441,6 @@ async function runMissionTool(
   }
 }
 
-// ─── Visual Content Generation (HTML → Playwright Screenshots) ──────────────
-
-async function generateDeckTool(
-  args: Record<string, unknown>,
-  _sideChannel: ToolSideChannel
-): Promise<string> {
-  const title = args.title as string;
-  const style = (args.style as string) || "dark theme, modern, clean, professional";
-  const rawSlides = args.slides as Array<{
-    slidePrompt?: string;
-    heading?: string;
-    subtitle?: string;
-    bullets?: string[];
-    type?: "title" | "content" | "stats";
-  }>;
-  const format = (args.format as "deck" | "carousel" | "infographic") || "deck";
-  const output = (args.output as string) || "both";
-
-  if (!title || !rawSlides?.length) {
-    return "Error: generate_deck requires title and at least one slide.";
-  }
-
-  // Pass structured slide data directly to the renderer — no lossy string conversion
-  const slides = rawSlides.map((s) => {
-    if (s.heading) {
-      // Structured path: pass heading/bullets/subtitle/type directly
-      return {
-        slidePrompt: s.heading, // fallback label
-        heading: s.heading,
-        subtitle: s.subtitle || "",
-        bullets: s.bullets || [],
-        type: s.type || "content",
-      };
-    }
-    // Legacy path: freeform slidePrompt string
-    return { slidePrompt: s.slidePrompt || "" };
-  });
-
-  try {
-    const { renderSlides } = await import("@/lib/content-renderer");
-    const rendered = await renderSlides({
-      title,
-      style,
-      format,
-      slides,
-    });
-
-    if (rendered.length === 0) {
-      return "Failed to generate any slides.";
-    }
-
-    // Build carousel data for the frontend
-    const carouselSlides = rendered.map((r) => ({
-      index: r.index,
-      image: r.image,
-      label: r.label,
-    }));
-
-    const carouselPayload = JSON.stringify({
-      title,
-      slides: carouselSlides,
-      output,
-      format,
-    });
-    const encoded = Buffer.from(carouselPayload).toString("base64");
-
-    // Generate Builder HTML using the same slide templates as the renderer
-    const { buildSlideHtml } = await import("@/lib/content-renderer");
-    const slideHtmls = slides.map((s, i) =>
-      buildSlideHtml(s.heading ? s : s.slidePrompt, style, i, slides.length, format)
-    );
-    const builderHtml = buildSlideViewer(title, slideHtmls);
-    _sideChannel.builderContent = { title, code: builderHtml };
-
-    return `Deck "${title}" generated successfully with ${rendered.length} ${format} slides. The user can see the slides in the chat and edit them in the Builder panel. Do NOT describe the slides in detail — they are already visible.\n__DECK_CAROUSEL__${encoded}`;
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error("[generateDeckTool]", err);
-    return `Content generation error: ${msg}`;
-  }
-}
 
 // ─── Builder React Code Generator ────────────────────────────────────────────
 

@@ -16,6 +16,7 @@ import {
   FileText, Upload, FilePlus,
   File, Image, Music, Video, Code, FileSpreadsheet,
   UserPlus, Trash2, Copy, MoreHorizontal, Files,
+  Image as ImageIcon,
 } from "lucide-react";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -31,11 +32,20 @@ interface Memory {
 
 interface BrainFile {
   id: string;
+  kind: "upload" | "carousel" | "caption" | "hook" | "video";
   name: string;
   size: number;
   type: string;
   uploadedAt: string;
   url?: string;
+
+  // Swarm-artifact fields (present when kind !== "upload")
+  hook?: string;
+  caption?: string;
+  slideCount?: number;
+  thumbnailUrl?: string;
+  previewUrl?: string;
+  swarmFormatId?: string;
 }
 
 type DocumentStatus = "draft" | "pending" | "signed" | "completed" | "expired";
@@ -443,6 +453,47 @@ export default function BrainGraph() {
 
   // ── Card: Files — fixed h-[180px] ──
   const FileCard = ({ file, onClick }: { file: BrainFile; onClick?: () => void }) => {
+    const isArtifact = file.kind && file.kind !== "upload";
+
+    // Swarm artifact (carousel/caption/hook/video): show thumbnail + artifact tag,
+    // open preview URL in a new tab on click.
+    if (isArtifact) {
+      const kindLabel = (file.kind ?? "artifact").toUpperCase();
+      const handleOpen = () => {
+        if (onClick) return safeClick(onClick);
+        if (file.previewUrl) window.open(file.previewUrl, "_blank", "noopener,noreferrer");
+      };
+      const subLabel = file.slideCount ? `${file.slideCount} slides` : kindLabel.toLowerCase();
+      return (
+        <div
+          onClick={handleOpen}
+          className="snap-start shrink-0 w-[220px] h-[180px] cursor-pointer rounded-xl border border-[rgba(255,255,255,0.1)] hover:border-[rgba(255,255,255,0.2)] transition-all flex flex-col overflow-hidden"
+        >
+          <div className="h-[72px] relative shrink-0 bg-[rgba(255,255,255,0.03)] border-b border-[rgba(255,255,255,0.06)] flex items-center justify-center">
+            {file.thumbnailUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={file.thumbnailUrl} alt={file.name} className="w-full h-full object-cover" />
+            ) : (
+              <ImageIcon className="w-7 h-7 text-[rgba(255,255,255,0.2)]" />
+            )}
+            <span className="absolute top-2.5 right-2.5 text-[10px] px-1.5 py-0.5 rounded border border-[rgba(255,255,255,0.12)] text-[rgba(255,255,255,0.45)] uppercase tracking-wider font-medium">
+              {kindLabel}
+            </span>
+          </div>
+          <div className="p-4 flex flex-col flex-1 min-h-0">
+            <p className="text-[13px] text-white font-medium leading-snug line-clamp-2 flex-1">{file.name}</p>
+            {file.hook && (
+              <p className="text-[11px] text-[rgba(255,255,255,0.55)] leading-snug line-clamp-1 mt-0.5">{file.hook}</p>
+            )}
+            <p className="text-[10px] text-[rgba(255,255,255,0.4)] mt-auto pt-1">
+              {subLabel} · {formatRelativeTime(file.uploadedAt)}
+            </p>
+          </div>
+        </div>
+      );
+    }
+
+    // Uploaded file (PDF/docx/image/…) — original rendering.
     const ext = getFileExtension(file.name);
     const IconComponent = getFileIcon(file.type, file.name);
     return (

@@ -46,6 +46,18 @@ export default {
       return handleAssetGet(url.pathname.replace("/assets/get/", ""), env);
     }
 
+    // Public HTML blob routes — consumed by iframes in the user's browser, so no
+    // X-Ultron-Key header is available. Artifact IDs are random 16+ char hex,
+    // effectively unguessable and equivalent to pre-signed URLs.
+    const publicSlide = url.pathname.match(/^\/artifacts\/([A-Za-z0-9_]+)\/slide\/(\d+)\.html$/);
+    if (publicSlide && request.method === "GET") {
+      return handleGetArtifactSlide(publicSlide[1], Number(publicSlide[2]), env);
+    }
+    const publicPreview = url.pathname.match(/^\/artifacts\/([A-Za-z0-9_]+)\/preview\.html$/);
+    if (publicPreview && request.method === "GET") {
+      return handleGetArtifactPreview(publicPreview[1], env);
+    }
+
     // All other routes require auth.
     const authErr = checkAuth(request, env);
     if (authErr) return authErr;
@@ -78,16 +90,6 @@ export default {
     const artifactGet = url.pathname.match(/^\/artifacts\/([A-Za-z0-9_]+)$/);
     if (artifactGet && request.method === "GET") {
       return handleGetArtifact(artifactGet[1], env);
-    }
-
-    const artifactSlide = url.pathname.match(/^\/artifacts\/([A-Za-z0-9_]+)\/slide\/(\d+)\.html$/);
-    if (artifactSlide && request.method === "GET") {
-      return handleGetArtifactSlide(artifactSlide[1], Number(artifactSlide[2]), env);
-    }
-
-    const artifactPreview = url.pathname.match(/^\/artifacts\/([A-Za-z0-9_]+)\/preview\.html$/);
-    if (artifactPreview && request.method === "GET") {
-      return handleGetArtifactPreview(artifactPreview[1], env);
     }
 
     if (url.pathname === "/assets/upload" && request.method === "POST") {

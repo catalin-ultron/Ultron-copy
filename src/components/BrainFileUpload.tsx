@@ -12,11 +12,18 @@ import {
 
 interface BrainFile {
   id: string;
+  kind: "upload" | "carousel" | "caption" | "hook" | "video";
   name: string;
   size: number;
   type: string;
   uploadedAt: string;
   url?: string;
+  hook?: string;
+  caption?: string;
+  slideCount?: number;
+  thumbnailUrl?: string;
+  previewUrl?: string;
+  swarmFormatId?: string;
 }
 
 interface BrainFileUploadProps {
