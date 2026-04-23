@@ -212,7 +212,9 @@ export async function callSubagent(opts: {
       body: JSON.stringify({
         model,
         messages: [{ role: "user", content: opts.task }],
-        max_tokens: opts.max_tokens ?? 4096,
+        // Reasoning slot thinks before answering — burns tokens in
+        // reasoning_content. Give it a bigger ceiling.
+        max_tokens: opts.max_tokens ?? (opts.slot === "reasoning" ? 8192 : 4096),
         temperature: opts.temperature ?? 0.4,
       }),
     });
@@ -230,10 +232,21 @@ export async function callSubagent(opts: {
       return { ok: false, error: "Subagent returned non-JSON response", latency_ms: latency };
     }
 
-    const choices = data.choices as Array<{ message?: { content?: string } }> | undefined;
-    const output = choices?.[0]?.message?.content;
-    if (typeof output !== "string") {
-      return { ok: false, error: "Subagent returned no content", latency_ms: latency };
+    const choices = data.choices as Array<{
+      message?: { content?: string | null; reasoning_content?: string | null };
+      finish_reason?: string;
+    }> | undefined;
+    const msg = choices?.[0]?.message;
+    // Reasoning models emit their answer in reasoning_content; fall back if
+    // content is empty (e.g. qwen3-30b-a3b-fp8 puts the body in reasoning_content
+    // and content: null when finish_reason is "stop" or "length").
+    const output = (typeof msg?.content === "string" && msg.content.length > 0)
+      ? msg.content
+      : (typeof msg?.reasoning_content === "string" && msg.reasoning_content.length > 0)
+        ? msg.reasoning_content
+        : "";
+    if (!output) {
+      return { ok: false, error: `Subagent returned no content (finish_reason=${choices?.[0]?.finish_reason || "?"})`, latency_ms: latency };
     }
     return { ok: true, output, latency_ms: latency };
   } catch (err) {
