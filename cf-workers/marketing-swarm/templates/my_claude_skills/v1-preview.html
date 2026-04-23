@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>My Claude Skills — v1.0 Carousel Preview</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400;1,700&family=JetBrains+Mono:wght@400;700&family=Inter:wght@400;600;700&display=swap');
+
+:root {
+  --bg: #ECEDEC;
+  --grid: rgba(0,0,0,0.07);
+  --text: #111;
+  --teal: #4A82AC;
+  --teal-dark: #386787;
+  --text-dim: #555;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: #111;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 40px;
+  gap: 32px;
+  font-family: 'Inter', sans-serif;
+}
+
+.slide {
+  width: 1080px;
+  height: 1350px;
+  background-color: var(--bg);
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 60px 60px;
+  position: relative;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.slide-label {
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: #999;
+  margin-top: -16px;
+  margin-bottom: 16px;
+}
+
+/* =====================
+   SLIDE 1 — COVER
+   ===================== */
+.slide-cover {
+  display: flex;
+  padding: 64px;
+  gap: 0;
+}
+
+.cover-left {
+  width: 540px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 40px;
+}
+
+.cover-headline {
+  font-family: 'Playfair Display', serif;
+  font-size: 96px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.02em;
+  line-height: 1.0;
+}
+
+.cover-pill {
+  background: var(--teal);
+  border-radius: 10px;
+  padding: 18px 32px;
+  margin-top: 28px;
+  display: inline-block;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 30px;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.terminal-card {
+  background: var(--teal);
+  border-radius: 10px;
+  padding: 26px 32px;
+  margin-top: 48px;
+  display: inline-block;
+}
+
+.terminal-card p {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 26px;
+  color: #fff;
+  line-height: 1.7;
+}
+
+.progress-row {
+  background: var(--teal-dark);
+  border-radius: 10px;
+  height: 40px;
+  width: 420px;
+  margin-top: 16px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.progress-fill {
+  position: absolute;
+  right: 0;
+  top: 0;
+  height: 100%;
+  width: 60%;
+  background: var(--teal);
+  border-radius: 10px;
+}
+
+.progress-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 20px;
+  color: #fff;
+  position: relative;
+  z-index: 1;
+}
+
+.cover-right {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding-top: 60px;
+}
+
+.folders-stack {
+  position: relative;
+  width: 480px;
+  height: 1150px;
+}
+
+.folder {
+  position: absolute;
+  width: 480px;
+  height: 160px;
+  border-radius: 18px;
+  box-shadow: 0 8px 0 rgba(0,0,0,0.08), 0 12px 24px rgba(0,0,0,0.15);
+  display: flex;
+  align-items: flex-end;
+  padding-bottom: 20px;
+  padding-left: 40px;
+}
+
+.folder::before {
+  content: '';
+  position: absolute;
+  width: 130px;
+  height: 28px;
+  top: -20px;
+  left: 0;
+  border-radius: 12px 12px 0 0;
+  background: inherit;
+}
+
+.folder span {
+  font-family: 'Inter', sans-serif;
+  font-weight: 700;
+  font-size: 38px;
+  color: #fff;
+  position: absolute;
+  top: 44px;
+  left: 40px;
+}
+
+/* =====================
+   SLIDES 2-10 — STACKS
+   ===================== */
+.slide-stack {
+  padding: 56px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.screenshots-row {
+  display: flex;
+  gap: 20px;
+  width: 100%;
+  justify-content: center;
+}
+
+.screenshot-placeholder {
+  width: 320px;
+  height: 420px;
+  background: #fff;
+  border-radius: 16px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.screenshot-placeholder span {
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: #999;
+}
+
+.quote-card {
+  margin-top: 36px;
+  max-width: 700px;
+  width: 100%;
+  border: 3px solid var(--teal);
+  border-radius: 16px;
+  background: #fff;
+  padding: 30px 44px;
+  text-align: center;
+}
+
+.quote-card p {
+  font-family: 'Playfair Display', serif;
+  font-style: italic;
+  font-size: 42px;
+  color: var(--text);
+  line-height: 1.3;
+}
+
+.bullet-list {
+  margin-top: 40px;
+  list-style: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.bullet-list li {
+  font-family: 'Inter', sans-serif;
+  font-size: 26px;
+  line-height: 1.4;
+  color: var(--text);
+  padding-left: 28px;
+  position: relative;
+}
+
+.bullet-list li::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  width: 8px;
+  height: 8px;
+  background: #111;
+  border-radius: 50%;
+}
+
+.tagline {
+  margin-top: 36px;
+  font-family: 'Inter', sans-serif;
+  font-style: italic;
+  font-size: 28px;
+  color: var(--text);
+  align-self: flex-start;
+}
+
+.stack-banner {
+  margin-top: 36px;
+  max-width: 440px;
+  width: 100%;
+  background: var(--teal);
+  border-radius: 12px;
+  padding: 22px 0;
+  text-align: center;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 34px;
+  color: #fff;
+}
+</style>
+</head>
+<body>
+
+<!-- ===================== SLIDE 1 — COVER ===================== -->
+<div class="slide slide-cover">
+  <div class="cover-left">
+    <h1 class="cover-headline">My Claude<br>Skills</h1>
+    <div class="cover-pill">v.1.0 Top 10 Edition</div>
+    <div class="terminal-card">
+      <p>Initialising: Coding...</p>
+      <p>Loading: Design...</p>
+      <p>Mounting: Writing...</p>
+      <p>Syncing: Growth...</p>
+    </div>
+    <div class="progress-row">
+      <div class="progress-fill"></div>
+      <span class="progress-label">Loading...</span>
+    </div>
+  </div>
+  <div class="cover-right">
+    <div class="folders-stack">
+      <div class="folder" style="background:#3E99E6; top:0px;"><span>Code &amp; Dev</span></div>
+      <div class="folder" style="background:#4CAF50; top:92px;"><span>Design</span></div>
+      <div class="folder" style="background:#F4A020; top:184px;"><span>Writing</span></div>
+      <div class="folder" style="background:#E64A38; top:276px;"><span>Marketing</span></div>
+      <div class="folder" style="background:#FF8F80; top:368px;"><span>Leverage</span></div>
+      <div class="folder" style="background:#BB4EC8; top:460px;"><span>Growth</span></div>
+      <div class="folder" style="background:#D988EC; top:552px;"><span>Analytics</span></div>
+      <div class="folder" style="background:#26B5B5; top:644px;"><span>Automation</span></div>
+      <div class="folder" style="background:#6A5ACD; top:736px;"><span>Strategy</span></div>
+      <div class="folder" style="background:#FF6FB5; top:828px;"><span>Ops</span></div>
+    </div>
+  </div>
+</div>
+<div class="slide-label">Slide 1 — cover</div>
+
+<!-- ===================== SLIDE 2 — CODING STACK ===================== -->
+<div class="slide slide-stack">
+  <div class="screenshots-row">
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+  </div>
+  <div class="quote-card"><p>"This is where I actually build SaaS."</p></div>
+  <ul class="bullet-list">
+    <li><strong>iOS Simulator Skill</strong> — Claude builds, tests, and controls your iOS app. Navigates by meaning, so nothing breaks when the UI changes.</li>
+    <li><strong>Software Architecture Skill</strong> — Clean Architecture and SOLID principles on demand. Claude writes code that scales.</li>
+    <li><strong>Git Worktrees Skill</strong> — Spins up isolated worktrees in seconds. Run two features in parallel without touching main.</li>
+  </ul>
+  <p class="tagline">Ship faster, break less.</p>
+  <div class="stack-banner">Coding Stack</div>
+</div>
+<div class="slide-label">Slide 2 — Coding Stack</div>
+
+<!-- ===================== SLIDE 3 — DESIGN STACK ===================== -->
+<div class="slide slide-stack">
+  <div class="screenshots-row">
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+  </div>
+  <div class="quote-card"><p>"Design without taste is just output."</p></div>
+  <ul class="bullet-list">
+    <li><strong>High-End Visual Design</strong> — Rules for agency-level web aesthetics: fonts, spacing, shadows, structure.</li>
+    <li><strong>Impeccable</strong> — Generates distinctive, production-grade UI. Kills the generic AI look.</li>
+    <li><strong>UI Motion</strong> — Purposeful animation and micro-interactions that ship at 60fps.</li>
+  </ul>
+  <p class="tagline">Design that earns attention.</p>
+  <div class="stack-banner">Design Stack</div>
+</div>
+<div class="slide-label">Slide 3 — Design Stack</div>
+
+<!-- ===================== SLIDE 4 — WRITING STACK ===================== -->
+<div class="slide slide-stack">
+  <div class="screenshots-row">
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+  </div>
+  <div class="quote-card"><p>"Write like a founder, not a blog."</p></div>
+  <ul class="bullet-list">
+    <li><strong>Lucid Filter</strong> — Strips emojis, fluff, markdown noise. Outputs clean founder-tone prose.</li>
+    <li><strong>Delegate Subagents</strong> — Cheap bulk generation on Workers AI. Keeps cost under control.</li>
+    <li><strong>Viral Hooks Library</strong> — 1,000 proven hook templates queryable by category and tone.</li>
+  </ul>
+  <p class="tagline">Punch lines, not paragraphs.</p>
+  <div class="stack-banner">Writing Stack</div>
+</div>
+<div class="slide-label">Slide 4 — Writing Stack</div>
+
+<!-- ===================== SLIDE 5 — MARKETING STACK ===================== -->
+<div class="slide slide-stack">
+  <div class="screenshots-row">
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+  </div>
+  <div class="quote-card"><p>"Distribution beats perfection."</p></div>
+  <ul class="bullet-list">
+    <li><strong>Composio Integrations</strong> — Verified OAuth for Gmail, Outlook, Reddit, Notion, Drive, Sheets. No audit required.</li>
+    <li><strong>Outreach Pipeline</strong> — Research plus personalize plus send plus track, all from one tool.</li>
+    <li><strong>Gemma Repurpose</strong> — Turns any long-form content into platform-native variants instantly.</li>
+  </ul>
+  <p class="tagline">Every piece, every channel.</p>
+  <div class="stack-banner">Marketing Stack</div>
+</div>
+<div class="slide-label">Slide 5 — Marketing Stack</div>
+
+<!-- ===================== SLIDE 6 — LEVERAGE STACK ===================== -->
+<div class="slide slide-stack">
+  <div class="screenshots-row">
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+  </div>
+  <div class="quote-card"><p>"Compound moves beat busy work."</p></div>
+  <ul class="bullet-list">
+    <li><strong>Mission Control</strong> — Dashboard for tasks, queue, ops, actions, revenue. Everything in one pane.</li>
+    <li><strong>Automation Rules</strong> — Lead score triggers, auto-enroll, workflow chains. Set once, runs forever.</li>
+    <li><strong>Sequences Engine</strong> — Cron-driven, multi-sender rotation, reply exit. Hands-free follow-up.</li>
+  </ul>
+  <p class="tagline">Do less, ship more.</p>
+  <div class="stack-banner">Leverage Stack</div>
+</div>
+<div class="slide-label">Slide 6 — Leverage Stack</div>
+
+<!-- ===================== SLIDE 7 — GROWTH STACK ===================== -->
+<div class="slide slide-stack">
+  <div class="screenshots-row">
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+  </div>
+  <div class="quote-card"><p>"Growth without signal is gambling."</p></div>
+  <ul class="bullet-list">
+    <li><strong>Specter Research</strong> — Deep prospect intel with Apollo enrichment and Apify scraping.</li>
+    <li><strong>Striker Pre-Call</strong> — Lead magnet plus sales blueprint canvas generated from research.</li>
+    <li><strong>Trigger Events</strong> — Funding rounds, hiring spikes, product launches fed to the outreach.</li>
+  </ul>
+  <p class="tagline">Know before you knock.</p>
+  <div class="stack-banner">Growth Stack</div>
+</div>
+<div class="slide-label">Slide 7 — Growth Stack</div>
+
+<!-- ===================== SLIDE 8 — ANALYTICS STACK ===================== -->
+<div class="slide slide-stack">
+  <div class="screenshots-row">
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+  </div>
+  <div class="quote-card"><p>"Numbers are useless without a story."</p></div>
+  <ul class="bullet-list">
+    <li><strong>Pipeline Velocity</strong> — Stage conversions, stuck deals, forecasting.</li>
+    <li><strong>Revenue Dashboard</strong> — Stripe metrics, MRR, churn, cohorts.</li>
+    <li><strong>Canvas Intelligence</strong> — Charts, SWOTs, funnels that turn data into decisions.</li>
+  </ul>
+  <p class="tagline">See the business, not a spreadsheet.</p>
+  <div class="stack-banner">Analytics Stack</div>
+</div>
+<div class="slide-label">Slide 8 — Analytics Stack</div>
+
+<!-- ===================== SLIDE 9 — AUTOMATION STACK ===================== -->
+<div class="slide slide-stack">
+  <div class="screenshots-row">
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+  </div>
+  <div class="quote-card"><p>"If it runs without you, it scales."</p></div>
+  <ul class="bullet-list">
+    <li><strong>Cron Scheduler</strong> — Cloudflare Worker driving every scheduled action.</li>
+    <li><strong>Workflow Builder</strong> — Rules engine with triggers, conditions, actions.</li>
+    <li><strong>Agent Swarm</strong> — Research, outreach, content, ops, intelligence running in parallel.</li>
+  </ul>
+  <p class="tagline">Wake up to work that already happened.</p>
+  <div class="stack-banner">Automation Stack</div>
+</div>
+<div class="slide-label">Slide 9 — Automation Stack</div>
+
+<!-- ===================== SLIDE 10 — STRATEGY STACK ===================== -->
+<div class="slide slide-stack">
+  <div class="screenshots-row">
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+    <div class="screenshot-placeholder"><span>screenshot slot</span></div>
+  </div>
+  <div class="quote-card"><p>"Strategy is what you say no to."</p></div>
+  <ul class="bullet-list">
+    <li><strong>Company Profile</strong> — Anchors every agent to your ICP, voice, positioning.</li>
+    <li><strong>Skills Engine</strong> — 22 specialized sub-agents on demand.</li>
+    <li><strong>Memory System</strong> — Three-layer memory so nothing gets forgotten across sessions.</li>
+  </ul>
+  <p class="tagline">One brain, every project.</p>
+  <div class="stack-banner">Strategy Stack</div>
+</div>
+<div class="slide-label">Slide 10 — Strategy Stack</div>
+
+</body>
+</html>
