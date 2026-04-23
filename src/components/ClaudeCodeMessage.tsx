@@ -5,6 +5,7 @@ import { ChevronRight, ChevronDown, ChevronLeft, Check, Loader2, Download, FileS
 import { motion, AnimatePresence } from "framer-motion";
 import MarkdownContent from "@/components/MarkdownContent";
 import SequenceBuilderCard, { type SequenceBuilderData } from "@/components/crm/SequenceBuilderCard";
+import SwarmCarousel, { type SwarmCarouselPayload } from "@/components/canvas/SwarmCarousel";
 // Canvas blocks now render in sidebar — only ref cards shown in chat
 
 // ── Types ────────────────────────────────────────────────────────────────────
@@ -60,6 +61,7 @@ const KNOWN_CANVAS_TYPES = new Set<string>([
   "radar_chart", "carousel", "metrics_dashboard", "text_cards",
   "data_table", "structured_doc", "positioning_map", "infographic",
   "roi_calculator", "lead_magnet", "sales_blueprint", "post_call_blueprint",
+  "swarm_carousel",
 ]);
 
 function parseCanvasFromContent(content: string): ParseResult {
@@ -627,6 +629,7 @@ const CANVAS_TYPE_LABELS: Record<string, string> = {
   swot_grid: "SWOT Grid",
   radar_chart: "Radar Chart",
   carousel: "Carousel",
+  swarm_carousel: "Carousel",
   metrics_dashboard: "Metrics Dashboard",
   text_cards: "Text Cards",
   data_table: "Data Table",
@@ -1162,7 +1165,9 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
           <CanvasStreamingIndicator rawJson={streamingRawJson} />
         )}
         {blocks.map((block, i) => (
-          <CanvasRefCard key={`${block.type}-${i}`} block={block} />
+          block.type === "swarm_carousel"
+            ? <SwarmCarousel key={`swarm-${i}`} artifact={block.data as unknown as SwarmCarouselPayload} />
+            : <CanvasRefCard key={`${block.type}-${i}`} block={block} />
         ))}
       </div>
     );

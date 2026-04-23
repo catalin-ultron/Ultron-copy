@@ -1329,6 +1329,86 @@ export const CHAT_TOOLS = [
       },
     },
   },
+  // ── Marketing Swarm (Cloudflare Worker — carousels, hooks, captions, user format library) ──
+  {
+    type: "function" as const,
+    function: {
+      name: "generate_carousel",
+      description:
+        "Generate a full multi-slide carousel (Instagram/LinkedIn/Threads) through the Marketing Swarm. Returns an artifact with hook, caption, swipeable slides, and a combined preview URL. When you call this, emit the returned artifact as a ```json {\"type\":\"swarm_carousel\", \"data\": ARTIFACT_JSON_HERE } ``` block so Ultron renders it inline. DO NOT paraphrase or drop fields from the artifact — pass the entire object through. Use for: case studies, listicles, explainers, tutorials, announcements, comparisons. Typically 6-10 slides.",
+      parameters: {
+        type: "object",
+        properties: {
+          goal: { type: "string", description: "The carousel's purpose in one sentence (e.g. 'case study: how we replaced a 3-person SDR team with Claude Code')." },
+          research: { type: "string", description: "Optional supporting context (quotes, stats, screenshots) the narrator should weave in." },
+          slides: { type: "number", description: "Slide count (4-10). Default 6." },
+          format: {
+            type: "string",
+            enum: ["instagram-square", "linkedin-square", "threads-4x5", "tiktok-9x16", "story-9x16", "wide-16x9"],
+            description: "Output canvas size / platform fit.",
+          },
+          recipe_hint: { type: "string", enum: ["teach", "story", "data", "contrarian", "listicle"], description: "Optional pacing style." },
+          surface_hint: { type: "string", description: "Background family hint (dark, paper, light, gradient, ember, pastel, neon, white)." },
+          accent_hint: { type: "string", description: "Accent color hint (orange, teal, blue, violet, …)." },
+          font_hint: { type: "string", description: "Font family hint (minimal, editorial, clean, mono, condensed)." },
+          include_pdf: { type: "boolean", description: "Also produce a bundled PDF via the Remotion studio." },
+        },
+        required: ["goal"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "generate_hook",
+      description:
+        "Generate ONE viral hook line from the swarm's hook library (992 templates). Cheap, fast. Use when the user wants a scroll-stopping opener for a post, email subject, cold open, or thumbnail text. Returns { hook, template_id, category } — you can mention the hook verbatim in your reply.",
+      parameters: {
+        type: "object",
+        properties: {
+          goal: { type: "string", description: "What the hook should be about (e.g. 'our new referral program, saving founders 10h/week')." },
+          category: { type: "string", enum: ["Educational", "Storytelling", "Myth_Busting", "Authority", "Comparison", "Day_In_The_Life"], description: "Hook category to sample from." },
+          tags: { type: "array", items: { type: "string" }, description: "Optional tags to bias selection (e.g. ['tone_bold','hook_mechanic_curiosity_gap'])." },
+        },
+        required: ["goal"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "generate_caption",
+      description:
+        "Generate ONE polished caption from the swarm's caption library (148 templates). Returns ready-to-post prose with hashtags. Use when the user already has the carousel/image and just needs the written caption.",
+      parameters: {
+        type: "object",
+        properties: {
+          goal: { type: "string", description: "What the caption is about." },
+          tone: { type: "string", description: "Optional tone (bold, vulnerable, cheeky, encouraging, urgent, curious)." },
+          length_target: { type: "string", enum: ["short", "medium", "long"], description: "Caption length target." },
+          tags: { type: "array", items: { type: "string" } },
+        },
+        required: ["goal"],
+      },
+    },
+  },
+  {
+    type: "function" as const,
+    function: {
+      name: "list_my_templates",
+      description:
+        "List the user's personal carousel templates PLUS public/community templates stored in the Marketing Swarm. Use to show the user what formats are available before generating, or to retrieve a specific template by filter. Returns compact metadata (id, name, jtbd, recipe, slide_count, preview_url, tags).",
+      parameters: {
+        type: "object",
+        properties: {
+          jtbd: { type: "string", enum: ["case_study", "listicle", "tutorial", "explainer", "announcement", "comparison"] },
+          recipe: { type: "string", enum: ["teach", "story", "data", "contrarian", "listicle"] },
+          tags: { type: "array", items: { type: "string" } },
+          limit: { type: "number", description: "Default 20." },
+        },
+      },
+    },
+  },
   // ── Composio meta-tools (one per toolkit; pick the action slug from the description) ──
   {
     type: "function" as const,
@@ -2552,6 +2632,20 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
       if (!preview) return `Subagent · ${slot}`;
       return `Subagent · ${slot} · ${preview}`;
     }
+    case "generate_carousel": {
+      const goal = ((args.goal as string) || "").replace(/\s+/g, " ").slice(0, 60);
+      return goal ? `Generating carousel: ${goal}` : "Generating carousel";
+    }
+    case "generate_hook": {
+      const goal = ((args.goal as string) || "").replace(/\s+/g, " ").slice(0, 50);
+      return goal ? `Generating hook: ${goal}` : "Generating hook";
+    }
+    case "generate_caption": {
+      const goal = ((args.goal as string) || "").replace(/\s+/g, " ").slice(0, 50);
+      return goal ? `Generating caption: ${goal}` : "Generating caption";
+    }
+    case "list_my_templates":
+      return "Fetching your carousel templates";
     // Google Calendar
     case "gcal_list_events":
       return "Checking calendar events";
@@ -3844,6 +3938,98 @@ async function _executeTool(
       if (!result.ok) return `Subagent (${slot}) failed: ${result.error || "unknown"}`;
       return result.output || "";
     }
+    // ── Marketing Swarm capabilities ──
+    case "generate_carousel": {
+      const { generateCarousel } = await import("@/lib/marketing-swarm");
+      const goal = (args.goal as string) || "";
+      if (!goal) return "generate_carousel: 'goal' is required.";
+      const res = await generateCarousel({
+        goal,
+        research: args.research as string | undefined,
+        slides: args.slides as number | undefined,
+        format: args.format as never,
+        recipeHint: args.recipe_hint as string | undefined,
+        surfaceHint: args.surface_hint as string | undefined,
+        accentHint: args.accent_hint as string | undefined,
+        fontHint: args.font_hint as string | undefined,
+        render: { format: "carousel", include_pdf: Boolean(args.include_pdf) },
+        userId: ctx?.userId,
+      });
+      if (!res.ok || !res.artifact) {
+        return `Carousel generation failed: ${res.error || "unknown error"}`;
+      }
+      // Best-effort: persist to brain_artifacts so it appears in the Brain panel immediately.
+      // Failure here is non-fatal — the inline render still works from the swarm payload.
+      try {
+        if (ctx?.supabase && ctx?.userId) {
+          await ctx.supabase.from("brain_artifacts").upsert({
+            id: res.artifact.id,
+            user_id: ctx.userId,
+            kind: res.artifact.kind,
+            title: res.artifact.title,
+            hook: res.artifact.hook,
+            caption: res.artifact.caption,
+            slide_count: res.artifact.slide_count,
+            thumbnail_url: res.artifact.thumbnail_url,
+            preview_url: res.artifact.preview_url,
+            swarm_format_id: res.artifact.format_id,
+            swarm_format_version: res.artifact.format_version,
+            swarm_r2_prefix: res.artifact.r2_prefix,
+            payload: res.artifact,
+            status: "ready",
+            updated_at: new Date().toISOString(),
+          }, { onConflict: "id" });
+        }
+      } catch (err) {
+        console.error("[generate_carousel] brain_artifacts persist failed:", err);
+      }
+      // Return ONLY the JSON block the model needs to echo back; the model should wrap it in
+      // a ```json ... ``` fence of type swarm_carousel so ClaudeCodeMessage renders it inline.
+      return `Carousel ready. Emit this EXACT block in your reply so Ultron renders it inline:\n\n\`\`\`json\n${JSON.stringify({ type: "swarm_carousel", data: res.artifact }, null, 2)}\n\`\`\``;
+    }
+    case "generate_hook": {
+      const { generateHook } = await import("@/lib/marketing-swarm");
+      const goal = (args.goal as string) || "";
+      if (!goal) return "generate_hook: 'goal' is required.";
+      const res = await generateHook({
+        goal,
+        category: args.category as string | undefined,
+        tags: args.tags as string[] | undefined,
+        userId: ctx?.userId,
+      });
+      if (!res.ok || !res.hook) return `Hook generation failed: ${res.error || "no candidates"}`;
+      return `HOOK: ${res.hook}\n(template_id: ${res.template_id}, category: ${res.category})`;
+    }
+    case "generate_caption": {
+      const { generateCaption } = await import("@/lib/marketing-swarm");
+      const goal = (args.goal as string) || "";
+      if (!goal) return "generate_caption: 'goal' is required.";
+      const res = await generateCaption({
+        goal,
+        tone: args.tone as string | undefined,
+        lengthTarget: args.length_target as never,
+        tags: args.tags as string[] | undefined,
+        render: true,
+        userId: ctx?.userId,
+      });
+      if (!res.ok || !res.caption) return `Caption generation failed: ${res.error || "no candidates"}`;
+      return res.caption;
+    }
+    case "list_my_templates": {
+      const { listFormats } = await import("@/lib/marketing-swarm");
+      const res = await listFormats({
+        userId: ctx?.userId,
+        jtbd: args.jtbd as string | undefined,
+        recipe: args.recipe as string | undefined,
+        tags: args.tags as string[] | undefined,
+        limit: args.limit as number | undefined,
+      });
+      if (!res.ok) return `list_my_templates failed: ${res.error || "unknown"}`;
+      if (res.formats.length === 0) return "No templates match those filters.";
+      return res.formats
+        .map((f) => `• ${f.id} (v${f.version}) — ${f.name} [${f.job_to_be_done}/${f.recipe_id}, ${f.length_slides} slides, source=${f.source}]`)
+        .join("\n");
+    }
     // ── Google Calendar ──
     case "gcal_list_events": {
       if (!ctx) return "Internal error: no database context.";
@@ -4630,6 +4816,7 @@ export const TOOL_INTEGRATION_MAP: Record<string, string | null> = {
   check_fundraising_job: null,
   gemma_repurpose_content: null, gemma_draft_reply: null, gemma_meeting_brief: null,
   delegate_subagents: null,
+  generate_carousel: null, generate_hook: null, generate_caption: null, list_my_templates: null,
   crm_save_lead: null, crm_log_activity: null, crm_manage_tasks: null,
   crm_email_sequences: null, show_sequence_builder: null,
   crm_segments: null, crm_workflows: null, crm_deduplicate: null,
