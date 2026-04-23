@@ -15,6 +15,8 @@ import { loadSkill } from "./registry";
 import { getToolDefinitions, executeTool } from "./tools";
 import { SYSTEM_TOOLS } from "./types";
 import type { ToolName, SessionContext } from "./types";
+import { createClient } from "@supabase/supabase-js";
+import { buildIntegrationStatusBlock } from "@/lib/chat-tools";
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -275,12 +277,27 @@ async function _executeSkill(
     tool: "load_context",
   });
 
+  // Layer A: integration status block — skills also need to know what's
+  // connected so they don't waste turns firing tools against unconnected
+  // providers (send_email, notion_action, etc. would silently fail).
+  let integrationStatus = "";
+  try {
+    const adminDb = createClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.SUPABASE_SERVICE_ROLE_KEY!
+    );
+    integrationStatus = await buildIntegrationStatusBlock({ supabase: adminDb, userId });
+  } catch (err) {
+    console.warn("[Skill Engine] integration status block failed:", err instanceof Error ? err.message : String(err));
+  }
+
   const systemPrompt = [
     skill.content,
     "\n\n## USER CONTEXT\n",
     `### Company Profile\n${sessionContext.profile}\n`,
     `### Recent Memories\n${sessionContext.recentMemories}\n`,
     `### Key Facts\n${sessionContext.keyMemories}`,
+    integrationStatus,
   ].join("");
 
   const allToolNames: ToolName[] = Array.from(

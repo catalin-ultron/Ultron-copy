@@ -4557,6 +4557,68 @@ async function getIntegrationKey(
   }
 }
 
+/**
+ * Pre-flight check: verifies the named integration is still active in the DB.
+ * Used by executors as a defense-in-depth guard — when the connection is live
+ * the filter has already passed the tool through; this catches mid-conversation
+ * disconnects and stale-state calls. Returns a friendly message on failure.
+ */
+export async function verifyIntegrationActive(
+  ctx: ToolContext,
+  provider: string
+): Promise<{ ok: boolean; message?: string }> {
+  const { data } = await ctx.supabase
+    .from("integrations")
+    .select("status")
+    .eq("user_id", ctx.userId)
+    .eq("provider", provider)
+    .eq("status", "active")
+    .limit(1);
+  if (!data || data.length === 0) {
+    return {
+      ok: false,
+      message: `${provider} is not connected. Ask the user to click Connect on ${provider} in the Tools menu.`,
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Builds the Integration Status block for the system prompt (Layer A).
+ * Tells the model which integrations are connected so it doesn't hallucinate
+ * capabilities or fire tools against unconnected providers. ~80-150 tokens.
+ * Takes supabase + userId directly so it works from contexts without a
+ * full ToolContext (e.g., skills/engine.ts).
+ */
+export async function buildIntegrationStatusBlock(opts: {
+  supabase: SupabaseClient;
+  userId: string;
+}): Promise<string> {
+  const { data } = await opts.supabase
+    .from("integrations")
+    .select("provider")
+    .eq("user_id", opts.userId)
+    .eq("status", "active");
+  const connected = ((data || []).map((r) => r.provider as string)).sort();
+
+  if (connected.length === 0) {
+    return [
+      "",
+      "## INTEGRATION STATUS",
+      "No external integrations connected yet.",
+      "If the user asks you to perform an action requiring an external service (Gmail, Outlook, Google Calendar/Drive/Sheets/Docs/Analytics/Meet, Zoom, Teams, Notion, Reddit, YouTube, Instagram, Facebook, Stripe, HubSpot, Slack, Calendly, Brevo, Apollo, etc.), tell them to click Connect on that integration in the Tools menu (bottom of chatbox) or the Channels panel (right sidebar). Do NOT attempt tool calls against unconnected integrations.",
+    ].join("\n");
+  }
+
+  return [
+    "",
+    "## INTEGRATION STATUS",
+    `Connected for this user: ${connected.join(", ")}`,
+    "",
+    "Any other integration (Outlook, Notion, Salesforce, Drive, Sheets, Docs, Analytics, Zoom, Teams, LinkedIn, Instagram, Facebook, YouTube, Calendly, HubSpot, Stripe, Slack, Brevo, Apollo, etc.) is NOT connected — tell the user to click Connect in the Tools menu before attempting any action on it. Do not call tools for unconnected integrations.",
+  ].join("\n");
+}
+
 /** Check if a Google-backed integration (gmail, google_calendar) is active in the DB */
 async function isGoogleIntegrationActive(
   ctx: ToolContext,

@@ -13,7 +13,7 @@ export const fetchCache = 'force-no-store';
  */
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
-import { CHAT_TOOLS, executeToolFull, getToolStatusLabel } from "@/lib/chat-tools";
+import { CHAT_TOOLS, executeToolFull, getToolStatusLabel, buildIntegrationStatusBlock } from "@/lib/chat-tools";
 import { getMcpTools, isMcpTool, executeMcpTool, getMcpToolStatusLabel } from "@/lib/mcp-client";
 import { TOOL_REQUIRES_TOOLKIT, providerToToolkit, type ComposioToolkit } from "@/lib/composio";
 import type { ToolContext } from "@/lib/chat-tools";
@@ -692,6 +692,15 @@ export async function POST(req: Request) {
     // ── Build system prompt ─────────────────────────────────────────────
     let systemPrompt = buildSystemPrompt(profile, integrationContext, isFreeUser, templateData, canvasType);
 
+    // Layer A: integration status block — tells the model what's actually
+    // connected so it doesn't hallucinate capabilities or fire unconnected tools.
+    try {
+      const statusBlock = await buildIntegrationStatusBlock({ supabase, userId });
+      if (statusBlock) systemPrompt += statusBlock;
+    } catch (err) {
+      console.warn("[Chat v2] buildIntegrationStatusBlock failed:", err instanceof Error ? err.message : String(err));
+    }
+
     // Files dropped into this conversation (auto-ingested to Brain)
     if (brainFilesContext) {
       systemPrompt += brainFilesContext;
@@ -1034,23 +1043,16 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       return smartToolNames.has(tool.name);
     });
 
-    // SAFETY FALLBACK: if smart filtering was too aggressive, send everything
-    // This ensures the model can always call what it needs
-    const finalTools = anthropicTools.length >= 5 ? anthropicTools : allTools.filter(tool => {
-      if (!integrationToolNames.has(tool.name)) return true;
-      if (!enabledSet) return true;
-      for (const [integId, toolNames] of Object.entries(INTEGRATION_TOOL_MAP)) {
-        if (toolNames.includes(tool.name)) return enabledSet.has(integId);
-      }
-      const enabledArr = Array.from(enabledSet);
-      for (const eid of enabledArr) {
-        if (tool.name.startsWith(`${eid}_`)) return true;
-      }
-      return false;
-    });
+    // SAFETY FALLBACK (bounded): if smart filtering was too aggressive, fall
+    // back to CORE_TOOLS ONLY — not to the full tool universe. This prevents
+    // the old "no keywords match → ship all tools" cost leak. The model still
+    // has the CORE set to work with; integrations still gate by connection.
+    const finalTools = anthropicTools.length >= 5
+      ? anthropicTools
+      : allTools.filter(tool => CORE_TOOLS.has(tool.name));
 
     if (anthropicTools.length < 5) {
-      console.warn(`[Chat v2] Smart filter too aggressive (${anthropicTools.length} tools), falling back to all (${finalTools.length})`);
+      console.warn(`[Chat v2] Smart filter too aggressive (${anthropicTools.length} tools), falling back to CORE_TOOLS (${finalTools.length})`);
     } else {
       console.log(`[Chat v2] Smart filter: ${finalTools.length} tools (categories: ${Array.from(activeCategories).join(",") || "core-only"})`);
     }
