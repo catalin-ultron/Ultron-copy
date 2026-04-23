@@ -7,6 +7,13 @@ import { runNarrator } from "./agents/narrator.js";
 import { runEnforcer } from "./agents/enforcer.js";
 import { runHook, type HookRequest } from "./agents/hook.js";
 import { runCaption, type CaptionRequest } from "./agents/caption.js";
+import {
+  packageArtifact,
+  loadArtifact,
+  loadArtifactSlide,
+  loadArtifactPreview,
+  type Artifact,
+} from "./agents/artifact-packager.js";
 import { renderSlide } from "./templates/index.js";
 import {
   FONT_STYLES, SURFACES, ACCENTS, FORMAT_PRESETS, composePreset,
@@ -68,6 +75,21 @@ export default {
       return handleGetFormat(formatGet[1], url, env);
     }
 
+    const artifactGet = url.pathname.match(/^\/artifacts\/([A-Za-z0-9_]+)$/);
+    if (artifactGet && request.method === "GET") {
+      return handleGetArtifact(artifactGet[1], env);
+    }
+
+    const artifactSlide = url.pathname.match(/^\/artifacts\/([A-Za-z0-9_]+)\/slide\/(\d+)\.html$/);
+    if (artifactSlide && request.method === "GET") {
+      return handleGetArtifactSlide(artifactSlide[1], Number(artifactSlide[2]), env);
+    }
+
+    const artifactPreview = url.pathname.match(/^\/artifacts\/([A-Za-z0-9_]+)\/preview\.html$/);
+    if (artifactPreview && request.method === "GET") {
+      return handleGetArtifactPreview(artifactPreview[1], env);
+    }
+
     if (url.pathname === "/assets/upload" && request.method === "POST") {
       return handleAssetUpload(request, env);
     }
@@ -125,6 +147,34 @@ async function handleGetFormat(id: string, url: URL, env: Env): Promise<Response
   const row = await getFormat(env, id, version);
   if (!row) return json({ ok: false, error: "format not found" }, 404);
   return json({ ok: true, format: projectFormat(row, true) });
+}
+
+async function handleGetArtifact(id: string, env: Env): Promise<Response> {
+  const art = await loadArtifact(env, id);
+  if (!art) return json({ ok: false, error: "artifact not found" }, 404);
+  return json({ ok: true, artifact: art });
+}
+
+async function handleGetArtifactSlide(id: string, idx: number, env: Env): Promise<Response> {
+  const html = await loadArtifactSlide(env, id, idx);
+  if (!html) return new Response("not found", { status: 404 });
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
+}
+
+async function handleGetArtifactPreview(id: string, env: Env): Promise<Response> {
+  const html = await loadArtifactPreview(env, id);
+  if (!html) return new Response("not found", { status: 404 });
+  return new Response(html, {
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "public, max-age=3600",
+    },
+  });
 }
 
 function projectFormat(row: FormatRow, includeSchema = false) {
@@ -316,6 +366,25 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
       assets: absoluteAssets,
     };
 
+    // Stage 4b: Package an artifact (hook + caption + per-slide preview URLs +
+    // combined preview.html in R2). This is what Ultron persists to brain_artifacts
+    // and renders inline in the chat as a swipeable carousel.
+    let artifact: Artifact | null = null;
+    try {
+      artifact = await packageArtifact({
+        env,
+        brief,
+        preset,
+        slides,
+        rendered: renderedSlides,
+        workerOrigin,
+        studio: null, // filled after studio dispatch below
+      });
+      output.artifact = artifact;
+    } catch (e) {
+      output.global_warnings.push(`artifact packaging failed: ${errMsg(e)}`);
+    }
+
     // Stage 5: Studio — hand structured slide data off to remotion-studio for PNG/MP4 render
     if (env.STUDIO_ENDPOINT && body.render) {
       try {
@@ -356,11 +425,22 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
         if (studioResp.ok) {
           const studioJson = await studioResp.json() as { jobId?: string; status_url?: string };
           if (studioJson.jobId) {
+            const statusUrl = `${env.STUDIO_ENDPOINT.replace(/\/+$/, "")}/jobs/${studioJson.jobId}`;
             output.render = {
               job_id: studioJson.jobId,
               format: body.render.format,
-              status_url: `${env.STUDIO_ENDPOINT.replace(/\/+$/, "")}/jobs/${studioJson.jobId}`,
+              status_url: statusUrl,
             };
+            // Update the stored artifact metadata with the studio job ref
+            // so Ultron can poll for PNG completion.
+            if (artifact) {
+              artifact.studio = { job_id: studioJson.jobId, status_url: statusUrl };
+              await env.CONTENT_FACTORY.put(
+                `${artifact.r2_prefix}artifact.json`,
+                JSON.stringify(artifact, null, 2),
+                { httpMetadata: { contentType: "application/json; charset=utf-8" } },
+              );
+            }
           } else {
             output.global_warnings.push("studio returned no jobId");
           }

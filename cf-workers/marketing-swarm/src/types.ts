@@ -372,6 +372,33 @@ interface CarouselOutput {
   /** Assets the swarm resolved and stored in R2 before generation. */
   assets?: CarouselAsset[];
   render?: RenderJobHandle;
+  /** Packaged artifact — hook + caption + slide preview URLs. Persisted to R2 and
+   *  meant to be saved into Ultron's brain_artifacts table by the caller. */
+  artifact?: {
+    id: string;
+    kind: "carousel";
+    title: string;
+    hook: string;
+    caption: string;
+    format_id: string | null;
+    format_version: number | null;
+    slide_count: number;
+    aspect_ratio: string;
+    width: number;
+    height: number;
+    slides: Array<{
+      index: number;
+      type: string;
+      html_preview_url: string;
+      png_url: string | null;
+      excerpt: string;
+    }>;
+    thumbnail_url: string | null;
+    preview_url: string;
+    r2_prefix: string;
+    created_at: number;
+    studio?: { job_id: string; status_url: string } | null;
+  };
   error?: string;
 }
 
