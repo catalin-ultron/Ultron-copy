@@ -21,5 +21,5 @@ binding = "AI"
 
 [vars]
 SLIDE_WIDTH = "1080"
-SLIDE_HEIGHT = "1080"
+SLIDE_HEIGHT = "1350"
 STUDIO_ENDPOINT = "https://remotion-studio-207580318171.europe-west1.run.app"
