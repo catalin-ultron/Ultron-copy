@@ -183,6 +183,43 @@ export interface SubagentResult {
   latency_ms?: number;
 }
 
+// Style directive prepended to every subagent task. Keeps output clean across
+// all downstream contexts (L-tree render, Sonnet quoting the result, logs).
+const SUBAGENT_STYLE_DIRECTIVE =
+  "STYLE RULES (must follow):\n" +
+  "- No emojis anywhere in the response.\n" +
+  "- No markdown headings (#, ##, ###).\n" +
+  "- No bold or italic markers (**, __, *, _).\n" +
+  "- No backticks for code fencing unless the task explicitly asks for code.\n" +
+  "- Use plain hyphen bullets (- item) for lists when needed.\n" +
+  "- Be concise and direct. No preamble.\n\n" +
+  "TASK:\n";
+
+/**
+ * Belt-and-braces emoji strip — mirrors the ranges MarkdownContent handles
+ * client-side (pictographs, dingbats, transport, symbols, flags, etc.). The
+ * style directive above catches 99% of cases; this cleans up the rare leak.
+ * Uses surrogate-pair patterns so it compiles without the /u flag (the root
+ * tsconfig doesn't target ES6+).
+ */
+function stripEmojisAndClean(s: string): string {
+  return s
+    // Pictographs / transport / symbols (U+1F000-U+1FFFF via surrogate pairs)
+    .replace(/[\uD83C-\uD83E][\uDC00-\uDFFF]/g, "")
+    // Misc symbols & dingbats (U+2600-U+27BF)
+    .replace(/[☀-➿]/g, "")
+    // Supplemental symbols (U+2B00-U+2BFF)
+    .replace(/[⬀-⯿]/g, "")
+    // Variation selectors (FE0F etc.) often trail emojis
+    .replace(/[︀-️]/g, "")
+    // Zero-width joiner sequences
+    .replace(/‍/g, "")
+    // Collapse double spaces left behind
+    .replace(/ {2,}/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
+    .trim();
+}
+
 /**
  * Run a self-contained task on a CF Workers AI subagent slot.
  * The caller picks the slot; the model mapping stays internal.
@@ -211,7 +248,7 @@ export async function callSubagent(opts: {
       },
       body: JSON.stringify({
         model,
-        messages: [{ role: "user", content: opts.task }],
+        messages: [{ role: "user", content: SUBAGENT_STYLE_DIRECTIVE + opts.task }],
         // Reasoning slot thinks before answering — burns tokens in
         // reasoning_content. Give it a bigger ceiling.
         max_tokens: opts.max_tokens ?? (opts.slot === "reasoning" ? 8192 : 4096),
@@ -248,7 +285,7 @@ export async function callSubagent(opts: {
     if (!output) {
       return { ok: false, error: `Subagent returned no content (finish_reason=${choices?.[0]?.finish_reason || "?"})`, latency_ms: latency };
     }
-    return { ok: true, output, latency_ms: latency };
+    return { ok: true, output: stripEmojisAndClean(output), latency_ms: latency };
   } catch (err) {
     return {
       ok: false,

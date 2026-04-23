@@ -48,11 +48,26 @@ interface ParseResult {
   streamingRawJson: string | null;
 }
 
+// Authoritative list of canvas types Ultron emits — kept in sync with
+// src/lib/canvas-schemas.ts. Only JSON whose root `type` matches one of
+// these is treated as canvas payload; prevents arbitrary JSON (subagent
+// outputs, code examples, illustrative blocks) from locking the UI into
+// "Building Canvas…" forever.
+const KNOWN_CANVAS_TYPES = new Set<string>([
+  "comparison_table", "kanban", "score_card", "content_calendar",
+  "sequence", "email_sequence", "pricing_cards", "chart", "timeline",
+  "funnel", "matrix", "checklist", "decision_tree", "swot_grid",
+  "radar_chart", "carousel", "metrics_dashboard", "text_cards",
+  "data_table", "structured_doc", "positioning_map", "infographic",
+  "roi_calculator", "lead_magnet", "sales_blueprint", "post_call_blueprint",
+]);
+
 function parseCanvasFromContent(content: string): ParseResult {
   const blocks: CanvasBlockData[] = [];
   let textContent = content;
   let streamingRawJson: string | null = null;
 
+  // Pass 1 — complete ```json fences. Require root `type` to be a real canvas type.
   const fenceRegex = /```json\s*\n?([\s\S]*?)```/g;
   let match;
   while ((match = fenceRegex.exec(content)) !== null) {
@@ -60,9 +75,9 @@ function parseCanvasFromContent(content: string): ParseResult {
       const parsed = JSON.parse(match[1].trim());
       if (Array.isArray(parsed)) {
         for (const item of parsed) {
-          if (item.type && item.data) blocks.push(item);
+          if (item.type && item.data && KNOWN_CANVAS_TYPES.has(item.type)) blocks.push(item);
         }
-      } else if (parsed.type && parsed.data) {
+      } else if (parsed.type && parsed.data && KNOWN_CANVAS_TYPES.has(parsed.type)) {
         blocks.push(parsed);
       }
     } catch {
@@ -74,11 +89,16 @@ function parseCanvasFromContent(content: string): ParseResult {
     textContent = content.replace(/```json\s*\n?[\s\S]*?```/g, "").trim();
   }
 
+  // Pass 2 — incomplete/streaming fence. Old check triggered on ANY non-empty
+  // JSON after ```json, causing the "Building Canvas…" placeholder to hang on
+  // subagent-quoted JSON that isn't a canvas. Now require the ROOT `type` to
+  // be a recognized canvas type before showing the placeholder.
   if (blocks.length === 0) {
     const incompleteMatch = content.match(/```json\s*\n?([\s\S]*)$/);
     if (incompleteMatch) {
       const partial = incompleteMatch[1];
-      if (partial.trim().length > 2) {
+      const rootTypeMatch = partial.match(/^\s*\{\s*"type"\s*:\s*"([^"]+)"/);
+      if (rootTypeMatch && KNOWN_CANVAS_TYPES.has(rootTypeMatch[1])) {
         streamingRawJson = partial;
         textContent = content.slice(0, incompleteMatch.index).trim();
       }
@@ -1064,10 +1084,16 @@ const ClaudeCodeMessage = memo(function ClaudeCodeMessage({
   );
 
   // Parse canvas blocks for backward compatibility
-  const { text, blocks, streamingRawJson } = useMemo(
+  const { text, blocks, streamingRawJson: rawStreamingJson } = useMemo(
     () => parseCanvasFromContent(cleanContent),
     [cleanContent]
   );
+
+  // Safety: once streaming has ended, the "Building Canvas…" placeholder
+  // must not linger. If a streamingRawJson was detected but the fence never
+  // closed (or the outer stream finished without resolution), drop it so the
+  // UI stops showing a spinner on a dead state.
+  const streamingRawJson = isStreaming ? rawStreamingJson : null;
 
   // Build interleaved segments
   const segments = useMemo(

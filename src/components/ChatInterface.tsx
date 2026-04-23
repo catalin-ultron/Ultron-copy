@@ -1159,7 +1159,13 @@ function ExecutionPlanSteps({
  * - planLevel tracks how many plan renders have happened in the conversation.
  * - Level 1 (first plan): shows "Show me more detail" + "Upgrade to Max"
  * - Level 2+ (elaborated plan): only shows "Upgrade to Max" + keep chatting
+ *
+ * NOTE: auto-trigger via isExecutionPlan() was removed — this component is
+ * dormant. Kept for possible re-wiring via an explicit marker (e.g. Sonnet
+ * writes <!--plan-->) rather than the old name-count heuristic that spilled
+ * onto any message mentioning 2+ agent names.
  */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function ExecutionPlanMessage({
   content,
   isStreaming,
@@ -1248,6 +1254,19 @@ function parseQuickReplies(content: string): { text: string; quickReplies: Quick
   return { text: text.trim(), quickReplies: replies };
 }
 
+// Authoritative list of canvas types Ultron emits. Kept in sync with
+// src/lib/canvas-schemas.ts. Only JSON whose root `type` matches one of these
+// is treated as canvas payload; prevents arbitrary JSON (subagent outputs,
+// code examples, etc.) from locking the UI into "Building Canvas..." forever.
+const KNOWN_CANVAS_TYPES = new Set([
+  "comparison_table", "kanban", "score_card", "content_calendar",
+  "sequence", "email_sequence", "pricing_cards", "chart", "timeline",
+  "funnel", "matrix", "checklist", "decision_tree", "swot_grid",
+  "radar_chart", "carousel", "metrics_dashboard", "text_cards",
+  "data_table", "structured_doc", "positioning_map", "infographic",
+  "roi_calculator", "lead_magnet", "sales_blueprint", "post_call_blueprint",
+]);
+
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 function parseCanvasFromContent(content: string): ParseResult {
   const blocks: CanvasBlockData[] = [];
@@ -1262,9 +1281,9 @@ function parseCanvasFromContent(content: string): ParseResult {
       const parsed = JSON.parse(match[1].trim());
       if (Array.isArray(parsed)) {
         for (const item of parsed) {
-          if (item.type && item.data) blocks.push(item);
+          if (item.type && item.data && KNOWN_CANVAS_TYPES.has(item.type)) blocks.push(item);
         }
-      } else if (parsed.type && parsed.data) {
+      } else if (parsed.type && parsed.data && KNOWN_CANVAS_TYPES.has(parsed.type)) {
         blocks.push(parsed);
       }
     } catch { /* not valid JSON, skip */ }
@@ -1275,13 +1294,17 @@ function parseCanvasFromContent(content: string): ParseResult {
     textContent = content.replace(/```json\s*\n?[\s\S]*?```/g, "").trim();
   }
 
-  // Check for incomplete/streaming code fence (no closing ```)
+  // Check for incomplete/streaming code fence (no closing ```).
+  // STRICT: only trigger on JSON whose FIRST field is a real canvas `type`.
+  // The old loose check (any "type":) used to fire on subagent JSON outputs
+  // that happened to contain a "type" field somewhere, getting stuck on
+  // "Building Canvas…" forever.
   if (blocks.length === 0) {
     const incompleteMatch = content.match(/```json\s*\n?([\s\S]*)$/);
     if (incompleteMatch) {
       const partial = incompleteMatch[1];
-      // Check if it looks like a canvas block (has "type":)
-      if (partial.match(/"type"\s*:/)) {
+      const rootTypeMatch = partial.match(/^\s*\{\s*"type"\s*:\s*"([^"]+)"/);
+      if (rootTypeMatch && KNOWN_CANVAS_TYPES.has(rootTypeMatch[1])) {
         streamingRawJson = partial;
         textContent = content.slice(0, incompleteMatch.index).trim();
       }
@@ -1294,9 +1317,9 @@ function parseCanvasFromContent(content: string): ParseResult {
       const parsed = JSON.parse(content.trim());
       if (Array.isArray(parsed)) {
         for (const item of parsed) {
-          if (item.type && item.data) blocks.push(item);
+          if (item.type && item.data && KNOWN_CANVAS_TYPES.has(item.type)) blocks.push(item);
         }
-      } else if (parsed.type && parsed.data) {
+      } else if (parsed.type && parsed.data && KNOWN_CANVAS_TYPES.has(parsed.type)) {
         blocks.push(parsed);
       }
       if (blocks.length > 0) textContent = "";
@@ -2855,7 +2878,9 @@ export default function ChatInterface({
     }, 0);
   }
 
-  // Count how many execution plan messages exist so far to determine plan level
+  // Count how many execution plan messages exist so far to determine plan level.
+  // Dormant — see the note above ExecutionPlanMessage.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   function getPlanLevel(msgId: string): number {
     let count = 0;
     for (const m of messages) {
@@ -3233,24 +3258,21 @@ export default function ChatInterface({
                   {msg.content ? (
                     msg.role === "assistant" ? (
                       <>
-                        {isExecutionPlan(msg.content) ? (
-                          <ExecutionPlanMessage
-                            content={msg.content}
-                            isStreaming={isMsgStreaming}
-                            planLevel={getPlanLevel(msg.id)}
-                            onElaborate={() => sendMessage("Can you elaborate on that execution plan in more detail?")}
-                            userPlan={userPlan}
-                            onApprove={() => sendMessage("Approved. Execute this plan.")}
-                          />
-                        ) : (
-                          <ClaudeCodeMessage
-                            content={msg.content.replace(/<!--(?:quick-replies|multi-select):[\s\S]*?-->/g, "").trim()}
-                            toolActivity={msg.toolActivity || []}
-                            isStreaming={isMsgStreaming}
-                            messageId={msg.id}
-                            createdAt={msg.created_at}
-                          />
-                        )}
+                        {/* ExecutionPlanMessage auto-trigger removed — it was
+                            legacy v1 spillover that hijacked any response
+                            mentioning 2+ agent names into a plan layout with
+                            Approve&Run/Upgrade buttons. The intended UX is
+                            quick-reply pills via <!--quick-replies:[...]-->.
+                            The component + isExecutionPlan helper remain
+                            dormant in case we ever want to re-wire it via
+                            an explicit marker. */}
+                        <ClaudeCodeMessage
+                          content={msg.content.replace(/<!--(?:quick-replies|multi-select):[\s\S]*?-->/g, "").trim()}
+                          toolActivity={msg.toolActivity || []}
+                          isStreaming={isMsgStreaming}
+                          messageId={msg.id}
+                          createdAt={msg.created_at}
+                        />
                         {/* Quick Reply Chips — L-tree style, compact */}
                         {(() => {
                           const isLastAssistant = msg.id === [...messages].reverse().find(m => m.role === "assistant")?.id;

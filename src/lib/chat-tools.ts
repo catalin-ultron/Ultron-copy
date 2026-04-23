@@ -2546,9 +2546,11 @@ export function getToolStatusLabel(name: string, args: Record<string, unknown>):
     case "microsoft_teams_action":
       return `Teams: ${(args.action as string || "").replace(/^MICROSOFT_TEAMS_/, "").toLowerCase()}`;
     case "delegate_subagents": {
-      const slot = (args.subagent as string) || "?";
+      const slot = args.subagent as string | undefined;
       const preview = ((args.task as string) || "").replace(/\s+/g, " ").slice(0, 60);
-      return `Subagent · ${slot}${preview ? ` · ${preview}` : ""}`;
+      if (!slot) return "Subagent · preparing…";
+      if (!preview) return `Subagent · ${slot}`;
+      return `Subagent · ${slot} · ${preview}`;
     }
     // Google Calendar
     case "gcal_list_events":
