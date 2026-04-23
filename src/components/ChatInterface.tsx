@@ -79,15 +79,15 @@ const INTEGRATIONS: {
   // ── Connect required ──────────────────────────────────────────────────────
   { id: "github",          label: "GitHub",         logo: "/github.png",       authType: "oauth" },
   { id: "gmail",           label: "Gmail",          logo: "/gmail.png",        authType: "oauth" },
-  { id: "outlook",         label: "Outlook",        logo: "/outlook.svg",      authType: "oauth" },
+  { id: "outlook",         label: "Outlook",        logo: "/outlook.png",      authType: "oauth" },
   { id: "google_calendar", label: "Google Calendar",logo: "/g-calendar.png",   authType: "oauth" },
-  { id: "google_drive",    label: "Google Drive",   logo: "/g-drive.svg",      authType: "oauth" },
-  { id: "google_sheets",   label: "Google Sheets",  logo: "/g-sheets.svg",     authType: "oauth" },
-  { id: "google_docs",     label: "Google Docs",    logo: "/g-docs.svg",       authType: "oauth" },
-  { id: "google_analytics",label: "Google Analytics",logo:"/g-analytics.svg",  authType: "oauth" },
-  { id: "google_meet",     label: "Google Meet",    logo: "/g-meet.svg",       authType: "oauth" },
-  { id: "zoom",            label: "Zoom",           logo: "/zoom.svg",         authType: "oauth" },
-  { id: "microsoft_teams", label: "Microsoft Teams",logo: "/ms-teams.svg",     authType: "oauth" },
+  { id: "google_drive",    label: "Google Drive",   logo: "/google-drive.png", authType: "oauth" },
+  { id: "google_sheets",   label: "Google Sheets",  logo: "/google-sheets.png",authType: "oauth" },
+  { id: "google_docs",     label: "Google Docs",    logo: "/google-docs.png",  authType: "oauth" },
+  { id: "google_analytics",label: "Google Analytics",logo:"/google-analytics.png", authType: "oauth" },
+  { id: "google_meet",     label: "Google Meet",    logo: "/google-meet.png",  authType: "oauth" },
+  { id: "zoom",            label: "Zoom",           logo: "/zoom.png",         authType: "oauth" },
+  { id: "microsoft_teams", label: "Microsoft Teams",logo: "/microsoft-teams.png", authType: "oauth" },
   { id: "calendly",        label: "Calendly",       logo: "/calendly.png",     authType: "oauth" },
   { id: "hubspot",         label: "HubSpot",        logo: "/hubspot.png",      authType: "oauth" },
   { id: "salesforce",      label: "Salesforce",     logo: "/salesforce.png",   authType: "api_key", keyPlaceholder: "Access token or Connected App key" },
@@ -1423,6 +1423,11 @@ export default function ChatInterface({
   const [connectApiKey, setConnectApiKey] = useState("");
   const [connectLoading, setConnectLoading] = useState(false);
   const [connectError, setConnectError] = useState("");
+  /** Tracks which OAuth provider is currently initiating connection.
+   *  Set IMMEDIATELY on click → button shows a spinner and ignores repeat clicks
+   *  while the server round-trip to Composio is in flight. Cleared on error;
+   *  on success, window.location.href navigates away so no cleanup needed. */
+  const [connectingProvider, setConnectingProvider] = useState<string | null>(null);
   /** Tool context menu (right-click on connected tool) */
   const [toolContextMenu, setToolContextMenu] = useState<string | null>(null);
   const [plusMenuOpen, setPlusMenuOpen] = useState(false);
@@ -2064,17 +2069,28 @@ export default function ChatInterface({
           "notion",
         ]);
         if (COMPOSIO_OAUTH.has(id)) {
+          // Ignore repeat clicks while a connection request is in flight for
+          // any provider — prevents double-triggered connected_account records.
+          if (connectingProvider) return;
+          setConnectingProvider(id);
           (async () => {
-            const { data: { session } } = await supabase.auth.getSession();
-            if (!session?.access_token) return;
-            const returnTo = encodeURIComponent(window.location.pathname);
-            const res = await fetch(
-              `/api/integrations/composio/connect?provider=${id}&returnTo=${returnTo}`,
-              { headers: { Authorization: `Bearer ${session.access_token}` } }
-            );
-            const data = await res.json();
-            if (data.url) {
-              window.location.href = data.url;
+            try {
+              const { data: { session } } = await supabase.auth.getSession();
+              if (!session?.access_token) { setConnectingProvider(null); return; }
+              const returnTo = encodeURIComponent(window.location.pathname);
+              const res = await fetch(
+                `/api/integrations/composio/connect?provider=${id}&returnTo=${returnTo}`,
+                { headers: { Authorization: `Bearer ${session.access_token}` } }
+              );
+              const data = await res.json().catch(() => ({}));
+              if (data.url) {
+                // Navigating away — no cleanup needed, state dies with the page.
+                window.location.href = data.url;
+              } else {
+                setConnectingProvider(null);
+              }
+            } catch {
+              setConnectingProvider(null);
             }
           })();
           return;
@@ -2110,7 +2126,7 @@ export default function ChatInterface({
       else next.add(id);
       return next;
     });
-  }, [connectedIntegrations]);
+  }, [connectedIntegrations, connectingProvider]);
 
   // Handle API key connect submission
   const handleConnectIntegration = useCallback(async () => {
@@ -4481,6 +4497,7 @@ export default function ChatInterface({
                                 const isConnected = connectedIntegrations.has(item.id);
                                 const isSelected = selectedIntegrations.has(item.id);
                                 const needsAuth = item.authType !== "none" && !isConnected;
+                                const isConnecting = connectingProvider === item.id;
 
                                 return (
                                 <div key={item.id} className="relative">
@@ -4507,7 +4524,20 @@ export default function ChatInterface({
                                   <span className="flex-1 text-left">{item.label}</span>
                                   {/* Status indicator */}
                                   {needsAuth ? (
-                                    <span className="text-[10px] text-[rgba(255,255,255,0.3)] font-medium px-1.5 py-0.5 rounded bg-[rgba(255,255,255,0.04)]">{item.connectLabel || "Connect"}</span>
+                                    <span className={cn(
+                                      "text-[10px] font-medium px-1.5 py-0.5 rounded flex items-center gap-1",
+                                      isConnecting
+                                        ? "text-[#DA4E24] bg-[rgba(218,78,36,0.10)]"
+                                        : "text-[rgba(255,255,255,0.3)] bg-[rgba(255,255,255,0.04)]"
+                                    )}>
+                                      {isConnecting && (
+                                        <svg className="animate-spin w-2.5 h-2.5" viewBox="0 0 16 16" fill="none">
+                                          <circle cx="8" cy="8" r="6" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
+                                          <path d="M14 8a6 6 0 0 0-6-6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                                        </svg>
+                                      )}
+                                      {isConnecting ? "Connecting…" : (item.connectLabel || "Connect")}
+                                    </span>
                                   ) : isConnected && item.authType !== "none" ? (
                                     <div className="flex items-center gap-1.5">
                                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
