@@ -952,6 +952,10 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
       "gemma_repurpose_content", "gemma_draft_reply", "gemma_meeting_brief",
       // Delegation to cheaper subagents for bulk/non-reasoning work
       "delegate_subagents",
+      // Marketing Swarm (Cloudflare Worker) — carousels/hooks/captions/formats.
+      // Always available so the model can reach for them on ANY content
+      // request without keyword gating.
+      "generate_carousel", "generate_hook", "generate_caption", "list_my_templates",
     ]);
 
     // Category → tool names mapping for context-based inclusion
