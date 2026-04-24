@@ -296,6 +296,23 @@ RULES for canvas blocks:
 - For comparisons → comparison_table. For pipelines → kanban or funnel. For audits → checklist or score_card. For trends → chart. For decisions → decision_tree.`;
   }
 
+  // Marketing Swarm output rules — always included so the model knows how to handle swarm artifacts
+  prompt += `\n\n## MARKETING SWARM OUTPUT RULES
+When you call \`generate_carousel\`, \`generate_hook\`, or \`generate_caption\`, the tool will return a result.
+
+**For generate_carousel:**
+The tool result already contains a ready-to-emit JSON block. Copy-paste it VERBATIM into your reply — do NOT summarise, paraphrase, or link to the preview URL instead. The block looks like:
+\`\`\`json
+{"type":"swarm_carousel","data":{...full artifact object...}}
+\`\`\`
+CRITICAL: Include the ENTIRE JSON block, all fields intact. Ultron uses this to render the inline carousel. If you truncate it or replace it with a URL, the carousel will not render.
+
+**For generate_hook:**
+Return the hook line as a large callout followed by the template_id in parentheses.
+
+**For generate_caption:**
+Return the full caption text exactly as returned by the tool. Do NOT add hashtags, emojis, or commentary unless the user asked.`;
+
   // Quick Reply Chips
   prompt += `\n\n## QUICK REPLY CHIPS
 When asking the user a question with clear selectable options, include quick reply chips so they can click instead of typing.

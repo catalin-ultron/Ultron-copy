@@ -20,7 +20,8 @@ import {
 } from "./knowledge/presets.js";
 import { RECIPES } from "./knowledge/recipes.js";
 import { storeAsset, downloadUrl } from "./assets/store.js";
-import { findFormats, getFormat, logFormatEvent, bumpFormatCounters } from "./knowledge/formats-repo.js";
+import { findFormats, getFormat, fetchFormatHtml, logFormatEvent, bumpFormatCounters } from "./knowledge/formats-repo.js";
+import { fillFormatTemplate, templateHasSlots } from "./agents/slot-filler.js";
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -334,16 +335,46 @@ async function handleGenerate(request: Request, env: Env): Promise<Response> {
     // Stage 2: Narrator — fill SlideData per slide (asset-aware)
     const slides = await runNarrator(env, brief);
 
-    // Stage 3: Render HTML per slide
-    const htmlPerSlide = slides.map((s) => renderSlide(s, preset, brief.total_slides));
+    // Stage 3: Render HTML per slide.
+    // If a matched format has a slotted template ({{slot_name}} markers in its R2 HTML),
+    // use the slot-filler for pixel-perfect template hydration. Otherwise fall back to the
+    // TypeScript template renderers (which still apply the format's visual style + recipe).
+    let htmlPerSlide: string[];
+    let slotFilled = false;
+
+    if (brief.matched_format?.id) {
+      try {
+        const fmtRow = await getFormat(env, brief.matched_format.id);
+        if (fmtRow?.html_r2_key && fmtRow.slots_schema) {
+          const templateHtml = await fetchFormatHtml(env, fmtRow);
+          if (templateHtml && templateHasSlots(templateHtml)) {
+            const slotted = await fillFormatTemplate(env, brief, templateHtml, fmtRow.slots_schema);
+            if (slotted && slotted.length > 0) {
+              // Pad or trim to match slide count
+              htmlPerSlide = Array.from({ length: brief.total_slides }, (_, i) =>
+                (slotted[i]?.html ?? slotted[slotted.length - 1]?.html ?? "")
+              );
+              slotFilled = true;
+            }
+          }
+        }
+      } catch (e) {
+        // Slot-filling failed → fall back to TypeScript renderers silently
+        console.error("[slot-filler] failed, falling back:", e);
+      }
+    }
+
+    if (!slotFilled) {
+      htmlPerSlide = slides.map((s) => renderSlide(s, preset, brief.total_slides));
+    }
 
     // Stage 4: Enforcer — per-slide + adjacency
-    const { per_slide, adjacency } = runEnforcer(slides, htmlPerSlide);
+    const { per_slide, adjacency } = runEnforcer(slides, htmlPerSlide!);
 
     const renderedSlides: RenderedSlide[] = slides.map((s, i) => ({
       index: s.index,
       type: s.type,
-      html: htmlPerSlide[i],
+      html: htmlPerSlide![i],
       pass: per_slide[i]?.pass ?? false,
       violations: per_slide[i]?.violations ?? [],
       warnings: per_slide[i]?.warnings ?? [],

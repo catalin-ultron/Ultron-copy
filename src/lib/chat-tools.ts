@@ -3970,11 +3970,22 @@ async function _executeTool(
       const { generateHook } = await import("@/lib/marketing-swarm");
       const goal = (args.goal as string) || "";
       if (!goal) return "generate_hook: 'goal' is required.";
+      // Fetch company profile for brand personalisation
+      let hookCompanyProfile: import("@/lib/marketing-swarm").SwarmCompanyProfile | undefined;
+      if (ctx?.supabase && ctx?.userId) {
+        const { data: prof } = await ctx.supabase
+          .from("profiles")
+          .select("business_name, industry, icp_description, business_description, voice_tone")
+          .eq("id", ctx.userId)
+          .single();
+        if (prof) hookCompanyProfile = { name: prof.business_name, industry: prof.industry, target_audience: prof.icp_description, value_proposition: prof.business_description, tone_of_voice: prof.voice_tone };
+      }
       const res = await generateHook({
         goal,
         category: args.category as string | undefined,
         tags: args.tags as string[] | undefined,
         userId: ctx?.userId,
+        companyProfile: hookCompanyProfile,
       });
       if (!res.ok || !res.hook) return `Hook generation failed: ${res.error || "no candidates"}`;
       return `HOOK: ${res.hook}\n(template_id: ${res.template_id}, category: ${res.category})`;
@@ -3983,6 +3994,16 @@ async function _executeTool(
       const { generateCaption } = await import("@/lib/marketing-swarm");
       const goal = (args.goal as string) || "";
       if (!goal) return "generate_caption: 'goal' is required.";
+      // Fetch company profile for brand personalisation
+      let captionCompanyProfile: import("@/lib/marketing-swarm").SwarmCompanyProfile | undefined;
+      if (ctx?.supabase && ctx?.userId) {
+        const { data: prof } = await ctx.supabase
+          .from("profiles")
+          .select("business_name, industry, icp_description, business_description, voice_tone")
+          .eq("id", ctx.userId)
+          .single();
+        if (prof) captionCompanyProfile = { name: prof.business_name, industry: prof.industry, target_audience: prof.icp_description, value_proposition: prof.business_description, tone_of_voice: prof.voice_tone };
+      }
       const res = await generateCaption({
         goal,
         tone: args.tone as string | undefined,
@@ -3990,6 +4011,7 @@ async function _executeTool(
         tags: args.tags as string[] | undefined,
         render: true,
         userId: ctx?.userId,
+        companyProfile: captionCompanyProfile,
       });
       if (!res.ok || !res.caption) return `Caption generation failed: ${res.error || "no candidates"}`;
       return res.caption;

@@ -27,6 +27,14 @@ export interface CaptionRequest {
   pool_size?: number;
   /** If set, we turn the raw template into a finished caption (longer workers-ai call). */
   render?: boolean;
+  /** Company/brand context from user profile. Used to personalise fills. */
+  company_profile?: {
+    name?: string;
+    industry?: string;
+    target_audience?: string;
+    value_proposition?: string;
+    tone_of_voice?: string;
+  };
 }
 
 export interface CaptionResponse {
@@ -56,19 +64,30 @@ async function fillVariables(
   vars: Array<{ name: string; type: string; example?: string }>,
   preset: Record<string, string>,
   goal: string,
+  company?: CaptionRequest["company_profile"],
 ): Promise<Record<string, string>> {
   const needs = vars.filter((v) => !(v.name in preset));
   if (needs.length === 0) return preset;
 
-  const prompt = `You are filling placeholders in a caption template for a social post.
+  const brandCtx = company
+    ? `BRAND CONTEXT:\n- Company: ${company.name || "the user's company"}\n- Industry: ${company.industry || "unspecified"}\n- Audience: ${company.target_audience || "professionals"}\n- Value prop: ${company.value_proposition || "unspecified"}\n`
+    : "";
+
+  const prompt = `You are filling placeholders in a social caption template, tailored to a specific brand.
 
 GOAL: ${goal}
-
+${brandCtx}
 TEMPLATE:
 ${template}
 
-For each placeholder, write ONE short value (2-8 words) that fits the goal:
-${needs.map((v) => `- {${v.name}} [type: ${v.type}${v.example ? `, example: "${v.example}"` : ""}]`).join("\n")}
+RULES:
+- Write values that feel authentic to this brand's voice and audience.
+- DO NOT copy examples verbatim — use them only to understand the expected format/length.
+- Replace any reference to "{brand}" or "{ai_tool}" with the actual company name / tool.
+- For "hook" placeholder: write one strong opening sentence (max 12 words).
+- For "part_N" placeholders: write 1-3 sentences of body copy.
+
+${needs.map((v) => `- {${v.name}} [type: ${v.type}${v.example ? `, e.g. "${v.example}"` : ""}]`).join("\n")}
 
 Return STRICT JSON only: { "${needs.map((v) => v.name).join('":"...", "')}":"..." }
 No preamble, no markdown fences.`;
@@ -98,10 +117,13 @@ async function finalRender(
   goal: string,
   tone: string,
   length_target: string,
+  company?: CaptionRequest["company_profile"],
 ): Promise<string> {
+  const brandCtx = company?.name ? `\nBRAND: ${company.name} — ${company.value_proposition || ""}` : "";
   const prompt = `Polish this draft caption. Keep the exact structure and beats, but tighten language and remove fluff.
+Replace any placeholder text like "{brand}" or "{ai_tool}" with the actual brand name if provided.
 
-GOAL: ${goal}
+GOAL: ${goal}${brandCtx}
 TONE: ${tone}
 LENGTH TARGET: ${length_target}
 
@@ -156,7 +178,7 @@ export async function runCaption(env: Env, req: CaptionRequest): Promise<Caption
   let vars: Array<{ name: string; type: string; example?: string }> = [];
   try { vars = JSON.parse(chosen.variables) as typeof vars; } catch { vars = []; }
 
-  const values = await fillVariables(env, chosen.structure, vars, req.variable_values ?? {}, req.goal);
+  const values = await fillVariables(env, chosen.structure, vars, req.variable_values ?? {}, req.goal, req.company_profile);
 
   let draft = chosen.structure;
   for (const [name, value] of Object.entries(values)) {
@@ -165,7 +187,7 @@ export async function runCaption(env: Env, req: CaptionRequest): Promise<Caption
 
   const finalText = req.render === false
     ? draft
-    : await finalRender(env, draft, req.goal, chosen.tone, chosen.length_target);
+    : await finalRender(env, draft, req.goal, chosen.tone, chosen.length_target, req.company_profile);
 
   return {
     ok: true,

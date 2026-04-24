@@ -84,12 +84,21 @@ export interface SwarmFormat {
 // /hook
 // ============================================================
 
+export interface SwarmCompanyProfile {
+  name?: string;
+  industry?: string;
+  target_audience?: string;
+  value_proposition?: string;
+  tone_of_voice?: string;
+}
+
 export interface GenerateHookInput {
   goal: string;
   category?: string;
   tags?: string[];
   variables?: Record<string, string>;
   userId?: string;
+  companyProfile?: SwarmCompanyProfile;
 }
 
 export interface GenerateHookOutput {
@@ -113,6 +122,7 @@ export async function generateHook(input: GenerateHookInput): Promise<GenerateHo
         category: input.category,
         tags_any: input.tags,
         variable_values: input.variables,
+        company_profile: input.companyProfile,
       }),
     });
     return (await res.json()) as GenerateHookOutput;
@@ -135,6 +145,7 @@ export interface GenerateCaptionInput {
   variables?: Record<string, string>;
   render?: boolean;
   userId?: string;
+  companyProfile?: SwarmCompanyProfile;
 }
 
 export interface GenerateCaptionOutput {
@@ -164,6 +175,7 @@ export async function generateCaption(input: GenerateCaptionInput): Promise<Gene
         length_target: input.lengthTarget,
         variable_values: input.variables,
         render: input.render,
+        company_profile: input.companyProfile,
       }),
     });
     return (await res.json()) as GenerateCaptionOutput;

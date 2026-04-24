@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { Image as ImageIcon, FileText, Check, Upload } from "lucide-react";
+import SwarmCarousel, { type SwarmCarouselPayload } from "@/components/canvas/SwarmCarousel";
 
 // ---------------------------------------------------------------------------
 // Error boundary – catches render crashes in canvas components
@@ -70,6 +71,7 @@ const registry: Record<string, React.ComponentType<any>> = {
   lead_magnet: dynamic(() => import("./LeadMagnet"), { ssr: false }),
   sales_blueprint: dynamic(() => import("./SalesBlueprint"), { ssr: false }),
   post_call_blueprint: dynamic(() => import("./PostCallBlueprint"), { ssr: false }),
+  // swarm_carousel: handled via inline adapter below — do NOT add dynamic() here
 };
 
 // ---------------------------------------------------------------------------
@@ -311,6 +313,15 @@ export interface CanvasBlockProps {
 export default function CanvasBlock({ type, data, className }: CanvasBlockProps) {
   const Component = registry[type];
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // swarm_carousel renders via SwarmCarousel directly — no iframe, no export toolbar
+  if (type === "swarm_carousel") {
+    return (
+      <div className={cn("relative", className)}>
+        <SwarmCarousel artifact={data as unknown as SwarmCarouselPayload} />
+      </div>
+    );
+  }
 
   return (
     <div className="group relative">

@@ -23,6 +23,14 @@ export interface HookRequest {
   variable_values?: Record<string, string>;
   /** Pick from N best candidates then pick one. Default 8. */
   pool_size?: number;
+  /** Company/brand context from user profile. Used to personalise fills. */
+  company_profile?: {
+    name?: string;
+    industry?: string;
+    target_audience?: string;
+    value_proposition?: string;
+    tone_of_voice?: string;
+  };
 }
 
 export interface HookResponse {
@@ -51,18 +59,28 @@ async function fillVariables(
   vars: Array<{ name: string; type: string; example?: string }>,
   preset: Record<string, string>,
   goal: string,
+  company?: HookRequest["company_profile"],
 ): Promise<Record<string, string>> {
   const needs = vars.filter((v) => !(v.name in preset));
   if (needs.length === 0) return preset;
 
-  const prompt = `You are filling in placeholders for a viral social-media hook.
+  const brandCtx = company
+    ? `BRAND CONTEXT:\n- Company: ${company.name || "the user's company"}\n- Industry: ${company.industry || "unspecified"}\n- Audience: ${company.target_audience || "professionals"}\n- Value prop: ${company.value_proposition || "unspecified"}\n`
+    : "";
+
+  const prompt = `You are filling in placeholders for a viral social-media hook tailored to a specific brand.
 
 GOAL: ${goal}
-
+${brandCtx}
 TEMPLATE: ${template}
 
-For each placeholder below, write ONE short value (2-6 words max) that fits the goal:
-${needs.map((v) => `- {${v.name}} [type: ${v.type}${v.example ? `, example: "${v.example}"` : ""}]`).join("\n")}
+RULES:
+- Write ONE short value (2-6 words max) per placeholder that fits the goal AND the brand context.
+- DO NOT copy examples literally — use them only to understand the type of value needed.
+- Adapt every fill to reflect the brand's actual context.
+- If a placeholder refers to "brand" or "company", use the company name above.
+
+${needs.map((v) => `- {${v.name}} [type: ${v.type}${v.example ? `, e.g. "${v.example}"` : ""}]`).join("\n")}
 
 Return STRICT JSON: { "${needs.map((v) => v.name).join('":"...", "')}":"..." }
 No preamble, no markdown.`;
@@ -126,7 +144,7 @@ export async function runHook(env: Env, req: HookRequest): Promise<HookResponse>
     vars = [];
   }
 
-  const values = await fillVariables(env, chosen.hook_template, vars, req.variable_values ?? {}, req.goal);
+  const values = await fillVariables(env, chosen.hook_template, vars, req.variable_values ?? {}, req.goal, req.company_profile);
 
   let hook = chosen.hook_template;
   for (const [name, value] of Object.entries(values)) {
