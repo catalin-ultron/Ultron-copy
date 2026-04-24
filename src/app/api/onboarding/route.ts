@@ -140,6 +140,19 @@ export async function POST(req: Request) {
         console.error("[Onboarding POST] Insert failed:", insertError.message);
         return Response.json({ error: insertError.message }, { status: 500 });
       }
+      // Best-effort PostHog signup_completed — server-truth, fires once per user
+      void (async () => {
+        try {
+          const { trackFirstTimeServer } = await import("@/lib/analytics/server");
+          const { Events } = await import("@/lib/analytics/events");
+          await trackFirstTimeServer(db, user.id, "has_completed_signup", Events.SIGNUP_COMPLETED, {
+            method: "email",
+            email: user.email || undefined,
+          });
+        } catch (e) {
+          console.error("[analytics] signup_completed (onboarding insert branch):", e);
+        }
+      })();
       return Response.json({ ok: true });
     }
 
@@ -168,6 +181,21 @@ export async function POST(req: Request) {
       console.error("[Onboarding POST] Complete failed:", error.message);
       return Response.json({ error: error.message }, { status: 500 });
     }
+
+    // Best-effort PostHog signup_completed — fires once per user on the first
+    // onboarding POST (covers the DB-trigger path where profile already exists).
+    void (async () => {
+      try {
+        const { trackFirstTimeServer } = await import("@/lib/analytics/server");
+        const { Events } = await import("@/lib/analytics/events");
+        await trackFirstTimeServer(db, user.id, "has_completed_signup", Events.SIGNUP_COMPLETED, {
+          method: "email",
+          email: user.email || undefined,
+        });
+      } catch (e) {
+        console.error("[analytics] signup_completed (onboarding update branch):", e);
+      }
+    })();
 
     // Send welcome email (non-blocking)
     if (process.env.RESEND_API_KEY && user.email) {

@@ -51,6 +51,9 @@ export default function SignUpPage() {
 
       if (signUpData.session) {
         // Identify immediately so activation events get attributed to this user.
+        // Note: SIGNUP_COMPLETED fires server-side from /api/onboarding (atomic,
+        // once per user) so it works for email-confirmation flows and isn't
+        // blocked by ad blockers. We intentionally don't fire it client-side.
         if (signUpData.user?.id) {
           identify(signUpData.user.id, {
             email,
@@ -58,7 +61,6 @@ export default function SignUpPage() {
             full_name: fullName || undefined,
           });
         }
-        track(Events.SIGNUP_COMPLETED, { method: "email", email });
 
         const headers = {
           "Content-Type": "application/json",

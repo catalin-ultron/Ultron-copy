@@ -69,6 +69,20 @@ export async function GET(request: Request) {
           workspace_code: generateWorkspaceCode(),
           onboarding_completed: false,
         });
+
+        // Server-truth signup_completed for OAuth path (Google etc.)
+        void (async () => {
+          try {
+            const { trackFirstTimeServer } = await import("@/lib/analytics/server");
+            const { Events } = await import("@/lib/analytics/events");
+            await trackFirstTimeServer(supabase, userId, "has_completed_signup", Events.SIGNUP_COMPLETED, {
+              method: (data.session.user.app_metadata?.provider as "email" | "google") || "email",
+              email: data.session.user.email || undefined,
+            });
+          } catch (e) {
+            console.error("[analytics] signup_completed (oauth callback):", e);
+          }
+        })();
       }
 
       // If user signed in with Google and we have a provider token,

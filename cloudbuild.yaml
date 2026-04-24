@@ -9,6 +9,8 @@
 #   _NEXT_PUBLIC_SUPABASE_ANON_KEY
 #   _NEXT_PUBLIC_APP_URL       (optional, has fallback in code)
 #   _NEXT_PUBLIC_APP_NAME      (optional, has fallback in code)
+#   _NEXT_PUBLIC_POSTHOG_KEY   (PostHog project API key, phc_...)
+#   _NEXT_PUBLIC_POSTHOG_HOST  (optional, defaults to EU cloud)
 #   _SERVICE_NAME              (e.g. "ultron")
 #   _DEPLOY_REGION             (e.g. "europe-west1")
 #   _AR_REPO                   (e.g. "cloud-run-source-deploy")
@@ -41,6 +43,10 @@ steps:
       - "NEXT_PUBLIC_APP_URL=${_NEXT_PUBLIC_APP_URL}"
       - "--build-arg"
       - "NEXT_PUBLIC_APP_NAME=${_NEXT_PUBLIC_APP_NAME}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_POSTHOG_KEY=${_NEXT_PUBLIC_POSTHOG_KEY}"
+      - "--build-arg"
+      - "NEXT_PUBLIC_POSTHOG_HOST=${_NEXT_PUBLIC_POSTHOG_HOST}"
       - "."
 
   # 2) Push both tags (commit SHA + latest) to Artifact Registry.
@@ -78,7 +84,11 @@ substitutions:
   _AR_REPO: cloud-run-source-deploy
   _NEXT_PUBLIC_APP_URL: ""
   _NEXT_PUBLIC_APP_NAME: "Ultron"
+  _NEXT_PUBLIC_POSTHOG_KEY: ""
+  _NEXT_PUBLIC_POSTHOG_HOST: "https://eu.i.posthog.com"
   # _NEXT_PUBLIC_SUPABASE_URL and _NEXT_PUBLIC_SUPABASE_ANON_KEY must be
   # provided by the trigger — they have no safe default.
+  # _NEXT_PUBLIC_POSTHOG_KEY defaults to empty so the SDK no-ops until
+  # the trigger substitution is populated.
 
 timeout: 1800s

@@ -110,7 +110,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 type FirstEventFlag =
   | "has_sent_first_chat"
   | "has_made_first_tool_call"
-  | "has_created_first_artifact";
+  | "has_created_first_artifact"
+  | "has_completed_signup";
 
 /**
  * Fires the event ONLY IF the boolean flag on `profiles` is currently false.
