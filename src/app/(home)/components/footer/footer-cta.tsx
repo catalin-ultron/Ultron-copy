@@ -4,6 +4,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { ArrowUp } from 'lucide-react'
 import { useAnimatedPlaceholder } from '@/hooks/use-animated-placeholder'
+import { TrackedLink } from '@/components/analytics/TrackedLink'
 
 const MAX_HEIGHT = 120
 
@@ -89,22 +90,24 @@ export function FooterCTA() {
         </div>
 
         <div className='mt-8 flex gap-2'>
-          <a
+          <TrackedLink
             href='https://docs.51ultron.com/'
-            target='_blank'
-            rel='noopener noreferrer'
+            external
+            location='footer_cta'
+            label='Docs'
             className={`${CTA_BUTTON} border-[rgba(255,255,255,0.2)] text-white transition-colors hover:border-[rgba(255,255,255,0.4)] hover:bg-[rgba(255,255,255,0.05)]`}
           >
             Docs
-          </a>
-          <a
+          </TrackedLink>
+          <TrackedLink
             href='https://app.51ultron.com/signup'
-            target='_blank'
-            rel='noopener noreferrer'
+            external
+            location='footer_cta'
+            label='Get started'
             className={`${CTA_BUTTON} gap-2 border-white bg-white text-black transition-colors hover:border-[#E0E0E0] hover:bg-[#E0E0E0]`}
           >
             Get started
-          </a>
+          </TrackedLink>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import { Badge, ChevronDown } from '@/components/emcn'
 import { AccessControlPanel } from '@/app/(home)/components/enterprise/components/access-control-panel'
 import { AuditLogPreview } from '@/app/(home)/components/enterprise/components/audit-log-preview'
+import { TrackedLink } from '@/components/analytics/TrackedLink'
 
 const ENTERPRISE_FEATURE_MARQUEE_STYLES = `
   @keyframes enterprise-feature-marquee {
@@ -112,10 +113,11 @@ export default function Enterprise() {
             <p className='font-[430] font-season text-[color-mix(in_srgb,var(--landing-text-subtle)_60%,transparent)] text-base leading-[150%] tracking-[0.02em]'>
               Ready for growth?
             </p>
-            <a
+            <TrackedLink
               href='https://app.51ultron.com/login'
-              target='_blank'
-              rel='noopener noreferrer'
+              external
+              location='enterprise_section'
+              label='Try Ultron'
               className='group/cta inline-flex h-[32px] cursor-pointer items-center gap-1.5 rounded-[5px] border border-white bg-white px-2.5 font-[430] font-season text-[14px] text-black transition-colors hover:border-[#E0E0E0] hover:bg-[#E0E0E0]'
             >
               Try Ultron
@@ -125,7 +127,7 @@ export default function Enterprise() {
                   <path d='M1 5H8M5.5 2L8.5 5L5.5 8' stroke='currentColor' strokeWidth='1.33' strokeLinecap='square' strokeLinejoin='miter' fill='none' />
                 </svg>
               </span>
-            </a>
+            </TrackedLink>
           </div>
         </div>
       </div>

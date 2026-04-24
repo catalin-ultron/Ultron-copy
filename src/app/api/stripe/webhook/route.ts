@@ -5,6 +5,8 @@ import Stripe from "stripe";
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import { renderTemplate } from "@/emails/render";
 import { sendViaBrevo } from "@/lib/email/provider";
+import { trackServer, setPersonPropertiesServer } from "@/lib/analytics/server";
+import { Events } from "@/lib/analytics/events";
 
 function getSupabaseClient() {
   // Webhooks run without a user session — use service role key to bypass RLS
@@ -175,6 +177,21 @@ export async function POST(req: Request) {
           }
 
           await logBillingEvent(admin, event, null, session.amount_total, "commitment_paid");
+
+          // PostHog — deal investment completed. Use email as distinct_id since
+          // investors may not be Ultron users yet. PostHog will merge later if
+          // they sign up with the same email.
+          if (investorEmail) {
+            try {
+              await trackServer(investorEmail, Events.DEAL_INVESTMENT_COMPLETED, {
+                amount_usd: amountUsd,
+                commitment_id: commitmentId || undefined,
+                stripe_session_id: session.id,
+              });
+            } catch (e) {
+              console.error("[analytics] deal_investment_completed failed:", e);
+            }
+          }
           break;
         }
 
@@ -211,6 +228,18 @@ export async function POST(req: Request) {
 
           if (creditProfile?.openrouter_key_id) {
             await updateOpenRouterKeyLimit(creditProfile.openrouter_key_id, newBalance);
+          }
+
+          // PostHog — credits purchased
+          try {
+            await trackServer(userId, Events.CREDITS_PURCHASED, {
+              amount_usd: creditAmount,
+              new_balance: newBalance,
+              stripe_session_id: session.id,
+            });
+            await setPersonPropertiesServer(userId, { credit_balance: newBalance });
+          } catch (e) {
+            console.error("[analytics] credits_purchased failed:", e);
           }
         } else {
           // --- Subscription purchase ---
@@ -261,6 +290,17 @@ export async function POST(req: Request) {
 
             if (orProfile?.openrouter_key_id) {
               await updateOpenRouterKeyLimit(orProfile.openrouter_key_id, newBal);
+            }
+
+            // PostHog — subscription upgraded to max
+            try {
+              await trackServer(userId, Events.SUBSCRIPTION_UPGRADED, {
+                plan: "max",
+                stripe_session_id: session.id,
+              });
+              await setPersonPropertiesServer(userId, { plan: "max", credit_balance: newBal });
+            } catch (e) {
+              console.error("[analytics] subscription_upgraded failed:", e);
             }
           }
         }
@@ -346,6 +386,14 @@ export async function POST(req: Request) {
             })
             .eq("id", profile.id);
           console.log("[Stripe Webhook] User downgraded to free:", profile.id);
+
+          // PostHog — subscription cancelled
+          try {
+            await trackServer(profile.id, Events.SUBSCRIPTION_CANCELLED, { plan: "max" });
+            await setPersonPropertiesServer(profile.id, { plan: "free" });
+          } catch (e) {
+            console.error("[analytics] subscription_cancelled failed:", e);
+          }
         }
 
         await logBillingEvent(admin, event, profile?.id || null, null, "canceled");

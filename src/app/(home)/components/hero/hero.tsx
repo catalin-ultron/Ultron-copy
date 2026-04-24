@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import { TrackedLink } from '@/components/analytics/TrackedLink'
 
 const ChatInterface = lazy(() => import('@/components/landing/ChatInterface'))
 
@@ -13,12 +14,15 @@ export default function Hero() {
         <a href='/' aria-label='Ultron home'>
           <img src='/newlogo.png' alt='Ultron' width={36} height={36} className='h-[36px] w-[36px] rounded-md' />
         </a>
-        <a
+        <TrackedLink
           href='https://app.51ultron.com/login'
+          external
+          location='hero_navbar'
+          label='Try Ultron'
           className='inline-flex h-[36px] items-center rounded-full border border-white/60 px-5 font-season text-[12px] font-medium uppercase tracking-[0.15em] text-white transition-colors hover:bg-white/10'
         >
           Try Ultron
-        </a>
+        </TrackedLink>
       </nav>
       <p className='sr-only'>
         Ultron is the AI workforce platform that helps companies hire AI employees, set GTM goals,

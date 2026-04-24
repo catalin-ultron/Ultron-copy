@@ -1,3 +1,5 @@
+import { TrackedLink } from '@/components/analytics/TrackedLink'
+
 interface PricingTier {
   id: string
   name: string
@@ -106,23 +108,25 @@ function PricingCard({ tier }: { tier: PricingTier }) {
           </p>
           <div className='mt-4'>
             {isPro ? (
-              <a
+              <TrackedLink
                 href={tier.cta.href}
-                target='_blank'
-                rel='noopener noreferrer'
+                external
+                location={`pricing_card_${tier.id}`}
+                label={tier.cta.label}
                 className='flex h-[32px] w-full items-center justify-center rounded-[5px] border border-[#1D1D1D] bg-[#1D1D1D] px-2.5 font-[430] font-season text-[14px] text-white transition-colors hover:border-[var(--landing-border)] hover:bg-[var(--landing-bg-elevated)]'
               >
                 {tier.cta.label}
-              </a>
+              </TrackedLink>
             ) : (
-              <a
+              <TrackedLink
                 href={tier.cta.href}
-                target='_blank'
-                rel='noopener noreferrer'
+                external
+                location={`pricing_card_${tier.id}`}
+                label={tier.cta.label}
                 className='flex h-[32px] w-full items-center justify-center rounded-[5px] border border-[var(--landing-border-light)] px-2.5 font-[430] font-season text-[14px] text-[var(--landing-text-dark)] transition-colors hover:bg-[var(--landing-bg-hover)]'
               >
                 {tier.cta.label}
-              </a>
+              </TrackedLink>
             )}
           </div>
         </div>

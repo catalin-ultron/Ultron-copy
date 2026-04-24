@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowUp, Eye, EyeOff } from "lucide-react";
 import Link from "next/link";
 import AuthPageBackground from "@/components/AuthPageBackground";
+import { track, identify } from "@/lib/analytics/track";
+import { Events } from "@/lib/analytics/events";
 
 
 export default function SignUpPage() {
@@ -38,6 +40,7 @@ export default function SignUpPage() {
     setLoading(true);
     setError(null);
     try {
+      track(Events.SIGNUP_SUBMITTED, { method: "email" });
       const { data: signUpData, error: signUpError } =
         await supabase.auth.signUp({
           email,
@@ -47,6 +50,16 @@ export default function SignUpPage() {
       if (signUpError) throw signUpError;
 
       if (signUpData.session) {
+        // Identify immediately so activation events get attributed to this user.
+        if (signUpData.user?.id) {
+          identify(signUpData.user.id, {
+            email,
+            email_domain: email.split("@")[1],
+            full_name: fullName || undefined,
+          });
+        }
+        track(Events.SIGNUP_COMPLETED, { method: "email", email });
+
         const headers = {
           "Content-Type": "application/json",
           Authorization: `Bearer ${signUpData.session.access_token}`,
@@ -72,6 +85,7 @@ export default function SignUpPage() {
     setLoading(true);
     setError(null);
     try {
+      track(Events.SIGNUP_SUBMITTED, { method: "google" });
       const { error: googleError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {

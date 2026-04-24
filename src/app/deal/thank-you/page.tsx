@@ -1,8 +1,15 @@
 "use client";
 
+import { useEffect } from "react";
 import Link from "next/link";
+import { track } from "@/lib/analytics/track";
+import { Events } from "@/lib/analytics/events";
 
 export default function ThankYouPage() {
+  useEffect(() => {
+    track(Events.DEAL_THANK_YOU_VIEWED, {});
+  }, []);
+
   return (
     <main className="min-h-screen bg-[#FAF9F6] text-[#1a1a1a]">
       <div className="mx-auto max-w-[640px] px-5 pt-32 pb-24 lg:px-0">

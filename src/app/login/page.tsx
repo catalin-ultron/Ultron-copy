@@ -5,6 +5,8 @@ import { supabase } from "@/lib/supabase";
 import { AlertCircle, ArrowUp, Eye, EyeOff, HelpCircle } from "lucide-react";
 import Link from "next/link";
 import AuthPageBackground from "@/components/AuthPageBackground";
+import { track } from "@/lib/analytics/track";
+import { Events } from "@/lib/analytics/events";
 
 export default function LoginPage() {
   const [step, setStep] = useState<"email" | "password">("email");
@@ -25,8 +27,10 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
+      track(Events.LOGIN_SUBMITTED, { method: "email" });
       const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       if (signInError) throw signInError;
+      track(Events.LOGIN_COMPLETED, { method: "email" });
       window.location.href = "/dashboard/chat";
     } catch (err) {
       setError(err instanceof Error ? err.message : "Authentication failed");
@@ -38,6 +42,7 @@ export default function LoginPage() {
     setLoading(true);
     setError(null);
     try {
+      track(Events.LOGIN_SUBMITTED, { method: "google" });
       const { error: googleError } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: { redirectTo: `${window.location.origin}/api/auth/callback` },

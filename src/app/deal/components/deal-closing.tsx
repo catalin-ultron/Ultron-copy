@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { track } from "@/lib/analytics/track";
+import { Events } from "@/lib/analytics/events";
 
 const COMMITTED = 387_000;
 const TARGET = 1_500_000;
@@ -25,6 +27,7 @@ export default function DealClosing() {
   const [customAmount, setCustomAmount] = useState("");
   const [dataRoomState, setDataRoomState] = useState<"idle" | "input" | "sent">("idle");
   const [termsOpen, setTermsOpen] = useState(false);
+  const termsOpenedAtRef = useRef<number | null>(null);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
   const [investorName, setInvestorName] = useState("");
   const [investorEmail, setInvestorEmail] = useState("");
@@ -68,6 +71,7 @@ export default function DealClosing() {
       if (!data?.url) throw new Error("No checkout URL returned");
 
       setCheckoutUrl(data.url);
+      track(Events.DEAL_CHECKOUT_OPENED, { amount: effectiveAmount, session_id: data.session_id });
       window.location.href = data.url;
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Something went wrong. Try again.";
@@ -127,6 +131,7 @@ export default function DealClosing() {
                 href={CALENDLY_URL}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => track(Events.DEAL_CALENDLY_CLICKED, { calendly_url: CALENDLY_URL })}
                 className="mt-5 inline-flex h-10 items-center rounded-full border border-white/[0.15] px-5 font-season text-[13px] text-white transition-colors hover:border-white/30 hover:bg-white/[0.04]"
               >
                 Schedule a call
@@ -144,6 +149,7 @@ export default function DealClosing() {
                 href={INVESTMENT_DECK_URL}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() => track(Events.DEAL_DECK_CLICKED, { deck_url: INVESTMENT_DECK_URL })}
                 className="mt-5 inline-flex h-10 items-center rounded-full border border-white/[0.15] px-5 font-season text-[13px] text-white transition-colors hover:border-white/30 hover:bg-white/[0.04]"
               >
                 Investment deck
@@ -164,7 +170,11 @@ export default function DealClosing() {
                   <button
                     key={tier.amount}
                     type="button"
-                    onClick={() => { setSelectedTier(tier.amount); setCustomAmount(""); }}
+                    onClick={() => {
+                      setSelectedTier(tier.amount);
+                      setCustomAmount("");
+                      track(Events.DEAL_TIER_SELECTED, { amount: tier.amount, is_custom: false });
+                    }}
                     className={`h-10 rounded-full border px-5 font-season text-[13px] transition-all ${
                       active
                         ? "border-white bg-white text-black"
@@ -186,6 +196,10 @@ export default function DealClosing() {
                 placeholder="Or enter a custom amount"
                 value={customAmount}
                 onChange={(e) => setCustomAmount(e.target.value)}
+                onBlur={() => {
+                  const n = Number(customAmount);
+                  if (n > 0) track(Events.DEAL_CUSTOM_AMOUNT_ENTERED, { amount: n });
+                }}
                 className="h-11 w-full rounded-full bg-transparent px-3 font-season text-[14px] text-white placeholder:text-white/35 outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
               />
             </div>
@@ -198,7 +212,13 @@ export default function DealClosing() {
             <div className="mt-6 flex gap-3 items-stretch">
               <button
                 type="button"
-                onClick={() => setCheckoutOpen(true)}
+                onClick={() => {
+                  track(Events.DEAL_INVEST_CLICKED, {
+                    amount: effectiveAmount,
+                    is_custom: !!customAmount,
+                  });
+                  setCheckoutOpen(true);
+                }}
                 disabled={effectiveAmount < 500}
                 className="flex-1 h-12 rounded-full bg-white font-season text-[15px] font-medium text-black transition-all hover:bg-white/90 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-white/30"
               >
@@ -206,7 +226,11 @@ export default function DealClosing() {
               </button>
               <button
                 type="button"
-                onClick={() => setTermsOpen(true)}
+                onClick={() => {
+                  termsOpenedAtRef.current = Date.now();
+                  track(Events.DEAL_TERMS_OPENED, {});
+                  setTermsOpen(true);
+                }}
                 className="h-12 rounded-full border border-white/[0.15] px-5 font-season text-[13px] text-white/80 transition-colors hover:border-white/30 hover:bg-white/[0.04]"
               >
                 Review terms
@@ -318,7 +342,14 @@ export default function DealClosing() {
       {termsOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-5 backdrop-blur-sm"
-          onClick={() => setTermsOpen(false)}
+          onClick={() => {
+            const openedAt = termsOpenedAtRef.current;
+            if (openedAt) {
+              track(Events.DEAL_TERMS_CLOSED, { seconds_open: Math.round((Date.now() - openedAt) / 1000) });
+              termsOpenedAtRef.current = null;
+            }
+            setTermsOpen(false);
+          }}
         >
           <div
             className="w-full max-w-lg max-h-[85vh] overflow-y-auto scrollbar-none rounded-2xl border border-white/[0.08] bg-[#111] p-8"
@@ -372,7 +403,14 @@ export default function DealClosing() {
             </p>
             <button
               type="button"
-              onClick={() => setTermsOpen(false)}
+              onClick={() => {
+            const openedAt = termsOpenedAtRef.current;
+            if (openedAt) {
+              track(Events.DEAL_TERMS_CLOSED, { seconds_open: Math.round((Date.now() - openedAt) / 1000) });
+              termsOpenedAtRef.current = null;
+            }
+            setTermsOpen(false);
+          }}
               className="mt-6 h-10 w-full rounded-full border border-white/[0.12] font-season text-[13px] text-white transition-colors hover:border-white/25 hover:bg-white/[0.04]"
             >
               Close

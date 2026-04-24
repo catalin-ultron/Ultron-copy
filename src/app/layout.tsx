@@ -1,5 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import "./globals.css";
+import PostHogProvider from "@/components/analytics/PostHogProvider";
+import IdentifyUser from "@/components/analytics/IdentifyUser";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://app.51ultron.com"),
@@ -21,7 +24,12 @@ export default function RootLayout({
   return (
     <html lang="en" className="dark">
       <body className="bg-background text-text-primary font-body antialiased min-h-screen">
-        {children}
+        <Suspense fallback={null}>
+          <PostHogProvider>
+            <IdentifyUser />
+            {children}
+          </PostHogProvider>
+        </Suspense>
       </body>
     </html>
   );

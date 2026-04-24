@@ -558,6 +558,21 @@ export async function POST(req: Request) {
       }
     }
 
+    // ── First-chat activation event (best-effort, non-blocking) ─────────
+    void (async () => {
+      try {
+        const { trackFirstTimeServer } = await import("@/lib/analytics/server");
+        const { Events } = await import("@/lib/analytics/events");
+        await trackFirstTimeServer(adminDb, userId, "has_sent_first_chat", Events.FIRST_CHAT_SENT, {
+          conversation_id: convId,
+          message_length: message.length,
+          channel: "web",
+        });
+      } catch (e) {
+        console.error("[analytics] first_chat_sent failed:", e);
+      }
+    })();
+
     // ── Load history & integrations in parallel ─────────────────────────
     const historyPromise = supabase
       .from("messages")
@@ -1540,9 +1555,25 @@ If you sense you're running long, wrap up cleanly — never cut off mid-thought.
                   try {
                     if (isMcpTool(tb.name!)) {
                       const result = await executeMcpTool(tb.name!, args, mcpCtx);
+                      // First tool call activation event (best-effort, non-blocking)
+                      void (async () => {
+                        try {
+                          const { trackFirstTimeServer } = await import("@/lib/analytics/server");
+                          const { Events } = await import("@/lib/analytics/events");
+                          await trackFirstTimeServer(adminDb, userId, "has_made_first_tool_call", Events.FIRST_TOOL_CALL, { tool: tb.name! });
+                        } catch { /* noop */ }
+                      })();
                       return { tb, result, sideChannel: {}, isError: false };
                     }
                     const { result, sideChannel } = await executeToolFull(tb.name!, args, toolCtx, onSkillProgress);
+                    // First tool call activation event (best-effort, non-blocking)
+                    void (async () => {
+                      try {
+                        const { trackFirstTimeServer } = await import("@/lib/analytics/server");
+                        const { Events } = await import("@/lib/analytics/events");
+                        await trackFirstTimeServer(adminDb, userId, "has_made_first_tool_call", Events.FIRST_TOOL_CALL, { tool: tb.name! });
+                      } catch { /* noop */ }
+                    })();
                     return { tb, result, sideChannel, isError: false };
                   } catch (err) {
                     const msg = err instanceof Error ? err.message : String(err);
